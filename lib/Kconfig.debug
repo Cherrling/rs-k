@@ -2998,6 +2998,21 @@ config FILEMAP_PAGE_CACHE_KUNIT_TEST
 
 	  If unsure, say N.
 
+config PAGE_FAULT_CORE_KUNIT_TEST
+	bool "KUnit test for page-fault validation and dispatch" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y && MMU
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit tests for page-fault validation, access
+	  rejection, anonymous allocation, shared page-cache faults, droppable
+	  mapping OOM handling, repeated faults, injected failures, and
+	  concurrent faults.
+
+	  The behavior cases run with either the C implementation or the native
+	  Rust implementation selected.
+
+	  If unsure, say N.
+
 config TASK_RELEASE_KUNIT_TEST
 	bool "KUnit test for zombie task release" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y

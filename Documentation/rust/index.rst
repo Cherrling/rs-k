@@ -55,6 +55,7 @@ more details.
     native-page-folio-release
     native-page-alloc-free
     native-filemap-page-cache
+    native-page-fault-core
     native-port-coverage
     dup-task-struct
     task-teardown

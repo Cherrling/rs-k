@@ -72,6 +72,7 @@
 #include <linux/dax.h>
 #include <linux/oom.h>
 #include <linux/numa.h>
+#include <linux/page-fault-core-rust.h>
 #include <linux/perf_event.h>
 #include <linux/ptrace.h>
 #include <linux/vmalloc.h>
@@ -6601,8 +6602,13 @@ unlock:
  * the result, the lock is not held on exit.  See filemap_fault()
  * and __folio_lock_or_retry().
  */
+#ifdef CONFIG_RUST_PAGE_FAULT_CORE
+vm_fault_t __handle_mm_fault(struct vm_area_struct *vma,
+			     unsigned long address, unsigned int flags)
+#else
 static vm_fault_t __handle_mm_fault(struct vm_area_struct *vma,
 		unsigned long address, unsigned int flags)
+#endif
 {
 	struct vm_fault vmf = {
 		.vma = vma,
@@ -6796,6 +6802,7 @@ static void lru_gen_exit_fault(void)
 }
 #endif /* CONFIG_LRU_GEN */
 
+#ifndef CONFIG_RUST_PAGE_FAULT_CORE
 static vm_fault_t sanitize_fault_flags(struct vm_area_struct *vma,
 				       unsigned int *flags)
 {
@@ -6830,6 +6837,7 @@ static vm_fault_t sanitize_fault_flags(struct vm_area_struct *vma,
 
 	return 0;
 }
+#endif /* !CONFIG_RUST_PAGE_FAULT_CORE */
 
 /*
  * By the time we get here, we already hold either the VMA lock or the
@@ -6838,6 +6846,7 @@ static vm_fault_t sanitize_fault_flags(struct vm_area_struct *vma,
  * The lock may have been released depending on flags and our
  * return value.  See filemap_fault() and __folio_lock_or_retry().
  */
+#ifndef CONFIG_RUST_PAGE_FAULT_CORE
 vm_fault_t handle_mm_fault(struct vm_area_struct *vma, unsigned long address,
 			   unsigned int flags, struct pt_regs *regs)
 {
@@ -6904,6 +6913,134 @@ out:
 	return ret;
 }
 EXPORT_SYMBOL_GPL(handle_mm_fault);
+#endif /* !CONFIG_RUST_PAGE_FAULT_CORE */
+
+#ifdef CONFIG_RUST_PAGE_FAULT_CORE
+void rust_helper_page_fault_prepare(void)
+{
+	__set_current_state(TASK_RUNNING);
+}
+
+struct mm_struct *rust_helper_page_fault_mm(struct vm_area_struct *vma)
+{
+	return vma->vm_mm;
+}
+
+bool rust_helper_page_fault_vma_is_cow(struct vm_area_struct *vma)
+{
+	return vma_is_cow_mapping(vma);
+}
+
+bool rust_helper_page_fault_vma_is_hugetlb(struct vm_area_struct *vma)
+{
+	return is_vm_hugetlb_page(vma);
+}
+
+bool rust_helper_page_fault_vma_maywrite(struct vm_area_struct *vma)
+{
+	return vma->vm_flags & VM_MAYWRITE;
+}
+
+bool rust_helper_page_fault_vma_write(struct vm_area_struct *vma)
+{
+	return vma->vm_flags & VM_WRITE;
+}
+
+bool rust_helper_page_fault_vma_is_droppable(struct vm_area_struct *vma)
+{
+	return vma->vm_flags & VM_DROPPABLE;
+}
+
+bool rust_helper_page_fault_access_permitted(struct vm_area_struct *vma,
+					     bool write, bool instruction,
+					     bool remote)
+{
+	return arch_vma_access_permitted(vma, write, instruction, remote);
+}
+
+bool rust_helper_page_fault_warn_once(bool condition)
+{
+	return WARN_ON_ONCE(condition);
+}
+
+void rust_helper_page_fault_enter_user(void)
+{
+	mem_cgroup_enter_user_fault();
+}
+
+void rust_helper_page_fault_exit_user(void)
+{
+	mem_cgroup_exit_user_fault();
+}
+
+void rust_helper_page_fault_enter_lru(struct vm_area_struct *vma)
+{
+	lru_gen_enter_fault(vma);
+}
+
+void rust_helper_page_fault_exit_lru(void)
+{
+	lru_gen_exit_fault();
+}
+
+bool rust_helper_page_fault_task_in_oom(void)
+{
+	return task_in_memcg_oom(current);
+}
+
+void rust_helper_page_fault_sync_oom(void)
+{
+	mem_cgroup_oom_synchronize(false);
+}
+
+vm_fault_t rust_helper_page_fault_hugetlb(struct vm_area_struct *vma,
+					  unsigned long address,
+					  unsigned int flags)
+{
+	return hugetlb_fault(vma->vm_mm, vma, address, flags);
+}
+
+vm_fault_t rust_helper_page_fault_core(struct vm_area_struct *vma,
+				       unsigned long address,
+				       unsigned int flags)
+{
+	return __handle_mm_fault(vma, address, flags);
+}
+
+void rust_helper_page_fault_account(struct mm_struct *mm, struct pt_regs *regs,
+				    unsigned long address, unsigned int flags,
+				    vm_fault_t ret)
+{
+	mm_account_fault(mm, regs, address, flags, ret);
+}
+
+#ifdef CONFIG_PAGE_FAULT_CORE_KUNIT_TEST
+static atomic_t page_fault_test_stage = ATOMIC_INIT(0);
+static atomic_t page_fault_test_failures = ATOMIC_INIT(0);
+static vm_fault_t page_fault_test_failure;
+
+vm_fault_t rust_helper_page_fault_test_failure(unsigned int stage)
+{
+	if (atomic_cmpxchg(&page_fault_test_stage, stage, 0) != stage)
+		return 0;
+
+	atomic_inc(&page_fault_test_failures);
+	return READ_ONCE(page_fault_test_failure);
+}
+
+void rust_page_fault_test_fail_next(unsigned int stage, vm_fault_t failure)
+{
+	WARN_ON_ONCE(!stage || !failure);
+	WRITE_ONCE(page_fault_test_failure, failure);
+	atomic_set(&page_fault_test_stage, stage);
+}
+
+unsigned int rust_page_fault_test_failure_count(void)
+{
+	return atomic_read(&page_fault_test_failures);
+}
+#endif /* CONFIG_PAGE_FAULT_CORE_KUNIT_TEST */
+#endif /* CONFIG_RUST_PAGE_FAULT_CORE */
 
 #ifndef __PAGETABLE_P4D_FOLDED
 /*

@@ -2402,6 +2402,27 @@ config RUST_FILEMAP_PAGE_CACHE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_PAGE_FAULT_CORE
+	bool "Rust implementation of page-fault validation and dispatch"
+	depends on RUST && MMU
+	default y
+	help
+	  Use Rust to directly define handle_mm_fault(). Rust owns fault-flag
+	  validation, architecture access rejection, user memory-cgroup state,
+	  hugetlb and ordinary fault selection, droppable mapping OOM policy,
+	  lifecycle ordering, and completion accounting.
+
+	  C retains the VMA, fault, page-table, and architecture fault layouts.
+	  C also retains VMA and mmap locks, page-table traversal, architecture
+	  fault handlers, hugetlb handling, memory-cgroup synchronization, task
+	  state, signals, and accounting primitives.
+
+	  The complete C implementation remains available when this option is
+	  disabled.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_TASK_TEARDOWN
 	bool "Rust implementation of final task teardown"
 	depends on RUST

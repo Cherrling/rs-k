@@ -131,6 +131,7 @@
 #include <linux/open-entry-rust.h>
 #include <linux/page-alloc-free-rust.h>
 #include <linux/filemap-page-cache-rust.h>
+#include <linux/page-fault-core-rust.h>
 #include <linux/page-folio-release-rust.h>
 #include <linux/path-lookup-rust.h>
 #include <linux/vfs-io-rust.h>

@@ -2540,6 +2540,44 @@ Risk: A wrong reference or charge rollback can leak memory or free a cached
 folio. A wrong xarray retry or removal order can deadlock, hide a duplicate
 entry, or corrupt page-cache accounting.
 
+Page-fault validation, dispatch, and completion
+-----------------------------------------------
+
+Status: ``migrated``.
+
+Evidence: :doc:`native-page-fault-core`.
+
+Rust directly defines ``handle_mm_fault()``.
+
+Rust owns fault-flag validation, unshare and write checks, architecture access
+rejection, VMA-lock retry-nowait rejection, user memory-cgroup entry and exit,
+hugetlb and ordinary dispatch, droppable VMA OOM suppression, peaceful OOM
+synchronization, lifecycle order, and completion accounting.
+
+C retains VMA, fault, page-table, and architecture layouts. C also retains
+VMA and mmap locks, task state, signals, memory-cgroup synchronization,
+page-table traversal, architecture fault handlers, hugetlb handling, and
+accounting primitives. The helper ABI is in
+``include/linux/page-fault-core-rust.h``.
+
+Test: Native, PREEMPT_RT with lockdep, and DEBUG_VFS passed SMP1 and SMP4 with
+four of four cases. Fallback, C-only, and KASAN with lockdep passed SMP1 and
+SMP4 with three of three cases. Coverage includes injected access and backend
+failures, anonymous reads and writes, repeated faults, accounting, user-copy
+integration, droppable OOM suppression, shared page-cache faults, lock
+ownership, and concurrent users.
+
+Native ``rust/kernel.o`` defines ``handle_mm_fault()``, while native
+``mm/memory.o`` leaves it undefined. Fallback and C-only ``mm/memory.o``
+define it. Native ``Module.symvers`` contains one GPL export.
+
+External GPL and non-GPL modules distinguish the exported entry from the
+non-exported internal ``__handle_mm_fault()`` implementation. Reverse
+disassembly shows the Rust production entry and helper calls.
+
+Risk: A wrong fault-flag or lock-ownership decision can expose private memory,
+corrupt mmap locking, or leave memory-cgroup OOM state unbalanced.
+
 Direct-entry audit
 ------------------
 
