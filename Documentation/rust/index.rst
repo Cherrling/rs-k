@@ -56,6 +56,7 @@ more details.
     native-page-alloc-free
     native-filemap-page-cache
     native-page-fault-core
+    native-page-frag-lifecycle
     native-port-coverage
     dup-task-struct
     task-teardown

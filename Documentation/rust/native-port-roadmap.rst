@@ -75,7 +75,7 @@ Order             Unit                        Status         Primary ownership
 2                 ``page-alloc-free``         complete       Page allocation and free policy.
 3                 ``filemap-page-cache``      complete       Page-cache insertion, lookup, and removal.
 4                 ``page-fault-core``         complete       Fault validation, retry, and completion.
-5                 ``page-frag-lifecycle``     pending        Page-fragment allocation and recycling.
+5                 ``page-frag-lifecycle``     complete       Page-fragment allocation and recycling.
 6                 ``page-pool-lifecycle``     pending        Page-pool entry and drain lifecycle.
 7                 ``bio-block-lifecycle``     pending        BIO allocation, chaining, submission, and end I/O.
 8                 ``netdev-lifecycle``        pending        Network-device registration and teardown.

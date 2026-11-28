@@ -613,6 +613,10 @@ rust_non_gpl_exports := \
 	__folio_alloc_noprof \
 	__free_pages \
 	free_pages \
+	page_frag_cache_drain \
+	__page_frag_cache_drain \
+	__page_frag_alloc_align \
+	page_frag_free \
 	__filemap_get_folio_mpol \
 	rw_verify_area \
 	vfs_llseek \

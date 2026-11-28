@@ -17,8 +17,12 @@
 #include <linux/gfp_types.h>
 #include <linux/init.h>
 #include <linux/mm.h>
+#include <linux/page-frag-lifecycle-rust.h>
 #include <linux/page_frag_cache.h>
+#include <linux/sched.h>
 #include "page_alloc.h"
+
+#ifndef CONFIG_RUST_PAGE_FRAG_LIFECYCLE
 
 static unsigned long encoded_page_create(struct page *page, unsigned int order,
 					 bool pfmemalloc)
@@ -169,3 +173,153 @@ void page_frag_free(void *addr)
 		free_frozen_pages(page, compound_order(page));
 }
 EXPORT_SYMBOL(page_frag_free);
+
+#else /* CONFIG_RUST_PAGE_FRAG_LIFECYCLE */
+
+void page_frag_cache_drain(struct page_frag_cache *nc);
+EXPORT_SYMBOL(page_frag_cache_drain);
+
+void __page_frag_cache_drain(struct page *page, unsigned int count);
+EXPORT_SYMBOL(__page_frag_cache_drain);
+
+void *__page_frag_alloc_align(struct page_frag_cache *nc, unsigned int fragsz,
+			      gfp_t gfp_mask, unsigned int align_mask);
+EXPORT_SYMBOL(__page_frag_alloc_align);
+
+void page_frag_free(void *addr);
+EXPORT_SYMBOL(page_frag_free);
+
+unsigned int rust_helper_page_frag_max_order(void)
+{
+	return PAGE_FRAG_CACHE_MAX_ORDER;
+}
+
+unsigned long rust_helper_page_frag_max_size(void)
+{
+	return PAGE_FRAG_CACHE_MAX_SIZE;
+}
+
+unsigned long rust_helper_page_frag_order_mask(void)
+{
+	return PAGE_FRAG_CACHE_ORDER_MASK;
+}
+
+unsigned long rust_helper_page_frag_pfmemalloc_bit(void)
+{
+	return PAGE_FRAG_CACHE_PFMEMALLOC_BIT;
+}
+
+bool rust_helper_page_frag_try_max_order(void)
+{
+	return PAGE_SIZE < PAGE_FRAG_CACHE_MAX_SIZE;
+}
+
+gfp_t rust_helper_page_frag_direct_reclaim(void)
+{
+	return __GFP_DIRECT_RECLAIM;
+}
+
+gfp_t rust_helper_page_frag_pressure_safe_gfp(void)
+{
+	return __GFP_COMP | __GFP_NOWARN | __GFP_NORETRY | __GFP_NOMEMALLOC;
+}
+
+struct page *rust_helper_page_frag_alloc_pages(gfp_t gfp, unsigned int order)
+{
+	return __alloc_pages(gfp, order, numa_mem_id(), NULL, ALLOC_DEFAULT);
+}
+
+unsigned long rust_helper_page_frag_page_address(struct page *page)
+{
+	return (unsigned long)page_address(page);
+}
+
+struct page *rust_helper_page_frag_virt_to_page(unsigned long address)
+{
+	return virt_to_page((void *)address);
+}
+
+bool rust_helper_page_frag_page_is_pfmemalloc(struct page *page)
+{
+	return page_is_pfmemalloc(page);
+}
+
+void rust_helper_page_frag_page_ref_add(struct page *page, int count)
+{
+	page_ref_add(page, count);
+}
+
+bool rust_helper_page_frag_page_ref_sub_and_test(struct page *page, int count)
+{
+	return page_ref_sub_and_test(page, count);
+}
+
+void rust_helper_page_frag_set_page_count(struct page *page, int count)
+{
+	set_page_count(page, count);
+}
+
+void rust_helper_page_frag_free_frozen_pages(struct page *page,
+					     unsigned int order)
+{
+	free_frozen_pages(page, order);
+}
+
+struct page *rust_helper_page_frag_virt_to_head_page(void *address)
+{
+	return virt_to_head_page(address);
+}
+
+bool rust_helper_page_frag_put_page_testzero(struct page *page)
+{
+	return put_page_testzero(page);
+}
+
+unsigned int rust_helper_page_frag_compound_order(struct page *page)
+{
+	return compound_order(page);
+}
+
+void rust_helper_page_frag_assert_page_ref(struct page *page)
+{
+	VM_BUG_ON_PAGE(page_ref_count(page) == 0, page);
+}
+
+#ifdef CONFIG_PAGE_FRAG_LIFECYCLE_KUNIT_TEST
+static atomic_t page_frag_test_stage = ATOMIC_INIT(0);
+static atomic_t page_frag_test_failures = ATOMIC_INIT(0);
+static struct task_struct *page_frag_test_owner;
+
+bool rust_helper_page_frag_test_failure(unsigned int stage)
+{
+	if (READ_ONCE(page_frag_test_owner) != current)
+		return false;
+	if (atomic_cmpxchg(&page_frag_test_stage, stage, 0) != stage)
+		return false;
+
+	WRITE_ONCE(page_frag_test_owner, NULL);
+	atomic_inc(&page_frag_test_failures);
+	return true;
+}
+
+void rust_page_frag_test_fail_next(unsigned int stage)
+{
+	WARN_ON_ONCE(!stage);
+	WRITE_ONCE(page_frag_test_owner, current);
+	atomic_set(&page_frag_test_stage, stage);
+}
+
+void rust_page_frag_test_reset(void)
+{
+	WRITE_ONCE(page_frag_test_owner, NULL);
+	atomic_set(&page_frag_test_stage, 0);
+	atomic_set(&page_frag_test_failures, 0);
+}
+
+unsigned int rust_page_frag_test_failure_count(void)
+{
+	return atomic_read(&page_frag_test_failures);
+}
+#endif /* CONFIG_PAGE_FRAG_LIFECYCLE_KUNIT_TEST */
+
+#endif /* CONFIG_RUST_PAGE_FRAG_LIFECYCLE */

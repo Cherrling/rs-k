@@ -280,6 +280,8 @@ mod page_alloc_free;
 mod page_fault_core;
 #[cfg(CONFIG_RUST_PAGE_FOLIO_RELEASE)]
 mod page_folio_release;
+#[cfg(CONFIG_RUST_PAGE_FRAG_LIFECYCLE)]
+mod page_frag_lifecycle;
 #[cfg(CONFIG_RUST_PATH_LOOKUP)]
 mod path_lookup;
 #[cfg(CONFIG_PCI)]

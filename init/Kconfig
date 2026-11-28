@@ -2423,6 +2423,26 @@ config RUST_PAGE_FAULT_CORE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_PAGE_FRAG_LIFECYCLE
+	bool "Rust implementation of page-fragment lifecycle"
+	depends on RUST
+	default y
+	help
+	  Use Rust to directly define the page-fragment cache lifecycle. Rust
+	  owns refill policy, high-order fallback, page-reference bias, aligned
+	  allocation, cache drain, fragment release, and final frozen-page
+	  release.
+
+	  C retains page addresses, page-reference primitives, the page
+	  allocator, frozen-page release, and the original ordinary export
+	  metadata.
+
+	  The complete C implementation remains available when this option is
+	  disabled.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_TASK_TEARDOWN
 	bool "Rust implementation of final task teardown"
 	depends on RUST

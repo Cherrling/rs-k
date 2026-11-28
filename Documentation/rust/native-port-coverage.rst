@@ -2578,6 +2578,44 @@ disassembly shows the Rust production entry and helper calls.
 Risk: A wrong fault-flag or lock-ownership decision can expose private memory,
 corrupt mmap locking, or leave memory-cgroup OOM state unbalanced.
 
+Page-fragment allocation and recycling
+--------------------------------------
+
+Status: ``migrated``.
+
+Evidence: :doc:`native-page-frag-lifecycle`.
+
+Rust directly defines ``page_frag_cache_drain()``,
+``__page_frag_cache_drain()``, ``__page_frag_alloc_align()``, and
+``page_frag_free()``.
+
+Rust owns refill state, pressure-safe high-order allocation, order-zero
+fallback, encoded page state, reference-bias transitions, alignment, capacity
+checks, drain, fragment release, and final frozen-page release.
+
+C retains page, task, cache, and direct-map layouts. C also retains address
+translation, page references, allocation, frozen-page release, NUMA selection,
+and ordinary export metadata. The helper ABI is in
+``include/linux/page-frag-lifecycle-rust.h``.
+
+Test: Native, PREEMPT_RT with lockdep, and DEBUG_VFS passed SMP1 and SMP4 with
+six of six cases. Fallback, C-only, and KASAN with lockdep passed SMP1 and SMP4
+with five of five cases. Coverage includes aligned reuse, reference decrement,
+refill, drain, oversized rejection, complete allocation failure, high-order
+fallback, task-scoped failure injection, and concurrent independent caches.
+
+Native ``rust/kernel.o`` defines all four entries, while native
+``mm/page_frag_cache.o`` defines none. Fallback and C-only
+``mm/page_frag_cache.o`` retain all four definitions. Native
+``Module.symvers`` contains four ordinary exports.
+
+External GPL and non-GPL modules linked all four ordinary exports. Both
+license classes rejected an unexported allocation helper. Reverse disassembly
+shows the Rust production paths.
+
+Risk: A wrong reference bias can free a live fragment or leak a page. A wrong
+offset or fallback decision can overlap allocations or hide allocator failure.
+
 Direct-entry audit
 ------------------
 

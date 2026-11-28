@@ -3013,6 +3013,20 @@ config PAGE_FAULT_CORE_KUNIT_TEST
 
 	  If unsure, say N.
 
+config PAGE_FRAG_LIFECYCLE_KUNIT_TEST
+	bool "KUnit test for page-fragment lifecycle" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit tests for page-fragment refill, high-order
+	  fallback, aligned allocation, reference-bias transitions, cache drain,
+	  fragment release, allocation failure, and concurrent caches.
+
+	  The behavior cases run with either the C implementation or the native
+	  Rust implementation selected.
+
+	  If unsure, say N.
+
 config TASK_RELEASE_KUNIT_TEST
 	bool "KUnit test for zombie task release" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y
