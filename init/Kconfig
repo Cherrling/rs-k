@@ -2383,6 +2383,25 @@ config RUST_PAGE_ALLOC_FREE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_FILEMAP_PAGE_CACHE
+	bool "Rust implementation of page-cache insertion, lookup, and removal"
+	depends on RUST && MMU
+	default y
+	help
+	  Use Rust to define page-cache insertion, lookup, removal, reference
+	  transitions, rollback, locking policy, LRU placement, and allocation
+	  fallback.
+
+	  C retains xarray operations, address-space and folio layouts, locks,
+	  memory-cgroup charging, NUMA allocation, filesystem callbacks,
+	  statistics, and tracepoints.
+
+	  The complete C implementation remains available when this option is
+	  disabled.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_TASK_TEARDOWN
 	bool "Rust implementation of final task teardown"
 	depends on RUST

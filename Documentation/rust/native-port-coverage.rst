@@ -2493,6 +2493,53 @@ tail release can leak or double-free memory. A wrong NUMA fallback can select
 an unexpected node. A wrong reference-attachment rollback can leak a frozen
 allocation.
 
+Page-cache insertion, lookup, and removal
+-----------------------------------------
+
+Status: ``migrated``.
+
+Evidence: :doc:`native-filemap-page-cache`.
+
+Rust directly defines ``__filemap_add_folio()``, ``filemap_add_folio()``,
+``__filemap_remove_folio()``, ``filemap_remove_folio()``, and
+``__filemap_get_folio_mpol()``.
+
+Rust owns insertion validation, reference attachment and rollback,
+memory-cgroup charging rollback, duplicate and shadow handling, refault and
+LRU placement, lookup retry and creation policy, locking decisions, removal
+lock order, inode LRU insertion, free-callback sequencing, and page-cache
+reference release.
+
+C retains address-space, folio, xarray, LRU, and writeback layouts. C also
+retains xarray split and store operations, locks, memory-cgroup charging,
+NUMA allocation, filesystem callbacks, statistics, and tracepoints. The
+helper ABI is in ``include/linux/filemap-page-cache-rust.h``.
+
+Test: Native, KASAN with lockdep, PREEMPT_RT with lockdep, and DEBUG_VFS
+passed SMP1 and SMP4 with 14 of 14 cases. Fallback and C-only passed SMP1 and
+SMP4 with 12 of 12 cases. Coverage includes injected insertion and charge
+rollback, direct and high-level insertion, duplicate rejection, missing and
+created lookup, nonblocking lock conflict, mmap unlock policy, order fallback,
+large folios, dropbehind clearing, removal, and concurrent workers.
+
+Native ``rust/kernel.o`` defines all five entries, while native
+``mm/filemap.o`` defines none. Fallback and C-only ``mm/filemap.o`` retain
+all five definitions. Native ``Module.symvers`` contains one ordinary export
+and one GPL export. The three unexported names are absent.
+
+External GPL and non-GPL modules linked the matching exports. Modpost
+rejected a non-GPL use of the GPL-only symbol and both license classes
+rejected the three unexported names. Disassembly shows native Rust
+implementations for all five entries.
+
+Rustfmt, Clippy, Rustdoc, focused Sphinx, strict checkpatch, and
+``git diff --check`` complete the gate. Strict checkpatch reports the
+new-file path warning and retained validation primitives.
+
+Risk: A wrong reference or charge rollback can leak memory or free a cached
+folio. A wrong xarray retry or removal order can deadlock, hide a duplicate
+entry, or corrupt page-cache accounting.
+
 Direct-entry audit
 ------------------
 

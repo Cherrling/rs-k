@@ -127,6 +127,8 @@ pub mod faux;
 mod fdtable_lifecycle;
 #[cfg(CONFIG_RUST_FILE_LIFECYCLE)]
 mod file_lifecycle;
+#[cfg(CONFIG_RUST_FILEMAP_PAGE_CACHE)]
+mod filemap_page_cache;
 #[cfg(CONFIG_RUST_FIND_BIT)]
 mod find_bit;
 #[cfg(CONFIG_RUST_FW_LOADER_ABSTRACTIONS)]

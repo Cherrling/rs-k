@@ -17202,8 +17202,10 @@ S:	Maintained
 W:	http://www.linux-mm.org
 T:	git git://git.kernel.org/pub/scm/linux/kernel/git/akpm/mm
 F:	Documentation/admin-guide/sysctl/vm.rst
+F:	Documentation/rust/native-filemap-page-cache.rst
 F:	Documentation/rust/native-page-alloc-free.rst
 F:	Documentation/rust/native-page-folio-release.rst
+F:	include/linux/filemap-page-cache-rust.h
 F:	include/linux/folio_batch.h
 F:	include/linux/gfp.h
 F:	include/linux/gfp_types.h
@@ -17225,6 +17227,7 @@ F:	include/linux/vmpressure.h
 F:	include/linux/vmstat.h
 F:	fs/proc/meminfo.c
 F:	kernel/fork.c
+F:	lib/tests/filemap_page_cache_kunit.c
 F:	lib/tests/page_alloc_free_kunit.c
 F:	lib/tests/page_folio_release_kunit.c
 F:	mm/Kconfig
@@ -17247,6 +17250,7 @@ F:	mm/sparse.h
 F:	mm/util.c
 F:	mm/vmpressure.c
 F:	mm/vmstat.c
+F:	rust/kernel/filemap_page_cache.rs
 F:	rust/kernel/page_alloc_free.rs
 F:	rust/kernel/page_folio_release.rs
 N:	include\/linux\/page[-_][a-zA-Z]*

@@ -2984,6 +2984,20 @@ config PAGE_ALLOC_FREE_KUNIT_TEST
 
 	  If unsure, say N.
 
+config FILEMAP_PAGE_CACHE_KUNIT_TEST
+	bool "KUnit test for page-cache policy" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y && MMU
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit tests for page-cache insertion, lookup,
+	  creation, locking, duplicate rollback, removal, allocation failure,
+	  reference accounting, and concurrent access.
+
+	  The behavior cases run with either the C implementation or the native
+	  Rust implementation selected.
+
+	  If unsure, say N.
+
 config TASK_RELEASE_KUNIT_TEST
 	bool "KUnit test for zombie task release" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y

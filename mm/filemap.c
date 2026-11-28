@@ -31,6 +31,7 @@
 #include <linux/hash.h>
 #include <linux/writeback.h>
 #include <linux/backing-dev.h>
+#include <linux/filemap-page-cache-rust.h>
 #include <linux/folio_batch.h>
 #include <linux/security.h>
 #include <linux/cpuset.h>
@@ -218,6 +219,7 @@ static void filemap_unaccount_folio(struct address_space *mapping,
  * sure the page is locked and that nobody else uses it - or that usage
  * is safe.  The caller must hold the i_pages lock.
  */
+#ifndef CONFIG_RUST_FILEMAP_PAGE_CACHE
 void __filemap_remove_folio(struct folio *folio, void *shadow)
 {
 	struct address_space *mapping = folio->mapping;
@@ -226,6 +228,7 @@ void __filemap_remove_folio(struct folio *folio, void *shadow)
 	filemap_unaccount_folio(mapping, folio);
 	page_cache_delete(mapping, folio, shadow);
 }
+#endif /* !CONFIG_RUST_FILEMAP_PAGE_CACHE */
 
 static void filemap_free_folio(const struct address_space *mapping,
 		struct folio *folio)
@@ -247,6 +250,7 @@ static void filemap_free_folio(const struct address_space *mapping,
  * verified to be in the page cache.  It will never put the folio into
  * the free list because the caller has a reference on the page.
  */
+#ifndef CONFIG_RUST_FILEMAP_PAGE_CACHE
 void filemap_remove_folio(struct folio *folio)
 {
 	struct address_space *mapping = folio->mapping;
@@ -262,6 +266,7 @@ void filemap_remove_folio(struct folio *folio)
 
 	filemap_free_folio(mapping, folio);
 }
+#endif /* !CONFIG_RUST_FILEMAP_PAGE_CACHE */
 
 /*
  * page_cache_delete_batch - delete several folios from page cache
@@ -845,6 +850,7 @@ void replace_page_cache_folio(struct folio *old, struct folio *new)
 }
 EXPORT_SYMBOL_GPL(replace_page_cache_folio);
 
+#ifndef CONFIG_RUST_FILEMAP_PAGE_CACHE
 noinline int __filemap_add_folio(struct address_space *mapping,
 		struct folio *folio, pgoff_t index, gfp_t gfp, void **shadowp)
 {
@@ -950,8 +956,10 @@ error:
 	folio_put_refs(folio, nr);
 	return xas_error(&xas);
 }
+#endif /* !CONFIG_RUST_FILEMAP_PAGE_CACHE */
 ALLOW_ERROR_INJECTION(__filemap_add_folio, ERRNO);
 
+#ifndef CONFIG_RUST_FILEMAP_PAGE_CACHE
 int filemap_add_folio(struct address_space *mapping, struct folio *folio,
 				pgoff_t index, gfp_t gfp)
 {
@@ -994,6 +1002,7 @@ int filemap_add_folio(struct address_space *mapping, struct folio *folio,
 	return ret;
 }
 EXPORT_SYMBOL_GPL(filemap_add_folio);
+#endif /* !CONFIG_RUST_FILEMAP_PAGE_CACHE */
 
 #ifdef CONFIG_NUMA
 struct folio *filemap_alloc_folio_noprof(gfp_t gfp, unsigned int order,
@@ -1944,6 +1953,7 @@ out:
  *
  * Return: The found folio or an ERR_PTR() otherwise.
  */
+#ifndef CONFIG_RUST_FILEMAP_PAGE_CACHE
 struct folio *__filemap_get_folio_mpol(struct address_space *mapping,
 		pgoff_t index, fgf_t fgp_flags, gfp_t gfp, struct mempolicy *policy)
 {
@@ -2073,6 +2083,7 @@ no_page:
 	}
 	return folio;
 }
+#endif /* !CONFIG_RUST_FILEMAP_PAGE_CACHE */
 EXPORT_SYMBOL(__filemap_get_folio_mpol);
 
 static inline struct folio *find_get_entry(struct xa_state *xas, pgoff_t max,
@@ -4799,3 +4810,429 @@ SYSCALL_DEFINE4(cachestat, unsigned int, fd,
 	return 0;
 }
 #endif /* CONFIG_CACHESTAT_SYSCALL */
+
+#ifdef CONFIG_RUST_FILEMAP_PAGE_CACHE
+bool rust_helper_filemap_folio_locked(struct folio *folio)
+{
+	return folio_test_locked(folio);
+}
+
+bool rust_helper_filemap_folio_swapbacked(struct folio *folio)
+{
+	return folio_test_swapbacked(folio);
+}
+
+unsigned int rust_helper_filemap_folio_order(struct folio *folio)
+{
+	return folio_order(folio);
+}
+
+long rust_helper_filemap_folio_nr_pages(struct folio *folio)
+{
+	return folio_nr_pages(folio);
+}
+
+bool rust_helper_filemap_folio_contains(struct folio *folio, pgoff_t index)
+{
+	return folio_contains(folio, index);
+}
+
+struct address_space *rust_helper_filemap_folio_mapping(struct folio *folio)
+{
+	return folio->mapping;
+}
+
+void rust_helper_filemap_set_mapping_index(struct address_space *mapping,
+					   struct folio *folio, pgoff_t index)
+{
+	folio->mapping = mapping;
+	folio->index = index;
+}
+
+void rust_helper_filemap_clear_mapping(struct folio *folio)
+{
+	folio->mapping = NULL;
+}
+
+bool rust_helper_filemap_folio_active(struct folio *folio)
+{
+	return folio_test_active(folio);
+}
+
+bool rust_helper_filemap_folio_idle(struct folio *folio)
+{
+	return folio_test_idle(folio);
+}
+
+bool rust_helper_filemap_folio_dirty(struct folio *folio)
+{
+	return folio_test_dirty(folio);
+}
+
+void rust_helper_filemap_folio_ref_add(struct folio *folio, long nr)
+{
+	folio_ref_add(folio, nr);
+}
+
+void rust_helper_filemap_folio_ref_sub(struct folio *folio, long nr)
+{
+	folio_ref_sub(folio, nr);
+}
+
+void rust_helper_filemap_folio_set_locked(struct folio *folio)
+{
+	__folio_set_locked(folio);
+}
+
+void rust_helper_filemap_folio_clear_locked(struct folio *folio)
+{
+	__folio_clear_locked(folio);
+}
+
+bool rust_helper_filemap_folio_trylock(struct folio *folio)
+{
+	return folio_trylock(folio);
+}
+
+void rust_helper_filemap_folio_lock(struct folio *folio)
+{
+	folio_lock(folio);
+}
+
+void rust_helper_filemap_folio_unlock(struct folio *folio)
+{
+	folio_unlock(folio);
+}
+
+void rust_helper_filemap_folio_put(struct folio *folio)
+{
+	folio_put(folio);
+}
+
+void rust_helper_filemap_folio_put_refs(struct folio *folio, long nr)
+{
+	folio_put_refs(folio, nr);
+}
+
+void rust_helper_filemap_folio_mark_accessed(struct folio *folio)
+{
+	folio_mark_accessed(folio);
+}
+
+void rust_helper_filemap_folio_clear_idle(struct folio *folio)
+{
+	folio_clear_idle(folio);
+}
+
+void rust_helper_filemap_folio_set_referenced(struct folio *folio)
+{
+	__folio_set_referenced(folio);
+}
+
+void rust_helper_filemap_folio_set_dropbehind(struct folio *folio)
+{
+	__folio_set_dropbehind(folio);
+}
+
+bool rust_helper_filemap_folio_test_clear_dropbehind(struct folio *folio)
+{
+	return folio_test_clear_dropbehind(folio);
+}
+
+void rust_helper_filemap_folio_wait_stable(struct folio *folio)
+{
+	folio_wait_stable(folio);
+}
+
+void rust_helper_filemap_folio_add_lru(struct folio *folio)
+{
+	folio_add_lru(folio);
+}
+
+unsigned int rust_helper_filemap_min_order(const struct address_space *mapping)
+{
+	return mapping_min_folio_order(mapping);
+}
+
+unsigned int rust_helper_filemap_max_order(const struct address_space *mapping)
+{
+	return mapping_max_folio_order(mapping);
+}
+
+bool rust_helper_filemap_kernel_file(const struct address_space *mapping)
+{
+	return test_bit(AS_KERNEL_FILE, &mapping->flags);
+}
+
+bool rust_helper_filemap_shrinkable(const struct address_space *mapping)
+{
+	return mapping_shrinkable(mapping);
+}
+
+bool rust_helper_filemap_can_writeback(struct address_space *mapping)
+{
+	return mapping_can_writeback(mapping);
+}
+
+pgoff_t rust_helper_filemap_align_index(const struct address_space *mapping,
+					pgoff_t index)
+{
+	return mapping_align_index(mapping, index);
+}
+
+gfp_t rust_helper_filemap_mask_reclaim(gfp_t gfp)
+{
+	return gfp & GFP_RECLAIM_MASK;
+}
+
+gfp_t rust_helper_filemap_gfp_set_write(gfp_t gfp)
+{
+	return gfp | __GFP_WRITE;
+}
+
+gfp_t rust_helper_filemap_gfp_clear_fs(gfp_t gfp)
+{
+	return gfp & ~__GFP_FS;
+}
+
+gfp_t rust_helper_filemap_gfp_nowait(gfp_t gfp)
+{
+	gfp &= ~GFP_KERNEL;
+	return gfp | GFP_NOWAIT;
+}
+
+gfp_t rust_helper_filemap_gfp_noretry_nowarn(gfp_t gfp)
+{
+	return gfp | __GFP_NORETRY | __GFP_NOWARN;
+}
+
+bool rust_helper_filemap_gfp_write(gfp_t gfp)
+{
+	return gfp & __GFP_WRITE;
+}
+
+struct mem_cgroup *rust_helper_filemap_set_root_memcg(void)
+{
+	return set_active_memcg(root_mem_cgroup);
+}
+
+void rust_helper_filemap_restore_memcg(struct mem_cgroup *memcg)
+{
+	set_active_memcg(memcg);
+}
+
+int rust_helper_filemap_charge_folio(struct folio *folio, gfp_t gfp)
+{
+	return mem_cgroup_charge(folio, NULL, gfp);
+}
+
+void rust_helper_filemap_uncharge_folio(struct folio *folio)
+{
+	mem_cgroup_uncharge(folio);
+}
+
+noinline int rust_helper_filemap_store_folio(struct address_space *mapping,
+					     struct folio *folio, pgoff_t index,
+					     gfp_t gfp, void **shadowp)
+{
+	XA_STATE_ORDER(xas, &mapping->i_pages, index, folio_order(folio));
+	unsigned int forder = folio_order(folio);
+	bool huge = folio_test_hugetlb(folio);
+	long nr = folio_nr_pages(folio);
+
+	mapping_set_update(&xas, mapping);
+	gfp &= GFP_RECLAIM_MASK;
+
+	for (;;) {
+		int order = -1;
+		void *entry, *old = NULL;
+
+		xas_lock_irq(&xas);
+		xas_for_each_conflict(&xas, entry) {
+			old = entry;
+			if (!xa_is_value(entry)) {
+				xas_set_err(&xas, -EEXIST);
+				goto unlock;
+			}
+			if (order == -1)
+				order = xas_get_order(&xas);
+		}
+
+		if (old) {
+			if (order > 0 && order > forder) {
+				unsigned int split_order = max(forder,
+						xas_try_split_min_order(order));
+
+				BUG_ON(shmem_mapping(mapping));
+				while (order > forder) {
+					xas_set_order(&xas, index, split_order);
+					xas_try_split(&xas, old, order);
+					if (xas_error(&xas))
+						goto unlock;
+					order = split_order;
+					split_order =
+						max(xas_try_split_min_order(order),
+						    forder);
+				}
+				xas_reset(&xas);
+			}
+			if (shadowp)
+				*shadowp = old;
+		}
+
+		xas_store(&xas, folio);
+		if (xas_error(&xas))
+			goto unlock;
+
+		mapping->nrpages += nr;
+		if (!huge) {
+			lruvec_stat_mod_folio(folio, NR_FILE_PAGES, nr);
+			if (folio_test_pmd_mappable(folio))
+				lruvec_stat_mod_folio(folio, NR_FILE_THPS, nr);
+		}
+unlock:
+		xas_unlock_irq(&xas);
+		if (!xas_nomem(&xas, gfp))
+			break;
+		xas_set_order(&xas, index, forder);
+	}
+
+	return xas_error(&xas);
+}
+
+void rust_helper_filemap_trace_add(struct folio *folio)
+{
+	trace_mm_filemap_add_to_page_cache(folio);
+}
+
+void rust_helper_filemap_trace_delete(struct folio *folio)
+{
+	trace_mm_filemap_delete_from_page_cache(folio);
+}
+
+void rust_helper_filemap_unaccount_folio(struct address_space *mapping,
+					 struct folio *folio)
+{
+	filemap_unaccount_folio(mapping, folio);
+}
+
+void rust_helper_filemap_delete_folio(struct address_space *mapping,
+				      struct folio *folio, void *shadow)
+{
+	page_cache_delete(mapping, folio, shadow);
+}
+
+void rust_helper_filemap_workingset_refault(struct folio *folio, void *shadow)
+{
+	workingset_refault(folio, shadow);
+}
+
+void rust_helper_filemap_kernel_file_add(struct folio *folio)
+{
+	mod_node_page_state(folio_pgdat(folio), NR_KERNEL_FILE_PAGES,
+			    folio_nr_pages(folio));
+}
+
+void rust_helper_filemap_dropbehind_cleanup(struct address_space *mapping,
+					    struct folio *folio)
+{
+	struct bdi_writeback *wb;
+	struct wb_lock_cookie cookie = {};
+	long nr = folio_nr_pages(folio);
+
+	wb = unlocked_inode_to_wb_begin(mapping->host, &cookie);
+	wb_stat_mod(wb, WB_DONTCACHE_DIRTY, -nr);
+	unlocked_inode_to_wb_end(mapping->host, &cookie);
+}
+
+void rust_helper_filemap_remove_lock(struct address_space *mapping)
+{
+	spin_lock(&mapping->host->i_lock);
+	xa_lock_irq(&mapping->i_pages);
+}
+
+void rust_helper_filemap_remove_unlock(struct address_space *mapping)
+{
+	xa_unlock_irq(&mapping->i_pages);
+}
+
+void rust_helper_filemap_remove_host_unlock(struct address_space *mapping)
+{
+	spin_unlock(&mapping->host->i_lock);
+}
+
+void rust_helper_filemap_inode_lru_add(struct address_space *mapping)
+{
+	inode_lru_list_add(mapping->host);
+}
+
+void rust_helper_filemap_free_callback(struct address_space *mapping,
+				       struct folio *folio)
+{
+	void (*free_folio)(struct folio *) = mapping->a_ops->free_folio;
+
+	if (free_folio)
+		free_folio(folio);
+}
+
+void *rust_helper_filemap_get_entry(struct address_space *mapping,
+				    pgoff_t index)
+{
+	return filemap_get_entry(mapping, index);
+}
+
+bool rust_helper_filemap_entry_is_value(const void *entry)
+{
+	return xa_is_value(entry);
+}
+
+bool rust_helper_filemap_is_error(const void *value)
+{
+	return IS_ERR(value);
+}
+
+struct folio *rust_helper_filemap_alloc_folio(gfp_t gfp, unsigned int order,
+					      struct mempolicy *policy)
+{
+	return filemap_alloc_folio(gfp, order, policy);
+}
+
+void rust_helper_filemap_warn_missing_lock(void)
+{
+	WARN_ON_ONCE(1);
+}
+
+void rust_helper_filemap_warn_active(struct folio *folio)
+{
+	WARN_ON_ONCE(folio_test_active(folio));
+}
+
+void rust_helper_filemap_bug(void)
+{
+	BUG();
+}
+
+#ifdef CONFIG_FILEMAP_PAGE_CACHE_KUNIT_TEST
+static atomic_t filemap_page_cache_test_failure = ATOMIC_INIT(0);
+static atomic_t filemap_page_cache_test_failure_count = ATOMIC_INIT(0);
+
+bool rust_helper_filemap_test_fail(unsigned int stage)
+{
+	if (atomic_cmpxchg(&filemap_page_cache_test_failure, stage, 0) != stage)
+		return false;
+
+	atomic_inc(&filemap_page_cache_test_failure_count);
+	return true;
+}
+
+void rust_filemap_test_fail_next(unsigned int stage)
+{
+	atomic_set(&filemap_page_cache_test_failure, stage);
+}
+
+unsigned int rust_filemap_test_failure_count(void)
+{
+	return atomic_read(&filemap_page_cache_test_failure_count);
+}
+#endif
+#endif /* CONFIG_RUST_FILEMAP_PAGE_CACHE */

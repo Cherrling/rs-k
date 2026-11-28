@@ -613,6 +613,7 @@ rust_non_gpl_exports := \
 	__folio_alloc_noprof \
 	__free_pages \
 	free_pages \
+	__filemap_get_folio_mpol \
 	rw_verify_area \
 	vfs_llseek \
 	__put_cred \
@@ -865,6 +866,9 @@ rust_unexported_symbols := \
 	__consume_stateless_skb \
 	__alloc_pages_noprof \
 	free_pages_nolock \
+	__filemap_add_folio \
+	__filemap_remove_folio \
+	filemap_remove_folio \
 	alloc_skb_for_msg \
 	skb_morph \
 	alloc_inode \

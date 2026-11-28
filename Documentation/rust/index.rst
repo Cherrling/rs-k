@@ -54,6 +54,7 @@ more details.
     native-skb-lifecycle
     native-page-folio-release
     native-page-alloc-free
+    native-filemap-page-cache
     native-port-coverage
     dup-task-struct
     task-teardown
