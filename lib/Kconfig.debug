@@ -3142,6 +3142,21 @@ config UDP_CORE_KUNIT_TEST
 
 	  If unsure, say N.
 
+config TCP_CONNECTION_CORE_KUNIT_TEST
+	bool "KUnit test for TCP connection and request state" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y && INET
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit tests for TCP socket initialization and
+	  destruction, outbound connection validation and rollback, SYN request
+	  admission, receive-window negotiation, receive checksum recovery,
+	  state dispatch, failure injection, and concurrent socket lifecycle.
+
+	  The behavior cases run with either the C implementation or the native
+	  Rust implementation selected.
+
+	  If unsure, say N.
+
 config TASK_RELEASE_KUNIT_TEST
 	bool "KUnit test for zombie task release" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y

@@ -399,6 +399,8 @@ mod task_release;
 mod task_teardown;
 #[cfg(CONFIG_RUST_TASK_WORK)]
 mod task_work;
+#[cfg(CONFIG_RUST_TCP_CONNECTION_CORE)]
+mod tcp_connection;
 pub mod time;
 #[cfg(CONFIG_RUST_TIMERQUEUE)]
 mod timerqueue_core;

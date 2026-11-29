@@ -3019,6 +3019,53 @@ receive charge can exceed a memory limit or leak forwarding credit. A wrong
 producer or receive transition can reorder, lose, double-free, or block a
 datagram. A wrong dispatch transition can bypass security or checksum policy.
 
+TCP connection and request state
+--------------------------------
+
+Status: ``migrated``.
+
+Evidence: :doc:`native-tcp-connection-core`.
+
+Rust directly defines ``tcp_v4_connect()``, ``tcp_v4_conn_request()``,
+``tcp_openreq_init_rwin()``, ``tcp_v4_do_rcv()``, ``tcp_v4_init_sock()``, and
+``tcp_v4_destroy_sock()``. All six entries remain internal.
+
+Rust owns outbound address and route validation, source and destination
+publication, connect hashing and selected-port route replacement, sequence and
+identifier initialization, deferred Fast Open return, and every connection
+rollback transition. Rust also owns SYN request route admission, request
+receive-window negotiation, established and listener receive dispatch,
+checksum and reset recovery, and final socket cleanup order.
+
+C retains socket, TCP, request, route, timer, and skb layouts. C also retains
+route, hash, port, Fast Open, congestion-control, upper-layer protocol,
+receive-state, reset, cookie, packet transmission, tracing, statistics, and
+export metadata. The helper ABI is in
+``include/linux/tcp-connection-rust.h``.
+
+Test: Native, PREEMPT_RT, and DEBUG_VFS with PREEMPT_RT passed SMP1 and SMP4
+with fourteen of fourteen cases. Fallback, C-only, and KASAN with lockdep passed
+SMP1 and SMP4 with eight of eight cases. Coverage includes socket lifecycle,
+connect validation and rollback, request admission, request window selection,
+listener receive dispatch, IPv4 protocol delivery, checksum recovery, failure
+injection, and four concurrent workers.
+
+Native ``rust/kernel.o`` defines all six entries. Native
+``net/ipv4/tcp_ipv4.o`` and ``net/ipv4/tcp_minisocks.o`` define none. Fallback
+and C-only objects retain the original implementations. Native
+``Module.symvers`` contains no export for a migrated entry. GPL and
+proprietary modules reject all six internal symbols. Reverse disassembly shows
+the connection, request-window, receive-dispatch, and teardown policy paths.
+
+Rustfmt, Clippy, Rustdoc, focused Sphinx, strict checkpatch, and
+``git diff --check`` pass. Strict checkpatch reports only the retained Fast
+Open invariant. The ``W=1`` build compiles the package objects.
+
+Risk: A wrong connect transition can leak a route or publish invalid socket
+state. A wrong request-window transition can advertise an invalid window. A
+wrong receive transition can bypass checksum or reset policy. A wrong destroy
+order can retain timers, queues, protocol state, or bind references.
+
 Direct-entry audit
 ------------------
 
@@ -5695,8 +5742,8 @@ Core networking
 
   The generic skb lifecycle is complete. Continue with the page and frame,
   receive, transmit, route, neighbour, UDP, and TCP production paths. The
-  route, neighbour, and UDP boundaries are complete. TCP connection and
-  request state remains.
+  page, network, route, neighbour, UDP, and TCP Wave 2 boundaries are complete.
+  A broader networking inventory remains.
 
 Device drivers
   Status: ``pending``.

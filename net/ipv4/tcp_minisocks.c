@@ -25,6 +25,7 @@
 #include <net/busy_poll.h>
 #include <net/rstreason.h>
 #include <net/psp.h>
+#include <linux/tcp-connection-rust.h>
 
 static bool tcp_in_window(u32 seq, u32 end_seq, u32 s_win, u32 e_win)
 {
@@ -428,6 +429,7 @@ void tcp_twsk_purge(struct list_head *net_exit_list)
 /* Warning : This function is called without sk_listener being locked.
  * Be sure to read socket fields once, as their value could change under us.
  */
+#ifndef CONFIG_RUST_TCP_CONNECTION_CORE
 void tcp_openreq_init_rwin(struct request_sock *req,
 			   const struct sock *sk_listener,
 			   const struct dst_entry *dst)
@@ -466,6 +468,7 @@ void tcp_openreq_init_rwin(struct request_sock *req,
 		rcv_wnd);
 	ireq->rcv_wscale = rcv_wscale;
 }
+#endif /* !CONFIG_RUST_TCP_CONNECTION_CORE */
 
 static void tcp_ecn_openreq_child(struct sock *sk,
 				  const struct request_sock *req,

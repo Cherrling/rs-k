@@ -60,6 +60,7 @@
 #include <linux/slab.h>
 #include <linux/sched.h>
 #include <linux/sock_diag.h>
+#include <linux/tcp-connection-rust.h>
 
 #include <net/aligned_data.h>
 #include <net/net_namespace.h>
@@ -217,6 +218,7 @@ static int tcp_v4_pre_connect(struct sock *sk, struct sockaddr_unsized *uaddr,
 	return BPF_CGROUP_RUN_PROG_INET4_CONNECT(sk, uaddr, &addr_len);
 }
 
+#ifndef CONFIG_RUST_TCP_CONNECTION_CORE
 /* This will initiate an outgoing connection. */
 int tcp_v4_connect(struct sock *sk, struct sockaddr_unsized *uaddr, int addr_len)
 {
@@ -361,6 +363,7 @@ failure:
 	inet->inet_dport = 0;
 	return err;
 }
+#endif /* !CONFIG_RUST_TCP_CONNECTION_CORE */
 
 /*
  * This routine reacts to ICMP_FRAG_NEEDED mtu indications as defined in RFC1191.
@@ -1652,6 +1655,7 @@ const struct tcp_request_sock_ops tcp_request_sock_ipv4_ops = {
 	.send_synack	=	tcp_v4_send_synack,
 };
 
+#ifndef CONFIG_RUST_TCP_CONNECTION_CORE
 int tcp_v4_conn_request(struct sock *sk, struct sk_buff *skb)
 {
 	/* Never answer to SYNs send to broadcast or multicast */
@@ -1665,6 +1669,7 @@ drop:
 	tcp_listendrop(sk);
 	return 0;
 }
+#endif /* !CONFIG_RUST_TCP_CONNECTION_CORE */
 
 
 /*
@@ -1827,6 +1832,7 @@ INDIRECT_CALLABLE_DECLARE(struct dst_entry *ipv4_dst_check(struct dst_entry *,
  * This is because we cannot sleep with the original spinlock
  * held.
  */
+#ifndef CONFIG_RUST_TCP_CONNECTION_CORE
 int tcp_v4_do_rcv(struct sock *sk, struct sk_buff *skb)
 {
 	enum skb_drop_reason reason;
@@ -1897,6 +1903,7 @@ err_discard:
 	TCP_INC_STATS(sock_net(sk), TCP_MIB_INERRS);
 	goto discard;
 }
+#endif /* !CONFIG_RUST_TCP_CONNECTION_CORE */
 
 enum skb_drop_reason tcp_add_backlog(struct sock *sk, struct sk_buff *skb)
 {
@@ -2393,6 +2400,7 @@ static void tcp4_destruct_sock(struct sock *sk)
 /* NOTE: A lot of things set to zero explicitly by call to
  *       sk_alloc() so need not be done here.
  */
+#ifndef CONFIG_RUST_TCP_CONNECTION_CORE
 static int tcp_v4_init_sock(struct sock *sk)
 {
 	struct inet_connection_sock *icsk = inet_csk(sk);
@@ -2408,6 +2416,7 @@ static int tcp_v4_init_sock(struct sock *sk)
 
 	return 0;
 }
+#endif /* !CONFIG_RUST_TCP_CONNECTION_CORE */
 
 static void tcp_release_user_frags(struct sock *sk)
 {
@@ -2420,6 +2429,7 @@ static void tcp_release_user_frags(struct sock *sk)
 #endif
 }
 
+#ifndef CONFIG_RUST_TCP_CONNECTION_CORE
 void tcp_v4_destroy_sock(struct sock *sk)
 {
 	struct tcp_sock *tp = tcp_sk(sk);
@@ -2458,6 +2468,7 @@ void tcp_v4_destroy_sock(struct sock *sk)
 
 	sk_sockets_allocated_dec(sk);
 }
+#endif /* !CONFIG_RUST_TCP_CONNECTION_CORE */
 
 #ifdef CONFIG_PROC_FS
 /* Proc filesystem TCP sock list dumping. */
@@ -3344,6 +3355,473 @@ void tcp4_proc_exit(void)
 	unregister_pernet_subsys(&tcp4_net_ops);
 }
 #endif /* CONFIG_PROC_FS */
+
+#ifdef CONFIG_RUST_TCP_CONNECTION_CORE
+
+#ifdef CONFIG_TCP_CONNECTION_CORE_KUNIT_TEST
+static unsigned int rust_tcp_test_failures;
+static unsigned int rust_tcp_test_failure_count_value;
+static unsigned int rust_tcp_test_events[RUST_TCP_EVENT_MAX];
+
+bool rust_helper_tcp_test_failure(unsigned int stage)
+{
+	if (rust_tcp_test_failures != stage)
+		return false;
+
+	rust_tcp_test_failures = 0;
+	rust_tcp_test_failure_count_value++;
+	return true;
+}
+
+void rust_tcp_test_fail_next(unsigned int stage)
+{
+	rust_tcp_test_failures = stage;
+}
+
+void rust_tcp_test_reset(void)
+{
+	rust_tcp_test_failures = 0;
+	rust_tcp_test_failure_count_value = 0;
+	memset(rust_tcp_test_events, 0, sizeof(rust_tcp_test_events));
+}
+
+unsigned int rust_tcp_test_failure_count(void)
+{
+	return rust_tcp_test_failure_count_value;
+}
+
+void rust_helper_tcp_test_event(unsigned int event)
+{
+	if (event < RUST_TCP_EVENT_MAX)
+		rust_tcp_test_events[event]++;
+}
+
+unsigned int rust_tcp_test_event_count(unsigned int event)
+{
+	return event < RUST_TCP_EVENT_MAX ? rust_tcp_test_events[event] : 0;
+}
+#endif
+
+bool rust_helper_tcp_connect_route_error(const struct rtable *rt)
+{
+	return IS_ERR(rt);
+}
+
+int rust_helper_tcp_connect_route_errno(const struct rtable *rt)
+{
+	return PTR_ERR(rt);
+}
+
+struct rtable *rust_helper_tcp_connect_route(struct sock *sk,
+					     struct sockaddr_unsized *uaddr,
+					     __be32 *daddr, __be16 *orig_sport,
+					     __be16 *orig_dport)
+{
+	struct sockaddr_in *usin = (struct sockaddr_in *)uaddr;
+	struct inet_sock *inet = inet_sk(sk);
+	struct ip_options_rcu *inet_opt;
+	__be32 nexthop = usin->sin_addr.s_addr;
+	struct flowi4 *fl4 = &inet->cork.fl.u.ip4;
+	struct rtable *rt;
+
+	inet_opt = rcu_dereference_protected(inet->inet_opt,
+					     lockdep_sock_is_held(sk));
+	if (inet_opt && inet_opt->opt.srr) {
+		if (!nexthop)
+			return ERR_PTR(-EINVAL);
+		nexthop = inet_opt->opt.faddr;
+	}
+
+	*orig_sport = inet->inet_sport;
+	*orig_dport = usin->sin_port;
+	rt = ip_route_connect(fl4, nexthop, inet->inet_saddr,
+			      sk->sk_bound_dev_if, IPPROTO_TCP, *orig_sport,
+			      *orig_dport, sk);
+	if (!IS_ERR(rt))
+		*daddr = (!inet_opt || !inet_opt->opt.srr) ?
+				 fl4->daddr :
+				 usin->sin_addr.s_addr;
+	return rt;
+}
+
+void rust_helper_tcp_connect_route_put(struct rtable *rt)
+{
+	ip_rt_put(rt);
+}
+
+void rust_helper_tcp_connect_route_error_stats(struct sock *sk, int err)
+{
+	if (err == -ENETUNREACH)
+		IP_INC_STATS(sock_net(sk), IPSTATS_MIB_OUTNOROUTES);
+}
+
+bool rust_helper_tcp_connect_route_unicast(const struct rtable *rt)
+{
+	return !(rt->rt_flags & (RTCF_MULTICAST | RTCF_BROADCAST));
+}
+
+int rust_helper_tcp_connect_prepare(struct sock *sk, __be32 daddr, __be16 dport)
+{
+	struct inet_sock *inet = inet_sk(sk);
+	struct tcp_sock *tp = tcp_sk(sk);
+	struct ip_options_rcu *inet_opt;
+	int err;
+
+	inet_opt = rcu_dereference_protected(inet->inet_opt,
+					     lockdep_sock_is_held(sk));
+	if (!inet->inet_saddr) {
+		err = inet_bhash2_update_saddr(sk, &inet->cork.fl.u.ip4.saddr,
+					       AF_INET);
+		if (err)
+			return err;
+	} else {
+		sk_rcv_saddr_set(sk, inet->inet_saddr);
+	}
+
+	if (tp->rx_opt.ts_recent_stamp && inet->inet_daddr != daddr) {
+		tp->rx_opt.ts_recent = 0;
+		tp->rx_opt.ts_recent_stamp = 0;
+		if (likely(!tp->repair))
+			WRITE_ONCE(tp->write_seq, 0);
+	}
+
+	inet->inet_dport = dport;
+	sk_daddr_set(sk, daddr);
+	inet_csk(sk)->icsk_ext_hdr_len = psp_sk_overhead(sk);
+	if (inet_opt)
+		inet_csk(sk)->icsk_ext_hdr_len += inet_opt->opt.optlen;
+	tp->rx_opt.mss_clamp = TCP_MSS_DEFAULT;
+	return 0;
+}
+
+void rust_helper_tcp_set_state(struct sock *sk, int state)
+{
+	tcp_set_state(sk, state);
+}
+
+int rust_helper_tcp_connect_hash(struct sock *sk)
+{
+	return inet_hash_connect(&sock_net(sk)->ipv4.tcp_death_row, sk);
+}
+
+void rust_helper_tcp_connect_txhash(struct sock *sk)
+{
+	sk_set_txhash(sk);
+}
+
+int rust_helper_tcp_connect_commit(struct sock *sk, struct rtable **rt,
+				   __be16 orig_sport, __be16 orig_dport)
+{
+	struct inet_sock *inet = inet_sk(sk);
+	struct tcp_sock *tp = tcp_sk(sk);
+	struct flowi4 *fl4 = &inet->cork.fl.u.ip4;
+	struct rtable *new_rt;
+
+	new_rt = ip_route_newports(fl4, *rt, orig_sport, orig_dport,
+				   inet->inet_sport, inet->inet_dport, sk);
+	*rt = NULL;
+	if (IS_ERR(new_rt))
+		return PTR_ERR(new_rt);
+
+	tp->tcp_usec_ts = dst_tcp_usec_ts(&new_rt->dst);
+	sk->sk_gso_type = SKB_GSO_TCPV4;
+	sk_setup_caps(sk, &new_rt->dst);
+	return 0;
+}
+
+void rust_helper_tcp_connect_secure_seq(struct sock *sk, __be16 dport)
+{
+	struct inet_sock *inet = inet_sk(sk);
+	struct tcp_sock *tp = tcp_sk(sk);
+	union tcp_seq_and_ts_off st;
+
+	if (tp->repair)
+		return;
+
+	st = secure_tcp_seq_and_ts_off(sock_net(sk), inet->inet_saddr,
+				       inet->inet_daddr, inet->inet_sport,
+				       dport);
+	if (!tp->write_seq)
+		WRITE_ONCE(tp->write_seq, st.seq);
+	WRITE_ONCE(tp->tsoffset, st.ts_off);
+}
+
+void rust_helper_tcp_connect_random_id(struct sock *sk)
+{
+	atomic_set(&inet_sk(sk)->inet_id, get_random_u16());
+}
+
+bool rust_helper_tcp_connect_fastopen(struct sock *sk, int *err)
+{
+	return tcp_fastopen_defer_connect(sk, err);
+}
+
+int rust_helper_tcp_connect_finish(struct sock *sk)
+{
+	return tcp_connect(sk);
+}
+
+void rust_helper_tcp_connect_rollback(struct sock *sk)
+{
+	inet_bhash2_reset_saddr(sk);
+	sk->sk_route_caps = 0;
+	inet_sk(sk)->inet_dport = 0;
+}
+
+bool rust_helper_tcp_conn_request_route_allowed(const struct sk_buff *skb)
+{
+	return !(skb_rtable(skb)->rt_flags & (RTCF_BROADCAST | RTCF_MULTICAST));
+}
+
+int rust_helper_tcp_conn_request_core(struct sock *sk, struct sk_buff *skb)
+{
+	return tcp_conn_request(&tcp_request_sock_ops,
+				&tcp_request_sock_ipv4_ops, sk, skb);
+}
+
+void rust_helper_tcp_listendrop(struct sock *sk)
+{
+	tcp_listendrop(sk);
+}
+
+int rust_helper_tcp_rwin_full_space(const struct sock *sk)
+{
+	return tcp_full_space(sk);
+}
+
+u32 rust_helper_tcp_rwin_mss(const struct sock *sk, const struct dst_entry *dst)
+{
+	return tcp_mss_clamp(tcp_sk(sk), tcp_dst_advmss(dst));
+}
+
+u32 rust_helper_tcp_rwin_window_clamp(const struct sock *sk)
+{
+	return READ_ONCE(tcp_sk(sk)->window_clamp);
+}
+
+u32 rust_helper_tcp_rwin_dst_window(const struct dst_entry *dst)
+{
+	return dst_metric(dst, RTAX_WINDOW);
+}
+
+u32 rust_helper_tcp_rwin_dst_initial(const struct dst_entry *dst)
+{
+	return dst_metric(dst, RTAX_INITRWND);
+}
+
+bool rust_helper_tcp_rwin_user_locked(const struct sock *sk)
+{
+	return sk->sk_userlocks & SOCK_RCVBUF_LOCK;
+}
+
+u32 rust_helper_tcp_rwin_bpf(struct request_sock *req)
+{
+	return tcp_rwnd_init_bpf((struct sock *)req);
+}
+
+bool rust_helper_tcp_rwin_tstamp_ok(const struct request_sock *req)
+{
+	return inet_rsk(req)->tstamp_ok;
+}
+
+bool rust_helper_tcp_rwin_wscale_ok(const struct request_sock *req)
+{
+	return inet_rsk(req)->wscale_ok;
+}
+
+void rust_helper_tcp_rwin_select(const struct sock *sk, int space, u32 mss,
+				 u32 *rcv_wnd, u32 *window_clamp,
+				 bool wscale_ok, u8 *rcv_wscale, u32 initial)
+{
+	tcp_select_initial_window(sk, space, mss, rcv_wnd, window_clamp,
+				  wscale_ok, rcv_wscale, initial);
+}
+
+void rust_helper_tcp_rwin_store(struct request_sock *req, u32 rcv_wnd,
+				u32 window_clamp, u8 rcv_wscale)
+{
+	req->rsk_rcv_wnd = rcv_wnd;
+	req->rsk_window_clamp = window_clamp;
+	inet_rsk(req)->rcv_wscale = rcv_wscale;
+}
+
+int rust_helper_tcp_state(const struct sock *sk)
+{
+	return sk->sk_state;
+}
+
+unsigned int rust_helper_tcp_rx_policy(struct sock *sk, struct sk_buff *skb)
+{
+	return psp_sk_rx_policy_check(sk, skb);
+}
+
+void rust_helper_tcp_rx_established(struct sock *sk, struct sk_buff *skb)
+{
+	struct dst_entry *dst;
+
+	dst = rcu_dereference_protected(sk->sk_rx_dst,
+					lockdep_sock_is_held(sk));
+	sock_rps_save_rxhash(sk, skb);
+	sk_mark_napi_id(sk, skb);
+	if (dst && unlikely(dst != skb_dst(skb))) {
+		if (sk->sk_rx_dst_ifindex != skb->skb_iif ||
+		    !INDIRECT_CALL_1(dst->ops->check, ipv4_dst_check, dst, 0)) {
+			RCU_INIT_POINTER(sk->sk_rx_dst, NULL);
+			dst_release(dst);
+		}
+	}
+	tcp_rcv_established(sk, skb);
+}
+
+bool rust_helper_tcp_rx_checksum(struct sk_buff *skb)
+{
+	return tcp_checksum_complete(skb);
+}
+
+struct sock *rust_helper_tcp_rx_cookie(struct sock *sk, struct sk_buff *skb)
+{
+	return tcp_v4_cookie_check(sk, skb);
+}
+
+unsigned int rust_helper_tcp_rx_child(struct sock *sk, struct sock *child,
+				      struct sk_buff *skb)
+{
+	return tcp_child_process(sk, child, skb);
+}
+
+void rust_helper_tcp_sock_put(struct sock *sk)
+{
+	sock_put(sk);
+}
+
+void rust_helper_tcp_rx_save_rps(struct sock *sk, struct sk_buff *skb)
+{
+	sock_rps_save_rxhash(sk, skb);
+}
+
+unsigned int rust_helper_tcp_rx_state(struct sock *sk, struct sk_buff *skb)
+{
+	return tcp_rcv_state_process(sk, skb);
+}
+
+void rust_helper_tcp_rx_reset(struct sock *sk, struct sk_buff *skb,
+			      unsigned int reason)
+{
+	tcp_v4_send_reset(sk, skb, sk_rst_convert_drop_reason(reason));
+}
+
+void rust_helper_tcp_rx_drop(struct sock *sk, struct sk_buff *skb,
+			     unsigned int reason)
+{
+	sk_skb_reason_drop(sk, skb, reason);
+}
+
+void rust_helper_tcp_rx_input_error(struct sock *sk)
+{
+	TCP_INC_STATS(sock_net(sk), TCP_MIB_INERRS);
+}
+
+void rust_helper_tcp_rx_checksum_error(struct sock *sk, struct sk_buff *skb)
+{
+	trace_tcp_bad_csum(skb);
+	TCP_INC_STATS(sock_net(sk), TCP_MIB_CSUMERRORS);
+}
+
+void rust_helper_tcp_init_sock(struct sock *sk)
+{
+	tcp_init_sock(sk);
+}
+
+void rust_helper_tcp_init_ipv4_ops(struct sock *sk)
+{
+	inet_csk(sk)->icsk_af_ops = &ipv4_specific;
+#if defined(CONFIG_TCP_MD5SIG) || defined(CONFIG_TCP_AO)
+	tcp_sk(sk)->af_specific = &tcp_sock_ipv4_specific;
+	sk->sk_destruct = tcp4_destruct_sock;
+#endif
+}
+
+void rust_helper_tcp_destroy_release_frags(struct sock *sk)
+{
+	tcp_release_user_frags(sk);
+}
+
+void rust_helper_tcp_destroy_user_frags(struct sock *sk)
+{
+	xa_destroy(&sk->sk_user_frags);
+}
+
+void rust_helper_tcp_destroy_trace(struct sock *sk)
+{
+	trace_tcp_destroy_sock(sk);
+}
+
+void rust_helper_tcp_destroy_xmit_timers(struct sock *sk)
+{
+	tcp_clear_xmit_timers(sk);
+}
+
+void rust_helper_tcp_destroy_congestion(struct sock *sk)
+{
+	tcp_cleanup_congestion_control(sk);
+}
+
+void rust_helper_tcp_destroy_ulp(struct sock *sk)
+{
+	tcp_cleanup_ulp(sk);
+}
+
+void rust_helper_tcp_destroy_write_queue(struct sock *sk)
+{
+	tcp_write_queue_purge(sk);
+}
+
+void rust_helper_tcp_destroy_fastopen_check(struct sock *sk)
+{
+	tcp_fastopen_active_disable_ofo_check(sk);
+}
+
+void rust_helper_tcp_destroy_ofo_queue(struct sock *sk)
+{
+	skb_rbtree_purge(&tcp_sk(sk)->out_of_order_queue);
+}
+
+bool rust_helper_tcp_destroy_has_bind_hash(const struct sock *sk)
+{
+	return inet_csk(sk)->icsk_bind_hash;
+}
+
+void rust_helper_tcp_destroy_put_port(struct sock *sk)
+{
+	inet_put_port(sk);
+}
+
+void rust_helper_tcp_destroy_check_fastopen_req(struct sock *sk)
+{
+	BUG_ON(rcu_access_pointer(tcp_sk(sk)->fastopen_rsk));
+}
+
+void rust_helper_tcp_destroy_fastopen_req(struct sock *sk)
+{
+	tcp_free_fastopen_req(tcp_sk(sk));
+}
+
+void rust_helper_tcp_destroy_fastopen_cipher(struct sock *sk)
+{
+	tcp_fastopen_destroy_cipher(sk);
+}
+
+void rust_helper_tcp_destroy_saved_syn(struct sock *sk)
+{
+	tcp_saved_syn_free(tcp_sk(sk));
+}
+
+void rust_helper_tcp_destroy_socket_accounting(struct sock *sk)
+{
+	sk_sockets_allocated_dec(sk);
+}
+
+#endif /* CONFIG_RUST_TCP_CONNECTION_CORE */
 
 struct proto tcp_prot = {
 	.name			= "TCP",

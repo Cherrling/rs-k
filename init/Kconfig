@@ -2643,6 +2643,29 @@ config RUST_UDP_CORE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_TCP_CONNECTION_CORE
+	bool "Rust implementation of TCP connection and request state"
+	depends on RUST && INET
+	default y
+	help
+	  Use Rust to directly define IPv4 TCP connection establishment,
+	  SYN request admission, request receive-window negotiation, connection
+	  receive dispatch, socket initialization, and socket destruction.
+
+	  Rust owns connection validation and rollback, request admission,
+	  initial receive-window selection, established and listener state
+	  dispatch, checksum and reset recovery, and final socket cleanup order.
+
+	  C retains socket, request, route, timer, and skb layouts. C also retains
+	  hash, lock, RCU, route, timer, congestion, ULP, Fast Open, packet
+	  transmission, tracing, statistics, and the original export metadata.
+
+	  The complete C implementation remains available when this option is
+	  disabled.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_TASK_TEARDOWN
 	bool "Rust implementation of final task teardown"
 	depends on RUST
