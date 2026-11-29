@@ -2566,6 +2566,32 @@ config RUST_NETWORK_RX_DISPATCH
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_NETWORK_TX_QDISC
+	bool "Rust implementation of transmit queues and qdisc policy"
+	depends on RUST && NET && NET_SCHED
+	default y
+	help
+	  Use Rust to directly define transmit queue selection, noqueue
+	  transmission, generic qdisc enqueue, dequeue, retry, and reset.
+
+	  Rust owns packet preparation, cgroup and egress sequencing, XPS,
+	  socket queue caching, device queue selection, lockless and locked
+	  qdisc bypass, deferred-list draining, stopped queue handling,
+	  driver busy requeue, transmit budgets, qdisc allocation rollback,
+	  default creation, and queue reset policy.
+
+	  C retains skb, network-device, transmit-queue, qdisc, XPS, socket,
+	  and statistics layouts. C also retains RCU, bottom-half context,
+	  spinlocks, skb and llist primitives, per-CPU allocation, tracing,
+	  qdisc algorithms, driver callbacks, traffic control, netfilter,
+	  and the original export metadata.
+
+	  The complete C implementation remains available when this option
+	  is disabled.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_TASK_TEARDOWN
 	bool "Rust implementation of final task teardown"
 	depends on RUST

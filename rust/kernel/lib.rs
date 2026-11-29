@@ -58,6 +58,8 @@ pub mod acpi;
 pub mod alloc;
 #[cfg(CONFIG_AUXILIARY_BUS)]
 pub mod auxiliary;
+#[cfg(CONFIG_RUST_BIO_BLOCK_LIFECYCLE)]
+mod bio_block_lifecycle;
 pub mod bitfield;
 pub mod bitmap;
 #[cfg(CONFIG_RUST_BITMAP_OPS)]
@@ -65,8 +67,6 @@ mod bitmap_ops;
 pub mod bits;
 #[cfg(CONFIG_BLOCK)]
 pub mod block;
-#[cfg(CONFIG_RUST_BIO_BLOCK_LIFECYCLE)]
-mod bio_block_lifecycle;
 #[cfg(CONFIG_RUST_BRK)]
 mod brk;
 #[cfg(CONFIG_RUST_BTREE)]
@@ -263,8 +263,16 @@ mod mremap_resize;
 mod mremap_to;
 #[cfg(CONFIG_RUST_MUTEX)]
 mod mutex_core;
+#[cfg(CONFIG_RUST_NAPI_LIFECYCLE)]
+mod napi_lifecycle;
 #[cfg(CONFIG_NET)]
 pub mod net;
+#[cfg(CONFIG_RUST_NETDEV_LIFECYCLE)]
+mod netdev_lifecycle;
+#[cfg(CONFIG_RUST_NETWORK_RX_DISPATCH)]
+mod network_rx_dispatch;
+#[cfg(CONFIG_RUST_NETWORK_TX_QDISC)]
+mod network_tx_qdisc;
 #[cfg(CONFIG_RUST_NSPROXY_LIFECYCLE)]
 mod nsproxy_lifecycle;
 pub mod num;
@@ -364,12 +372,6 @@ mod signal_wake_select;
 #[cfg(CONFIG_RUST_SIGNAL_WAKE_STATE)]
 mod signal_wake_state;
 pub mod sizes;
-#[cfg(CONFIG_RUST_NETDEV_LIFECYCLE)]
-mod netdev_lifecycle;
-#[cfg(CONFIG_RUST_NAPI_LIFECYCLE)]
-mod napi_lifecycle;
-#[cfg(CONFIG_RUST_NETWORK_RX_DISPATCH)]
-mod network_rx_dispatch;
 #[cfg(CONFIG_RUST_SKB_LIFECYCLE)]
 mod skb_lifecycle;
 #[cfg(CONFIG_SOC_BUS)]

@@ -3098,6 +3098,21 @@ config NETWORK_RX_DISPATCH_KUNIT_TEST
 
 	  If unsure, say N.
 
+config NETWORK_TX_QDISC_KUNIT_TEST
+	bool "KUnit test for network transmit queues and qdisc" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y && NET_SCHED
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit tests for network transmit queue
+	  selection, noqueue transmission, qdisc enqueue and bypass,
+	  stopped queues, driver busy requeue, reset, budget exhaustion,
+	  failure injection, and concurrent transmission.
+
+	  The behavior cases run with either the C implementation or the
+	  native Rust implementation selected.
+
+	  If unsure, say N.
+
 config TASK_RELEASE_KUNIT_TEST
 	bool "KUnit test for zombie task release" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y

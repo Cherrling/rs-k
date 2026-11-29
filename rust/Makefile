@@ -666,6 +666,13 @@ rust_non_gpl_exports := \
 	netif_receive_skb_core \
 	netif_receive_skb \
 	netif_receive_skb_list \
+	dev_pick_tx_zero \
+	sk_tx_queue_get \
+	netdev_pick_tx \
+	__dev_queue_xmit \
+	__dev_direct_xmit \
+	qdisc_create_dflt \
+	qdisc_reset \
 	__filemap_get_folio_mpol \
 	rw_verify_area \
 	vfs_llseek \
@@ -940,6 +947,13 @@ rust_unexported_symbols := \
 	__netif_receive_skb_core \
 	__netif_receive_skb \
 	netif_receive_skb_list_internal \
+	netdev_core_pick_tx \
+	__dev_xmit_skb \
+	sch_direct_xmit \
+	dequeue_skb \
+	qdisc_restart \
+	__qdisc_run \
+	qdisc_alloc \
 	__filemap_add_folio \
 	__filemap_remove_folio \
 	filemap_remove_folio \
@@ -1269,7 +1283,8 @@ rust_unexported_symbols := \
 rust_c_gpl_exports := \
 	netdev_is_rx_handler_busy \
 	netdev_rx_handler_register \
-	netdev_rx_handler_unregister
+	netdev_rx_handler_unregister \
+	validate_xmit_skb_list
 
 rust_exports = $(NM) -p --defined-only $(1) | awk '$$2~/(T|R|D|B)/ && $$3!~/__(pfx|cfi|odr_asan)/ { printf $(2),$$3 }'
 rust_auto_export_skip := $(rust_non_gpl_exports) $(rust_c_gpl_exports) \

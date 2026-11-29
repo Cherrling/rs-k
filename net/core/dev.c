@@ -87,6 +87,7 @@
 #include <linux/napi-lifecycle-rust.h>
 #include <linux/netdev-lifecycle-rust.h>
 #include <linux/network-rx-dispatch-rust.h>
+#include <linux/network-tx-qdisc-rust.h>
 #include <linux/socket.h>
 #include <linux/sockios.h>
 #include <linux/errno.h>
@@ -4147,10 +4148,10 @@ static struct sk_buff *validate_xmit_skb(struct sk_buff *skb, struct net_device 
 out_kfree_skb:
 	kfree_skb(skb);
 out_null:
-	dev_core_stats_tx_dropped_inc(dev);
 	return NULL;
 }
 
+#ifndef CONFIG_RUST_NETWORK_TX_QDISC
 struct sk_buff *validate_xmit_skb_list(struct sk_buff *skb, struct net_device *dev, bool *again)
 {
 	struct sk_buff *next, *head = NULL, *tail;
@@ -4163,8 +4164,11 @@ struct sk_buff *validate_xmit_skb_list(struct sk_buff *skb, struct net_device *d
 		skb->prev = skb;
 
 		skb = validate_xmit_skb(skb, dev, again);
-		if (IS_ERR_OR_NULL(skb))
+		if (IS_ERR_OR_NULL(skb)) {
+			if (!skb)
+				dev_core_stats_tx_dropped_inc(dev);
 			continue;
+		}
 
 		if (!head)
 			head = skb;
@@ -4177,6 +4181,7 @@ struct sk_buff *validate_xmit_skb_list(struct sk_buff *skb, struct net_device *d
 	}
 	return head;
 }
+#endif /* !CONFIG_RUST_NETWORK_TX_QDISC */
 EXPORT_SYMBOL_GPL(validate_xmit_skb_list);
 
 static enum skb_drop_reason qdisc_pkt_len_segs_init(struct sk_buff *skb)
@@ -4241,6 +4246,7 @@ static enum skb_drop_reason qdisc_pkt_len_segs_init(struct sk_buff *skb)
 	return SKB_NOT_DROPPED_YET;
 }
 
+#ifndef CONFIG_RUST_NETWORK_TX_QDISC
 static int dev_qdisc_enqueue(struct sk_buff *skb, struct Qdisc *q,
 			     struct sk_buff **to_free,
 			     struct netdev_queue *txq)
@@ -4252,7 +4258,9 @@ static int dev_qdisc_enqueue(struct sk_buff *skb, struct Qdisc *q,
 		trace_qdisc_enqueue(q, txq, skb);
 	return rc;
 }
+#endif /* !CONFIG_RUST_NETWORK_TX_QDISC */
 
+#ifndef CONFIG_RUST_NETWORK_TX_QDISC
 static inline int __dev_xmit_skb(struct sk_buff *skb, struct Qdisc *q,
 				 struct net_device *dev,
 				 struct netdev_queue *txq)
@@ -4377,7 +4385,9 @@ free_skbs:
 	tcf_kfree_skb_list(to_free2, q, txq, dev);
 	return rc;
 }
+#endif /* !CONFIG_RUST_NETWORK_TX_QDISC */
 
+#ifndef CONFIG_RUST_NETWORK_TX_QDISC
 #if IS_ENABLED(CONFIG_CGROUP_NET_PRIO)
 static void skb_update_prio(struct sk_buff *skb)
 {
@@ -4402,6 +4412,7 @@ static void skb_update_prio(struct sk_buff *skb)
 #else
 #define skb_update_prio(skb)
 #endif
+#endif /* !CONFIG_RUST_NETWORK_TX_QDISC */
 
 /**
  *	dev_loopback_xmit - loop back @skb
@@ -4744,12 +4755,12 @@ get_cpus_map:
 #endif
 }
 
+#ifndef CONFIG_RUST_NETWORK_TX_QDISC
 u16 dev_pick_tx_zero(struct net_device *dev, struct sk_buff *skb,
 		     struct net_device *sb_dev)
 {
 	return 0;
 }
-EXPORT_SYMBOL(dev_pick_tx_zero);
 
 int sk_tx_queue_get(const struct sock *sk)
 {
@@ -4775,7 +4786,6 @@ int sk_tx_queue_get(const struct sock *sk)
 
 	return val;
 }
-EXPORT_SYMBOL(sk_tx_queue_get);
 
 u16 netdev_pick_tx(struct net_device *dev, struct sk_buff *skb,
 		     struct net_device *sb_dev)
@@ -4801,7 +4811,6 @@ u16 netdev_pick_tx(struct net_device *dev, struct sk_buff *skb,
 
 	return queue_index;
 }
-EXPORT_SYMBOL(netdev_pick_tx);
 
 struct netdev_queue *netdev_core_pick_tx(struct net_device *dev,
 					 struct sk_buff *skb,
@@ -4830,7 +4839,12 @@ struct netdev_queue *netdev_core_pick_tx(struct net_device *dev,
 	skb_set_queue_mapping(skb, queue_index);
 	return netdev_get_tx_queue(dev, queue_index);
 }
+#endif /* !CONFIG_RUST_NETWORK_TX_QDISC */
+EXPORT_SYMBOL(dev_pick_tx_zero);
+EXPORT_SYMBOL(sk_tx_queue_get);
+EXPORT_SYMBOL(netdev_pick_tx);
 
+#ifndef CONFIG_RUST_NETWORK_TX_QDISC
 /**
  * __dev_queue_xmit() - transmit a buffer
  * @skb:	buffer to transmit
@@ -4952,6 +4966,8 @@ int __dev_queue_xmit(struct sk_buff *skb, struct net_device *sb_dev)
 
 		skb = validate_xmit_skb(skb, dev, &again);
 		if (IS_ERR_OR_NULL(skb)) {
+			if (!skb)
+				dev_core_stats_tx_dropped_inc(dev);
 			if (PTR_ERR(skb) == -EINPROGRESS)
 				rc = NET_XMIT_SUCCESS;
 			goto out;
@@ -5001,7 +5017,6 @@ out:
 	rcu_read_unlock_bh();
 	return rc;
 }
-EXPORT_SYMBOL(__dev_queue_xmit);
 
 int __dev_direct_xmit(struct sk_buff *skb, u16 queue_id)
 {
@@ -5038,7 +5053,501 @@ drop:
 	kfree_skb_list(skb);
 	return NET_XMIT_DROP;
 }
+#endif /* !CONFIG_RUST_NETWORK_TX_QDISC */
+EXPORT_SYMBOL(__dev_queue_xmit);
 EXPORT_SYMBOL(__dev_direct_xmit);
+
+#ifdef CONFIG_RUST_NETWORK_TX_QDISC
+
+void rust_helper_tx_prepare_queue_xmit(struct sk_buff *skb)
+{
+	skb_reset_mac_header(skb);
+	skb_assert_len(skb);
+
+	if (unlikely(skb_shinfo(skb)->tx_flags &
+		     (SKBTX_SCHED_TSTAMP | SKBTX_BPF)))
+		__skb_tstamp_tx(skb, NULL, NULL, skb->sk, SCM_TSTAMP_SCHED);
+}
+
+int rust_helper_tx_pkt_len_segs_init(struct sk_buff *skb)
+{
+	return qdisc_pkt_len_segs_init(skb);
+}
+
+u32 rust_helper_tx_skb_priority(const struct sk_buff *skb)
+{
+	return skb->priority;
+}
+
+void *rust_helper_tx_read_priomap(struct net_device *dev)
+{
+#ifdef CONFIG_CGROUP_NET_PRIO
+	return rcu_dereference_bh(dev->priomap);
+#else
+	return NULL;
+#endif
+}
+
+struct sock *rust_helper_tx_full_sk(struct sk_buff *skb)
+{
+	return skb_to_full_sk(skb);
+}
+
+u32 rust_helper_tx_sock_prioidx(const struct sock *sk)
+{
+#ifdef CONFIG_CGROUP_NET_PRIO
+	return sock_cgroup_prioidx(&sk->sk_cgrp_data);
+#else
+	return 0;
+#endif
+}
+
+u32 rust_helper_tx_priomap_len(const void *map)
+{
+#ifdef CONFIG_CGROUP_NET_PRIO
+	return ((const struct netprio_map *)map)->priomap_len;
+#else
+	return 0;
+#endif
+}
+
+u32 rust_helper_tx_priomap_read(const void *map, u32 index)
+{
+#ifdef CONFIG_CGROUP_NET_PRIO
+	return ((const struct netprio_map *)map)->priomap[index];
+#else
+	return 0;
+#endif
+}
+
+void rust_helper_tx_set_skb_priority(struct sk_buff *skb, u32 priority)
+{
+	skb->priority = priority;
+}
+
+void rust_helper_tx_mark_egress(struct sk_buff *skb)
+{
+	tcx_set_ingress(skb, false);
+}
+
+void rust_helper_tx_drop_counter(struct net_device *dev)
+{
+	dev_core_stats_tx_dropped_inc(dev);
+}
+
+void rust_helper_tx_free_skb(struct sk_buff *skb)
+{
+	kfree_skb(skb);
+}
+
+void rust_helper_tx_free_skb_reason(struct sk_buff *skb, unsigned int reason)
+{
+	kfree_skb_reason(skb, (enum skb_drop_reason)reason);
+}
+
+void rust_helper_tx_free_skb_list(struct sk_buff *skb)
+{
+	kfree_skb_list(skb);
+}
+
+bool rust_helper_tx_egress_needed(void)
+{
+#ifdef CONFIG_NET_EGRESS
+	return static_branch_unlikely(&egress_needed_key);
+#else
+	return false;
+#endif
+}
+
+bool rust_helper_tx_nf_egress_active(void)
+{
+#ifdef CONFIG_NET_EGRESS
+	return nf_hook_egress_active();
+#else
+	return false;
+#endif
+}
+
+struct sk_buff *rust_helper_tx_nf_egress(struct sk_buff *skb, int *ret,
+					 struct net_device *dev)
+{
+#ifdef CONFIG_NET_EGRESS
+	return nf_hook_egress(skb, ret, dev);
+#else
+	return skb;
+#endif
+}
+
+bool rust_helper_tx_skip_txqueue(bool skip)
+{
+#ifdef CONFIG_NET_EGRESS
+	return netdev_xmit_skip_txqueue(skip);
+#else
+	return false;
+#endif
+}
+
+void rust_helper_tx_nf_skip_egress(struct sk_buff *skb, bool skip)
+{
+#ifdef CONFIG_NET_EGRESS
+	nf_skip_egress(skb, skip);
+#endif
+}
+
+struct sk_buff *rust_helper_tx_sch_egress(struct sk_buff *skb, int *ret,
+					  struct net_device *dev)
+{
+	return sch_handle_egress(skb, ret, dev);
+}
+
+struct netdev_queue *rust_helper_tx_queue_mapping(struct net_device *dev,
+						  struct sk_buff *skb)
+{
+#ifdef CONFIG_NET_EGRESS
+	return netdev_tx_queue_mapping(dev, skb);
+#else
+	return NULL;
+#endif
+}
+
+bool rust_helper_tx_xmit_dst_release(struct net_device *dev)
+{
+	return !!(dev->priv_flags & IFF_XMIT_DST_RELEASE);
+}
+
+void rust_helper_tx_skb_dst_drop(struct sk_buff *skb)
+{
+	skb_dst_drop(skb);
+}
+
+void rust_helper_tx_skb_dst_force(struct sk_buff *skb)
+{
+	skb_dst_force(skb);
+}
+
+struct Qdisc *rust_helper_tx_read_qdisc(struct netdev_queue *txq)
+{
+	return rcu_dereference_bh(txq->qdisc);
+}
+
+void rust_helper_tx_trace_queue(struct sk_buff *skb)
+{
+	trace_net_dev_queue(skb);
+}
+
+struct sock *rust_helper_tx_skb_socket(struct sk_buff *skb)
+{
+	return skb->sk;
+}
+
+struct net_device *rust_helper_tx_skb_dev(const struct sk_buff *skb)
+{
+	return skb->dev;
+}
+
+bool rust_helper_tx_skb_ooo_okay(struct sk_buff *skb)
+{
+	return skb->ooo_okay;
+}
+
+bool rust_helper_tx_sk_fullsock(const struct sock *sk)
+{
+	return sk_fullsock(sk);
+}
+
+bool rust_helper_tx_sk_has_dst(const struct sock *sk)
+{
+	return rcu_access_pointer(sk->sk_dst_cache);
+}
+
+u16 rust_helper_tx_sk_queue_mapping(const struct sock *sk)
+{
+	return READ_ONCE(sk->sk_tx_queue_mapping);
+}
+
+int rust_helper_tx_sk_reselection(const struct sock *sk)
+{
+	return READ_ONCE(sock_net(sk)->core.sysctl_txq_reselection);
+}
+
+bool rust_helper_tx_sk_mapping_expired(const struct sock *sk, int reselection)
+{
+	unsigned long mapping_jiffies;
+
+	mapping_jiffies = READ_ONCE(sk->sk_tx_queue_mapping_jiffies);
+	return time_is_before_jiffies(mapping_jiffies + reselection);
+}
+
+void rust_helper_tx_sk_queue_set(struct sock *sk, int queue)
+{
+	sk_tx_queue_set(sk, queue);
+}
+
+int rust_helper_tx_get_xps_queue(struct net_device *dev,
+				 struct net_device *sb_dev,
+				 struct sk_buff *skb)
+{
+	return get_xps_queue(dev, sb_dev, skb);
+}
+
+u16 rust_helper_tx_skb_hash(const struct net_device *dev,
+			    const struct net_device *sb_dev,
+			    struct sk_buff *skb)
+{
+	return skb_tx_hash(dev, sb_dev, skb);
+}
+
+void rust_helper_tx_sanitize_sender_cpu(struct sk_buff *skb)
+{
+#ifdef CONFIG_XPS
+	u32 sender_cpu = skb->sender_cpu - 1;
+
+	if (sender_cpu >= (u32)NR_CPUS)
+		skb->sender_cpu = raw_smp_processor_id() + 1;
+#endif
+}
+
+u16 rust_helper_tx_cap_queue(struct net_device *dev, u16 queue)
+{
+	return netdev_cap_txqueue(dev, queue);
+}
+
+void rust_helper_tx_set_queue_mapping(struct sk_buff *skb, u16 queue)
+{
+	skb_set_queue_mapping(skb, queue);
+}
+
+u16 rust_helper_tx_get_queue_mapping(const struct sk_buff *skb)
+{
+	return skb_get_queue_mapping(skb);
+}
+
+struct netdev_queue *rust_helper_tx_get_queue(struct net_device *dev,
+					      unsigned int queue)
+{
+	return netdev_get_tx_queue(dev, queue);
+}
+
+struct netdev_queue *rust_helper_tx_skb_queue(const struct net_device *dev,
+					      const struct sk_buff *skb)
+{
+	return skb_get_tx_queue(dev, skb);
+}
+
+struct sk_buff *rust_helper_tx_validate_skb(struct sk_buff *skb,
+					    struct net_device *dev,
+					    bool *again)
+{
+	return validate_xmit_skb(skb, dev, again);
+}
+
+bool rust_helper_tx_ptr_is_err(const void *ptr)
+{
+	return IS_ERR(ptr);
+}
+
+long rust_helper_tx_ptr_err(const void *ptr)
+{
+	return PTR_ERR(ptr);
+}
+
+struct sk_buff *rust_helper_tx_skb_detach(struct sk_buff *skb)
+{
+	struct sk_buff *next = skb->next;
+
+	skb_mark_not_on_list(skb);
+	return next;
+}
+
+void rust_helper_tx_skb_set_prev_self(struct sk_buff *skb)
+{
+	skb->prev = skb;
+}
+
+struct sk_buff *rust_helper_tx_skb_prev(struct sk_buff *skb)
+{
+	return skb->prev;
+}
+
+struct sk_buff *rust_helper_tx_skb_next(const struct sk_buff *skb)
+{
+	return skb->next;
+}
+
+void rust_helper_tx_skb_set_next(struct sk_buff *skb, struct sk_buff *next)
+{
+	skb->next = next;
+}
+
+bool rust_helper_tx_device_up(const struct net_device *dev)
+{
+	return dev->flags & IFF_UP;
+}
+
+bool rust_helper_tx_device_running(const struct net_device *dev)
+{
+	return netif_running(dev);
+}
+
+bool rust_helper_tx_device_carrier_ok(const struct net_device *dev)
+{
+	return netif_carrier_ok(dev);
+}
+
+int rust_helper_tx_cpu(void)
+{
+	return smp_processor_id();
+}
+
+bool rust_helper_tx_queue_owned(struct netdev_queue *txq, unsigned int cpu)
+{
+	return netif_tx_owned(txq, cpu);
+}
+
+bool rust_helper_tx_recursion_limit(void)
+{
+	return dev_xmit_recursion();
+}
+
+void rust_helper_tx_recursion_inc(void)
+{
+	dev_xmit_recursion_inc();
+}
+
+void rust_helper_tx_recursion_dec(void)
+{
+	dev_xmit_recursion_dec();
+}
+
+void rust_helper_tx_hard_lock(struct net_device *dev,
+			      struct netdev_queue *txq, unsigned int cpu)
+{
+	HARD_TX_LOCK(dev, txq, cpu);
+}
+
+void rust_helper_tx_hard_unlock(struct net_device *dev,
+				struct netdev_queue *txq)
+{
+	HARD_TX_UNLOCK(dev, txq);
+}
+
+bool rust_helper_tx_queue_stopped(const struct netdev_queue *txq)
+{
+	return netif_xmit_stopped(txq);
+}
+
+bool rust_helper_tx_queue_frozen_or_stopped(const struct netdev_queue *txq)
+{
+	return netif_xmit_frozen_or_stopped(txq);
+}
+
+bool rust_helper_tx_queue_frozen_or_drv_stopped(const struct netdev_queue *txq)
+{
+	return netif_xmit_frozen_or_drv_stopped(txq);
+}
+
+struct sk_buff *rust_helper_tx_hard_start_xmit(struct sk_buff *skb,
+					       struct net_device *dev,
+					       struct netdev_queue *txq,
+					       int *ret)
+{
+	return dev_hard_start_xmit(skb, dev, txq, ret);
+}
+
+bool rust_helper_tx_xmit_complete(int ret)
+{
+	return dev_xmit_complete(ret);
+}
+
+void rust_helper_tx_warn_virtual_queue(const struct net_device *dev)
+{
+	net_crit_ratelimited("Virtual device %s asks to queue packet!\n",
+			     dev->name);
+}
+
+void rust_helper_tx_warn_recursion(const struct net_device *dev)
+{
+	net_crit_ratelimited("Dead loop on virtual device %s (net %llu), fix it urgently!\n",
+			     dev->name, dev_net(dev)->net_cookie);
+}
+
+void rust_helper_tx_warn_bad_xmit(const struct net_device *dev,
+				  const struct Qdisc *q, int ret)
+{
+	net_warn_ratelimited("BUG %s code %d qlen %d\n",
+			     dev->name, ret, q->q.qlen);
+}
+
+struct netdev_queue *rust_helper_tx_skb_tx_queue(struct net_device *dev,
+						 struct sk_buff *skb)
+{
+	return skb_get_tx_queue(dev, skb);
+}
+
+int rust_helper_tx_start_xmit(struct sk_buff *skb, struct net_device *dev,
+			      struct netdev_queue *txq)
+{
+	return netdev_start_xmit(skb, dev, txq, false);
+}
+
+void rust_helper_tx_rcu_read_lock_bh(void)
+{
+	rcu_read_lock_bh();
+}
+
+void rust_helper_tx_rcu_read_unlock_bh(void)
+{
+	rcu_read_unlock_bh();
+}
+
+void rust_helper_tx_local_bh_disable(void)
+{
+	local_bh_disable();
+}
+
+void rust_helper_tx_local_bh_enable(void)
+{
+	local_bh_enable();
+}
+
+#ifdef CONFIG_NETWORK_TX_QDISC_KUNIT_TEST
+static atomic_t network_tx_qdisc_test_stage = ATOMIC_INIT(0);
+static atomic_t network_tx_qdisc_test_failures = ATOMIC_INIT(0);
+static struct task_struct *network_tx_qdisc_test_owner;
+
+bool rust_helper_tx_test_failure(unsigned int stage)
+{
+	if (READ_ONCE(network_tx_qdisc_test_owner) != current)
+		return false;
+	if (atomic_cmpxchg(&network_tx_qdisc_test_stage, stage, 0) != stage)
+		return false;
+
+	WRITE_ONCE(network_tx_qdisc_test_owner, NULL);
+	atomic_inc(&network_tx_qdisc_test_failures);
+	return true;
+}
+
+void rust_network_tx_qdisc_test_fail_next(unsigned int stage)
+{
+	WARN_ON_ONCE(!stage);
+	WRITE_ONCE(network_tx_qdisc_test_owner, current);
+	atomic_set(&network_tx_qdisc_test_stage, stage);
+}
+
+void rust_network_tx_qdisc_test_reset(void)
+{
+	WRITE_ONCE(network_tx_qdisc_test_owner, NULL);
+	atomic_set(&network_tx_qdisc_test_stage, 0);
+	atomic_set(&network_tx_qdisc_test_failures, 0);
+}
+
+unsigned int rust_network_tx_qdisc_test_failure_count(void)
+{
+	return atomic_read(&network_tx_qdisc_test_failures);
+}
+#endif
+
+#endif /* CONFIG_RUST_NETWORK_TX_QDISC */
 
 /*************************************************************************
  *			Receiver routines

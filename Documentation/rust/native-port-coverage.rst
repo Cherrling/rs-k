@@ -2860,6 +2860,62 @@ Risk: A wrong backlog or handler transition can lose or duplicate receive
 ownership. A wrong VLAN, ingress, PFMEMALLOC, or protocol decision can recurse,
 escape isolation, deliver to the wrong device, or free an skb twice.
 
+Network transmit queues and qdisc policy
+----------------------------------------
+
+Status: ``migrated``.
+
+Evidence: :doc:`native-network-tx-qdisc`.
+
+Rust directly defines ``dev_pick_tx_zero()``, ``sk_tx_queue_get()``,
+``netdev_pick_tx()``, ``__dev_queue_xmit()``, ``__dev_direct_xmit()``,
+``qdisc_create_dflt()``, and ``qdisc_reset()`` with ordinary exports. It
+defines ``validate_xmit_skb_list()`` with a GPL export. Rust also defines the
+unexported ``netdev_core_pick_tx()``, ``__dev_xmit_skb()``,
+``sch_direct_xmit()``, ``dequeue_skb()``, ``qdisc_restart()``,
+``__qdisc_run()``, and ``qdisc_alloc()`` entries.
+
+Rust owns packet priority and drop-reason preparation, egress sequencing, XPS
+and socket transmit selection, queue clamping, noqueue recursion and stop
+handling, lockless and locked qdisc bypass, deferred-list draining, child
+qdisc batching, driver busy requeue, transmit budgets, qdisc allocation
+rollback, default creation, reset ordering, and final drop ownership.
+
+C retains skb, Qdisc, transmit-queue, XPS, socket, child-qdisc, and statistics
+layouts. C also retains RTNL, RCU, bottom-half context, spinlocks, skb and
+llist primitives, allocation, callbacks, tracing, traffic control, netfilter,
+XDP, XFRM, checksum, GSO, VLAN, driver transmit, and export metadata. The
+helper ABI is in ``include/linux/network-tx-qdisc-rust.h``.
+
+Test: Native, PREEMPT_RT, and DEBUG_VFS with PREEMPT_RT passed SMP1 and SMP4
+with ten of ten cases. Fallback, C-only, and KASAN with lockdep passed SMP1 and
+SMP4 with eight of eight cases. Coverage includes multi-queue selection,
+qdisc creation and reset, noqueue and qdisc transmission, stopped queues,
+driver busy retry, direct transmit, byte and packet budget batching, injected
+allocation failures, and four concurrent workers.
+
+Native ``rust/kernel.o`` defines all fifteen entries. Native
+``net/core/dev.o`` and ``net/sched/sch_generic.o`` define none. Fallback and
+C-only objects retain the eight externally visible production entries and
+their local transmit policy. Native ``Module.symvers`` contains seven ordinary
+exports, one GPL export, and no private exports.
+
+An external GPL module links all eight public entries. An external proprietary
+module links the seven ordinary entries. Both license classes reject each of
+the seven internal entries. Reverse disassembly shows the Rust priority,
+selection, egress, bypass, deferred-drain, batch, retry, budget, allocation,
+and reset paths.
+
+Rustfmt, Clippy, Rustdoc, focused Sphinx, and ``git diff --check`` pass. The
+``W=1`` build compiled the package files and stopped on an unrelated existing
+proc-sysctl warning. Strict checkpatch reports no errors or checks and only two
+reviewed warnings for conditional C export metadata and the encoded
+``sender_cpu`` sentinel.
+
+Risk: A wrong queue or bypass decision can reorder or stall transmission. A
+wrong deferred, stopped, busy, or budget transition can lose an skb, run a
+qdisc concurrently, starve a queue, or free an skb while the driver owns it.
+
 Direct-entry audit
 ------------------
 

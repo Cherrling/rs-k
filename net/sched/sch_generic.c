@@ -25,6 +25,7 @@
 #include <linux/skb_array.h>
 #include <linux/if_macvlan.h>
 #include <linux/bpf.h>
+#include <linux/network-tx-qdisc-rust.h>
 #include <trace/events/qdisc.h>
 #include <net/sch_generic.h>
 #include <net/pkt_sched.h>
@@ -210,6 +211,7 @@ static inline void dev_requeue_skb(struct sk_buff *skb, struct Qdisc *q)
 	}
 }
 
+#ifndef CONFIG_RUST_NETWORK_TX_QDISC
 static void try_bulk_dequeue_skb(struct Qdisc *q,
 				 struct sk_buff *skb,
 				 const struct netdev_queue *txq,
@@ -233,10 +235,12 @@ static void try_bulk_dequeue_skb(struct Qdisc *q,
 	(*packets) += cnt;
 	skb_mark_not_on_list(skb);
 }
+#endif /* !CONFIG_RUST_NETWORK_TX_QDISC */
 
 /* This variant of try_bulk_dequeue_skb() makes sure
  * all skbs in the chain are for the same txq
  */
+#ifndef CONFIG_RUST_NETWORK_TX_QDISC
 static void try_bulk_dequeue_skb_slow(struct Qdisc *q,
 				      struct sk_buff *skb,
 				      int *packets)
@@ -259,10 +263,12 @@ static void try_bulk_dequeue_skb_slow(struct Qdisc *q,
 	(*packets) += cnt;
 	skb_mark_not_on_list(skb);
 }
+#endif /* !CONFIG_RUST_NETWORK_TX_QDISC */
 
 /* Note that dequeue_skb can possibly return a SKB list (via skb->next).
  * A requeued skb (via q->gso_skb) can also be a SKB list.
  */
+#ifndef CONFIG_RUST_NETWORK_TX_QDISC
 static struct sk_buff *dequeue_skb(struct Qdisc *q, bool *validate,
 				   int *packets, int budget)
 {
@@ -339,7 +345,9 @@ trace:
 	trace_qdisc_dequeue(q, txq, *packets, skb);
 	return skb;
 }
+#endif /* !CONFIG_RUST_NETWORK_TX_QDISC */
 
+#ifndef CONFIG_RUST_NETWORK_TX_QDISC
 /*
  * Transmit possibly several skbs, and handle the return status as
  * required. Owning qdisc running bit guarantees that only one CPU
@@ -462,6 +470,7 @@ void __qdisc_run(struct Qdisc *q)
 		}
 	}
 }
+#endif /* !CONFIG_RUST_NETWORK_TX_QDISC */
 
 unsigned long dev_trans_start(struct net_device *dev)
 {
@@ -987,6 +996,7 @@ EXPORT_SYMBOL(pfifo_fast_ops);
 
 static struct lock_class_key qdisc_tx_busylock;
 
+#ifndef CONFIG_RUST_NETWORK_TX_QDISC
 struct Qdisc *qdisc_alloc(struct netdev_queue *dev_queue,
 			  const struct Qdisc_ops *ops,
 			  struct netlink_ext_ack *extack)
@@ -1045,7 +1055,9 @@ errout1:
 errout:
 	return ERR_PTR(err);
 }
+#endif /* !CONFIG_RUST_NETWORK_TX_QDISC */
 
+#ifndef CONFIG_RUST_NETWORK_TX_QDISC
 struct Qdisc *qdisc_create_dflt(struct netdev_queue *dev_queue,
 				const struct Qdisc_ops *ops,
 				unsigned int parentid,
@@ -1073,10 +1085,12 @@ struct Qdisc *qdisc_create_dflt(struct netdev_queue *dev_queue,
 	qdisc_put(sch);
 	return NULL;
 }
+#endif /* !CONFIG_RUST_NETWORK_TX_QDISC */
 EXPORT_SYMBOL(qdisc_create_dflt);
 
 /* Under qdisc_lock(qdisc) and BH! */
 
+#ifndef CONFIG_RUST_NETWORK_TX_QDISC
 void qdisc_reset(struct Qdisc *qdisc)
 {
 	const struct Qdisc_ops *ops = qdisc->ops;
@@ -1092,7 +1106,415 @@ void qdisc_reset(struct Qdisc *qdisc)
 	WRITE_ONCE(qdisc->q.qlen, 0);
 	WRITE_ONCE(qdisc->qstats.backlog, 0);
 }
+#endif /* !CONFIG_RUST_NETWORK_TX_QDISC */
 EXPORT_SYMBOL(qdisc_reset);
+
+#ifdef CONFIG_RUST_NETWORK_TX_QDISC
+
+void rust_helper_tx_qdisc_calculate_pkt_len(struct sk_buff *skb,
+					    struct Qdisc *q)
+{
+	qdisc_calculate_pkt_len(skb, q);
+}
+
+void rust_helper_tx_qdisc_set_drop_reason(struct sk_buff *skb)
+{
+	tcf_set_qdisc_drop_reason(skb, QDISC_DROP_GENERIC);
+}
+
+struct net_device *rust_helper_tx_qdisc_dev(const struct Qdisc *q)
+{
+	return qdisc_dev(q);
+}
+
+void rust_helper_tx_qdisc_lock(struct Qdisc *q)
+{
+	spin_lock(qdisc_lock(q));
+}
+
+void rust_helper_tx_qdisc_unlock(struct Qdisc *q)
+{
+	spin_unlock(qdisc_lock(q));
+}
+
+void *rust_helper_tx_qdisc_lock_ptr(struct Qdisc *q)
+{
+	return qdisc_lock(q);
+}
+
+void rust_helper_tx_spin_lock(void *lock)
+{
+	spin_lock(lock);
+}
+
+void rust_helper_tx_spin_unlock(void *lock)
+{
+	spin_unlock(lock);
+}
+
+bool rust_helper_tx_nolock_qdisc_empty(const struct Qdisc *q)
+{
+	return nolock_qdisc_is_empty(q);
+}
+
+bool rust_helper_tx_qdisc_run_begin(struct Qdisc *q)
+{
+	return qdisc_run_begin(q);
+}
+
+struct sk_buff *rust_helper_tx_qdisc_run_end(struct Qdisc *q)
+{
+	return qdisc_run_end(q);
+}
+
+int rust_helper_tx_qdisc_enqueue(struct sk_buff *skb, struct Qdisc *q,
+				 struct sk_buff **to_free,
+				 struct netdev_queue *txq)
+{
+	int rc;
+
+	rc = q->enqueue(skb, q, to_free) & NET_XMIT_MASK;
+	if (rc == NET_XMIT_SUCCESS)
+		trace_qdisc_enqueue(q, txq, skb);
+	return rc;
+}
+
+struct sk_buff *rust_helper_tx_qdisc_dequeue(struct Qdisc *q)
+{
+	return q->dequeue(q);
+}
+
+int rust_helper_tx_qdisc_defer(struct Qdisc *q, struct sk_buff *skb,
+			       unsigned long max)
+{
+	struct llist_node *first_n;
+	unsigned long defer_count = 0;
+
+	first_n = READ_ONCE(q->defer_list.first);
+	do {
+		if (first_n && !defer_count) {
+			defer_count = atomic_long_inc_return(&q->defer_count);
+			if (unlikely(defer_count > max))
+				return RUST_TX_QDISC_DEFER_DROP;
+		}
+		skb->ll_node.next = first_n;
+	} while (!try_cmpxchg(&q->defer_list.first, &first_n, &skb->ll_node));
+
+	return first_n ? RUST_TX_QDISC_DEFER_PENDING :
+			 RUST_TX_QDISC_DEFER_FIRST;
+}
+
+void *rust_helper_tx_qdisc_take_deferred(struct Qdisc *q)
+{
+	struct llist_node *list;
+
+	list = llist_del_all(&q->defer_list);
+	atomic_long_set(&q->defer_count, 0);
+	return llist_reverse_order(list);
+}
+
+struct sk_buff *rust_helper_tx_llist_skb(void *node)
+{
+	if (!node)
+		return NULL;
+	return llist_entry(node, struct sk_buff, ll_node);
+}
+
+struct sk_buff *rust_helper_tx_llist_next(struct sk_buff *skb)
+{
+	struct llist_node *node = skb->ll_node.next;
+
+	return node ? llist_entry(node, struct sk_buff, ll_node) : NULL;
+}
+
+unsigned long rust_helper_tx_qdisc_max_burst(void)
+{
+	return READ_ONCE(net_hotdata.qdisc_max_burst);
+}
+
+bool rust_helper_tx_qdisc_deactivated(const struct Qdisc *q)
+{
+	return test_bit(__QDISC_STATE_DEACTIVATED, &q->state);
+}
+
+bool rust_helper_tx_qdisc_has_next(const struct sk_buff *skb)
+{
+	return !!skb->next;
+}
+
+void rust_helper_tx_qdisc_free_list(struct sk_buff *skb, struct Qdisc *q,
+				    struct netdev_queue *txq,
+				    struct net_device *dev)
+{
+	tcf_kfree_skb_list(skb, q, txq, dev);
+}
+
+bool rust_helper_tx_skb_queue_empty(const struct sk_buff_head *head)
+{
+	return skb_queue_empty(head);
+}
+
+struct sk_buff *rust_helper_tx_skb_queue_peek(const struct sk_buff_head *head)
+{
+	return skb_peek(head);
+}
+
+struct sk_buff *rust_helper_tx_skb_queue_dequeue(struct sk_buff_head *head)
+{
+	return __skb_dequeue(head);
+}
+
+void rust_helper_tx_skb_queue_head_init(struct sk_buff_head *head)
+{
+	__skb_queue_head_init(head);
+}
+
+void rust_helper_tx_skb_queue_tail(struct sk_buff_head *head,
+				   struct sk_buff *skb)
+{
+	__skb_queue_tail(head, skb);
+}
+
+void rust_helper_tx_skb_queue_splice(struct sk_buff_head *src,
+				     struct sk_buff_head *dst)
+{
+	skb_queue_splice(src, dst);
+}
+
+bool rust_helper_tx_xfrm_offload(struct sk_buff *skb)
+{
+	return xfrm_offload(skb);
+}
+
+void rust_helper_tx_qdisc_clear_missed(struct Qdisc *q,
+				       const struct netdev_queue *txq)
+{
+	qdisc_maybe_clear_missed(q, txq);
+}
+
+void rust_helper_tx_qdisc_dequeue_account(struct Qdisc *q,
+					  struct sk_buff *skb)
+{
+	if (qdisc_is_percpu_stats(q)) {
+		qdisc_qstats_cpu_backlog_dec(q, skb);
+		qdisc_qstats_cpu_qlen_dec(q);
+	} else {
+		qdisc_qstats_backlog_dec(q, skb);
+		qdisc_qlen_dec(q);
+	}
+}
+
+void rust_helper_tx_qdisc_requeue_account(struct Qdisc *q,
+					  struct sk_buff *skb)
+{
+	if (qdisc_is_percpu_stats(q)) {
+		qdisc_qstats_cpu_requeues_inc(q);
+		qdisc_qstats_cpu_backlog_inc(q, skb);
+		qdisc_qstats_cpu_qlen_inc(q);
+	} else {
+		q->qstats.requeues++;
+		qdisc_qstats_backlog_inc(q, skb);
+		qdisc_qlen_inc(q);
+	}
+}
+
+void rust_helper_tx_qdisc_bstats_update(struct Qdisc *q,
+					struct sk_buff *skb)
+{
+	qdisc_bstats_update(q, skb);
+}
+
+void rust_helper_tx_qdisc_bstats_cpu_update(struct Qdisc *q,
+					    struct sk_buff *skb)
+{
+	qdisc_bstats_cpu_update(q, skb);
+}
+
+void rust_helper_tx_qdisc_enqueue_bad(struct Qdisc *q, struct sk_buff *skb)
+{
+	qdisc_enqueue_skb_bad_txq(q, skb);
+}
+
+void rust_helper_tx_qdisc_drop(struct sk_buff *skb,
+			       struct sk_buff **to_free)
+{
+	__qdisc_drop(skb, to_free);
+}
+
+int rust_helper_tx_qdisc_qlen(const struct Qdisc *q)
+{
+	return qdisc_qlen(q);
+}
+
+bool rust_helper_tx_qdisc_may_bulk(const struct Qdisc *q)
+{
+	return qdisc_may_bulk(q);
+}
+
+int rust_helper_tx_qdisc_bulk_limit(const struct netdev_queue *txq)
+{
+	return qdisc_avail_bulklimit(txq);
+}
+
+void rust_helper_tx_qdisc_trace_dequeue(struct Qdisc *q,
+					struct netdev_queue *txq,
+					int packets, struct sk_buff *skb)
+{
+	trace_qdisc_dequeue(q, txq, packets, skb);
+}
+
+void rust_helper_tx_qdisc_set_missed(struct Qdisc *q)
+{
+	set_bit(__QDISC_STATE_MISSED, &q->state);
+}
+
+void rust_helper_tx_qdisc_schedule(struct Qdisc *q)
+{
+	__netif_schedule(q);
+}
+
+int rust_helper_tx_dev_tx_weight(void)
+{
+	return READ_ONCE(net_hotdata.dev_tx_weight);
+}
+
+void rust_helper_tx_netif_schedule(struct Qdisc *q)
+{
+	__netif_schedule(q);
+}
+
+void rust_helper_tx_qdisc_invalid_queue(struct netlink_ext_ack *extack)
+{
+	NL_SET_ERR_MSG(extack, "No device queue given");
+}
+
+void rust_helper_tx_qdisc_module_failure(struct netlink_ext_ack *extack)
+{
+	NL_SET_ERR_MSG(extack,
+		       "Failed to increase module reference counter");
+}
+
+struct Qdisc *rust_helper_tx_qdisc_object_alloc(struct netdev_queue *txq,
+						const struct Qdisc_ops *ops)
+{
+	unsigned int size = sizeof(struct Qdisc) + ops->priv_size;
+
+	return kzalloc_node(size, GFP_KERNEL,
+			    netdev_queue_numa_node_read(txq));
+}
+
+void rust_helper_tx_qdisc_init_queues(struct Qdisc *q)
+{
+	__skb_queue_head_init(&q->gso_skb);
+	__skb_queue_head_init(&q->skb_bad_txq);
+	gnet_stats_basic_sync_init(&q->bstats);
+}
+
+void rust_helper_tx_qdisc_init_lock(struct Qdisc *q,
+				    const struct Qdisc_ops *ops)
+{
+	qdisc_lock_init(q, ops);
+}
+
+void rust_helper_tx_qdisc_uninit_lock(struct Qdisc *q,
+				      const struct Qdisc_ops *ops)
+{
+	qdisc_lock_uninit(q, ops);
+}
+
+int rust_helper_tx_qdisc_alloc_cpu_bstats(struct Qdisc *q)
+{
+	q->cpu_bstats = netdev_alloc_pcpu_stats(struct gnet_stats_basic_sync);
+	return q->cpu_bstats ? 0 : -ENOMEM;
+}
+
+int rust_helper_tx_qdisc_alloc_cpu_qstats(struct Qdisc *q)
+{
+	q->cpu_qstats = alloc_percpu(struct gnet_stats_queue);
+	return q->cpu_qstats ? 0 : -ENOMEM;
+}
+
+void rust_helper_tx_qdisc_free_cpu_bstats(struct Qdisc *q)
+{
+	free_percpu(q->cpu_bstats);
+}
+
+void rust_helper_tx_qdisc_free_cpu_qstats(struct Qdisc *q)
+{
+	free_percpu(q->cpu_qstats);
+}
+
+void rust_helper_tx_qdisc_free_object(struct Qdisc *q)
+{
+	kfree(q);
+}
+
+void rust_helper_tx_qdisc_init_seqlock(struct Qdisc *q, struct net_device *dev)
+{
+	spin_lock_init(&q->seqlock);
+	lockdep_set_class(&q->seqlock,
+			  dev->qdisc_tx_busylock ?: &qdisc_tx_busylock);
+}
+
+void rust_helper_tx_qdisc_setup(struct Qdisc *q, struct netdev_queue *txq,
+				const struct Qdisc_ops *ops)
+{
+	q->ops = ops;
+	q->flags = ops->static_flags;
+	q->enqueue = ops->enqueue;
+	q->dequeue = ops->dequeue;
+	q->dev_queue = txq;
+}
+
+void rust_helper_tx_qdisc_hold_device(struct net_device *dev, struct Qdisc *q)
+{
+	netdev_hold(dev, &q->dev_tracker, GFP_KERNEL);
+}
+
+void rust_helper_tx_qdisc_set_refcount(struct Qdisc *q)
+{
+	refcount_set(&q->refcnt, 1);
+}
+
+struct Qdisc *rust_helper_tx_err_ptr(int error)
+{
+	return ERR_PTR(error);
+}
+
+bool rust_helper_tx_qdisc_module_get(const struct Qdisc_ops *ops)
+{
+	return bpf_try_module_get(ops, ops->owner);
+}
+
+void rust_helper_tx_qdisc_module_put(const struct Qdisc_ops *ops)
+{
+	bpf_module_put(ops, ops->owner);
+}
+
+void rust_helper_tx_qdisc_trace_create(const struct Qdisc_ops *ops,
+				       struct net_device *dev, u32 parent)
+{
+	trace_qdisc_create(ops, dev, parent);
+}
+
+void rust_helper_tx_qdisc_trace_reset(struct Qdisc *q)
+{
+	trace_qdisc_reset(q);
+}
+
+void rust_helper_tx_qdisc_purge(struct Qdisc *q)
+{
+	__skb_queue_purge(&q->gso_skb);
+	__skb_queue_purge(&q->skb_bad_txq);
+}
+
+void rust_helper_tx_qdisc_reset_counts(struct Qdisc *q)
+{
+	WRITE_ONCE(q->q.qlen, 0);
+	WRITE_ONCE(q->qstats.backlog, 0);
+}
+
+#endif /* CONFIG_RUST_NETWORK_TX_QDISC */
 
 static void qdisc_free_cb(struct rcu_head *head)
 {
