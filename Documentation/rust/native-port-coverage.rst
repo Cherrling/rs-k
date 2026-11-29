@@ -2710,6 +2710,55 @@ BIO. A wrong chain or callback decision can complete a parent early or after
 its storage is gone. A wrong validation or dispatch predicate can submit an
 invalid operation or reject a supported one.
 
+Network-device allocation, registration, and teardown
+-----------------------------------------------------
+
+Status: ``migrated``.
+
+Evidence: :doc:`native-netdev-lifecycle`.
+
+Rust directly defines ``alloc_netdev_mqs()``, ``free_netdev()``,
+``register_netdevice()``, ``register_netdev()``,
+``unregister_netdevice_queue()``, ``unregister_netdevice_many()``,
+``unregister_netdev()``, and ``alloc_netdev_dummy()``. Rust also defines the
+unexported ``unregister_netdevice_many_notify()`` entry.
+
+Rust owns allocation and setup rollback, queue validation, registration
+validation and retry order, name and interface-index reservation, default
+feature preparation, notifier phases, state transitions, close and teardown
+ordering, multi-device unregister phases, registered-reference handoff, and
+final release selection.
+
+C retains network-device, queue, namespace, kobject, notifier, and callback
+layouts. C also retains RTNL and device locks, queue and per-CPU storage,
+driver and notifier callbacks, sysfs and netlink operations, address and RSS
+state, BPF and XDP operations, scheduler state, and ordinary primitives. The
+helper ABI is in ``include/linux/netdev-lifecycle-rust.h``.
+
+Test: Native, PREEMPT_RT, and DEBUG_VFS with PREEMPT_RT passed SMP1 and SMP4
+with ten of ten cases. Fallback, C-only, and KASAN with lockdep passed SMP1 and
+SMP4 with seven of seven cases. Coverage includes allocation and release,
+queue rejection, dummy devices, duplicate names, registration rollback,
+batch unregister, injected failures, and four concurrent workers.
+
+Native ``rust/kernel.o`` defines all eight exported entries and the internal
+notify entry. Native ``net/core/dev.o`` defines none. Fallback and C-only
+objects retain all eight production entries. Native ``Module.symvers``
+contains seven ordinary exports, one GPL export, and no private exports.
+
+External GPL and non-GPL modules linked the expected public entries. Both
+license classes rejected ``unregister_netdevice_many_notify()``. Reverse
+disassembly shows the Rust allocation, registration, unregistration, and
+release paths. Rustfmt, Clippy, Rustdoc, focused Sphinx, and ``git diff
+--check`` pass. Strict checkpatch reports only retained fatal checks, export
+metadata placement, and its file-maintainer heuristic. It reports no errors or
+style checks.
+
+Risk: A wrong allocation or registration rollback can publish a partially
+initialized device or leak embedded state. A wrong unregister or final-release
+phase can free a device while a driver, notifier, XDP path, or receive queue
+still uses it.
+
 Direct-entry audit
 ------------------
 

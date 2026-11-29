@@ -59,6 +59,7 @@ more details.
     native-page-frag-lifecycle
     native-page-pool-lifecycle
     native-bio-block-lifecycle
+    native-netdev-lifecycle
     native-port-coverage
     dup-task-struct
     task-teardown

@@ -644,6 +644,13 @@ rust_non_gpl_exports := \
 	bio_split \
 	submit_bio_noacct \
 	submit_bio \
+	alloc_netdev_mqs \
+	free_netdev \
+	register_netdevice \
+	register_netdev \
+	unregister_netdevice_queue \
+	unregister_netdevice_many \
+	unregister_netdev \
 	__filemap_get_folio_mpol \
 	rw_verify_area \
 	vfs_llseek \
@@ -911,6 +918,8 @@ rust_unexported_symbols := \
 	bio_chain_endio \
 	rust_bio_wait_endio \
 	rust_bio_endio_cb \
+	alloc_netdev_dummy \
+	unregister_netdevice_many_notify \
 	__filemap_add_folio \
 	__filemap_remove_folio \
 	filemap_remove_folio \

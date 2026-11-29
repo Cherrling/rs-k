@@ -2490,6 +2490,33 @@ config RUST_BIO_BLOCK_LIFECYCLE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_NETDEV_LIFECYCLE
+	bool "Rust implementation of network-device lifecycle"
+	depends on RUST && NET
+	default y
+	help
+	  Use Rust to directly define network-device allocation,
+	  registration, unregistration, dummy allocation, and final
+	  release.
+
+	  Rust owns allocation and registration rollback, name and index
+	  reservation, feature preparation, device state transitions,
+	  close and teardown ordering, multi-device list phases,
+	  unregister handoff, reference transfer, and final release
+	  selection.
+
+	  C retains network-device, queue, namespace, kobject, notifier,
+	  and driver-callback layouts. C also retains RTNL and device
+	  locks, queue and per-CPU storage, sysfs and netlink operations,
+	  NAPI removal, driver callbacks, address lists, and the ordinary
+	  primitives used by the Rust lifecycle.
+
+	  The complete C implementation remains available when this option
+	  is disabled.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_TASK_TEARDOWN
 	bool "Rust implementation of final task teardown"
 	depends on RUST

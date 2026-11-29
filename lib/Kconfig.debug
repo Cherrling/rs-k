@@ -3056,6 +3056,20 @@ config BIO_BLOCK_LIFECYCLE_KUNIT_TEST
 
 	  If unsure, say N.
 
+config NETDEV_LIFECYCLE_KUNIT_TEST
+	bool "KUnit test for network-device lifecycle" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y && NET
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit tests for network-device allocation,
+	  registration, duplicate-name recovery, unregistration, dummy
+	  devices, failure injection, and concurrent allocation.
+
+	  The behavior cases run with either the C implementation or the native
+	  Rust implementation selected.
+
+	  If unsure, say N.
+
 config TASK_RELEASE_KUNIT_TEST
 	bool "KUnit test for zombie task release" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y

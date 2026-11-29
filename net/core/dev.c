@@ -84,6 +84,7 @@
 #include <linux/rwsem.h>
 #include <linux/string.h>
 #include <linux/mm.h>
+#include <linux/netdev-lifecycle-rust.h>
 #include <linux/socket.h>
 #include <linux/sockios.h>
 #include <linux/errno.h>
@@ -11438,6 +11439,7 @@ static void netdev_free_phy_link_topology(struct net_device *dev)
  * Callers must hold the rtnl lock - you may want register_netdev()
  * instead of this.
  */
+#ifndef CONFIG_RUST_NETDEV_LIFECYCLE
 int register_netdevice(struct net_device *dev)
 {
 	int ret;
@@ -11631,6 +11633,7 @@ err_free_name:
 	goto out;
 }
 EXPORT_SYMBOL(register_netdevice);
+#endif /* !CONFIG_RUST_NETDEV_LIFECYCLE */
 
 /* Initialize the core of a dummy net device.
  * The setup steps dummy netdevs need which normal netdevs get by going
@@ -11666,6 +11669,7 @@ static void init_dummy_netdev(struct net_device *dev)
  *	and expands the device name if you passed a format string to
  *	alloc_netdev.
  */
+#ifndef CONFIG_RUST_NETDEV_LIFECYCLE
 int register_netdev(struct net_device *dev)
 {
 	struct net *net = dev_net(dev);
@@ -11681,6 +11685,7 @@ int register_netdev(struct net_device *dev)
 	return err;
 }
 EXPORT_SYMBOL(register_netdev);
+#endif /* !CONFIG_RUST_NETDEV_LIFECYCLE */
 
 int netdev_refcnt_read(const struct net_device *dev)
 {
@@ -12148,6 +12153,7 @@ EXPORT_SYMBOL_GPL(netdev_sw_irq_coalesce_default_on);
  * and performs basic initialization.  Also allocates subqueue structs
  * for each queue on the device.
  */
+#ifndef CONFIG_RUST_NETDEV_LIFECYCLE
 struct net_device *alloc_netdev_mqs(int sizeof_priv, const char *name,
 		unsigned char name_assign_type,
 		void (*setup)(struct net_device *),
@@ -12287,6 +12293,7 @@ free_dev:
 	return NULL;
 }
 EXPORT_SYMBOL(alloc_netdev_mqs);
+#endif /* !CONFIG_RUST_NETDEV_LIFECYCLE */
 
 static void netdev_napi_exit(struct net_device *dev)
 {
@@ -12313,6 +12320,7 @@ static void netdev_napi_exit(struct net_device *dev)
  * is the last reference then it will be freed.Must be called in process
  * context.
  */
+#ifndef CONFIG_RUST_NETDEV_LIFECYCLE
 void free_netdev(struct net_device *dev)
 {
 	might_sleep();
@@ -12372,6 +12380,7 @@ void free_netdev(struct net_device *dev)
 	put_device(&dev->dev);
 }
 EXPORT_SYMBOL(free_netdev);
+#endif /* !CONFIG_RUST_NETDEV_LIFECYCLE */
 
 /**
  * alloc_netdev_dummy - Allocate and initialize a dummy net device.
@@ -12379,12 +12388,14 @@ EXPORT_SYMBOL(free_netdev);
  *
  * Return: the allocated net_device on success, NULL otherwise
  */
+#ifndef CONFIG_RUST_NETDEV_LIFECYCLE
 struct net_device *alloc_netdev_dummy(int sizeof_priv)
 {
 	return alloc_netdev(sizeof_priv, "dummy#", NET_NAME_UNKNOWN,
 			    init_dummy_netdev);
 }
 EXPORT_SYMBOL_GPL(alloc_netdev_dummy);
+#endif /* !CONFIG_RUST_NETDEV_LIFECYCLE */
 
 /**
  *	synchronize_net -  Synchronize with packet receive processing
@@ -12430,6 +12441,7 @@ static void netdev_rss_contexts_free(struct net_device *dev)
  *	unregister_netdev() instead of this.
  */
 
+#ifndef CONFIG_RUST_NETDEV_LIFECYCLE
 void unregister_netdevice_queue(struct net_device *dev, struct list_head *head)
 {
 	ASSERT_RTNL();
@@ -12448,6 +12460,7 @@ void unregister_netdevice_queue(struct net_device *dev, struct list_head *head)
 	}
 }
 EXPORT_SYMBOL(unregister_netdevice_queue);
+#endif /* !CONFIG_RUST_NETDEV_LIFECYCLE */
 
 static void dev_memory_provider_uninstall(struct net_device *dev)
 {
@@ -12495,6 +12508,7 @@ bool unregister_netdevice_queued(const struct net_device *dev)
 	return !list_empty(&dev->unreg_list);
 }
 
+#ifndef CONFIG_RUST_NETDEV_LIFECYCLE
 void unregister_netdevice_many_notify(struct list_head *head,
 				      u32 portid, const struct nlmsghdr *nlh)
 {
@@ -12633,6 +12647,7 @@ void unregister_netdevice_many_notify(struct list_head *head,
 
 	list_del(head);
 }
+#endif /* !CONFIG_RUST_NETDEV_LIFECYCLE */
 
 /**
  *	unregister_netdevice_many - unregister many devices
@@ -12641,11 +12656,13 @@ void unregister_netdevice_many_notify(struct list_head *head,
  *  Note: As most callers use a stack allocated list_head,
  *  we force a list_del() to make sure stack won't be corrupted later.
  */
+#ifndef CONFIG_RUST_NETDEV_LIFECYCLE
 void unregister_netdevice_many(struct list_head *head)
 {
 	unregister_netdevice_many_notify(head, 0, NULL);
 }
 EXPORT_SYMBOL(unregister_netdevice_many);
+#endif /* !CONFIG_RUST_NETDEV_LIFECYCLE */
 
 #ifdef CONFIG_DEBUG_NET_SMALL_RTNL
 void unregister_netdevice_queue_net(struct net *net, struct net_device *dev,
@@ -12748,6 +12765,7 @@ void unregister_netdevice_many_net(struct net *net)
  *	the rtnl semaphore.  In general you want to use this and not
  *	unregister_netdevice.
  */
+#ifndef CONFIG_RUST_NETDEV_LIFECYCLE
 void unregister_netdev(struct net_device *dev)
 {
 	rtnl_net_dev_lock(dev);
@@ -12755,6 +12773,813 @@ void unregister_netdev(struct net_device *dev)
 	rtnl_net_dev_unlock(dev);
 }
 EXPORT_SYMBOL(unregister_netdev);
+#endif /* !CONFIG_RUST_NETDEV_LIFECYCLE */
+
+#ifdef CONFIG_RUST_NETDEV_LIFECYCLE
+
+struct net_device *rust_helper_netdev_alloc_mem(int sizeof_priv)
+{
+	struct net_device *dev;
+
+	dev = kvzalloc_flex(*dev, priv, sizeof_priv,
+			    GFP_KERNEL_ACCOUNT | __GFP_RETRY_MAYFAIL);
+	if (dev)
+		dev->priv_len = sizeof_priv;
+	return dev;
+}
+
+void rust_helper_netdev_assert_name(const char *name)
+{
+	BUG_ON(strlen(name) >= sizeof_field(struct net_device, name));
+}
+
+void rust_helper_netdev_warn_zero_txq(void)
+{
+	pr_err("alloc_netdev: Unable to allocate device with zero queues\n");
+}
+
+void rust_helper_netdev_warn_zero_rxq(void)
+{
+	pr_err("alloc_netdev: Unable to allocate device with zero RX queues\n");
+}
+
+int rust_helper_netdev_ref_init(struct net_device *dev)
+{
+	ref_tracker_dir_init(&dev->refcnt_tracker, 128, "netdev");
+#ifdef CONFIG_PCPU_DEV_REFCNT
+	dev->pcpu_refcnt = alloc_percpu(int);
+	if (!dev->pcpu_refcnt)
+		return -ENOMEM;
+	__dev_hold(dev);
+#else
+	refcount_set(&dev->dev_refcnt, 1);
+#endif
+	return 0;
+}
+
+void rust_helper_netdev_ref_exit_raw(struct net_device *dev)
+{
+#ifdef CONFIG_PCPU_DEV_REFCNT
+	free_percpu(dev->pcpu_refcnt);
+#endif
+	ref_tracker_dir_exit(&dev->refcnt_tracker);
+	kvfree(dev);
+}
+
+int rust_helper_netdev_addr_init(struct net_device *dev)
+{
+	return dev_addr_init(dev);
+}
+
+void rust_helper_netdev_init_layout(struct net_device *dev)
+{
+	dev_mc_init(dev);
+	dev_uc_init(dev);
+	dev_net_set(dev, &init_net);
+
+	dev->gso_max_size = GSO_LEGACY_MAX_SIZE;
+	dev->xdp_zc_max_segs = 1;
+	dev->gso_max_segs = GSO_MAX_SEGS;
+	dev->gro_max_size = GRO_LEGACY_MAX_SIZE;
+	dev->gso_ipv4_max_size = GSO_LEGACY_MAX_SIZE;
+	dev->gro_ipv4_max_size = GRO_LEGACY_MAX_SIZE;
+	dev->tso_max_size = TSO_LEGACY_MAX_SIZE;
+	dev->tso_max_segs = TSO_MAX_SEGS;
+	dev->upper_level = 1;
+	dev->lower_level = 1;
+#ifdef CONFIG_LOCKDEP
+	dev->nested_level = 0;
+	INIT_LIST_HEAD(&dev->unlink_list);
+#endif
+
+	INIT_LIST_HEAD(&dev->napi_list);
+	INIT_LIST_HEAD(&dev->unreg_list);
+#ifdef CONFIG_DEBUG_NET_SMALL_RTNL
+	INIT_LIST_HEAD(&dev->unreg_list_net);
+#endif
+	INIT_LIST_HEAD(&dev->close_list);
+	INIT_LIST_HEAD(&dev->link_watch_list);
+	INIT_LIST_HEAD(&dev->adj_list.upper);
+	INIT_LIST_HEAD(&dev->adj_list.lower);
+	INIT_LIST_HEAD(&dev->ptype_all);
+	INIT_LIST_HEAD(&dev->ptype_specific);
+	INIT_LIST_HEAD(&dev->net_notifier_list);
+	INIT_LIST_HEAD(&dev->work_node);
+#ifdef CONFIG_NET_SCHED
+	hash_init(dev->qdisc_hash);
+#endif
+
+	mutex_init(&dev->lock);
+	netif_rx_mode_init(dev);
+	dev->priv_flags = IFF_XMIT_DST_RELEASE | IFF_XMIT_DST_RELEASE_PERM;
+}
+
+unsigned int rust_helper_netdev_tx_queue_len(const struct net_device *dev)
+{
+	return dev->tx_queue_len;
+}
+
+void rust_helper_netdev_disable_queue(struct net_device *dev)
+{
+	dev->priv_flags |= IFF_NO_QUEUE;
+	dev->tx_queue_len = DEFAULT_TX_QUEUE_LEN;
+}
+
+void rust_helper_netdev_set_queue_counts(struct net_device *dev,
+					 unsigned int txqs,
+					 unsigned int rxqs)
+{
+	dev->num_tx_queues = txqs;
+	dev->real_num_tx_queues = txqs;
+	dev->num_rx_queues = rxqs;
+	dev->real_num_rx_queues = rxqs;
+}
+
+int rust_helper_netdev_alloc_tx_queues(struct net_device *dev)
+{
+	return netif_alloc_netdev_queues(dev);
+}
+
+int rust_helper_netdev_alloc_rx_queues(struct net_device *dev)
+{
+	return netif_alloc_rx_queues(dev);
+}
+
+int rust_helper_netdev_alloc_ethtool(struct net_device *dev)
+{
+	dev->ethtool = kzalloc_obj(*dev->ethtool, GFP_KERNEL_ACCOUNT);
+	return dev->ethtool ? 0 : -ENOMEM;
+}
+
+int rust_helper_netdev_alloc_cfg(struct net_device *dev)
+{
+	dev->cfg = kzalloc_obj(*dev->cfg, GFP_KERNEL_ACCOUNT);
+	if (!dev->cfg)
+		return -ENOMEM;
+	dev->cfg_pending = dev->cfg;
+	return 0;
+}
+
+int rust_helper_netdev_alloc_napi_config(struct net_device *dev,
+					 unsigned int maxqs)
+{
+	size_t size = array_size(maxqs, sizeof(*dev->napi_config));
+
+	dev->num_napi_configs = maxqs;
+	dev->napi_config = kvzalloc(size, GFP_KERNEL_ACCOUNT);
+	return dev->napi_config ? 0 : -ENOMEM;
+}
+
+void rust_helper_netdev_finish_alloc(struct net_device *dev,
+				     const char *name,
+				     unsigned char name_assign_type)
+{
+	strscpy(dev->name, name);
+	dev->name_assign_type = name_assign_type;
+	dev->group = INIT_NETDEV_GROUP;
+	if (!dev->ethtool_ops)
+		dev->ethtool_ops = &default_ethtool_ops;
+	nf_hook_netdev_init(dev);
+}
+
+void rust_helper_netdev_init_dummy(struct net_device *dev)
+{
+	init_dummy_netdev(dev);
+}
+
+unsigned int rust_helper_netdev_reg_state(const struct net_device *dev)
+{
+	return READ_ONCE(dev->reg_state);
+}
+
+void rust_helper_netdev_assert_rtnl(void)
+{
+	ASSERT_RTNL();
+}
+
+void rust_helper_netdev_defer_free(struct net_device *dev)
+{
+	dev->needs_free_netdev = true;
+}
+
+void rust_helper_netdev_warn_cfg_mismatch(const struct net_device *dev)
+{
+	WARN_ON(dev->cfg != dev->cfg_pending);
+}
+
+void rust_helper_netdev_free_config(struct net_device *dev)
+{
+	kfree(dev->cfg);
+	kfree(dev->ethtool);
+}
+
+void rust_helper_netdev_free_tx_queues(struct net_device *dev)
+{
+	netif_free_tx_queues(dev);
+}
+
+void rust_helper_netdev_free_rx_queues(struct net_device *dev)
+{
+	netif_free_rx_queues(dev);
+}
+
+void rust_helper_netdev_free_ingress(struct net_device *dev)
+{
+	kfree(rcu_dereference_protected(dev->ingress_queue, 1));
+}
+
+void rust_helper_netdev_flush_addrs(struct net_device *dev)
+{
+	__hw_addr_flush(&dev->rx_mode_addr_cache);
+	dev_addr_flush(dev);
+}
+
+void rust_helper_netdev_napi_exit(struct net_device *dev)
+{
+	netdev_napi_exit(dev);
+}
+
+void rust_helper_netdev_del_cpu_rmap(struct net_device *dev)
+{
+	netif_del_cpu_rmap(dev);
+}
+
+void rust_helper_netdev_ref_tracker_exit(struct net_device *dev)
+{
+	ref_tracker_dir_exit(&dev->refcnt_tracker);
+}
+
+void rust_helper_netdev_free_pcpu_refcnt(struct net_device *dev)
+{
+#ifdef CONFIG_PCPU_DEV_REFCNT
+	free_percpu(dev->pcpu_refcnt);
+	dev->pcpu_refcnt = NULL;
+#endif
+}
+
+void rust_helper_netdev_free_core_stats(struct net_device *dev)
+{
+	free_percpu(dev->core_stats);
+	dev->core_stats = NULL;
+}
+
+void rust_helper_netdev_free_xdp_bulkq(struct net_device *dev)
+{
+	free_percpu(dev->xdp_bulkq);
+	dev->xdp_bulkq = NULL;
+}
+
+void rust_helper_netdev_free_phy_topology(struct net_device *dev)
+{
+	netdev_free_phy_link_topology(dev);
+}
+
+void rust_helper_netdev_destroy_lock(struct net_device *dev)
+{
+	mutex_destroy(&dev->lock);
+}
+
+void rust_helper_netdev_raw_free(struct net_device *dev)
+{
+	kvfree(dev);
+}
+
+void rust_helper_netdev_mark_released(struct net_device *dev)
+{
+	WRITE_ONCE(dev->reg_state, NETREG_RELEASED);
+}
+
+void rust_helper_netdev_put_device(struct net_device *dev)
+{
+	put_device(&dev->dev);
+}
+
+void rust_helper_netdev_assert_released_state(const struct net_device *dev)
+{
+	BUG_ON(dev->reg_state != NETREG_UNREGISTERED);
+}
+
+void rust_helper_netdev_check_registration(struct net_device *dev)
+{
+	BUILD_BUG_ON(sizeof(netdev_features_t) * BITS_PER_BYTE <
+		     NETDEV_FEATURE_COUNT);
+	BUG_ON(dev_boot_phase);
+	ASSERT_RTNL();
+	might_sleep();
+	BUG_ON(dev->reg_state != NETREG_UNINITIALIZED);
+	BUG_ON(!dev_net(dev));
+}
+
+void rust_helper_netdev_might_sleep(void)
+{
+	might_sleep();
+}
+
+int rust_helper_netdev_ethtool_check(const struct net_device *dev)
+{
+	return ethtool_check_ops(dev->ethtool_ops);
+}
+
+void rust_helper_netdev_init_ethtool_addr(struct net_device *dev)
+{
+	xa_init_flags(&dev->ethtool->rss_ctx, XA_FLAGS_ALLOC1);
+	mutex_init(&dev->ethtool->rss_lock);
+	spin_lock_init(&dev->addr_list_lock);
+	netdev_set_addr_lockdep_class(dev);
+}
+
+struct net *rust_helper_netdev_net(const struct net_device *dev)
+{
+	return dev_net(dev);
+}
+
+int rust_helper_netdev_valid_name(struct net *net, struct net_device *dev)
+{
+	return dev_get_valid_name(net, dev, dev->name);
+}
+
+int rust_helper_netdev_alloc_name_node(struct net_device *dev)
+{
+	dev->name_node = netdev_name_node_head_alloc(dev);
+	return dev->name_node ? 0 : -ENOMEM;
+}
+
+int rust_helper_netdev_ndo_init(struct net_device *dev)
+{
+	if (!dev->netdev_ops->ndo_init)
+		return 0;
+	return dev->netdev_ops->ndo_init(dev);
+}
+
+bool rust_helper_netdev_vlan_accel_invalid(const struct net_device *dev)
+{
+	return ((dev->hw_features | dev->features) &
+		NETIF_F_HW_VLAN_CTAG_FILTER) &&
+	       (!dev->netdev_ops->ndo_vlan_rx_add_vid ||
+		!dev->netdev_ops->ndo_vlan_rx_kill_vid);
+}
+
+bool rust_helper_netdev_ops_lock_async_missing(const struct net_device *dev)
+{
+	return netdev_need_ops_lock(dev) &&
+	       dev->netdev_ops->ndo_set_rx_mode &&
+	       !dev->netdev_ops->ndo_set_rx_mode_async;
+}
+
+int rust_helper_netdev_alloc_pcpu_stats(struct net_device *dev)
+{
+	return netdev_do_alloc_pcpu_stats(dev);
+}
+
+int rust_helper_netdev_reserve_ifindex(struct net *net, int requested)
+{
+	return dev_index_reserve(net, requested);
+}
+
+int rust_helper_netdev_post_init_notifier(struct net_device *dev)
+{
+	return notifier_to_errno(call_netdevice_notifiers(NETDEV_POST_INIT, dev));
+}
+
+int rust_helper_netdev_register_kobject(struct net_device *dev)
+{
+	return netdev_register_kobject(dev);
+}
+
+void rust_helper_netdev_set_reg_state(struct net_device *dev,
+				      unsigned int state)
+{
+	netdev_lock(dev);
+	WRITE_ONCE(dev->reg_state, state);
+	netdev_unlock(dev);
+}
+
+void rust_helper_netdev_update_features(struct net_device *dev)
+{
+	netdev_lock_ops(dev);
+	__netdev_update_features(dev);
+	netdev_unlock_ops(dev);
+}
+
+void rust_helper_netdev_mark_present(struct net_device *dev)
+{
+	set_bit(__LINK_STATE_PRESENT, &dev->state);
+}
+
+void rust_helper_netdev_linkwatch_init(struct net_device *dev)
+{
+	linkwatch_init_dev(dev);
+}
+
+void rust_helper_netdev_init_scheduler(struct net_device *dev)
+{
+	dev_init_scheduler(dev);
+}
+
+void rust_helper_netdev_registered_hold(struct net_device *dev)
+{
+	netdev_hold(dev, &dev->dev_registered_tracker, GFP_KERNEL);
+}
+
+void rust_helper_netdev_list_device(struct net_device *dev)
+{
+	list_netdevice(dev);
+}
+
+void rust_helper_netdev_add_randomness(const struct net_device *dev)
+{
+	add_device_randomness(dev->dev_addr, dev->addr_len);
+}
+
+void rust_helper_netdev_copy_perm_addr(struct net_device *dev)
+{
+	if (dev->addr_assign_type == NET_ADDR_PERM)
+		memcpy(dev->perm_addr, dev->dev_addr, dev->addr_len);
+}
+
+int rust_helper_netdev_register_notifier(struct net_device *dev)
+{
+	int ret;
+
+	netdev_lock_ops(dev);
+	ret = call_netdevice_notifiers(NETDEV_REGISTER, dev);
+	netdev_unlock_ops(dev);
+	return notifier_to_errno(ret);
+}
+
+void rust_helper_netdev_uevent_add(struct net_device *dev)
+{
+	netdev_uevent_add(dev);
+}
+
+void rust_helper_netdev_rtmsg_newlink(struct net_device *dev)
+{
+	if (!(dev->rtnl_link_ops && dev->rtnl_link_initializing))
+		rtmsg_ifinfo(RTM_NEWLINK, dev, ~0U, GFP_KERNEL, 0, NULL);
+}
+
+void rust_helper_netdev_notify_pre_uninit(struct net_device *dev)
+{
+	call_netdevice_notifiers(NETDEV_PRE_UNINIT, dev);
+}
+
+void rust_helper_netdev_release_ifindex(struct net_device *dev)
+{
+	dev_index_release(dev_net(dev), dev->ifindex);
+}
+
+void rust_helper_netdev_free_pcpu_stats(struct net_device *dev)
+{
+	netdev_do_free_pcpu_stats(dev);
+}
+
+void rust_helper_netdev_ndo_uninit(struct net_device *dev)
+{
+	if (dev->netdev_ops->ndo_uninit)
+		dev->netdev_ops->ndo_uninit(dev);
+}
+
+void rust_helper_netdev_priv_destructor(struct net_device *dev)
+{
+	if (dev->priv_destructor)
+		dev->priv_destructor(dev);
+}
+
+void rust_helper_netdev_free_name_node(struct net_device *dev)
+{
+	netdev_name_node_free(dev->name_node);
+}
+
+void rust_helper_netdev_disable_auto_free(struct net_device *dev)
+{
+	dev->needs_free_netdev = false;
+}
+
+void rust_helper_netdev_check_unregister(void)
+{
+	BUG_ON(dev_boot_phase);
+	ASSERT_RTNL();
+}
+
+void rust_helper_netdev_check_unreg_queue(const struct net_device *dev)
+{
+#ifdef CONFIG_DEBUG_NET_SMALL_RTNL
+	DEBUG_NET_WARN_ON_ONCE(!list_empty(&dev->unreg_list_net));
+#endif
+}
+
+bool rust_helper_netdev_list_empty(const struct list_head *head)
+{
+	return list_empty(head);
+}
+
+struct net_device *rust_helper_netdev_unreg_first(struct list_head *head)
+{
+	if (list_empty(head))
+		return NULL;
+	return list_first_entry(head, struct net_device, unreg_list);
+}
+
+struct net_device *
+rust_helper_netdev_unreg_next(struct net_device *dev, struct list_head *head)
+{
+	if (dev->unreg_list.next == head)
+		return NULL;
+	return list_next_entry(dev, unreg_list);
+}
+
+void rust_helper_netdev_never_registered(const struct net_device *dev)
+{
+	pr_debug("unregister_netdevice: device %s/%p never was registered\n",
+		 dev->name, dev);
+	WARN_ON(1);
+}
+
+void rust_helper_netdev_delete_unreg(struct net_device *dev)
+{
+	list_del(&dev->unreg_list);
+}
+
+void rust_helper_netdev_mark_dismantle(struct net_device *dev)
+{
+	dev->dismantle = true;
+	BUG_ON(dev->reg_state != NETREG_REGISTERED);
+}
+
+bool rust_helper_netdev_is_up(const struct net_device *dev)
+{
+	return dev->flags & IFF_UP;
+}
+
+bool rust_helper_netdev_needs_ops_lock(const struct net_device *dev)
+{
+	return netdev_need_ops_lock(dev);
+}
+
+void rust_helper_netdev_close_prepare(struct net_device *dev,
+				      struct list_head *close_head)
+{
+	list_add_tail(&dev->close_list, close_head);
+	netdev_lock(dev);
+}
+
+void rust_helper_netdev_close_ops_cond(struct list_head *close_head)
+{
+	netif_close_many_and_unlock_cond(close_head);
+}
+
+void rust_helper_netdev_close_ops_final(struct list_head *close_head)
+{
+	netif_close_many_and_unlock(close_head);
+}
+
+void rust_helper_netdev_close_prepare_other(struct net_device *dev,
+					    struct list_head *close_head)
+{
+	list_add_tail(&dev->close_list, close_head);
+}
+
+void rust_helper_netdev_close_unlink(struct list_head *close_head)
+{
+	netif_close_many(close_head, true);
+}
+
+void rust_helper_netdev_unlist(struct net_device *dev)
+{
+	unlist_netdevice(dev);
+}
+
+void rust_helper_netdev_flush_all_backlogs(void)
+{
+	flush_all_backlogs();
+}
+
+void rust_helper_netdev_synchronize_net(void)
+{
+	synchronize_net();
+}
+
+void rust_helper_netdev_lock_ops(struct net_device *dev)
+{
+	netdev_lock_ops(dev);
+}
+
+void rust_helper_netdev_shutdown(struct net_device *dev)
+{
+	dev_shutdown(dev);
+}
+
+void rust_helper_netdev_tcx_uninstall(struct net_device *dev)
+{
+	dev_tcx_uninstall(dev);
+}
+
+void rust_helper_netdev_xdp_uninstall(struct net_device *dev)
+{
+	dev_xdp_uninstall(dev);
+}
+
+void rust_helper_netdev_memory_provider_uninstall(struct net_device *dev)
+{
+	dev_memory_provider_uninstall(dev);
+}
+
+void rust_helper_netdev_cancel_work(struct net_device *dev)
+{
+	netdev_work_cancel_all(dev);
+}
+
+void rust_helper_netdev_unlock_ops(struct net_device *dev)
+{
+	netdev_unlock_ops(dev);
+}
+
+void rust_helper_netdev_bpf_unregister(struct net_device *dev)
+{
+	bpf_dev_bound_netdev_unregister(dev);
+}
+
+void rust_helper_netdev_disable_xstats(struct net_device *dev)
+{
+	netdev_offload_xstats_disable_all(dev);
+}
+
+void rust_helper_netdev_notify_unregister(struct net_device *dev)
+{
+	call_netdevice_notifiers(NETDEV_UNREGISTER, dev);
+}
+
+struct sk_buff *
+rust_helper_netdev_build_dellink(struct net_device *dev, u32 portid,
+				 const struct nlmsghdr *nlh)
+{
+	if (dev->rtnl_link_ops && dev->rtnl_link_initializing)
+		return NULL;
+	return rtmsg_ifinfo_build_skb(RTM_DELLINK, dev, ~0U, 0, GFP_KERNEL,
+				      NULL, 0, portid, nlh);
+}
+
+void rust_helper_netdev_flush_uc_mc(struct net_device *dev)
+{
+	dev_uc_flush(dev);
+	dev_mc_flush(dev);
+}
+
+void rust_helper_netdev_free_rss(struct net_device *dev)
+{
+	netdev_rss_contexts_free(dev);
+}
+
+void rust_helper_netdev_destroy_rss_lock(struct net_device *dev)
+{
+	mutex_destroy(&dev->ethtool->rss_lock);
+}
+
+void rust_helper_netdev_shaper_flush(struct net_device *dev)
+{
+	net_shaper_flush_netdev(dev);
+}
+
+void rust_helper_netdev_send_dellink(struct sk_buff *skb,
+				     struct net_device *dev, u32 portid,
+				     const struct nlmsghdr *nlh)
+{
+	rtmsg_ifinfo_send(skb, dev, GFP_KERNEL, portid, nlh);
+}
+
+void rust_helper_netdev_warn_links(struct net_device *dev)
+{
+	WARN_ON(netdev_has_any_upper_dev(dev));
+	WARN_ON(netdev_has_any_lower_dev(dev));
+}
+
+void rust_helper_netdev_unregister_kobject(struct net_device *dev)
+{
+	netdev_unregister_kobject(dev);
+}
+
+void rust_helper_netdev_reset_xps(struct net_device *dev)
+{
+#ifdef CONFIG_XPS
+	netif_reset_xps_queues_gt(dev, 0);
+#endif
+}
+
+void rust_helper_netdev_debug_remove_unreg_net(struct net_device *dev)
+{
+#ifdef CONFIG_DEBUG_NET_SMALL_RTNL
+	struct net *net = dev_net(dev);
+
+	spin_lock(&net->dev_unreg_lock);
+	list_del(&dev->unreg_list_net);
+	spin_unlock(&net->dev_unreg_lock);
+#endif
+}
+
+void rust_helper_netdev_drop_registered_tracker(struct net_device *dev)
+{
+	netdev_put(dev, &dev->dev_registered_tracker);
+}
+
+void rust_helper_netdev_set_todo(struct net_device *dev)
+{
+	net_set_todo(dev);
+}
+
+void rust_helper_netdev_add_unreg_count(unsigned int count)
+{
+	atomic_add(count, &dev_unreg_count);
+}
+
+void rust_helper_netdev_list_del(struct list_head *head)
+{
+	list_del(head);
+}
+
+void rust_helper_netdev_list_init(struct list_head *head)
+{
+	INIT_LIST_HEAD(head);
+}
+
+void rust_helper_netdev_list_add(struct net_device *dev,
+				 struct list_head *head)
+{
+	list_add(&dev->unreg_list, head);
+}
+
+void rust_helper_netdev_queue_move(struct net_device *dev,
+				   struct list_head *head)
+{
+	list_move_tail(&dev->unreg_list, head);
+}
+
+bool rust_helper_netdev_rtnl_net_lock_killable(struct net *net)
+{
+	return rtnl_net_lock_killable(net);
+}
+
+void rust_helper_netdev_rtnl_net_unlock(struct net *net)
+{
+	rtnl_net_unlock(net);
+}
+
+void rust_helper_netdev_rtnl_net_dev_lock(struct net_device *dev)
+{
+	rtnl_net_dev_lock(dev);
+}
+
+void rust_helper_netdev_rtnl_net_dev_unlock(struct net_device *dev)
+{
+	rtnl_net_dev_unlock(dev);
+}
+
+#ifdef CONFIG_NETDEV_LIFECYCLE_KUNIT_TEST
+static atomic_t netdev_test_stage = ATOMIC_INIT(0);
+static atomic_t netdev_test_failures = ATOMIC_INIT(0);
+static struct task_struct *netdev_test_owner;
+
+bool rust_helper_netdev_test_failure(unsigned int stage)
+{
+	if (READ_ONCE(netdev_test_owner) != current)
+		return false;
+	if (atomic_cmpxchg(&netdev_test_stage, stage, 0) != stage)
+		return false;
+
+	WRITE_ONCE(netdev_test_owner, NULL);
+	atomic_inc(&netdev_test_failures);
+	return true;
+}
+
+void rust_netdev_test_fail_next(unsigned int stage)
+{
+	WARN_ON_ONCE(!stage);
+	WRITE_ONCE(netdev_test_owner, current);
+	atomic_set(&netdev_test_stage, stage);
+}
+
+void rust_netdev_test_reset(void)
+{
+	WRITE_ONCE(netdev_test_owner, NULL);
+	atomic_set(&netdev_test_stage, 0);
+	atomic_set(&netdev_test_failures, 0);
+}
+
+unsigned int rust_netdev_test_failure_count(void)
+{
+	return atomic_read(&netdev_test_failures);
+}
+#endif
+
+EXPORT_SYMBOL(register_netdevice);
+EXPORT_SYMBOL(register_netdev);
+EXPORT_SYMBOL(alloc_netdev_mqs);
+EXPORT_SYMBOL(free_netdev);
+EXPORT_SYMBOL_GPL(alloc_netdev_dummy);
+EXPORT_SYMBOL(unregister_netdevice_queue);
+EXPORT_SYMBOL(unregister_netdevice_many);
+EXPORT_SYMBOL(unregister_netdev);
+
+#endif /* CONFIG_RUST_NETDEV_LIFECYCLE */
 
 int __dev_change_net_namespace(struct net_device *dev, struct net *net,
 			       const char *pat, int new_ifindex,
