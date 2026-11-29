@@ -3127,6 +3127,21 @@ config ROUTE_NEIGH_LIFECYCLE_KUNIT_TEST
 
 	  If unsure, say N.
 
+config UDP_CORE_KUNIT_TEST
+	bool "KUnit test for UDP socket and datagram flow" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y && INET
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit tests for UDP port allocation, socket
+	  lookup, receive queue admission, receive-memory exhaustion,
+	  datagram receive, destruction, IPv4 protocol dispatch, failure
+	  injection, and concurrent lookup.
+
+	  The behavior cases run with either the C implementation or the native
+	  Rust implementation selected.
+
+	  If unsure, say N.
+
 config TASK_RELEASE_KUNIT_TEST
 	bool "KUnit test for zombie task release" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y

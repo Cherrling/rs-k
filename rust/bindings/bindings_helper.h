@@ -48,6 +48,7 @@
 #include <linux/network-rx-dispatch-rust.h>
 #include <linux/network-tx-qdisc-rust.h>
 #include <linux/route-neigh-lifecycle-rust.h>
+#include <linux/udp-core-rust.h>
 #include <linux/blk-mq.h>
 #include <linux/blk_types.h>
 #include <linux/blkdev.h>

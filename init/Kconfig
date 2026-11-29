@@ -2616,6 +2616,33 @@ config RUST_ROUTE_NEIGH_LIFECYCLE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_UDP_CORE
+	bool "Rust implementation of UDP socket and datagram flow"
+	depends on RUST && INET
+	default y
+	help
+	  Use Rust to directly define UDP port allocation, IPv4 socket
+	  lookup, receive-memory admission, producer publication, receive
+	  queue draining, datagram receive, and incoming packet dispatch.
+
+	  Rust owns ephemeral and explicit port selection, secondary hash
+	  fallback, socket lookup precedence, BPF redirect handling,
+	  receive-buffer admission, forwarding allocation, producer batch
+	  publication, socket destruction order, nonblocking receive loops,
+	  packet validation, checksum failure recovery, and no-socket policy.
+
+	  C retains socket, UDP table, hash bucket, receive queue, skb, and
+	  network namespace layouts. C also retains locks, RCU, memory
+	  scheduling, per-node allocation, reuseport selection, protocol
+	  callbacks, checksums, XFRM, netfilter, ICMP, statistics, and the
+	  original export metadata.
+
+	  The complete C implementation remains available when this option
+	  is disabled.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_TASK_TEARDOWN
 	bool "Rust implementation of final task teardown"
 	depends on RUST

@@ -2963,6 +2963,62 @@ leak a device, metadata, or XFRM child. A wrong neighbour lookup or event
 transition can return an unreferenced entry, lose an unresolved skb, exceed a
 queue limit, or free state still owned by a timer or device callback.
 
+UDP socket and datagram flow
+----------------------------
+
+Status: ``migrated``.
+
+Evidence: :doc:`native-udp-core`.
+
+Rust directly defines ``udp_lib_get_port()``, ``udp4_hash4()``,
+``__udp4_lib_lookup()``, ``udp4_lib_lookup_skb()``,
+``udp_sk_rx_dst_set()``, ``__udp_enqueue_schedule_skb()``,
+``udp_skb_destructor()``, ``udp_destruct_common()``,
+``__skb_recv_udp()``, and ``udp_rcv()``. It also defines
+``udp4_lib_lookup()`` when IPv4 TPROXY or socket netfilter support is enabled.
+``__skb_recv_udp()`` and ``__udp4_lib_lookup()`` retain ordinary and GPL
+exports. The conditional lookup retains its GPL export. The other entries
+remain internal.
+
+Rust owns randomized and explicit port allocation, primary and secondary
+conflict checks, publication rollback, connected-socket hashing, four-tuple and
+reuseport lookup fallback, receive-buffer admission, admission-triggered
+condensing, producer identity and batch publication, forwarding allocation,
+drop batching, wakeups, socket queue purge, receive-memory release,
+nonblocking and blocking receive retries, timeout handling, packet validation,
+socket stealing, checksum recovery, and unicast, multicast, and no-socket
+dispatch.
+
+C retains socket, UDP table, producer queue, receive queue, skb, route, and
+network namespace layouts. C also retains hash and scoring functions, locks,
+RCU, llist operations, memory scheduling, reuseport BPF, checksum, XFRM,
+netfilter, ICMP, SNMP, destroy callbacks, and export metadata. The helper ABI
+is in ``include/linux/udp-core-rust.h``.
+
+Test: Native, PREEMPT_RT, and DEBUG_VFS with PREEMPT_RT passed SMP1 and SMP4
+with eight of eight cases. Fallback, C-only, and KASAN with lockdep passed SMP1
+and SMP4 with seven of seven cases. A PREEMPT_RT build with IPv4 TPROXY and
+socket netfilter also passed eight of eight and exercised the conditional GPL
+lookup entry. Coverage includes port admission, lookup, producer accounting,
+receive limits, failure injection, destruction, constructed IPv4/UDP protocol
+dispatch, and four concurrent lookup workers.
+
+Native ``rust/kernel.o`` defines every unconditional entry. Native
+``net/ipv4/udp.o`` defines none. Fallback and C-only objects retain the C
+implementation. Native exports contain one ordinary and one GPL lookup entry.
+The netfilter build adds the conditional GPL lookup. External GPL and
+proprietary probes confirm export classes and reject every internal entry.
+Reverse disassembly shows all policy branches described above.
+
+Rustfmt, Rustfmt check, Clippy, Rustdoc, focused Sphinx, strict checkpatch, and
+``git diff --check`` pass. The ``W=1`` build compiles the package objects and
+stops on the unrelated existing proc-sysctl unused variable.
+
+Risk: A wrong port or tuple decision can deliver to the wrong socket. A wrong
+receive charge can exceed a memory limit or leak forwarding credit. A wrong
+producer or receive transition can reorder, lose, double-free, or block a
+datagram. A wrong dispatch transition can bypass security or checksum policy.
+
 Direct-entry audit
 ------------------
 
@@ -5638,7 +5694,9 @@ Core networking
   Status: ``pending``.
 
   The generic skb lifecycle is complete. Continue with the page and frame,
-  receive, transmit, route, neighbour, UDP, and TCP production paths.
+  receive, transmit, route, neighbour, UDP, and TCP production paths. The
+  route, neighbour, and UDP boundaries are complete. TCP connection and
+  request state remains.
 
 Device drivers
   Status: ``pending``.

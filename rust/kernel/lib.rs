@@ -406,6 +406,8 @@ pub mod tracepoint;
 pub mod transmute;
 pub mod types;
 pub mod uaccess;
+#[cfg(CONFIG_RUST_UDP_CORE)]
+mod udp_core;
 #[cfg(CONFIG_USB = "y")]
 pub mod usb;
 #[cfg(CONFIG_RUST_VFS_IO)]

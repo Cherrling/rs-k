@@ -83,7 +83,7 @@ Order             Unit                        Status         Primary ownership
 10                ``network-rx-dispatch``     complete       Receive validation and protocol dispatch.
 11                ``network-tx-qdisc``        complete       Transmit queue selection and queue discipline flow.
 12                ``route-neigh-lifecycle``   complete       Route and neighbour lookup and release.
-13                ``udp-core``                pending        UDP socket and datagram flow state.
+13                ``udp-core``                complete       UDP socket and datagram flow state.
 14                ``tcp-connection-core``     pending        TCP connection and request state.
 ================  ==========================  =============  =====================================================
 

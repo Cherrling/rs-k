@@ -19254,6 +19254,7 @@ F:	Documentation/process/maintainer-netdev.rst
 F:	Documentation/rust/native-napi-lifecycle.rst
 F:	Documentation/rust/native-netdev-lifecycle.rst
 F:	Documentation/rust/native-network-rx-dispatch.rst
+F:	Documentation/rust/native-udp-core.rst
 F:	Documentation/userspace-api/netlink/
 F:	include/linux/ethtool.h
 F:	include/linux/framer/framer-provider.h
@@ -19270,6 +19271,7 @@ F:	include/linux/netdev-lifecycle-rust.h
 F:	include/linux/network-rx-dispatch-rust.h
 F:	include/linux/network-tx-qdisc-rust.h
 F:	include/linux/route-neigh-lifecycle-rust.h
+F:	include/linux/udp-core-rust.h
 F:	include/linux/netlink.h
 F:	include/linux/netpoll.h
 F:	include/linux/rtnetlink.h

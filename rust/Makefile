@@ -605,6 +605,7 @@ rust_non_gpl_exports := \
 	consume_skb \
 	napi_consume_skb \
 	skb_clone \
+	__skb_recv_udp \
 	__folio_put \
 	folios_put_refs \
 	release_pages \
@@ -963,6 +964,17 @@ rust_unexported_symbols := \
 	qdisc_restart \
 	__qdisc_run \
 	qdisc_alloc \
+	udp_lib_get_port \
+	udp4_hash4 \
+	udp4_lib_lookup_skb \
+	udp_sk_rx_dst_set \
+	__udp_enqueue_schedule_skb \
+	udp_skb_destructor \
+	udp_destruct_common \
+	udp_rcv \
+	rust_udp_test_fail_next \
+	rust_udp_test_failure_count \
+	rust_udp_test_reset \
 	dst_destroy \
 	dst_destroy_rcu \
 	__filemap_add_folio \
@@ -1295,7 +1307,9 @@ rust_c_gpl_exports := \
 	netdev_is_rx_handler_busy \
 	netdev_rx_handler_register \
 	netdev_rx_handler_unregister \
-	validate_xmit_skb_list
+	validate_xmit_skb_list \
+	__udp4_lib_lookup \
+	udp4_lib_lookup
 
 rust_exports = $(NM) -p --defined-only $(1) | awk '$$2~/(T|R|D|B)/ && $$3!~/__(pfx|cfi|odr_asan)/ { printf $(2),$$3 }'
 rust_auto_export_skip := $(rust_non_gpl_exports) $(rust_c_gpl_exports) \

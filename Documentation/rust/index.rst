@@ -64,6 +64,7 @@ more details.
     native-network-rx-dispatch
     native-network-tx-qdisc
     native-route-neigh-lifecycle
+    native-udp-core
     native-port-coverage
     dup-task-struct
     task-teardown
