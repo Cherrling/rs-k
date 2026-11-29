@@ -20895,9 +20895,13 @@ M:	Ilias Apalodimas <ilias.apalodimas@linaro.org>
 L:	netdev@vger.kernel.org
 S:	Supported
 F:	Documentation/networking/page_pool.rst
+F:	Documentation/rust/native-page-pool-lifecycle.rst
+F:	include/linux/page-pool-lifecycle-rust.h
 F:	include/net/page_pool/
 F:	include/trace/events/page_pool.h
+F:	lib/tests/page_pool_lifecycle_kunit.c
 F:	net/core/page_pool.c
+F:	rust/kernel/page_pool_lifecycle.rs
 
 PAGE TABLE CHECK
 M:	Pasha Tatashin <pasha.tatashin@soleen.com>

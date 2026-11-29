@@ -2616,6 +2616,53 @@ shows the Rust production paths.
 Risk: A wrong reference bias can free a live fragment or leak a page. A wrong
 offset or fallback decision can overlap allocations or hide allocator failure.
 
+Page-pool creation, allocation, and destruction
+-----------------------------------------------
+
+Status: ``migrated``.
+
+Evidence: :doc:`native-page-pool-lifecycle`.
+
+Rust directly defines ``page_pool_create_percpu()``, ``page_pool_create()``,
+``page_pool_alloc_netmems()``, ``page_pool_alloc_pages()``,
+``page_pool_put_unrefed_netmem()``, ``page_pool_put_unrefed_page()``,
+``page_pool_put_netmem_bulk()``, ``page_pool_alloc_frag_netmem()``,
+``page_pool_alloc_frag()``, ``page_pool_enable_direct_recycling()``,
+``page_pool_disable_direct_recycling()``, ``page_pool_destroy()``, and
+``page_pool_update_nid()``.
+
+Rust owns parameter validation, initialization rollback, ring-size policy,
+allocation-cache refill, NUMA waivers, bulk and high-order allocation, DMA
+failure handling, object association, recycle selection, fragments,
+direct-recycling control, user-count transitions, delayed destruction, and
+NUMA cache flushing.
+
+C retains page-pool, page, NAPI, work, and XDP memory layouts. C also retains
+page allocation and references, DMA operations, memory-provider callbacks,
+locks, reference counters, ptr_ring and XArray storage, delayed work,
+statistics, traces, netlink, and ordinary export metadata. The helper ABI is in
+``include/linux/page-pool-lifecycle-rust.h``.
+
+Test: Native, PREEMPT_RT with lockdep and ``PROVE_LOCKING``, and DEBUG_VFS with
+PREEMPT_RT passed SMP1 and SMP4 with eleven of eleven cases. Fallback, C-only,
+and KASAN with lockdep passed SMP1 and SMP4 with ten of ten cases. Coverage
+includes create and rollback, invalid parameters, high-order and bulk
+allocation, ring and direct recycling, fragments, NUMA cache flushing,
+injected failures, concurrent pools, and delayed destruction.
+
+Native ``rust/kernel.o`` defines all thirteen entries, while native
+``net/core/page_pool.o`` defines none. Fallback and C-only
+``net/core/page_pool.o`` retain all thirteen definitions. Native
+``Module.symvers`` contains thirteen ordinary exports and no private exports.
+
+External GPL and non-GPL modules linked all thirteen ordinary exports. Both
+license classes rejected the five internal entries. Reverse disassembly shows
+the Rust allocation, recycle, destroy, and NUMA-update paths.
+
+Risk: A wrong hold and release transition can free a live pool or leak its
+resources. A wrong reference, provider, cache, ring, or DMA decision can
+double-free an allocation or unmap a page during device access.
+
 Direct-entry audit
 ------------------
 

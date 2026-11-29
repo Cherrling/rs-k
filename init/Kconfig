@@ -2443,6 +2443,28 @@ config RUST_PAGE_FRAG_LIFECYCLE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_PAGE_POOL_LIFECYCLE
+	bool "Rust implementation of page-pool lifecycle"
+	depends on RUST && PAGE_POOL
+	default y
+	help
+	  Use Rust to directly define the page-pool lifecycle. Rust owns
+	  parameter validation, pool initialization and rollback, allocation
+	  cache and recycle ring policy, NUMA waivers, bulk grouping, fragment
+	  accounting, reference transitions, delayed release, direct-recycling
+	  control, NUMA migration, and final destruction.
+
+	  C retains page-pool layouts, ptr_ring and XArray storage, locks, DMA
+	  mapping, memory-provider callbacks, delayed work, page and netmem
+	  primitives, statistics, tracepoints, netlink, and ordinary export
+	  metadata.
+
+	  The complete C implementation remains available when this option is
+	  disabled.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_TASK_TEARDOWN
 	bool "Rust implementation of final task teardown"
 	depends on RUST

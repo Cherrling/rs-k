@@ -24,6 +24,7 @@
 #include <linux/poison.h>
 #include <linux/ethtool.h>
 #include <linux/netdevice.h>
+#include <linux/page-pool-lifecycle-rust.h>
 
 #include <trace/events/page_pool.h>
 
@@ -38,6 +39,24 @@ DEFINE_STATIC_KEY_FALSE(page_pool_mem_providers);
 #define DEFER_WARN_INTERVAL (60 * HZ)
 
 #define BIAS_MAX	(LONG_MAX >> 1)
+
+#ifdef CONFIG_PAGE_POOL_LIFECYCLE_KUNIT_TEST
+static atomic_t page_pool_test_destroy_count = ATOMIC_INIT(0);
+
+void rust_page_pool_test_destroyed(void)
+{
+	atomic_inc(&page_pool_test_destroy_count);
+}
+
+unsigned int rust_page_pool_test_destroy_count(void)
+{
+	return atomic_read(&page_pool_test_destroy_count);
+}
+#else
+static inline void rust_page_pool_test_destroyed(void)
+{
+}
+#endif
 
 #ifdef CONFIG_PAGE_POOL_STATS
 static DEFINE_PER_CPU(struct page_pool_recycle_stats, pp_system_recycle_stats);
@@ -155,6 +174,8 @@ EXPORT_SYMBOL(page_pool_ethtool_stats_get);
 #define recycle_stat_inc(...)	do { } while (0)
 #define recycle_stat_add(...)	do { } while (0)
 #endif
+
+#ifndef CONFIG_RUST_PAGE_POOL_LIFECYCLE
 
 static bool page_pool_producer_lock(struct page_pool *pool)
 	__acquires(&pool->ring.producer_lock)
@@ -1140,6 +1161,7 @@ static void __page_pool_destroy(struct page_pool *pool)
 	page_pool_unlist(pool);
 	page_pool_uninit(pool);
 
+	rust_page_pool_test_destroyed();
 	kfree(pool);
 }
 
@@ -1334,6 +1356,1013 @@ void page_pool_update_nid(struct page_pool *pool, int new_nid)
 	}
 }
 EXPORT_SYMBOL(page_pool_update_nid);
+
+#else /* CONFIG_RUST_PAGE_POOL_LIFECYCLE */
+
+static void
+rust_page_pool_dma_sync_for_device_impl(const struct page_pool *pool,
+					netmem_ref netmem,
+					u32 dma_sync_size)
+{
+	dma_addr_t dma_addr = page_pool_get_dma_addr_netmem(netmem);
+
+	dma_sync_size = min(dma_sync_size, pool->p.max_len);
+	__dma_sync_single_for_device(pool->p.dev, dma_addr + pool->p.offset,
+				     dma_sync_size, pool->p.dma_dir);
+}
+
+static int rust_page_pool_register_dma_index(struct page_pool *pool,
+					     netmem_ref netmem, gfp_t gfp)
+{
+	int err = 0;
+	u32 id;
+
+	if (unlikely(!PP_DMA_INDEX_BITS))
+		goto out;
+
+	gfp &= ~(__GFP_DMA | __GFP_DMA32 | __GFP_HIGHMEM | __GFP_COMP);
+	if (in_softirq())
+		err = xa_alloc(&pool->dma_mapped, &id, netmem_to_page(netmem),
+			       PP_DMA_INDEX_LIMIT, gfp);
+	else
+		err = xa_alloc_bh(&pool->dma_mapped, &id, netmem_to_page(netmem),
+				  PP_DMA_INDEX_LIMIT, gfp);
+	if (err) {
+		WARN_ONCE(err != -ENOMEM,
+			  "couldn't track DMA mapping, please report to netdev@");
+		goto out;
+	}
+
+	netmem_set_dma_index(netmem, id);
+out:
+	return err;
+}
+
+static void rust_page_pool_unmap_netmem_dma(struct page_pool *pool,
+					    netmem_ref netmem)
+{
+	struct page *old, *page = netmem_to_page(netmem);
+	unsigned long id;
+	dma_addr_t dma;
+
+	if (!pool->dma_map)
+		return;
+
+	dma = page_pool_get_dma_addr_netmem(netmem);
+	if (likely(PP_DMA_INDEX_BITS)) {
+		id = netmem_get_dma_index(netmem);
+		if (!id)
+			return;
+
+		if (in_softirq())
+			old = xa_cmpxchg(&pool->dma_mapped, id, page, NULL, 0);
+		else
+			old = xa_cmpxchg_bh(&pool->dma_mapped, id, page, NULL,
+					    0);
+		if (old != page)
+			return;
+	}
+
+	dma_unmap_page_attrs(pool->p.dev, dma,
+			     PAGE_SIZE << pool->p.order, pool->p.dma_dir,
+			     DMA_ATTR_SKIP_CPU_SYNC | DMA_ATTR_WEAK_ORDERING);
+}
+
+struct page_pool *
+rust_helper_page_pool_alloc(const struct page_pool_params *params)
+{
+	return kzalloc_node(sizeof(struct page_pool), GFP_KERNEL, params->nid);
+}
+
+struct page_pool *rust_helper_page_pool_err_ptr(int err)
+{
+	return ERR_PTR(err);
+}
+
+void rust_helper_page_pool_free(struct page_pool *pool)
+{
+	kfree(pool);
+}
+
+void rust_helper_page_pool_copy_params(struct page_pool *pool,
+				       const struct page_pool_params *params)
+{
+	memcpy(&pool->p, &params->fast, sizeof(pool->p));
+	memcpy(&pool->slow, &params->slow, sizeof(pool->slow));
+}
+
+unsigned int rust_helper_page_pool_flags(const struct page_pool *pool)
+{
+	return pool->slow.flags;
+}
+
+unsigned int rust_helper_page_pool_order(const struct page_pool *pool)
+{
+	return pool->p.order;
+}
+
+unsigned int rust_helper_page_pool_pool_size(const struct page_pool *pool)
+{
+	return pool->p.pool_size;
+}
+
+unsigned int rust_helper_page_pool_max_len(const struct page_pool *pool)
+{
+	return pool->p.max_len;
+}
+
+unsigned int rust_helper_page_pool_offset(const struct page_pool *pool)
+{
+	return pool->p.offset;
+}
+
+int rust_helper_page_pool_nid(const struct page_pool *pool)
+{
+	return pool->p.nid;
+}
+
+void rust_helper_page_pool_set_nid(struct page_pool *pool, int nid)
+{
+	pool->p.nid = nid;
+}
+
+int rust_helper_page_pool_numa_mem_id(void)
+{
+	return numa_mem_id();
+}
+
+enum dma_data_direction
+rust_helper_page_pool_dma_dir(const struct page_pool *pool)
+{
+	return pool->p.dma_dir;
+}
+
+struct device *rust_helper_page_pool_dev(const struct page_pool *pool)
+{
+	return pool->p.dev;
+}
+
+struct napi_struct *rust_helper_page_pool_napi(const struct page_pool *pool)
+{
+	return READ_ONCE(pool->p.napi);
+}
+
+void *rust_helper_page_pool_init_arg(const struct page_pool *pool)
+{
+	return pool->slow.init_arg;
+}
+
+void rust_helper_page_pool_set_cpuid(struct page_pool *pool, int cpuid)
+{
+	pool->cpuid = cpuid;
+}
+
+int rust_helper_page_pool_cpuid(const struct page_pool *pool)
+{
+	return READ_ONCE(pool->cpuid);
+}
+
+void rust_helper_page_pool_set_sync_for_cpu(struct page_pool *pool, bool value)
+{
+	pool->dma_sync_for_cpu = value;
+}
+
+void rust_helper_page_pool_set_dma_map(struct page_pool *pool, bool value)
+{
+	pool->dma_map = value;
+}
+
+bool rust_helper_page_pool_dma_map(const struct page_pool *pool)
+{
+	return pool->dma_map;
+}
+
+void rust_helper_page_pool_set_dma_sync(struct page_pool *pool, bool value)
+{
+	pool->dma_sync = value;
+}
+
+bool rust_helper_page_pool_dma_sync(const struct page_pool *pool)
+{
+	return pool->dma_sync;
+}
+
+void rust_helper_page_pool_set_has_init(struct page_pool *pool, bool value)
+{
+	pool->has_init_callback = value;
+}
+
+bool rust_helper_page_pool_has_init(const struct page_pool *pool)
+{
+	return pool->has_init_callback;
+}
+
+bool rust_helper_page_pool_init_callback_set(const struct page_pool *pool)
+{
+	return !!pool->slow.init_callback;
+}
+
+void rust_helper_page_pool_set_system(struct page_pool *pool, bool value)
+{
+#ifdef CONFIG_PAGE_POOL_STATS
+	pool->system = value;
+#endif
+}
+
+int rust_helper_page_pool_stats_init(struct page_pool *pool, bool system)
+{
+#ifdef CONFIG_PAGE_POOL_STATS
+	if (!system) {
+		pool->recycle_stats = alloc_percpu(struct page_pool_recycle_stats);
+		if (!pool->recycle_stats)
+			return -ENOMEM;
+	} else {
+		pool->recycle_stats = &pp_system_recycle_stats;
+		pool->system = true;
+	}
+#endif
+	return 0;
+}
+
+void rust_helper_page_pool_stats_destroy(struct page_pool *pool)
+{
+#ifdef CONFIG_PAGE_POOL_STATS
+	if (!pool->system)
+		free_percpu(pool->recycle_stats);
+#endif
+}
+
+void rust_helper_page_pool_alloc_stat_inc(struct page_pool *pool,
+					  unsigned int stat)
+{
+#ifdef CONFIG_PAGE_POOL_STATS
+	switch (stat) {
+	case RUST_PAGE_POOL_ALLOC_STAT_FAST:
+		alloc_stat_inc(pool, fast);
+		break;
+	case RUST_PAGE_POOL_ALLOC_STAT_SLOW:
+		alloc_stat_inc(pool, slow);
+		break;
+	case RUST_PAGE_POOL_ALLOC_STAT_SLOW_HIGH_ORDER:
+		alloc_stat_inc(pool, slow_high_order);
+		break;
+	case RUST_PAGE_POOL_ALLOC_STAT_EMPTY:
+		alloc_stat_inc(pool, empty);
+		break;
+	case RUST_PAGE_POOL_ALLOC_STAT_REFILL:
+		alloc_stat_inc(pool, refill);
+		break;
+	case RUST_PAGE_POOL_ALLOC_STAT_WAIVE:
+		alloc_stat_inc(pool, waive);
+		break;
+	}
+#endif
+}
+
+void rust_helper_page_pool_recycle_stat_inc(struct page_pool *pool,
+					    unsigned int stat)
+{
+#ifdef CONFIG_PAGE_POOL_STATS
+	switch (stat) {
+	case RUST_PAGE_POOL_RECYCLE_STAT_CACHED:
+		recycle_stat_inc(pool, cached);
+		break;
+	case RUST_PAGE_POOL_RECYCLE_STAT_CACHE_FULL:
+		recycle_stat_inc(pool, cache_full);
+		break;
+	case RUST_PAGE_POOL_RECYCLE_STAT_RING:
+		recycle_stat_inc(pool, ring);
+		break;
+	case RUST_PAGE_POOL_RECYCLE_STAT_RING_FULL:
+		recycle_stat_inc(pool, ring_full);
+		break;
+	case RUST_PAGE_POOL_RECYCLE_STAT_RELEASED_REFCNT:
+		recycle_stat_inc(pool, released_refcnt);
+		break;
+	}
+#endif
+}
+
+void rust_helper_page_pool_recycle_stat_add(struct page_pool *pool,
+					    unsigned int stat, u64 value)
+{
+#ifdef CONFIG_PAGE_POOL_STATS
+	if (stat == RUST_PAGE_POOL_RECYCLE_STAT_RING)
+		recycle_stat_add(pool, ring, value);
+#endif
+}
+
+int rust_helper_page_pool_ring_init(struct page_pool *pool, unsigned int size)
+{
+	return ptr_ring_init(&pool->ring, size, GFP_KERNEL);
+}
+
+void rust_helper_page_pool_ring_cleanup(struct page_pool *pool)
+{
+	ptr_ring_cleanup(&pool->ring, NULL);
+}
+
+bool rust_helper_page_pool_ring_empty(const struct page_pool *pool)
+{
+	return __ptr_ring_empty((struct ptr_ring *)&pool->ring);
+}
+
+netmem_ref rust_helper_page_pool_ring_consume(struct page_pool *pool)
+{
+	return (__force netmem_ref)__ptr_ring_consume(&pool->ring);
+}
+
+netmem_ref rust_helper_page_pool_ring_consume_bh(struct page_pool *pool)
+{
+	return (__force netmem_ref)ptr_ring_consume_bh(&pool->ring);
+}
+
+int rust_helper_page_pool_ring_produce(struct page_pool *pool,
+				       netmem_ref netmem)
+{
+	return __ptr_ring_produce(&pool->ring, (__force void *)netmem);
+}
+
+bool rust_helper_page_pool_producer_lock(struct page_pool *pool)
+{
+	bool in_softirq = in_softirq();
+
+	if (in_softirq)
+		spin_lock(&pool->ring.producer_lock);
+	else
+		spin_lock_bh(&pool->ring.producer_lock);
+	return in_softirq;
+}
+
+void rust_helper_page_pool_producer_unlock(struct page_pool *pool,
+					   bool in_softirq)
+{
+	if (in_softirq)
+		spin_unlock(&pool->ring.producer_lock);
+	else
+		spin_unlock_bh(&pool->ring.producer_lock);
+}
+
+void rust_helper_page_pool_init_counts(struct page_pool *pool)
+{
+	atomic_set(&pool->pages_state_release_cnt, 0);
+	refcount_set(&pool->user_cnt, 1);
+}
+
+u32 rust_helper_page_pool_hold_inc(struct page_pool *pool)
+{
+	return ++pool->pages_state_hold_cnt;
+}
+
+u32 rust_helper_page_pool_hold_read(const struct page_pool *pool)
+{
+	return READ_ONCE(pool->pages_state_hold_cnt);
+}
+
+u32 rust_helper_page_pool_release_inc(struct page_pool *pool)
+{
+	return atomic_inc_return_relaxed(&pool->pages_state_release_cnt);
+}
+
+u32 rust_helper_page_pool_release_read(const struct page_pool *pool)
+{
+	return atomic_read(&pool->pages_state_release_cnt);
+}
+
+bool rust_helper_page_pool_user_put(struct page_pool *pool)
+{
+	return refcount_dec_and_test(&pool->user_cnt);
+}
+
+void rust_helper_page_pool_user_get(struct page_pool *pool)
+{
+	refcount_inc(&pool->user_cnt);
+}
+
+void rust_helper_page_pool_xa_init(struct page_pool *pool)
+{
+	xa_init_flags(&pool->dma_mapped, XA_FLAGS_ALLOC1);
+}
+
+void rust_helper_page_pool_xa_destroy(struct page_pool *pool)
+{
+	xa_destroy(&pool->dma_mapped);
+}
+
+bool rust_helper_page_pool_xa_empty(const struct page_pool *pool)
+{
+	return xa_empty(&pool->dma_mapped);
+}
+
+void rust_helper_page_pool_unmap_all_dma(struct page_pool *pool)
+{
+	unsigned long id;
+	void *ptr;
+
+	xa_for_each(&pool->dma_mapped, id, ptr)
+		rust_page_pool_unmap_netmem_dma(pool,
+						page_to_netmem((struct page *)ptr));
+}
+
+void rust_helper_page_pool_synchronize_net(void)
+{
+	synchronize_net();
+}
+
+bool rust_helper_page_pool_dma_dev_need_sync(const struct page_pool *pool)
+{
+	return dma_dev_need_sync(pool->p.dev);
+}
+
+void rust_helper_page_pool_bind_provider(struct page_pool *pool)
+{
+	struct netdev_rx_queue *rxq;
+
+	netdev_assert_locked(pool->slow.netdev);
+	rxq = __netif_get_rx_queue(pool->slow.netdev, pool->slow.queue_idx);
+	pool->mp_priv = rxq->mp_params.mp_priv;
+	pool->mp_ops = rxq->mp_params.mp_ops;
+}
+
+bool rust_helper_page_pool_has_provider(const struct page_pool *pool)
+{
+	return pool->mp_ops;
+}
+
+bool rust_helper_page_pool_provider_active(const struct page_pool *pool)
+{
+	return static_branch_unlikely(&page_pool_mem_providers) && pool->mp_ops;
+}
+
+bool rust_helper_page_pool_provider_rodata(const struct page_pool *pool)
+{
+	return is_kernel_rodata((unsigned long)pool->mp_ops);
+}
+
+int rust_helper_page_pool_provider_init(struct page_pool *pool)
+{
+	return pool->mp_ops->init(pool);
+}
+
+void rust_helper_page_pool_provider_warn_init(int err)
+{
+	pr_warn("page_pool_init() mem-provider init failed %d\n", err);
+}
+
+void rust_helper_page_pool_provider_destroy(struct page_pool *pool)
+{
+	pool->mp_ops->destroy(pool);
+}
+
+void rust_helper_page_pool_provider_activate(void)
+{
+	static_branch_inc(&page_pool_mem_providers);
+}
+
+void rust_helper_page_pool_provider_deactivate(void)
+{
+	static_branch_dec(&page_pool_mem_providers);
+}
+
+netmem_ref rust_helper_page_pool_provider_alloc(struct page_pool *pool,
+						gfp_t gfp)
+{
+	return pool->mp_ops->alloc_netmems(pool, gfp);
+}
+
+bool rust_helper_page_pool_provider_release(struct page_pool *pool,
+					    netmem_ref netmem)
+{
+	return pool->mp_ops->release_netmem(pool, netmem);
+}
+
+u32 rust_helper_page_pool_alloc_count(const struct page_pool *pool)
+{
+	return pool->alloc.count;
+}
+
+netmem_ref rust_helper_page_pool_alloc_pop(struct page_pool *pool)
+{
+	return pool->alloc.cache[--pool->alloc.count];
+}
+
+void rust_helper_page_pool_alloc_push(struct page_pool *pool,
+				      netmem_ref netmem)
+{
+	pool->alloc.cache[pool->alloc.count++] = netmem;
+}
+
+netmem_ref rust_helper_page_pool_alloc_get(const struct page_pool *pool,
+					   unsigned int index)
+{
+	return pool->alloc.cache[index];
+}
+
+void rust_helper_page_pool_alloc_set(struct page_pool *pool,
+				     unsigned int index, netmem_ref netmem)
+{
+	pool->alloc.cache[index] = netmem;
+}
+
+void rust_helper_page_pool_alloc_clear(struct page_pool *pool,
+				       unsigned int count)
+{
+	memset(&pool->alloc.cache, 0, sizeof(void *) * count);
+}
+
+void *rust_helper_page_pool_alloc_array(struct page_pool *pool)
+{
+	return pool->alloc.cache;
+}
+
+netmem_ref rust_helper_page_pool_frag_page(const struct page_pool *pool)
+{
+	return pool->frag_page;
+}
+
+void rust_helper_page_pool_set_frag_page(struct page_pool *pool,
+					 netmem_ref netmem)
+{
+	pool->frag_page = netmem;
+}
+
+long rust_helper_page_pool_frag_users(const struct page_pool *pool)
+{
+	return pool->frag_users;
+}
+
+void rust_helper_page_pool_set_frag_users(struct page_pool *pool, long users)
+{
+	pool->frag_users = users;
+}
+
+unsigned int rust_helper_page_pool_frag_offset(const struct page_pool *pool)
+{
+	return pool->frag_offset;
+}
+
+void rust_helper_page_pool_set_frag_offset(struct page_pool *pool,
+					   unsigned int offset)
+{
+	pool->frag_offset = offset;
+}
+
+unsigned int rust_helper_page_pool_frag_align(unsigned int size)
+{
+	return ALIGN(size, max_t(unsigned int, dma_get_cache_alignment(),
+				 __alignof__(struct skb_shared_info)));
+}
+
+void rust_helper_page_pool_warn_frag_size(unsigned int size,
+					  unsigned int max_size)
+{
+	WARN_ON(size > max_size);
+}
+
+struct page *rust_helper_page_pool_alloc_pages_node(struct page_pool *pool,
+						    gfp_t gfp)
+{
+	gfp |= __GFP_COMP;
+	return alloc_pages_node(pool->p.nid, gfp, pool->p.order);
+}
+
+int rust_helper_page_pool_alloc_pages_bulk(struct page_pool *pool, gfp_t gfp,
+					   unsigned int count, void *array)
+{
+	return alloc_pages_bulk_node(gfp, pool->p.nid, count, array);
+}
+
+gfp_t rust_helper_page_pool_atomic_nowarn(gfp_t gfp)
+{
+	return gfp | __GFP_NOWARN;
+}
+
+bool rust_helper_page_pool_gfp_is_atomic(gfp_t gfp)
+{
+	return (gfp & GFP_ATOMIC) == GFP_ATOMIC;
+}
+
+struct page *rust_helper_page_pool_netmem_to_page(netmem_ref netmem)
+{
+	return netmem_to_page(netmem);
+}
+
+netmem_ref rust_helper_page_pool_page_to_netmem(struct page *page)
+{
+	return page_to_netmem(page);
+}
+
+void rust_helper_page_pool_put_page(struct page *page)
+{
+	put_page(page);
+}
+
+bool rust_helper_page_pool_dma_map_netmem(struct page_pool *pool,
+					  netmem_ref netmem, gfp_t gfp)
+{
+	dma_addr_t dma;
+	int err;
+
+	dma = dma_map_page_attrs(pool->p.dev, netmem_to_page(netmem), 0,
+				 (PAGE_SIZE << pool->p.order), pool->p.dma_dir,
+				 DMA_ATTR_SKIP_CPU_SYNC |
+					 DMA_ATTR_WEAK_ORDERING);
+	if (dma_mapping_error(pool->p.dev, dma))
+		return false;
+
+	if (page_pool_set_dma_addr_netmem(netmem, dma)) {
+		WARN_ONCE(1, "unexpected DMA address, please report to netdev@");
+		goto unmap_failed;
+	}
+
+	err = rust_page_pool_register_dma_index(pool, netmem, gfp);
+	if (err)
+		goto unset_failed;
+
+	rust_helper_page_pool_dma_sync_for_device(pool, netmem,
+						  pool->p.max_len);
+	return true;
+
+unset_failed:
+	page_pool_set_dma_addr_netmem(netmem, 0);
+unmap_failed:
+	dma_unmap_page_attrs(pool->p.dev, dma,
+			     PAGE_SIZE << pool->p.order, pool->p.dma_dir,
+			     DMA_ATTR_SKIP_CPU_SYNC | DMA_ATTR_WEAK_ORDERING);
+	return false;
+}
+
+void rust_helper_page_pool_dma_release_netmem(struct page_pool *pool,
+					      netmem_ref netmem)
+{
+	if (!pool->dma_map)
+		return;
+
+	rust_page_pool_unmap_netmem_dma(pool, netmem);
+	page_pool_set_dma_addr_netmem(netmem, 0);
+	if (likely(PP_DMA_INDEX_BITS))
+		netmem_set_dma_index(netmem, 0);
+}
+
+void rust_helper_page_pool_dma_sync_for_device(struct page_pool *pool,
+					       netmem_ref netmem,
+					       u32 dma_sync_size)
+{
+	if (!pool->dma_sync || !dma_dev_need_sync(pool->p.dev))
+		return;
+
+	rcu_read_lock();
+	if (pool->dma_sync)
+		rust_page_pool_dma_sync_for_device_impl(pool,
+							netmem, dma_sync_size);
+	rcu_read_unlock();
+}
+
+bool rust_helper_page_pool_netmem_is_net_iov(netmem_ref netmem)
+{
+	return netmem_is_net_iov(netmem);
+}
+
+bool rust_helper_page_pool_netmem_is_pfmemalloc(netmem_ref netmem)
+{
+	return netmem_is_pfmemalloc(netmem);
+}
+
+bool rust_helper_page_pool_netmem_is_pref_nid(netmem_ref netmem, int nid)
+{
+	return netmem_is_pref_nid(netmem, nid);
+}
+
+netmem_ref rust_helper_page_pool_netmem_compound_head(netmem_ref netmem)
+{
+	return netmem_compound_head(netmem);
+}
+
+int rust_helper_page_pool_netmem_ref_count(netmem_ref netmem)
+{
+	return netmem_ref_count(netmem);
+}
+
+long rust_helper_page_pool_netmem_unref(netmem_ref netmem, long count)
+{
+	return page_pool_unref_netmem(netmem, count);
+}
+
+struct page_pool *rust_helper_page_pool_netmem_pp(netmem_ref netmem)
+{
+	return netmem_get_pp(netmem);
+}
+
+void rust_helper_page_pool_netmem_set_pp(netmem_ref netmem,
+					 struct page_pool *pool)
+{
+	netmem_set_pp(netmem, pool);
+}
+
+void rust_helper_page_pool_netmem_or_magic(netmem_ref netmem)
+{
+	netmem_or_pp_magic(netmem, PP_SIGNATURE);
+}
+
+void rust_helper_page_pool_netmem_fragment(netmem_ref netmem, long count)
+{
+	page_pool_fragment_netmem(netmem, count);
+}
+
+void rust_helper_page_pool_netmem_clear(netmem_ref netmem)
+{
+	netmem_clear_pp_magic(netmem);
+	netmem_set_pp(netmem, NULL);
+}
+
+void rust_helper_page_pool_call_init_callback(struct page_pool *pool,
+					      netmem_ref netmem)
+{
+	if (pool->has_init_callback)
+		pool->slow.init_callback(netmem, pool->slow.init_arg);
+}
+
+void rust_helper_page_pool_trace_hold(struct page_pool *pool,
+				      netmem_ref netmem, u32 count)
+{
+	trace_page_pool_state_hold(pool, netmem, count);
+}
+
+void rust_helper_page_pool_trace_release(struct page_pool *pool,
+					 netmem_ref netmem, u32 count)
+{
+	trace_page_pool_state_release(pool, netmem, count);
+}
+
+void rust_helper_page_pool_trace_release_stats(const struct page_pool *pool,
+					       s32 inflight, u32 hold,
+					       u32 release)
+{
+	trace_page_pool_release(pool, inflight, hold, release);
+}
+
+void rust_helper_page_pool_trace_update_nid(struct page_pool *pool, int nid)
+{
+	trace_page_pool_update_nid(pool, nid);
+}
+
+bool rust_helper_page_pool_in_softirq(void)
+{
+	return in_softirq();
+}
+
+bool rust_helper_page_pool_preempt_rt(void)
+{
+	return IS_ENABLED(CONFIG_PREEMPT_RT);
+}
+
+unsigned int rust_helper_page_pool_smp_processor_id(void)
+{
+	return smp_processor_id();
+}
+
+unsigned int
+rust_helper_page_pool_napi_list_owner(const struct napi_struct *napi)
+{
+	return READ_ONCE(napi->list_owner);
+}
+
+void rust_helper_page_pool_assert_no_hardirq(void)
+{
+	lockdep_assert_no_hardirq();
+}
+
+int rust_helper_page_pool_list(struct page_pool *pool)
+{
+	return page_pool_list(pool);
+}
+
+void rust_helper_page_pool_unlist(struct page_pool *pool)
+{
+	page_pool_unlist(pool);
+}
+
+void rust_helper_page_pool_detached(struct page_pool *pool)
+{
+	page_pool_detached(pool);
+}
+
+void rust_helper_page_pool_warn_create(const char *name, int cpuid, int err)
+{
+	pr_warn("%s() gave up with errno %d\n", name, err);
+}
+
+void rust_helper_page_pool_warn_refcount(const char *name, int count)
+{
+	pr_crit("%s() page_pool refcnt %d violation\n", name, count);
+}
+
+void rust_helper_page_pool_warn_inflight(int inflight)
+{
+	WARN(inflight < 0, "Negative(%d) inflight packet-pages", inflight);
+}
+
+void rust_helper_page_pool_warn_stalled(const struct page_pool *pool,
+					int inflight, int seconds)
+{
+	pr_warn("page_pool_release_retry() stalled pool shutdown: id %u, %d inflight %d sec\n",
+		pool->user.id, inflight, seconds);
+}
+
+void rust_helper_page_pool_warn_napi_assignment(void)
+{
+	WARN_ON_ONCE(1);
+}
+
+void rust_helper_page_pool_disconnect(struct page_pool *pool)
+{
+	if (pool->disconnect)
+		pool->disconnect(pool);
+}
+
+void *rust_helper_page_pool_netdev(const struct page_pool *pool)
+{
+	return READ_ONCE(pool->slow.netdev);
+}
+
+void *rust_helper_page_pool_netdev_poison(void)
+{
+	return NET_PTR_POISON;
+}
+
+u32 rust_helper_page_pool_user_id(const struct page_pool *pool)
+{
+	return pool->user.id;
+}
+
+void rust_helper_page_pool_set_xdp_mem(struct page_pool *pool,
+				       void (*disconnect)(void *),
+				       const struct xdp_mem_info *mem)
+{
+	refcount_inc(&pool->user_cnt);
+	pool->disconnect = disconnect;
+	pool->xdp_mem_id = mem->id;
+}
+
+void rust_helper_page_pool_set_napi(struct page_pool *pool,
+				    struct napi_struct *napi)
+{
+	mutex_lock(&page_pools_lock);
+	WRITE_ONCE(pool->p.napi, napi);
+	mutex_unlock(&page_pools_lock);
+}
+
+void rust_helper_page_pool_assert_napi_no_race(struct page_pool *pool)
+{
+	napi_assert_will_not_race(pool->p.napi);
+}
+
+bool rust_helper_page_pool_napi_equal(const struct page_pool *pool,
+				      const struct napi_struct *napi)
+{
+	return READ_ONCE(pool->p.napi) == napi;
+}
+
+bool rust_helper_page_pool_napi_set(const struct page_pool *pool)
+{
+	return READ_ONCE(pool->p.napi);
+}
+
+void rust_helper_page_pool_set_destroy_count(struct page_pool *pool, u64 count)
+{
+	pool->destroy_cnt = count;
+}
+
+u64 rust_helper_page_pool_destroy_count(const struct page_pool *pool)
+{
+	return pool->destroy_cnt;
+}
+
+void rust_helper_page_pool_init_release_work(struct page_pool *pool,
+					     void (*work)(struct work_struct *))
+{
+	INIT_DELAYED_WORK(&pool->release_dw, work);
+}
+
+void rust_helper_page_pool_schedule_release_work(struct page_pool *pool)
+{
+	schedule_delayed_work(&pool->release_dw, DEFER_TIME);
+}
+
+struct page_pool *
+rust_helper_page_pool_from_release_work(struct work_struct *work)
+{
+	struct delayed_work *dwq = to_delayed_work(work);
+
+	return container_of(dwq, struct page_pool, release_dw);
+}
+
+void rust_helper_page_pool_set_defer_times(struct page_pool *pool)
+{
+	pool->defer_start = jiffies;
+	pool->defer_warn = jiffies + DEFER_WARN_INTERVAL;
+}
+
+bool rust_helper_page_pool_defer_warn_due(const struct page_pool *pool)
+{
+	return time_after_eq(jiffies, pool->defer_warn);
+}
+
+int rust_helper_page_pool_defer_seconds(const struct page_pool *pool)
+{
+	return (s32)((u32)jiffies - (u32)pool->defer_start) / HZ;
+}
+
+void rust_helper_page_pool_defer_warn_again(struct page_pool *pool)
+{
+	pool->defer_warn = jiffies + DEFER_WARN_INTERVAL;
+}
+
+struct page_pool *
+page_pool_create_percpu(const struct page_pool_params *params, int cpuid);
+EXPORT_SYMBOL(page_pool_create_percpu);
+
+struct page_pool *page_pool_create(const struct page_pool_params *params);
+EXPORT_SYMBOL(page_pool_create);
+
+netmem_ref page_pool_alloc_netmems(struct page_pool *pool, gfp_t gfp);
+EXPORT_SYMBOL(page_pool_alloc_netmems);
+ALLOW_ERROR_INJECTION(page_pool_alloc_netmems, NULL);
+
+struct page *page_pool_alloc_pages(struct page_pool *pool, gfp_t gfp);
+EXPORT_SYMBOL(page_pool_alloc_pages);
+
+void page_pool_put_unrefed_netmem(struct page_pool *pool, netmem_ref netmem,
+				  unsigned int dma_sync_size, bool allow_direct);
+EXPORT_SYMBOL(page_pool_put_unrefed_netmem);
+
+void page_pool_put_unrefed_page(struct page_pool *pool, struct page *page,
+				unsigned int dma_sync_size, bool allow_direct);
+EXPORT_SYMBOL(page_pool_put_unrefed_page);
+
+void page_pool_put_netmem_bulk(netmem_ref *data, u32 count);
+EXPORT_SYMBOL(page_pool_put_netmem_bulk);
+
+netmem_ref page_pool_alloc_frag_netmem(struct page_pool *pool,
+				       unsigned int *offset, unsigned int size,
+				       gfp_t gfp);
+EXPORT_SYMBOL(page_pool_alloc_frag_netmem);
+
+struct page *page_pool_alloc_frag(struct page_pool *pool, unsigned int *offset,
+				  unsigned int size, gfp_t gfp);
+EXPORT_SYMBOL(page_pool_alloc_frag);
+
+void page_pool_enable_direct_recycling(struct page_pool *pool,
+				       struct napi_struct *napi);
+EXPORT_SYMBOL(page_pool_enable_direct_recycling);
+
+void page_pool_disable_direct_recycling(struct page_pool *pool);
+EXPORT_SYMBOL(page_pool_disable_direct_recycling);
+
+void page_pool_destroy(struct page_pool *pool);
+EXPORT_SYMBOL(page_pool_destroy);
+
+void page_pool_update_nid(struct page_pool *pool, int new_nid);
+EXPORT_SYMBOL(page_pool_update_nid);
+
+#ifdef CONFIG_PAGE_POOL_LIFECYCLE_KUNIT_TEST
+static atomic_t page_pool_test_stage = ATOMIC_INIT(0);
+static atomic_t page_pool_test_failures = ATOMIC_INIT(0);
+static struct task_struct *page_pool_test_owner;
+
+bool rust_helper_page_pool_test_failure(unsigned int stage)
+{
+	if (READ_ONCE(page_pool_test_owner) != current)
+		return false;
+	if (atomic_cmpxchg(&page_pool_test_stage, stage, 0) != stage)
+		return false;
+
+	WRITE_ONCE(page_pool_test_owner, NULL);
+	atomic_inc(&page_pool_test_failures);
+	return true;
+}
+
+void rust_page_pool_test_fail_next(unsigned int stage)
+{
+	WARN_ON_ONCE(!stage);
+	WRITE_ONCE(page_pool_test_owner, current);
+	atomic_set(&page_pool_test_stage, stage);
+}
+
+void rust_page_pool_test_reset(void)
+{
+	WRITE_ONCE(page_pool_test_owner, NULL);
+	atomic_set(&page_pool_test_stage, 0);
+	atomic_set(&page_pool_test_failures, 0);
+}
+
+unsigned int rust_page_pool_test_failure_count(void)
+{
+	return atomic_read(&page_pool_test_failures);
+}
+#endif
+
+#endif /* CONFIG_RUST_PAGE_POOL_LIFECYCLE */
 
 bool net_mp_niov_set_dma_addr(struct net_iov *niov, dma_addr_t addr)
 {

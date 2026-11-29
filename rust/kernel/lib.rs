@@ -282,6 +282,8 @@ mod page_fault_core;
 mod page_folio_release;
 #[cfg(CONFIG_RUST_PAGE_FRAG_LIFECYCLE)]
 mod page_frag_lifecycle;
+#[cfg(CONFIG_RUST_PAGE_POOL_LIFECYCLE)]
+mod page_pool_lifecycle;
 #[cfg(CONFIG_RUST_PATH_LOOKUP)]
 mod path_lookup;
 #[cfg(CONFIG_PCI)]

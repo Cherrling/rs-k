@@ -57,6 +57,7 @@ more details.
     native-filemap-page-cache
     native-page-fault-core
     native-page-frag-lifecycle
+    native-page-pool-lifecycle
     native-port-coverage
     dup-task-struct
     task-teardown

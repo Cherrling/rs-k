@@ -3027,6 +3027,21 @@ config PAGE_FRAG_LIFECYCLE_KUNIT_TEST
 
 	  If unsure, say N.
 
+config PAGE_POOL_LIFECYCLE_KUNIT_TEST
+	bool "KUnit test for page-pool lifecycle" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y && PAGE_POOL
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit tests for page-pool validation, creation,
+	  allocation, high-order and bulk paths, recycling, direct recycling,
+	  fragments, NUMA updates, failure injection, concurrent pools, and
+	  destruction.
+
+	  The behavior cases run with either the C implementation or the native
+	  Rust implementation selected.
+
+	  If unsure, say N.
+
 config TASK_RELEASE_KUNIT_TEST
 	bool "KUnit test for zombie task release" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y

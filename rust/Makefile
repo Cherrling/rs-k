@@ -617,6 +617,19 @@ rust_non_gpl_exports := \
 	__page_frag_cache_drain \
 	__page_frag_alloc_align \
 	page_frag_free \
+	page_pool_create_percpu \
+	page_pool_create \
+	page_pool_alloc_netmems \
+	page_pool_alloc_pages \
+	page_pool_put_unrefed_netmem \
+	page_pool_put_unrefed_page \
+	page_pool_put_netmem_bulk \
+	page_pool_alloc_frag_netmem \
+	page_pool_alloc_frag \
+	page_pool_enable_direct_recycling \
+	page_pool_disable_direct_recycling \
+	page_pool_destroy \
+	page_pool_update_nid \
 	__filemap_get_folio_mpol \
 	rw_verify_area \
 	vfs_llseek \
@@ -870,6 +883,14 @@ rust_unexported_symbols := \
 	__consume_stateless_skb \
 	__alloc_pages_noprof \
 	free_pages_nolock \
+	page_pool_inflight \
+	page_pool_set_pp_info \
+	page_pool_clear_pp_info \
+	rust_page_pool_release_retry \
+	page_pool_use_xdp_mem \
+	rust_page_pool_test_fail_next \
+	rust_page_pool_test_failure_count \
+	rust_page_pool_test_reset \
 	__filemap_add_folio \
 	__filemap_remove_folio \
 	filemap_remove_folio \

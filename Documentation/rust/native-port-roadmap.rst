@@ -76,7 +76,7 @@ Order             Unit                        Status         Primary ownership
 3                 ``filemap-page-cache``      complete       Page-cache insertion, lookup, and removal.
 4                 ``page-fault-core``         complete       Fault validation, retry, and completion.
 5                 ``page-frag-lifecycle``     complete       Page-fragment allocation and recycling.
-6                 ``page-pool-lifecycle``     pending        Page-pool entry and drain lifecycle.
+6                 ``page-pool-lifecycle``     complete       Page-pool entry and drain lifecycle.
 7                 ``bio-block-lifecycle``     pending        BIO allocation, chaining, submission, and end I/O.
 8                 ``netdev-lifecycle``        pending        Network-device registration and teardown.
 9                 ``napi-lifecycle``          pending        NAPI registration, scheduling, and completion.
