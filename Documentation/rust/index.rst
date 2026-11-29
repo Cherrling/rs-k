@@ -61,6 +61,7 @@ more details.
     native-bio-block-lifecycle
     native-netdev-lifecycle
     native-napi-lifecycle
+    native-network-rx-dispatch
     native-port-coverage
     dup-task-struct
     task-teardown

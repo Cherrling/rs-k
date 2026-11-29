@@ -45,6 +45,7 @@
 #include <linux/bio-block-lifecycle-rust.h>
 #include <linux/netdev-lifecycle-rust.h>
 #include <linux/napi-lifecycle-rust.h>
+#include <linux/network-rx-dispatch-rust.h>
 #include <linux/blk-mq.h>
 #include <linux/blk_types.h>
 #include <linux/blkdev.h>

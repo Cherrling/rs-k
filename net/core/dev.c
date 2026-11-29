@@ -86,6 +86,7 @@
 #include <linux/mm.h>
 #include <linux/napi-lifecycle-rust.h>
 #include <linux/netdev-lifecycle-rust.h>
+#include <linux/network-rx-dispatch-rust.h>
 #include <linux/socket.h>
 #include <linux/sockios.h>
 #include <linux/errno.h>
@@ -173,7 +174,9 @@
 static DEFINE_SPINLOCK(ptype_lock);
 struct list_head ptype_base[PTYPE_HASH_SIZE] __read_mostly;
 
+#ifndef CONFIG_RUST_NETWORK_RX_DISPATCH
 static int netif_rx_internal(struct sk_buff *skb);
+#endif
 static int call_netdevice_notifiers_extack(unsigned long val,
 					   struct net_device *dev,
 					   struct netlink_ext_ack *extack);
@@ -5789,6 +5792,7 @@ out_redir:
 }
 EXPORT_SYMBOL_GPL(do_xdp_generic);
 
+#ifndef CONFIG_RUST_NETWORK_RX_DISPATCH
 static int netif_rx_internal(struct sk_buff *skb)
 {
 	int ret;
@@ -5820,7 +5824,9 @@ static int netif_rx_internal(struct sk_buff *skb)
 	}
 	return ret;
 }
+#endif /* !CONFIG_RUST_NETWORK_RX_DISPATCH */
 
+#ifndef CONFIG_RUST_NETWORK_RX_DISPATCH
 /**
  *	__netif_rx	-	Slightly optimized version of netif_rx
  *	@skb: buffer to post
@@ -5841,7 +5847,9 @@ int __netif_rx(struct sk_buff *skb)
 	return ret;
 }
 EXPORT_SYMBOL(__netif_rx);
+#endif /* !CONFIG_RUST_NETWORK_RX_DISPATCH */
 
+#ifndef CONFIG_RUST_NETWORK_RX_DISPATCH
 /**
  *	netif_rx	-	post buffer to the network code
  *	@skb: buffer to post
@@ -5876,6 +5884,7 @@ int netif_rx(struct sk_buff *skb)
 	return ret;
 }
 EXPORT_SYMBOL(netif_rx);
+#endif /* !CONFIG_RUST_NETWORK_RX_DISPATCH */
 
 static __latent_entropy void net_tx_action(void)
 {
@@ -5962,6 +5971,7 @@ static __latent_entropy void net_tx_action(void)
 	xfrm_dev_backlog(sd);
 }
 
+#ifndef CONFIG_RUST_NETWORK_RX_DISPATCH
 /**
  *	netdev_is_rx_handler_busy - check if receive handler is registered
  *	@dev: device to check
@@ -5977,7 +5987,9 @@ bool netdev_is_rx_handler_busy(struct net_device *dev)
 	return dev && rtnl_dereference(dev->rx_handler);
 }
 EXPORT_SYMBOL_GPL(netdev_is_rx_handler_busy);
+#endif /* !CONFIG_RUST_NETWORK_RX_DISPATCH */
 
+#ifndef CONFIG_RUST_NETWORK_RX_DISPATCH
 /**
  *	netdev_rx_handler_register - register receive handler
  *	@dev: device to register a handler for
@@ -6009,7 +6021,9 @@ int netdev_rx_handler_register(struct net_device *dev,
 	return 0;
 }
 EXPORT_SYMBOL_GPL(netdev_rx_handler_register);
+#endif /* !CONFIG_RUST_NETWORK_RX_DISPATCH */
 
+#ifndef CONFIG_RUST_NETWORK_RX_DISPATCH
 /**
  *	netdev_rx_handler_unregister - unregister receive handler
  *	@dev: device to unregister a handler from
@@ -6031,11 +6045,13 @@ void netdev_rx_handler_unregister(struct net_device *dev)
 	RCU_INIT_POINTER(dev->rx_handler_data, NULL);
 }
 EXPORT_SYMBOL_GPL(netdev_rx_handler_unregister);
+#endif /* !CONFIG_RUST_NETWORK_RX_DISPATCH */
 
 /*
  * Limit the use of PFMEMALLOC reserves to those protocols that implement
  * the special handling of PFMEMALLOC skbs.
  */
+#ifndef CONFIG_RUST_NETWORK_RX_DISPATCH
 static bool skb_pfmemalloc_protocol(struct sk_buff *skb)
 {
 	switch (skb->protocol) {
@@ -6068,7 +6084,9 @@ static inline int nf_ingress(struct sk_buff *skb, struct packet_type **pt_prev,
 	}
 	return 0;
 }
+#endif /* !CONFIG_RUST_NETWORK_RX_DISPATCH */
 
+#ifndef CONFIG_RUST_NETWORK_RX_DISPATCH
 static int __netif_receive_skb_core(struct sk_buff **pskb, bool pfmemalloc,
 				    struct packet_type **ppt_prev)
 {
@@ -6298,7 +6316,9 @@ out:
 	*pskb = skb;
 	return ret;
 }
+#endif /* !CONFIG_RUST_NETWORK_RX_DISPATCH */
 
+#ifndef CONFIG_RUST_NETWORK_RX_DISPATCH
 static int __netif_receive_skb_one_core(struct sk_buff *skb, bool pfmemalloc)
 {
 	struct net_device *orig_dev = skb->dev;
@@ -6311,7 +6331,9 @@ static int __netif_receive_skb_one_core(struct sk_buff *skb, bool pfmemalloc)
 					 skb->dev, pt_prev, orig_dev);
 	return ret;
 }
+#endif /* !CONFIG_RUST_NETWORK_RX_DISPATCH */
 
+#ifndef CONFIG_RUST_NETWORK_RX_DISPATCH
 /**
  *	netif_receive_skb_core - special purpose version of netif_receive_skb
  *	@skb: buffer to process
@@ -6338,7 +6360,9 @@ int netif_receive_skb_core(struct sk_buff *skb)
 	return ret;
 }
 EXPORT_SYMBOL(netif_receive_skb_core);
+#endif /* !CONFIG_RUST_NETWORK_RX_DISPATCH */
 
+#ifndef CONFIG_RUST_NETWORK_RX_DISPATCH
 static inline void __netif_receive_skb_list_ptype(struct list_head *head,
 						  struct packet_type *pt_prev,
 						  struct net_device *orig_dev)
@@ -6358,7 +6382,9 @@ static inline void __netif_receive_skb_list_ptype(struct list_head *head,
 			pt_prev->func(skb, skb->dev, pt_prev, orig_dev);
 		}
 }
+#endif /* !CONFIG_RUST_NETWORK_RX_DISPATCH */
 
+#ifndef CONFIG_RUST_NETWORK_RX_DISPATCH
 static void __netif_receive_skb_list_core(struct list_head *head, bool pfmemalloc)
 {
 	/* Fast-path assumptions:
@@ -6399,7 +6425,9 @@ static void __netif_receive_skb_list_core(struct list_head *head, bool pfmemallo
 	/* dispatch final sublist */
 	__netif_receive_skb_list_ptype(&sublist, pt_curr, od_curr);
 }
+#endif /* !CONFIG_RUST_NETWORK_RX_DISPATCH */
 
+#ifndef CONFIG_RUST_NETWORK_RX_DISPATCH
 static int __netif_receive_skb(struct sk_buff *skb)
 {
 	int ret;
@@ -6424,7 +6452,9 @@ static int __netif_receive_skb(struct sk_buff *skb)
 
 	return ret;
 }
+#endif /* !CONFIG_RUST_NETWORK_RX_DISPATCH */
 
+#ifndef CONFIG_RUST_NETWORK_RX_DISPATCH
 static void __netif_receive_skb_list(struct list_head *head)
 {
 	unsigned long noreclaim_flag = 0;
@@ -6454,6 +6484,7 @@ static void __netif_receive_skb_list(struct list_head *head)
 	if (pfmemalloc)
 		memalloc_noreclaim_restore(noreclaim_flag);
 }
+#endif /* !CONFIG_RUST_NETWORK_RX_DISPATCH */
 
 static int generic_xdp_install(struct net_device *dev, struct netdev_bpf *xdp)
 {
@@ -6484,6 +6515,7 @@ static int generic_xdp_install(struct net_device *dev, struct netdev_bpf *xdp)
 	return ret;
 }
 
+#ifndef CONFIG_RUST_NETWORK_RX_DISPATCH
 static int netif_receive_skb_internal(struct sk_buff *skb)
 {
 	int ret;
@@ -6510,7 +6542,9 @@ static int netif_receive_skb_internal(struct sk_buff *skb)
 	rcu_read_unlock();
 	return ret;
 }
+#endif /* !CONFIG_RUST_NETWORK_RX_DISPATCH */
 
+#ifndef CONFIG_RUST_NETWORK_RX_DISPATCH
 void netif_receive_skb_list_internal(struct list_head *head)
 {
 	struct sk_buff *skb, *next;
@@ -6543,7 +6577,9 @@ void netif_receive_skb_list_internal(struct list_head *head)
 	__netif_receive_skb_list(head);
 	rcu_read_unlock();
 }
+#endif /* !CONFIG_RUST_NETWORK_RX_DISPATCH */
 
+#ifndef CONFIG_RUST_NETWORK_RX_DISPATCH
 /**
  *	netif_receive_skb - process receive buffer from network
  *	@skb: buffer to process
@@ -6571,7 +6607,9 @@ int netif_receive_skb(struct sk_buff *skb)
 	return ret;
 }
 EXPORT_SYMBOL(netif_receive_skb);
+#endif /* !CONFIG_RUST_NETWORK_RX_DISPATCH */
 
+#ifndef CONFIG_RUST_NETWORK_RX_DISPATCH
 /**
  *	netif_receive_skb_list - process many receive buffers from network
  *	@head: list of skbs to process.
@@ -6596,6 +6634,542 @@ void netif_receive_skb_list(struct list_head *head)
 	trace_netif_receive_skb_list_exit(0);
 }
 EXPORT_SYMBOL(netif_receive_skb_list);
+#endif /* !CONFIG_RUST_NETWORK_RX_DISPATCH */
+
+#ifdef CONFIG_RUST_NETWORK_RX_DISPATCH
+
+void rust_helper_rx_timestamp_prequeue(struct sk_buff *skb)
+{
+	net_timestamp_check(READ_ONCE(net_hotdata.tstamp_prequeue), skb);
+}
+
+void rust_helper_rx_timestamp_postqueue(struct sk_buff *skb)
+{
+	net_timestamp_check(!READ_ONCE(net_hotdata.tstamp_prequeue), skb);
+}
+
+void rust_helper_rx_trace_netif_rx(struct sk_buff *skb)
+{
+	trace_netif_rx(skb);
+}
+
+void rust_helper_rx_trace_netif_rx_entry(struct sk_buff *skb)
+{
+	trace_netif_rx_entry(skb);
+}
+
+void rust_helper_rx_trace_netif_rx_exit(int ret)
+{
+	trace_netif_rx_exit(ret);
+}
+
+void rust_helper_rx_trace_receive(struct sk_buff *skb)
+{
+	trace_netif_receive_skb(skb);
+}
+
+void rust_helper_rx_trace_receive_entry(struct sk_buff *skb)
+{
+	trace_netif_receive_skb_entry(skb);
+}
+
+void rust_helper_rx_trace_receive_exit(int ret)
+{
+	trace_netif_receive_skb_exit(ret);
+}
+
+bool rust_helper_rx_trace_list_entry_enabled(void)
+{
+	return trace_netif_receive_skb_list_entry_enabled();
+}
+
+void rust_helper_rx_trace_list_entry(struct sk_buff *skb)
+{
+	trace_netif_receive_skb_list_entry(skb);
+}
+
+void rust_helper_rx_trace_list_exit(int ret)
+{
+	trace_netif_receive_skb_list_exit(ret);
+}
+
+bool rust_helper_rx_irq_context(void)
+{
+	return hardirq_count() | softirq_count();
+}
+
+void rust_helper_rx_assert_irq_context(void)
+{
+	lockdep_assert_once(hardirq_count() | softirq_count());
+}
+
+void rust_helper_rx_local_bh_disable(void)
+{
+	local_bh_disable();
+}
+
+void rust_helper_rx_local_bh_enable(void)
+{
+	local_bh_enable();
+}
+
+void rust_helper_rx_rcu_read_lock(void)
+{
+	rcu_read_lock();
+}
+
+void rust_helper_rx_rcu_read_unlock(void)
+{
+	rcu_read_unlock();
+}
+
+void rust_helper_rx_migrate_disable(void)
+{
+	migrate_disable();
+}
+
+void rust_helper_rx_migrate_enable(void)
+{
+	migrate_enable();
+}
+
+int rust_helper_rx_smp_processor_id(void)
+{
+	return smp_processor_id();
+}
+
+bool rust_helper_rx_rps_needed(void)
+{
+#ifdef CONFIG_RPS
+	return static_branch_unlikely(&rps_needed);
+#else
+	return false;
+#endif
+}
+
+int rust_helper_rx_get_rps_cpu(struct net_device *dev, struct sk_buff *skb,
+			       void **rflow)
+{
+#ifdef CONFIG_RPS
+	struct rps_dev_flow *selected = *rflow;
+	int cpu;
+
+	cpu = get_rps_cpu(dev, skb, &selected);
+	*rflow = selected;
+	return cpu;
+#else
+	return -1;
+#endif
+}
+
+int rust_helper_rx_enqueue_backlog(struct sk_buff *skb, int cpu,
+				   void *rflow)
+{
+	unsigned int qtail;
+	unsigned int *target = &qtail;
+
+	if (rflow)
+		target = &((struct rps_dev_flow *)rflow)->last_qtail;
+	return enqueue_to_backlog(skb, cpu, target);
+}
+
+void rust_helper_rx_drop_backlog(struct sk_buff *skb)
+{
+	dev_core_stats_rx_dropped_inc(skb->dev);
+	kfree_skb_reason(skb, SKB_DROP_REASON_CPU_BACKLOG);
+}
+
+void rust_helper_rx_assert_rtnl(void)
+{
+	ASSERT_RTNL();
+}
+
+bool rust_helper_rx_handler_busy(struct net_device *dev)
+{
+	return !!rtnl_dereference(dev->rx_handler);
+}
+
+bool rust_helper_rx_no_handler(struct net_device *dev)
+{
+	return dev->priv_flags & IFF_NO_RX_HANDLER;
+}
+
+void rust_helper_rx_set_handler_data(struct net_device *dev, void *data)
+{
+	rcu_assign_pointer(dev->rx_handler_data, data);
+}
+
+void rust_helper_rx_set_handler(struct net_device *dev,
+				rx_handler_func_t *handler)
+{
+	rcu_assign_pointer(dev->rx_handler, handler);
+}
+
+void rust_helper_rx_clear_handler(struct net_device *dev)
+{
+	RCU_INIT_POINTER(dev->rx_handler, NULL);
+}
+
+void rust_helper_rx_clear_handler_data(struct net_device *dev)
+{
+	RCU_INIT_POINTER(dev->rx_handler_data, NULL);
+}
+
+void rust_helper_rx_synchronize_net(void)
+{
+	synchronize_net();
+}
+
+struct net_device *rust_helper_rx_skb_dev(const struct sk_buff *skb)
+{
+	return skb->dev;
+}
+
+struct net *rust_helper_rx_dev_net(const struct net_device *dev)
+{
+	return dev_net_rcu(dev);
+}
+
+struct list_head *rust_helper_rx_net_ptype_all(struct net_device *dev)
+{
+	return &dev_net_rcu(dev)->ptype_all;
+}
+
+struct list_head *rust_helper_rx_net_ptype_specific(struct net_device *dev)
+{
+	return &dev_net_rcu(dev)->ptype_specific;
+}
+
+u16 rust_helper_rx_skb_protocol(const struct sk_buff *skb)
+{
+	return skb->protocol;
+}
+
+void rust_helper_rx_skb_set_iif(struct sk_buff *skb)
+{
+	skb->skb_iif = skb->dev->ifindex;
+}
+
+void rust_helper_rx_skb_set_otherhost(struct sk_buff *skb)
+{
+	skb->pkt_type = PACKET_OTHERHOST;
+}
+
+void rust_helper_rx_skb_reset_network_header(struct sk_buff *skb)
+{
+	skb_reset_network_header(skb);
+}
+
+bool rust_helper_rx_transport_header_was_set(const struct sk_buff *skb)
+{
+	return skb_transport_header_was_set(skb);
+}
+
+void rust_helper_rx_skb_reset_transport_header(struct sk_buff *skb)
+{
+	skb_reset_transport_header(skb);
+}
+
+void rust_helper_rx_skb_reset_mac_len(struct sk_buff *skb)
+{
+	skb_reset_mac_len(skb);
+}
+
+void rust_helper_rx_skb_reset_redirect(struct sk_buff *skb)
+{
+	skb_reset_redirect(skb);
+}
+
+void rust_helper_rx_processed_inc(void)
+{
+	__this_cpu_inc(softnet_data.processed);
+}
+
+bool rust_helper_rx_generic_xdp_needed(void)
+{
+	return static_branch_unlikely(&generic_xdp_needed_key);
+}
+
+int rust_helper_rx_generic_xdp(struct net_device *dev, struct sk_buff **pskb)
+{
+	int act;
+
+	migrate_disable();
+	act = do_xdp_generic(rcu_dereference(dev->xdp_prog), pskb);
+	migrate_enable();
+	return act;
+}
+
+bool rust_helper_rx_eth_type_vlan(u16 protocol)
+{
+	return eth_type_vlan(protocol);
+}
+
+struct sk_buff *rust_helper_rx_skb_vlan_untag(struct sk_buff *skb)
+{
+	return skb_vlan_untag(skb);
+}
+
+bool rust_helper_rx_skip_tc_classify(struct sk_buff *skb)
+{
+	return skb_skip_tc_classify(skb);
+}
+
+bool rust_helper_rx_ingress_needed(void)
+{
+#ifdef CONFIG_NET_INGRESS
+	return static_branch_unlikely(&ingress_needed_key);
+#else
+	return false;
+#endif
+}
+
+void rust_helper_rx_nf_skip_egress(struct sk_buff *skb, bool skip)
+{
+	nf_skip_egress(skb, skip);
+}
+
+struct sk_buff *rust_helper_rx_tc_ingress(struct sk_buff *skb,
+					  struct packet_type **pt_prev,
+					  int *ret,
+					  struct net_device *orig_dev,
+					  bool *another)
+{
+	return sch_handle_ingress(skb, pt_prev, ret, orig_dev, another);
+}
+
+bool rust_helper_rx_nf_ingress_active(struct sk_buff *skb)
+{
+	return nf_hook_ingress_active(skb);
+}
+
+int rust_helper_rx_nf_ingress(struct sk_buff *skb)
+{
+	return nf_hook_ingress(skb);
+}
+
+bool rust_helper_rx_vlan_tag_present(const struct sk_buff *skb)
+{
+	return skb_vlan_tag_present(skb);
+}
+
+unsigned int rust_helper_rx_vlan_tag_id(const struct sk_buff *skb)
+{
+	return skb_vlan_tag_get_id(skb);
+}
+
+void rust_helper_rx_vlan_clear_tag(struct sk_buff *skb)
+{
+	__vlan_hwaccel_clear_tag(skb);
+}
+
+bool rust_helper_rx_vlan_do_receive(struct sk_buff **skb)
+{
+	return vlan_do_receive(skb);
+}
+
+bool rust_helper_rx_netdev_uses_dsa(const struct net_device *dev)
+{
+	return netdev_uses_dsa(dev);
+}
+
+struct packet_type *rust_helper_rx_ptype_next(struct list_head *head,
+					      struct packet_type *ptype)
+{
+	struct list_head *next;
+
+	next = ptype ? ptype->list.next : head->next;
+	if (next == head)
+		return NULL;
+	return list_entry(next, struct packet_type, list);
+}
+
+struct list_head *rust_helper_rx_ptype_hash(u16 protocol)
+{
+	return &ptype_base[ntohs(protocol) & PTYPE_HASH_MASK];
+}
+
+int rust_helper_rx_deliver_skb(struct sk_buff *skb,
+			       struct packet_type *pt,
+			       struct net_device *orig_dev)
+{
+	return deliver_skb(skb, pt, orig_dev);
+}
+
+int rust_helper_rx_dispatch_protocol(struct sk_buff *skb,
+				     struct packet_type *pt,
+				     struct net_device *orig_dev)
+{
+	return INDIRECT_CALL_INET(pt->func, ipv6_rcv, ip_rcv, skb,
+				  skb->dev, pt, orig_dev);
+}
+
+int rust_helper_rx_call_handler(struct net_device *dev,
+				struct sk_buff **pskb)
+{
+	rx_handler_func_t *handler;
+
+	handler = rcu_dereference(dev->rx_handler);
+	if (!handler)
+		return -1;
+	return handler(pskb);
+}
+
+void __noreturn rust_helper_rx_bug(void)
+{
+	BUG();
+}
+
+void rust_helper_rx_drop_counter(struct net_device *dev)
+{
+	dev_core_stats_rx_dropped_inc(dev);
+}
+
+void rust_helper_rx_nohandler_counter(struct net_device *dev)
+{
+	dev_core_stats_rx_nohandler_inc(dev);
+}
+
+void rust_helper_rx_free_skb(struct sk_buff *skb, unsigned int reason)
+{
+	kfree_skb_reason(skb, reason);
+}
+
+bool rust_helper_rx_sk_memalloc_socks(void)
+{
+	return sk_memalloc_socks();
+}
+
+bool rust_helper_rx_skb_pfmemalloc(const struct sk_buff *skb)
+{
+	return skb_pfmemalloc(skb);
+}
+
+unsigned int rust_helper_rx_memalloc_noreclaim_save(void)
+{
+	return memalloc_noreclaim_save();
+}
+
+void rust_helper_rx_memalloc_noreclaim_restore(unsigned int flags)
+{
+	memalloc_noreclaim_restore(flags);
+}
+
+void rust_helper_rx_list_init(struct list_head *head)
+{
+	INIT_LIST_HEAD(head);
+}
+
+bool rust_helper_rx_list_empty(const struct list_head *head)
+{
+	return list_empty(head);
+}
+
+struct sk_buff *rust_helper_rx_list_first(struct list_head *head)
+{
+	return list_first_entry_or_null(head, struct sk_buff, list);
+}
+
+struct sk_buff *rust_helper_rx_list_next(struct list_head *head,
+					 struct sk_buff *skb)
+{
+	if (skb->list.next == head)
+		return NULL;
+	return list_entry(skb->list.next, struct sk_buff, list);
+}
+
+void rust_helper_rx_list_cut_before(struct list_head *list,
+				    struct list_head *head,
+				    struct sk_buff *skb)
+{
+	list_cut_before(list, head, &skb->list);
+}
+
+void rust_helper_rx_list_splice_init(struct list_head *list,
+				     struct list_head *head)
+{
+	list_splice_init(list, head);
+}
+
+void rust_helper_rx_skb_list_del_init(struct sk_buff *skb)
+{
+	skb_list_del_init(skb);
+}
+
+void rust_helper_rx_list_add_tail(struct list_head *head,
+				  struct sk_buff *skb)
+{
+	list_add_tail(&skb->list, head);
+}
+
+bool rust_helper_rx_skb_defer_timestamp(struct sk_buff *skb)
+{
+	return skb_defer_rx_timestamp(skb);
+}
+
+bool rust_helper_rx_dispatch_list_protocol(struct list_head *head,
+					   struct packet_type *pt,
+					   struct net_device *orig_dev)
+{
+	if (!pt->list_func)
+		return false;
+	INDIRECT_CALL_INET(pt->list_func, ipv6_list_rcv, ip_list_rcv,
+			   head, pt, orig_dev);
+	return true;
+}
+
+#ifdef CONFIG_NETWORK_RX_DISPATCH_KUNIT_TEST
+static atomic_t network_rx_test_stage = ATOMIC_INIT(0);
+static atomic_t network_rx_test_failures = ATOMIC_INIT(0);
+static struct task_struct *network_rx_test_owner;
+
+bool rust_helper_rx_test_failure(unsigned int stage)
+{
+	if (READ_ONCE(network_rx_test_owner) != current)
+		return false;
+	if (atomic_cmpxchg(&network_rx_test_stage, stage, 0) != stage)
+		return false;
+
+	WRITE_ONCE(network_rx_test_owner, NULL);
+	atomic_inc(&network_rx_test_failures);
+	return true;
+}
+
+void rust_helper_rx_test_generic_xdp_drop(struct sk_buff *skb)
+{
+	kfree_skb_reason(skb, SKB_DROP_REASON_XDP);
+}
+
+void rust_network_rx_test_fail_next(unsigned int stage)
+{
+	WARN_ON_ONCE(!stage);
+	WRITE_ONCE(network_rx_test_owner, current);
+	atomic_set(&network_rx_test_stage, stage);
+}
+
+void rust_network_rx_test_reset(void)
+{
+	WRITE_ONCE(network_rx_test_owner, NULL);
+	atomic_set(&network_rx_test_stage, 0);
+	atomic_set(&network_rx_test_failures, 0);
+}
+
+unsigned int rust_network_rx_test_failure_count(void)
+{
+	return atomic_read(&network_rx_test_failures);
+}
+#endif
+
+EXPORT_SYMBOL(__netif_rx);
+EXPORT_SYMBOL(netif_rx);
+EXPORT_SYMBOL(netif_receive_skb_core);
+EXPORT_SYMBOL(netif_receive_skb);
+EXPORT_SYMBOL(netif_receive_skb_list);
+EXPORT_SYMBOL_GPL(netdev_is_rx_handler_busy);
+EXPORT_SYMBOL_GPL(netdev_rx_handler_register);
+EXPORT_SYMBOL_GPL(netdev_rx_handler_unregister);
+
+#endif /* CONFIG_RUST_NETWORK_RX_DISPATCH */
 
 /* Network device is going away, flush any packets still pending */
 static void flush_backlog(struct work_struct *work)

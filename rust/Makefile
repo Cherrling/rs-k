@@ -661,6 +661,11 @@ rust_non_gpl_exports := \
 	napi_enable_locked \
 	napi_enable \
 	__netif_napi_del_locked \
+	__netif_rx \
+	netif_rx \
+	netif_receive_skb_core \
+	netif_receive_skb \
+	netif_receive_skb_list \
 	__filemap_get_folio_mpol \
 	rw_verify_area \
 	vfs_llseek \
@@ -931,6 +936,10 @@ rust_unexported_symbols := \
 	alloc_netdev_dummy \
 	unregister_netdevice_many_notify \
 	__napi_poll \
+	netif_rx_internal \
+	__netif_receive_skb_core \
+	__netif_receive_skb \
+	netif_receive_skb_list_internal \
 	__filemap_add_folio \
 	__filemap_remove_folio \
 	filemap_remove_folio \
@@ -1255,8 +1264,16 @@ rust_unexported_symbols := \
 	hrtimer_next_event_without \
 	hrtimer_cancel_wait_running
 
+# Rust-defined public symbols whose metadata remains in C because the
+# non-GPL list above only covers ordinary exports.
+rust_c_gpl_exports := \
+	netdev_is_rx_handler_busy \
+	netdev_rx_handler_register \
+	netdev_rx_handler_unregister
+
 rust_exports = $(NM) -p --defined-only $(1) | awk '$$2~/(T|R|D|B)/ && $$3!~/__(pfx|cfi|odr_asan)/ { printf $(2),$$3 }'
-rust_auto_export_skip := $(rust_non_gpl_exports) $(rust_unexported_symbols)
+rust_auto_export_skip := $(rust_non_gpl_exports) $(rust_c_gpl_exports) \
+	$(rust_unexported_symbols)
 rust_gpl_exports = $(NM) -p --defined-only $(1) | awk -v skip='$(rust_auto_export_skip)' 'BEGIN { count = split(skip, symbols); for (i = 1; i <= count; i++) skipped[symbols[i]] = 1 } $$2~/(T|R|D|B)/ && $$3!~/__(pfx|cfi|odr_asan)/ && !($$3 in skipped) { printf $(2),$$3 }'
 
 quiet_cmd_exports = EXPORTS $@

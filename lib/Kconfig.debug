@@ -3084,6 +3084,20 @@ config NAPI_LIFECYCLE_KUNIT_TEST
 
 	  If unsure, say N.
 
+config NETWORK_RX_DISPATCH_KUNIT_TEST
+	bool "KUnit test for network receive dispatch" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y && NET
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit tests for network receive backlog,
+	  protocol dispatch, list dispatch, RX handlers, concurrency, and
+	  failure injection.
+
+	  The behavior cases run with either the C implementation or the native
+	  Rust implementation selected.
+
+	  If unsure, say N.
+
 config TASK_RELEASE_KUNIT_TEST
 	bool "KUnit test for zombie task release" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y

@@ -368,6 +368,8 @@ pub mod sizes;
 mod netdev_lifecycle;
 #[cfg(CONFIG_RUST_NAPI_LIFECYCLE)]
 mod napi_lifecycle;
+#[cfg(CONFIG_RUST_NETWORK_RX_DISPATCH)]
+mod network_rx_dispatch;
 #[cfg(CONFIG_RUST_SKB_LIFECYCLE)]
 mod skb_lifecycle;
 #[cfg(CONFIG_SOC_BUS)]

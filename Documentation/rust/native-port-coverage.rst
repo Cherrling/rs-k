@@ -2808,6 +2808,58 @@ Risk: A wrong scheduled or missed transition can lose receive work or run two
 pollers on one NAPI. A wrong completion or disable transition can free a NAPI
 instance while the softirq path or kthread still uses it.
 
+Network receive backlog and protocol dispatch
+---------------------------------------------
+
+Status: ``migrated``.
+
+Evidence: :doc:`native-network-rx-dispatch`.
+
+Rust directly defines ``__netif_rx()``, ``netif_rx()``,
+``netif_receive_skb_core()``, ``netif_receive_skb()``, and
+``netif_receive_skb_list()`` with ordinary exports. It defines
+``netdev_is_rx_handler_busy()``, ``netdev_rx_handler_register()``, and
+``netdev_rx_handler_unregister()`` with GPL exports. Rust also defines the
+unexported ``netif_rx_internal()``, ``__netif_receive_skb_core()``,
+``__netif_receive_skb()``, and ``netif_receive_skb_list_internal()`` entries.
+
+Rust owns RPS and backlog selection, PFMEMALLOC isolation, generic XDP
+routing, ingress retry, VLAN handling, RX-handler lifetime and results,
+packet-type and protocol matching, single and list delivery, drop reasons,
+receive counters, and final skb ownership.
+
+C retains skb, packet-type, network-device, softnet, RPS, GRO, VLAN,
+netfilter, traffic-control, and protocol callback layouts. C also retains RCU,
+per-CPU queues, locks, skb and list primitives, callbacks, timestamps,
+tracing, statistics, firewalls, traffic control, XDP execution, network grace
+periods, and export metadata. The helper ABI is in
+``include/linux/network-rx-dispatch-rust.h``.
+
+Test: Native, PREEMPT_RT, and DEBUG_VFS with PREEMPT_RT passed SMP1 and SMP4
+with fourteen of fourteen cases. Fallback, C-only, and KASAN with lockdep
+passed SMP1 and SMP4 with twelve of twelve cases. Coverage includes
+registration, exact, consumed, another-round and normal handler results,
+wildcard and device-specific delivery, list delivery, hardware and payload
+VLAN tags, classify bypass, PFMEMALLOC isolation, missing protocol drops,
+four concurrent workers, a real backlog path, and injected failures.
+
+Native ``rust/kernel.o`` defines all twelve entries. Native
+``net/core/dev.o`` defines none. Fallback and C-only objects retain the nine
+externally visible production entries. Native ``Module.symvers`` contains
+five ordinary exports, three GPL exports, and no private exports.
+
+An external GPL module linked all eight public entries. An external
+proprietary module linked the five ordinary entries. Both license classes
+rejected each of the four internal entries. Reverse disassembly shows the Rust
+backlog, XDP, ingress, VLAN, handler, protocol, and list policy paths.
+Rustfmt, Clippy, Rustdoc, focused Sphinx, and ``git diff --check`` pass.
+Strict checkpatch reports only the retained fatal handler-result check. It
+reports no introduced errors or style defects.
+
+Risk: A wrong backlog or handler transition can lose or duplicate receive
+ownership. A wrong VLAN, ingress, PFMEMALLOC, or protocol decision can recurse,
+escape isolation, deliver to the wrong device, or free an skb twice.
+
 Direct-entry audit
 ------------------
 

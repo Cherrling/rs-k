@@ -2540,6 +2540,32 @@ config RUST_NAPI_LIFECYCLE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_NETWORK_RX_DISPATCH
+	bool "Rust implementation of network receive dispatch"
+	depends on RUST && NET
+	default y
+	help
+	  Use Rust to directly define network receive backlog queueing,
+	  receive-handler registration, packet validation, and protocol
+	  dispatch.
+
+	  Rust owns backlog and RPS selection, PFMEMALLOC isolation,
+	  generic XDP routing, VLAN and ingress retry decisions, RX
+	  handler results, protocol-list matching, single and list
+	  delivery, drop selection, and receive-handler lifetime.
+
+	  C retains skb, packet-type, network-device, softnet, RPS,
+	  netfilter, traffic-control, VLAN, GRO, and protocol callback
+	  layouts. C also retains RCU, per-CPU queues, timestamp and
+	  tracing primitives, skb ownership, and the original export
+	  metadata.
+
+	  The complete C implementation remains available when this option
+	  is disabled.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_TASK_TEARDOWN
 	bool "Rust implementation of final task teardown"
 	depends on RUST
