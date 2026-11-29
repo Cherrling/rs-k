@@ -21,6 +21,7 @@
 #include <linux/kmemleak.h>
 
 #include <trace/events/block.h>
+#include <linux/bio-block-lifecycle-rust.h>
 #include "blk.h"
 #include "blk-rq-qos.h"
 #include "blk-cgroup.h"
@@ -177,6 +178,7 @@ static inline gfp_t try_alloc_gfp(gfp_t gfp)
 		__GFP_NOMEMALLOC | __GFP_NORETRY | __GFP_NOWARN;
 }
 
+#ifndef CONFIG_RUST_BIO_BLOCK_LIFECYCLE
 void bio_uninit(struct bio *bio)
 {
 #ifdef CONFIG_BLK_CGROUP
@@ -258,7 +260,9 @@ void bio_init(struct bio *bio, struct block_device *bdev, struct bio_vec *table,
 	bio->bi_pool = NULL;
 }
 EXPORT_SYMBOL(bio_init);
+#endif /* !CONFIG_RUST_BIO_BLOCK_LIFECYCLE */
 
+#ifndef CONFIG_RUST_BIO_BLOCK_LIFECYCLE
 /**
  * bio_reset - reinitialize a bio
  * @bio:	bio to reset
@@ -285,7 +289,9 @@ void bio_reset(struct bio *bio, struct block_device *bdev, blk_opf_t opf)
 	bio->bi_opf = opf;
 }
 EXPORT_SYMBOL(bio_reset);
+#endif /* !CONFIG_RUST_BIO_BLOCK_LIFECYCLE */
 
+#ifndef CONFIG_RUST_BIO_BLOCK_LIFECYCLE
 /**
  * bio_reuse - reuse a bio with the payload left intact
  * @bio:	bio to reuse
@@ -384,6 +390,7 @@ struct bio *blk_next_bio(struct bio *bio, struct block_device *bdev,
 	return bio_chain_and_submit(bio, bio_alloc(bdev, nr_pages, opf, gfp));
 }
 EXPORT_SYMBOL_GPL(blk_next_bio);
+#endif /* !CONFIG_RUST_BIO_BLOCK_LIFECYCLE */
 
 static void bio_alloc_rescue(struct work_struct *work)
 {
@@ -473,6 +480,7 @@ static void bio_alloc_irq_cache_splice(struct bio_alloc_cache *cache)
 	local_irq_restore(flags);
 }
 
+#ifndef CONFIG_RUST_BIO_BLOCK_LIFECYCLE
 static struct bio *bio_alloc_percpu_cache(struct bio_set *bs)
 {
 	struct bio_alloc_cache *cache;
@@ -497,7 +505,9 @@ static struct bio *bio_alloc_percpu_cache(struct bio_set *bs)
 		       kmem_cache_size(bs->bio_slab), 1, GFP_NOIO);
 	return bio;
 }
+#endif /* !CONFIG_RUST_BIO_BLOCK_LIFECYCLE */
 
+#ifndef CONFIG_RUST_BIO_BLOCK_LIFECYCLE
 /**
  * bio_alloc_bioset - allocate a bio for I/O
  * @bdev:	block device to allocate the bio for (can be %NULL)
@@ -615,7 +625,9 @@ struct bio *bio_alloc_bioset(struct block_device *bdev, unsigned short nr_vecs,
 	return bio;
 }
 EXPORT_SYMBOL(bio_alloc_bioset);
+#endif /* !CONFIG_RUST_BIO_BLOCK_LIFECYCLE */
 
+#ifndef CONFIG_RUST_BIO_BLOCK_LIFECYCLE
 /**
  * bio_kmalloc - kmalloc a bio
  * @nr_vecs:	number of bio_vecs to allocate
@@ -642,6 +654,7 @@ struct bio *bio_kmalloc(unsigned short nr_vecs, gfp_t gfp_mask)
 			gfp_mask);
 }
 EXPORT_SYMBOL(bio_kmalloc);
+#endif /* !CONFIG_RUST_BIO_BLOCK_LIFECYCLE */
 
 void zero_fill_bio(struct bio *bio)
 {
@@ -797,6 +810,7 @@ static void bio_alloc_cache_destroy(struct bio_set *bs)
 	bs->cache = NULL;
 }
 
+#ifndef CONFIG_RUST_BIO_BLOCK_LIFECYCLE
 static inline void bio_put_percpu_cache(struct bio *bio)
 {
 	struct bio_alloc_cache *cache;
@@ -930,6 +944,7 @@ int bio_init_clone(struct block_device *bdev, struct bio *bio,
 	return ret;
 }
 EXPORT_SYMBOL(bio_init_clone);
+#endif /* !CONFIG_RUST_BIO_BLOCK_LIFECYCLE */
 
 /**
  * bio_full - check if the bio is full
@@ -1548,6 +1563,7 @@ void bio_iov_iter_unbounce(struct bio *bio, bool is_error, bool mark_dirty)
 		bio_iov_iter_unbounce_read(bio, is_error, mark_dirty);
 }
 
+#ifndef CONFIG_RUST_BIO_BLOCK_LIFECYCLE
 static void bio_wait_end_io(struct bio *bio)
 {
 	complete(bio->bi_private);
@@ -1619,6 +1635,7 @@ int bio_submit_or_kill(struct bio *bio, unsigned int flags)
 
 	return submit_bio_wait(bio);
 }
+#endif /* !CONFIG_RUST_BIO_BLOCK_LIFECYCLE */
 
 /**
  * bdev_rw_virt - synchronously read into / write from kernel mapping
@@ -1849,6 +1866,7 @@ void __bio_complete_in_task(struct bio *bio)
 }
 EXPORT_SYMBOL_GPL(__bio_complete_in_task);
 
+#ifndef CONFIG_RUST_BIO_BLOCK_LIFECYCLE
 static inline bool bio_remaining_done(struct bio *bio)
 {
 	/*
@@ -2018,6 +2036,459 @@ void bio_trim(struct bio *bio, sector_t offset, sector_t size)
 		bio_integrity_trim(bio);
 }
 EXPORT_SYMBOL_GPL(bio_trim);
+#endif /* !CONFIG_RUST_BIO_BLOCK_LIFECYCLE */
+
+#ifdef CONFIG_RUST_BIO_BLOCK_LIFECYCLE
+bool rust_helper_bio_bvec_pool_initialized(const struct bio_set *bs)
+{
+	return mempool_initialized((struct mempool *)&bs->bvec_pool);
+}
+
+bool rust_helper_bio_cache_enabled(const struct bio_set *bs)
+{
+	return bs->cache;
+}
+
+struct bio *rust_helper_bio_alloc_slab(struct bio_set *bs, gfp_t gfp)
+{
+	void *p = kmem_cache_alloc(bs->bio_slab, gfp);
+
+	return p ? p + bs->front_pad : NULL;
+}
+
+void rust_helper_bio_free_slab_bio(struct bio_set *bs, struct bio *bio)
+{
+	kmem_cache_free(bs->bio_slab, (void *)bio - bs->front_pad);
+}
+
+gfp_t rust_helper_bio_try_alloc_gfp(gfp_t gfp)
+{
+	return try_alloc_gfp(gfp);
+}
+
+bool rust_helper_bio_has_direct_reclaim(gfp_t gfp)
+{
+	return gfp & __GFP_DIRECT_RECLAIM;
+}
+
+unsigned short rust_helper_bio_bvec_nr(unsigned short nr_vecs)
+{
+	return biovec_slab(nr_vecs)->nr_vecs;
+}
+
+void *rust_helper_bio_alloc_bvecs(unsigned short nr_vecs, gfp_t gfp)
+{
+	return kmem_cache_alloc(biovec_slab(nr_vecs)->slab, gfp);
+}
+
+void rust_helper_bio_free_bvecs_to_slab(unsigned short nr_vecs, void *bvecs)
+{
+	kmem_cache_free(biovec_slab(nr_vecs)->slab, bvecs);
+}
+
+void rust_helper_bio_free_bvecs_to_pool(struct bio_set *bs, void *bvecs)
+{
+	mempool_free(bvecs, &bs->bvec_pool);
+}
+
+void rust_helper_bio_free_to_pool(struct bio_set *bs, struct bio *bio)
+{
+	mempool_free((void *)bio - bs->front_pad, &bs->bio_pool);
+}
+
+void rust_helper_bio_punt_to_rescuer(struct bio_set *bs)
+{
+	punt_bios_to_rescuer(bs);
+}
+
+struct bio *rust_helper_bio_mempool_alloc(struct bio_set *bs, gfp_t gfp)
+{
+	return mempool_alloc(&bs->bio_pool, gfp) + bs->front_pad;
+}
+
+void *rust_helper_bio_mempool_alloc_bvecs(struct bio_set *bs, gfp_t gfp)
+{
+	return mempool_alloc(&bs->bvec_pool, gfp);
+}
+
+void *rust_helper_bio_kmalloc(unsigned short nr_vecs, gfp_t gfp)
+{
+	return kmalloc(sizeof(struct bio) +
+		       (size_t)nr_vecs * sizeof(struct bio_vec), gfp);
+}
+
+struct bio_alloc_cache *
+rust_helper_bio_alloc_cache_get(struct bio_set *bs, unsigned int *cpu)
+{
+	*cpu = get_cpu();
+	return per_cpu_ptr(bs->cache, *cpu);
+}
+
+void rust_helper_bio_alloc_cache_put(unsigned int cpu)
+{
+	(void)cpu;
+	put_cpu();
+}
+
+unsigned int rust_helper_bio_alloc_cache_nr(const struct bio_alloc_cache *cache)
+{
+	return cache->nr;
+}
+
+unsigned int rust_helper_bio_alloc_cache_nr_irq(const struct bio_alloc_cache *cache)
+{
+	return READ_ONCE(cache->nr_irq);
+}
+
+void rust_helper_bio_alloc_cache_splice_irq(struct bio_alloc_cache *cache)
+{
+	bio_alloc_irq_cache_splice(cache);
+}
+
+struct bio *rust_helper_bio_alloc_cache_pop(struct bio_alloc_cache *cache)
+{
+	struct bio *bio = cache->free_list;
+
+	if (bio) {
+		cache->free_list = bio->bi_next;
+		cache->nr--;
+	}
+	return bio;
+}
+
+bool rust_helper_bio_in_task(void)
+{
+	return in_task();
+}
+
+bool rust_helper_bio_in_hardirq(void)
+{
+	return in_hardirq();
+}
+
+void rust_helper_bio_assert_irqs_disabled(void)
+{
+	lockdep_assert_irqs_disabled();
+}
+
+void rust_helper_bio_cache_push_task(struct bio_alloc_cache *cache,
+				     struct bio *bio)
+{
+	bio->bi_next = cache->free_list;
+	bio->bi_bdev = NULL;
+	cache->free_list = bio;
+	cache->nr++;
+}
+
+void rust_helper_bio_cache_push_irq(struct bio_alloc_cache *cache,
+				    struct bio *bio)
+{
+	bio->bi_next = cache->free_list_irq;
+	cache->free_list_irq = bio;
+	cache->nr_irq++;
+}
+
+void rust_helper_bio_kmemleak_alloc(struct bio *bio)
+{
+	kmemleak_alloc(bio_slab_addr(bio),
+		       kmem_cache_size(bio->bi_pool->bio_slab), 1, GFP_NOIO);
+}
+
+void rust_helper_bio_kmemleak_free(struct bio *bio)
+{
+	kmemleak_free(bio_slab_addr(bio));
+}
+
+struct bio_vec *rust_helper_bio_inline_vecs(struct bio *bio)
+{
+	return bio_inline_vecs(bio);
+}
+
+void rust_helper_bio_clear_reset(struct bio *bio)
+{
+	memset(bio, 0, BIO_RESET_BYTES);
+}
+
+void rust_helper_bio_clear_optional_fields(struct bio *bio)
+{
+#ifdef CONFIG_BLK_CGROUP
+	bio->bi_blkg = NULL;
+	bio->issue_time_ns = 0;
+#ifdef CONFIG_BLK_CGROUP_IOCOST
+	bio->bi_iocost_cost = 0;
+#endif
+#endif
+#ifdef CONFIG_BLK_INLINE_ENCRYPTION
+	bio->bi_crypt_context = NULL;
+#endif
+#ifdef CONFIG_BLK_DEV_INTEGRITY
+	bio->bi_integrity = NULL;
+#endif
+}
+
+void rust_helper_bio_bug(void)
+{
+	BUG();
+}
+
+struct bio *rust_helper_bio_err_ptr(int error)
+{
+	return ERR_PTR(error);
+}
+
+unsigned int rust_helper_bio_op(const struct bio *bio)
+{
+	return bio_op(bio);
+}
+
+unsigned int rust_helper_bio_sectors(const struct bio *bio)
+{
+	return bio_sectors(bio);
+}
+
+unsigned int rust_helper_bio_size(const struct bio *bio)
+{
+	return bio->bi_iter.bi_size;
+}
+
+void rust_helper_bio_set_size(struct bio *bio, unsigned int size)
+{
+	bio->bi_iter.bi_size = size;
+}
+
+unsigned int rust_helper_bio_bvec_len(const struct bio *bio,
+				      unsigned short index)
+{
+	return bio->bi_io_vec[index].bv_len;
+}
+
+void rust_helper_bio_set_bvec(struct bio *bio, struct bio_vec *table,
+			      unsigned short vcnt)
+{
+	bio->bi_io_vec = table;
+	bio->bi_vcnt = vcnt;
+}
+
+struct bio_vec *rust_helper_bio_io_vec(const struct bio *bio)
+{
+	return bio->bi_io_vec;
+}
+
+bool rust_helper_bio_flag(const struct bio *bio, unsigned int flag)
+{
+	return bio_flagged(bio, flag);
+}
+
+void rust_helper_bio_set_flag(struct bio *bio, unsigned int flag)
+{
+	bio_set_flag(bio, flag);
+}
+
+void rust_helper_bio_clear_flag(struct bio *bio, unsigned int flag)
+{
+	bio_clear_flag(bio, flag);
+}
+
+void rust_helper_bio_associate_blkg(struct bio *bio)
+{
+#ifdef CONFIG_BLK_CGROUP
+	bio_associate_blkg(bio);
+#endif
+}
+
+void rust_helper_bio_put_blkg(struct bio *bio)
+{
+#ifdef CONFIG_BLK_CGROUP
+	if (bio->bi_blkg) {
+		blkg_put(bio->bi_blkg);
+		bio->bi_blkg = NULL;
+	}
+#endif
+}
+
+bool rust_helper_bio_has_integrity(const struct bio *bio)
+{
+	return bio_integrity((struct bio *)bio);
+}
+
+void rust_helper_bio_integrity_free(struct bio *bio)
+{
+	bio_integrity_free(bio);
+}
+
+void rust_helper_bio_crypt_free_ctx(struct bio *bio)
+{
+	bio_crypt_free_ctx(bio);
+}
+
+void rust_helper_bio_set_remaining(struct bio *bio, int value)
+{
+	atomic_set(&bio->__bi_remaining, value);
+}
+
+void rust_helper_bio_set_count(struct bio *bio, int value)
+{
+	atomic_set(&bio->__bi_cnt, value);
+}
+
+void rust_helper_bio_inc_remaining(struct bio *bio)
+{
+	bio_inc_remaining(bio);
+}
+
+bool rust_helper_bio_remaining_dec_test(struct bio *bio)
+{
+	return atomic_dec_and_test(&bio->__bi_remaining);
+}
+
+int rust_helper_bio_remaining_read(const struct bio *bio)
+{
+	return atomic_read(&bio->__bi_remaining);
+}
+
+bool rust_helper_bio_count_dec_test(struct bio *bio)
+{
+	return atomic_dec_and_test(&bio->__bi_cnt);
+}
+
+int rust_helper_bio_count_read(const struct bio *bio)
+{
+	return atomic_read(&bio->__bi_cnt);
+}
+
+int rust_helper_bio_crypt_clone(struct bio *bio, struct bio *bio_src,
+				gfp_t gfp)
+{
+	return bio_crypt_clone(bio, bio_src, gfp);
+}
+
+int rust_helper_bio_integrity_clone(struct bio *bio, struct bio *bio_src,
+				    gfp_t gfp)
+{
+	return bio_integrity_clone(bio, bio_src, gfp);
+}
+
+void rust_helper_bio_clone_blkg_association(struct bio *bio,
+					    struct bio *bio_src)
+{
+	bio_clone_blkg_association(bio, bio_src);
+}
+
+bool rust_helper_bio_integrity_endio(struct bio *bio)
+{
+	return bio_integrity_endio(bio);
+}
+
+void rust_helper_blk_zone_bio_endio(struct bio *bio)
+{
+	blk_zone_bio_endio(bio);
+}
+
+void rust_helper_rq_qos_done_bio(struct bio *bio)
+{
+	rq_qos_done_bio(bio);
+}
+
+void rust_helper_bio_trace_complete(struct bio *bio)
+{
+	trace_block_bio_complete(bdev_get_queue(bio->bi_bdev), bio);
+}
+
+bool rust_helper_bio_in_atomic(void)
+{
+	return bio_in_atomic();
+}
+
+void rust_helper_bio_defer_completion(struct bio *bio)
+{
+	__bio_complete_in_task(bio);
+}
+
+void rust_helper_bio_completion_init(struct completion *done)
+{
+	init_completion(done);
+}
+
+void rust_helper_bio_completion_complete(struct completion *done)
+{
+	complete(done);
+}
+
+void rust_helper_bio_wait_io(struct completion *done)
+{
+	blk_wait_io(done);
+}
+
+int rust_helper_bio_status_to_errno(blk_status_t status)
+{
+	return blk_status_to_errno(status);
+}
+
+bool rust_helper_bio_fatal_signal_pending(void)
+{
+	return fatal_signal_pending(current);
+}
+
+void rust_helper_bio_advance(struct bio *bio, unsigned int bytes)
+{
+	bio_advance(bio, bytes);
+}
+
+void rust_helper_bio_integrity_trim(struct bio *bio)
+{
+	bio_integrity_trim(bio);
+}
+
+#ifdef CONFIG_BIO_BLOCK_LIFECYCLE_KUNIT_TEST
+static atomic_t bio_test_stage = ATOMIC_INIT(0);
+static atomic_t bio_test_failures = ATOMIC_INIT(0);
+static struct task_struct *bio_test_owner;
+
+bool rust_helper_bio_test_failure(unsigned int stage)
+{
+	if (READ_ONCE(bio_test_owner) != current)
+		return false;
+	if (atomic_cmpxchg(&bio_test_stage, stage, 0) != stage)
+		return false;
+
+	WRITE_ONCE(bio_test_owner, NULL);
+	atomic_inc(&bio_test_failures);
+	return true;
+}
+
+void rust_bio_test_fail_next(unsigned int stage)
+{
+	WARN_ON_ONCE(!stage);
+	WRITE_ONCE(bio_test_owner, current);
+	atomic_set(&bio_test_stage, stage);
+}
+
+void rust_bio_test_reset(void)
+{
+	WRITE_ONCE(bio_test_owner, NULL);
+	atomic_set(&bio_test_stage, 0);
+	atomic_set(&bio_test_failures, 0);
+}
+
+unsigned int rust_bio_test_failure_count(void)
+{
+	return atomic_read(&bio_test_failures);
+}
+#endif
+
+EXPORT_SYMBOL(bio_init);
+EXPORT_SYMBOL(bio_uninit);
+EXPORT_SYMBOL(bio_reset);
+EXPORT_SYMBOL(bio_chain);
+EXPORT_SYMBOL(bio_alloc_bioset);
+EXPORT_SYMBOL(bio_kmalloc);
+EXPORT_SYMBOL(bio_put);
+EXPORT_SYMBOL(bio_alloc_clone);
+EXPORT_SYMBOL(bio_init_clone);
+EXPORT_SYMBOL(submit_bio_wait);
+EXPORT_SYMBOL(bio_endio);
+EXPORT_SYMBOL(bio_split);
+#endif /* CONFIG_RUST_BIO_BLOCK_LIFECYCLE */
 
 /*
  * create memory pools for biovec's in a bio_set.

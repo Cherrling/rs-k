@@ -65,6 +65,8 @@ mod bitmap_ops;
 pub mod bits;
 #[cfg(CONFIG_BLOCK)]
 pub mod block;
+#[cfg(CONFIG_RUST_BIO_BLOCK_LIFECYCLE)]
+mod bio_block_lifecycle;
 #[cfg(CONFIG_RUST_BRK)]
 mod brk;
 #[cfg(CONFIG_RUST_BTREE)]

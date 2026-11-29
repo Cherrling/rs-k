@@ -50,6 +50,7 @@ obj-$(CONFIG_FILEMAP_PAGE_CACHE_KUNIT_TEST) += filemap_page_cache_kunit.o
 obj-$(CONFIG_PAGE_FAULT_CORE_KUNIT_TEST) += page_fault_core_kunit.o
 obj-$(CONFIG_PAGE_FRAG_LIFECYCLE_KUNIT_TEST) += page_frag_lifecycle_kunit.o
 obj-$(CONFIG_PAGE_POOL_LIFECYCLE_KUNIT_TEST) += page_pool_lifecycle_kunit.o
+obj-$(CONFIG_BIO_BLOCK_LIFECYCLE_KUNIT_TEST) += bio_block_lifecycle_kunit.o
 obj-$(CONFIG_TASK_TEARDOWN_KUNIT_TEST) += test_task_teardown.o
 obj-$(CONFIG_TASK_WORK_KUNIT_TEST) += task_work_kunit.o
 obj-$(CONFIG_IRQ_WORK_KUNIT_TEST) += irq_work_kunit.o

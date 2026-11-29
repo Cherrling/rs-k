@@ -40,6 +40,7 @@
 #include <linux/part_stat.h>
 #include <linux/sched/sysctl.h>
 #include <linux/blk-crypto.h>
+#include <linux/bio-block-lifecycle-rust.h>
 
 #define CREATE_TRACE_POINTS
 #include <trace/events/block.h>
@@ -805,6 +806,7 @@ static blk_status_t blk_validate_atomic_write_op_size(struct request_queue *q,
 	return BLK_STS_OK;
 }
 
+#ifndef CONFIG_RUST_BIO_BLOCK_LIFECYCLE
 /**
  * submit_bio_noacct - re-submit a bio to the block device layer for I/O
  * @bio:  The bio describing the location in memory and on the device.
@@ -931,7 +933,9 @@ end_io:
 	bio_endio_status(bio, status);
 }
 EXPORT_SYMBOL(submit_bio_noacct);
+#endif /* !CONFIG_RUST_BIO_BLOCK_LIFECYCLE */
 
+#ifndef CONFIG_RUST_BIO_BLOCK_LIFECYCLE
 static void bio_set_ioprio(struct bio *bio)
 {
 	/* Nobody set ioprio so far? Initialize it based on task's nice value */
@@ -939,7 +943,9 @@ static void bio_set_ioprio(struct bio *bio)
 		bio->bi_ioprio = get_current_ioprio();
 	blkcg_set_ioprio(bio);
 }
+#endif /* !CONFIG_RUST_BIO_BLOCK_LIFECYCLE */
 
+#ifndef CONFIG_RUST_BIO_BLOCK_LIFECYCLE
 /**
  * submit_bio - submit a bio to the block device layer for I/O
  * @bio: The &struct bio which describes the I/O
@@ -966,6 +972,149 @@ void submit_bio(struct bio *bio)
 	submit_bio_noacct(bio);
 }
 EXPORT_SYMBOL(submit_bio);
+#endif /* !CONFIG_RUST_BIO_BLOCK_LIFECYCLE */
+
+#ifdef CONFIG_RUST_BIO_BLOCK_LIFECYCLE
+void rust_helper_bio_might_sleep(void)
+{
+	might_sleep();
+}
+
+bool rust_helper_bio_bdev_nowait(const struct bio *bio)
+{
+	return bdev_nowait(bio->bi_bdev);
+}
+
+bool rust_helper_bio_has_crypt_ctx(const struct bio *bio)
+{
+	return bio_has_crypt_ctx((struct bio *)bio);
+}
+
+bool rust_helper_bio_crypto_supported(const struct bio *bio)
+{
+	return blk_crypto_supported((struct bio *)bio);
+}
+
+bool rust_helper_bio_should_fail(const struct bio *bio)
+{
+	return should_fail_bio((struct bio *)bio);
+}
+
+void rust_helper_bio_check_ro(struct bio *bio)
+{
+	bio_check_ro(bio);
+}
+
+bool rust_helper_bio_check_eod(struct bio *bio)
+{
+	return bio_check_eod(bio);
+}
+
+bool rust_helper_bio_bdev_is_partition(const struct bio *bio)
+{
+	return bdev_is_partition(bio->bi_bdev);
+}
+
+int rust_helper_bio_partition_remap(struct bio *bio)
+{
+	return blk_partition_remap(bio);
+}
+
+bool rust_helper_bio_op_is_flush(const struct bio *bio)
+{
+	return op_is_flush(bio->bi_opf);
+}
+
+bool rust_helper_bio_bdev_write_cache(const struct bio *bio)
+{
+	return bdev_write_cache(bio->bi_bdev);
+}
+
+blk_status_t rust_helper_bio_validate_atomic_write(const struct bio *bio)
+{
+	return blk_validate_atomic_write_op_size(bdev_get_queue(bio->bi_bdev),
+						 (struct bio *)bio);
+}
+
+bool rust_helper_bio_bdev_has_discard(const struct bio *bio)
+{
+	return bdev_max_discard_sectors(bio->bi_bdev);
+}
+
+bool rust_helper_bio_bdev_has_secure_erase(const struct bio *bio)
+{
+	return bdev_max_secure_erase_sectors(bio->bi_bdev);
+}
+
+blk_status_t rust_helper_bio_check_zone_append(const struct bio *bio)
+{
+	return blk_check_zone_append(bdev_get_queue(bio->bi_bdev),
+				     (struct bio *)bio);
+}
+
+bool rust_helper_bio_bdev_has_write_zeroes(const struct bio *bio)
+{
+	return bdev_get_queue(bio->bi_bdev)->limits.max_write_zeroes_sectors;
+}
+
+bool rust_helper_bio_bdev_zone_is_seq(const struct bio *bio)
+{
+	return bdev_zone_is_seq(bio->bi_bdev, bio->bi_iter.bi_sector);
+}
+
+bool rust_helper_bio_bdev_is_zoned(const struct bio *bio)
+{
+	return bdev_is_zoned(bio->bi_bdev);
+}
+
+bool rust_helper_bio_throttled(struct bio *bio)
+{
+	return blk_throtl_bio(bio);
+}
+
+void rust_helper_bio_submit_noacct_nocheck(struct bio *bio)
+{
+	submit_bio_noacct_nocheck(bio, false);
+}
+
+void rust_helper_bio_account_read(unsigned int bytes)
+{
+	task_io_account_read(bytes);
+}
+
+void rust_helper_bio_vm_count_read(unsigned int sectors)
+{
+	count_vm_events(PGPGIN, sectors);
+}
+
+void rust_helper_bio_vm_count_write(unsigned int sectors)
+{
+	count_vm_events(PGPGOUT, sectors);
+}
+
+bool rust_helper_bio_ioprio_unset(const struct bio *bio)
+{
+	return IOPRIO_PRIO_CLASS(bio->bi_ioprio) == IOPRIO_CLASS_NONE;
+}
+
+unsigned short rust_helper_bio_current_ioprio(void)
+{
+	return get_current_ioprio();
+}
+
+void rust_helper_bio_set_ioprio(struct bio *bio, unsigned short ioprio)
+{
+	bio->bi_ioprio = ioprio;
+}
+
+void rust_helper_bio_blkcg_set_ioprio(struct bio *bio)
+{
+	blkcg_set_ioprio(bio);
+}
+
+EXPORT_SYMBOL(submit_bio_noacct);
+EXPORT_SYMBOL(submit_bio);
+#endif /* CONFIG_RUST_BIO_BLOCK_LIFECYCLE */
 
 /**
  * bio_poll - poll for BIO completions

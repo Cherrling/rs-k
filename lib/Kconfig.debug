@@ -3042,6 +3042,20 @@ config PAGE_POOL_LIFECYCLE_KUNIT_TEST
 
 	  If unsure, say N.
 
+config BIO_BLOCK_LIFECYCLE_KUNIT_TEST
+	bool "KUnit test for BIO block lifecycle" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y && BLOCK
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit tests for BIO allocation, reuse, clone,
+	  chaining, completion, splitting, trimming, submission validation,
+	  synchronous I/O, failure injection, and concurrent I/O.
+
+	  The behavior cases run with either the C implementation or the native
+	  Rust implementation selected.
+
+	  If unsure, say N.
+
 config TASK_RELEASE_KUNIT_TEST
 	bool "KUnit test for zombie task release" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y

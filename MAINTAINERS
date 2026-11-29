@@ -4718,14 +4718,18 @@ S:	Maintained
 T:	git git://git.kernel.org/pub/scm/linux/kernel/git/axboe/linux.git
 F:	Documentation/ABI/stable/sysfs-block
 F:	Documentation/block/
+F:	Documentation/rust/native-bio-block-lifecycle.rst
 F:	block/
 F:	drivers/block/
+F:	include/linux/bio-block-lifecycle-rust.h
 F:	include/linux/bio.h
 F:	include/linux/blk*
 F:	include/uapi/linux/blk*
 F:	include/uapi/linux/ioprio.h
 F:	kernel/trace/blktrace.c
 F:	lib/sbitmap.c
+F:	lib/tests/bio_block_lifecycle_kunit.c
+F:	rust/kernel/bio_block_lifecycle.rs
 
 BLOCK LAYER DEVICE DRIVER API [RUST]
 M:	Andreas Hindborg <a.hindborg@kernel.org>

@@ -2663,6 +2663,53 @@ Risk: A wrong hold and release transition can free a live pool or leak its
 resources. A wrong reference, provider, cache, ring, or DMA decision can
 double-free an allocation or unmap a page during device access.
 
+BIO allocation, chaining, submission, and completion
+----------------------------------------------------
+
+Status: ``migrated``.
+
+Evidence: :doc:`native-bio-block-lifecycle`.
+
+Rust directly defines ``bio_uninit()``, ``bio_init()``, ``bio_reset()``,
+``bio_chain()``, ``bio_alloc_bioset()``, ``bio_kmalloc()``, ``bio_put()``,
+``bio_alloc_clone()``, ``bio_init_clone()``, ``submit_bio_wait()``,
+``bio_endio()``, ``bio_split()``, ``submit_bio_noacct()``, ``submit_bio()``,
+``bio_reuse()``, ``blk_next_bio()``, ``bio_await()``, and ``bio_trim()``.
+
+Rust owns allocation-cache admission and fallback, allocation rollback, BIO
+initialization and protocol cleanup, reference transitions, clone and chain
+state, synchronous completions, validation and dispatch decisions, split and
+trim arithmetic, and final release selection.
+
+C retains BIO, bvec, BIO-set, request, and completion layouts. C also retains
+slab and mempool operations, per-CPU cache storage, atomics and context state,
+device and queue predicates, cgroup and protocol operations, tracing,
+accounting, throttling, recursive collection, and driver dispatch. The helper
+ABI is in ``include/linux/bio-block-lifecycle-rust.h``.
+
+Test: Native, PREEMPT_RT with lockdep, and DEBUG_VFS with PREEMPT_RT passed
+SMP1 and SMP4 with ten of ten cases. Fallback, C-only, and KASAN with lockdep
+passed SMP1 and SMP4 with eight of eight cases. Coverage includes allocation
+sizes and rollback, initialization, reuse, cloning, chain completion, stack
+await, split and trim, loop-driver submission, injected failures, and four
+concurrent cache workers.
+
+Native ``rust/kernel.o`` defines all eighteen exported entries and the three
+internal entries. Native ``block/bio.o`` and ``block/blk-core.o`` define none.
+Fallback and C-only objects retain all eighteen production entries. Native
+``Module.symvers`` contains fourteen ordinary exports, four GPL exports, and
+no private exports.
+
+External GPL and non-GPL modules linked the expected public entries. Both
+license classes rejected ``bio_free()``, ``bio_chain_and_submit()``, and
+``bio_submit_or_kill()``. Reverse disassembly shows the Rust allocation,
+completion, validation, and dispatch paths.
+
+Risk: A wrong allocation or reference transition can leak or double-free a
+BIO. A wrong chain or callback decision can complete a parent early or after
+its storage is gone. A wrong validation or dispatch predicate can submit an
+invalid operation or reject a supported one.
+
 Direct-entry audit
 ------------------
 

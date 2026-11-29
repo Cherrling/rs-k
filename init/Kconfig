@@ -2465,6 +2465,31 @@ config RUST_PAGE_POOL_LIFECYCLE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_BIO_BLOCK_LIFECYCLE
+	bool "Rust implementation of BIO block lifecycle"
+	depends on RUST && BLOCK
+	default y
+	help
+	  Use Rust to directly define BIO allocation, initialization,
+	  cloning, chaining, submission, waiting, completion, splitting,
+	  trimming, and final release.
+
+	  Rust owns allocation and cache policy, initialization and rollback,
+	  reference transitions, chain completion, validation and dispatch
+	  decisions, synchronous waits, split arithmetic, and final cleanup
+	  selection.
+
+	  C retains BIO and request layouts, slab and mempool allocation,
+	  object-pool interrupts, completion and task state, block-device and
+	  request-queue predicates, integrity and crypto operations, cgroup
+	  association, tracing, accounting, and driver dispatch primitives.
+
+	  The complete C implementation remains available when this option is
+	  disabled.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_TASK_TEARDOWN
 	bool "Rust implementation of final task teardown"
 	depends on RUST

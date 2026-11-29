@@ -630,6 +630,20 @@ rust_non_gpl_exports := \
 	page_pool_disable_direct_recycling \
 	page_pool_destroy \
 	page_pool_update_nid \
+	bio_uninit \
+	bio_init \
+	bio_reset \
+	bio_chain \
+	bio_alloc_bioset \
+	bio_kmalloc \
+	bio_put \
+	bio_alloc_clone \
+	bio_init_clone \
+	submit_bio_wait \
+	bio_endio \
+	bio_split \
+	submit_bio_noacct \
+	submit_bio \
 	__filemap_get_folio_mpol \
 	rw_verify_area \
 	vfs_llseek \
@@ -891,6 +905,12 @@ rust_unexported_symbols := \
 	rust_page_pool_test_fail_next \
 	rust_page_pool_test_failure_count \
 	rust_page_pool_test_reset \
+	bio_free \
+	bio_chain_and_submit \
+	bio_submit_or_kill \
+	bio_chain_endio \
+	rust_bio_wait_endio \
+	rust_bio_endio_cb \
 	__filemap_add_folio \
 	__filemap_remove_folio \
 	filemap_remove_folio \
