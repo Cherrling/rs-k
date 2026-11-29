@@ -3113,6 +3113,20 @@ config NETWORK_TX_QDISC_KUNIT_TEST
 
 	  If unsure, say N.
 
+config ROUTE_NEIGH_LIFECYCLE_KUNIT_TEST
+	bool "KUnit test for route destination and neighbour lifecycle" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y && INET
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit tests for destination allocation and
+	  release, route device detachment, neighbour lookup, unresolved
+	  state transitions, queue limits, and concurrent lookup.
+
+	  The behavior cases run with either the C implementation or the
+	  native Rust implementation selected.
+
+	  If unsure, say N.
+
 config TASK_RELEASE_KUNIT_TEST
 	bool "KUnit test for zombie task release" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y

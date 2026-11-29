@@ -37,6 +37,7 @@
 #include <linux/string.h>
 #include <linux/log2.h>
 #include <linux/inetdevice.h>
+#include <linux/route-neigh-lifecycle-rust.h>
 #include <net/addrconf.h>
 
 #include <trace/events/neigh.h>
@@ -619,6 +620,7 @@ static struct neigh_hash_table *neigh_hash_grow(struct neigh_table *tbl,
 	return new_nht;
 }
 
+#ifndef CONFIG_RUST_ROUTE_NEIGH_LIFECYCLE
 struct neighbour *neigh_lookup(struct neigh_table *tbl, const void *pkey,
 			       struct net_device *dev)
 {
@@ -637,6 +639,7 @@ struct neighbour *neigh_lookup(struct neigh_table *tbl, const void *pkey,
 	rcu_read_unlock();
 	return n;
 }
+#endif /* !CONFIG_RUST_ROUTE_NEIGH_LIFECYCLE */
 EXPORT_SYMBOL(neigh_lookup);
 
 static struct neighbour *
@@ -911,6 +914,7 @@ static inline void neigh_parms_put(struct neigh_parms *parms)
  *	neighbour must already be out of the table;
  *
  */
+#ifndef CONFIG_RUST_ROUTE_NEIGH_LIFECYCLE
 void neigh_destroy(struct neighbour *neigh)
 {
 	struct net_device *dev = neigh->dev;
@@ -942,6 +946,7 @@ void neigh_destroy(struct neighbour *neigh)
 	atomic_dec(&neigh->tbl->entries);
 	kfree_rcu(neigh, rcu);
 }
+#endif /* !CONFIG_RUST_ROUTE_NEIGH_LIFECYCLE */
 EXPORT_SYMBOL(neigh_destroy);
 
 /* Neighbour state is suspicious;
@@ -1199,6 +1204,7 @@ out:
 	neigh_release(neigh);
 }
 
+#ifndef CONFIG_RUST_ROUTE_NEIGH_LIFECYCLE
 int __neigh_event_send(struct neighbour *neigh, struct sk_buff *skb,
 		       const bool immediate_ok)
 {
@@ -1285,6 +1291,7 @@ out_dead:
 	trace_neigh_event_send_dead(neigh, 1);
 	return 1;
 }
+#endif /* !CONFIG_RUST_ROUTE_NEIGH_LIFECYCLE */
 EXPORT_SYMBOL(__neigh_event_send);
 
 static void neigh_update_hhs(struct neighbour *neigh)
@@ -1591,8 +1598,292 @@ static void neigh_hh_init(struct neighbour *n)
 	write_unlock_bh(&n->lock);
 }
 
+#ifdef CONFIG_RUST_ROUTE_NEIGH_LIFECYCLE
+
+void rust_helper_route_neigh_rcu_read_lock(void)
+{
+	rcu_read_lock();
+}
+
+void rust_helper_route_neigh_rcu_read_unlock(void)
+{
+	rcu_read_unlock();
+}
+
+void rust_helper_route_neigh_stat_inc(struct neigh_table *tbl,
+				      unsigned int stat)
+{
+	switch (stat) {
+	case RUST_NEIGH_STAT_LOOKUP:
+		NEIGH_CACHE_STAT_INC(tbl, lookups);
+		break;
+	case RUST_NEIGH_STAT_HIT:
+		NEIGH_CACHE_STAT_INC(tbl, hits);
+		break;
+	case RUST_NEIGH_STAT_DESTROY:
+		NEIGH_CACHE_STAT_INC(tbl, destroys);
+		break;
+	case RUST_NEIGH_STAT_UNRES_DISCARD:
+		NEIGH_CACHE_STAT_INC(tbl, unres_discards);
+		break;
+	}
+}
+
+struct neigh_hash_table *
+rust_helper_route_neigh_hash_table(struct neigh_table *tbl)
+{
+	return rcu_dereference(tbl->nht);
+}
+
+unsigned int
+rust_helper_route_neigh_hash_shift(const struct neigh_hash_table *nht)
+{
+	return nht->hash_shift;
+}
+
+u32 rust_helper_route_neigh_hash(struct neigh_table *tbl, const void *pkey,
+				 const struct net_device *dev,
+				 struct neigh_hash_table *nht)
+{
+	return tbl->hash(pkey, dev, nht->hash_rnd);
+}
+
+const struct hlist_head *
+rust_helper_route_neigh_bucket(const struct neigh_hash_table *nht,
+			       unsigned int index)
+{
+	return &nht->hash_heads[index];
+}
+
+struct neighbour *
+rust_helper_route_neigh_bucket_first(const struct hlist_head *bucket)
+{
+	return hlist_entry_safe(rcu_dereference(hlist_first_rcu(bucket)),
+				struct neighbour, hash);
+}
+
+struct neighbour *
+rust_helper_route_neigh_hash_next(const struct neighbour *neigh)
+{
+	return hlist_entry_safe(rcu_dereference(hlist_next_rcu(&neigh->hash)),
+				struct neighbour, hash);
+}
+
+struct net_device *
+rust_helper_route_neigh_dev(const struct neighbour *neigh)
+{
+	return neigh->dev;
+}
+
+bool rust_helper_route_neigh_key_eq(const struct neigh_table *tbl,
+				    const struct neighbour *neigh,
+				    const void *pkey)
+{
+	return tbl->key_eq(neigh, pkey);
+}
+
+bool rust_helper_route_neigh_hold(struct neighbour *neigh)
+{
+	return refcount_inc_not_zero(&neigh->refcnt);
+}
+
+void rust_helper_route_neigh_release(struct neighbour *neigh)
+{
+	neigh_release(neigh);
+}
+
+void rust_helper_route_neigh_write_lock_bh(struct neighbour *neigh)
+{
+	write_lock_bh(&neigh->lock);
+}
+
+void rust_helper_route_neigh_write_unlock_bh(struct neighbour *neigh)
+{
+	write_unlock_bh(&neigh->lock);
+}
+
+void rust_helper_route_neigh_write_lock(struct neighbour *neigh)
+{
+	write_lock(&neigh->lock);
+}
+
+void rust_helper_route_neigh_write_unlock(struct neighbour *neigh)
+{
+	write_unlock(&neigh->lock);
+}
+
+bool rust_helper_route_neigh_del_timer(struct neighbour *neigh)
+{
+	return neigh_del_timer(neigh);
+}
+
+void rust_helper_route_neigh_add_timer(struct neighbour *neigh,
+				       unsigned long expires)
+{
+	neigh_add_timer(neigh, expires);
+}
+
+void rust_helper_route_neigh_probe(struct neighbour *neigh)
+{
+	neigh_probe(neigh);
+}
+
+void rust_helper_route_neigh_warn_alive(struct neighbour *neigh)
+{
+	pr_warn("Destroying alive neighbour %p\n", neigh);
+	dump_stack();
+}
+
+void rust_helper_route_neigh_impossible_event(void)
+{
+	pr_warn("Impossible event\n");
+}
+
+void rust_helper_route_neigh_purge_queue(struct neighbour *neigh)
+{
+	__skb_queue_purge(&neigh->arp_queue);
+}
+
+void rust_helper_route_neigh_call_destroy(struct neighbour *neigh)
+{
+	struct net_device *dev = neigh->dev;
+
+	if (dev->netdev_ops->ndo_neigh_destroy)
+		dev->netdev_ops->ndo_neigh_destroy(dev, neigh);
+}
+
+void rust_helper_route_neigh_parms_put(struct neighbour *neigh)
+{
+	neigh_parms_put(neigh->parms);
+}
+
+void rust_helper_route_neigh_netdev_put(struct neighbour *neigh)
+{
+	netdev_put(neigh->dev, &neigh->dev_tracker);
+}
+
+void rust_helper_route_neigh_entries_dec(struct neighbour *neigh)
+{
+	atomic_dec(&neigh->tbl->entries);
+}
+
+void rust_helper_route_neigh_free_rcu(struct neighbour *neigh)
+{
+	kfree_rcu(neigh, rcu);
+}
+
+int rust_helper_route_neigh_parm(const struct neigh_parms *parms,
+				 unsigned int index)
+{
+	return READ_ONCE(parms->data[index]);
+}
+
+void rust_helper_route_neigh_set_probes(struct neighbour *neigh, int value)
+{
+	atomic_set(&neigh->probes, value);
+}
+
+void rust_helper_route_neigh_set_updated(struct neighbour *neigh,
+					 unsigned long value)
+{
+	neigh->updated = value;
+}
+
+void rust_helper_route_neigh_drop(struct sk_buff *skb, unsigned int reason)
+{
+	kfree_skb_reason(skb, reason);
+}
+
+unsigned int
+rust_helper_route_neigh_arp_queue_len(const struct neighbour *neigh)
+{
+	return neigh->arp_queue_len_bytes;
+}
+
+void rust_helper_route_neigh_arp_queue_len_set(struct neighbour *neigh,
+					       unsigned int value)
+{
+	neigh->arp_queue_len_bytes = value;
+}
+
+struct sk_buff *
+rust_helper_route_neigh_arp_queue_dequeue(struct neighbour *neigh)
+{
+	return __skb_dequeue(&neigh->arp_queue);
+}
+
+void rust_helper_route_neigh_arp_queue_tail(struct neighbour *neigh,
+					    struct sk_buff *skb)
+{
+	__skb_queue_tail(&neigh->arp_queue, skb);
+}
+
+unsigned int rust_helper_route_neigh_skb_truesize(const struct sk_buff *skb)
+{
+	return skb->truesize;
+}
+
+void rust_helper_route_neigh_skb_dst_force(struct sk_buff *skb)
+{
+	skb_dst_force(skb);
+}
+
+void rust_helper_route_neigh_local_bh_enable(void)
+{
+	local_bh_enable();
+}
+
+void rust_helper_route_neigh_trace_event_done(struct neighbour *neigh, int rc)
+{
+	trace_neigh_event_send_done(neigh, rc);
+}
+
+void rust_helper_route_neigh_trace_event_dead(struct neighbour *neigh, int rc)
+{
+	trace_neigh_event_send_dead(neigh, rc);
+}
+
+bool rust_helper_route_neigh_hh_init_needed(const struct neighbour *neigh)
+{
+	const struct net_device *dev = neigh->dev;
+
+	return dev->header_ops && dev->header_ops->cache &&
+	       !READ_ONCE(neigh->hh.hh_len);
+}
+
+void rust_helper_route_neigh_hh_init(struct neighbour *neigh)
+{
+	neigh_hh_init(neigh);
+}
+
+int rust_helper_route_neigh_fill_header(struct neighbour *neigh,
+					struct sk_buff *skb)
+{
+	struct net_device *dev = neigh->dev;
+	unsigned int seq;
+	int err;
+
+	do {
+		__skb_pull(skb, skb_network_offset(skb));
+		seq = read_seqbegin(&neigh->ha_lock);
+		err = dev_hard_header(skb, dev, ntohs(skb->protocol),
+				      neigh->ha, NULL, skb->len);
+	} while (read_seqretry(&neigh->ha_lock, seq));
+
+	return err;
+}
+
+int rust_helper_route_neigh_queue_xmit(struct neighbour *neigh,
+				       struct sk_buff *skb)
+{
+	return dev_queue_xmit(skb);
+}
+
+#endif /* CONFIG_RUST_ROUTE_NEIGH_LIFECYCLE */
+
 /* Slow and careful. */
 
+#ifndef CONFIG_RUST_ROUTE_NEIGH_LIFECYCLE
 int neigh_resolve_output(struct neighbour *neigh, struct sk_buff *skb)
 {
 	int rc = 0;
@@ -1624,6 +1915,7 @@ out_kfree_skb:
 	kfree_skb_reason(skb, SKB_DROP_REASON_NEIGH_HH_FILLFAIL);
 	goto out;
 }
+#endif /* !CONFIG_RUST_ROUTE_NEIGH_LIFECYCLE */
 EXPORT_SYMBOL(neigh_resolve_output);
 
 /* As fast as possible without hh cache */

@@ -55,6 +55,7 @@ obj-$(CONFIG_NETDEV_LIFECYCLE_KUNIT_TEST) += netdev_lifecycle_kunit.o
 obj-$(CONFIG_NAPI_LIFECYCLE_KUNIT_TEST) += napi_lifecycle_kunit.o
 obj-$(CONFIG_NETWORK_RX_DISPATCH_KUNIT_TEST) += network_rx_dispatch_kunit.o
 obj-$(CONFIG_NETWORK_TX_QDISC_KUNIT_TEST) += network_tx_qdisc_kunit.o
+obj-$(CONFIG_ROUTE_NEIGH_LIFECYCLE_KUNIT_TEST) += route_neigh_lifecycle_kunit.o
 obj-$(CONFIG_TASK_TEARDOWN_KUNIT_TEST) += test_task_teardown.o
 obj-$(CONFIG_TASK_WORK_KUNIT_TEST) += task_work_kunit.o
 obj-$(CONFIG_IRQ_WORK_KUNIT_TEST) += irq_work_kunit.o

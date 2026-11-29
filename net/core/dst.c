@@ -23,6 +23,7 @@
 #include <linux/prefetch.h>
 #include <net/lwtunnel.h>
 #include <net/xfrm.h>
+#include <linux/route-neigh-lifecycle-rust.h>
 
 #include <net/dst.h>
 #include <net/dst_metadata.h>
@@ -44,6 +45,7 @@ const struct dst_metrics dst_default_metrics = {
 };
 EXPORT_SYMBOL(dst_default_metrics);
 
+#ifndef CONFIG_RUST_ROUTE_NEIGH_LIFECYCLE
 void dst_init(struct dst_entry *dst, struct dst_ops *ops,
 	      struct net_device *dev, int initial_obsolete,
 	      unsigned short flags)
@@ -75,8 +77,10 @@ void dst_init(struct dst_entry *dst, struct dst_ops *ops,
 	if (!(flags & DST_NOCOUNT))
 		dst_entries_add(ops, 1);
 }
+#endif /* !CONFIG_RUST_ROUTE_NEIGH_LIFECYCLE */
 EXPORT_SYMBOL(dst_init);
 
+#ifndef CONFIG_RUST_ROUTE_NEIGH_LIFECYCLE
 void *dst_alloc(struct dst_ops *ops, struct net_device *dev,
 		int initial_obsolete, unsigned short flags)
 {
@@ -95,8 +99,10 @@ void *dst_alloc(struct dst_ops *ops, struct net_device *dev,
 
 	return dst;
 }
+#endif /* !CONFIG_RUST_ROUTE_NEIGH_LIFECYCLE */
 EXPORT_SYMBOL(dst_alloc);
 
+#ifndef CONFIG_RUST_ROUTE_NEIGH_LIFECYCLE
 static void dst_destroy(struct dst_entry *dst)
 {
 	struct dst_entry *child = NULL;
@@ -132,6 +138,7 @@ static void dst_destroy_rcu(struct rcu_head *head)
 
 	dst_destroy(dst);
 }
+#endif /* !CONFIG_RUST_ROUTE_NEIGH_LIFECYCLE */
 
 /* Operations to mark dst as DEAD and clean up the net device referenced
  * by dst:
@@ -142,6 +149,7 @@ static void dst_destroy_rcu(struct rcu_head *head)
  * in preparation for a NETDEV_DOWN/NETDEV_UNREGISTER event and also to
  * make the next dst_ops->check() fail.
  */
+#ifndef CONFIG_RUST_ROUTE_NEIGH_LIFECYCLE
 void dst_dev_put(struct dst_entry *dst)
 {
 	struct net_device *dev = dst->dev;
@@ -155,14 +163,18 @@ void dst_dev_put(struct dst_entry *dst)
 	netdev_ref_replace(dev, blackhole_netdev, &dst->dev_tracker,
 			   GFP_ATOMIC);
 }
+#endif /* !CONFIG_RUST_ROUTE_NEIGH_LIFECYCLE */
 EXPORT_SYMBOL(dst_dev_put);
 
+#ifndef CONFIG_RUST_ROUTE_NEIGH_LIFECYCLE
 static void dst_count_dec(struct dst_entry *dst)
 {
 	if (!(dst->flags & DST_NOCOUNT))
 		dst_entries_add(dst->ops, -1);
 }
+#endif /* !CONFIG_RUST_ROUTE_NEIGH_LIFECYCLE */
 
+#ifndef CONFIG_RUST_ROUTE_NEIGH_LIFECYCLE
 void dst_release(struct dst_entry *dst)
 {
 	if (dst && rcuref_put(&dst->__rcuref)) {
@@ -178,8 +190,10 @@ void dst_release(struct dst_entry *dst)
 		call_rcu_hurry(&dst->rcu_head, dst_destroy_rcu);
 	}
 }
+#endif /* !CONFIG_RUST_ROUTE_NEIGH_LIFECYCLE */
 EXPORT_SYMBOL(dst_release);
 
+#ifndef CONFIG_RUST_ROUTE_NEIGH_LIFECYCLE
 void dst_release_immediate(struct dst_entry *dst)
 {
 	if (dst && rcuref_put(&dst->__rcuref)) {
@@ -187,7 +201,195 @@ void dst_release_immediate(struct dst_entry *dst)
 		dst_destroy(dst);
 	}
 }
+#endif /* !CONFIG_RUST_ROUTE_NEIGH_LIFECYCLE */
 EXPORT_SYMBOL(dst_release_immediate);
+
+#ifdef CONFIG_RUST_ROUTE_NEIGH_LIFECYCLE
+
+#ifdef CONFIG_ROUTE_NEIGH_LIFECYCLE_KUNIT_TEST
+static unsigned int rust_route_neigh_test_failures;
+static unsigned int rust_route_neigh_test_failure_count_value;
+
+bool rust_helper_route_neigh_test_failure(unsigned int stage)
+{
+	if (rust_route_neigh_test_failures != stage)
+		return false;
+
+	rust_route_neigh_test_failures = 0;
+	rust_route_neigh_test_failure_count_value++;
+	return true;
+}
+
+void rust_route_neigh_test_fail_next(unsigned int stage)
+{
+	rust_route_neigh_test_failures = stage;
+}
+
+void rust_route_neigh_test_reset(void)
+{
+	rust_route_neigh_test_failures = 0;
+	rust_route_neigh_test_failure_count_value = 0;
+}
+
+unsigned int rust_route_neigh_test_failure_count(void)
+{
+	return rust_route_neigh_test_failure_count_value;
+}
+#endif
+
+bool rust_helper_route_dst_should_gc(struct dst_ops *ops, u16 flags)
+{
+	return ops->gc && !(flags & DST_NOCOUNT) &&
+	       dst_entries_get_fast(ops) > ops->gc_thresh;
+}
+
+void rust_helper_route_dst_gc(struct dst_ops *ops)
+{
+	ops->gc(ops);
+}
+
+struct dst_entry *rust_helper_route_dst_alloc(struct dst_ops *ops)
+{
+#ifdef CONFIG_ROUTE_NEIGH_LIFECYCLE_KUNIT_TEST
+	if (rust_helper_route_neigh_test_failure(RUST_ROUTE_NEIGH_TEST_FAIL_DST_ALLOC))
+		return NULL;
+#endif
+	return kmem_cache_alloc(ops->kmem_cachep, GFP_ATOMIC);
+}
+
+struct net_device *rust_helper_route_dst_dev(struct dst_entry *dst)
+{
+	return dst->dev;
+}
+
+void rust_helper_route_dst_set_dev(struct dst_entry *dst,
+				   struct net_device *dev)
+{
+	dst->dev = dev;
+	netdev_hold(dev, &dst->dev_tracker, GFP_ATOMIC);
+}
+
+void rust_helper_route_dst_init_metrics(struct dst_entry *dst)
+{
+	dst_init_metrics(dst, dst_default_metrics.metrics, true);
+}
+
+void rust_helper_route_dst_init_variant(struct dst_entry *dst)
+{
+#ifdef CONFIG_XFRM
+	dst->xfrm = NULL;
+#endif
+#ifdef CONFIG_IP_ROUTE_CLASSID
+	dst->tclassid = 0;
+#endif
+	dst->lwtstate = NULL;
+}
+
+void rust_helper_route_dst_set_discard(struct dst_entry *dst)
+{
+	dst->input = dst_discard;
+	dst->output = dst_discard_out;
+}
+
+void rust_helper_route_dst_init_ref(struct dst_entry *dst)
+{
+	rcuref_init(&dst->__rcuref, 1);
+}
+
+void rust_helper_route_dst_init_lists(struct dst_entry *dst)
+{
+	INIT_LIST_HEAD(&dst->rt_uncached);
+	dst->rt_uncached_list = NULL;
+}
+
+unsigned long rust_helper_route_jiffies(void)
+{
+	return jiffies;
+}
+
+unsigned long rust_helper_route_hz(void)
+{
+	return HZ;
+}
+
+void rust_helper_route_dst_entries_add(struct dst_ops *ops, int delta)
+{
+	dst_entries_add(ops, delta);
+}
+
+void rust_helper_route_dst_memory_barrier(void)
+{
+	/* Order final destination state before destruction callbacks. */
+	smp_rmb();
+}
+
+struct dst_entry *rust_helper_route_dst_child(struct dst_entry *dst)
+{
+#ifdef CONFIG_XFRM
+	if (dst->xfrm)
+		return ((struct xfrm_dst *)dst)->child;
+#endif
+	return NULL;
+}
+
+void rust_helper_route_dst_netdev_put(struct dst_entry *dst)
+{
+	netdev_put(dst->dev, &dst->dev_tracker);
+}
+
+void rust_helper_route_dst_lwtstate_put(struct dst_entry *dst)
+{
+	lwtstate_put(dst->lwtstate);
+}
+
+void rust_helper_route_dst_metadata_free(struct dst_entry *dst)
+{
+	metadata_dst_free((struct metadata_dst *)dst);
+}
+
+void rust_helper_route_dst_free(struct dst_entry *dst)
+{
+	kmem_cache_free(dst->ops->kmem_cachep, dst);
+}
+
+bool rust_helper_route_dst_rcuref_put(struct dst_entry *dst)
+{
+	return rcuref_put(&dst->__rcuref);
+}
+
+void rust_helper_route_dst_metadata_cache_reset(struct dst_entry *dst)
+{
+#ifdef CONFIG_DST_CACHE
+	struct metadata_dst *md_dst = (struct metadata_dst *)dst;
+
+	if (md_dst->type == METADATA_IP_TUNNEL)
+		dst_cache_reset_now(&md_dst->u.tun_info.dst_cache);
+#endif
+}
+
+void rust_helper_route_dst_call_rcu(struct dst_entry *dst,
+				    rust_route_neigh_rcu_callback callback)
+{
+	call_rcu_hurry(&dst->rcu_head, callback);
+}
+
+struct dst_entry *rust_helper_route_dst_from_rcu(struct rcu_head *head)
+{
+	return container_of(head, struct dst_entry, rcu_head);
+}
+
+void rust_helper_route_dst_dev_blackhole(struct dst_entry *dst)
+{
+	struct net_device *dev = dst->dev;
+
+	WRITE_ONCE(dst->input, dst_discard);
+	WRITE_ONCE(dst->output, dst_discard_out);
+	rcu_assign_pointer(dst->dev_rcu, blackhole_netdev);
+	netdev_ref_replace(dev, blackhole_netdev, &dst->dev_tracker,
+			   GFP_ATOMIC);
+}
+
+#endif /* CONFIG_RUST_ROUTE_NEIGH_LIFECYCLE */
 
 u32 *dst_cow_metrics_generic(struct dst_entry *dst, unsigned long old)
 {

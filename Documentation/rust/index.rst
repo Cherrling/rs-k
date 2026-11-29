@@ -63,6 +63,7 @@ more details.
     native-napi-lifecycle
     native-network-rx-dispatch
     native-network-tx-qdisc
+    native-route-neigh-lifecycle
     native-port-coverage
     dup-task-struct
     task-teardown

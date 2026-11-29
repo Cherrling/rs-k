@@ -2592,6 +2592,30 @@ config RUST_NETWORK_TX_QDISC
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_ROUTE_NEIGH_LIFECYCLE
+	bool "Rust implementation of route destination and neighbour lifecycle"
+	depends on RUST && NET
+	default y
+	help
+	  Use Rust to directly define generic destination allocation, reference
+	  release, route device detachment, neighbour lookup, destruction,
+	  unresolved resolution, and resolve-output retry.
+
+	  Rust owns destination initialization order, counting, recursive
+	  release, blackhole transition, neighbour hash lookup, reference
+	  acquisition, destroy ordering, unresolved-event state transitions,
+	  queue limits, immediate probing, and output retry.
+
+	  C retains destination and neighbour layouts, protocol hash keys,
+	  callbacks, locks, RCU, timers, skb queues, per-CPU statistics,
+	  allocation, protocol tables, and the original export metadata.
+
+	  The complete C implementation remains available when this option
+	  is disabled.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_TASK_TEARDOWN
 	bool "Rust implementation of final task teardown"
 	depends on RUST

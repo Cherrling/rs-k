@@ -2916,6 +2916,53 @@ Risk: A wrong queue or bypass decision can reorder or stall transmission. A
 wrong deferred, stopped, busy, or budget transition can lose an skb, run a
 qdisc concurrently, starve a queue, or free an skb while the driver owns it.
 
+Route-destination and neighbour lifecycle
+-----------------------------------------
+
+Status: ``migrated``.
+
+Evidence: :doc:`native-route-neigh-lifecycle`.
+
+Rust directly defines ``dst_init()``, ``dst_alloc()``, ``dst_dev_put()``,
+``dst_release()``, ``dst_release_immediate()``, ``neigh_lookup()``,
+``neigh_destroy()``, ``__neigh_event_send()``, and
+``neigh_resolve_output()`` with ordinary exports.
+
+Rust owns destination initialization and GC admission, counting, final
+reference ordering, recursive destruction, route blackhole transition,
+neighbour hash lookup and reference acquisition, dead-entry destruction,
+unresolved event transitions, queue limits, immediate probes, recent-use
+updates, header failure, and output retry.
+
+C retains destination and neighbour layouts, protocol hash and key callbacks,
+locks, RCU, timers, memory barriers, slab allocation, per-CPU statistics, skb
+queues, device callbacks, hardware headers, and export metadata. The helper ABI
+is in ``include/linux/route-neigh-lifecycle-rust.h``.
+
+Test: Native, PREEMPT_RT, and DEBUG_VFS with PREEMPT_RT passed SMP1 and SMP4
+with eight of eight cases. Fallback, C-only, and KASAN with lockdep passed SMP1
+and SMP4 with seven of seven cases. Coverage includes destination counts and
+release, device detachment, RCU destruction, failure injection, ARP lookup,
+unresolved transition, output transmit, and four concurrent lookup workers.
+
+Native ``rust/kernel.o`` defines all nine entries. Native ``net/core/dst.o``
+and ``net/core/neighbour.o`` define none. Native ``Module.symvers`` contains
+nine ordinary exports and no private exports. GPL and proprietary external
+modules link all nine public entries. Both classes reject the internal destroy
+symbols. Reverse disassembly shows the allocation, release, lookup, event,
+queue, and output paths.
+
+The ``W=1`` build compiled the package files and stopped on the unrelated
+existing proc-sysctl unused-variable error. Rustfmt, Clippy, Rustdoc, focused
+Sphinx, strict checkpatch, and ``git diff --check`` complete the static gate.
+Strict checkpatch reports only the reviewed new-file warning after the
+MAINTAINERS update.
+
+Risk: A wrong destination reference transition can free live route state or
+leak a device, metadata, or XFRM child. A wrong neighbour lookup or event
+transition can return an unreferenced entry, lose an unresolved skb, exceed a
+queue limit, or free state still owned by a timer or device callback.
+
 Direct-entry audit
 ------------------
 

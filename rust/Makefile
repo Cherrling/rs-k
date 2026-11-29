@@ -673,6 +673,15 @@ rust_non_gpl_exports := \
 	__dev_direct_xmit \
 	qdisc_create_dflt \
 	qdisc_reset \
+	dst_init \
+	dst_alloc \
+	dst_dev_put \
+	dst_release \
+	dst_release_immediate \
+	neigh_lookup \
+	neigh_destroy \
+	__neigh_event_send \
+	neigh_resolve_output \
 	__filemap_get_folio_mpol \
 	rw_verify_area \
 	vfs_llseek \
@@ -954,6 +963,8 @@ rust_unexported_symbols := \
 	qdisc_restart \
 	__qdisc_run \
 	qdisc_alloc \
+	dst_destroy \
+	dst_destroy_rcu \
 	__filemap_add_folio \
 	__filemap_remove_folio \
 	filemap_remove_folio \

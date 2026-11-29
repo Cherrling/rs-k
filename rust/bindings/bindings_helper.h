@@ -47,6 +47,7 @@
 #include <linux/napi-lifecycle-rust.h>
 #include <linux/network-rx-dispatch-rust.h>
 #include <linux/network-tx-qdisc-rust.h>
+#include <linux/route-neigh-lifecycle-rust.h>
 #include <linux/blk-mq.h>
 #include <linux/blk_types.h>
 #include <linux/blkdev.h>
@@ -224,6 +225,8 @@
 #include <linux/xarray.h>
 #include <linux/xarray-rust.h>
 #include <net/genetlink.h>
+#include <net/dst.h>
+#include <net/neighbour.h>
 #include <net/netlink.h>
 #include <trace/events/rust_sample.h>
 

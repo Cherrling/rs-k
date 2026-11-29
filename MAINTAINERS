@@ -19269,6 +19269,7 @@ F:	include/linux/netdev*
 F:	include/linux/netdev-lifecycle-rust.h
 F:	include/linux/network-rx-dispatch-rust.h
 F:	include/linux/network-tx-qdisc-rust.h
+F:	include/linux/route-neigh-lifecycle-rust.h
 F:	include/linux/netlink.h
 F:	include/linux/netpoll.h
 F:	include/linux/rtnetlink.h
@@ -19296,6 +19297,7 @@ F:	lib/tests/napi_lifecycle_kunit.c
 F:	lib/tests/netdev_lifecycle_kunit.c
 F:	lib/tests/network_rx_dispatch_kunit.c
 F:	lib/tests/network_tx_qdisc_kunit.c
+F:	lib/tests/route_neigh_lifecycle_kunit.c
 F:	net/
 F:	rust/helpers/net/
 F:	rust/kernel/napi_lifecycle.rs
@@ -19303,6 +19305,7 @@ F:	rust/kernel/net/
 F:	rust/kernel/netdev_lifecycle.rs
 F:	rust/kernel/network_rx_dispatch.rs
 F:	rust/kernel/network_tx_qdisc.rs
+F:	rust/kernel/route_neigh_lifecycle.rs
 F:	samples/pktgen/
 F:	tools/net/
 F:	tools/testing/selftests/net/
