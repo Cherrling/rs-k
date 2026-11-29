@@ -84,6 +84,7 @@
 #include <linux/rwsem.h>
 #include <linux/string.h>
 #include <linux/mm.h>
+#include <linux/napi-lifecycle-rust.h>
 #include <linux/netdev-lifecycle-rust.h>
 #include <linux/socket.h>
 #include <linux/sockios.h>
@@ -6814,6 +6815,7 @@ static int process_backlog(struct napi_struct *napi, int quota)
  * The entry's receive function will be scheduled to run.
  * Consider using __napi_schedule_irqoff() if hard irqs are masked.
  */
+#ifndef CONFIG_RUST_NAPI_LIFECYCLE
 void __napi_schedule(struct napi_struct *n)
 {
 	unsigned long flags;
@@ -6823,6 +6825,7 @@ void __napi_schedule(struct napi_struct *n)
 	local_irq_restore(flags);
 }
 EXPORT_SYMBOL(__napi_schedule);
+#endif /* !CONFIG_RUST_NAPI_LIFECYCLE */
 
 /**
  *	napi_schedule_prep - check if napi can be scheduled
@@ -6833,6 +6836,7 @@ EXPORT_SYMBOL(__napi_schedule);
  * insure only one NAPI poll instance runs.  We also make
  * sure there is no pending NAPI disable.
  */
+#ifndef CONFIG_RUST_NAPI_LIFECYCLE
 bool napi_schedule_prep(struct napi_struct *n)
 {
 	unsigned long new, val = READ_ONCE(n->state);
@@ -6855,6 +6859,7 @@ bool napi_schedule_prep(struct napi_struct *n)
 	return !(val & NAPIF_STATE_SCHED);
 }
 EXPORT_SYMBOL(napi_schedule_prep);
+#endif /* !CONFIG_RUST_NAPI_LIFECYCLE */
 
 /**
  * __napi_schedule_irqoff - schedule for receive
@@ -6866,6 +6871,7 @@ EXPORT_SYMBOL(napi_schedule_prep);
  * because the interrupt disabled assumption might not be true
  * due to force-threaded interrupts and spinlock substitution.
  */
+#ifndef CONFIG_RUST_NAPI_LIFECYCLE
 void __napi_schedule_irqoff(struct napi_struct *n)
 {
 	if (!IS_ENABLED(CONFIG_PREEMPT_RT))
@@ -6874,7 +6880,9 @@ void __napi_schedule_irqoff(struct napi_struct *n)
 		__napi_schedule(n);
 }
 EXPORT_SYMBOL(__napi_schedule_irqoff);
+#endif /* !CONFIG_RUST_NAPI_LIFECYCLE */
 
+#ifndef CONFIG_RUST_NAPI_LIFECYCLE
 bool napi_complete_done(struct napi_struct *n, int work_done)
 {
 	unsigned long flags, val, new, timeout = 0;
@@ -6944,6 +6952,7 @@ bool napi_complete_done(struct napi_struct *n, int work_done)
 	return ret;
 }
 EXPORT_SYMBOL(napi_complete_done);
+#endif /* !CONFIG_RUST_NAPI_LIFECYCLE */
 
 static void __skb_defer_free_flush(struct skb_defer_node *sdn, int budget)
 {
@@ -7664,6 +7673,7 @@ static void napi_get_frags_check(struct napi_struct *napi)
 	local_bh_enable();
 }
 
+#ifndef CONFIG_RUST_NAPI_LIFECYCLE
 void netif_napi_add_weight_locked(struct net_device *dev,
 				  struct napi_struct *napi,
 				  int (*poll)(struct napi_struct *, int),
@@ -7709,7 +7719,9 @@ void netif_napi_add_weight_locked(struct net_device *dev,
 	netif_napi_set_irq_locked(napi, -1);
 }
 EXPORT_SYMBOL(netif_napi_add_weight_locked);
+#endif /* !CONFIG_RUST_NAPI_LIFECYCLE */
 
+#ifndef CONFIG_RUST_NAPI_LIFECYCLE
 void napi_disable_locked(struct napi_struct *n)
 {
 	unsigned long val, new;
@@ -7742,6 +7754,7 @@ void napi_disable_locked(struct napi_struct *n)
 	clear_bit(NAPI_STATE_DISABLE, &n->state);
 }
 EXPORT_SYMBOL(napi_disable_locked);
+#endif /* !CONFIG_RUST_NAPI_LIFECYCLE */
 
 /**
  * napi_disable() - prevent NAPI from scheduling
@@ -7751,6 +7764,7 @@ EXPORT_SYMBOL(napi_disable_locked);
  * Waits till any outstanding processing completes.
  * Takes netdev_lock() for associated net_device.
  */
+#ifndef CONFIG_RUST_NAPI_LIFECYCLE
 void napi_disable(struct napi_struct *n)
 {
 	netdev_lock(n->dev);
@@ -7758,7 +7772,9 @@ void napi_disable(struct napi_struct *n)
 	netdev_unlock(n->dev);
 }
 EXPORT_SYMBOL(napi_disable);
+#endif /* !CONFIG_RUST_NAPI_LIFECYCLE */
 
+#ifndef CONFIG_RUST_NAPI_LIFECYCLE
 void napi_enable_locked(struct napi_struct *n)
 {
 	unsigned long new, val = READ_ONCE(n->state);
@@ -7777,6 +7793,7 @@ void napi_enable_locked(struct napi_struct *n)
 	} while (!try_cmpxchg(&n->state, &val, new));
 }
 EXPORT_SYMBOL(napi_enable_locked);
+#endif /* !CONFIG_RUST_NAPI_LIFECYCLE */
 
 /**
  * napi_enable() - enable NAPI scheduling
@@ -7786,6 +7803,7 @@ EXPORT_SYMBOL(napi_enable_locked);
  * Must be paired with napi_disable().
  * Takes netdev_lock() for associated net_device.
  */
+#ifndef CONFIG_RUST_NAPI_LIFECYCLE
 void napi_enable(struct napi_struct *n)
 {
 	netdev_lock(n->dev);
@@ -7793,8 +7811,10 @@ void napi_enable(struct napi_struct *n)
 	netdev_unlock(n->dev);
 }
 EXPORT_SYMBOL(napi_enable);
+#endif /* !CONFIG_RUST_NAPI_LIFECYCLE */
 
 /* Must be called in process context */
+#ifndef CONFIG_RUST_NAPI_LIFECYCLE
 void __netif_napi_del_locked(struct napi_struct *napi)
 {
 	netdev_assert_locked(napi->dev);
@@ -7824,7 +7844,372 @@ void __netif_napi_del_locked(struct napi_struct *napi)
 	}
 }
 EXPORT_SYMBOL(__netif_napi_del_locked);
+#endif /* !CONFIG_RUST_NAPI_LIFECYCLE */
 
+#ifdef CONFIG_RUST_NAPI_LIFECYCLE
+
+void rust_helper_napi_assert_locked(const struct net_device *dev)
+{
+	netdev_assert_locked(dev);
+}
+
+void rust_helper_napi_disable_context(const struct napi_struct *napi)
+{
+	might_sleep();
+	netdev_assert_locked(napi->dev);
+}
+
+unsigned long rust_helper_napi_state_read(const struct napi_struct *napi)
+{
+	return READ_ONCE(napi->state);
+}
+
+bool rust_helper_napi_state_try_cmpxchg(struct napi_struct *napi,
+					unsigned long *old,
+					unsigned long new)
+{
+	return try_cmpxchg(&napi->state, old, new);
+}
+
+bool rust_helper_napi_test_and_set_bit(struct napi_struct *napi,
+				       unsigned int bit)
+{
+	return test_and_set_bit(bit, &napi->state);
+}
+
+bool rust_helper_napi_test_and_clear_bit(struct napi_struct *napi,
+					 unsigned int bit)
+{
+	return test_and_clear_bit(bit, &napi->state);
+}
+
+void rust_helper_napi_set_bit(struct napi_struct *napi, unsigned int bit)
+{
+	set_bit(bit, &napi->state);
+}
+
+void rust_helper_napi_clear_bit(struct napi_struct *napi, unsigned int bit)
+{
+	clear_bit(bit, &napi->state);
+}
+
+bool rust_helper_napi_test_bit(const struct napi_struct *napi,
+			       unsigned int bit)
+{
+	return test_bit(bit, &napi->state);
+}
+
+void rust_helper_napi_schedule_irq_save(struct napi_struct *napi)
+{
+	unsigned long flags;
+
+	local_irq_save(flags);
+	____napi_schedule(this_cpu_ptr(&softnet_data), napi);
+	local_irq_restore(flags);
+}
+
+void rust_helper_napi_schedule_irqoff(struct napi_struct *napi)
+{
+	____napi_schedule(this_cpu_ptr(&softnet_data), napi);
+}
+
+bool rust_helper_napi_gro_pending(const struct napi_struct *napi)
+{
+	return napi->gro.bitmask;
+}
+
+unsigned long
+rust_helper_napi_gro_flush_timeout(const struct napi_struct *napi)
+{
+	return napi_get_gro_flush_timeout(napi);
+}
+
+u32 rust_helper_napi_defer_hard_irqs(const struct napi_struct *napi)
+{
+	return napi_get_defer_hard_irqs(napi);
+}
+
+void rust_helper_napi_gro_flush(struct napi_struct *napi, bool force)
+{
+	gro_flush_normal(&napi->gro, force);
+}
+
+bool rust_helper_napi_poll_list_empty(const struct napi_struct *napi)
+{
+	return list_empty(&napi->poll_list);
+}
+
+void rust_helper_napi_poll_list_del(struct napi_struct *napi)
+{
+	unsigned long flags;
+
+	local_irq_save(flags);
+	list_del_init(&napi->poll_list);
+	local_irq_restore(flags);
+}
+
+void rust_helper_napi_set_list_owner(struct napi_struct *napi, int owner)
+{
+	WRITE_ONCE(napi->list_owner, owner);
+}
+
+void rust_helper_napi_timer_start(struct napi_struct *napi,
+				  unsigned long timeout)
+{
+	hrtimer_start(&napi->timer, ns_to_ktime(timeout),
+		      HRTIMER_MODE_REL_PINNED);
+}
+
+bool rust_helper_napi_warn_listed(struct napi_struct *napi)
+{
+	return WARN_ON(test_and_set_bit(NAPI_STATE_LISTED, &napi->state));
+}
+
+void rust_helper_napi_init(struct napi_struct *napi, struct net_device *dev,
+			   int (*poll)(struct napi_struct *, int), int weight)
+{
+	INIT_LIST_HEAD(&napi->poll_list);
+	INIT_HLIST_NODE(&napi->napi_hash_node);
+	hrtimer_setup(&napi->timer, napi_watchdog, CLOCK_MONOTONIC,
+		      HRTIMER_MODE_REL_PINNED);
+	gro_init(&napi->gro);
+	napi->skb = NULL;
+	napi->poll = poll;
+	napi->weight = weight;
+	napi->dev = dev;
+#ifdef CONFIG_NETPOLL
+	napi->poll_owner = -1;
+#endif
+	napi->list_owner = -1;
+}
+
+void rust_helper_napi_warn_weight(const struct net_device *dev, int weight)
+{
+	netdev_err_once(dev, "%s() called with weight %d\n", __func__, weight);
+}
+
+void rust_helper_napi_dev_list_add(struct net_device *dev,
+				   struct napi_struct *napi)
+{
+	netif_napi_dev_list_add(dev, napi);
+}
+
+void rust_helper_napi_set_defaults(struct napi_struct *napi)
+{
+	napi_set_defer_hard_irqs(napi, READ_ONCE(napi->dev->napi_defer_hard_irqs));
+	napi_set_gro_flush_timeout(napi, READ_ONCE(napi->dev->gro_flush_timeout));
+}
+
+void rust_helper_napi_get_frags_check(struct napi_struct *napi)
+{
+	napi_get_frags_check(napi);
+}
+
+void rust_helper_napi_set_irq(struct napi_struct *napi, int irq)
+{
+	netif_napi_set_irq_locked(napi, irq);
+}
+
+bool rust_helper_napi_get_threaded_config(struct net_device *dev,
+					  struct napi_struct *napi)
+{
+	return napi_get_threaded_config(dev, napi);
+}
+
+int rust_helper_napi_kthread_create(struct napi_struct *napi)
+{
+	return napi_kthread_create(napi);
+}
+
+void rust_helper_napi_disable_threaded(struct net_device *dev)
+{
+	dev->threaded = NETDEV_NAPI_THREADED_DISABLED;
+}
+
+void rust_helper_napi_sleep_disable_wait(void)
+{
+	usleep_range(20, 200);
+}
+
+void rust_helper_napi_cancel_timer(struct napi_struct *napi)
+{
+	hrtimer_cancel(&napi->timer);
+}
+
+bool rust_helper_napi_has_config(const struct napi_struct *napi)
+{
+	return napi->config;
+}
+
+void rust_helper_napi_save_config(struct napi_struct *napi)
+{
+	napi_save_config(napi);
+}
+
+void rust_helper_napi_hash_del(struct napi_struct *napi)
+{
+	napi_hash_del(napi);
+}
+
+void rust_helper_napi_restore_config(struct napi_struct *napi)
+{
+	napi_restore_config(napi);
+}
+
+void rust_helper_napi_hash_add(struct napi_struct *napi)
+{
+	napi_hash_add(napi);
+}
+
+void rust_helper_napi_dev_lock(struct net_device *dev)
+{
+	netdev_lock(dev);
+}
+
+void rust_helper_napi_dev_unlock(struct net_device *dev)
+{
+	netdev_unlock(dev);
+}
+
+void rust_helper_napi_assert_scheduled(unsigned long state)
+{
+	BUG_ON(!(state & NAPIF_STATE_SCHED));
+}
+
+void rust_helper_napi_warn_unscheduled(unsigned long state)
+{
+	WARN_ON_ONCE(!(state & NAPIF_STATE_SCHED));
+}
+
+bool rust_helper_napi_dev_threaded_with_thread(const struct napi_struct *napi)
+{
+	return napi->dev->threaded && napi->thread;
+}
+
+void rust_helper_napi_warn_missing_scheduled(const struct napi_struct *napi)
+{
+	WARN_ON(!test_bit(NAPI_STATE_SCHED, &napi->state));
+}
+
+void rust_helper_napi_clear_notifier(struct napi_struct *napi)
+{
+	if (test_and_clear_bit(NAPI_STATE_HAS_NOTIFIER, &napi->state))
+		irq_set_affinity_notifier(napi->irq, NULL);
+}
+
+void rust_helper_napi_clear_config(struct napi_struct *napi)
+{
+	napi->index = -1;
+	napi->config = NULL;
+}
+
+void rust_helper_napi_del_dev_list(struct napi_struct *napi)
+{
+	list_del_rcu(&napi->dev_list);
+}
+
+void rust_helper_napi_free_frags(struct napi_struct *napi)
+{
+	napi_free_frags(napi);
+}
+
+void rust_helper_napi_gro_cleanup(struct napi_struct *napi)
+{
+	gro_cleanup(&napi->gro);
+}
+
+void rust_helper_napi_stop_thread(struct napi_struct *napi)
+{
+	if (napi->thread) {
+		kthread_stop(napi->thread);
+		napi->thread = NULL;
+	}
+}
+
+int rust_helper_napi_weight(const struct napi_struct *napi)
+{
+	return napi->weight;
+}
+
+bool rust_helper_napi_scheduled(struct napi_struct *napi)
+{
+	return napi_is_scheduled(napi);
+}
+
+int rust_helper_napi_call_poll(struct napi_struct *napi)
+{
+	int work = napi->poll(napi, napi->weight);
+
+	trace_napi_poll(napi, work, napi->weight);
+	xdp_do_check_flushed(napi);
+	return work;
+}
+
+void rust_helper_napi_warn_budget(const struct napi_struct *napi, int work,
+				  int weight)
+{
+	netdev_err_once(napi->dev,
+			"NAPI poll function %pS returned %d, exceeding its budget of %d.\n",
+			napi->poll, work, weight);
+}
+
+void rust_helper_napi_warn_rescheduled(const struct napi_struct *napi)
+{
+	pr_warn_once("%s: Budget exhausted after napi rescheduled\n",
+		     napi->dev ? napi->dev->name : "backlog");
+}
+
+#ifdef CONFIG_NAPI_LIFECYCLE_KUNIT_TEST
+static atomic_t napi_test_stage = ATOMIC_INIT(0);
+static atomic_t napi_test_failures = ATOMIC_INIT(0);
+static struct task_struct *napi_test_owner;
+
+bool rust_helper_napi_test_failure(unsigned int stage)
+{
+	if (READ_ONCE(napi_test_owner) != current)
+		return false;
+	if (atomic_cmpxchg(&napi_test_stage, stage, 0) != stage)
+		return false;
+
+	WRITE_ONCE(napi_test_owner, NULL);
+	atomic_inc(&napi_test_failures);
+	return true;
+}
+
+void rust_napi_test_fail_next(unsigned int stage)
+{
+	WARN_ON_ONCE(!stage);
+	WRITE_ONCE(napi_test_owner, current);
+	atomic_set(&napi_test_stage, stage);
+}
+
+void rust_napi_test_reset(void)
+{
+	WRITE_ONCE(napi_test_owner, NULL);
+	atomic_set(&napi_test_stage, 0);
+	atomic_set(&napi_test_failures, 0);
+}
+
+unsigned int rust_napi_test_failure_count(void)
+{
+	return atomic_read(&napi_test_failures);
+}
+#endif
+
+EXPORT_SYMBOL(__napi_schedule);
+EXPORT_SYMBOL(napi_schedule_prep);
+EXPORT_SYMBOL(__napi_schedule_irqoff);
+EXPORT_SYMBOL(napi_complete_done);
+EXPORT_SYMBOL(netif_napi_add_weight_locked);
+EXPORT_SYMBOL(napi_disable_locked);
+EXPORT_SYMBOL(napi_disable);
+EXPORT_SYMBOL(napi_enable_locked);
+EXPORT_SYMBOL(napi_enable);
+EXPORT_SYMBOL(__netif_napi_del_locked);
+
+#endif /* CONFIG_RUST_NAPI_LIFECYCLE */
+
+#ifndef CONFIG_RUST_NAPI_LIFECYCLE
 static int __napi_poll(struct napi_struct *n, bool *repoll)
 {
 	int work, weight;
@@ -7891,6 +8276,7 @@ static int __napi_poll(struct napi_struct *n, bool *repoll)
 
 	return work;
 }
+#endif /* !CONFIG_RUST_NAPI_LIFECYCLE */
 
 static int napi_poll(struct napi_struct *n, struct list_head *repoll)
 {

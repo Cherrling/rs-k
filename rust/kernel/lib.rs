@@ -366,6 +366,8 @@ mod signal_wake_state;
 pub mod sizes;
 #[cfg(CONFIG_RUST_NETDEV_LIFECYCLE)]
 mod netdev_lifecycle;
+#[cfg(CONFIG_RUST_NAPI_LIFECYCLE)]
+mod napi_lifecycle;
 #[cfg(CONFIG_RUST_SKB_LIFECYCLE)]
 mod skb_lifecycle;
 #[cfg(CONFIG_SOC_BUS)]

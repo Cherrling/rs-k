@@ -79,7 +79,7 @@ Order             Unit                        Status         Primary ownership
 6                 ``page-pool-lifecycle``     complete       Page-pool entry and drain lifecycle.
 7                 ``bio-block-lifecycle``     complete       BIO allocation, chaining, submission, and end I/O.
 8                 ``netdev-lifecycle``        complete       Network-device registration and teardown.
-9                 ``napi-lifecycle``          pending        NAPI registration, scheduling, and completion.
+9                 ``napi-lifecycle``          complete       NAPI registration, scheduling, and completion.
 10                ``network-rx-dispatch``     pending        Receive validation and protocol dispatch.
 11                ``network-tx-qdisc``        pending        Transmit queue selection and queue discipline flow.
 12                ``route-neigh-lifecycle``   pending        Route and neighbour lookup and release.

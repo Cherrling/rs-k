@@ -2759,6 +2759,55 @@ initialized device or leak embedded state. A wrong unregister or final-release
 phase can free a device while a driver, notifier, XDP path, or receive queue
 still uses it.
 
+NAPI registration, scheduling, and completion
+---------------------------------------------
+
+Status: ``migrated``.
+
+Evidence: :doc:`native-napi-lifecycle`.
+
+Rust directly defines ``__napi_schedule()``, ``napi_schedule_prep()``,
+``__napi_schedule_irqoff()``, ``napi_complete_done()``,
+``netif_napi_add_weight_locked()``, ``napi_disable_locked()``,
+``napi_disable()``, ``napi_enable_locked()``, ``napi_enable()``, and
+``__netif_napi_del_locked()``. Rust also defines the unexported
+``__napi_poll()`` entry.
+
+Rust owns registered, scheduled, missed, disabled, and threaded state
+transitions. It also owns deferred-interrupt and GRO timeout policy,
+completion, reschedule, enable and disable waits, budget checks, busy-poll
+selection, repoll, configuration save and restore, kthread rollback, and
+teardown order.
+
+C retains NAPI, softnet, GRO, timer, interrupt, kthread, and network-device
+layouts. C also retains atomics, local IRQ state, per-CPU poll lists, locks,
+NAPI ID hashes, timers, GRO and frag primitives, IRQ affinity, kthread
+creation, driver callbacks, and ordinary export metadata. The helper ABI is in
+``include/linux/napi-lifecycle-rust.h``.
+
+Test: Native, PREEMPT_RT, and DEBUG_VFS with PREEMPT_RT passed SMP1 and SMP4
+with seven of seven cases. Fallback, C-only, and KASAN with lockdep passed SMP1
+and SMP4 with six of six cases. Coverage includes state transitions,
+schedule and completion, registered-device integration, threaded polling,
+persistent configuration, four concurrent schedulers, and injected kthread
+rollback.
+
+Native ``rust/kernel.o`` defines all ten exports and the internal poll entry.
+Native ``net/core/dev.o`` defines none. Fallback and C-only objects retain all
+ten exports and a local poll implementation. Native ``Module.symvers``
+contains ten ordinary exports and no private exports.
+
+External GPL and non-GPL modules linked all ten public entries. Both license
+classes rejected ``__napi_poll()``. Reverse disassembly shows the Rust state,
+completion, registration, teardown, and poll-policy paths. Rustfmt, Clippy,
+Rustdoc, focused Sphinx, and ``git diff --check`` pass. Strict checkpatch
+reports only retained fatal checks, export metadata placement, and its
+file-maintainer heuristic. It reports no errors or style checks.
+
+Risk: A wrong scheduled or missed transition can lose receive work or run two
+pollers on one NAPI. A wrong completion or disable transition can free a NAPI
+instance while the softirq path or kthread still uses it.
+
 Direct-entry audit
 ------------------
 

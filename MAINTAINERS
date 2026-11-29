@@ -19251,6 +19251,7 @@ F:	Documentation/netlink/
 F:	Documentation/networking/
 F:	Documentation/networking/net_cachelines/
 F:	Documentation/process/maintainer-netdev.rst
+F:	Documentation/rust/native-napi-lifecycle.rst
 F:	Documentation/rust/native-netdev-lifecycle.rst
 F:	Documentation/userspace-api/netlink/
 F:	include/linux/ethtool.h
@@ -19261,6 +19262,7 @@ F:	include/linux/in6.h
 F:	include/linux/indirect_call_wrapper.h
 F:	include/linux/inet.h
 F:	include/linux/inet_diag.h
+F:	include/linux/napi-lifecycle-rust.h
 F:	include/linux/net.h
 F:	include/linux/netdev*
 F:	include/linux/netdev-lifecycle-rust.h
@@ -19287,9 +19289,11 @@ F:	include/uapi/linux/rtnetlink.h
 F:	include/uapi/linux/sctp.h
 F:	lib/net_utils.c
 F:	lib/random32.c
+F:	lib/tests/napi_lifecycle_kunit.c
 F:	lib/tests/netdev_lifecycle_kunit.c
 F:	net/
 F:	rust/helpers/net/
+F:	rust/kernel/napi_lifecycle.rs
 F:	rust/kernel/net/
 F:	rust/kernel/netdev_lifecycle.rs
 F:	samples/pktgen/

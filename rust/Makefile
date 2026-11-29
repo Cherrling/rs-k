@@ -651,6 +651,16 @@ rust_non_gpl_exports := \
 	unregister_netdevice_queue \
 	unregister_netdevice_many \
 	unregister_netdev \
+	__napi_schedule \
+	napi_schedule_prep \
+	__napi_schedule_irqoff \
+	napi_complete_done \
+	netif_napi_add_weight_locked \
+	napi_disable_locked \
+	napi_disable \
+	napi_enable_locked \
+	napi_enable \
+	__netif_napi_del_locked \
 	__filemap_get_folio_mpol \
 	rw_verify_area \
 	vfs_llseek \
@@ -920,6 +930,7 @@ rust_unexported_symbols := \
 	rust_bio_endio_cb \
 	alloc_netdev_dummy \
 	unregister_netdevice_many_notify \
+	__napi_poll \
 	__filemap_add_folio \
 	__filemap_remove_folio \
 	filemap_remove_folio \

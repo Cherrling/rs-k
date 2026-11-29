@@ -2517,6 +2517,29 @@ config RUST_NETDEV_LIFECYCLE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_NAPI_LIFECYCLE
+	bool "Rust implementation of NAPI lifecycle"
+	depends on RUST && NET
+	default y
+	help
+	  Use Rust to directly define NAPI registration, scheduling,
+	  completion, enable, disable, deletion, and poll policy.
+
+	  Rust owns NAPI state transitions, miss and deferred-interrupt
+	  handling, busy-poll selection, budget decisions, reschedule
+	  policy, configuration save and restore, and teardown order.
+
+	  C retains the NAPI, network-device, softnet, timer, GRO, and
+	  kthread layouts. C also retains atomics, interrupt context,
+	  per-CPU poll lists, RTNL and device locks, hashes, timers,
+	  GRO delivery, and driver callbacks.
+
+	  The complete C implementation remains available when this option
+	  is disabled.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_TASK_TEARDOWN
 	bool "Rust implementation of final task teardown"
 	depends on RUST
