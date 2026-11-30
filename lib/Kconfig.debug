@@ -3243,6 +3243,20 @@ config TCP_ESTABLISHED_INPUT_KUNIT_TEST
 
 	  If unsure, say N.
 
+config TCP_STATE_INPUT_KUNIT_TEST
+	bool "KUnit test for TCP state receive input" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y && INET
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit tests for TCP state dispatch, listener
+	  admission, SYN-SENT rejection, SYN-RECEIVED ACK errors, FIN-WAIT
+	  recovery, failure injection, and concurrent input.
+
+	  The behavior cases run with either the C implementation or the native
+	  Rust implementation selected.
+
+	  If unsure, say N.
+
 config TASK_RELEASE_KUNIT_TEST
 	bool "KUnit test for zombie task release" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y

@@ -427,6 +427,8 @@ mod task_work;
 mod tcp_connection;
 #[cfg(CONFIG_RUST_TCP_ESTABLISHED_INPUT)]
 mod tcp_established_input;
+#[cfg(CONFIG_RUST_TCP_STATE_INPUT)]
+mod tcp_state_input;
 #[cfg(CONFIG_RUST_TCP_V4_RECEIVE_ENTRY)]
 mod tcp_v4_receive;
 pub mod time;

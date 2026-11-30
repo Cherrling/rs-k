@@ -2911,6 +2911,29 @@ config RUST_TCP_ESTABLISHED_INPUT
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_TCP_STATE_INPUT
+	bool "Rust implementation of TCP state receive input"
+	depends on RUST_TCP_ESTABLISHED_INPUT
+	default y
+	help
+	  Use Rust to directly define the production
+	  tcp_rcv_state_process() entry. Rust owns state dispatch,
+	  validation order, ACK error classification, listener and SYN-SENT
+	  admission, SYN-RECEIVED establishment, FIN-WAIT transitions,
+	  closing-state completion, urgent-data ordering, and receive-queue
+	  transfer.
+
+	  C retains socket and skb layouts, request and child algorithms,
+	  ACK and PAWS processing, timers, time-wait creation, metrics,
+	  congestion-control callbacks, MPTCP options, queues, locks, and
+	  packet transmission.
+
+	  The complete C implementation remains available when this option is
+	  disabled.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_TASK_TEARDOWN
 	bool "Rust implementation of final task teardown"
 	depends on RUST

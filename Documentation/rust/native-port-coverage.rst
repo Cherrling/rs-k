@@ -3403,6 +3403,53 @@ socket-memory, skb, and queue state plus ACK, validation, checksum, timestamp,
 RTT, trace, and statistics primitives without shared C established-entry
 policy.
 
+TCP state receive input
+-----------------------
+
+Status: ``migrated``.
+
+Evidence: :doc:`native-tcp-state-input`.
+
+Rust directly defines the internal ``tcp_rcv_state_process()`` entry. Rust owns
+state dispatch, listener and SYN-SENT admission, Fast Open rejection,
+slow-path validation order, ACK error classification, SYN-RECEIVED
+establishment, FIN-WAIT transitions, CLOSING and LAST-ACK completion,
+urgent-data ordering, receive-queue admission, final send checks, and every
+consume, drop, or return transition.
+
+C retains socket, skb, TCP option, request, child, and timer layouts. C also
+retains listener request, SYN-SENT, Fast Open, ACK, PAWS, authentication,
+timers, time-wait, metrics, congestion control, MPTCP, urgent-data,
+receive-queue, lock, trace, statistics, callback, and packet transmission
+algorithms. The helper ABI is in
+``include/linux/tcp-state-input-rust.h``.
+
+Owner: ``include/linux/tcp-state-input-rust.h``,
+``net/ipv4/tcp_input.c``, ``rust/kernel/tcp_state_input.rs``, and
+``rust/Makefile``.
+
+Test: Native PREEMPT_RT, KASAN, and lockdep passed SMP1 and SMP4 with nine of
+nine cases. Fallback and C-only passed eight of eight cases. Coverage includes
+CLOSE drop, listener ACK and RST rejection, real listener SYN request, invalid
+SYN-SENT ACK, FIN-WAIT-1 data, ESTABLISHED data, failure injection, and four
+concurrent receives. The full native KUnit run passed 223 cases with one skip
+and no failures.
+
+Native ``rust/kernel.o`` defines ``tcp_rcv_state_process()``. Native
+``net/ipv4/tcp_input.o`` does not define the entry. Fallback and C-only
+``net/ipv4/tcp_input.o`` objects retain the complete C entry.
+``Module.symvers`` contains no export for the internal migrated symbol. GPL
+and proprietary modules reject the entry.
+
+Risk: A wrong ACK or state decision can reset a valid socket or publish an
+incomplete handshake. A wrong FIN transition can leak a timer or destroy a
+live socket. A wrong queue transition can double-free an skb or lose payload.
+
+Exit condition: Rust owns compatible TCP socket, request, timer, sequence,
+window, option, skb, and queue state plus ACK, PAWS, authentication,
+time-wait, metrics, MPTCP, trace, and statistics integration without shared C
+state-input policy.
+
 Slab cache lifecycle
 --------------------
 
@@ -3866,6 +3913,32 @@ TCP established receive shared entry boundary
   Exit condition: Rust owns compatible TCP socket, option, window, skb, and
   queue state plus validation, ACK, timestamp, checksum, RTT, trace, and
   statistics integration without shared C established-entry policy.
+
+TCP state input shared entry boundary
+  Status: ``boundary-retained``.
+
+  Owner: ``include/net/tcp.h``, ``include/linux/tcp-state-input-rust.h``,
+  ``net/ipv4/tcp_input.c``, and ``rust/kernel/tcp_state_input.rs``.
+
+  Reason: C and Rust share socket, TCP option, request, child, timer,
+  sequence, window, skb, and queue state. C also owns listener request,
+  SYN-SENT, Fast Open, ACK, PAWS, authentication, timer, time-wait, metrics,
+  congestion-control, MPTCP, urgent-data, receive-queue, trace, statistics,
+  and packet transmission algorithms.
+
+  Test: Native, fallback, C-only, KASAN, lockdep, PREEMPT_RT, focused KUnit,
+  full KUnit, established-input, IPv4 receive-entry, connection-core, and UDP
+  paths cover state dispatch, listener request, SYN-SENT rejection, ACK error,
+  FIN-WAIT data, queueing, failure, and concurrency.
+
+  Risk: A state, request, timer, option, sequence, window, or queue mismatch
+  can reset a valid socket, publish an incomplete handshake, leak a timer, or
+  free or retain an skb twice.
+
+  Exit condition: Rust owns compatible socket, request, child, timer, option,
+  sequence, window, skb, and queue state plus ACK, PAWS, authentication,
+  time-wait, metrics, MPTCP, trace, and statistics integration without shared
+  C state-input policy.
 
 High-resolution timer shared entry boundary
   Status: ``boundary-retained``.
@@ -6382,9 +6455,9 @@ Core networking
 
   The generic skb lifecycle is complete. Continue with the page and frame,
   receive, transmit, route, neighbour, UDP, and TCP production paths. The
-  page, network, route, neighbour, UDP, TCP Wave 2, Wave 3 receive-entry, and
-  TCP established receive boundaries are complete. A broader networking
-  inventory remains.
+  page, network, route, neighbour, UDP, TCP Wave 2, Wave 3 receive-entry,
+  TCP established receive, and TCP state-input boundaries are complete. A
+  broader networking inventory remains.
 
 Device drivers
   Status: ``pending``.

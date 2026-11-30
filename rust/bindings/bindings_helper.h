@@ -50,6 +50,7 @@
 #include <linux/route-neigh-lifecycle-rust.h>
 #include <linux/tcp-connection-rust.h>
 #include <linux/tcp-established-input-rust.h>
+#include <linux/tcp-state-input-rust.h>
 #include <linux/tcp-v4-receive-rust.h>
 #include <linux/udp-core-rust.h>
 #include <linux/blk-mq.h>

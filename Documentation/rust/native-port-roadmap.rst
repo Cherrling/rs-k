@@ -111,7 +111,7 @@ Order             Unit                          Status         Primary ownership
 11                ``writeback-flusher``         complete       Dirty inode selection and flusher state.
 12                ``tcp-v4-receive-entry``      complete       IPv4 TCP receive admission and dispatch.
 13                ``tcp-established-input``     complete       Established receive input and data transition.
-14                ``tcp-state-input``           pending        TCP state-machine input transitions.
+14                ``tcp-state-input``           complete       TCP state-machine input transitions.
 ================  ============================  =============  =====================================================
 
 Unit dependencies

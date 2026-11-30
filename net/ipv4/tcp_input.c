@@ -78,6 +78,7 @@
 #include <net/inet_common.h>
 #include <linux/ipsec.h>
 #include <linux/tcp-established-input-rust.h>
+#include <linux/tcp-state-input-rust.h>
 #include <linux/unaligned.h>
 #include <linux/errqueue.h>
 #include <trace/events/tcp.h>
@@ -7417,6 +7418,7 @@ static void tcp_rcv_synrecv_state_fastopen(struct sock *sk)
  *	address independent.
  */
 
+#ifndef CONFIG_RUST_TCP_STATE_INPUT
 enum skb_drop_reason
 tcp_rcv_state_process(struct sock *sk, struct sk_buff *skb)
 {
@@ -7688,6 +7690,361 @@ consume:
 	__kfree_skb(skb);
 	return 0;
 }
+#endif /* !CONFIG_RUST_TCP_STATE_INPUT */
+
+#ifdef CONFIG_RUST_TCP_STATE_INPUT
+
+void rust_helper_tcp_state_snapshot(struct sock *sk, struct sk_buff *skb,
+				    struct rust_tcp_state_packet *packet)
+{
+	const struct tcphdr *th = tcp_hdr(skb);
+	struct tcp_sock *tp = tcp_sk(sk);
+
+	packet->state = READ_ONCE(sk->sk_state);
+	packet->seq = TCP_SKB_CB(skb)->seq;
+	packet->end_seq = TCP_SKB_CB(skb)->end_seq;
+	packet->ack_seq = TCP_SKB_CB(skb)->ack_seq;
+	packet->snd_una = tp->snd_una;
+	packet->snd_nxt = tp->snd_nxt;
+	packet->write_seq = tp->write_seq;
+	packet->rcv_nxt = tp->rcv_nxt;
+	packet->shutdown = READ_ONCE(sk->sk_shutdown);
+	packet->linger2 = READ_ONCE(tp->linger2);
+	packet->ack = th->ack;
+	packet->rst = th->rst;
+	packet->syn = th->syn;
+	packet->fin = th->fin;
+	packet->has_fastopen_req = !!rcu_access_pointer(tp->fastopen_rsk);
+	packet->srtt_zero = !tp->srtt_us;
+	packet->timestamp_ok = tp->rx_opt.tstamp_ok;
+	packet->has_socket = !!sk->sk_socket;
+	packet->has_cong_control = !!inet_csk(sk)->icsk_ca_ops->cong_control;
+	packet->accecn = tcp_ecn_mode_accecn(tp);
+	packet->sock_dead = sock_flag(sk, SOCK_DEAD);
+	packet->syn_fastopen = tp->syn_fastopen;
+	packet->is_mptcp = sk_is_mptcp(sk);
+}
+
+unsigned int rust_helper_tcp_state_current_state(struct sock *sk)
+{
+	return READ_ONCE(sk->sk_state);
+}
+
+void rust_helper_tcp_state_prepare(struct sock *sk)
+{
+	struct tcp_sock *tp = tcp_sk(sk);
+
+	tcp_mstamp_refresh(tp);
+	tp->rx_opt.saw_tstamp = 0;
+}
+
+void rust_helper_tcp_state_listen_syn(struct sock *sk, struct sk_buff *skb)
+{
+	rcu_read_lock();
+	local_bh_disable();
+	inet_csk(sk)->icsk_af_ops->conn_request(sk, skb);
+	local_bh_enable();
+	rcu_read_unlock();
+	consume_skb(skb);
+}
+
+int rust_helper_tcp_state_synsent(struct sock *sk, struct sk_buff *skb)
+{
+	return tcp_rcv_synsent_state_process(sk, skb, tcp_hdr(skb));
+}
+
+bool rust_helper_tcp_state_fastopen(struct sock *sk, struct sk_buff *skb,
+				    unsigned int *drop_reason)
+{
+	struct tcp_sock *tp = tcp_sk(sk);
+	struct request_sock *req;
+	enum skb_drop_reason reason = SKB_DROP_REASON_TCP_FASTOPEN;
+	bool req_stolen;
+
+	req = rcu_dereference_protected(tp->fastopen_rsk,
+					lockdep_sock_is_held(sk));
+	if (!req)
+		return true;
+
+	WARN_ON_ONCE(sk->sk_state != TCP_SYN_RECV &&
+		     sk->sk_state != TCP_FIN_WAIT1);
+	if (tcp_check_req(sk, skb, req, true, &req_stolen, &reason))
+		return true;
+
+	*drop_reason = reason;
+	return false;
+}
+
+bool rust_helper_tcp_state_validate(struct sock *sk, struct sk_buff *skb)
+{
+	return tcp_validate_incoming(sk, skb, tcp_hdr(skb), 0);
+}
+
+unsigned int rust_helper_tcp_state_ack(struct sock *sk, struct sk_buff *skb)
+{
+	return tcp_ack(sk, skb,
+		       FLAG_SLOWPATH | FLAG_UPDATE_TS_RECENT |
+			       FLAG_NO_CHALLENGE_ACK);
+}
+
+void rust_helper_tcp_state_challenge_ack(struct sock *sk)
+{
+	tcp_send_challenge_ack(sk, false);
+}
+
+void rust_helper_tcp_state_delivered(struct sock *sk)
+{
+	struct tcp_sock *tp = tcp_sk(sk);
+
+	WRITE_ONCE(tp->delivered, tp->delivered + 1);
+}
+
+void rust_helper_tcp_state_synack_rtt(struct sock *sk)
+{
+	struct request_sock *req;
+
+	req = rcu_dereference_protected(tcp_sk(sk)->fastopen_rsk,
+					lockdep_sock_is_held(sk));
+	tcp_synack_rtt_meas(sk, req);
+}
+
+void rust_helper_tcp_state_adjust_advmss(struct sock *sk)
+{
+	tcp_sk(sk)->advmss -= TCPOLEN_TSTAMP_ALIGNED;
+}
+
+void rust_helper_tcp_state_fastopen_synrecv(struct sock *sk)
+{
+	tcp_rcv_synrecv_state_fastopen(sk);
+}
+
+void rust_helper_tcp_state_init_passive(struct sock *sk, struct sk_buff *skb)
+{
+	struct tcp_sock *tp = tcp_sk(sk);
+
+	tcp_try_undo_spurious_syn(sk);
+	tp->retrans_stamp = 0;
+	tcp_init_transfer(sk, BPF_SOCK_OPS_PASSIVE_ESTABLISHED_CB, skb);
+	WRITE_ONCE(tp->copied_seq, tp->rcv_nxt);
+}
+
+void rust_helper_tcp_state_ao_established(struct sock *sk)
+{
+	tcp_ao_established(sk);
+}
+
+void rust_helper_tcp_state_barrier(void)
+{
+	/* Publish the established TCP state after authentication setup. */
+	smp_mb();
+}
+
+void rust_helper_tcp_state_set_state(struct sock *sk, unsigned int state)
+{
+	tcp_set_state(sk, state);
+}
+
+void rust_helper_tcp_state_changed(struct sock *sk)
+{
+	sk->sk_state_change(sk);
+}
+
+void rust_helper_tcp_state_wake_async(struct sock *sk)
+{
+	sk_wake_async(sk, SOCK_WAKE_IO, POLL_OUT);
+}
+
+void rust_helper_tcp_state_init_established(struct sock *sk,
+					    struct sk_buff *skb)
+{
+	struct tcp_sock *tp = tcp_sk(sk);
+
+	WRITE_ONCE(tp->snd_una, TCP_SKB_CB(skb)->ack_seq);
+	tp->snd_wnd = ntohs(tcp_hdr(skb)->window) << tp->rx_opt.snd_wscale;
+	tcp_init_wl(tp, TCP_SKB_CB(skb)->seq);
+}
+
+void rust_helper_tcp_state_update_pacing(struct sock *sk)
+{
+	tcp_update_pacing_rate(sk);
+}
+
+void rust_helper_tcp_state_set_lsndtime(struct sock *sk)
+{
+	tcp_sk(sk)->lsndtime = tcp_jiffies32;
+}
+
+void rust_helper_tcp_state_init_rcv_mss(struct sock *sk)
+{
+	tcp_initialize_rcv_mss(sk);
+}
+
+void rust_helper_tcp_state_accecn_third_ack(struct sock *sk,
+					    struct sk_buff *skb)
+{
+	tcp_accecn_third_ack(sk, skb, tcp_sk(sk)->syn_ect_snt);
+}
+
+void rust_helper_tcp_state_fast_path_on(struct sock *sk)
+{
+	tcp_fast_path_on(tcp_sk(sk));
+}
+
+void rust_helper_tcp_state_shutdown_send(struct sock *sk)
+{
+	WRITE_ONCE(sk->sk_shutdown, sk->sk_shutdown | SEND_SHUTDOWN);
+}
+
+void rust_helper_tcp_state_dst_confirm(struct sock *sk)
+{
+	sk_dst_confirm(sk);
+}
+
+bool rust_helper_tcp_state_owned_by_user(struct sock *sk)
+{
+	return sock_owned_by_user(sk);
+}
+
+void rust_helper_tcp_state_done(struct sock *sk)
+{
+	tcp_done(sk);
+}
+
+void rust_helper_tcp_state_abort_data(struct sock *sk)
+{
+	NET_INC_STATS(sock_net(sk), LINUX_MIB_TCPABORTONDATA);
+}
+
+void rust_helper_tcp_state_fastopen_disable(struct sock *sk)
+{
+	tcp_fastopen_active_disable(sk);
+}
+
+int rust_helper_tcp_state_fin_time(struct sock *sk)
+{
+	return tcp_fin_time(sk);
+}
+
+void rust_helper_tcp_state_reset_keepalive(struct sock *sk,
+					   unsigned long timeout)
+{
+	tcp_reset_keepalive_timer(sk, timeout);
+}
+
+void rust_helper_tcp_state_time_wait(struct sock *sk, unsigned int state,
+				     int timeout)
+{
+	tcp_time_wait(sk, state, timeout);
+}
+
+void rust_helper_tcp_state_update_metrics(struct sock *sk)
+{
+	tcp_update_metrics(sk);
+}
+
+void rust_helper_tcp_state_urg(struct sock *sk, struct sk_buff *skb)
+{
+	tcp_urg(sk, skb, tcp_hdr(skb));
+}
+
+bool rust_helper_tcp_state_mptcp_options(struct sock *sk, struct sk_buff *skb)
+{
+	return mptcp_incoming_options(sk, skb);
+}
+
+void rust_helper_tcp_state_reset(struct sock *sk, struct sk_buff *skb)
+{
+	tcp_reset(sk, skb);
+}
+
+void rust_helper_tcp_state_data_queue(struct sock *sk, struct sk_buff *skb)
+{
+	tcp_data_queue(sk, skb);
+}
+
+void rust_helper_tcp_state_data_snd_check(struct sock *sk)
+{
+	tcp_data_snd_check(sk);
+}
+
+void rust_helper_tcp_state_ack_snd_check(struct sock *sk)
+{
+	tcp_ack_snd_check(sk);
+}
+
+void rust_helper_tcp_state_consume(struct sk_buff *skb)
+{
+	consume_skb(skb);
+}
+
+void rust_helper_tcp_state_drop(struct sock *sk, struct sk_buff *skb,
+				unsigned int reason)
+{
+	tcp_drop_reason(sk, skb, reason);
+}
+
+#ifdef CONFIG_TCP_STATE_INPUT_KUNIT_TEST
+static atomic_t rust_tcp_state_test_failures = ATOMIC_INIT(0);
+static atomic_t rust_tcp_state_test_failure_count_value = ATOMIC_INIT(0);
+static atomic_t rust_tcp_state_test_events[RUST_TCP_STATE_EVENT_MAX];
+static atomic_t rust_tcp_state_test_last_reason_value =
+	ATOMIC_INIT(SKB_NOT_DROPPED_YET);
+
+bool rust_helper_tcp_state_test_failure(unsigned int stage)
+{
+	if (atomic_cmpxchg(&rust_tcp_state_test_failures, stage, 0) != stage)
+		return false;
+
+	atomic_inc(&rust_tcp_state_test_failure_count_value);
+	return true;
+}
+
+void rust_tcp_state_test_fail_next(unsigned int stage)
+{
+	atomic_set(&rust_tcp_state_test_failures, stage);
+}
+
+void rust_tcp_state_test_reset(void)
+{
+	unsigned int event;
+
+	atomic_set(&rust_tcp_state_test_failures, 0);
+	atomic_set(&rust_tcp_state_test_failure_count_value, 0);
+	atomic_set(&rust_tcp_state_test_last_reason_value, SKB_NOT_DROPPED_YET);
+	for (event = 0; event < RUST_TCP_STATE_EVENT_MAX; event++)
+		atomic_set(&rust_tcp_state_test_events[event], 0);
+}
+
+unsigned int rust_tcp_state_test_failure_count(void)
+{
+	return atomic_read(&rust_tcp_state_test_failure_count_value);
+}
+
+void rust_helper_tcp_state_test_event(unsigned int event)
+{
+	if (event < RUST_TCP_STATE_EVENT_MAX)
+		atomic_inc(&rust_tcp_state_test_events[event]);
+}
+
+unsigned int rust_tcp_state_test_event_count(unsigned int event)
+{
+	if (event >= RUST_TCP_STATE_EVENT_MAX)
+		return 0;
+	return atomic_read(&rust_tcp_state_test_events[event]);
+}
+
+void rust_helper_tcp_state_test_reason(unsigned int reason)
+{
+	atomic_set(&rust_tcp_state_test_last_reason_value, reason);
+}
+
+unsigned int rust_tcp_state_test_last_reason(void)
+{
+	return atomic_read(&rust_tcp_state_test_last_reason_value);
+}
+#endif /* CONFIG_TCP_STATE_INPUT_KUNIT_TEST */
+
+#endif /* CONFIG_RUST_TCP_STATE_INPUT */
 
 static inline void pr_drop_req(struct request_sock *req, __u16 port, int family)
 {
