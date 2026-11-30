@@ -2585,6 +2585,20 @@ config TIMER_WHEEL_KUNIT_TEST
 
 	  If unsure, say N.
 
+config FOLIO_WRITEBACK_KUNIT_TEST
+	bool "KUnit test for folio dirty and writeback state" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y && MMU && SHMEM
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit tests for folio dirtying, dirty
+	  cancellation, clear-for-I/O, redirty, writeback start and completion,
+	  waiters, repeated cycles, and concurrent dirty writers.
+
+	  The same tests run with either the C implementation or the native
+	  Rust implementation selected.
+
+	  If unsure, say N.
+
 config ITIMER_KUNIT_TEST
 	bool "KUnit test for interval timers" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y && POSIX_TIMERS

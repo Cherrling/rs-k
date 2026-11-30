@@ -33,6 +33,7 @@
 #include <linux/backing-dev.h>
 #include <linux/filemap-page-cache-rust.h>
 #include <linux/folio_batch.h>
+#include <linux/folio-writeback-rust.h>
 #include <linux/security.h>
 #include <linux/cpuset.h>
 #include <linux/hugetlb.h>
@@ -1224,6 +1225,13 @@ static void folio_wake_bit(struct folio *folio, int bit_nr)
 	spin_unlock_irqrestore(&q->lock, flags);
 }
 
+#ifdef CONFIG_RUST_FOLIO_WRITEBACK
+void rust_helper_folio_writeback_wake(struct folio *folio)
+{
+	folio_wake_bit(folio, PG_writeback);
+}
+#endif /* CONFIG_RUST_FOLIO_WRITEBACK */
+
 /*
  * A choice of three behaviors for folio_wait_bit_common():
  */
@@ -1662,6 +1670,7 @@ EXPORT_SYMBOL_GPL(folio_end_dropbehind);
  *
  * Context: May be called from process or interrupt context.
  */
+#ifndef CONFIG_RUST_FOLIO_WRITEBACK
 void folio_end_writeback_no_dropbehind(struct folio *folio)
 {
 	VM_BUG_ON_FOLIO(!folio_test_writeback(folio), folio);
@@ -1683,7 +1692,10 @@ void folio_end_writeback_no_dropbehind(struct folio *folio)
 
 	acct_reclaim_writeback(folio);
 }
+#endif /* !CONFIG_RUST_FOLIO_WRITEBACK */
+#ifndef CONFIG_RUST_FOLIO_WRITEBACK
 EXPORT_SYMBOL_GPL(folio_end_writeback_no_dropbehind);
+#endif
 
 /**
  * folio_end_writeback - End writeback against a folio.
@@ -1695,6 +1707,12 @@ EXPORT_SYMBOL_GPL(folio_end_writeback_no_dropbehind);
  */
 void folio_end_writeback(struct folio *folio)
 {
+#ifdef CONFIG_RUST_FOLIO_WRITEBACK
+	folio_get(folio);
+	folio_end_writeback_no_dropbehind(folio);
+	folio_end_dropbehind(folio);
+	folio_put(folio);
+#else
 	VM_BUG_ON_FOLIO(!folio_test_writeback(folio), folio);
 
 	/*
@@ -1707,6 +1725,7 @@ void folio_end_writeback(struct folio *folio)
 	folio_end_writeback_no_dropbehind(folio);
 	folio_end_dropbehind(folio);
 	folio_put(folio);
+#endif /* CONFIG_RUST_FOLIO_WRITEBACK */
 }
 EXPORT_SYMBOL(folio_end_writeback);
 

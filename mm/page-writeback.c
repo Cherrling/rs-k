@@ -33,6 +33,7 @@
 #include <linux/cpu.h>
 #include <linux/syscalls.h>
 #include <linux/folio_batch.h>
+#include <linux/folio-writeback-rust.h>
 #include <linux/timer.h>
 #include <linux/sched/rt.h>
 #include <linux/sched/signal.h>
@@ -2645,6 +2646,262 @@ void folio_account_cleaned(struct folio *folio, struct bdi_writeback *wb)
 	task_io_account_cancelled_write(nr * PAGE_SIZE);
 }
 
+#ifdef CONFIG_RUST_FOLIO_WRITEBACK
+struct address_space *
+rust_helper_folio_writeback_mapping(const struct folio *folio)
+{
+	return folio_mapping(folio);
+}
+
+long rust_helper_folio_writeback_nr_pages(const struct folio *folio)
+{
+	return folio_nr_pages(folio);
+}
+
+unsigned long rust_helper_folio_writeback_index(const struct folio *folio)
+{
+	return folio->index;
+}
+
+bool rust_folio_wb_can_writeback(struct address_space *mapping)
+{
+	return mapping_can_writeback(mapping);
+}
+
+bool rust_folio_wb_uses_tags(const struct address_space *mapping)
+{
+	return mapping_use_writeback_tags(mapping);
+}
+
+bool rust_helper_folio_writeback_test_reclaim(const struct folio *folio)
+{
+	return folio_test_reclaim(folio);
+}
+
+void rust_helper_folio_writeback_clear_reclaim(struct folio *folio)
+{
+	folio_clear_reclaim(folio);
+}
+
+bool rust_helper_folio_writeback_test_dirty(const struct folio *folio)
+{
+	return folio_test_dirty(folio);
+}
+
+bool rust_helper_folio_writeback_test_clear_dirty(struct folio *folio)
+{
+	return folio_test_clear_dirty(folio);
+}
+
+void rust_helper_folio_writeback_clear_dirty(struct folio *folio)
+{
+	folio_clear_dirty(folio);
+}
+
+bool rust_helper_folio_writeback_test_writeback(const struct folio *folio)
+{
+	return folio_test_writeback(folio);
+}
+
+void rust_helper_folio_writeback_set_writeback(struct folio *folio)
+{
+	folio_test_set_writeback(folio);
+}
+
+bool rust_helper_folio_writeback_locked(const struct folio *folio)
+{
+	return folio_test_locked(folio);
+}
+
+bool rust_helper_folio_writeback_uptodate(const struct folio *folio)
+{
+	return folio_test_uptodate(folio);
+}
+
+bool rust_helper_folio_writeback_swapcache(const struct folio *folio)
+{
+	return folio_test_swapcache(folio);
+}
+
+bool rust_folio_wb_shmem(const struct address_space *mapping)
+{
+	return shmem_mapping(mapping);
+}
+
+void rust_helper_folio_writeback_lock_folio(struct folio *folio)
+{
+	folio_lock(folio);
+}
+
+void rust_helper_folio_writeback_unlock_folio(struct folio *folio)
+{
+	folio_unlock(folio);
+}
+
+bool rust_helper_folio_writeback_mkclean(struct folio *folio)
+{
+	return folio_mkclean(folio);
+}
+
+bool rust_helper_folio_writeback_dirty_folio(struct address_space *mapping,
+					     struct folio *folio)
+{
+	return mapping->a_ops->dirty_folio(mapping, folio);
+}
+
+bool rust_helper_folio_writeback_noop_dirty_folio(struct folio *folio)
+{
+	return noop_dirty_folio(NULL, folio);
+}
+
+bool rust_folio_wb_filemap_dirty(struct address_space *mapping,
+				 struct folio *folio)
+{
+	return filemap_dirty_folio(mapping, folio);
+}
+
+void rust_helper_folio_writeback_xa_lock(struct address_space *mapping,
+					 struct folio_writeback_xa_lock *lock)
+{
+	xa_lock_irqsave(&mapping->i_pages, lock->flags);
+}
+
+void rust_folio_wb_xa_unlock(struct address_space *mapping,
+			     const struct folio_writeback_xa_lock *lock)
+{
+	xa_unlock_irqrestore(&mapping->i_pages, lock->flags);
+}
+
+bool rust_helper_folio_writeback_mapping_live(struct folio *folio)
+{
+	return folio->mapping;
+}
+
+void rust_helper_folio_writeback_warn_swapcache(void)
+{
+	VM_WARN_ON_ONCE(1);
+}
+
+void rust_helper_folio_writeback_warn_not_uptodate(void)
+{
+	WARN_ON_ONCE(1);
+}
+
+void rust_helper_folio_writeback_account_dirtied(struct address_space *mapping,
+						 struct folio *folio)
+{
+	folio_account_dirtied(folio, mapping);
+}
+
+void rust_helper_folio_writeback_set_xa_mark(struct address_space *mapping,
+					     unsigned long index,
+					     unsigned int mark)
+{
+	__xa_set_mark(&mapping->i_pages, index, mark);
+}
+
+void rust_helper_folio_writeback_clear_xa_mark(struct address_space *mapping,
+					       unsigned long index,
+					       unsigned int mark)
+{
+	__xa_clear_mark(&mapping->i_pages, index, mark);
+}
+
+bool rust_folio_wb_mapping_tagged(const struct address_space *mapping,
+				  unsigned int mark)
+{
+	return mapping_tagged(mapping, mark);
+}
+
+struct bdi_writeback *
+rust_helper_folio_writeback_wb_begin(struct address_space *mapping,
+				     struct folio_writeback_cookie *cookie)
+{
+	return unlocked_inode_to_wb_begin(mapping->host, &cookie->cookie);
+}
+
+void rust_helper_folio_writeback_wb_end(struct address_space *mapping,
+					struct folio_writeback_cookie *cookie)
+{
+	unlocked_inode_to_wb_end(mapping->host, &cookie->cookie);
+}
+
+void rust_helper_folio_writeback_account_cleaned(struct folio *folio,
+						 struct bdi_writeback *wb)
+{
+	folio_account_cleaned(folio, wb);
+}
+
+void rust_helper_folio_writeback_account_cleared_io(struct folio *folio,
+						    struct bdi_writeback *wb)
+{
+	long nr = folio_nr_pages(folio);
+
+	lruvec_stat_mod_folio(folio, NR_FILE_DIRTY, -nr);
+	if (folio_test_dropbehind(folio))
+		wb_stat_mod(wb, WB_DONTCACHE_DIRTY, -nr);
+	zone_stat_mod_folio(folio, NR_ZONE_WRITE_PENDING, -nr);
+	wb_stat_mod(wb, WB_RECLAIMABLE, -nr);
+}
+
+void rust_helper_folio_writeback_adjust_redirty(struct folio *folio,
+						struct bdi_writeback *wb,
+						long nr)
+{
+	current->nr_dirtied -= nr;
+	node_stat_mod_folio(folio, NR_DIRTIED, -nr);
+	wb_stat_mod(wb, WB_DIRTIED, -nr);
+}
+
+void rust_helper_folio_writeback_wbc_skip(struct writeback_control *wbc,
+					  long nr)
+{
+	wbc->pages_skipped += nr;
+}
+
+void rust_helper_folio_writeback_start_stats(struct folio *folio)
+{
+	long nr = folio_nr_pages(folio);
+
+	lruvec_stat_mod_folio(folio, NR_WRITEBACK, nr);
+	zone_stat_mod_folio(folio, NR_ZONE_WRITE_PENDING, nr);
+}
+
+void rust_helper_folio_writeback_end_stats(struct folio *folio)
+{
+	long nr = folio_nr_pages(folio);
+
+	lruvec_stat_mod_folio(folio, NR_WRITEBACK, -nr);
+	zone_stat_mod_folio(folio, NR_ZONE_WRITE_PENDING, -nr);
+	node_stat_mod_folio(folio, NR_WRITTEN, nr);
+}
+
+bool rust_helper_folio_writeback_xor_writeback(struct folio *folio)
+{
+	return folio_xor_flags_has_waiters(folio, 1 << PG_writeback);
+}
+
+int rust_helper_folio_writeback_make_accessible(struct folio *folio)
+{
+	return arch_make_folio_accessible(folio);
+}
+
+void rust_helper_folio_writeback_vm_bug_if(bool condition, struct folio *folio)
+{
+	VM_BUG_ON_FOLIO(condition, folio);
+}
+
+void rust_helper_folio_writeback_rotate_reclaimable(struct folio *folio)
+{
+	folio_rotate_reclaimable(folio);
+}
+
+void rust_helper_folio_writeback_acct_reclaim(struct folio *folio)
+{
+	acct_reclaim_writeback(folio);
+}
+#endif /* CONFIG_RUST_FOLIO_WRITEBACK */
+
 /*
  * Mark the folio dirty, and set it dirty in the page cache.
  *
@@ -2660,8 +2917,9 @@ void folio_account_cleaned(struct folio *folio, struct bdi_writeback *wb)
  * reference to the buffer_head that is being marked dirty, which causes
  * try_to_free_buffers() to fail.
  */
+#ifndef CONFIG_RUST_FOLIO_WRITEBACK
 void __folio_mark_dirty(struct folio *folio, struct address_space *mapping,
-			     int warn)
+			int warn)
 {
 	unsigned long flags;
 
@@ -2680,6 +2938,7 @@ void __folio_mark_dirty(struct folio *folio, struct address_space *mapping,
 	}
 	xa_unlock_irqrestore(&mapping->i_pages, flags);
 }
+#endif /* !CONFIG_RUST_FOLIO_WRITEBACK */
 
 /**
  * filemap_dirty_folio - Mark a folio dirty for filesystems which do not use buffer_heads.
@@ -2730,6 +2989,9 @@ EXPORT_SYMBOL(filemap_dirty_folio);
 bool folio_redirty_for_writepage(struct writeback_control *wbc,
 		struct folio *folio)
 {
+#ifdef CONFIG_RUST_FOLIO_WRITEBACK
+	return rust_folio_redirty_for_writepage_core(wbc, folio);
+#else
 	struct address_space *mapping = folio->mapping;
 	long nr = folio_nr_pages(folio);
 	bool ret;
@@ -2748,6 +3010,7 @@ bool folio_redirty_for_writepage(struct writeback_control *wbc,
 		unlocked_inode_to_wb_end(inode, &cookie);
 	}
 	return ret;
+#endif /* CONFIG_RUST_FOLIO_WRITEBACK */
 }
 EXPORT_SYMBOL(folio_redirty_for_writepage);
 
@@ -2771,6 +3034,9 @@ EXPORT_SYMBOL(folio_redirty_for_writepage);
  */
 bool folio_mark_dirty(struct folio *folio)
 {
+#ifdef CONFIG_RUST_FOLIO_WRITEBACK
+	return rust_folio_mark_dirty_core(folio);
+#else
 	struct address_space *mapping = folio_mapping(folio);
 
 	if (likely(mapping)) {
@@ -2791,6 +3057,7 @@ bool folio_mark_dirty(struct folio *folio)
 	}
 
 	return noop_dirty_folio(mapping, folio);
+#endif /* CONFIG_RUST_FOLIO_WRITEBACK */
 }
 EXPORT_SYMBOL(folio_mark_dirty);
 
@@ -2806,12 +3073,16 @@ EXPORT_SYMBOL(folio_mark_dirty);
  */
 bool folio_mark_dirty_lock(struct folio *folio)
 {
+#ifdef CONFIG_RUST_FOLIO_WRITEBACK
+	return rust_folio_mark_dirty_lock_core(folio);
+#else
 	bool ret;
 
 	folio_lock(folio);
 	ret = folio_mark_dirty(folio);
 	folio_unlock(folio);
 	return ret;
+#endif /* CONFIG_RUST_FOLIO_WRITEBACK */
 }
 EXPORT_SYMBOL(folio_mark_dirty_lock);
 
@@ -2830,6 +3101,9 @@ EXPORT_SYMBOL(folio_mark_dirty_lock);
  */
 void __folio_cancel_dirty(struct folio *folio)
 {
+#ifdef CONFIG_RUST_FOLIO_WRITEBACK
+	rust_folio_cancel_dirty_core(folio);
+#else
 	struct address_space *mapping = folio_mapping(folio);
 
 	if (mapping_can_writeback(mapping)) {
@@ -2846,6 +3120,7 @@ void __folio_cancel_dirty(struct folio *folio)
 	} else {
 		folio_clear_dirty(folio);
 	}
+#endif /* CONFIG_RUST_FOLIO_WRITEBACK */
 }
 EXPORT_SYMBOL(__folio_cancel_dirty);
 
@@ -2865,6 +3140,9 @@ EXPORT_SYMBOL(__folio_cancel_dirty);
  */
 bool folio_clear_dirty_for_io(struct folio *folio)
 {
+#ifdef CONFIG_RUST_FOLIO_WRITEBACK
+	return rust_folio_clear_dirty_for_io_core(folio);
+#else
 	struct address_space *mapping = folio_mapping(folio);
 	bool ret = false;
 
@@ -2924,6 +3202,7 @@ bool folio_clear_dirty_for_io(struct folio *folio)
 		return ret;
 	}
 	return folio_test_clear_dirty(folio);
+#endif /* CONFIG_RUST_FOLIO_WRITEBACK */
 }
 EXPORT_SYMBOL(folio_clear_dirty_for_io);
 
@@ -2949,6 +3228,42 @@ static void wb_inode_writeback_end(struct bdi_writeback *wb)
 	spin_unlock_irqrestore(&wb->work_lock, flags);
 }
 
+#ifdef CONFIG_RUST_FOLIO_WRITEBACK
+void rust_helper_folio_writeback_start_account(struct address_space *mapping,
+					       struct folio *folio,
+					       bool on_wblist)
+{
+	struct inode *inode = mapping->host;
+	struct bdi_writeback *wb = inode_to_wb(inode);
+
+	wb_stat_mod(wb, WB_WRITEBACK, folio_nr_pages(folio));
+	if (!on_wblist) {
+		wb_inode_writeback_start(wb);
+		if (inode)
+			sb_mark_inode_writeback(inode);
+	}
+}
+
+void rust_helper_folio_writeback_end_account(struct address_space *mapping,
+					     struct folio *folio)
+{
+	struct inode *inode = mapping->host;
+	struct bdi_writeback *wb = inode_to_wb(inode);
+	long nr = folio_nr_pages(folio);
+
+	__xa_clear_mark(&mapping->i_pages, folio->index,
+			PAGECACHE_TAG_WRITEBACK);
+	wb_stat_mod(wb, WB_WRITEBACK, -nr);
+	__wb_writeout_add(wb, nr);
+	if (!mapping_tagged(mapping, PAGECACHE_TAG_WRITEBACK)) {
+		wb_inode_writeback_end(wb);
+		if (inode)
+			sb_clear_inode_writeback(inode);
+	}
+}
+#endif /* CONFIG_RUST_FOLIO_WRITEBACK */
+
+#ifndef CONFIG_RUST_FOLIO_WRITEBACK
 bool __folio_end_writeback(struct folio *folio)
 {
 	long nr = folio_nr_pages(folio);
@@ -2985,9 +3300,13 @@ bool __folio_end_writeback(struct folio *folio)
 
 	return ret;
 }
+#endif /* !CONFIG_RUST_FOLIO_WRITEBACK */
 
 void __folio_start_writeback(struct folio *folio, bool keep_write)
 {
+#ifdef CONFIG_RUST_FOLIO_WRITEBACK
+	rust_folio_start_writeback_core(folio, keep_write);
+#else
 	long nr = folio_nr_pages(folio);
 	struct address_space *mapping = folio_mapping(folio);
 	int access_ret;
@@ -3040,6 +3359,7 @@ void __folio_start_writeback(struct folio *folio, bool keep_write)
 	 * accessible, it is too late to recover here.
 	 */
 	VM_BUG_ON_FOLIO(access_ret != 0, folio);
+#endif /* CONFIG_RUST_FOLIO_WRITEBACK */
 }
 EXPORT_SYMBOL(__folio_start_writeback);
 

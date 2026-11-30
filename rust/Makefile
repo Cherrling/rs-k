@@ -958,6 +958,15 @@ rust_unexported_symbols := \
 	__run_timer_base \
 	timers_prepare_cpu \
 	timers_dead_cpu \
+	__folio_mark_dirty \
+	__folio_end_writeback \
+	rust_folio_mark_dirty_core \
+	rust_folio_mark_dirty_lock_core \
+	rust_folio_redirty_for_writepage_core \
+	rust_folio_cancel_dirty_core \
+	rust_folio_clear_dirty_for_io_core \
+	rust_folio_start_writeback_core \
+	rust_folio_writeback_test_branch_mask \
 	get_vm_area \
 	get_vm_area_caller \
 	__get_vm_area_caller \

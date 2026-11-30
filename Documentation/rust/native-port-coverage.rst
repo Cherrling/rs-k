@@ -1185,6 +1185,40 @@ Timer wheel core and CPU migration
   wrong lock transfer can corrupt base ownership. A wrong CPU-offline scan
   can lose a future timer.
 
+Folio dirty and writeback state
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-folio-writeback`.
+
+  Rust directly defines dirty core entries, the internal tagged dirty
+  publication entry, dirty cancellation and clear-for-I/O cores, writeback
+  start and internal completion entries, and the GPL
+  ``folio_end_writeback_no_dropbehind()`` entry. Rust owns mapping and
+  no-mapping dirty branches, reclaim clearing, dirty tag publication,
+  cancellation accounting branches, clear-for-I/O sequencing, redirty
+  handling, writeback tag transitions, waiters detection, reclaim completion
+  ordering, and waiter wakeup decisions.
+
+  C retains folio, address-space, inode, and writeback-control layouts,
+  folio flags, xarray locks and tags, filesystem dirty callbacks, inode and
+  BDI accounting, memory-cgroup tracking, tracepoints, architecture
+  accessibility, reclaim rotation, wakeup primitives, dropbehind cleanup,
+  public regular-export wrappers, and the complete C fallback.
+
+  Test: Native PREEMPT_RT, lockdep, KASAN, C fallback, and C-only runs each
+  passed 9 of 9 cases on SMP4 and SMP1. The cases cover dirty and cancellation
+  state, truncation-race failure injection, tagged page-cache mapping paths,
+  the unmapped dirty fallback, redirty accounting, 64 start-completion
+  cycles, public completion, a real writeback waiter, and four concurrent
+  dirty writers. Adjacent
+  ``filemap_page_cache`` and ``page_folio_release`` each passed 14 of 14 cases
+  on both CPU counts.
+
+  Risk: A missed dirty tag can hide modified data. Wrong cancellation
+  accounting can corrupt dirty-page accounting. A wrong writeback tag
+  transition can strand synchronization. A missed waiter wakeup can hang a
+  completion caller.
+
 High-resolution timer state machine and public entries
   Status: ``migrated``.
 
@@ -3493,7 +3527,8 @@ Public ABI
   ``include/linux/kfifo.h``, ``include/linux/completion.h``,
   ``include/linux/task_work.h``, ``include/linux/irq_work.h``,
   ``include/linux/timerqueue.h``, ``include/linux/timer.h``,
-  ``include/linux/timer-wheel-rust.h``, ``include/linux/hrtimer.h``,
+  ``include/linux/timer-wheel-rust.h``,
+  ``include/linux/folio-writeback-rust.h``, ``include/linux/hrtimer.h``,
   ``include/linux/itimer-rust.h``, ``include/linux/cpupri.h``,
   ``include/linux/dmapool.h``, ``include/linux/dmapool-rust.h``,
   ``include/linux/objpool.h``, ``include/linux/objpool-rust.h``,
@@ -3587,6 +3622,30 @@ Timer wheel shared entry boundary
   Exit condition: Rust owns compatible timer types, per-CPU bases, locks,
   diagnostics, callback delivery, and hotplug integration without shared C
   core entries.
+
+Folio writeback shared entry boundary
+  Status: ``boundary-retained``.
+
+  Owner: ``include/linux/pagemap.h``, ``include/linux/writeback.h``,
+  ``include/linux/folio-writeback-rust.h``, ``mm/page-writeback.c``,
+  ``mm/filemap.c``, and ``rust/kernel/folio_writeback.rs``.
+
+  Reason: C and Rust share folio and address-space layouts, folio flags,
+  xarray locks and tags, filesystem dirty callbacks, inode and BDI
+  accounting, tracepoints, architecture accessibility, reclaim, wakeups,
+  and public regular-export wrappers.
+
+  Test: Native, fallback, C-only, KASAN, lockdep, PREEMPT_RT, KUnit,
+  filemap-page-cache, and page-folio-release paths cover dirtying,
+  cancellation, clear-for-I/O, redirty, repeated start and completion,
+  waiters, and concurrent dirty writers.
+
+  Risk: A dirty or writeback tag mismatch can lose data visibility or strand
+  completion. A missed wakeup can hang waiters.
+
+  Exit condition: Rust owns compatible folio flags, page-cache tags, xarray
+  integration, writeback accounting, waitqueues, reclaim state, and public
+  export metadata without shared C state-machine entries.
 
 High-resolution timer shared entry boundary
   Status: ``boundary-retained``.

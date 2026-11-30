@@ -2548,6 +2548,26 @@ config RUST_FILEMAP_PAGE_CACHE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_FOLIO_WRITEBACK
+	bool "Rust implementation of folio dirty and writeback state"
+	depends on RUST && MMU
+	default y
+	help
+	  Use Rust to directly define folio dirtying, dirty cancellation,
+	  clear-for-I/O, redirty, start-writeback, and completion state.
+	  Rust owns dirty tag transitions, writeback tag transitions, and
+	  reclaim completion ordering.
+
+	  C retains folio and xarray layouts, flags, locks, filesystem dirty
+	  callbacks, inode, BDI, and memory-cgroup accounting, tracepoints,
+	  architecture access, and reclaim primitives.
+
+	  The complete C implementation remains available when this option is
+	  disabled.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_PAGE_FAULT_CORE
 	bool "Rust implementation of page-fault validation and dispatch"
 	depends on RUST && MMU

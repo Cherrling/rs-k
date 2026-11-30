@@ -17601,6 +17601,7 @@ F:	Documentation/rust/mremap-entry.rst
 F:	Documentation/rust/mremap-move.rst
 F:	Documentation/rust/mremap-resize.rst
 F:	Documentation/rust/mremap-to.rst
+F:	Documentation/rust/native-folio-writeback.rst
 F:	Documentation/rust/vma-copy.rst
 F:	Documentation/rust/vma-expand.rst
 F:	Documentation/rust/vma-merge-commit.rst
@@ -17619,6 +17620,7 @@ F:	include/linux/brk-rust.h
 F:	include/linux/copy-mm-rust.h
 F:	include/linux/dup-mmap-rust.h
 F:	include/linux/exit-mmap-rust.h
+F:	include/linux/folio-writeback-rust.h
 F:	include/linux/mm-rust.h
 F:	include/linux/mmap-entry-rust.h
 F:	include/linux/mmap-region-complete-rust.h
@@ -17653,12 +17655,14 @@ F:	include/linux/vma-unmap-rust.h
 F:	lib/tests/test_copy_mm.c
 F:	lib/tests/test_dup_mmap.c
 F:	lib/tests/test_exit_mmap.c
+F:	lib/tests/test_folio_writeback.c
 F:	lib/tests/test_mm_lifetime.c
 F:	lib/tests/test_vma_unmap.c
 F:	rust/kernel/brk.rs
 F:	rust/kernel/copy_mm.rs
 F:	rust/kernel/dup_mmap.rs
 F:	rust/kernel/exit_mmap.rs
+F:	rust/kernel/folio_writeback.rs
 F:	rust/helpers/mm.c
 F:	rust/helpers/page.c
 F:	rust/kernel/mm_core.rs

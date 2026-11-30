@@ -139,6 +139,7 @@
 #include <linux/open-entry-rust.h>
 #include <linux/page-alloc-free-rust.h>
 #include <linux/filemap-page-cache-rust.h>
+#include <linux/folio-writeback-rust.h>
 #include <linux/page-fault-core-rust.h>
 #include <linux/page-frag-lifecycle-rust.h>
 #include <linux/page-pool-lifecycle-rust.h>
