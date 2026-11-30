@@ -141,6 +141,7 @@
 #include <linux/filemap-page-cache-rust.h>
 #include <linux/filemap-readahead-rust.h>
 #include <linux/folio-writeback-rust.h>
+#include <linux/writeback-flusher-rust.h>
 #include <linux/page-fault-core-rust.h>
 #include <linux/page-frag-lifecycle-rust.h>
 #include <linux/page-pool-lifecycle-rust.h>

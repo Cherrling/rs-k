@@ -970,6 +970,7 @@ rust_unexported_symbols := \
 	rust_force_page_cache_ra_core \
 	rust_page_cache_sync_ra_core \
 	rust_page_cache_async_ra_core \
+	rust_wb_queue_io_core \
 	get_vm_area \
 	get_vm_area_caller \
 	__get_vm_area_caller \

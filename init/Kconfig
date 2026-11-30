@@ -2567,6 +2567,24 @@ config RUST_FILEMAP_READAHEAD
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_WRITEBACK_FLUSHER
+	bool "Rust implementation of writeback dirty-inode selection"
+	depends on RUST
+	default y
+	help
+	  Use Rust to select expired dirty inodes and advance writeback
+	  flusher queue state.
+
+	  C retains writeback layouts, list and inode locks, state bits,
+	  timestamps, superblock classification, dirty-accounting updates,
+	  tracepoints, and the writeback execution engine.
+
+	  The complete C implementation remains available when this option is
+	  disabled.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_FOLIO_WRITEBACK
 	bool "Rust implementation of folio dirty and writeback state"
 	depends on RUST && MMU

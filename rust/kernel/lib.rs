@@ -139,6 +139,8 @@ mod file_lifecycle;
 mod filemap_page_cache;
 #[cfg(CONFIG_RUST_FILEMAP_READAHEAD)]
 mod filemap_readahead;
+#[cfg(CONFIG_RUST_WRITEBACK_FLUSHER)]
+mod writeback_flusher;
 #[cfg(CONFIG_RUST_FOLIO_WRITEBACK)]
 mod folio_writeback;
 #[cfg(CONFIG_RUST_FIND_BIT)]

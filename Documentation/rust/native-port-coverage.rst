@@ -1250,6 +1250,32 @@ Filemap readahead policy
   history or asynchronous alignment can skip or duplicate a window. A missed
   writeback check can reuse the shared readahead and reclaim folio bit.
 
+Writeback dirty-inode selection
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-writeback-flusher`.
+
+  Rust directly defines ``rust_wb_queue_io_core()``. Rust owns parked-I/O
+  queue promotion, expired dirty-inode selection, oldest-first traversal,
+  dirty-time expiration choices, synchronization queue marking, superblock
+  grouping, dirty-I/O population updates, and queue tracing.
+
+  C retains writeback and inode layouts, intrusive lists, writeback and inode
+  locks, timestamp comparison, inode state bits, superblock classification,
+  dirty-I/O accounting, work construction and execution, page and inode
+  writeback, plugging, scheduling, tracepoints, and the static ``queue_io()``
+  wrapper. C fallback and C-only configurations retain the complete selector.
+
+  Test: Native PREEMPT_RT, lockdep, KASAN, C fallback, and C-only runs each
+  pass 7 of 7 cases on SMP4 and SMP1. The cases cover expiration boundaries,
+  queue order, parked I/O, multi-superblock grouping, periodic and explicit
+  dirty-time cutoffs, future-timestamp failure, state accounting, and four
+  concurrent writeback objects.
+
+  Risk: A wrong boundary can starve old data or write new data early. A wrong
+  list direction can invert ordering. A missed queue state can race redirty
+  paths or hide pending I/O.
+
 High-resolution timer state machine and public entries
   Status: ``migrated``.
 
@@ -3560,7 +3586,8 @@ Public ABI
   ``include/linux/timerqueue.h``, ``include/linux/timer.h``,
   ``include/linux/timer-wheel-rust.h``,
   ``include/linux/folio-writeback-rust.h``,
-  ``include/linux/filemap-readahead-rust.h``, ``include/linux/hrtimer.h``,
+  ``include/linux/filemap-readahead-rust.h``,
+  ``include/linux/writeback-flusher-rust.h``, ``include/linux/hrtimer.h``,
   ``include/linux/itimer-rust.h``, ``include/linux/cpupri.h``,
   ``include/linux/dmapool.h``, ``include/linux/dmapool-rust.h``,
   ``include/linux/objpool.h``, ``include/linux/objpool-rust.h``,
@@ -3701,6 +3728,30 @@ Filemap readahead shared entry boundary
   Exit condition: Rust owns compatible request and state types, page-cache
   allocation and lookup, folio order selection, callbacks, traces, locking,
   and public export metadata without shared C policy entries.
+
+Writeback flusher shared entry boundary
+  Status: ``boundary-retained``.
+
+  Owner: ``include/linux/backing-dev-defs.h``, ``include/linux/fs.h``,
+  ``include/linux/writeback-flusher-rust.h``, ``fs/fs-writeback.c``, and
+  ``rust/kernel/writeback_flusher.rs``.
+
+  Reason: C and Rust share writeback and inode layouts, intrusive list state,
+  writeback and inode locks, inode state bits, dirty timestamps, superblock
+  classification, dirty-I/O accounting, traces, and the writeback execution
+  engine.
+
+  Test: Native, fallback, C-only, KASAN, lockdep, PREEMPT_RT, focused KUnit,
+  full KUnit, filemap-page-cache, folio-writeback, and filemap-readahead paths
+  cover selection, ordering, failure, concurrency, and adjacent dirty-state
+  transitions.
+
+  Risk: A list, timestamp, lock, or state mismatch can lose dirty inodes,
+  invert queue order, block the flusher, or race redirty operations.
+
+  Exit condition: Rust owns compatible writeback and inode queue state,
+  timestamp and state transitions, superblock grouping, accounting, traces,
+  and public scheduling entries without shared C selection code.
 
 High-resolution timer shared entry boundary
   Status: ``boundary-retained``.

@@ -17603,6 +17603,7 @@ F:	Documentation/rust/mremap-resize.rst
 F:	Documentation/rust/mremap-to.rst
 F:	Documentation/rust/native-filemap-readahead.rst
 F:	Documentation/rust/native-folio-writeback.rst
+F:	Documentation/rust/native-writeback-flusher.rst
 F:	Documentation/rust/vma-copy.rst
 F:	Documentation/rust/vma-expand.rst
 F:	Documentation/rust/vma-merge-commit.rst
@@ -17623,6 +17624,7 @@ F:	include/linux/dup-mmap-rust.h
 F:	include/linux/exit-mmap-rust.h
 F:	include/linux/filemap-readahead-rust.h
 F:	include/linux/folio-writeback-rust.h
+F:	include/linux/writeback-flusher-rust.h
 F:	include/linux/mm-rust.h
 F:	include/linux/mmap-entry-rust.h
 F:	include/linux/mmap-region-complete-rust.h
@@ -17655,6 +17657,7 @@ F:	include/linux/vma-resize-rust.h
 F:	include/linux/vma-split-rust.h
 F:	include/linux/vma-unmap-rust.h
 F:	lib/tests/filemap_readahead_kunit.c
+F:	lib/tests/writeback_flusher_kunit.c
 F:	lib/tests/test_copy_mm.c
 F:	lib/tests/test_dup_mmap.c
 F:	lib/tests/test_exit_mmap.c
@@ -17667,6 +17670,7 @@ F:	rust/kernel/dup_mmap.rs
 F:	rust/kernel/exit_mmap.rs
 F:	rust/kernel/filemap_readahead.rs
 F:	rust/kernel/folio_writeback.rs
+F:	rust/kernel/writeback_flusher.rs
 F:	rust/helpers/mm.c
 F:	rust/helpers/page.c
 F:	rust/kernel/mm_core.rs

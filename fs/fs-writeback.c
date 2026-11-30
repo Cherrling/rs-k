@@ -30,6 +30,7 @@
 #include <linux/tracepoint.h>
 #include <linux/device.h>
 #include <linux/memcontrol.h>
+#include <linux/writeback-flusher-rust.h>
 #include "internal.h"
 
 /*
@@ -1539,10 +1540,86 @@ static bool inode_dirtied_after(struct inode *inode, unsigned long t)
 	return ret;
 }
 
+#ifdef CONFIG_RUST_WRITEBACK_FLUSHER
+bool rust_wb_list_empty(const struct list_head *head)
+{
+	return list_empty(head);
+}
+
+struct list_head *rust_wb_list_prev(const struct list_head *node)
+{
+	return node->prev;
+}
+
+void rust_wb_list_move(struct list_head *node, struct list_head *head)
+{
+	list_move(node, head);
+}
+
+void rust_wb_list_splice_init(struct list_head *list, struct list_head *head)
+{
+	list_splice_init(list, head);
+}
+
+struct inode *rust_wb_inode_from_io_list(struct list_head *node)
+{
+	return list_entry(node, struct inode, i_io_list);
+}
+
+void rust_wb_inode_lock(struct inode *inode)
+{
+	spin_lock(&inode->i_lock);
+}
+
+void rust_wb_inode_unlock(struct inode *inode)
+{
+	spin_unlock(&inode->i_lock);
+}
+
+void rust_wb_inode_set_sync_queued(struct inode *inode)
+{
+	inode_state_set(inode, I_SYNC_QUEUED);
+}
+
+bool rust_wb_inode_dirtied_after(struct inode *inode,
+				 unsigned long dirtied_before)
+{
+	return inode_dirtied_after(inode, dirtied_before);
+}
+
+struct super_block *rust_wb_inode_sb(struct inode *inode)
+{
+	return inode->i_sb;
+}
+
+bool rust_wb_is_blkdev_sb(struct super_block *sb)
+{
+	return sb_is_blkdev_sb(sb);
+}
+
+bool rust_wb_io_lists_populated(struct bdi_writeback *wb)
+{
+	return wb_io_lists_populated(wb);
+}
+
+unsigned long rust_wb_default_dirty_time_cutoff(void)
+{
+	return jiffies - dirtytime_expire_interval * HZ;
+}
+
+void rust_wb_trace_queue_io(struct bdi_writeback *wb,
+			    struct wb_writeback_work *work,
+			    unsigned long dirtied_before, int moved)
+{
+	trace_writeback_queue_io(wb, work, dirtied_before, moved);
+}
+#endif /* CONFIG_RUST_WRITEBACK_FLUSHER */
+
 /*
  * Move expired (dirtied before dirtied_before) dirty inodes from
  * @delaying_queue to @dispatch_queue.
  */
+#ifndef CONFIG_RUST_WRITEBACK_FLUSHER
 static int move_expired_inodes(struct list_head *delaying_queue,
 			       struct list_head *dispatch_queue,
 			       unsigned long dirtied_before)
@@ -1593,6 +1670,7 @@ static int move_expired_inodes(struct list_head *delaying_queue,
 out:
 	return moved;
 }
+#endif /* !CONFIG_RUST_WRITEBACK_FLUSHER */
 
 /*
  * Queue all expired dirty inodes for io, eldest first.
@@ -1608,6 +1686,12 @@ out:
 static void queue_io(struct bdi_writeback *wb, struct wb_writeback_work *work,
 		     unsigned long dirtied_before)
 {
+#ifdef CONFIG_RUST_WRITEBACK_FLUSHER
+	LIST_HEAD(tmp);
+
+	assert_spin_locked(&wb->list_lock);
+	rust_wb_queue_io_core(wb, work, dirtied_before, work->for_sync, &tmp);
+#else
 	int moved;
 	unsigned long time_expire_jif = dirtied_before;
 
@@ -1621,7 +1705,29 @@ static void queue_io(struct bdi_writeback *wb, struct wb_writeback_work *work,
 	if (moved)
 		wb_io_lists_populated(wb);
 	trace_writeback_queue_io(wb, work, dirtied_before, moved);
+#endif /* CONFIG_RUST_WRITEBACK_FLUSHER */
 }
+
+#ifdef CONFIG_WRITEBACK_FLUSHER_KUNIT_TEST
+void rust_wb_queue_io_for_test(struct bdi_writeback *wb,
+			       unsigned long dirtied_before, bool for_sync)
+{
+	struct wb_writeback_work work = {
+		.sync_mode = WB_SYNC_NONE,
+		.for_sync = for_sync,
+		.reason = WB_REASON_SYNC,
+	};
+
+	spin_lock(&wb->list_lock);
+	queue_io(wb, &work, dirtied_before);
+	spin_unlock(&wb->list_lock);
+}
+
+unsigned long rust_wb_dirty_time_cutoff_for_test(void)
+{
+	return jiffies - dirtytime_expire_interval * HZ;
+}
+#endif
 
 static int write_inode(struct inode *inode, struct writeback_control *wbc)
 {

@@ -2613,6 +2613,20 @@ config FILEMAP_READAHEAD_KUNIT_TEST
 
 	  If unsure, say N.
 
+config WRITEBACK_FLUSHER_KUNIT_TEST
+	bool "KUnit test for writeback dirty-inode selection" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y && SHMEM
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit tests for expired dirty-inode selection,
+	  queue-state updates, dirty-time boundaries, multi-superblock grouping,
+	  failure paths, and concurrent writeback queues.
+
+	  The same tests run with either the C implementation or the native
+	  Rust implementation selected.
+
+	  If unsure, say N.
+
 config ITIMER_KUNIT_TEST
 	bool "KUnit test for interval timers" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y && POSIX_TIMERS

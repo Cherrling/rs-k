@@ -144,6 +144,7 @@ more details.
     native-timer-wheel
     native-folio-writeback
     native-filemap-readahead
+    native-writeback-flusher
     hrtimer
     completion
     mutex
