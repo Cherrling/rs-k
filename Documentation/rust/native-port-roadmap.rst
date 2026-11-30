@@ -110,7 +110,7 @@ Order             Unit                          Status         Primary ownership
 10                ``filemap-readahead``         complete       Read-ahead sizing, window advance, and retry.
 11                ``writeback-flusher``         complete       Dirty inode selection and flusher state.
 12                ``tcp-v4-receive-entry``      complete       IPv4 TCP receive admission and dispatch.
-13                ``tcp-established-input``     pending        Established receive input and data transition.
+13                ``tcp-established-input``     complete       Established receive input and data transition.
 14                ``tcp-state-input``           pending        TCP state-machine input transitions.
 ================  ============================  =============  =====================================================
 

@@ -3228,6 +3228,21 @@ config TCP_V4_RECEIVE_ENTRY_KUNIT_TEST
 
 	  If unsure, say N.
 
+config TCP_ESTABLISHED_INPUT_KUNIT_TEST
+	bool "KUnit test for TCP established receive input" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y && INET
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit tests for TCP established header
+	  prediction, pure-ACK and data fast paths, slow-path admission,
+	  checksum and flag rejection, failure injection, and concurrent
+	  receive.
+
+	  The behavior cases run with either the C implementation or the native
+	  Rust implementation selected.
+
+	  If unsure, say N.
+
 config TASK_RELEASE_KUNIT_TEST
 	bool "KUnit test for zombie task release" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y

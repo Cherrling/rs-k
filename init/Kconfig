@@ -2891,6 +2891,26 @@ config RUST_TCP_V4_RECEIVE_ENTRY
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_TCP_ESTABLISHED_INPUT
+	bool "Rust implementation of TCP established receive input"
+	depends on RUST_TCP_V4_RECEIVE_ENTRY
+	default y
+	help
+	  Use Rust to directly define the production tcp_rcv_established()
+	  entry. Rust owns header prediction, pure-ACK and data fast paths,
+	  slow-path admission, timestamp recovery, checksum recovery, and
+	  ACK, urgent-data, and receive-queue transitions.
+
+	  C retains socket and skb layouts, ACK and data algorithms, PAWS
+	  validation, receive queues, locks, timers, tracing, statistics, and
+	  packet transmission.
+
+	  The complete C implementation remains available when this option is
+	  disabled.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_TASK_TEARDOWN
 	bool "Rust implementation of final task teardown"
 	depends on RUST

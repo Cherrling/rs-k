@@ -77,6 +77,7 @@
 #include <net/proto_memory.h>
 #include <net/inet_common.h>
 #include <linux/ipsec.h>
+#include <linux/tcp-established-input-rust.h>
 #include <linux/unaligned.h>
 #include <linux/errqueue.h>
 #include <trace/events/tcp.h>
@@ -6504,6 +6505,7 @@ reset:
  *	the rest is checked inline. Fast processing is turned on in
  *	tcp_data_queue when everything is OK.
  */
+#ifndef CONFIG_RUST_TCP_ESTABLISHED_INPUT
 void tcp_rcv_established(struct sock *sk, struct sk_buff *skb)
 {
 	enum skb_drop_reason reason = SKB_DROP_REASON_NOT_SPECIFIED;
@@ -6708,6 +6710,266 @@ csum_error:
 discard:
 	tcp_drop_reason(sk, skb, reason);
 }
+#endif /* !CONFIG_RUST_TCP_ESTABLISHED_INPUT */
+
+#ifdef CONFIG_RUST_TCP_ESTABLISHED_INPUT
+
+void rust_helper_tcp_est_prepare(struct sock *sk, struct sk_buff *skb,
+				 struct rust_tcp_established_packet *packet)
+{
+	const struct tcphdr *th = tcp_hdr(skb);
+	struct tcp_sock *tp = tcp_sk(sk);
+
+	trace_tcp_probe(sk, skb);
+	tcp_mstamp_refresh_inline(tp);
+	tp->rx_opt.saw_tstamp = 0;
+	tp->rx_opt.accecn = 0;
+
+	packet->flag_word = tcp_flag_word(th);
+	packet->pred_flags = tp->pred_flags;
+	packet->seq = TCP_SKB_CB(skb)->seq;
+	packet->end_seq = TCP_SKB_CB(skb)->end_seq;
+	packet->ack_seq = TCP_SKB_CB(skb)->ack_seq;
+	packet->snd_una = tp->snd_una;
+	packet->snd_nxt = tp->snd_nxt;
+	packet->rcv_nxt = tp->rcv_nxt;
+	packet->rcv_wup = tp->rcv_wup;
+	packet->receive_window = tcp_receive_window(tp);
+	packet->len = skb->len;
+	packet->truesize = (int)skb->truesize;
+	packet->forward_alloc = sk->sk_forward_alloc;
+	packet->tcp_header_len = tp->tcp_header_len;
+	packet->timestamp_header_len = sizeof(*th) + TCPOLEN_TSTAMP_ALIGNED;
+	packet->doff = th->doff << 2;
+	packet->acceptable_flags = th->ack || th->rst || th->syn;
+	packet->cached_rx_dst = !!rcu_access_pointer(sk->sk_rx_dst);
+}
+
+void rust_helper_tcp_established_rx_dst_set(struct sock *sk,
+					    struct sk_buff *skb)
+{
+	inet_csk(sk)->icsk_af_ops->sk_rx_dst_set(sk, skb);
+}
+
+bool rust_helper_tcp_established_parse_timestamp(struct sock *sk,
+						 struct sk_buff *skb,
+						 s32 *delta)
+{
+	struct tcp_sock *tp = tcp_sk(sk);
+
+	if (!tcp_parse_aligned_timestamp(tp, tcp_hdr(skb)))
+		return false;
+	*delta = tp->rx_opt.rcv_tsval - tp->rx_opt.ts_recent;
+	return true;
+}
+
+bool rust_helper_tcp_established_checksum(struct sk_buff *skb)
+{
+	return tcp_checksum_complete(skb);
+}
+
+int rust_helper_tcp_established_replace_timestamp(struct sock *sk, s32 delta)
+{
+	return __tcp_replace_ts_recent(tcp_sk(sk), delta);
+}
+
+void rust_helper_tcp_established_ecn(struct sock *sk, struct sk_buff *skb,
+				     unsigned int payload)
+{
+	tcp_ecn_received_counters(sk, skb, payload);
+}
+
+void rust_helper_tcp_established_ecn_payload(struct sock *sk,
+					     struct sk_buff *skb)
+{
+	tcp_ecn_received_counters_payload(sk, skb);
+}
+
+void rust_helper_tcp_established_rtt(struct sock *sk, struct sk_buff *skb)
+{
+	tcp_rcv_rtt_measure_ts(sk, skb);
+}
+
+void rust_helper_tcp_established_hit_stat(struct sock *sk)
+{
+	NET_INC_STATS(sock_net(sk), LINUX_MIB_TCPHPHITS);
+}
+
+void rust_helper_tcp_established_free(struct sk_buff *skb)
+{
+	__kfree_skb(skb);
+}
+
+void rust_helper_tcp_established_cleanup(struct sk_buff *skb)
+{
+	tcp_cleanup_skb(skb);
+}
+
+bool rust_helper_tcp_established_pull(struct sk_buff *skb, unsigned int len)
+{
+	return !!__skb_pull(skb, len);
+}
+
+bool rust_helper_tcp_established_queue(struct sock *sk, struct sk_buff *skb,
+				       bool *fragstolen)
+{
+	return tcp_queue_rcv(sk, skb, fragstolen);
+}
+
+void rust_helper_tcp_established_event_data(struct sock *sk,
+					    struct sk_buff *skb)
+{
+	tcp_event_data_recv(sk, skb);
+}
+
+void rust_helper_tcp_established_data_snd_check(struct sock *sk)
+{
+	tcp_data_snd_check(sk);
+}
+
+bool rust_helper_tcp_established_ack_scheduled(struct sock *sk)
+{
+	return inet_csk_ack_scheduled(sk);
+}
+
+void rust_helper_tcp_established_update_wl(struct sock *sk, u32 seq)
+{
+	tcp_update_wl(tcp_sk(sk), seq);
+}
+
+void rust_helper_tcp_established_ack_snd_check(struct sock *sk)
+{
+	tcp_ack_snd_check(sk);
+}
+
+void rust_helper_tcp_established_fast_ack_snd_check(struct sock *sk)
+{
+	__tcp_ack_snd_check(sk, 0);
+}
+
+void rust_helper_tcp_established_partial_free(struct sk_buff *skb,
+					      bool fragstolen)
+{
+	kfree_skb_partial(skb, fragstolen);
+}
+
+void rust_helper_tcp_established_data_ready(struct sock *sk)
+{
+	tcp_data_ready(sk);
+}
+
+void rust_helper_tcp_established_save_rtt_tsecr(struct sock *sk)
+{
+	struct tcp_sock *tp = tcp_sk(sk);
+
+	tp->rcv_rtt_last_tsecr = tp->rx_opt.rcv_tsecr;
+}
+
+int rust_helper_tcp_established_ack(struct sock *sk, struct sk_buff *skb,
+				    int flag)
+{
+	return tcp_ack(sk, skb, flag);
+}
+
+bool rust_helper_tcp_established_validate(struct sock *sk, struct sk_buff *skb)
+{
+	return tcp_validate_incoming(sk, skb, tcp_hdr(skb), 1);
+}
+
+void rust_helper_tcp_established_urg(struct sock *sk, struct sk_buff *skb)
+{
+	tcp_urg(sk, skb, tcp_hdr(skb));
+}
+
+void rust_helper_tcp_established_data_queue(struct sock *sk,
+					    struct sk_buff *skb)
+{
+	tcp_data_queue(sk, skb);
+}
+
+void rust_helper_tcp_established_input_error(struct sock *sk)
+{
+	TCP_INC_STATS(sock_net(sk), TCP_MIB_INERRS);
+}
+
+void rust_helper_tcp_established_checksum_error(struct sock *sk,
+						struct sk_buff *skb)
+{
+	trace_tcp_bad_csum(skb);
+	TCP_INC_STATS(sock_net(sk), TCP_MIB_CSUMERRORS);
+	TCP_INC_STATS(sock_net(sk), TCP_MIB_INERRS);
+}
+
+void rust_helper_tcp_established_drop(struct sock *sk, struct sk_buff *skb,
+				      unsigned int reason)
+{
+	tcp_drop_reason(sk, skb, reason);
+}
+
+#ifdef CONFIG_TCP_ESTABLISHED_INPUT_KUNIT_TEST
+static atomic_t rust_tcp_established_test_failures = ATOMIC_INIT(0);
+static atomic_t rust_tcp_established_test_failure_count_value = ATOMIC_INIT(0);
+static atomic_t rust_tcp_established_test_events[RUST_TCP_ESTABLISHED_EVENT_MAX];
+static atomic_t rust_tcp_established_test_last_reason_value =
+	ATOMIC_INIT(SKB_NOT_DROPPED_YET);
+
+bool rust_helper_tcp_established_test_failure(unsigned int stage)
+{
+	if (atomic_cmpxchg(&rust_tcp_established_test_failures, stage, 0) !=
+	    stage)
+		return false;
+
+	atomic_inc(&rust_tcp_established_test_failure_count_value);
+	return true;
+}
+
+void rust_tcp_established_test_fail_next(unsigned int stage)
+{
+	atomic_set(&rust_tcp_established_test_failures, stage);
+}
+
+void rust_tcp_established_test_reset(void)
+{
+	unsigned int event;
+
+	atomic_set(&rust_tcp_established_test_failures, 0);
+	atomic_set(&rust_tcp_established_test_failure_count_value, 0);
+	atomic_set(&rust_tcp_established_test_last_reason_value,
+		   SKB_NOT_DROPPED_YET);
+	for (event = 0; event < RUST_TCP_ESTABLISHED_EVENT_MAX; event++)
+		atomic_set(&rust_tcp_established_test_events[event], 0);
+}
+
+unsigned int rust_tcp_established_test_failure_count(void)
+{
+	return atomic_read(&rust_tcp_established_test_failure_count_value);
+}
+
+void rust_helper_tcp_established_test_event(unsigned int event)
+{
+	if (event < RUST_TCP_ESTABLISHED_EVENT_MAX)
+		atomic_inc(&rust_tcp_established_test_events[event]);
+}
+
+unsigned int rust_tcp_established_test_event_count(unsigned int event)
+{
+	if (event >= RUST_TCP_ESTABLISHED_EVENT_MAX)
+		return 0;
+	return atomic_read(&rust_tcp_established_test_events[event]);
+}
+
+void rust_helper_tcp_established_test_reason(unsigned int reason)
+{
+	atomic_set(&rust_tcp_established_test_last_reason_value, reason);
+}
+
+unsigned int rust_tcp_established_test_last_reason(void)
+{
+	return atomic_read(&rust_tcp_established_test_last_reason_value);
+}
+#endif /* CONFIG_TCP_ESTABLISHED_INPUT_KUNIT_TEST */
+
+#endif /* CONFIG_RUST_TCP_ESTABLISHED_INPUT */
 
 void tcp_init_transfer(struct sock *sk, int bpf_op, struct sk_buff *skb)
 {

@@ -71,6 +71,7 @@ more details.
     native-udp-core
     native-tcp-connection-core
     native-tcp-v4-receive
+    native-tcp-established-input
     native-port-coverage
     dup-task-struct
     task-teardown

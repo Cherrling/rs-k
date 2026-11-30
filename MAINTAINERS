@@ -19271,6 +19271,7 @@ F:	Documentation/rust/native-napi-lifecycle.rst
 F:	Documentation/rust/native-netdev-lifecycle.rst
 F:	Documentation/rust/native-network-rx-dispatch.rst
 F:	Documentation/rust/native-tcp-connection-core.rst
+F:	Documentation/rust/native-tcp-established-input.rst
 F:	Documentation/rust/native-tcp-v4-receive.rst
 F:	Documentation/rust/native-udp-core.rst
 F:	Documentation/userspace-api/netlink/
@@ -19290,6 +19291,7 @@ F:	include/linux/network-rx-dispatch-rust.h
 F:	include/linux/network-tx-qdisc-rust.h
 F:	include/linux/route-neigh-lifecycle-rust.h
 F:	include/linux/tcp-connection-rust.h
+F:	include/linux/tcp-established-input-rust.h
 F:	include/linux/tcp-v4-receive-rust.h
 F:	include/linux/udp-core-rust.h
 F:	include/linux/netlink.h
@@ -19321,6 +19323,7 @@ F:	lib/tests/network_rx_dispatch_kunit.c
 F:	lib/tests/network_tx_qdisc_kunit.c
 F:	lib/tests/route_neigh_lifecycle_kunit.c
 F:	lib/tests/tcp_connection_core_kunit.c
+F:	lib/tests/tcp_established_input_kunit.c
 F:	lib/tests/tcp_v4_receive_kunit.c
 F:	net/
 F:	rust/Makefile
@@ -19332,6 +19335,7 @@ F:	rust/kernel/network_rx_dispatch.rs
 F:	rust/kernel/network_tx_qdisc.rs
 F:	rust/kernel/route_neigh_lifecycle.rs
 F:	rust/kernel/tcp_connection.rs
+F:	rust/kernel/tcp_established_input.rs
 F:	rust/kernel/tcp_v4_receive.rs
 F:	samples/pktgen/
 F:	tools/net/

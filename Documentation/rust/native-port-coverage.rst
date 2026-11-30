@@ -3359,6 +3359,50 @@ Exit condition: Rust owns compatible skb, socket, request, and time-wait
 state plus lookup, policy, backlog, callback, statistics, trace, and public
 handler metadata without shared C receive-entry policy.
 
+TCP established receive input
+-----------------------------
+
+Status: ``migrated``.
+
+Evidence: :doc:`native-tcp-established-input`.
+
+Rust directly defines the internal ``tcp_rcv_established()`` entry. Rust owns
+header prediction, pure-ACK and data fast paths, slow-path admission,
+timestamp recovery, checksum recovery, PAWS and sequence validation dispatch,
+ACK and urgent-data ordering, receive-queue admission, skb coalescing release,
+and every final drop transition.
+
+C retains socket, skb, TCP option, and control-block layouts. C also retains
+ACK processing, data queue algorithms, PAWS and sequence validation, RTT,
+ECN, checksum, timestamp, queue, lock, timer, trace, statistics, and packet
+transmission primitives. The helper ABI is in
+``include/linux/tcp-established-input-rust.h``.
+
+Owner: ``include/linux/tcp-established-input-rust.h``,
+``net/ipv4/tcp_input.c``, ``rust/kernel/tcp_established_input.rs``, and
+``rust/Makefile``.
+
+Test: Native PREEMPT_RT, KASAN, and lockdep passed SMP1 and SMP4 with eight of
+eight cases. Fallback and C-only passed seven of seven cases. Coverage
+includes predicted pure-ACK and data paths, real checksum failure, invalid
+flags, shortened headers, slow-path ACK processing, fast-path failure
+injection, and four concurrent receives.
+
+Native ``rust/kernel.o`` defines ``tcp_rcv_established()``. Native
+``net/ipv4/tcp_input.o`` does not define the entry. Fallback and C-only
+``net/ipv4/tcp_input.o`` objects retain the complete C entry.
+``Module.symvers`` contains no export for the internal migrated symbol. GPL
+and proprietary modules reject the entry.
+
+Risk: A wrong prediction can bypass state validation. A wrong timestamp or
+checksum decision can process corrupt state. A wrong queue transition can
+double-free a coalesced skb or lose payload.
+
+Exit condition: Rust owns compatible TCP receive options, sequence, window,
+socket-memory, skb, and queue state plus ACK, validation, checksum, timestamp,
+RTT, trace, and statistics primitives without shared C established-entry
+policy.
+
 Slab cache lifecycle
 --------------------
 
@@ -3799,6 +3843,29 @@ Writeback flusher shared entry boundary
   Exit condition: Rust owns compatible writeback and inode queue state,
   timestamp and state transitions, superblock grouping, accounting, traces,
   and public scheduling entries without shared C selection code.
+
+TCP established receive shared entry boundary
+  Status: ``boundary-retained``.
+
+  Owner: ``include/net/tcp.h``, ``include/linux/tcp-established-input-rust.h``,
+  ``net/ipv4/tcp_input.c``, and ``rust/kernel/tcp_established_input.rs``.
+
+  Reason: C and Rust share TCP socket, option, sequence, window, socket
+  memory, skb, and protocol control-block state. C also owns header parsing,
+  checksum, timestamp, ECN, RTT, ACK, PAWS, urgent-data, queue, lock, timer,
+  trace, statistics, and packet transmission algorithms.
+
+  Test: Native, fallback, C-only, KASAN, lockdep, PREEMPT_RT, focused KUnit,
+  full KUnit, IPv4 receive-entry, connection-core, and UDP paths cover
+  prediction, fast data, checksum, validation, queueing, failure, and
+  concurrency.
+
+  Risk: A packet, option, sequence, memory, or queue mismatch can bypass
+  validation, corrupt receive state, or free or retain an skb twice.
+
+  Exit condition: Rust owns compatible TCP socket, option, window, skb, and
+  queue state plus validation, ACK, timestamp, checksum, RTT, trace, and
+  statistics integration without shared C established-entry policy.
 
 High-resolution timer shared entry boundary
   Status: ``boundary-retained``.
@@ -6316,8 +6383,8 @@ Core networking
   The generic skb lifecycle is complete. Continue with the page and frame,
   receive, transmit, route, neighbour, UDP, and TCP production paths. The
   page, network, route, neighbour, UDP, TCP Wave 2, Wave 3 receive-entry, and
-  TCP connection boundaries are complete. A broader networking inventory
-  remains.
+  TCP established receive boundaries are complete. A broader networking
+  inventory remains.
 
 Device drivers
   Status: ``pending``.
