@@ -53,6 +53,10 @@ of ``prev_balance()``. Rust owns active scheduling-class traversal, class
 balance callback dispatch and ordering, sched_ext skip decisions, and the stop
 decision. The Rust next-task selection path calls the same balance state
 machine directly.
+The ``CONFIG_RUST_SCHED_FAIR_PICK`` option selects a direct Rust definition of
+``pick_task_fair()``. Rust owns the empty-fair-queue decision, current-entity
+update condition, entity-pick retry, core-scheduling short circuit, new-idle
+balance result propagation, and selected-task return.
 The ``CONFIG_RUST_SCHED_PICK_NEXT_TASK`` option selects Rust for the production
 next-task selection path, fair-class fast path, active-class scan, retry
 decision, class callback dispatch, and final class transition.
@@ -137,6 +141,10 @@ Rust owns these production decisions:
   toward the idle class, skipping inactive sched_ext or fair slots, loading
   each optional balance callback, invoking it in class order, and stopping
   when a callback reports runnable work.
+* Defining the production fair-class task-pick entry, checking the fair queue,
+  updating the current entity when needed, retrying an empty entity pick,
+  returning null without balancing when core scheduling is enabled, and
+  interpreting new-idle balancing as retry, empty, or progress.
 * Clearing the deferred scheduling-server pointer, selecting the fair-class
   fast path, invoking the fair and idle pick functions, traversing active
   scheduling classes, restarting after a retry request, invoking class
@@ -171,6 +179,9 @@ and lock pin primitives also remain in C.
 Scheduling-class balance implementations, ordering anchors, the scheduling
 class size, sched_ext static-key queries, and the previous-task balance
 fallback also remain in C.
+Scheduling-class and fair-runqueue field access, EEVDF entity selection,
+current-clock updates, new-idle balancing, task-from-entity conversion, the
+retry sentinel, and the fair-pick fallback also remain in C.
 Scheduling-class pick implementations, class anchors, the class size, the
 retry sentinel, generated runqueue field offsets, task transition helpers, and
 fatal scheduler invariant reporting also remain in C.
@@ -192,6 +203,9 @@ Entry points and ownership
 ``ttwu_state_match()``, ``try_to_wake_up()``, ``ttwu_runnable()``,
 ``ttwu_do_activate()``, ``block_task()``, and ``wakeup_preempt()``. Each
 corresponding C fallback is compiled only when its Rust option is disabled.
+``rust/kernel/sched_fair_pick.rs`` directly defines ``pick_task_fair()``. The
+complete C fallback is compiled only when ``CONFIG_RUST_SCHED_FAIR_PICK`` is
+disabled.
 
 The Rust-to-C calls are:
 
@@ -243,6 +257,10 @@ The Rust-to-C calls are:
 * The fair, idle, and optional sched_ext class anchors, the scheduling-class
   size, the sched_ext static-key state, and scheduling-class balance callback
   implementations reached through indirect calls from Rust.
+* Fair-runqueue emptiness and current-entity state, current-clock update,
+  EEVDF entity selection, task-from-entity conversion, core-scheduling
+  enablement, new-idle balancing, and the retry sentinel used by the fair
+  task-pick entry.
 * The highest and lowest scheduling-class anchors, the fair and idle pick
   functions, the retry-task sentinel, the selected-task transition helper,
   and fatal invariant reporting used by next-task selection.
@@ -269,6 +287,7 @@ Other C-to-Rust production entries are:
 * ``set_next_task()``.
 * ``put_prev_set_next_task()``.
 * ``prev_balance()``.
+* ``pick_task_fair()``.
 * ``rust_sched_pick_next_task()``.
 * ``pick_task()``.
 

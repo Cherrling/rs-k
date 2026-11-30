@@ -9,6 +9,7 @@ struct rq;
 struct rq_flags;
 struct cpumask;
 struct sched_class;
+struct sched_entity;
 struct wake_q_head;
 struct wake_q_node;
 
@@ -483,6 +484,30 @@ unsigned int rust_sched_prev_balance_plan_select(bool has_callback,
 #endif
 
 #endif /* CONFIG_RUST_SCHED_PREV_BALANCE */
+
+#ifdef CONFIG_RUST_SCHED_FAIR_PICK
+
+#define RUST_SCHED_FAIR_PICK_ACTION_AGAIN 0x01
+#define RUST_SCHED_FAIR_PICK_ACTION_RETRY 0x02
+#define RUST_SCHED_FAIR_PICK_ACTION_IDLE 0x04
+#define RUST_SCHED_FAIR_PICK_ACTION_TASK 0x08
+
+bool rust_helper_sched_fair_cfs_empty(struct rq *rq);
+bool rust_helper_sched_fair_curr_on_rq(struct rq *rq);
+void rust_helper_sched_fair_update_curr(struct rq *rq);
+struct sched_entity *rust_helper_sched_fair_pick_entity(struct rq *rq);
+struct task_struct *rust_helper_sched_fair_task_of(struct sched_entity *se);
+bool rust_helper_sched_fair_core_enabled(struct rq *rq);
+int rust_helper_sched_fair_newidle(struct rq *rq, struct rq_flags *rf);
+struct task_struct *rust_helper_sched_fair_retry_task(void);
+struct task_struct *pick_task_fair(struct rq *rq, struct rq_flags *rf);
+
+#ifdef CONFIG_KUNIT
+unsigned int rust_sched_fair_pick_idle_select(bool core_enabled, int new_tasks);
+unsigned int rust_sched_fair_pick_entity_select(bool has_entity);
+#endif
+
+#endif /* CONFIG_RUST_SCHED_FAIR_PICK */
 
 #ifdef CONFIG_RUST_SCHED_PICK_NEXT_TASK
 

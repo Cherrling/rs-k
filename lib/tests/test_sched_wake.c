@@ -56,6 +56,25 @@ static int sched_wake_api_test_thread(void *data)
 	return 0;
 }
 
+#ifdef CONFIG_RUST_SCHED_FAIR_PICK
+struct sched_fair_pick_test_data {
+	struct completion started;
+};
+
+static int sched_fair_pick_test_thread(void *data)
+{
+	struct sched_fair_pick_test_data *worker = data;
+
+	complete(&worker->started);
+	while (!kthread_should_stop()) {
+		schedule();
+		cpu_relax();
+	}
+
+	return 0;
+}
+#endif
+
 static struct task_struct *
 sched_wake_api_test_start(struct kunit *test, struct completion *started)
 {
@@ -762,6 +781,49 @@ static void sched_wake_test_pick_result_plan(struct kunit *test)
 }
 #endif
 
+#ifdef CONFIG_RUST_SCHED_FAIR_PICK
+static void sched_wake_test_fair_pick_plan(struct kunit *test)
+{
+	KUNIT_EXPECT_EQ(test, RUST_SCHED_FAIR_PICK_ACTION_IDLE,
+			rust_sched_fair_pick_idle_select(true, -1));
+	KUNIT_EXPECT_EQ(test, RUST_SCHED_FAIR_PICK_ACTION_RETRY,
+			rust_sched_fair_pick_idle_select(false, -1));
+	KUNIT_EXPECT_EQ(test, RUST_SCHED_FAIR_PICK_ACTION_AGAIN,
+			rust_sched_fair_pick_idle_select(false, 1));
+	KUNIT_EXPECT_EQ(test, RUST_SCHED_FAIR_PICK_ACTION_IDLE,
+			rust_sched_fair_pick_idle_select(false, 0));
+	KUNIT_EXPECT_EQ(test, RUST_SCHED_FAIR_PICK_ACTION_TASK,
+			rust_sched_fair_pick_entity_select(true));
+	KUNIT_EXPECT_EQ(test, RUST_SCHED_FAIR_PICK_ACTION_AGAIN,
+			rust_sched_fair_pick_entity_select(false));
+}
+
+static void sched_wake_test_fair_pick_concurrent(struct kunit *test)
+{
+	struct sched_fair_pick_test_data workers[4] = {};
+	struct task_struct *tasks[ARRAY_SIZE(workers)] = {};
+	int cpu = raw_smp_processor_id();
+	int i;
+
+	for (i = 0; i < ARRAY_SIZE(workers); i++) {
+		init_completion(&workers[i].started);
+		tasks[i] = kthread_create(sched_fair_pick_test_thread,
+					  &workers[i], "sched-fair-pick-test");
+		KUNIT_ASSERT_NOT_ERR_OR_NULL(test, tasks[i]);
+		kthread_bind(tasks[i], cpu);
+		KUNIT_EXPECT_EQ(test, 1, wake_up_process(tasks[i]));
+	}
+
+	for (i = 0; i < ARRAY_SIZE(workers); i++)
+		wait_for_completion(&workers[i].started);
+
+	schedule_timeout_uninterruptible(msecs_to_jiffies(20));
+
+	for (i = 0; i < ARRAY_SIZE(tasks); i++)
+		KUNIT_EXPECT_EQ(test, 0, kthread_stop(tasks[i]));
+}
+#endif
+
 #if defined(CONFIG_RUST_SCHED_TTWU_RUNNABLE) || \
 	defined(CONFIG_RUST_SCHED_TTWU_ACTIVATE)
 static void sched_wake_test_wakeup_state(struct kunit *test)
@@ -1032,6 +1094,10 @@ static struct kunit_case sched_wake_test_cases[] = {
 #ifdef CONFIG_RUST_SCHED_PICK_NEXT_TASK
 	KUNIT_CASE(sched_wake_test_pick_fast_path),
 	KUNIT_CASE(sched_wake_test_pick_result_plan),
+#endif
+#ifdef CONFIG_RUST_SCHED_FAIR_PICK
+	KUNIT_CASE(sched_wake_test_fair_pick_plan),
+	KUNIT_CASE(sched_wake_test_fair_pick_concurrent),
 #endif
 #ifdef CONFIG_RUST_SCHED_BLOCK_TASK
 	KUNIT_CASE(sched_wake_test_block_plan),

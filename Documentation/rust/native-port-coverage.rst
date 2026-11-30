@@ -1393,6 +1393,41 @@ Scheduler previous-task balance entry
   cases. The production symbol table defines ``prev_balance`` in Rust, omits
   the old adapter and its exports, and has no unresolved reference.
 
+Scheduler fair task pick entry
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-sched-fair-pick`.
+
+  Rust directly defines ``pick_task_fair()``. The native C object compiles out
+  the original implementation. Rust owns the empty fair-runqueue decision,
+  current-entity update condition, entity-pick retry, core-scheduling short
+  circuit, new-idle result interpretation, retry-sentinel propagation, and
+  selected-task return. C retains fair-runqueue field access, EEVDF entity
+  selection, current-clock updates, new-idle balancing, task conversion, the
+  retry sentinel, runqueue locking, and the fallback definition.
+
+  Test: The full Native scheduler configuration passed 44 four-vCPU cases and
+  42 one-vCPU cases with 2 skips. The fair-pick C fallback passed 42 and 40
+  cases with 2 one-vCPU skips. C-only passed 5 and 4 cases with 1 one-vCPU
+  skip. PREEMPT_RT, DEBUG_VFS with PREEMPT_RT, and DEBUG_VM with PREEMPT_RT
+  each passed 7 four-vCPU cases and 6 one-vCPU cases with 1 skip. The focused
+  cases cover every empty-queue result, entity retry, and four runnable
+  threads bound to one CPU. ``hrtimer_core`` passed all 25 cases at SMP1 and
+  SMP4. CPU priority passed all 6 SMP4 cases and 3 SMP1 cases with 3
+  topology skips.
+
+  Native ``rust/kernel.o`` defines ``pick_task_fair``. Native
+  ``kernel/sched/fair.o`` has only the narrow helper definitions and an
+  undefined reference to the Rust entry. The final ``vmlinux`` has one
+  definition, and ``pick_task_fair`` has no ``Module.symvers`` or automatic
+  export entry. The C fallback object defines the entry while the Rust object
+  does not. C-only retains the C definition.
+
+  Risk: A wrong queue, entity, or balancing result can return no runnable task,
+  select the wrong task, or corrupt EEVDF accounting. The current exit
+  condition is one correct production entry, complete state-machine and
+  concurrent coverage, and clean symbol ownership in every configuration.
+
 Scheduler core task pick entry
   Status: ``migrated``.
 

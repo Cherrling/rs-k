@@ -135,6 +135,7 @@ more details.
     copy-mm
     dup-mmap
     sched
+    native-sched-fair-pick
     cpupri
     itimer
     timerqueue

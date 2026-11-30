@@ -40,6 +40,7 @@
 #include <linux/sched/isolation.h>
 #include <linux/sched/nohz.h>
 #include <linux/sched/prio.h>
+#include <linux/sched-rust.h>
 #include <linux/static_call.h>
 
 #include <linux/cpuidle.h>
@@ -10278,6 +10279,47 @@ preempt:
 	resched_curr_lazy(rq);
 }
 
+#ifdef CONFIG_RUST_SCHED_FAIR_PICK
+bool rust_helper_sched_fair_cfs_empty(struct rq *rq)
+{
+	return !rq->cfs.h_nr_queued;
+}
+
+bool rust_helper_sched_fair_curr_on_rq(struct rq *rq)
+{
+	return rq->cfs.curr && rq->cfs.curr->on_rq;
+}
+
+void rust_helper_sched_fair_update_curr(struct rq *rq)
+{
+	update_curr_eevdf(&rq->cfs);
+}
+
+struct sched_entity *rust_helper_sched_fair_pick_entity(struct rq *rq)
+{
+	return pick_next_entity(rq, true);
+}
+
+struct task_struct *rust_helper_sched_fair_task_of(struct sched_entity *se)
+{
+	return task_of(se);
+}
+
+bool rust_helper_sched_fair_core_enabled(struct rq *rq)
+{
+	return sched_core_enabled(rq);
+}
+
+int rust_helper_sched_fair_newidle(struct rq *rq, struct rq_flags *rf)
+{
+	return sched_balance_newidle(rq, rf);
+}
+
+struct task_struct *rust_helper_sched_fair_retry_task(void)
+{
+	return RETRY_TASK;
+}
+#else
 struct task_struct *pick_task_fair(struct rq *rq, struct rq_flags *rf)
 	__must_hold(__rq_lockp(rq))
 {
@@ -10312,6 +10354,7 @@ idle:
 		goto again;
 	return NULL;
 }
+#endif /* !CONFIG_RUST_SCHED_FAIR_PICK */
 
 static struct task_struct *
 fair_server_pick_task(struct sched_dl_entity *dl_se, struct rq_flags *rf)
