@@ -231,6 +231,11 @@ disabled.
 fallbacks are compiled only when ``CONFIG_RUST_SCHED_LOAD_BALANCE`` is
 disabled.
 
+``rust/kernel/sched_task_migration.rs`` directly defines
+``select_fallback_rq()`` and ``migration_cpu_stop()``. The complete C
+fallbacks are compiled only when
+``CONFIG_RUST_SCHED_TASK_MIGRATION_AFFINITY`` is disabled.
+
 The Rust-to-C calls are:
 
 * The wake-node compare-exchange and pre-atomic barrier, node-to-task
@@ -271,6 +276,13 @@ The Rust-to-C calls are:
 * The ``cpumask_any()``, ``is_cpu_allowed()``, ``task_cpu()``, and
   ``select_fallback_rq()`` operations used by task CPU selection.
 * The task pi-lock held assertion used by the task CPU selection entry point.
+* The node and task masks, CPU-mask iteration, CPU eligibility, cpuset,
+  possible-CPU and architecture fallback masks, task-mm query, rate limiting,
+  and affinity report used by affinity fallback.
+* The task and runqueue lock sequence, SMP call-function drain, locked state
+  sampling, pending match and stop reservation queries, runqueue clock update,
+  task movement, lock transfer, wake-CPU assignment, stopper rearm, lock
+  release, and pending completion used by migration control.
 * The utilization-clamp, pressure, scheduler-statistics, and core-scheduling
   primitives used by runqueue enqueue and dequeue.
 * The runqueue-held lockdep assertion used by the direct enqueue and dequeue

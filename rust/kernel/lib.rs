@@ -363,6 +363,8 @@ mod sched_core;
 mod sched_fair_pick;
 #[cfg(CONFIG_RUST_SCHED_LOAD_BALANCE)]
 mod sched_load_balance;
+#[cfg(CONFIG_RUST_SCHED_TASK_MIGRATION_AFFINITY)]
+mod sched_task_migration;
 pub mod security;
 #[cfg(CONFIG_RUST_SEMAPHORE)]
 mod semaphore_core;

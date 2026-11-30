@@ -1467,6 +1467,45 @@ Scheduler load-balance control
   condition is one definition per entry, complete fallback behavior, focused
   state-machine coverage, real SMP load movement, and clean symbol ownership.
 
+Scheduler task migration and affinity fallback
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-sched-task-migration`.
+
+  Rust directly defines ``select_fallback_rq()`` and
+  ``migration_cpu_stop()``. Rust owns same-node affinity search, the ordered
+  cpuset, possible-CPU, and architecture fallback progression, fallback
+  reporting admission, migration request interpretation, migrate-disabled
+  handling, pending completion, retry rearm, queue movement versus wake-CPU
+  assignment, and completion ordering. C retains task, runqueue, and pending
+  request layouts, affinity masks, pi and runqueue locks, IRQ state,
+  stop-machine delivery, task movement, CPU topology, scheduling-class
+  affinity callbacks, diagnostics, and complete fallback definitions.
+
+  Test: Native lockdep, PREEMPT_RT, and KASAN runs passed 50 of 51 four-vCPU
+  cases with one topology skip. Each run passed 45 one-vCPU cases with six
+  topology skips. The C fallback passed 28 four-vCPU cases and 26 one-vCPU
+  cases with two skips. C-only passed 5 four-vCPU cases and 4 one-vCPU cases
+  with one skip. DEBUG_VM and DEBUG_VFS builds with PREEMPT_RT passed 12 of 12
+  four-vCPU cases and 8 one-vCPU cases with four topology skips. The focused
+  cases cover every fallback stage, migration pending completion,
+  migrate-disabled completion, retry rearm, queued and blocked destinations,
+  and four simultaneous affinity migrations. The Native hrtimer suite passed
+  25 of 25 cases at SMP1 and SMP4. CPU priority passed 6 SMP4 cases and 3 SMP1
+  cases with three topology skips.
+
+  Native ``rust/kernel.o`` defines both production entries. Native
+  ``kernel/sched/core.o`` has undefined references to both entries. The final
+  kernel has one definition of each. Neither entry has module export or
+  automatic Rust export metadata. The C fallback and C-only objects retain the
+  original definitions.
+
+  Risk: A wrong affinity stage can select a CPU that cannot run the task. A
+  wrong pending decision can release an affinity waiter before movement
+  completes. A wrong retry can lose the task after it changes runqueues. A
+  wrong lock transfer or completion order can corrupt runqueue ownership or
+  expose a stack-allocated pending request.
+
 Scheduler core task pick entry
   Status: ``migrated``.
 

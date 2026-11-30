@@ -949,6 +949,8 @@ rust_unexported_symbols := \
 	pick_task_fair \
 	sched_balance_domains \
 	sched_balance_newidle \
+	select_fallback_rq \
+	migration_cpu_stop \
 	get_vm_area \
 	get_vm_area_caller \
 	__get_vm_area_caller \

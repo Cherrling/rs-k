@@ -1359,6 +1359,25 @@ config RUST_SCHED_LOAD_BALANCE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_SCHED_TASK_MIGRATION_AFFINITY
+	bool "Rust implementation of task migration and affinity fallback"
+	depends on RUST
+	default y
+	help
+	  Use Rust to directly define the select_fallback_rq() and
+	  migration_cpu_stop() control entries. Rust owns affinity fallback
+	  progression, migration request interpretation, pending completion,
+	  migrate-disabled handling, retry rearm, queue movement decisions,
+	  wake-CPU assignment, and failure reporting order.
+
+	  Task and runqueue layouts, affinity masks, task and runqueue locks,
+	  IRQ state, stop-machine delivery, task movement, CPU topology
+	  primitives, scheduling-class affinity callbacks, warning and printing
+	  primitives, and fallback definitions remain in C.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_SCHED_PICK_NEXT_TASK
 	bool "Rust implementation of scheduler next-task selection"
 	depends on RUST

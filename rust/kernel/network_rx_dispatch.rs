@@ -72,6 +72,11 @@ unsafe fn injected_generic_xdp(skb: *mut Skb) {
 
 #[cfg(not(CONFIG_NETWORK_RX_DISPATCH_KUNIT_TEST))]
 #[inline]
+/// Simulates a generic-XDP drop for a focused failure test.
+///
+/// # Safety
+///
+/// `_skb` must be a live receive buffer owned by the test.
 unsafe fn injected_generic_xdp(_skb: *mut Skb) {}
 
 #[inline]

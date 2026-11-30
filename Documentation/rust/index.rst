@@ -137,6 +137,7 @@ more details.
     sched
     native-sched-fair-pick
     native-sched-load-balance
+    native-sched-task-migration
     cpupri
     itimer
     timerqueue

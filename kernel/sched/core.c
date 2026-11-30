@@ -40,6 +40,7 @@
 #include <linux/sched/nohz.h>
 #include <linux/sched/rseq_api.h>
 #include <linux/sched/rt.h>
+#include <linux/sched-task-migration-rust.h>
 
 #include <linux/context_tracking.h>
 #include <linux/cpuset.h>
@@ -3081,6 +3082,97 @@ static struct rq *__migrate_task(struct rq *rq, struct rq_flags *rf,
  * and performs thread migration by bumping thread off CPU then
  * 'pushing' onto another runqueue.
  */
+#ifdef CONFIG_RUST_SCHED_TASK_MIGRATION_AFFINITY
+void rust_helper_migration_stop_begin(void *data,
+				      struct rust_migration_stop_state *state,
+				      struct rq_flags *rf)
+{
+	struct migration_arg *arg = data;
+	struct set_affinity_pending *pending = arg->pending;
+	struct task_struct *p = arg->task;
+	struct rq *rq = this_rq();
+
+	state->rq = rq;
+	state->rf = rf;
+	state->task = p;
+	state->pending = pending;
+	state->dest_cpu = arg->dest_cpu;
+
+	local_irq_save(rf->flags);
+	flush_smp_call_function_queue();
+
+	context_unsafe_alias(rq);
+
+	raw_spin_lock(&p->pi_lock);
+	rq_lock(rq, rf);
+
+	state->task_rq_matches = task_rq(p) == rq;
+	state->pending_mismatch = pending && pending != p->migration_pending;
+	state->migration_disabled = is_migration_disabled(p);
+	state->task_cpu_in_cpus_mask =
+		cpumask_test_cpu(task_cpu(p), &p->cpus_mask);
+	state->task_cpu_in_cpus_ptr =
+		cpumask_test_cpu(task_cpu(p), p->cpus_ptr);
+	state->pending_stop_pending = pending && pending->stop_pending;
+	state->task_on_rq_queued = task_on_rq_queued(p);
+}
+
+void rust_helper_migration_stop_warn_pending(void)
+{
+	WARN_ON_ONCE(1);
+}
+
+void rust_helper_migration_stop_warn_no_rearm(void)
+{
+	WARN_ON_ONCE(1);
+}
+
+void rust_helper_migration_clear(struct rust_migration_stop_state *state)
+{
+	state->task->migration_pending = NULL;
+}
+
+void rust_helper_migration_stop_move(struct rust_migration_stop_state *state)
+{
+	struct rq *rq = state->rq;
+
+	update_rq_clock(rq);
+	state->rq = __migrate_task(rq, state->rf, state->task, state->dest_cpu);
+}
+
+void rust_helper_migration_stop_wake(struct rust_migration_stop_state *state)
+{
+	state->task->wake_cpu = state->dest_cpu;
+}
+
+void rust_helper_migration_stop_rearm(struct rust_migration_stop_state *state)
+{
+	struct set_affinity_pending *pending = state->pending;
+	struct task_struct *p = state->task;
+
+	preempt_disable();
+	rq_unlock(state->rq, state->rf);
+	raw_spin_unlock_irqrestore(&p->pi_lock, state->rf->flags);
+	stop_one_cpu_nowait(task_cpu(p), migration_cpu_stop, &pending->arg,
+			    &pending->stop_work);
+	preempt_enable();
+}
+
+void rust_helper_migration_stop_finish(struct rust_migration_stop_state *state,
+				       bool complete)
+{
+	struct set_affinity_pending *pending = state->pending;
+	struct task_struct *p = state->task;
+
+	if (pending)
+		pending->stop_pending = false;
+	rq_unlock(state->rq, state->rf);
+	raw_spin_unlock_irqrestore(&p->pi_lock, state->rf->flags);
+
+	if (complete)
+		complete_all(&pending->done);
+}
+#else
 static int migration_cpu_stop(void *data)
 {
 	struct migration_arg *arg = data;
@@ -3194,6 +3286,7 @@ out:
 
 	return 0;
 }
+#endif /* CONFIG_RUST_SCHED_TASK_MIGRATION_AFFINITY */
 
 int push_cpu_stop(void *arg)
 {
@@ -4022,6 +4115,7 @@ EXPORT_SYMBOL_GPL(kick_process);
  * select_task_rq() below may allow selection of !active CPUs in order
  * to satisfy the above rules.
  */
+#ifndef CONFIG_RUST_SCHED_TASK_MIGRATION_AFFINITY
 static int select_fallback_rq(int cpu, struct task_struct *p)
 {
 	int nid = cpu_to_node(cpu);
@@ -4086,6 +4180,74 @@ out:
 
 	return dest_cpu;
 }
+#else
+int rust_helper_sched_fallback_cpu_to_node(int cpu)
+{
+	return cpu_to_node(cpu);
+}
+
+const struct cpumask *rust_helper_sched_fallback_node_mask(int nid)
+{
+	return cpumask_of_node(nid);
+}
+
+const struct cpumask *
+rust_helper_sched_fallback_task_cpus(const struct task_struct *task)
+{
+	return task->cpus_ptr;
+}
+
+int rust_helper_sched_fallback_first_cpu(const struct cpumask *mask)
+{
+	return cpumask_first(mask);
+}
+
+int rust_helper_sched_fallback_next_cpu(const struct cpumask *mask, int cpu)
+{
+	return cpumask_next(cpu, mask);
+}
+
+int rust_helper_sched_fallback_nr_cpu_ids(void)
+{
+	return nr_cpu_ids;
+}
+
+bool rust_helper_sched_fallback_cpu_allowed(struct task_struct *task, int cpu)
+{
+	return is_cpu_allowed(task, cpu);
+}
+
+bool rust_helper_sched_fallback_cpuset(struct task_struct *task)
+{
+	return cpuset_cpus_allowed_fallback(task);
+}
+
+void rust_helper_sched_fallback_set_fallback(struct task_struct *task)
+{
+	set_cpus_allowed_force(task, task_cpu_fallback_mask(task));
+}
+
+bool rust_helper_sched_fallback_task_has_mm(const struct task_struct *task)
+{
+	return task->mm;
+}
+
+bool rust_helper_sched_fallback_rate_limit(void)
+{
+	return __printk_ratelimit("select_fallback_rq");
+}
+
+void rust_helper_sched_fallback_report(struct task_struct *task, int cpu)
+{
+	printk_deferred("process %d (%s) no longer affine to cpu%d\n",
+			task_pid_nr(task), task->comm, cpu);
+}
+
+__noreturn void rust_helper_sched_fallback_bug(void)
+{
+	BUG();
+}
+#endif /* CONFIG_RUST_SCHED_TASK_MIGRATION_AFFINITY */
 
 #ifdef CONFIG_RUST_SCHED_SELECT_TASK_RQ
 int rust_helper_sched_select_task_rq_cpumask_any(const struct cpumask *mask)

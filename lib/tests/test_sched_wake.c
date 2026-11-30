@@ -13,6 +13,7 @@
 #include <linux/sched.h>
 #include <linux/sched/idle.h>
 #include <linux/sched-load-balance-rust.h>
+#include <linux/sched-task-migration-rust.h>
 #include <linux/sched/smt.h>
 #include <linux/sched/wake_q.h>
 #include <linux/sched-rust.h>
@@ -96,6 +97,102 @@ static int sched_load_balance_test_thread(void *data)
 	}
 
 	return 0;
+}
+#endif
+
+#ifdef CONFIG_RUST_SCHED_TASK_MIGRATION_AFFINITY
+struct sched_affinity_test_data {
+	struct completion started;
+	unsigned long seen[BITS_TO_LONGS(NR_CPUS)];
+};
+
+static int sched_affinity_test_thread(void *data)
+{
+	struct sched_affinity_test_data *worker = data;
+
+	complete(&worker->started);
+	while (!kthread_should_stop()) {
+		set_bit(raw_smp_processor_id(), worker->seen);
+		cpu_relax();
+	}
+
+	return 0;
+}
+
+struct sched_affinity_setter_data {
+	struct task_struct *target;
+	struct completion started;
+	struct completion done;
+	int cpu;
+	int ret;
+};
+
+static int sched_affinity_setter_thread(void *data)
+{
+	struct sched_affinity_setter_data *setter = data;
+
+	complete(&setter->started);
+	setter->ret =
+		set_cpus_allowed_ptr(setter->target, cpumask_of(setter->cpu));
+	complete(&setter->done);
+	while (!kthread_should_stop())
+		schedule_timeout_interruptible(1);
+	return 0;
+}
+
+struct sched_affinity_disable_data {
+	struct completion disabled;
+	struct completion enabled;
+	bool release;
+};
+
+enum {
+	SCHED_AFFINITY_WORKERS = 4,
+	SCHED_AFFINITY_SETTERS = 2,
+};
+
+struct sched_affinity_concurrent_data {
+	struct sched_affinity_test_data workers[SCHED_AFFINITY_WORKERS];
+	struct sched_affinity_setter_data setters[SCHED_AFFINITY_WORKERS]
+						 [SCHED_AFFINITY_SETTERS];
+	struct task_struct *tasks[SCHED_AFFINITY_WORKERS];
+	struct task_struct
+		*setter_tasks[SCHED_AFFINITY_WORKERS][SCHED_AFFINITY_SETTERS];
+};
+
+static int sched_affinity_disable_thread(void *data)
+{
+	struct sched_affinity_disable_data *worker = data;
+
+	migrate_disable();
+	complete(&worker->disabled);
+	while (!READ_ONCE(worker->release))
+		cpu_relax();
+	migrate_enable();
+	complete(&worker->enabled);
+	while (!kthread_should_stop())
+		schedule_timeout_interruptible(1);
+
+	return 0;
+}
+
+static struct task_struct *
+sched_affinity_start(struct sched_affinity_setter_data *setter,
+		     struct task_struct *target, int cpu, int controller_cpu)
+{
+	struct task_struct *task;
+
+	setter->target = target;
+	setter->cpu = cpu;
+	init_completion(&setter->started);
+	init_completion(&setter->done);
+	task = kthread_create(sched_affinity_setter_thread, setter,
+			      "sched-affinity-set");
+	if (IS_ERR(task))
+		return task;
+	kthread_bind(task, controller_cpu);
+	wake_up_process(task);
+	return task;
 }
 #endif
 
@@ -968,6 +1065,217 @@ static void sched_wake_test_load_balance_moves_load(struct kunit *test)
 }
 #endif
 
+#ifdef CONFIG_RUST_SCHED_TASK_MIGRATION_AFFINITY
+static void sched_wake_test_task_migration_plan(struct kunit *test)
+{
+	unsigned int fallback_plan;
+	bool fallback_report;
+
+	fallback_plan =
+		rust_sched_fallback_next(RUST_SCHED_FALLBACK_CPUSET, true);
+	KUNIT_EXPECT_EQ(test, RUST_SCHED_FALLBACK_POSSIBLE, fallback_plan);
+	fallback_plan =
+		rust_sched_fallback_next(RUST_SCHED_FALLBACK_CPUSET, false);
+	KUNIT_EXPECT_EQ(test,
+			RUST_SCHED_FALLBACK_FAIL | RUST_SCHED_FALLBACK_FORCE,
+			fallback_plan);
+	fallback_plan =
+		rust_sched_fallback_next(RUST_SCHED_FALLBACK_POSSIBLE, true);
+	KUNIT_EXPECT_EQ(test,
+			RUST_SCHED_FALLBACK_FAIL | RUST_SCHED_FALLBACK_FORCE,
+			fallback_plan);
+	fallback_plan =
+		rust_sched_fallback_next(RUST_SCHED_FALLBACK_FAIL, false);
+	KUNIT_EXPECT_EQ(test, RUST_SCHED_FALLBACK_FAIL, fallback_plan);
+
+	fallback_report =
+		rust_fallback_report(RUST_SCHED_FALLBACK_CPUSET, true, true);
+	KUNIT_EXPECT_FALSE(test, fallback_report);
+	fallback_report =
+		rust_fallback_report(RUST_SCHED_FALLBACK_POSSIBLE, false, true);
+	KUNIT_EXPECT_FALSE(test, fallback_report);
+	fallback_report =
+		rust_fallback_report(RUST_SCHED_FALLBACK_POSSIBLE, true, false);
+	KUNIT_EXPECT_FALSE(test, fallback_report);
+	fallback_report =
+		rust_fallback_report(RUST_SCHED_FALLBACK_POSSIBLE, true, true);
+	KUNIT_EXPECT_TRUE(test, fallback_report);
+
+	KUNIT_EXPECT_EQ(test,
+			RUST_SCHED_MIGRATION_STOP_MOVE |
+				RUST_SCHED_MIGRATION_STOP_FINISH,
+			rust_sched_migration_stop_select(true, false, false,
+							 false, false, true));
+	KUNIT_EXPECT_EQ(test,
+			RUST_SCHED_MIGRATION_STOP_WAKE |
+				RUST_SCHED_MIGRATION_STOP_FINISH,
+			rust_sched_migration_stop_select(true, false, false,
+							 false, false, false));
+	KUNIT_EXPECT_EQ(test, RUST_SCHED_MIGRATION_STOP_FINISH,
+			rust_sched_migration_stop_select(true, true, true,
+							 false, false, true));
+	KUNIT_EXPECT_EQ(test,
+			RUST_SCHED_MIGRATION_STOP_CLEAR_PENDING |
+				RUST_SCHED_MIGRATION_STOP_COMPLETE |
+				RUST_SCHED_MIGRATION_STOP_FINISH,
+			rust_sched_migration_stop_select(true, true, false,
+							 true, false, true));
+	KUNIT_EXPECT_EQ(test,
+			RUST_SCHED_MIGRATION_STOP_CLEAR_PENDING |
+				RUST_SCHED_MIGRATION_STOP_COMPLETE |
+				RUST_SCHED_MIGRATION_STOP_MOVE |
+				RUST_SCHED_MIGRATION_STOP_FINISH,
+			rust_sched_migration_stop_select(true, true, false,
+							 false, false, true));
+	KUNIT_EXPECT_EQ(test,
+			RUST_SCHED_MIGRATION_STOP_CLEAR_PENDING |
+				RUST_SCHED_MIGRATION_STOP_COMPLETE |
+				RUST_SCHED_MIGRATION_STOP_WAKE |
+				RUST_SCHED_MIGRATION_STOP_FINISH,
+			rust_sched_migration_stop_select(true, true, false,
+							 false, false, false));
+	KUNIT_EXPECT_EQ(test, RUST_SCHED_MIGRATION_STOP_FINISH,
+			rust_sched_migration_stop_select(false, false, false,
+							 false, false, true));
+	KUNIT_EXPECT_EQ(test,
+			RUST_SCHED_MIGRATION_STOP_CLEAR_PENDING |
+				RUST_SCHED_MIGRATION_STOP_COMPLETE |
+				RUST_SCHED_MIGRATION_STOP_FINISH,
+			rust_sched_migration_stop_select(false, true, false,
+							 false, true, false));
+	KUNIT_EXPECT_EQ(test, RUST_SCHED_MIGRATION_STOP_REARM,
+			rust_sched_migration_stop_select(false, true, false,
+							 false, false, true));
+	KUNIT_EXPECT_TRUE(test,
+			  rust_sched_migration_stop_rearm_select(true, false));
+	KUNIT_EXPECT_FALSE(test,
+			   rust_sched_migration_stop_rearm_select(true, true));
+	KUNIT_EXPECT_FALSE(test, rust_sched_migration_stop_rearm_select(false,
+									false));
+}
+
+static void sched_wake_test_task_migration_concurrent(struct kunit *test)
+{
+	struct sched_affinity_concurrent_data *data;
+	int cpu_a = raw_smp_processor_id();
+	int cpu_b;
+	int i, j;
+
+	if (num_online_cpus() < 2)
+		kunit_skip(test, "affinity migration needs two online CPUs");
+	cpu_b = cpumask_any_but(cpu_online_mask, cpu_a);
+	if (cpu_b >= nr_cpu_ids)
+		kunit_skip(test,
+			   "affinity migration needs a second online CPU");
+
+	data = kunit_kzalloc(test, sizeof(*data), GFP_KERNEL);
+	KUNIT_ASSERT_NOT_NULL(test, data);
+
+	for (i = 0; i < SCHED_AFFINITY_WORKERS; i++) {
+		init_completion(&data->workers[i].started);
+		data->tasks[i] = kthread_create(sched_affinity_test_thread,
+						&data->workers[i],
+						"sched-affinity-test");
+		KUNIT_ASSERT_NOT_ERR_OR_NULL(test, data->tasks[i]);
+		KUNIT_EXPECT_EQ(test, 0,
+				set_cpus_allowed_ptr(data->tasks[i],
+						     cpumask_of(cpu_a)));
+		KUNIT_EXPECT_EQ(test, 1, wake_up_process(data->tasks[i]));
+		wait_for_completion(&data->workers[i].started);
+	}
+
+	for (i = 0; i < SCHED_AFFINITY_WORKERS; i++) {
+		for (j = 0; j < SCHED_AFFINITY_SETTERS; j++) {
+			struct task_struct *setter_task;
+
+			setter_task = sched_affinity_start(&data->setters[i][j],
+							   data->tasks[i],
+							   cpu_b, cpu_a);
+			data->setter_tasks[i][j] = setter_task;
+			KUNIT_ASSERT_NOT_ERR_OR_NULL(test,
+						     data->setter_tasks[i][j]);
+		}
+	}
+
+	for (i = 0; i < SCHED_AFFINITY_WORKERS; i++) {
+		for (j = 0; j < SCHED_AFFINITY_SETTERS; j++) {
+			wait_for_completion(&data->setters[i][j].started);
+			wait_for_completion(&data->setters[i][j].done);
+			KUNIT_EXPECT_EQ(test, 0, data->setters[i][j].ret);
+			KUNIT_EXPECT_EQ(test, 0,
+					kthread_stop(data->setter_tasks[i][j]));
+		}
+	}
+
+	for (i = 0; i < SCHED_AFFINITY_WORKERS; i++) {
+		KUNIT_EXPECT_EQ(test, 0,
+				set_cpus_allowed_ptr(data->tasks[i],
+						     cpumask_of(cpu_b)));
+	}
+	for (i = 0; i < 50; i++) {
+		int seen = 0;
+
+		for (j = 0; j < SCHED_AFFINITY_WORKERS; j++)
+			seen += test_bit(cpu_b, data->workers[j].seen);
+		if (seen == SCHED_AFFINITY_WORKERS)
+			break;
+		msleep(100);
+	}
+	for (i = 0; i < SCHED_AFFINITY_WORKERS; i++) {
+		KUNIT_EXPECT_TRUE(test, test_bit(cpu_b, data->workers[i].seen));
+		KUNIT_EXPECT_EQ(test, 0, kthread_stop(data->tasks[i]));
+	}
+}
+
+static void sched_wake_test_task_migration_disabled(struct kunit *test)
+{
+	struct sched_affinity_disable_data worker = {};
+	struct sched_affinity_setter_data setters[2] = {};
+	struct task_struct *setter_tasks[ARRAY_SIZE(setters)] = {};
+	struct task_struct *task;
+	int cpu_a = raw_smp_processor_id();
+	int cpu_b;
+	int i;
+
+	if (num_online_cpus() < 2)
+		kunit_skip(test, "migrate-disable test needs two online CPUs");
+	cpu_b = cpumask_any_but(cpu_online_mask, cpu_a);
+	if (cpu_b >= nr_cpu_ids)
+		kunit_skip(test,
+			   "migrate-disable test needs a second online CPU");
+
+	init_completion(&worker.disabled);
+	init_completion(&worker.enabled);
+	task = kthread_create(sched_affinity_disable_thread, &worker,
+			      "sched-migrate-disable");
+	KUNIT_ASSERT_NOT_ERR_OR_NULL(test, task);
+	kthread_bind(task, cpu_b);
+	KUNIT_EXPECT_EQ(test, 1, wake_up_process(task));
+	wait_for_completion(&worker.disabled);
+
+	for (i = 0; i < ARRAY_SIZE(setters); i++) {
+		setter_tasks[i] =
+			sched_affinity_start(&setters[i], task, cpu_a, cpu_a);
+		KUNIT_ASSERT_NOT_ERR_OR_NULL(test, setter_tasks[i]);
+	}
+
+	for (i = 0; i < ARRAY_SIZE(setters); i++)
+		wait_for_completion(&setters[i].started);
+	msleep(20);
+	KUNIT_EXPECT_FALSE(test, completion_done(&setters[0].done));
+	WRITE_ONCE(worker.release, true);
+	wait_for_completion(&worker.enabled);
+
+	for (i = 0; i < ARRAY_SIZE(setters); i++) {
+		wait_for_completion(&setters[i].done);
+		KUNIT_EXPECT_EQ(test, 0, setters[i].ret);
+		KUNIT_EXPECT_EQ(test, 0, kthread_stop(setter_tasks[i]));
+	}
+	KUNIT_EXPECT_EQ(test, cpu_a, task_cpu(task));
+	KUNIT_EXPECT_EQ(test, 0, kthread_stop(task));
+}
+#endif
+
 #if defined(CONFIG_RUST_SCHED_TTWU_RUNNABLE) || \
 	defined(CONFIG_RUST_SCHED_TTWU_ACTIVATE)
 static void sched_wake_test_wakeup_state(struct kunit *test)
@@ -1246,6 +1554,11 @@ static struct kunit_case sched_wake_test_cases[] = {
 #ifdef CONFIG_RUST_SCHED_LOAD_BALANCE
 	KUNIT_CASE(sched_wake_test_load_balance_plan),
 	KUNIT_CASE(sched_wake_test_load_balance_moves_load),
+#endif
+#ifdef CONFIG_RUST_SCHED_TASK_MIGRATION_AFFINITY
+	KUNIT_CASE(sched_wake_test_task_migration_plan),
+	KUNIT_CASE(sched_wake_test_task_migration_concurrent),
+	KUNIT_CASE(sched_wake_test_task_migration_disabled),
 #endif
 #ifdef CONFIG_RUST_SCHED_BLOCK_TASK
 	KUNIT_CASE(sched_wake_test_block_plan),

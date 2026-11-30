@@ -228,6 +228,7 @@ unsafe extern "C" fn filename_lookup(
         error => error,
     };
     #[cfg(not(CONFIG_PATH_LOOKUP_KUNIT_TEST))]
+    // SAFETY: The local nameidata is initialized and this path owns it.
     let mut retval = unsafe { path_lookupat_inner(nd.as_mut_ptr(), first_flags, path) };
 
     if retval == -(bindings::ECHILD as c_int) {
@@ -326,6 +327,7 @@ unsafe fn filename_parentat_inner(
         error => error,
     };
     #[cfg(not(CONFIG_PATH_LOOKUP_KUNIT_TEST))]
+    // SAFETY: The local nameidata is initialized and this path owns it.
     let mut retval = unsafe { path_parentat_inner(nd.as_mut_ptr(), first_flags, parent) };
 
     if retval == -(bindings::ECHILD as c_int) {

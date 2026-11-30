@@ -624,6 +624,7 @@ unsafe fn cleanup_detached_mnt(mnt: *mut Mount) {
 #[inline]
 unsafe fn assert_detached_from_namespace(mnt: *mut Mount) {
     #[cfg(CONFIG_DEBUG_VFS)]
+    // SAFETY: The caller guarantees that the mount reference is live.
     if unsafe { bindings::rust_helper_mnt_has_namespace(mnt) } {
         // SAFETY: This is the original VFS_BUG_ON(mnt->mnt_ns) invariant.
         unsafe { bindings::BUG() }
