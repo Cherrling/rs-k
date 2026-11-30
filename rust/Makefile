@@ -951,6 +951,13 @@ rust_unexported_symbols := \
 	sched_balance_newidle \
 	select_fallback_rq \
 	migration_cpu_stop \
+	__mod_timer \
+	__timer_delete \
+	__try_to_del_timer_sync \
+	__timer_delete_sync \
+	__run_timer_base \
+	timers_prepare_cpu \
+	timers_dead_cpu \
 	get_vm_area \
 	get_vm_area_caller \
 	__get_vm_area_caller \

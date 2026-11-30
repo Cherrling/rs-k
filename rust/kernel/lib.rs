@@ -422,6 +422,8 @@ mod tcp_connection;
 pub mod time;
 #[cfg(CONFIG_RUST_TIMERQUEUE)]
 mod timerqueue_core;
+#[cfg(CONFIG_RUST_TIMER_WHEEL)]
+mod timer_wheel;
 pub mod tracepoint;
 pub mod transmute;
 pub mod types;

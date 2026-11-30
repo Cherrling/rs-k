@@ -211,6 +211,7 @@
 #include <linux/task-rust.h>
 #include <linux/task_work.h>
 #include <linux/task-work-rust.h>
+#include <linux/timer-wheel-rust.h>
 #include <linux/tracepoint.h>
 #include <linux/usb.h>
 #include <linux/vma-copy-rust.h>

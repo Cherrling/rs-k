@@ -44,6 +44,7 @@
 #include <linux/compat.h>
 #include <linux/random.h>
 #include <linux/sysctl.h>
+#include <linux/timer-wheel-rust.h>
 
 #include <linux/uaccess.h>
 #include <asm/unistd.h>
@@ -894,6 +895,7 @@ static inline void detach_timer(struct timer_list *timer, bool clear_pending)
 	entry->next = LIST_POISON2;
 }
 
+#ifndef CONFIG_RUST_TIMER_WHEEL
 static int detach_if_pending(struct timer_list *timer, struct timer_base *base,
 			     bool clear_pending)
 {
@@ -910,6 +912,7 @@ static int detach_if_pending(struct timer_list *timer, struct timer_base *base,
 	detach_timer(timer, clear_pending);
 	return 1;
 }
+#endif /* !CONFIG_RUST_TIMER_WHEEL */
 
 static inline struct timer_base *get_timer_cpu_base(u32 tflags, u32 cpu)
 {
@@ -1010,10 +1013,209 @@ static struct timer_base *lock_timer_base(struct timer_list *timer,
 	}
 }
 
+#ifdef CONFIG_RUST_TIMER_WHEEL
+void rust_helper_timer_wheel_debug_assert_init(struct timer_list *timer)
+{
+	debug_assert_init(timer);
+}
+
+bool rust_helper_timer_wheel_pending(const struct timer_list *timer)
+{
+	return timer_pending(timer);
+}
+
+bool rust_helper_timer_wheel_warn_pending(void)
+{
+	return WARN_ON_ONCE(1);
+}
+
+void rust_helper_timer_wheel_lock(struct timer_list *timer,
+				  struct timer_wheel_lock *lock)
+{
+	lock->base = lock_timer_base(timer, &lock->flags);
+}
+
+void rust_helper_timer_wheel_unlock(const struct timer_wheel_lock *lock)
+{
+	raw_spin_unlock_irqrestore(&lock->base->lock, lock->flags);
+}
+
+void rust_helper_timer_wheel_switch_base(struct timer_wheel_lock *lock,
+					 struct timer_base *new_base)
+{
+	raw_spin_unlock(&lock->base->lock);
+	lock->base = new_base;
+	raw_spin_lock(&new_base->lock);
+}
+
+unsigned long rust_helper_timer_wheel_jiffies(void)
+{
+	return jiffies;
+}
+
+unsigned long rust_helper_timer_wheel_base_clk(const struct timer_base *base)
+{
+	return base->clk;
+}
+
+void rust_helper_timer_wheel_set_base_clk(struct timer_base *base,
+					  unsigned long clk)
+{
+	base->clk = clk;
+}
+
+unsigned long
+rust_helper_timer_wheel_base_next_expiry(const struct timer_base *base)
+{
+	return READ_ONCE(base->next_expiry);
+}
+
+void rust_helper_timer_wheel_set_base_next_expiry(struct timer_base *base,
+						  unsigned long next_expiry)
+{
+	WRITE_ONCE(base->next_expiry, next_expiry);
+}
+
+bool rust_helper_timer_wheel_base_recalc(const struct timer_base *base)
+{
+	return base->next_expiry_recalc;
+}
+
+void rust_helper_timer_wheel_set_base_recalc(struct timer_base *base,
+					     bool recalc)
+{
+	base->next_expiry_recalc = recalc;
+}
+
+bool rust_helper_timer_wheel_base_pending(const struct timer_base *base)
+{
+	return base->timers_pending;
+}
+
+void rust_helper_timer_wheel_set_base_pending(struct timer_base *base,
+					      bool pending)
+{
+	base->timers_pending = pending;
+}
+
+int rust_helper_timer_wheel_base_cpu(const struct timer_base *base)
+{
+	return base->cpu;
+}
+
+struct timer_list *
+rust_helper_timer_wheel_base_running(const struct timer_base *base)
+{
+	return base->running_timer;
+}
+
+void rust_helper_timer_wheel_set_base_running(struct timer_base *base,
+					      struct timer_list *timer)
+{
+	base->running_timer = timer;
+}
+
+struct timer_base *
+rust_helper_timer_wheel_this_cpu_base(unsigned int timer_flags)
+{
+	return get_timer_this_cpu_base(timer_flags);
+}
+
+struct timer_base *rust_helper_timer_wheel_cpu_base(unsigned int timer_flags,
+						    int cpu)
+{
+	return get_timer_cpu_base(timer_flags, cpu);
+}
+
+struct timer_base *rust_helper_timer_wheel_cpu_base_index(unsigned int cpu,
+							  unsigned int index)
+{
+	return per_cpu_ptr(&timer_bases[index], cpu);
+}
+
+void rust_helper_timer_wheel_forward_warn(void)
+{
+	WARN_ON_ONCE(1);
+}
+
+void rust_helper_timer_wheel_debug_activate(struct timer_list *timer)
+{
+	debug_timer_activate(timer);
+}
+
+bool rust_helper_timer_wheel_bucket_singular(struct timer_base *base,
+					     struct timer_list *timer,
+					     unsigned int idx)
+{
+	return hlist_is_singular_node(&timer->entry, base->vectors + idx);
+}
+
+void rust_helper_timer_wheel_detach(struct timer_list *timer,
+				    bool clear_pending)
+{
+	detach_timer(timer, clear_pending);
+}
+
+void rust_helper_timer_wheel_link(struct timer_base *base,
+				  struct timer_list *timer, unsigned int idx,
+				  unsigned long bucket_expiry)
+{
+	hlist_add_head(&timer->entry, base->vectors + idx);
+	__set_bit(idx, base->pending_map);
+	timer_set_idx(timer, idx);
+	trace_timer_start(timer, bucket_expiry);
+}
+
+void rust_helper_timer_wheel_publish_first(struct timer_base *base,
+					   struct timer_list *timer,
+					   unsigned long bucket_expiry)
+{
+	WRITE_ONCE(base->next_expiry, bucket_expiry);
+	base->timers_pending = true;
+	base->next_expiry_recalc = false;
+	trigger_dyntick_cpu(base, timer);
+}
+
+bool rust_helper_timer_wheel_clear_bucket(struct timer_base *base,
+					  unsigned int idx)
+{
+	return __test_and_clear_bit(idx, base->pending_map);
+}
+
+void rust_helper_timer_wheel_move_bucket(struct timer_base *base,
+					 unsigned int idx,
+					 struct hlist_head *head)
+{
+	hlist_move_list(base->vectors + idx, head);
+}
+
+unsigned long rust_helper_timer_wheel_next_bit(const struct timer_base *base,
+					       unsigned long end,
+					       unsigned long start)
+{
+	return find_next_bit(base->pending_map, end, start);
+}
+
+void rust_helper_timer_wheel_reset_base(struct timer_base *base)
+{
+	base->clk = jiffies;
+	base->next_expiry = base->clk + TIMER_NEXT_MAX_DELTA;
+	base->next_expiry_recalc = false;
+	base->timers_pending = false;
+	base->is_idle = false;
+}
+
+void rust_helper_timer_wheel_cpu_relax(void)
+{
+	cpu_relax();
+}
+#endif /* CONFIG_RUST_TIMER_WHEEL */
+
 #define MOD_TIMER_PENDING_ONLY		0x01
 #define MOD_TIMER_REDUCE		0x02
 #define MOD_TIMER_NOTPENDING		0x04
 
+#ifndef CONFIG_RUST_TIMER_WHEEL
 static inline int
 __mod_timer(struct timer_list *timer, unsigned long expires, unsigned int options)
 {
@@ -1140,6 +1342,7 @@ out_unlock:
 
 	return ret;
 }
+#endif /* !CONFIG_RUST_TIMER_WHEEL */
 
 /**
  * mod_timer_pending - Modify a pending timer's timeout
@@ -1296,6 +1499,7 @@ EXPORT_SYMBOL(add_timer_global);
  *
  * See add_timer() for further details.
  */
+#ifndef CONFIG_RUST_TIMER_WHEEL
 void add_timer_on(struct timer_list *timer, int cpu)
 {
 	struct timer_base *new_base, *base;
@@ -1341,6 +1545,7 @@ out_unlock:
 	raw_spin_unlock_irqrestore(&base->lock, flags);
 }
 EXPORT_SYMBOL_GPL(add_timer_on);
+#endif /* !CONFIG_RUST_TIMER_WHEEL */
 
 /**
  * __timer_delete - Internal function: Deactivate a timer
@@ -1357,6 +1562,7 @@ EXPORT_SYMBOL_GPL(add_timer_on);
  * * %0 - The timer was not pending
  * * %1 - The timer was pending and deactivated
  */
+#ifndef CONFIG_RUST_TIMER_WHEEL
 static int __timer_delete(struct timer_list *timer, bool shutdown)
 {
 	struct timer_base *base;
@@ -1386,6 +1592,7 @@ static int __timer_delete(struct timer_list *timer, bool shutdown)
 
 	return ret;
 }
+#endif /* !CONFIG_RUST_TIMER_WHEEL */
 
 /**
  * timer_delete - Deactivate a timer
@@ -1422,11 +1629,13 @@ EXPORT_SYMBOL(timer_delete);
  * * %0 - The timer was not pending
  * * %1 - The timer was pending
  */
+#ifndef CONFIG_RUST_TIMER_WHEEL
 int timer_shutdown(struct timer_list *timer)
 {
 	return __timer_delete(timer, true);
 }
 EXPORT_SYMBOL_GPL(timer_shutdown);
+#endif /* !CONFIG_RUST_TIMER_WHEEL */
 
 /**
  * __try_to_del_timer_sync - Internal function: Try to deactivate a timer
@@ -1448,6 +1657,7 @@ EXPORT_SYMBOL_GPL(timer_shutdown);
  * * %1  - The timer was pending and deactivated
  * * %-1 - The timer callback function is running on a different CPU
  */
+#ifndef CONFIG_RUST_TIMER_WHEEL
 static int __try_to_del_timer_sync(struct timer_list *timer, bool shutdown)
 {
 	struct timer_base *base;
@@ -1468,6 +1678,7 @@ static int __try_to_del_timer_sync(struct timer_list *timer, bool shutdown)
 
 	return ret;
 }
+#endif /* !CONFIG_RUST_TIMER_WHEEL */
 
 /**
  * timer_delete_sync_try - Try to deactivate a timer
@@ -1566,6 +1777,28 @@ static inline void timer_sync_wait_running(struct timer_base *base) { }
 static inline void del_timer_wait_running(struct timer_list *timer) { }
 #endif
 
+#ifdef CONFIG_RUST_TIMER_WHEEL
+void rust_helper_timer_wheel_sync_precheck(struct timer_list *timer)
+{
+#ifdef CONFIG_LOCKDEP
+	unsigned long flags;
+
+	local_irq_save(flags);
+	lock_map_acquire(&timer->lockdep_map);
+	lock_map_release(&timer->lockdep_map);
+	local_irq_restore(flags);
+#endif
+	WARN_ON(in_hardirq() && !(timer->flags & TIMER_IRQSAFE));
+	if (IS_ENABLED(CONFIG_PREEMPT_RT) && !(timer->flags & TIMER_IRQSAFE))
+		lockdep_assert_preemption_enabled();
+}
+
+void rust_helper_timer_wheel_wait_running(struct timer_list *timer)
+{
+	del_timer_wait_running(timer);
+}
+#endif /* CONFIG_RUST_TIMER_WHEEL */
+
 /**
  * __timer_delete_sync - Internal function: Deactivate a timer and wait
  *			 for the handler to finish.
@@ -1588,6 +1821,7 @@ static inline void del_timer_wait_running(struct timer_list *timer) { }
  * * %0	- The timer was not pending
  * * %1	- The timer was pending and deactivated
  */
+#ifndef CONFIG_RUST_TIMER_WHEEL
 static int __timer_delete_sync(struct timer_list *timer, bool shutdown)
 {
 	int ret;
@@ -1628,6 +1862,7 @@ static int __timer_delete_sync(struct timer_list *timer, bool shutdown)
 
 	return ret;
 }
+#endif /* !CONFIG_RUST_TIMER_WHEEL */
 
 /**
  * timer_delete_sync - Deactivate a timer and wait for the handler to finish.
@@ -1713,11 +1948,13 @@ EXPORT_SYMBOL(timer_delete_sync);
  * * %0 - The timer was not pending
  * * %1 - The timer was pending
  */
+#ifndef CONFIG_RUST_TIMER_WHEEL
 int timer_shutdown_sync(struct timer_list *timer)
 {
 	return __timer_delete_sync(timer, true);
 }
 EXPORT_SYMBOL_GPL(timer_shutdown_sync);
+#endif /* !CONFIG_RUST_TIMER_WHEEL */
 
 static void call_timer_fn(struct timer_list *timer,
 			  void (*fn)(struct timer_list *),
@@ -1803,6 +2040,60 @@ static void expire_timers(struct timer_base *base, struct hlist_head *head)
 		}
 	}
 }
+
+#ifdef CONFIG_RUST_TIMER_WHEEL
+void rust_helper_timer_wheel_run_lock(struct timer_base *base)
+{
+	timer_base_lock_expiry(base);
+	raw_spin_lock_irq(&base->lock);
+}
+
+void rust_helper_timer_wheel_run_unlock(struct timer_base *base)
+{
+	raw_spin_unlock_irq(&base->lock);
+	timer_base_unlock_expiry(base);
+}
+
+void rust_helper_timer_wheel_warn_empty(void)
+{
+	WARN_ON_ONCE(1);
+}
+
+bool rust_helper_timer_wheel_expire_one(struct timer_base *base,
+					struct hlist_head *head,
+					unsigned long baseclk)
+{
+	struct timer_list *timer;
+	void (*fn)(struct timer_list *timer);
+
+	if (hlist_empty(head))
+		return false;
+
+	timer = hlist_entry(head->first, struct timer_list, entry);
+	base->running_timer = timer;
+	detach_timer(timer, true);
+	fn = timer->function;
+	if (WARN_ON_ONCE(!fn)) {
+		base->running_timer = NULL;
+		return !hlist_empty(head);
+	}
+
+	if (timer->flags & TIMER_IRQSAFE) {
+		raw_spin_unlock(&base->lock);
+		call_timer_fn(timer, fn, baseclk);
+		raw_spin_lock(&base->lock);
+		base->running_timer = NULL;
+	} else {
+		raw_spin_unlock_irq(&base->lock);
+		call_timer_fn(timer, fn, baseclk);
+		raw_spin_lock_irq(&base->lock);
+		base->running_timer = NULL;
+		timer_sync_wait_running(base);
+	}
+
+	return !hlist_empty(head);
+}
+#endif /* CONFIG_RUST_TIMER_WHEEL */
 
 static int collect_expired_timers(struct timer_base *base,
 				  struct hlist_head *heads)
@@ -2121,7 +2412,9 @@ bool timer_base_is_idle(void)
 	return __this_cpu_read(timer_bases[BASE_LOCAL].is_idle);
 }
 
+#ifndef CONFIG_RUST_TIMER_WHEEL
 static void __run_timer_base(struct timer_base *base);
+#endif
 
 /**
  * timer_expire_remote() - expire global timers of cpu
@@ -2375,6 +2668,7 @@ static inline void __run_timers(struct timer_base *base)
 	}
 }
 
+#ifndef CONFIG_RUST_TIMER_WHEEL
 static void __run_timer_base(struct timer_base *base)
 {
 	/* Can race against a remote CPU updating next_expiry under the lock */
@@ -2387,6 +2681,7 @@ static void __run_timer_base(struct timer_base *base)
 	raw_spin_unlock_irq(&base->lock);
 	timer_base_unlock_expiry(base);
 }
+#endif /* !CONFIG_RUST_TIMER_WHEEL */
 
 static void run_timer_base(int index)
 {
@@ -2497,6 +2792,37 @@ static void migrate_timer_list(struct timer_base *new_base, struct hlist_head *h
 	}
 }
 
+#ifdef CONFIG_RUST_TIMER_WHEEL
+void rust_helper_timer_hp_begin(unsigned int cpu, int index,
+				struct timer_wheel_hotplug_lock *lock)
+{
+	lock->old_base = per_cpu_ptr(&timer_bases[index], cpu);
+	lock->new_base = get_cpu_ptr(&timer_bases[index]);
+	raw_spin_lock_irq(&lock->new_base->lock);
+	raw_spin_lock_nested(&lock->old_base->lock, SINGLE_DEPTH_NESTING);
+}
+
+void rust_helper_timer_hp_end(struct timer_wheel_hotplug_lock *lock)
+{
+	raw_spin_unlock(&lock->old_base->lock);
+	raw_spin_unlock_irq(&lock->new_base->lock);
+	put_cpu_ptr(&timer_bases);
+}
+
+bool rust_helper_timer_wheel_warn_old_running(struct timer_base *base)
+{
+	return WARN_ON_ONCE(base->running_timer);
+}
+
+void rust_helper_timer_wheel_migrate_bucket(struct timer_base *old_base,
+					    struct timer_base *new_base,
+					    unsigned int idx)
+{
+	migrate_timer_list(new_base, old_base->vectors + idx);
+}
+#endif /* CONFIG_RUST_TIMER_WHEEL */
+
+#ifndef CONFIG_RUST_TIMER_WHEEL
 int timers_prepare_cpu(unsigned int cpu)
 {
 	struct timer_base *base;
@@ -2547,6 +2873,7 @@ int timers_dead_cpu(unsigned int cpu)
 	}
 	return 0;
 }
+#endif /* !CONFIG_RUST_TIMER_WHEEL */
 
 #endif /* CONFIG_HOTPLUG_CPU */
 

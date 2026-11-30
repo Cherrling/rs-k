@@ -1378,6 +1378,26 @@ config RUST_SCHED_TASK_MIGRATION_AFFINITY
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_TIMER_WHEEL
+	bool "Rust implementation of timer wheel core"
+	depends on RUST
+	default y
+	help
+	  Use Rust to directly define timer wheel insertion, update and
+	  cancellation state, expiry collection and callback sequencing, and
+	  CPU hotplug migration. Rust owns wheel bucket selection, timer-base
+	  migration, pending removal, cancellation retry, next-expiry
+	  recalculation, and timer callback ordering.
+
+	  Timer and per-CPU base layouts, raw locks, debug objects, tracepoints,
+	  hlist operations, callback execution, timer migration hierarchy,
+	  next-interrupt integration, and public regular-export wrappers remain
+	  in C. The complete C implementation remains available when this
+	  option is disabled.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_SCHED_PICK_NEXT_TASK
 	bool "Rust implementation of scheduler next-task selection"
 	depends on RUST

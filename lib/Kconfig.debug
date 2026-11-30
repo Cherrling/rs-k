@@ -2570,6 +2570,21 @@ config TIMERQUEUE_KUNIT_TEST
 
 	  If unsure, say N.
 
+config TIMER_WHEEL_KUNIT_TEST
+	bool "KUnit test for timer wheel state" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit tests for timer wheel bucket selection,
+	  same-bucket updates, next-expiry recalculation, insertion, removal,
+	  shutdown, synchronous cancellation, expiry callbacks, remote-CPU
+	  insertion, rearm, and concurrent modification.
+
+	  The same tests run with either the C implementation or the native
+	  Rust implementation selected.
+
+	  If unsure, say N.
+
 config ITIMER_KUNIT_TEST
 	bool "KUnit test for interval timers" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y && POSIX_TIMERS

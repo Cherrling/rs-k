@@ -141,6 +141,7 @@ more details.
     cpupri
     itimer
     timerqueue
+    native-timer-wheel
     hrtimer
     completion
     mutex
