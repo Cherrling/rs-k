@@ -103,7 +103,7 @@ Order             Unit                          Status         Primary ownership
 3                 ``slab-object-free``          complete       Per-cache and general object free policy.
 4                 ``vmalloc-area-lifecycle``    complete       Virtual-area allocation, publication, and release.
 5                 ``sched-fair-pick``           complete       Fair-class runqueue selection and task pickup.
-6                 ``sched-load-balance``        pending        Periodic and idle load-balancing control.
+6                 ``sched-load-balance``        complete       Periodic and idle load-balancing control.
 7                 ``task-migration-affinity``   pending        Migration queue and affinity transition policy.
 8                 ``timer-wheel``               pending        Timer insertion, cascade, expiry, and migration.
 9                 ``folio-dirty-writeback``     pending        Dirtying, writeback marks, and completion.

@@ -181,6 +181,7 @@
 #include <linux/rwlock-rust.h>
 #include <linux/sched.h>
 #include <linux/sched-rust.h>
+#include <linux/sched-load-balance-rust.h>
 #include <linux/sched/wake_q.h>
 #include <linux/security.h>
 #include <linux/semaphore-rust.h>

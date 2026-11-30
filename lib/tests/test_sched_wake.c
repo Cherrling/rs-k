@@ -5,12 +5,14 @@
 #include <linux/completion.h>
 #include <linux/cpu.h>
 #include <linux/cpumask.h>
+#include <linux/delay.h>
 #include <linux/kthread.h>
 #include <linux/preempt.h>
 #include <linux/prctl.h>
 #include <linux/processor.h>
 #include <linux/sched.h>
 #include <linux/sched/idle.h>
+#include <linux/sched-load-balance-rust.h>
 #include <linux/sched/smt.h>
 #include <linux/sched/wake_q.h>
 #include <linux/sched-rust.h>
@@ -68,6 +70,28 @@ static int sched_fair_pick_test_thread(void *data)
 	complete(&worker->started);
 	while (!kthread_should_stop()) {
 		schedule();
+		cpu_relax();
+	}
+
+	return 0;
+}
+#endif
+
+#ifdef CONFIG_RUST_SCHED_LOAD_BALANCE
+struct sched_load_balance_test_data {
+	struct completion started;
+	unsigned long seen[BITS_TO_LONGS(NR_CPUS)];
+};
+
+static int sched_load_balance_test_thread(void *data)
+{
+	struct sched_load_balance_test_data *worker = data;
+	int cpu;
+
+	complete(&worker->started);
+	while (!kthread_should_stop()) {
+		cpu = raw_smp_processor_id();
+		set_bit(cpu, worker->seen);
 		cpu_relax();
 	}
 
@@ -186,6 +210,8 @@ static int sched_block_test_thread(void *data)
 
 	schedule_timeout_uninterruptible(msecs_to_jiffies(1));
 	complete(finished);
+	while (!kthread_should_stop())
+		schedule_timeout_uninterruptible(msecs_to_jiffies(10));
 
 	return 0;
 }
@@ -824,6 +850,124 @@ static void sched_wake_test_fair_pick_concurrent(struct kunit *test)
 }
 #endif
 
+#ifdef CONFIG_RUST_SCHED_LOAD_BALANCE
+static void sched_wake_test_load_balance_plan(struct kunit *test)
+{
+	KUNIT_EXPECT_EQ(test, RUST_SCHED_BALANCE_DOMAIN_STOP,
+			rust_sched_balance_domain_select(false, false, true));
+	KUNIT_EXPECT_EQ(test, RUST_SCHED_BALANCE_DOMAIN_DECAY,
+			rust_sched_balance_domain_select(false, true, true));
+	KUNIT_EXPECT_EQ(test, RUST_SCHED_BALANCE_DOMAIN_ADVANCE,
+			rust_sched_balance_domain_select(true, false, false));
+	KUNIT_EXPECT_EQ(test,
+			RUST_SCHED_BALANCE_DOMAIN_RUN |
+				RUST_SCHED_BALANCE_DOMAIN_ADVANCE,
+			rust_sched_balance_domain_select(true, true, true));
+
+	KUNIT_EXPECT_EQ(test, RUST_SCHED_BALANCE_NEWIDLE_RETURN,
+			rust_sched_balance_newidle_entry_select(true, true));
+	KUNIT_EXPECT_EQ(test, RUST_SCHED_BALANCE_NEWIDLE_RETURN,
+			rust_sched_balance_newidle_entry_select(false, false));
+	KUNIT_EXPECT_EQ(test, RUST_SCHED_BALANCE_NEWIDLE_CHECK_DOMAIN,
+			rust_sched_balance_newidle_entry_select(false, true));
+	KUNIT_EXPECT_EQ(test, RUST_SCHED_BALANCE_NEWIDLE_RETURN,
+			rust_sched_balance_newidle_throttle_select(false,
+								   false));
+	KUNIT_EXPECT_EQ(test, RUST_SCHED_BALANCE_NEWIDLE_RETURN,
+			rust_sched_balance_newidle_throttle_select(true, true));
+	KUNIT_EXPECT_EQ(test, RUST_SCHED_BALANCE_NEWIDLE_CHECK_DOMAIN,
+			rust_sched_balance_newidle_throttle_select(true,
+								   false));
+
+	KUNIT_EXPECT_EQ(test, 0,
+			rust_sched_balance_newidle_result_select(false, false,
+								 0));
+	KUNIT_EXPECT_EQ(test, 1,
+			rust_sched_balance_newidle_result_select(true, false,
+								 0));
+	KUNIT_EXPECT_EQ(test, 3,
+			rust_sched_balance_newidle_result_select(false, false,
+								 3));
+	KUNIT_EXPECT_EQ(test, -1,
+			rust_sched_balance_newidle_result_select(true, true,
+								 3));
+
+	KUNIT_EXPECT_EQ(test, 1,
+			rust_sched_balance_newidle_random_select(false, 0,
+								 1023));
+	KUNIT_EXPECT_EQ(test, 1,
+			rust_sched_balance_newidle_random_select(true, 1024,
+								 1023));
+	KUNIT_EXPECT_EQ(test, 1,
+			rust_sched_balance_newidle_random_select(true, 0, 1));
+	KUNIT_EXPECT_EQ(test, 0,
+			rust_sched_balance_newidle_random_select(true, 0, 2));
+	KUNIT_EXPECT_EQ(test, 1,
+			rust_sched_balance_newidle_random_select(true, 511,
+								 512));
+	KUNIT_EXPECT_EQ(test, 0,
+			rust_sched_balance_newidle_random_select(true, 511,
+								 513));
+	KUNIT_EXPECT_EQ(test, 2,
+			rust_sched_balance_newidle_random_weight(true, 511,
+								 512));
+	KUNIT_EXPECT_EQ(test, 0,
+			rust_sched_balance_newidle_random_weight(true, 511,
+								 513));
+}
+
+static void sched_wake_test_load_balance_moves_load(struct kunit *test)
+{
+	struct sched_load_balance_test_data workers[2] = {};
+	struct task_struct *tasks[ARRAY_SIZE(workers)] = {};
+	cpumask_var_t allowed;
+	int cpu_a = raw_smp_processor_id();
+	int cpu_b;
+	bool moved;
+	int i;
+
+	if (num_online_cpus() < 2)
+		kunit_skip(test, "load movement needs two online CPUs");
+	cpu_b = cpumask_any_but(cpu_online_mask, cpu_a);
+	if (cpu_b >= nr_cpu_ids)
+		kunit_skip(test, "load movement needs a second online CPU");
+	KUNIT_ASSERT_TRUE(test, zalloc_cpumask_var(&allowed, GFP_KERNEL));
+	cpumask_clear(allowed);
+	cpumask_set_cpu(cpu_a, allowed);
+	cpumask_set_cpu(cpu_b, allowed);
+
+	for (i = 0; i < ARRAY_SIZE(workers); i++) {
+		init_completion(&workers[i].started);
+		tasks[i] = kthread_create(sched_load_balance_test_thread,
+					  &workers[i], "sched-balance-test");
+		KUNIT_ASSERT_NOT_ERR_OR_NULL(test, tasks[i]);
+		KUNIT_EXPECT_EQ(test, 0,
+				set_cpus_allowed_ptr(tasks[i],
+						     cpumask_of(cpu_a)));
+		KUNIT_EXPECT_EQ(test, 1, wake_up_process(tasks[i]));
+		wait_for_completion(&workers[i].started);
+	}
+
+	for (i = 0; i < ARRAY_SIZE(tasks); i++)
+		KUNIT_EXPECT_EQ(test, 0,
+				set_cpus_allowed_ptr(tasks[i], allowed));
+
+	for (i = 0; i < 50; i++) {
+		if (test_bit(cpu_b, workers[0].seen) ||
+		    test_bit(cpu_b, workers[1].seen))
+			break;
+		msleep(100);
+	}
+
+	moved = test_bit(cpu_b, workers[0].seen) ||
+		test_bit(cpu_b, workers[1].seen);
+	KUNIT_EXPECT_TRUE(test, moved);
+	KUNIT_EXPECT_EQ(test, 0, kthread_stop(tasks[0]));
+	KUNIT_EXPECT_EQ(test, 0, kthread_stop(tasks[1]));
+	free_cpumask_var(allowed);
+}
+#endif
+
 #if defined(CONFIG_RUST_SCHED_TTWU_RUNNABLE) || \
 	defined(CONFIG_RUST_SCHED_TTWU_ACTIVATE)
 static void sched_wake_test_wakeup_state(struct kunit *test)
@@ -1098,6 +1242,10 @@ static struct kunit_case sched_wake_test_cases[] = {
 #ifdef CONFIG_RUST_SCHED_FAIR_PICK
 	KUNIT_CASE(sched_wake_test_fair_pick_plan),
 	KUNIT_CASE(sched_wake_test_fair_pick_concurrent),
+#endif
+#ifdef CONFIG_RUST_SCHED_LOAD_BALANCE
+	KUNIT_CASE(sched_wake_test_load_balance_plan),
+	KUNIT_CASE(sched_wake_test_load_balance_moves_load),
 #endif
 #ifdef CONFIG_RUST_SCHED_BLOCK_TASK
 	KUNIT_CASE(sched_wake_test_block_plan),

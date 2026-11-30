@@ -38,6 +38,7 @@
 #include <linux/sched/cond_resched.h>
 #include <linux/sched/cputime.h>
 #include <linux/sched/isolation.h>
+#include <linux/sched-load-balance-rust.h>
 #include <linux/sched/nohz.h>
 #include <linux/sched/prio.h>
 #include <linux/sched-rust.h>
@@ -6151,8 +6152,10 @@ static inline unsigned long cfs_rq_load_avg(struct cfs_rq *cfs_rq)
 	return cfs_rq->avg.load_avg;
 }
 
+#ifndef CONFIG_RUST_SCHED_LOAD_BALANCE
 static int sched_balance_newidle(struct rq *this_rq, struct rq_flags *rf)
 	__must_hold(__rq_lockp(this_rq));
+#endif
 
 static inline unsigned long task_util(struct task_struct *p)
 {
@@ -14294,12 +14297,240 @@ update_newidle_cost(struct sched_domain *sd, u64 cost, unsigned int success)
 	return false;
 }
 
+#ifdef CONFIG_RUST_SCHED_LOAD_BALANCE
+void rust_helper_balance_state(struct rq *rq, struct rust_balance_state *st)
+{
+	st->cpu = rq->cpu;
+	st->cfs_h_nr_queued = rq->cfs.h_nr_queued;
+	st->next_balance = rq->next_balance;
+	st->avg_idle = rq->avg_idle;
+	st->max_idle_balance_cost = rq->max_idle_balance_cost;
+	st->ttwu_pending = rq->ttwu_pending;
+}
+
+void rust_helper_sched_balance_set_idle_stamp(struct rq *rq)
+{
+	rq->idle_stamp = rq_clock(rq);
+}
+
+void rust_helper_sched_balance_clear_idle_stamp(struct rq *rq)
+{
+	rq->idle_stamp = 0;
+}
+
+void rust_helper_sched_balance_set_max_idle_cost(struct rq *rq, u64 cost)
+{
+	rq->max_idle_balance_cost = cost;
+}
+
+void rust_helper_sched_balance_advance_next_balance(struct rq *rq,
+						    unsigned long next_balance)
+{
+	if (time_after(rq->next_balance, next_balance))
+		rq->next_balance = next_balance;
+}
+
+u64 rust_helper_sched_balance_migration_cost(void)
+{
+	return sysctl_sched_migration_cost;
+}
+
+void rust_helper_sched_balance_rcu_read_lock(void)
+{
+	rcu_read_lock();
+}
+
+void rust_helper_sched_balance_rcu_read_unlock(void)
+{
+	rcu_read_unlock();
+}
+
+unsigned long rust_helper_sched_balance_jiffies(void)
+{
+	return jiffies;
+}
+
+unsigned long rust_helper_sched_balance_jiffies_after(unsigned int seconds)
+{
+	return jiffies + seconds * HZ;
+}
+
+bool rust_helper_sched_balance_time_after_eq(unsigned long a, unsigned long b)
+{
+	return time_after_eq(a, b);
+}
+
+bool rust_helper_sched_balance_time_after(unsigned long a, unsigned long b)
+{
+	return time_after(a, b);
+}
+
+struct sched_domain *rust_helper_sched_balance_first_domain(struct rq *rq)
+{
+	return rcu_dereference_sched_domain(rq->sd);
+}
+
+struct sched_domain *
+rust_helper_sched_balance_next_domain(struct sched_domain *sd)
+{
+	return sd->parent;
+}
+
+bool rust_helper_sched_balance_update_newidle_cost_zero(struct sched_domain *sd)
+{
+	return update_newidle_cost(sd, 0, 0);
+}
+
+u64 rust_helper_sched_balance_max_newidle_cost(struct sched_domain *sd)
+{
+	return sd->max_newidle_lb_cost;
+}
+
+unsigned long rust_helper_sched_balance_interval(struct sched_domain *sd,
+						 bool busy)
+{
+	return get_sd_balance_interval(sd, busy);
+}
+
+unsigned long
+rust_helper_sched_balance_domain_last_balance(struct sched_domain *sd)
+{
+	return sd->last_balance;
+}
+
+void rust_helper_sched_balance_record_domain_balance(struct sched_domain *sd)
+{
+	sd->last_balance = jiffies;
+}
+
+int rust_helper_sched_balance_rq(int this_cpu, struct rq *this_rq,
+				 struct sched_domain *sd, int idle,
+				 int *continue_balancing)
+{
+	return sched_balance_rq(this_cpu, this_rq, sd, idle,
+				continue_balancing);
+}
+
+bool rust_helper_sched_balance_idle_cpu(int cpu)
+{
+	return idle_cpu(cpu);
+}
+
+bool rust_helper_sched_balance_sched_idle_rq(struct rq *rq)
+{
+	return sched_idle_rq(rq);
+}
+
+void rust_helper_sched_balance_update_misfit(struct rq *rq)
+{
+	update_misfit_status(NULL, rq);
+}
+
+bool rust_helper_sched_balance_cpu_active(int cpu)
+{
+	return cpu_active(cpu);
+}
+
+bool rust_helper_sched_balance_is_idle(int idle)
+{
+	return idle == CPU_IDLE;
+}
+
+int rust_helper_sched_balance_newly_idle(void)
+{
+	return CPU_NEWLY_IDLE;
+}
+
+void rust_helper_sched_balance_unpin(struct rq *rq, struct rq_flags *rf)
+{
+	rq_unpin_lock(rq, rf);
+}
+
+void rust_helper_sched_balance_repin(struct rq *rq, struct rq_flags *rf)
+{
+	rq_repin_lock(rq, rf);
+}
+
+bool rust_helper_sched_balance_rd_overloaded(struct rq *rq)
+{
+	return get_rd_overloaded(rq->rd);
+}
+
+u64 rust_helper_sched_balance_avg_idle(struct rq *rq)
+{
+	return rq->avg_idle;
+}
+
+u64 rust_helper_sched_balance_clock_cpu(int cpu)
+{
+	return sched_clock_cpu(cpu);
+}
+
+void rust_helper_sched_balance_update_blocked_averages(struct rq *rq)
+{
+	__sched_balance_update_blocked_averages(rq);
+}
+
+void rust_helper_sched_balance_modified_begin(struct rq *rq)
+{
+	rq_modified_begin(rq, &fair_sched_class);
+}
+
+void rust_helper_sched_balance_raw_unlock(struct rq *rq)
+{
+	raw_spin_rq_unlock(rq);
+}
+
+void rust_helper_sched_balance_raw_lock(struct rq *rq)
+{
+	raw_spin_rq_lock(rq);
+}
+
+bool rust_helper_sched_balance_domain_newidle(struct sched_domain *sd)
+{
+	return sd->flags & SD_BALANCE_NEWIDLE;
+}
+
+bool rust_helper_sched_balance_newidle_random_enabled(void)
+{
+	return sched_feat(NI_RANDOM);
+}
+
+u32 rust_helper_sched_balance_newidle_ratio(struct sched_domain *sd)
+{
+	return sd->newidle_ratio;
+}
+
+u32 rust_helper_sched_balance_rng(void)
+{
+	return sched_rng();
+}
+
+void rust_helper_sched_balance_update_newidle_stats(struct sched_domain *sd,
+						    u32 success)
+{
+	update_newidle_stats(sd, success);
+}
+
+bool rust_helper_sched_balance_update_newidle_cost(struct sched_domain *sd,
+						   u64 cost, u32 success)
+{
+	return update_newidle_cost(sd, cost, success);
+}
+
+bool rust_helper_sched_balance_modified_above(struct rq *rq)
+{
+	return rq_modified_above(rq, &fair_sched_class);
+}
+#endif /* CONFIG_RUST_SCHED_LOAD_BALANCE */
+
 /*
  * It checks each scheduling domain to see if it is due to be balanced,
  * and initiates a balancing operation if so.
  *
  * Balancing parameters are set up in init_sched_domains.
  */
+#ifndef CONFIG_RUST_SCHED_LOAD_BALANCE
 static void sched_balance_domains(struct rq *rq, enum cpu_idle_type idle)
 {
 	int continue_balancing = 1;
@@ -14371,6 +14602,7 @@ static void sched_balance_domains(struct rq *rq, enum cpu_idle_type idle)
 		rq->next_balance = next_balance;
 
 }
+#endif /* !CONFIG_RUST_SCHED_LOAD_BALANCE */
 
 static inline int on_null_domain(struct rq *rq)
 {
@@ -14904,6 +15136,13 @@ static inline bool nohz_idle_balance(struct rq *this_rq, enum cpu_idle_type idle
 static inline void nohz_newidle_balance(struct rq *this_rq) { }
 #endif /* !CONFIG_NO_HZ_COMMON */
 
+#ifdef CONFIG_RUST_SCHED_LOAD_BALANCE
+void rust_helper_sched_balance_nohz_newidle(struct rq *rq)
+{
+	nohz_newidle_balance(rq);
+}
+#endif
+
 /*
  * sched_balance_newidle is called by schedule() if this_cpu is about to become
  * idle. Attempts to pull tasks from other CPUs.
@@ -14913,6 +15152,7 @@ static inline void nohz_newidle_balance(struct rq *this_rq) { }
  *     0 - failed, no new tasks
  *   > 0 - success, new (fair) tasks present
  */
+#ifndef CONFIG_RUST_SCHED_LOAD_BALANCE
 static int sched_balance_newidle(struct rq *this_rq, struct rq_flags *rf)
 	__must_hold(__rq_lockp(this_rq))
 {
@@ -15056,6 +15296,7 @@ out:
 
 	return pulled_task;
 }
+#endif /* !CONFIG_RUST_SCHED_LOAD_BALANCE */
 
 /*
  * This softirq handler is triggered via SCHED_SOFTIRQ from two places:

@@ -1428,6 +1428,45 @@ Scheduler fair task pick entry
   condition is one correct production entry, complete state-machine and
   concurrent coverage, and clean symbol ownership in every configuration.
 
+Scheduler load-balance control
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-sched-load-balance`.
+
+  Rust directly defines ``sched_balance_domains()`` and
+  ``sched_balance_newidle()``. Rust owns periodic scheduling-domain traversal,
+  balance deadlines, new-idle cost decay, root-domain and average-idle
+  admission, randomized domain admission, runqueue lock unpin and repin
+  ordering, per-domain timing, final pull interpretation, next-deadline
+  advance, idle-stamp completion, and NOHZ selection. C retains scheduling
+  domain and runqueue layout, task search and migration, topology iteration,
+  runqueue locks, RCU and time primitives, clocks, statistics, randomness,
+  blocked-average updates, and the complete fallback definitions.
+
+  Test: Native lockdep and KASAN runs passed 47 of 48 four-vCPU cases with one
+  topology skip. Each run passed 44 one-vCPU cases with four topology skips.
+  PREEMPT_RT repeated those results. The C fallback passed 45 and 43 applicable
+  cases, and C-only passed 43 and 41 applicable cases. DEBUG_VM and DEBUG_VFS
+  PREEMPT_RT builds passed all 9 applicable four-vCPU cases and 7 applicable
+  one-vCPU cases. The new plan case covers periodic stop, decay, advance, run,
+  new-idle entry, throttle, pull-result, and randomized-admission precedence.
+  The concurrent case starts two cpu-bound workers on one CPU, widens both
+  affinities to an online CPU pair, and requires observed load movement under
+  SMP4.
+
+  Native ``rust/kernel.o`` defines both production entries. Native
+  ``kernel/sched/fair.o`` defines only the narrow helper ABI and has undefined
+  references to both entries. The final kernel has one definition of each.
+  Neither entry has module export or automatic Rust export metadata. The C
+  fallback object defines the original entries, and the C-only object retains
+  both fallbacks.
+
+  Risk: A wrong decay or deadline update delays balancing. A wrong lock
+  sequence corrupts runqueue ownership. A wrong new-idle result can strand an
+  empty CPU or restart selection without runnable fair work. The current exit
+  condition is one definition per entry, complete fallback behavior, focused
+  state-machine coverage, real SMP load movement, and clean symbol ownership.
+
 Scheduler core task pick entry
   Status: ``migrated``.
 

@@ -361,6 +361,8 @@ pub mod scatterlist;
 mod sched_core;
 #[cfg(CONFIG_RUST_SCHED_FAIR_PICK)]
 mod sched_fair_pick;
+#[cfg(CONFIG_RUST_SCHED_LOAD_BALANCE)]
+mod sched_load_balance;
 pub mod security;
 #[cfg(CONFIG_RUST_SEMAPHORE)]
 mod semaphore_core;

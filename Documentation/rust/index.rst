@@ -136,6 +136,7 @@ more details.
     dup-mmap
     sched
     native-sched-fair-pick
+    native-sched-load-balance
     cpupri
     itimer
     timerqueue

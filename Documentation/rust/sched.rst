@@ -57,6 +57,11 @@ The ``CONFIG_RUST_SCHED_FAIR_PICK`` option selects a direct Rust definition of
 ``pick_task_fair()``. Rust owns the empty-fair-queue decision, current-entity
 update condition, entity-pick retry, core-scheduling short circuit, new-idle
 balance result propagation, and selected-task return.
+The ``CONFIG_RUST_SCHED_LOAD_BALANCE`` option selects direct Rust definitions
+of ``sched_balance_domains()`` and ``sched_balance_newidle()``. Rust owns
+periodic domain traversal, balance deadlines, new-idle decay and admission,
+retained lock release and reacquisition ordering, and final pull-result
+interpretation.
 The ``CONFIG_RUST_SCHED_PICK_NEXT_TASK`` option selects Rust for the production
 next-task selection path, fair-class fast path, active-class scan, retry
 decision, class callback dispatch, and final class transition.
@@ -145,6 +150,20 @@ Rust owns these production decisions:
   updating the current entity when needed, retrying an empty entity pick,
   returning null without balancing when core scheduling is enabled, and
   interpreting new-idle balancing as retry, empty, or progress.
+* Defining the production periodic and new-idle balance entries. Rust
+  traverses scheduling domains, accumulates decayed new-idle cost, tracks the
+  earliest balance deadline, refreshes idle and busy state after a pass, and
+  updates the runqueue-wide cost floor.
+* Accepting or rejecting new-idle balancing from task-wakeup, CPU-active,
+  root-domain overload, average-idle, per-domain cost, scheduling-feature,
+  and randomized-ratio decisions.
+* Releasing and repinning the runqueue lock around retained new-idle work,
+  walking domains in topology order, applying ``SD_BALANCE_NEWIDLE`` and
+  randomized admission, and measuring per-domain cost.
+* Treating new fair work queued during the unlocked window as a successful
+  pull, propagating higher-class modifications as retry, advancing the next
+  balance deadline, clearing the idle stamp on progress, and invoking NOHZ
+  new-idle handling only when no task was pulled.
 * Clearing the deferred scheduling-server pointer, selecting the fair-class
   fast path, invoking the fair and idle pick functions, traversing active
   scheduling classes, restarting after a retry request, invoking class
@@ -180,8 +199,9 @@ Scheduling-class balance implementations, ordering anchors, the scheduling
 class size, sched_ext static-key queries, and the previous-task balance
 fallback also remain in C.
 Scheduling-class and fair-runqueue field access, EEVDF entity selection,
-current-clock updates, new-idle balancing, task-from-entity conversion, the
-retry sentinel, and the fair-pick fallback also remain in C.
+current-clock updates, the retained runqueue balancing algorithm,
+task-from-entity conversion, the retry sentinel, and the fair-pick fallback
+also remain in C.
 Scheduling-class pick implementations, class anchors, the class size, the
 retry sentinel, generated runqueue field offsets, task transition helpers, and
 fatal scheduler invariant reporting also remain in C.
@@ -205,6 +225,10 @@ Entry points and ownership
 corresponding C fallback is compiled only when its Rust option is disabled.
 ``rust/kernel/sched_fair_pick.rs`` directly defines ``pick_task_fair()``. The
 complete C fallback is compiled only when ``CONFIG_RUST_SCHED_FAIR_PICK`` is
+disabled.
+``rust/kernel/sched_load_balance.rs`` directly defines
+``sched_balance_domains()`` and ``sched_balance_newidle()``. The complete C
+fallbacks are compiled only when ``CONFIG_RUST_SCHED_LOAD_BALANCE`` is
 disabled.
 
 The Rust-to-C calls are:
@@ -261,6 +285,13 @@ The Rust-to-C calls are:
   EEVDF entity selection, task-from-entity conversion, core-scheduling
   enablement, new-idle balancing, and the retry sentinel used by the fair
   task-pick entry.
+* Runqueue state, idle-stamp, maximum idle-cost, and balance-deadline access,
+  RCU and time primitives, scheduling-domain traversal and cost decay,
+  balance intervals, retained runqueue balancing, idle and special-idle
+  queries, root-domain overload, CPU activity, clock, blocked-average update,
+  modification tracking, lock pinning, raw-lock release and reacquisition,
+  randomized-admission inputs, and NOHZ new-idle handling used by the native
+  load-balance entries.
 * The highest and lowest scheduling-class anchors, the fair and idle pick
   functions, the retry-task sentinel, the selected-task transition helper,
   and fatal invariant reporting used by next-task selection.
@@ -288,6 +319,8 @@ Other C-to-Rust production entries are:
 * ``put_prev_set_next_task()``.
 * ``prev_balance()``.
 * ``pick_task_fair()``.
+* ``sched_balance_domains()``.
+* ``sched_balance_newidle()``.
 * ``rust_sched_pick_next_task()``.
 * ``pick_task()``.
 

@@ -947,6 +947,8 @@ rust_non_gpl_exports := \
 # Rust-defined production symbols that must not receive automatic exports.
 rust_unexported_symbols := \
 	pick_task_fair \
+	sched_balance_domains \
+	sched_balance_newidle \
 	get_vm_area \
 	get_vm_area_caller \
 	__get_vm_area_caller \

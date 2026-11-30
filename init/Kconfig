@@ -1339,6 +1339,26 @@ config RUST_SCHED_FAIR_PICK
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_SCHED_LOAD_BALANCE
+	bool "Rust implementation of periodic and idle scheduler balancing"
+	depends on RUST
+	default y
+	help
+	  Use Rust to directly define the sched_balance_domains() and
+	  sched_balance_newidle() control entries. Rust owns periodic domain
+	  traversal, balance deadlines, decay handling, idle-balance entry
+	  checks, new-idle throttling, randomized domain admission, retained
+	  runqueue-lock release and reacquisition order, and final pull result
+	  interpretation.
+
+	  The actual rq balance algorithm, task detach and attach, runqueue and
+	  domain layouts, topology iteration primitives, locks, RCU, time
+	  comparisons, clock reads, statistics, and fallback definitions remain
+	  in C.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_SCHED_PICK_NEXT_TASK
 	bool "Rust implementation of scheduler next-task selection"
 	depends on RUST
