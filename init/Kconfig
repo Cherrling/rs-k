@@ -2380,6 +2380,23 @@ config RUST_SLAB_OBJECT_ALLOC
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_SLAB_OBJECT_FREE
+	bool "Rust implementation of slab object free"
+	depends on RUST && SLUB
+	default y
+	help
+	  Use Rust to directly define per-cache and general slab object free
+	  policy.
+
+	  C retains slab lookup, freelists, per-CPU caches, KFENCE, memory-cgroup
+	  hooks, KASAN, page classification, and large-allocation release.
+
+	  The complete C implementation remains available when this option is
+	  disabled.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_PAGE_FOLIO_RELEASE
 	bool "Rust implementation of page and folio release"
 	depends on RUST && MMU

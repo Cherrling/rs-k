@@ -3157,6 +3157,49 @@ incompatible cache. A wrong caller value corrupts leak tracking and trace
 attribution. A wrong trace, KASAN, memory-cgroup, or hook order can expose
 invalid allocation metadata.
 
+Slab object free
+----------------
+
+Status: ``migrated``.
+
+Evidence: :doc:`native-slab-object-free`.
+
+Rust directly defines ``kmem_cache_free()`` and ``kfree()`` with their original
+ordinary exports.
+
+Rust owns null and zero-size sentinel handling, cache ownership validation,
+invalid-object diagnostics, slab and large-allocation classification, caller
+propagation, free tracing, release-path selection, and task-scoped failure
+injection.
+
+C retains SLUB freelists, slabs, per-CPU caches, sheaves, page-to-slab lookup,
+KFENCE, memory-cgroup accounting, KASAN, free hooks, large kmalloc page
+release, tracing, and export metadata. The helper ABI is in
+``include/linux/slab-object-free-rust.h``.
+
+Test: Native, PREEMPT_RT, DEBUG_VFS with PREEMPT_RT, and DEBUG_VM with Native
+Rust passed SMP1 and SMP4 with eight of eight cases. Fallback, C-only, and KASAN
+with lockdep passed SMP1 and SMP4 with six of six cases. All fourteen focused
+boots powered down normally. The same configurations passed the cache
+lifecycle and object allocation regression suites at SMP1 and SMP4. Coverage
+includes per-cache, general, large, null, and zero-size release, invalid-cache
+rejection and recovery, caller propagation, slab and large failure injection,
+cache shrink and destruction, and four concurrent workers.
+
+Native ``rust/kernel.o`` defines both entries. Native ``mm/slub.o`` defines
+neither. Fallback and C-only objects retain both implementations. Native and
+fallback ``Module.symvers`` files preserve two ordinary exports. External GPL
+and proprietary modules link both entries. Reverse disassembly shows the
+validation, trace, sentinel, classification, and release dispatch paths.
+Rustfmt, Clippy, Rustdoc, focused Sphinx, the ``W=1`` build, strict checkpatch,
+clang-format, and ``git diff --check`` pass.
+
+Risk: A wrong cache comparison can free an object through an incompatible
+cache. A wrong sentinel or page classification can pass an invalid address to
+the slab or page release path. A wrong trace, KASAN, memory-cgroup, KFENCE, or
+free-hook order can attach diagnostics to released memory or bypass required
+accounting.
+
 Direct-entry audit
 ------------------
 

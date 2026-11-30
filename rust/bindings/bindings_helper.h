@@ -199,6 +199,7 @@
 #include <linux/slab.h>
 #include <linux/slab-cache-lifecycle-rust.h>
 #include <linux/slab-object-alloc-rust.h>
+#include <linux/slab-object-free-rust.h>
 #include <linux/swait-rust.h>
 #include <linux/sys_soc.h>
 #include <linux/task-exit-notify-rust.h>

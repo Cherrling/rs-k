@@ -386,6 +386,8 @@ mod skb_lifecycle;
 mod slab_cache_lifecycle;
 #[cfg(CONFIG_RUST_SLAB_OBJECT_ALLOC)]
 mod slab_object_alloc;
+#[cfg(CONFIG_RUST_SLAB_OBJECT_FREE)]
+mod slab_object_free;
 #[cfg(CONFIG_SOC_BUS)]
 pub mod soc;
 #[cfg(CONFIG_RUST_SOCKET_LIFECYCLE)]

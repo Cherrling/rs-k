@@ -569,10 +569,12 @@ rust_non_gpl_exports := \
 	__kmalloc_noprof \
 	__kmalloc_node_noprof \
 	__kmem_cache_create_args \
+	kfree \
 	kmem_cache_alloc_lru_noprof \
 	kmem_cache_alloc_node_noprof \
 	kmem_cache_alloc_noprof \
 	kmem_cache_destroy \
+	kmem_cache_free \
 	kmem_cache_shrink \
 	__move_to_shrink_list \
 	d_make_discardable \

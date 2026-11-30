@@ -100,7 +100,7 @@ Order             Unit                          Status         Primary ownership
 ================  ============================  =============  =====================================================
 1                 ``slab-cache-lifecycle``      complete        Cache creation, merge, rollback, destruction, shrink.
 2                 ``slab-object-alloc``         complete        Per-cache and general object allocation policy.
-3                 ``slab-object-free``          pending        Per-cache and general object free policy.
+3                 ``slab-object-free``          complete       Per-cache and general object free policy.
 4                 ``vmalloc-area-lifecycle``    pending        Virtual-area allocation, publication, and release.
 5                 ``sched-fair-pick``           pending        Fair-class runqueue selection and task pickup.
 6                 ``sched-load-balance``        pending        Periodic and idle load-balancing control.

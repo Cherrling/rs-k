@@ -21,6 +21,7 @@
 #include <linux/bitops.h>
 #include <linux/slab.h>
 #include <linux/slab-object-alloc-rust.h>
+#include <linux/slab-object-free-rust.h>
 #include "slab.h"
 #include <linux/vmalloc.h>
 #include <linux/proc_fs.h>
@@ -6743,6 +6744,107 @@ static noinline void warn_free_bad_obj(struct kmem_cache *s, void *obj)
 	}
 }
 
+#ifdef CONFIG_RUST_SLAB_OBJECT_FREE
+
+#ifdef CONFIG_SLAB_OBJECT_FREE_KUNIT_TEST
+static struct task_struct *rust_slab_free_test_owner;
+static unsigned int rust_slab_free_test_failures;
+static unsigned int rust_slab_free_test_failure_count_value;
+static unsigned long rust_slab_free_test_last_caller_value;
+
+bool rust_helper_slab_free_test_failure(unsigned int stage)
+{
+	if (READ_ONCE(rust_slab_free_test_owner) != current ||
+	    READ_ONCE(rust_slab_free_test_failures) != stage)
+		return false;
+
+	WRITE_ONCE(rust_slab_free_test_failures, 0);
+	rust_slab_free_test_failure_count_value++;
+	return true;
+}
+
+void rust_slab_free_test_fail_next(unsigned int stage)
+{
+	WRITE_ONCE(rust_slab_free_test_failures, stage);
+	WRITE_ONCE(rust_slab_free_test_owner, current);
+}
+
+void rust_slab_free_test_reset(void)
+{
+	WRITE_ONCE(rust_slab_free_test_owner, NULL);
+	WRITE_ONCE(rust_slab_free_test_failures, 0);
+	rust_slab_free_test_failure_count_value = 0;
+}
+
+unsigned int rust_slab_free_test_failure_count(void)
+{
+	return rust_slab_free_test_failure_count_value;
+}
+
+unsigned long rust_slab_free_test_last_caller(void)
+{
+	return READ_ONCE(rust_slab_free_test_last_caller_value);
+}
+#endif
+
+struct slab *rust_helper_slab_free_virt_to_slab(const void *object)
+{
+	return virt_to_slab(object);
+}
+
+struct kmem_cache *rust_helper_slab_free_slab_cache(const struct slab *slab)
+{
+	return slab->slab_cache;
+}
+
+bool rust_helper_slab_free_requires_validation(struct kmem_cache *s)
+{
+	return IS_ENABLED(CONFIG_SLAB_FREELIST_HARDENED) ||
+	       kmem_cache_debug_flags(s, SLAB_CONSISTENCY_CHECKS);
+}
+
+bool rust_helper_slab_free_is_zero_or_null(const void *object)
+{
+	return ZERO_OR_NULL_PTR(object);
+}
+
+struct page *rust_helper_slab_free_virt_to_page(const void *object)
+{
+	return virt_to_page(object);
+}
+
+struct slab *rust_helper_slab_free_page_slab(const struct page *page)
+{
+	return page_slab(page);
+}
+
+void rust_helper_slab_free_slab_object(struct kmem_cache *s, struct slab *slab,
+				       void *object, unsigned long caller)
+{
+#ifdef CONFIG_SLAB_OBJECT_FREE_KUNIT_TEST
+	WRITE_ONCE(rust_slab_free_test_last_caller_value, caller);
+#endif
+	slab_free(s, slab, object, caller);
+}
+
+void rust_helper_slab_free_warn_bad(struct kmem_cache *s, void *object)
+{
+	warn_free_bad_obj(s, object);
+}
+
+void rust_helper_slab_free_trace_cache(unsigned long caller, void *object,
+				       struct kmem_cache *s)
+{
+	trace_kmem_cache_free(caller, object, s);
+}
+
+void rust_helper_slab_free_trace_kfree(unsigned long caller, const void *object)
+{
+	trace_kfree(caller, object);
+}
+
+#endif /* CONFIG_RUST_SLAB_OBJECT_FREE */
+
 /**
  * kmem_cache_free - Deallocate an object
  * @s: The cache the allocation was from.
@@ -6751,6 +6853,7 @@ static noinline void warn_free_bad_obj(struct kmem_cache *s, void *obj)
  * Free an object which was previously allocated from this
  * cache.
  */
+#ifndef CONFIG_RUST_SLAB_OBJECT_FREE
 void kmem_cache_free(struct kmem_cache *s, void *x)
 {
 	struct slab *slab;
@@ -6773,6 +6876,7 @@ void kmem_cache_free(struct kmem_cache *s, void *x)
 	trace_kmem_cache_free(_RET_IP_, x, s);
 	slab_free(s, slab, x, _RET_IP_);
 }
+#endif /* !CONFIG_RUST_SLAB_OBJECT_FREE */
 EXPORT_SYMBOL(kmem_cache_free);
 
 static inline size_t slab_ksize(struct slab *slab)
@@ -6887,6 +6991,13 @@ static void free_large_kmalloc(struct page *page, void *object)
 	free_frozen_pages(page, order);
 }
 
+#ifdef CONFIG_RUST_SLAB_OBJECT_FREE
+void rust_helper_slab_free_large(struct page *page, void *object)
+{
+	free_large_kmalloc(page, object);
+}
+#endif
+
 /*
  * Given an rcu_head embedded within an object obtained from kvmalloc at an
  * offset < 4k, free the object in question.
@@ -6916,6 +7027,7 @@ void kvfree_rcu_cb(struct rcu_head *head)
  *
  * If @object is NULL, no operation is performed.
  */
+#ifndef CONFIG_RUST_SLAB_OBJECT_FREE
 void kfree(const void *object)
 {
 	struct page *page;
@@ -6939,6 +7051,7 @@ void kfree(const void *object)
 	s = slab->slab_cache;
 	slab_free(s, slab, x, _RET_IP_);
 }
+#endif /* !CONFIG_RUST_SLAB_OBJECT_FREE */
 EXPORT_SYMBOL(kfree);
 
 /*
