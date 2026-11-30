@@ -24351,6 +24351,7 @@ F:	include/linux/signal-wake-select-rust.h
 F:	include/linux/signal-wake-state-rust.h
 F:	include/linux/swait-rust.h
 F:	include/linux/task-exit-notify-rust.h
+F:	include/linux/task-fork-control-rust.h
 F:	include/linux/task-group-exit-sync-rust.h
 F:	include/linux/task-release-rust.h
 F:	include/linux/task-rust.h
@@ -24436,6 +24437,7 @@ F:	lib/tests/test_signal_wake_select.c
 F:	lib/tests/test_signal_wake_state.c
 F:	lib/tests/test_swait.c
 F:	lib/tests/test_task_exit_notify.c
+F:	lib/tests/test_task_fork_control.c
 F:	lib/tests/test_task_group_exit_sync.c
 F:	lib/tests/test_task_release.c
 F:	lib/tests/test_task_teardown.c
@@ -24449,6 +24451,7 @@ F:	rust/helpers/list_lru.c
 F:	rust/helpers/lockref.c
 F:	rust/helpers/rcuwait.c
 F:	rust/helpers/signal_exit.c
+F:	rust/helpers/task_fork.c
 F:	rust/kernel/btree.rs
 F:	rust/kernel/bus.rs
 F:	rust/kernel/class.rs
@@ -24474,6 +24477,7 @@ F:	rust/kernel/rcuwait.rs
 F:	rust/kernel/rwlock_core.rs
 F:	rust/kernel/rwsem_core.rs
 F:	rust/kernel/semaphore_core.rs
+F:	rust/kernel/task_fork_control.rs
 F:	rust/kernel/task_work.rs
 F:	rust/kernel/wait_bit_core.rs
 F:	rust/kernel/waitqueue_core.rs

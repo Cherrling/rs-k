@@ -111,6 +111,7 @@
 #include <linux/copy-mm-rust.h>
 #include <linux/dup-task-struct-rust.h>
 #include <linux/signal-struct-copy-rust.h>
+#include <linux/task-fork-control-rust.h>
 #include <uapi/linux/pidfd.h>
 #include <linux/pidfs.h>
 #include <linux/tick.h>
@@ -980,6 +981,34 @@ void set_task_stack_end_magic(struct task_struct *tsk)
 }
 
 #ifdef CONFIG_RUST_DUP_TASK_STRUCT
+
+#ifdef CONFIG_RUST_TASK_FORK_CONTROL
+static void delayed_free_task(struct task_struct *task);
+
+bool rust_helper_task_fork_thread_limit_reached(void)
+{
+	/*
+	 * This limit is an advisory fork-bomb guard. Concurrent creations can
+	 * pass the check before their new threads update the accounting.
+	 */
+	return data_race(nr_threads >= max_threads);
+}
+
+void rust_helper_task_fork_cleanup_signal(struct task_struct *task,
+					  u64 clone_flags)
+{
+	if (!(clone_flags & CLONE_THREAD))
+		free_signal_struct(task->signal);
+}
+
+void rust_helper_task_fork_cleanup_task(struct task_struct *task)
+{
+	WRITE_ONCE(task->__state, TASK_DEAD);
+	exit_task_stack_account(task);
+	put_task_stack(task);
+	delayed_free_task(task);
+}
+#endif
 
 int rust_helper_dup_task_struct_resolve_node(struct task_struct *orig, int node)
 {
@@ -2261,6 +2290,7 @@ static int copy_mm(u64 clone_flags, struct task_struct *tsk)
 }
 #endif /* !CONFIG_RUST_COPY_MM */
 
+#ifndef CONFIG_RUST_TASK_FORK_CONTROL
 static int copy_exec_state(u64 clone_flags, struct task_struct *tsk)
 {
 	struct task_exec_state *exec_state;
@@ -2276,12 +2306,14 @@ static int copy_exec_state(u64 clone_flags, struct task_struct *tsk)
 	/* Everyone else inherits a fresh copy. */
 	return task_exec_state_copy(tsk);
 }
+#endif
 
 enum copy_fs_flags_t {
 	COPY_FS_UMH	= (1 << 0),
 	COPY_FS_IDLE	= (1 << 1),
 };
 
+#ifndef CONFIG_RUST_TASK_FORK_CONTROL
 static int copy_fs(u64 clone_flags, struct task_struct *tsk,
 		   enum copy_fs_flags_t flags)
 {
@@ -2323,7 +2355,9 @@ static int copy_fs(u64 clone_flags, struct task_struct *tsk,
 		return -ENOMEM;
 	return 0;
 }
+#endif
 
+#ifndef CONFIG_RUST_TASK_FORK_CONTROL
 static int copy_files(u64 clone_flags, struct task_struct *tsk,
 		      int no_files)
 {
@@ -2354,7 +2388,9 @@ static int copy_files(u64 clone_flags, struct task_struct *tsk,
 	tsk->files = newf;
 	return 0;
 }
+#endif
 
+#ifndef CONFIG_RUST_TASK_FORK_CONTROL
 static int copy_sighand(u64 clone_flags, struct task_struct *tsk)
 {
 	struct sighand_struct *sig;
@@ -2379,6 +2415,7 @@ static int copy_sighand(u64 clone_flags, struct task_struct *tsk)
 
 	return 0;
 }
+#endif
 
 void __cleanup_sighand(struct sighand_struct *sighand)
 {
@@ -2567,6 +2604,7 @@ bool signal_struct_copy_test_shared(void)
 }
 #endif
 
+#ifndef CONFIG_RUST_TASK_FORK_CONTROL
 static void copy_seccomp(struct task_struct *p)
 {
 #ifdef CONFIG_SECCOMP
@@ -2599,6 +2637,7 @@ static void copy_seccomp(struct task_struct *p)
 		set_task_syscall_work(p, SECCOMP);
 #endif
 }
+#endif
 
 SYSCALL_DEFINE1(set_tid_address, int __user *, tidptr)
 {
@@ -2607,6 +2646,7 @@ SYSCALL_DEFINE1(set_tid_address, int __user *, tidptr)
 	return task_pid_vnr(current);
 }
 
+#ifndef CONFIG_RUST_TASK_FORK_CONTROL
 static void rt_mutex_init_task(struct task_struct *p)
 {
 	raw_spin_lock_init(&p->pi_lock);
@@ -2616,6 +2656,7 @@ static void rt_mutex_init_task(struct task_struct *p)
 	p->pi_blocked_on = NULL;
 #endif
 }
+#endif
 
 static inline void init_task_pid_links(struct task_struct *task)
 {
@@ -2739,6 +2780,7 @@ static __always_inline void delayed_free_task(struct task_struct *tsk)
 		free_task(tsk);
 }
 
+#ifndef CONFIG_RUST_TASK_FORK_CONTROL
 static void copy_oom_score_adj(u64 clone_flags, struct task_struct *tsk)
 {
 	/* Skip if kernel thread */
@@ -2757,7 +2799,9 @@ static void copy_oom_score_adj(u64 clone_flags, struct task_struct *tsk)
 	tsk->signal->oom_score_adj_min = current->signal->oom_score_adj_min;
 	mutex_unlock(&oom_adj_mutex);
 }
+#endif
 
+#ifndef CONFIG_RUST_TASK_FORK_CONTROL
 #ifdef CONFIG_RV
 static void rv_task_fork(struct task_struct *p)
 {
@@ -2775,6 +2819,7 @@ static bool need_futex_hash_allocate_default(u64 clone_flags)
 	 */
 	return clone_flags & CLONE_VM;
 }
+#endif
 
 /*
  * This creates a new process as a copy of the old one,
@@ -2784,6 +2829,7 @@ static bool need_futex_hash_allocate_default(u64 clone_flags)
  * parts of the process environment (as per the clone
  * flags). The actual kick-off is left to the caller.
  */
+#ifndef CONFIG_RUST_TASK_FORK_CONTROL
 __latent_entropy struct task_struct *copy_process(
 					struct pid *pid,
 					int trace,
@@ -3428,6 +3474,7 @@ fork_out:
 	spin_unlock_irq(&current->sighand->siglock);
 	return ERR_PTR(retval);
 }
+#endif /* !CONFIG_RUST_TASK_FORK_CONTROL */
 
 static inline void init_idle_pids(struct task_struct *idle)
 {

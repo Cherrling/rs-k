@@ -114,6 +114,74 @@ Order             Unit                          Status         Primary ownership
 14                ``tcp-state-input``           complete       TCP state-machine input transitions.
 ================  ============================  =============  =====================================================
 
+Wave 4 work packages
+--------------------
+
+Wave 4 expands from process creation and exit through scheduler state,
+asynchronous concurrency, memory faults and reclaim, VFS namespace mutations,
+and TCP send and close state. It starts with process creation because every
+later package must preserve the task, signal, PID, scheduler, and rollback
+contracts established at that boundary.
+
+=====  =====  ============================  =============  =============================
+Stage  Order  Unit                          Status         Primary ownership
+=====  =====  ============================  =============  =============================
+A      1      ``task-fork-control``         complete       Task construction and unwind.
+A      2      ``task-fork-publication``     pending        Parent and PID publication.
+A      3      ``task-exit-orchestration``   pending        Exit ordering and notification.
+A      4      ``cgroup-exit-sequence``      pending        Cgroup release sequencing.
+A      5      ``ptrace-stop-continue``      pending        Stop, continue, and attach state.
+A      6      ``signal-delivery-loop``      pending        Pending and delivered signals.
+A      7      ``execve-transition``         pending        Exec credential and MM commit.
+B      8      ``fair-enqueue-state``        pending        Fair enqueue and task state.
+B      9      ``fair-dequeue-state``        pending        Fair dequeue and state cleanup.
+B      10     ``fair-runtime-accounting``   pending        Runtime, load, and clock policy.
+B      11     ``fair-wake-affine``          pending        Wakeup placement and affinity.
+B      12     ``fair-idle-sibling``         pending        Idle CPU and sibling selection.
+B      13     ``rt-place-pick``             pending        Real-time placement and pickup.
+B      14     ``deadline-admit-pick``       pending        Admission and earliest-deadline selection.
+C      15     ``futex-wait-wake``           pending        Wait, wake, and timeout transitions.
+C      16     ``futex-requeue``             pending        Requeue validation and move atomicity.
+C      17     ``futex-pi-owner``            pending        PI owner and waiter chain state.
+C      18     ``rtmutex-pi-transition``     pending        PI lock and owner transitions.
+C      19     ``workqueue-pool-lifecycle``  pending        Worker-pool create and teardown.
+C      20     ``workqueue-work-lifecycle``  pending        Work queue, execute, and completion.
+C      21     ``rcu-callback-lifecycle``    pending        Callback queue, invoke, and release.
+D      22     ``rmap-map-unmap``            pending        Reverse-map insertion and removal.
+D      23     ``anon-page-fault``           pending        Anonymous fault and PTE state.
+D      24     ``file-page-fault``           pending        File-backed fault and read policy.
+D      25     ``swap-page-fault``           pending        Swap-in and migration policy.
+D      26     ``write-protect-fault``       pending        COW and write-protect transitions.
+D      27     ``reclaim-folio-scan``        pending        Reclaim isolation and scan state.
+D      28     ``folio-migration``           pending        Folio move and rollback state.
+E      29     ``namei-create``              pending        Creation lookup and commit.
+E      30     ``namei-remove``              pending        Remove lookup and rollback.
+E      31     ``namei-rename``              pending        Rename validation and exchange.
+E      32     ``namei-link-symlink``        pending        Link and symlink mutation state.
+E      33     ``mount-namespace``           pending        Mount namespace attach and clone.
+E      34     ``unmount-propagation``       pending        Unmount and propagation order.
+E      35     ``truncate-metadata``         pending        Truncate and metadata commit.
+F      36     ``socket-bind-connect``       pending        Local identity and connect state.
+F      37     ``socket-listen-accept``      pending        Listener and accept transitions.
+F      38     ``socket-sendmsg-recvmsg``    pending        Message copy and ownership transfer.
+F      39     ``skb-clone-fragment``        pending        SKB clone and fragment ownership.
+F      40     ``tcp-output-transition``     pending        Output queue and send transitions.
+F      41     ``tcp-retransmit-path``       pending        Retransmit selection and recovery.
+F      42     ``tcp-close-timers``          pending        Close state and timer ownership.
+=====  =====  ============================  =============  =============================
+
+Wave 4 stage gates
+------------------
+
+Each stage contains seven production packages. A stage gate opens only after
+all seven packages pass their focused, fallback, C-only, diagnostic, symbol,
+documentation, and static-analysis checks.
+
+The stage order is process runtime, scheduler classes, asynchronous
+concurrency, memory faults and reclaim, VFS mutations, and TCP send and close
+state. A task checkpoint is recorded every 12 hours. A failed stage gate blocks
+the next stage.
+
 Unit dependencies
 -----------------
 

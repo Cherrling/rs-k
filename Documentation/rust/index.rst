@@ -73,6 +73,7 @@ more details.
     native-tcp-v4-receive
     native-tcp-established-input
     native-tcp-state-input
+    native-task-fork-control
     native-port-coverage
     dup-task-struct
     task-teardown

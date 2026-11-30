@@ -130,6 +130,8 @@ pub mod error;
 mod exit_mmap;
 #[cfg(CONFIG_RUST_EXIT_SIGNALS)]
 mod exit_signals;
+#[cfg(CONFIG_RUST_TASK_FORK_CONTROL)]
+mod task_fork_control;
 pub mod faux;
 #[cfg(CONFIG_RUST_FDTABLE_LIFECYCLE)]
 mod fdtable_lifecycle;

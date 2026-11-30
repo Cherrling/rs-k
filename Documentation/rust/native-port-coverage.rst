@@ -599,6 +599,44 @@ Task lifecycle entry points
   preserved export metadata, and a clean pass of the focused, diagnostic,
   PREEMPT_RT, and adjacent lifecycle matrices.
 
+Task fork control
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-task-fork-control`.
+
+  Rust directly defines the production ``copy_process()`` entry. Rust owns
+  clone-flag validation, delayed-signal handling, task construction order,
+  failure depth, reverse-order rollback selection, publication ordering, and
+  the final non-fallible callback sequence. C retains task duplication,
+  shared layouts, locks, allocators, architecture setup, subsystem
+  constructors, PID and pidfd operations, cgroups, tracing, and callbacks.
+  Native ``kernel/fork.o`` contains direct calls to the Rust definition. C
+  fallback and C-only configurations retain the complete C entry.
+
+  Test: Native PREEMPT_RT passed six focused cases at SMP4 and SMP1. Fallback
+  and C-only pass five cases because the Rust failure-injection case is
+  excluded. KASAN and lockdep pass all six cases at both CPU counts. The cases
+  cover eleven invalid flag combinations, a kernel thread, a real
+  ``CLONE_THREAD`` child, pidfd user-copy rollback, seven construction-stage
+  failures, and four concurrent forks. Failure counters verify the
+  semaphore-undo cleanup depth. A final native SMP4 all-suite run passed 229
+  cases with one skip and no failures after a focused retry of the existing
+  TCP listener queue case.
+
+  Symbol inspection shows one strong ``copy_process()`` definition in native
+  ``rust/kernel.o`` and only undefined references in native
+  ``kernel/fork.o``. Fallback and C-only objects define the C entry. The
+  linked image has one strong definition, no rejected export entry, and no
+  unresolved symbol.
+
+  Risk: A wrong validation, construction, rollback, or publication decision
+  can leak a resource, release shared state twice, or expose an incompletely
+  initialized task. A wrong parent or subreaper decision can misroute child
+  exit state under ``CLONE_PARENT``. The exit condition is one production
+  definition in every configuration class, a clean focused and adjacent
+  lifecycle matrix, and matching parent, PID, signal, cgroup, and scheduler
+  publication order.
+
 Address-space user lifetime
   Status: ``migrated``.
 

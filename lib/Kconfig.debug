@@ -2771,6 +2771,19 @@ config DUP_TASK_STRUCT_KUNIT_TEST
 
 	  If unsure, say N.
 
+config TASK_FORK_CONTROL_KUNIT_TEST
+	bool "KUnit test for native task fork control" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit coverage for the native Rust
+	  copy_process() control flow. The tests exercise kernel-thread and
+	  CLONE_THREAD creation, pidfd rollback, concurrent forks, and injected
+	  failures at task, credentials, scheduler, security, address-space,
+	  namespace, and PID stages.
+
+	  If unsure, say N.
+
 config TASK_TEARDOWN_KUNIT_TEST
 	bool "KUnit test for final task resource teardown" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y

@@ -2069,6 +2069,27 @@ config RUST_DUP_TASK_STRUCT
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_TASK_FORK_CONTROL
+	bool "Rust implementation of task fork control"
+	depends on RUST
+	depends on RUST_DUP_TASK_STRUCT
+	default y
+	help
+	  Use Rust for the production copy_process() control flow and
+	  rollback state machine. Rust owns validation, task construction
+	  order, resource acquisition, publication sequencing, and every
+	  failure unwind decision.
+
+	  Shared task and signal layouts, locking, allocators, architecture
+	  hooks, subsystem constructors, PID and pidfd helpers, cgroup hooks,
+	  tracepoints, and callback ABIs remain in C.
+
+	  The complete C implementation remains available when this option is
+	  disabled.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_TASK_WORK
 	bool "Rust implementation of task work queues"
 	depends on RUST

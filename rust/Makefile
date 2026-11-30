@@ -1159,6 +1159,13 @@ rust_unexported_symbols := \
 	cred_alloc_blank \
 	detach_pid \
 	dup_task_struct \
+	copy_process \
+	rust_task_fork_control_test_entry_count \
+	rust_task_fork_control_test_complete_count \
+	rust_task_fork_control_test_failure_count \
+	rust_task_fork_control_test_cleanup_count \
+	rust_task_fork_control_test_semundo_cleanup_count \
+	rust_task_fork_control_test_fail_next \
 	exchange_tids \
 	exit_creds \
 	free_pid \
