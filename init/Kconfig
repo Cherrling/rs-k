@@ -2548,6 +2548,25 @@ config RUST_FILEMAP_PAGE_CACHE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_FILEMAP_READAHEAD
+	bool "Rust implementation of filemap readahead policy"
+	depends on RUST && MMU
+	default y
+	help
+	  Use Rust to directly define file readahead sizing, sequential
+	  access detection, forced-read chunking, asynchronous window
+	  advancement, and retry policy.
+
+	  C retains page-cache allocation and insertion, folio order
+	  selection, filesystem read callbacks, block plugs, tracepoints,
+	  and invalidate locking.
+
+	  The complete C implementation remains available when this option is
+	  disabled.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_FOLIO_WRITEBACK
 	bool "Rust implementation of folio dirty and writeback state"
 	depends on RUST && MMU

@@ -107,7 +107,7 @@ Order             Unit                          Status         Primary ownership
 7                 ``task-migration-affinity``   complete       Migration queue and affinity transition policy.
 8                 ``timer-wheel``               complete       Timer insertion, cascade, expiry, and migration.
 9                 ``folio-dirty-writeback``     complete       Dirtying, writeback marks, and completion.
-10                ``filemap-readahead``         pending        Read-ahead sizing, window advance, and retry.
+10                ``filemap-readahead``         complete       Read-ahead sizing, window advance, and retry.
 11                ``writeback-flusher``         pending        Dirty inode selection and flusher state.
 12                ``tcp-v4-receive-entry``      pending        IPv4 TCP receive admission and dispatch.
 13                ``tcp-established-input``     pending        Established receive input and data transition.

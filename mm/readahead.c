@@ -120,6 +120,7 @@
 #include <linux/export.h>
 #include <linux/backing-dev.h>
 #include <linux/task_io_accounting_ops.h>
+#include <linux/filemap-readahead-rust.h>
 #include <linux/pagemap.h>
 #include <linux/psi.h>
 #include <linux/syscalls.h>
@@ -349,6 +350,88 @@ static void do_page_cache_ra(struct readahead_control *ractl,
 	filemap_invalidate_unlock_shared(mapping);
 }
 
+#ifdef CONFIG_RUST_FILEMAP_READAHEAD
+bool rust_ra_file_random(const struct readahead_control *ractl)
+{
+	return ractl->file && (ractl->file->f_mode & FMODE_RANDOM);
+}
+
+bool rust_ra_congested(void)
+{
+	return blk_cgroup_congested();
+}
+
+unsigned long rust_ra_io_pages(const struct address_space *mapping)
+{
+	return inode_to_bdi(mapping->host)->io_pages;
+}
+
+bool rust_ra_supported(const struct address_space *mapping)
+{
+	return mapping->a_ops->read_folio || mapping->a_ops->readahead;
+}
+
+void rust_ra_trace_sync(struct address_space *mapping, pgoff_t index,
+			struct file_ra_state *ra, unsigned long req_count)
+{
+	trace_page_cache_sync_ra(mapping->host, index, ra, req_count);
+}
+
+void rust_ra_trace_async(struct address_space *mapping, pgoff_t index,
+			 struct file_ra_state *ra, unsigned long req_count)
+{
+	trace_page_cache_async_ra(mapping->host, index, ra, req_count);
+}
+
+bool rust_ra_folio_writeback(const struct folio *folio)
+{
+	return folio_test_writeback(folio);
+}
+
+void rust_ra_folio_clear(struct folio *folio)
+{
+	folio_clear_readahead(folio);
+}
+
+unsigned int rust_ra_folio_pages(const struct folio *folio)
+{
+	return folio_nr_pages(folio);
+}
+
+pgoff_t rust_ra_prev_miss(struct address_space *mapping, pgoff_t index,
+			  unsigned long max_pages)
+{
+	pgoff_t miss;
+
+	rcu_read_lock();
+	miss = page_cache_prev_miss(mapping, index, max_pages);
+	rcu_read_unlock();
+	return miss;
+}
+
+pgoff_t rust_ra_next_miss(struct address_space *mapping, pgoff_t index,
+			  unsigned long max_pages)
+{
+	pgoff_t miss;
+
+	rcu_read_lock();
+	miss = page_cache_next_miss(mapping, index, max_pages);
+	rcu_read_unlock();
+	return miss;
+}
+
+void rust_ra_do_pages(struct readahead_control *ractl, unsigned long nr_to_read,
+		      unsigned long lookahead_size)
+{
+	do_page_cache_ra(ractl, nr_to_read, lookahead_size);
+}
+
+void rust_ra_order(struct readahead_control *ractl, struct file_ra_state *ra)
+{
+	page_cache_ra_order(ractl, ra);
+}
+#endif /* CONFIG_RUST_FILEMAP_READAHEAD */
+
 /*
  * Chunk the readahead into 2 megabyte units, so that we don't pin too much
  * memory at once.
@@ -356,6 +439,9 @@ static void do_page_cache_ra(struct readahead_control *ractl,
 void force_page_cache_ra(struct readahead_control *ractl,
 		unsigned long nr_to_read)
 {
+#ifdef CONFIG_RUST_FILEMAP_READAHEAD
+	rust_force_page_cache_ra_core(ractl, nr_to_read);
+#else
 	struct address_space *mapping = ractl->mapping;
 	struct file_ra_state *ra = ractl->ra;
 	struct backing_dev_info *bdi = inode_to_bdi(mapping->host);
@@ -379,6 +465,7 @@ void force_page_cache_ra(struct readahead_control *ractl,
 
 		nr_to_read -= this_chunk;
 	}
+#endif /* CONFIG_RUST_FILEMAP_READAHEAD */
 }
 
 /*
@@ -387,6 +474,7 @@ void force_page_cache_ra(struct readahead_control *ractl,
  * for 128k (32 page) max ra
  * 1-2 page = 16k, 3-4 page 32k, 5-8 page = 64k, > 8 page = 128k initial
  */
+#ifndef CONFIG_RUST_FILEMAP_READAHEAD
 static unsigned long get_init_ra_size(unsigned long size, unsigned long max)
 {
 	unsigned long newsize = roundup_pow_of_two(size);
@@ -416,6 +504,7 @@ static unsigned long get_next_ra_size(struct file_ra_state *ra,
 		return 2 * cur;
 	return max;
 }
+#endif /* !CONFIG_RUST_FILEMAP_READAHEAD */
 
 /*
  * On-demand readahead design.
@@ -559,6 +648,7 @@ fallback:
 				 ra->async_size);
 }
 
+#ifndef CONFIG_RUST_FILEMAP_READAHEAD
 static unsigned long ractl_max_pages(struct readahead_control *ractl,
 		unsigned long req_size)
 {
@@ -573,10 +663,14 @@ static unsigned long ractl_max_pages(struct readahead_control *ractl,
 		max_pages = min(req_size, bdi->io_pages);
 	return max_pages;
 }
+#endif /* !CONFIG_RUST_FILEMAP_READAHEAD */
 
 void page_cache_sync_ra(struct readahead_control *ractl,
 		unsigned long req_count)
 {
+#ifdef CONFIG_RUST_FILEMAP_READAHEAD
+	rust_page_cache_sync_ra_core(ractl, req_count);
+#else
 	pgoff_t index = readahead_index(ractl);
 	bool do_forced_ra = ractl->file && (ractl->file->f_mode & FMODE_RANDOM);
 	struct file_ra_state *ra = ractl->ra;
@@ -647,12 +741,16 @@ readit:
 	ra->order = 0;
 	ractl->_index = ra->start;
 	page_cache_ra_order(ractl, ra);
+#endif /* CONFIG_RUST_FILEMAP_READAHEAD */
 }
 EXPORT_SYMBOL_GPL(page_cache_sync_ra);
 
 void page_cache_async_ra(struct readahead_control *ractl,
 		struct folio *folio, unsigned long req_count)
 {
+#ifdef CONFIG_RUST_FILEMAP_READAHEAD
+	rust_page_cache_async_ra_core(ractl, folio, req_count);
+#else
 	unsigned long max_pages;
 	struct file_ra_state *ra = ractl->ra;
 	pgoff_t index = readahead_index(ractl);
@@ -718,6 +816,7 @@ readit:
 	ra->async_size = ra->size;
 	ractl->_index = ra->start;
 	page_cache_ra_order(ractl, ra);
+#endif /* CONFIG_RUST_FILEMAP_READAHEAD */
 }
 EXPORT_SYMBOL_GPL(page_cache_async_ra);
 

@@ -1219,6 +1219,37 @@ Folio dirty and writeback state
   transition can strand synchronization. A missed waiter wakeup can hang a
   completion caller.
 
+Filemap readahead policy
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-filemap-readahead`.
+
+  Rust directly defines the forced-read, synchronous, and asynchronous
+  readahead cores. Rust owns initial and growing window sizing,
+  sequential-access detection, contiguous-history recovery, randomly forced
+  reads, congestion handling, asynchronous window advancement, stale-state
+  recovery, folio-order alignment, end-of-file behavior, and retry selection.
+
+  C retains readahead-control, file-ra-state, address-space, file, folio, and
+  inode layouts, page-cache allocation and insertion, folio order selection,
+  filesystem callbacks, invalidate locks, memory-allocation scopes,
+  tracepoints, page reads, BDI I/O sizing, block-cgroup congestion, folio
+  flags, and the three public wrappers. The two GPL readahead exports and the
+  internal forced-read entry remain in C. C fallback and C-only
+  configurations retain the complete policy.
+
+  Test: Native PREEMPT_RT, lockdep, KASAN, C fallback, and C-only runs each
+  passed 8 of 8 cases on SMP4 and SMP1. The cases cover initial sizing,
+  asynchronous advancement, read failure and retry, end of file, writeback
+  suppression, interleaved reads, forced random mode, and four concurrent
+  workers. The full native KUnit run passed 155 cases with one skip. Adjacent
+  ``filemap_page_cache`` passed 14 of 14 cases and ``folio_writeback`` passed
+  9 of 9 cases on both CPU counts.
+
+  Risk: A wrong initial window can amplify random reads. A wrong sequential
+  history or asynchronous alignment can skip or duplicate a window. A missed
+  writeback check can reuse the shared readahead and reclaim folio bit.
+
 High-resolution timer state machine and public entries
   Status: ``migrated``.
 
@@ -3528,7 +3559,8 @@ Public ABI
   ``include/linux/task_work.h``, ``include/linux/irq_work.h``,
   ``include/linux/timerqueue.h``, ``include/linux/timer.h``,
   ``include/linux/timer-wheel-rust.h``,
-  ``include/linux/folio-writeback-rust.h``, ``include/linux/hrtimer.h``,
+  ``include/linux/folio-writeback-rust.h``,
+  ``include/linux/filemap-readahead-rust.h``, ``include/linux/hrtimer.h``,
   ``include/linux/itimer-rust.h``, ``include/linux/cpupri.h``,
   ``include/linux/dmapool.h``, ``include/linux/dmapool-rust.h``,
   ``include/linux/objpool.h``, ``include/linux/objpool-rust.h``,
@@ -3646,6 +3678,29 @@ Folio writeback shared entry boundary
   Exit condition: Rust owns compatible folio flags, page-cache tags, xarray
   integration, writeback accounting, waitqueues, reclaim state, and public
   export metadata without shared C state-machine entries.
+
+Filemap readahead shared entry boundary
+  Status: ``boundary-retained``.
+
+  Owner: ``include/linux/pagemap.h``, ``include/linux/filemap-readahead-rust.h``,
+  ``mm/readahead.c``, and ``rust/kernel/filemap_readahead.rs``.
+
+  Reason: C and Rust share readahead-control, file-ra-state, address-space,
+  file, folio, and inode layouts. C also owns page-cache insertion, folio
+  order selection, invalidate locks, filesystem callbacks, traces, page
+  reads, BDI sizing, congestion state, and the exported entry wrappers.
+
+  Test: Native, fallback, C-only, KASAN, lockdep, PREEMPT_RT, focused KUnit,
+  full KUnit, filemap-page-cache, and folio-writeback paths cover policy
+  selection, progression, failure, concurrency, and adjacent page-cache
+  transitions.
+
+  Risk: A layout, state-width, ordering, callback, or lock mismatch can
+  corrupt the readahead window, skip data, or submit excess I/O.
+
+  Exit condition: Rust owns compatible request and state types, page-cache
+  allocation and lookup, folio order selection, callbacks, traces, locking,
+  and public export metadata without shared C policy entries.
 
 High-resolution timer shared entry boundary
   Status: ``boundary-retained``.

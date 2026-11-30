@@ -967,6 +967,9 @@ rust_unexported_symbols := \
 	rust_folio_clear_dirty_for_io_core \
 	rust_folio_start_writeback_core \
 	rust_folio_writeback_test_branch_mask \
+	rust_force_page_cache_ra_core \
+	rust_page_cache_sync_ra_core \
+	rust_page_cache_async_ra_core \
 	get_vm_area \
 	get_vm_area_caller \
 	__get_vm_area_caller \

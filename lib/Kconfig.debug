@@ -2599,6 +2599,20 @@ config FOLIO_WRITEBACK_KUNIT_TEST
 
 	  If unsure, say N.
 
+config FILEMAP_READAHEAD_KUNIT_TEST
+	bool "KUnit test for filemap readahead policy" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y && MMU && SHMEM
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit tests for readahead sizing, synchronous
+	  and asynchronous window advancement, end-of-file clamping, failure
+	  cleanup, retry, and concurrent requests.
+
+	  The same tests run with either the C implementation or the native
+	  Rust implementation selected.
+
+	  If unsure, say N.
+
 config ITIMER_KUNIT_TEST
 	bool "KUnit test for interval timers" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y && POSIX_TIMERS

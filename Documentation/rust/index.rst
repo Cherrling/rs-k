@@ -143,6 +143,7 @@ more details.
     timerqueue
     native-timer-wheel
     native-folio-writeback
+    native-filemap-readahead
     hrtimer
     completion
     mutex
