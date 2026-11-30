@@ -637,6 +637,42 @@ Task fork control
   lifecycle matrix, and matching parent, PID, signal, cgroup, and scheduler
   publication order.
 
+Task fork publication
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-task-fork-publication`.
+
+  Rust directly defines the production ``wake_up_new_task()`` entry. Rust owns
+  running-state and recent-CPU publication, fork CPU selection, CPU placement,
+  runqueue locking, clock and utilization initialization order, initial
+  activation, trace and preemption order, the optional scheduling-class
+  ``task_woken`` callback, runqueue lock unpin and repin, and final lock
+  release. C retains scheduler layouts, raw locks, CPU placement primitives,
+  utilization accounting, tracepoints, scheduling-class callbacks, and the
+  complete fallback entry.
+
+  Test: Native passed four focused cases at SMP4 and three with one expected
+  affinity skip at SMP1. The cases cover a real kernel thread, four concurrent
+  publications, an affinity change before publication, and a FIFO task that
+  invokes the real ``task_woken`` callback. Fallback, C-only, KASAN, and
+  lockdep passed the same functional matrix. Native KUnit counters verify
+  every mandatory entry, state, CPU, runqueue, clock, activation, trace,
+  preemption, and completion stage.
+
+  Symbol inspection shows one strong ``wake_up_new_task()`` definition in
+  native ``rust/kernel.o``. Native ``kernel/fork.o``, ``io_uring/io-wq.o``, and
+  ``io_uring/sqpoll.o`` contain only undefined references. Fallback and
+  C-only ``kernel/sched/core.o`` objects define the C entry. The linked image
+  has one strong definition, no export entry, and no unresolved symbol.
+
+  Risk: A wrong state transition, CPU selection, lock nesting, callback
+  condition, or unlock order can expose an incompletely published task,
+  place it on a forbidden CPU, deadlock against migration, or skip required
+  scheduling-class placement work. The exit condition is one production
+  definition in every configuration class, a clean focused and adjacent
+  scheduler matrix, and matching state, CPU, activation, preemption,
+  callback, and lock-release order.
+
 Address-space user lifetime
   Status: ``migrated``.
 

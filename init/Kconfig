@@ -2090,6 +2090,30 @@ config RUST_TASK_FORK_CONTROL
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_TASK_FORK_PUBLICATION
+	bool "Rust implementation of new-task scheduler publication"
+	depends on RUST
+	depends on RUST_TASK_FORK_CONTROL
+	depends on RUST_SCHED_SELECT_TASK_RQ
+	depends on RUST_SCHED_TTWU_ACTIVATE
+	depends on RUST_SCHED_WAKE_PREEMPT
+	depends on RUST_SCHED_RQ_TRANSITION
+	default y
+	help
+	  Use Rust to directly define the production wake_up_new_task() entry.
+	  Rust owns the task pi-lock region, running-state publication, recent-CPU
+	  initialization, fork CPU selection, CPU placement, runqueue locking,
+	  clock and utilization initialization order, initial activation,
+	  wakeup preemption, the optional scheduling-class task_woken callback,
+	  lock unpin and repin, and final lock release order.
+
+	  Raw task, pi, and runqueue locking, scheduler layouts, CPU placement
+	  primitives, utilization accounting, tracepoints, scheduling-class
+	  callback implementations, and the complete C fallback remain in C.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_TASK_WORK
 	bool "Rust implementation of task work queues"
 	depends on RUST

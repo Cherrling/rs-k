@@ -1166,6 +1166,10 @@ rust_unexported_symbols := \
 	rust_task_fork_control_test_cleanup_count \
 	rust_task_fork_control_test_semundo_cleanup_count \
 	rust_task_fork_control_test_fail_next \
+	wake_up_new_task \
+	rust_fork_pub_test_entry_count \
+	rust_fork_pub_test_complete_count \
+	rust_fork_pub_test_stage_count \
 	exchange_tids \
 	exit_creds \
 	free_pid \

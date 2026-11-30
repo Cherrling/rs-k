@@ -40,6 +40,11 @@ The ``CONFIG_RUST_SCHED_SELECT_TASK_RQ`` option selects a direct Rust
 definition of ``select_task_rq()``. Rust owns task CPU selection routing,
 scheduling-class callback dispatch, selected-CPU flag publication, eligibility
 check, and the fallback decision.
+The ``CONFIG_RUST_TASK_FORK_PUBLICATION`` option selects a direct Rust
+definition of ``wake_up_new_task()``. Rust owns first runnable-state
+publication, fork CPU selection, runqueue locking, initial activation, wakeup
+preemption, the optional scheduling-class ``task_woken`` callback, and final
+lock release.
 The ``CONFIG_RUST_SCHED_RQ_OPS`` option selects direct Rust definitions of
 ``enqueue_task()`` and ``dequeue_task()``. Rust owns the conditional action
 order, scheduling-class callback dispatch, and dequeue result.
@@ -119,6 +124,12 @@ Rust owns these production decisions:
 * Classifying a woken task against the selected scheduling class, calling the
   selected class wakeup-preemption callback, requesting rescheduling, updating
   the selected class, and requesting omission of a redundant clock update.
+* Defining the production new-task publication entry. Rust publishes the
+  running state and recent CPU, selects and publishes the fork CPU, acquires
+  the task runqueue, updates its clock and initial utilization, activates the
+  task with initial and no-clock enqueue flags, emits the wakeup-new trace,
+  requests preemption, invokes the optional ``task_woken`` callback with the
+  original pin contract, and releases both locks in order.
 * Promoting a lazy reschedule request for an idle task, suppressing duplicate
   requests, selecting local or remote delivery, and ordering trace, thread
   flag, preemption count, reschedule IPI, and idle wake trace operations.
@@ -235,6 +246,9 @@ disabled.
 ``select_fallback_rq()`` and ``migration_cpu_stop()``. The complete C
 fallbacks are compiled only when
 ``CONFIG_RUST_SCHED_TASK_MIGRATION_AFFINITY`` is disabled.
+``rust/kernel/task_fork_publication.rs`` directly defines
+``wake_up_new_task()``. The complete C fallback is compiled only when
+``CONFIG_RUST_TASK_FORK_PUBLICATION`` is disabled.
 
 The Rust-to-C calls are:
 
@@ -251,6 +265,9 @@ The Rust-to-C calls are:
   wake-list attempt, final runqueue queue, PSI dequeue, task CPU read and
   migration primitive, scheduler-statistics update, and wake tracepoints used
   by ``try_to_wake_up()``.
+* The task pi and runqueue lock operations, interrupt-state restoration,
+  task CPU read and placement, initial utilization call, tracepoint, and
+  scheduling-class ``task_woken`` callback used by ``wake_up_new_task()``.
 * The task runqueue lock and unlock used by ``ttwu_runnable()``.
 * The proxy state query used by the runnable path. Rust calls
   ``update_rq_clock()`` and ``enqueue_task()`` directly.

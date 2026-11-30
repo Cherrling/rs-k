@@ -2784,6 +2784,21 @@ config TASK_FORK_CONTROL_KUNIT_TEST
 
 	  If unsure, say N.
 
+config TASK_FORK_PUBLICATION_KUNIT_TEST
+	bool "KUnit test for native new-task scheduler publication" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit coverage for wake_up_new_task(). The tests
+	  exercise ordinary kernel-thread publication, concurrent publication,
+	  affinity changes made before publication, and the scheduling-class
+	  task_woken callback through a real-time task.
+
+	  The same tests run with either the C implementation or the native Rust
+	  implementation selected.
+
+	  If unsure, say N.
+
 config TASK_TEARDOWN_KUNIT_TEST
 	bool "KUnit test for final task resource teardown" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y

@@ -127,7 +127,7 @@ contracts established at that boundary.
 Stage  Order  Unit                          Status         Primary ownership
 =====  =====  ============================  =============  =============================
 A      1      ``task-fork-control``         complete       Task construction and unwind.
-A      2      ``task-fork-publication``     pending        Parent and PID publication.
+A      2      ``task-fork-publication``     complete       Scheduler publication and activation.
 A      3      ``task-exit-orchestration``   pending        Exit ordering and notification.
 A      4      ``cgroup-exit-sequence``      pending        Cgroup release sequencing.
 A      5      ``ptrace-stop-continue``      pending        Stop, continue, and attach state.

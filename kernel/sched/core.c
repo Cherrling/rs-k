@@ -10,6 +10,7 @@
 #define INSTANTIATE_EXPORTED_MIGRATE_DISABLE
 #include <linux/sched.h>
 #include <linux/sched-rust.h>
+#include <linux/task-fork-publication-rust.h>
 #include <linux/highmem.h>
 #include <linux/hrtimer_api.h>
 #include <linux/ktime_api.h>
@@ -5792,6 +5793,66 @@ u64 to_ratio(u64 period, u64 runtime)
  * that must be done for every newly created context, then puts the task
  * on the runqueue and wakes it.
  */
+#ifdef CONFIG_RUST_TASK_FORK_PUBLICATION
+
+static_assert(RUST_TASK_FORK_PUBLICATION_WF_FORK == WF_FORK);
+static_assert(RUST_TASK_FORK_PUBLICATION_ENQUEUE_NOCLOCK == ENQUEUE_NOCLOCK);
+static_assert(RUST_TASK_FORK_PUBLICATION_ENQUEUE_INITIAL == ENQUEUE_INITIAL);
+
+void rust_helper_fork_pub_lock_pi(struct task_struct *p, struct rq_flags *rf)
+{
+	raw_spin_lock_irqsave(&p->pi_lock, rf->flags);
+}
+
+void rust_helper_fork_pub_unlock_pi(struct task_struct *p, struct rq_flags *rf)
+{
+	raw_spin_unlock_irqrestore(&p->pi_lock, rf->flags);
+}
+
+int rust_helper_fork_pub_task_cpu(const struct task_struct *p)
+{
+	return task_cpu(p);
+}
+
+void rust_helper_fork_pub_set_cpu(struct task_struct *p, unsigned int cpu)
+{
+	__set_task_cpu(p, cpu);
+}
+
+struct rq *rust_helper_fork_pub_rq_lock(struct task_struct *p,
+					struct rq_flags *rf)
+{
+	return __task_rq_lock(p, rf);
+}
+
+void rust_helper_fork_pub_rq_unlock(struct rq *rq, struct task_struct *p,
+				    struct rq_flags *rf)
+{
+	__task_rq_unlock(rq, p, rf);
+}
+
+void rust_helper_fork_pub_util_avg(struct task_struct *p)
+{
+	post_init_entity_util_avg(p);
+}
+
+void rust_helper_fork_pub_trace(struct task_struct *p)
+{
+	trace_sched_wakeup_new(p);
+}
+
+bool rust_helper_fork_pub_has_task_woken(const struct task_struct *p)
+{
+	return p->sched_class->task_woken;
+}
+
+void rust_helper_fork_pub_task_woken(struct rq *rq, struct task_struct *p)
+{
+	p->sched_class->task_woken(rq, p);
+}
+
+#else /* !CONFIG_RUST_TASK_FORK_PUBLICATION */
+
 void wake_up_new_task(struct task_struct *p)
 {
 	struct rq_flags rf;
@@ -5828,6 +5889,8 @@ void wake_up_new_task(struct task_struct *p)
 	}
 	task_rq_unlock(rq, p, &rf);
 }
+
+#endif /* CONFIG_RUST_TASK_FORK_PUBLICATION */
 
 #ifdef CONFIG_PREEMPT_NOTIFIERS
 

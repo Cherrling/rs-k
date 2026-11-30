@@ -213,6 +213,7 @@
 #include <linux/sys_soc.h>
 #include <linux/task-exit-notify-rust.h>
 #include <linux/task-fork-control-rust.h>
+#include <linux/task-fork-publication-rust.h>
 #include <linux/task-group-exit-sync-rust.h>
 #include <linux/task-release-rust.h>
 #include <linux/task-rust.h>
