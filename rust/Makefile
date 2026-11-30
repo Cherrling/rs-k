@@ -1018,6 +1018,7 @@ rust_unexported_symbols := \
 	udp_skb_destructor \
 	udp_destruct_common \
 	udp_rcv \
+	tcp_v4_rcv \
 	rust_udp_test_fail_next \
 	rust_udp_test_failure_count \
 	rust_udp_test_reset \

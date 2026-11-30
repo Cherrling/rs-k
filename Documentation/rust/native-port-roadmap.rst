@@ -109,7 +109,7 @@ Order             Unit                          Status         Primary ownership
 9                 ``folio-dirty-writeback``     complete       Dirtying, writeback marks, and completion.
 10                ``filemap-readahead``         complete       Read-ahead sizing, window advance, and retry.
 11                ``writeback-flusher``         complete       Dirty inode selection and flusher state.
-12                ``tcp-v4-receive-entry``      pending        IPv4 TCP receive admission and dispatch.
+12                ``tcp-v4-receive-entry``      complete       IPv4 TCP receive admission and dispatch.
 13                ``tcp-established-input``     pending        Established receive input and data transition.
 14                ``tcp-state-input``           pending        TCP state-machine input transitions.
 ================  ============================  =============  =====================================================

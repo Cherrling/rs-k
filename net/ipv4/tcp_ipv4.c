@@ -61,6 +61,7 @@
 #include <linux/sched.h>
 #include <linux/sock_diag.h>
 #include <linux/tcp-connection-rust.h>
+#include <linux/tcp-v4-receive-rust.h>
 
 #include <net/aligned_data.h>
 #include <net/net_namespace.h>
@@ -2074,6 +2075,7 @@ static void tcp_v4_fill_cb(struct sk_buff *skb, const struct iphdr *iph,
  *	From tcp_input.c
  */
 
+#ifndef CONFIG_RUST_TCP_V4_RECEIVE_ENTRY
 int tcp_v4_rcv(struct sk_buff *skb)
 {
 	struct net *net = dev_net_rcu(skb->dev);
@@ -2347,6 +2349,357 @@ do_time_wait:
 	}
 	goto discard_it;
 }
+#endif /* !CONFIG_RUST_TCP_V4_RECEIVE_ENTRY */
+
+#ifdef CONFIG_RUST_TCP_V4_RECEIVE_ENTRY
+
+struct net *rust_helper_tcp_v4_net(const struct sk_buff *skb)
+{
+	return dev_net_rcu(skb->dev);
+}
+
+void rust_helper_tcp_v4_inc_inseg(struct net *net)
+{
+	__TCP_INC_STATS(net, TCP_MIB_INSEGS);
+}
+
+bool rust_helper_tcp_v4_packet_host(const struct sk_buff *skb)
+{
+	return skb->pkt_type == PACKET_HOST;
+}
+
+bool rust_helper_tcp_v4_pull(struct sk_buff *skb, unsigned int len)
+{
+	return pskb_may_pull(skb, len);
+}
+
+const struct tcphdr *rust_helper_tcp_v4_tcp_header(const struct sk_buff *skb)
+{
+	return tcp_hdr(skb);
+}
+
+int rust_helper_tcp_v4_hdrlen(const struct tcphdr *th)
+{
+	return __tcp_hdrlen(th);
+}
+
+int rust_helper_tcp_v4_sdif(const struct sk_buff *skb)
+{
+	return inet_sdif(skb);
+}
+
+int rust_helper_tcp_v4_dif(const struct sk_buff *skb)
+{
+	return inet_iif(skb);
+}
+
+bool rust_helper_tcp_v4_checksum_init(struct sk_buff *skb)
+{
+	return skb_checksum_init(skb, IPPROTO_TCP, inet_compute_pseudo);
+}
+
+bool rust_helper_tcp_v4_checksum_complete(struct sk_buff *skb)
+{
+	return tcp_checksum_complete(skb);
+}
+
+struct sock *rust_helper_tcp_v4_lookup(struct sk_buff *skb, int doff,
+				       __be16 sport, __be16 dport, int sdif,
+				       bool *refcounted)
+{
+	return __inet_lookup_skb(skb, doff, sport, dport, sdif, refcounted);
+}
+
+int rust_helper_tcp_v4_state(const struct sock *sk)
+{
+	return sk->sk_state;
+}
+
+struct request_sock *rust_helper_tcp_v4_request(const struct sock *sk)
+{
+	return inet_reqsk(sk);
+}
+
+struct sock *rust_helper_tcp_v4_request_listener(const struct request_sock *req)
+{
+	return req->rsk_listener;
+}
+
+void rust_helper_tcp_v4_reqsk_put(struct request_sock *req)
+{
+	reqsk_put(req);
+}
+
+void rust_helper_tcp_v4_reqsk_queue_drop_and_put(struct sock *sk,
+						 struct request_sock *req)
+{
+	inet_csk_reqsk_queue_drop_and_put(sk, req);
+}
+
+struct sock *rust_helper_tcp_v4_reuseport_migrate(struct sock *sk,
+						  struct request_sock *req,
+						  struct sk_buff *skb)
+{
+	return reuseport_migrate_sock(sk, req_to_sk(req), skb);
+}
+
+void rust_helper_tcp_v4_sock_hold(struct sock *sk)
+{
+	sock_hold(sk);
+}
+
+void rust_helper_tcp_v4_sock_put(struct sock *sk)
+{
+	sock_put(sk);
+}
+
+bool rust_helper_tcp_v4_xfrm_policy(const struct sock *sk, struct sk_buff *skb)
+{
+	return xfrm4_policy_check((struct sock *)sk, XFRM_POLICY_IN, skb);
+}
+
+unsigned int rust_helper_tcp_v4_inbound_hash(struct sock *sk,
+					     const struct request_sock *req,
+					     const struct sk_buff *skb, int dif,
+					     int sdif)
+{
+	const struct iphdr *iph = ip_hdr(skb);
+
+	return tcp_inbound_hash(sk, req, skb, &iph->saddr, &iph->daddr, AF_INET,
+				dif, sdif);
+}
+
+unsigned int rust_helper_tcp_v4_filter(struct sock *sk, struct sk_buff *skb)
+{
+	return tcp_filter(sk, skb);
+}
+
+void rust_helper_tcp_v4_fill_cb(struct sk_buff *skb)
+{
+	tcp_v4_fill_cb(skb, ip_hdr(skb), tcp_hdr(skb));
+}
+
+void rust_helper_tcp_v4_restore_cb(struct sk_buff *skb)
+{
+	tcp_v4_restore_cb(skb);
+}
+
+void rust_helper_tcp_v4_set_tw_isn(struct sk_buff *skb, u32 isn)
+{
+	TCP_SKB_CB(skb)->tcp_tw_isn = isn;
+}
+
+void rust_helper_tcp_v4_nf_reset(struct sk_buff *skb)
+{
+	nf_reset_ct(skb);
+}
+
+void rust_helper_tcp_v4_clear_dev(struct sk_buff *skb)
+{
+	skb->dev = NULL;
+}
+
+struct sock *rust_helper_tcp_v4_check_req(struct sock *sk, struct sk_buff *skb,
+					  struct request_sock *req,
+					  bool *req_stolen,
+					  unsigned int *reason)
+{
+	enum skb_drop_reason drop_reason = *reason;
+	struct sock *child;
+
+	child = tcp_check_req(sk, skb, req, false, req_stolen, &drop_reason);
+	*reason = drop_reason;
+	return child;
+}
+
+unsigned int rust_helper_tcp_v4_child_process(struct sock *sk,
+					      struct sock *child,
+					      struct sk_buff *skb)
+{
+	return tcp_child_process(sk, child, skb);
+}
+
+void rust_helper_tcp_v4_send_reset_from_reason(struct sock *sk,
+					       struct sk_buff *skb,
+					       unsigned int reason)
+{
+	tcp_v4_send_reset(sk, skb, sk_rst_convert_drop_reason(reason));
+}
+
+void rust_helper_tcp_v4_send_timewait_reset(struct sock *sk,
+					    struct sk_buff *skb)
+{
+	tcp_v4_send_reset(sk, skb, SK_RST_REASON_TCP_TIMEWAIT_SOCKET);
+}
+
+void rust_helper_tcp_v4_drop(struct sock *sk, struct sk_buff *skb,
+			     unsigned int reason)
+{
+	sk_skb_reason_drop(sk, skb, reason);
+}
+
+void rust_helper_tcp_v4_drops_skbadd(struct sock *sk, struct sk_buff *skb)
+{
+	sk_drops_skbadd(sk, skb);
+}
+
+void rust_helper_tcp_v4_input_error(struct net *net)
+{
+	__TCP_INC_STATS(net, TCP_MIB_INERRS);
+}
+
+void rust_helper_tcp_v4_checksum_error(struct net *net, struct sk_buff *skb)
+{
+	trace_tcp_bad_csum(skb);
+	__TCP_INC_STATS(net, TCP_MIB_CSUMERRORS);
+}
+
+bool rust_helper_tcp_v4_min_ttl_drop(const struct sock *sk,
+				     const struct sk_buff *skb)
+{
+	const struct iphdr *iph = ip_hdr(skb);
+
+	if (static_branch_unlikely(&ip4_min_ttl) &&
+	    unlikely(iph->ttl < READ_ONCE(inet_sk(sk)->min_ttl))) {
+		__NET_INC_STATS(sock_net(sk), LINUX_MIB_TCPMINTTLDROP);
+		return true;
+	}
+	return false;
+}
+
+void rust_helper_tcp_v4_incoming_cpu_update(struct sock *sk)
+{
+	sk_incoming_cpu_update(sk);
+}
+
+void rust_helper_tcp_v4_bh_lock_sock(struct sock *sk)
+{
+	bh_lock_sock_nested(sk);
+}
+
+void rust_helper_tcp_v4_bh_unlock_sock(struct sock *sk)
+{
+	bh_unlock_sock(sk);
+}
+
+void rust_helper_tcp_v4_segs_in(struct sock *sk, const struct sk_buff *skb)
+{
+	tcp_segs_in(tcp_sk(sk), skb);
+}
+
+bool rust_helper_tcp_v4_owned_by_user(const struct sock *sk)
+{
+	return sock_owned_by_user(sk);
+}
+
+unsigned int rust_helper_tcp_v4_add_backlog(struct sock *sk,
+					    struct sk_buff *skb)
+{
+	return tcp_add_backlog(sk, skb);
+}
+
+int rust_helper_tcp_v4_tw_process(struct sock *sk, struct sk_buff *skb,
+				  u32 *isn, unsigned int *reason)
+{
+	enum skb_drop_reason drop_reason = *reason;
+	enum tcp_tw_status status;
+
+	status = tcp_timewait_state_process(inet_twsk(sk), skb, tcp_hdr(skb),
+					    isn, &drop_reason);
+	*reason = drop_reason;
+	return status;
+}
+
+struct sock *rust_helper_tcp_v4_lookup_listener(struct net *net,
+						struct sk_buff *skb, int doff,
+						int sdif)
+{
+	const struct iphdr *iph = ip_hdr(skb);
+	const struct tcphdr *th = tcp_hdr(skb);
+
+	return inet_lookup_listener(net, skb, doff, iph->saddr, th->source,
+				    iph->daddr, th->dest, inet_iif(skb), sdif);
+}
+
+void rust_helper_tcp_v4_tw_deschedule_put(struct sock *sk)
+{
+	inet_twsk_deschedule_put(inet_twsk(sk));
+}
+
+void rust_helper_tcp_v4_tw_put(struct sock *sk)
+{
+	inet_twsk_put(inet_twsk(sk));
+}
+
+unsigned int rust_helper_tcp_v4_tw_policy(struct sock *sk, struct sk_buff *skb)
+{
+	return psp_twsk_rx_policy_check(inet_twsk(sk), skb);
+}
+
+void rust_helper_tcp_v4_timewait_ack(struct sock *sk, struct sk_buff *skb,
+				     int tw_status)
+{
+	tcp_v4_timewait_ack(sk, skb, tw_status);
+}
+
+#ifdef CONFIG_TCP_V4_RECEIVE_ENTRY_KUNIT_TEST
+static unsigned int rust_tcp_v4_test_failures;
+static unsigned int rust_tcp_v4_test_failure_count_value;
+static unsigned int rust_tcp_v4_test_events[RUST_TCP_V4_EVENT_MAX];
+static unsigned int rust_tcp_v4_test_last_reason_value;
+
+bool rust_helper_tcp_v4_test_failure(unsigned int stage)
+{
+	if (rust_tcp_v4_test_failures != stage)
+		return false;
+
+	rust_tcp_v4_test_failures = 0;
+	rust_tcp_v4_test_failure_count_value++;
+	return true;
+}
+
+void rust_tcp_v4_test_fail_next(unsigned int stage)
+{
+	rust_tcp_v4_test_failures = stage;
+}
+
+void rust_tcp_v4_test_reset(void)
+{
+	rust_tcp_v4_test_failures = 0;
+	rust_tcp_v4_test_failure_count_value = 0;
+	rust_tcp_v4_test_last_reason_value = SKB_NOT_DROPPED_YET;
+	memset(rust_tcp_v4_test_events, 0, sizeof(rust_tcp_v4_test_events));
+}
+
+unsigned int rust_tcp_v4_test_failure_count(void)
+{
+	return rust_tcp_v4_test_failure_count_value;
+}
+
+void rust_helper_tcp_v4_test_event(unsigned int event)
+{
+	if (event < RUST_TCP_V4_EVENT_MAX)
+		rust_tcp_v4_test_events[event]++;
+}
+
+unsigned int rust_tcp_v4_test_event_count(unsigned int event)
+{
+	return event < RUST_TCP_V4_EVENT_MAX ? rust_tcp_v4_test_events[event] :
+					       0;
+}
+
+void rust_helper_tcp_v4_test_reason(unsigned int reason)
+{
+	rust_tcp_v4_test_last_reason_value = reason;
+}
+
+unsigned int rust_tcp_v4_test_last_reason(void)
+{
+	return rust_tcp_v4_test_last_reason_value;
+}
+#endif /* CONFIG_TCP_V4_RECEIVE_ENTRY_KUNIT_TEST */
+
+#endif /* CONFIG_RUST_TCP_V4_RECEIVE_ENTRY */
 
 static struct timewait_sock_ops tcp_timewait_sock_ops = {
 	.twsk_obj_size	= sizeof(struct tcp_timewait_sock),

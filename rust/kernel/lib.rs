@@ -425,6 +425,8 @@ mod task_teardown;
 mod task_work;
 #[cfg(CONFIG_RUST_TCP_CONNECTION_CORE)]
 mod tcp_connection;
+#[cfg(CONFIG_RUST_TCP_V4_RECEIVE_ENTRY)]
+mod tcp_v4_receive;
 pub mod time;
 #[cfg(CONFIG_RUST_TIMERQUEUE)]
 mod timerqueue_core;

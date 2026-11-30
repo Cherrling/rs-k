@@ -70,6 +70,7 @@ more details.
     native-route-neigh-lifecycle
     native-udp-core
     native-tcp-connection-core
+    native-tcp-v4-receive
     native-port-coverage
     dup-task-struct
     task-teardown

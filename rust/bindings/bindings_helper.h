@@ -49,6 +49,7 @@
 #include <linux/network-tx-qdisc-rust.h>
 #include <linux/route-neigh-lifecycle-rust.h>
 #include <linux/tcp-connection-rust.h>
+#include <linux/tcp-v4-receive-rust.h>
 #include <linux/udp-core-rust.h>
 #include <linux/blk-mq.h>
 #include <linux/blk_types.h>

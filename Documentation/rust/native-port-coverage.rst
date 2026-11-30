@@ -3313,6 +3313,52 @@ state. A wrong request-window transition can advertise an invalid window. A
 wrong receive transition can bypass checksum or reset policy. A wrong destroy
 order can retain timers, queues, protocol state, or bind references.
 
+IPv4 TCP receive entry
+----------------------
+
+Status: ``migrated``.
+
+Evidence: :doc:`native-tcp-v4-receive`.
+
+Rust directly defines the internal ``tcp_v4_rcv()`` entry. Rust owns packet
+admission, header validation, lookup dispatch, request-socket migration and
+restart, time-wait SYN recall, receive policy order, netfilter and filter
+recovery, listener and established dispatch, backlog selection, and every
+socket and skb reference release path.
+
+C retains packet, socket, request, time-wait, route, and timer layouts. C also
+retains lookup, request, child-process, time-wait, cookie, checksum, XFRM,
+authentication, filter, lock, RCU, reset, statistics, tracing, and packet
+transmission primitives. The helper ABI is in
+``include/linux/tcp-v4-receive-rust.h``.
+
+Owner: ``include/linux/tcp-v4-receive-rust.h``,
+``net/ipv4/tcp_ipv4.c``, ``net/ipv4/af_inet.c``,
+``rust/kernel/tcp_v4_receive.rs``, and ``rust/Makefile``.
+
+Test: Native PREEMPT_RT, KASAN, and lockdep passed SMP1 and SMP4 with eight of
+eight cases. Fallback and C-only passed seven of seven cases. Coverage
+includes host rejection, malformed headers, checksum failure, no-socket
+reset, real listener dispatch, request retransmission, process failure
+injection, and four concurrent receives. The full native KUnit run passed 206
+cases with one skip and no failures.
+
+Native ``rust/kernel.o`` defines ``tcp_v4_rcv()``.
+``net/ipv4/af_inet.o`` contains an absolute relocation to the Rust definition
+for its protocol handler table. Fallback and C-only
+``net/ipv4/tcp_ipv4.o`` objects retain the complete C entry.
+``Module.symvers`` contains no export for the internal migrated symbol. GPL
+and proprietary modules reject the entry.
+
+Risk: A wrong reference transition can retain a listener or free a request
+socket early. A wrong request restart can discard a child handshake. A wrong
+time-wait transition can kill or leak a connection. A wrong backlog
+transition can double-free or reorder a segment.
+
+Exit condition: Rust owns compatible skb, socket, request, and time-wait
+state plus lookup, policy, backlog, callback, statistics, trace, and public
+handler metadata without shared C receive-entry policy.
+
 Slab cache lifecycle
 --------------------
 
@@ -3588,6 +3634,7 @@ Public ABI
   ``include/linux/folio-writeback-rust.h``,
   ``include/linux/filemap-readahead-rust.h``,
   ``include/linux/writeback-flusher-rust.h``, ``include/linux/hrtimer.h``,
+  ``include/linux/tcp-v4-receive-rust.h``,
   ``include/linux/itimer-rust.h``, ``include/linux/cpupri.h``,
   ``include/linux/dmapool.h``, ``include/linux/dmapool-rust.h``,
   ``include/linux/objpool.h``, ``include/linux/objpool-rust.h``,
@@ -6268,8 +6315,9 @@ Core networking
 
   The generic skb lifecycle is complete. Continue with the page and frame,
   receive, transmit, route, neighbour, UDP, and TCP production paths. The
-  page, network, route, neighbour, UDP, and TCP Wave 2 boundaries are complete.
-  A broader networking inventory remains.
+  page, network, route, neighbour, UDP, TCP Wave 2, Wave 3 receive-entry, and
+  TCP connection boundaries are complete. A broader networking inventory
+  remains.
 
 Device drivers
   Status: ``pending``.

@@ -2869,6 +2869,28 @@ config RUST_TCP_CONNECTION_CORE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_TCP_V4_RECEIVE_ENTRY
+	bool "Rust implementation of IPv4 TCP receive entry"
+	depends on RUST && RUST_TCP_CONNECTION_CORE && INET
+	default y
+	help
+	  Use Rust to directly define the production tcp_v4_rcv() entry.
+	  Rust owns IPv4 TCP packet admission, socket lookup dispatch,
+	  request-socket routing, time-wait processing, receive filtering,
+	  backlog selection, listener and established dispatch, and skb and
+	  socket ownership release.
+
+	  C retains packet, socket, request, route, and timer layouts. C also
+	  retains hash lookup, request and time-wait algorithms, BPF filters,
+	  XFRM, netfilter, checksums, locks, RCU, statistics, tracing, packet
+	  transmission, and protocol callbacks.
+
+	  The complete C implementation remains available when this option is
+	  disabled.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_TASK_TEARDOWN
 	bool "Rust implementation of final task teardown"
 	depends on RUST

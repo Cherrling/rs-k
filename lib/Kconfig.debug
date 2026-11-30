@@ -3214,6 +3214,20 @@ config TCP_CONNECTION_CORE_KUNIT_TEST
 
 	  If unsure, say N.
 
+config TCP_V4_RECEIVE_ENTRY_KUNIT_TEST
+	bool "KUnit test for IPv4 TCP receive entry" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y && INET
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit tests for IPv4 TCP packet admission,
+	  socket lookup, listener and established dispatch, no-socket recovery,
+	  checksum failure, process failure injection, and concurrent receive.
+
+	  The behavior cases run with either the C implementation or the native
+	  Rust implementation selected.
+
+	  If unsure, say N.
+
 config TASK_RELEASE_KUNIT_TEST
 	bool "KUnit test for zombie task release" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y
