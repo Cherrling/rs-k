@@ -29,14 +29,20 @@
 // To be determined.
 #![feature(used_with_arg)]
 //
-// `return_address()` has no stable equivalent. Use it to preserve the caller
-// address stored by debug closures.
+// `return_address()` has no stable equivalent. Use it to preserve allocation
+// caller addresses and the caller address stored by debug closures.
 #![cfg_attr(
-    all(CONFIG_RUST_CLOSURE, CONFIG_DEBUG_CLOSURES),
+    any(
+        CONFIG_RUST_SLAB_OBJECT_ALLOC,
+        all(CONFIG_RUST_CLOSURE, CONFIG_DEBUG_CLOSURES)
+    ),
     feature(core_intrinsics)
 )]
 #![cfg_attr(
-    all(CONFIG_RUST_CLOSURE, CONFIG_DEBUG_CLOSURES),
+    any(
+        CONFIG_RUST_SLAB_OBJECT_ALLOC,
+        all(CONFIG_RUST_CLOSURE, CONFIG_DEBUG_CLOSURES)
+    ),
     allow(internal_features)
 )]
 //
@@ -378,6 +384,8 @@ pub mod sizes;
 mod skb_lifecycle;
 #[cfg(CONFIG_RUST_SLAB_CACHE_LIFECYCLE)]
 mod slab_cache_lifecycle;
+#[cfg(CONFIG_RUST_SLAB_OBJECT_ALLOC)]
+mod slab_object_alloc;
 #[cfg(CONFIG_SOC_BUS)]
 pub mod soc;
 #[cfg(CONFIG_RUST_SOCKET_LIFECYCLE)]

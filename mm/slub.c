@@ -20,6 +20,7 @@
 #include <linux/swab.h>
 #include <linux/bitops.h>
 #include <linux/slab.h>
+#include <linux/slab-object-alloc-rust.h>
 #include "slab.h"
 #include <linux/vmalloc.h>
 #include <linux/proc_fs.h>
@@ -4998,6 +4999,7 @@ out:
 	return object;
 }
 
+#ifndef CONFIG_RUST_SLAB_OBJECT_ALLOC
 void *kmem_cache_alloc_noprof(struct kmem_cache *s, gfp_t gfpflags)
 {
 	void *ret;
@@ -5013,8 +5015,10 @@ void *kmem_cache_alloc_noprof(struct kmem_cache *s, gfp_t gfpflags)
 
 	return ret;
 }
+#endif /* !CONFIG_RUST_SLAB_OBJECT_ALLOC */
 EXPORT_SYMBOL(kmem_cache_alloc_noprof);
 
+#ifndef CONFIG_RUST_SLAB_OBJECT_ALLOC
 void *kmem_cache_alloc_lru_noprof(struct kmem_cache *s, struct list_lru *lru,
 			   gfp_t gfpflags)
 {
@@ -5032,6 +5036,7 @@ void *kmem_cache_alloc_lru_noprof(struct kmem_cache *s, struct list_lru *lru,
 
 	return ret;
 }
+#endif /* !CONFIG_RUST_SLAB_OBJECT_ALLOC */
 EXPORT_SYMBOL(kmem_cache_alloc_lru_noprof);
 
 bool kmem_cache_charge(void *objp, gfp_t gfpflags)
@@ -5056,6 +5061,7 @@ EXPORT_SYMBOL(kmem_cache_charge);
  *
  * Return: pointer to the new object or %NULL in case of error
  */
+#ifndef CONFIG_RUST_SLAB_OBJECT_ALLOC
 void *kmem_cache_alloc_node_noprof(struct kmem_cache *s, gfp_t gfpflags, int node)
 {
 	void *ret;
@@ -5071,6 +5077,7 @@ void *kmem_cache_alloc_node_noprof(struct kmem_cache *s, gfp_t gfpflags, int nod
 
 	return ret;
 }
+#endif /* !CONFIG_RUST_SLAB_OBJECT_ALLOC */
 EXPORT_SYMBOL(kmem_cache_alloc_node_noprof);
 
 static int __prefill_sheaf_pfmemalloc(struct kmem_cache *s,
@@ -5415,6 +5422,8 @@ void *__do_kmalloc_node(kmem_buckets *b, gfp_t flags, int node,
 	trace_kmalloc(ac->caller_addr, ret, size, s->size, flags, node);
 	return ret;
 }
+
+#ifndef CONFIG_RUST_SLAB_OBJECT_ALLOC
 void *__kmalloc_node_noprof(DECL_KMALLOC_PARAMS(size, b, token), gfp_t flags, int node)
 {
 	const struct slab_alloc_context ac = {
@@ -5426,8 +5435,10 @@ void *__kmalloc_node_noprof(DECL_KMALLOC_PARAMS(size, b, token), gfp_t flags, in
 	return __do_kmalloc_node(PASS_BUCKET_PARAM(b), flags, node,
 				 PASS_TOKEN_PARAM(token), &ac);
 }
+#endif /* !CONFIG_RUST_SLAB_OBJECT_ALLOC */
 EXPORT_SYMBOL(__kmalloc_node_noprof);
 
+#ifndef CONFIG_RUST_SLAB_OBJECT_ALLOC
 void *__kmalloc_noprof(DECL_TOKEN_PARAMS(size, token), gfp_t flags)
 {
 	const struct slab_alloc_context ac = {
@@ -5439,6 +5450,7 @@ void *__kmalloc_noprof(DECL_TOKEN_PARAMS(size, token), gfp_t flags)
 	return __do_kmalloc_node(NULL, flags,  NUMA_NO_NODE,
 				 PASS_TOKEN_PARAM(token), &ac);
 }
+#endif /* !CONFIG_RUST_SLAB_OBJECT_ALLOC */
 EXPORT_SYMBOL(__kmalloc_noprof);
 
 static void *__kmalloc_nolock_noprof(DECL_TOKEN_PARAMS(size, token), gfp_t gfp_flags,
@@ -5547,6 +5559,7 @@ void *__kmalloc_node_track_caller_noprof(DECL_KMALLOC_PARAMS(size, b, token), gf
 }
 EXPORT_SYMBOL(__kmalloc_node_track_caller_noprof);
 
+#ifndef CONFIG_RUST_SLAB_OBJECT_ALLOC
 void *__kmalloc_cache_noprof(struct kmem_cache *s, gfp_t gfpflags, size_t size)
 {
 	void *ret;
@@ -5563,8 +5576,10 @@ void *__kmalloc_cache_noprof(struct kmem_cache *s, gfp_t gfpflags, size_t size)
 	ret = kasan_kmalloc(s, ret, size, gfpflags);
 	return ret;
 }
+#endif /* !CONFIG_RUST_SLAB_OBJECT_ALLOC */
 EXPORT_SYMBOL(__kmalloc_cache_noprof);
 
+#ifndef CONFIG_RUST_SLAB_OBJECT_ALLOC
 void *__kmalloc_cache_node_noprof(struct kmem_cache *s, gfp_t gfpflags,
 				  int node, size_t size)
 {
@@ -5582,7 +5597,130 @@ void *__kmalloc_cache_node_noprof(struct kmem_cache *s, gfp_t gfpflags,
 	ret = kasan_kmalloc(s, ret, size, gfpflags);
 	return ret;
 }
+#endif /* !CONFIG_RUST_SLAB_OBJECT_ALLOC */
 EXPORT_SYMBOL(__kmalloc_cache_node_noprof);
+
+#ifdef CONFIG_RUST_SLAB_OBJECT_ALLOC
+
+#ifdef CONFIG_SLAB_OBJECT_ALLOC_KUNIT_TEST
+static struct task_struct *rust_slab_alloc_test_owner;
+static unsigned int rust_slab_alloc_test_failures;
+static unsigned int rust_slab_alloc_test_failure_count_value;
+static unsigned long rust_slab_alloc_test_last_caller_value;
+
+bool rust_helper_slab_alloc_test_failure(unsigned int stage)
+{
+	if (READ_ONCE(rust_slab_alloc_test_owner) != current ||
+	    READ_ONCE(rust_slab_alloc_test_failures) != stage)
+		return false;
+
+	WRITE_ONCE(rust_slab_alloc_test_failures, 0);
+	rust_slab_alloc_test_failure_count_value++;
+	return true;
+}
+
+void rust_slab_alloc_test_fail_next(unsigned int stage)
+{
+	WRITE_ONCE(rust_slab_alloc_test_failures, stage);
+	WRITE_ONCE(rust_slab_alloc_test_owner, current);
+}
+
+void rust_slab_alloc_test_reset(void)
+{
+	WRITE_ONCE(rust_slab_alloc_test_owner, NULL);
+	WRITE_ONCE(rust_slab_alloc_test_failures, 0);
+	rust_slab_alloc_test_failure_count_value = 0;
+}
+
+unsigned int rust_slab_alloc_test_failure_count(void)
+{
+	return rust_slab_alloc_test_failure_count_value;
+}
+
+unsigned long rust_slab_alloc_test_last_caller(void)
+{
+	return READ_ONCE(rust_slab_alloc_test_last_caller_value);
+}
+#endif
+
+void *rust_helper_slab_alloc_object(struct kmem_cache *s, gfp_t flags, int node,
+				    size_t orig_size, unsigned long caller,
+				    unsigned int alloc_flags,
+				    struct list_lru *lru)
+{
+	const struct slab_alloc_context ac = {
+		.caller_addr = caller,
+		.orig_size = orig_size,
+		.alloc_flags = alloc_flags,
+		.lru = lru,
+	};
+
+#ifdef CONFIG_SLAB_OBJECT_ALLOC_KUNIT_TEST
+	WRITE_ONCE(rust_slab_alloc_test_last_caller_value, caller);
+#endif
+	return slab_alloc_node(s, flags, node, &ac);
+}
+
+struct kmem_cache *
+rust_helper_slab_kmalloc_cache(DECL_KMALLOC_PARAMS(size, b, token), gfp_t flags,
+			       unsigned int alloc_flags)
+{
+	return kmalloc_slab(size, PASS_BUCKET_PARAM(b), flags,
+			    PASS_TOKEN_PARAM(token), alloc_flags);
+}
+
+void *rust_helper_slab_kasan_kmalloc(struct kmem_cache *s, void *object,
+				     size_t size, gfp_t flags)
+{
+	return kasan_kmalloc(s, object, size, flags);
+}
+
+void rust_helper_slab_trace_cache_alloc(unsigned long caller, void *object,
+					struct kmem_cache *s, gfp_t flags,
+					int node)
+{
+	trace_kmem_cache_alloc(caller, object, s, flags, node);
+}
+
+void rust_helper_slab_trace_kmalloc(unsigned long caller, void *object,
+				    size_t size, size_t alloc_size, gfp_t flags,
+				    int node)
+{
+	trace_kmalloc(caller, object, size, alloc_size, flags, node);
+}
+
+unsigned int
+rust_helper_slab_alloc_cache_object_size(const struct kmem_cache *s)
+{
+	return s->object_size;
+}
+
+unsigned int rust_helper_slab_alloc_cache_size(const struct kmem_cache *s)
+{
+	return s->size;
+}
+
+unsigned int rust_helper_slab_alloc_default_flags(void)
+{
+	return SLAB_ALLOC_DEFAULT;
+}
+
+size_t rust_helper_slab_kmalloc_max_cache_size(void)
+{
+	return KMALLOC_MAX_CACHE_SIZE;
+}
+
+size_t rust_helper_slab_large_alloc_size(size_t size)
+{
+	return PAGE_SIZE << get_order(size);
+}
+
+void *rust_helper_slab_zero_size_ptr(void)
+{
+	return ZERO_SIZE_PTR;
+}
+
+#endif /* CONFIG_RUST_SLAB_OBJECT_ALLOC */
 
 /*
  * The only version of kmalloc_node() that takes alloc_flags and thus can

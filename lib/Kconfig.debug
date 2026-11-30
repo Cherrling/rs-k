@@ -4553,6 +4553,19 @@ config SLAB_CACHE_LIFECYCLE_KUNIT_TEST
 
 	  If unsure, say N.
 
+config SLAB_OBJECT_ALLOC_KUNIT_TEST
+	bool "KUnit test for slab object allocation" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y && SLUB
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit tests for per-cache and general slab
+	  object allocation.
+
+	  The behavior cases run with either the C implementation or the native
+	  Rust implementation selected.
+
+	  If unsure, say N.
+
 config RATIONAL_KUNIT_TEST
 	tristate "KUnit test for rational.c" if !KUNIT_ALL_TESTS
 	depends on KUNIT && RATIONAL

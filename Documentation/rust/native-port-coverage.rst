@@ -3110,6 +3110,53 @@ reference transition can free a live cache, retain an unreachable cache, or
 release slab pages too early. A wrong shrink or barrier order can reclaim a
 page still owned by KASAN, RCU, deferred work, or a caller.
 
+Slab object allocation
+----------------------
+
+Status: ``migrated``.
+
+Evidence: :doc:`native-slab-object-alloc`.
+
+Rust directly defines ``kmem_cache_alloc_noprof()``,
+``kmem_cache_alloc_lru_noprof()``, ``kmem_cache_alloc_node_noprof()``,
+``__kmalloc_noprof()``, ``__kmalloc_node_noprof()``,
+``__kmalloc_cache_noprof()``, and ``__kmalloc_cache_node_noprof()`` with their
+original ordinary exports.
+
+Rust owns zero-size and large-allocation selection, default allocation policy,
+general cache selection, per-cache and explicit-cache dispatch, caller
+propagation, trace and KASAN ordering, partitioned-cache token propagation,
+kmalloc bucket propagation, and task-scoped failure injection.
+
+C retains SLUB freelists, slabs, per-CPU caches, sheaves, cache and bucket
+tables, KFENCE, pre- and post-allocation hooks, memory-cgroup accounting, large
+page allocation, KASAN, tracing, architecture allocation primitives, and
+export metadata. The helper ABI is in
+``include/linux/slab-object-alloc-rust.h``.
+
+Test: Native, PREEMPT_RT, DEBUG_VFS with PREEMPT_RT, and DEBUG_VM with Native
+Rust passed SMP1 and SMP4 with eight of eight cases. Fallback, C-only, and KASAN
+with lockdep passed SMP1 and SMP4 with six of six cases. A Native build with
+partitioned caches and slab buckets passed SMP1 and SMP4 with nine of nine
+allocation cases and thirteen of thirteen kobject cases. Coverage includes
+per-cache, LRU, node, dynamic kmalloc, large, zero-size, explicit-cache,
+bucket-backed, caller propagation, failure injection, shrink and destruction,
+and four concurrent workers.
+
+Native ``rust/kernel.o`` defines all seven entries. Native ``mm/slub.o``
+defines none. Fallback and C-only objects retain all seven implementations.
+Native and fallback ``Module.symvers`` files preserve seven ordinary exports.
+External GPL and proprietary modules link all seven entries. Object builds pass
+all four combinations of partitioned caches and slab buckets. Reverse
+disassembly shows the admission, caller, selection, tracing, KASAN, and backend
+helper calls in the Rust object.
+
+Risk: A wrong threshold can select the page allocator for a cache-sized object
+or a slab cache for a large object. A wrong token or bucket can select an
+incompatible cache. A wrong caller value corrupts leak tracking and trace
+attribution. A wrong trace, KASAN, memory-cgroup, or hook order can expose
+invalid allocation metadata.
+
 Direct-entry audit
 ------------------
 

@@ -42,6 +42,23 @@ unsafe fn duplicate_name(name: *const c_char) -> *const c_char {
     unsafe { bindings::kstrdup_const(name, bindings::GFP_KERNEL) }
 }
 
+/// Returns the kmalloc partition token for the native kobject path.
+#[cfg(CONFIG_KMALLOC_PARTITION_CACHES)]
+#[inline]
+fn path_alloc_token() -> bindings::kmalloc_token_t {
+    #[cfg(CONFIG_KMALLOC_PARTITION_RANDOM)]
+    {
+        static TOKEN: u8 = 0;
+
+        bindings::kmalloc_token_t {
+            v: ptr::addr_of!(TOKEN) as usize as _,
+        }
+    }
+
+    #[cfg(not(CONFIG_KMALLOC_PARTITION_RANDOM))]
+    bindings::kmalloc_token_t { v: 0 }
+}
+
 /// Builds the `DEVPATH_OLD=` environment entry used by move events.
 ///
 /// # Safety
@@ -55,8 +72,16 @@ unsafe fn make_old_devpath(devpath: *const c_char) -> *mut c_char {
     let path_len = unsafe { bindings::strlen(devpath) };
     // SAFETY: The original implementation allocated the path length plus 15
     // bytes. The returned allocation remains owned by this function.
+    #[cfg(not(CONFIG_KMALLOC_PARTITION_CACHES))]
     let buffer =
         unsafe { bindings::__kmalloc_noprof(path_len + 15, bindings::GFP_KERNEL).cast::<c_char>() };
+    // SAFETY: The token selects a stable cache partition for this allocation
+    // site. The returned allocation remains owned by this function.
+    #[cfg(CONFIG_KMALLOC_PARTITION_CACHES)]
+    let buffer = unsafe {
+        bindings::__kmalloc_noprof(path_len + 15, path_alloc_token(), bindings::GFP_KERNEL)
+            .cast::<c_char>()
+    };
     if buffer.is_null() {
         return buffer;
     }
