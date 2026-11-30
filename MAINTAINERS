@@ -25680,14 +25680,18 @@ S:	Maintained
 T:	git git://git.kernel.org/pub/scm/linux/kernel/git/mm/slab.git
 F:	Documentation/admin-guide/mm/slab.rst
 F:	Documentation/mm/slab.rst
+F:	Documentation/rust/native-slab-cache-lifecycle.rst
 F:	include/linux/mempool.h
+F:	include/linux/slab-cache-lifecycle-rust.h
 F:	include/linux/slab.h
+F:	lib/tests/slab_cache_lifecycle_kunit.c
 F:	lib/tests/slub_kunit.c
 F:	mm/failslab.c
 F:	mm/mempool.c
 F:	mm/slab.h
 F:	mm/slab_common.c
 F:	mm/slub.c
+F:	rust/kernel/slab_cache_lifecycle.rs
 F:	scripts/gdb/linux/slab.py
 F:	tools/cgroup/memcg_slabinfo.py
 F:	tools/include/linux/slab.h

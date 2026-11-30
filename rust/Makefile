@@ -564,6 +564,9 @@ $(obj)/helpers/helpers.bc $(obj)/helpers/helpers_module.bc: $(src)/helpers/helpe
 # their EXPORT_SYMBOL() metadata, so the automatic Rust exporter must skip
 # them to avoid duplicate GPL exports.
 rust_non_gpl_exports := \
+	__kmem_cache_create_args \
+	kmem_cache_destroy \
+	kmem_cache_shrink \
 	__move_to_shrink_list \
 	d_make_discardable \
 	dput \

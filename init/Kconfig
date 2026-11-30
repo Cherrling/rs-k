@@ -2345,6 +2345,23 @@ config RUST_SKB_LIFECYCLE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_SLAB_CACHE_LIFECYCLE
+	bool "Rust implementation of slab cache lifecycle"
+	depends on RUST && SLUB
+	default y
+	help
+	  Use Rust to directly define slab cache creation, merge selection,
+	  construction rollback, reference-based destruction, and shrinking.
+
+	  C retains slab pages, freelists, per-CPU sheaves, locking, KASAN and
+	  RCU barriers, sysfs storage, and backend allocation primitives.
+
+	  The complete C implementation remains available when this option is
+	  disabled.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_PAGE_FOLIO_RELEASE
 	bool "Rust implementation of page and folio release"
 	depends on RUST && MMU

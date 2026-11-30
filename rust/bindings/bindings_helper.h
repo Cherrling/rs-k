@@ -197,6 +197,7 @@
 #include <linux/signal-wake-select-rust.h>
 #include <linux/signal-wake-state-rust.h>
 #include <linux/slab.h>
+#include <linux/slab-cache-lifecycle-rust.h>
 #include <linux/swait-rust.h>
 #include <linux/sys_soc.h>
 #include <linux/task-exit-notify-rust.h>

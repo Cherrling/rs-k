@@ -376,6 +376,8 @@ mod signal_wake_state;
 pub mod sizes;
 #[cfg(CONFIG_RUST_SKB_LIFECYCLE)]
 mod skb_lifecycle;
+#[cfg(CONFIG_RUST_SLAB_CACHE_LIFECYCLE)]
+mod slab_cache_lifecycle;
 #[cfg(CONFIG_SOC_BUS)]
 pub mod soc;
 #[cfg(CONFIG_RUST_SOCKET_LIFECYCLE)]

@@ -5,6 +5,7 @@
  * (C) 2012 Christoph Lameter <cl@gentwo.org>
  */
 #include <linux/slab.h>
+#include <linux/slab-cache-lifecycle-rust.h>
 
 #include <linux/mm.h>
 #include <linux/poison.h>
@@ -100,6 +101,7 @@ static bool kmem_cache_is_duplicate_name(const char *name)
 	return false;
 }
 
+#ifndef CONFIG_RUST_SLAB_CACHE_LIFECYCLE
 static int kmem_cache_sanity_check(const char *name, unsigned int size)
 {
 	if (!name || in_interrupt() || size > KMALLOC_MAX_SIZE) {
@@ -114,6 +116,7 @@ static int kmem_cache_sanity_check(const char *name, unsigned int size)
 	WARN_ON(strchr(name, ' '));	/* It confuses parsers */
 	return 0;
 }
+#endif
 #else
 static inline int kmem_cache_sanity_check(const char *name, unsigned int size)
 {
@@ -191,6 +194,7 @@ bool slab_args_unmergeable(struct kmem_cache_args *args, slab_flags_t flags)
 	return false;
 }
 
+#ifndef CONFIG_RUST_SLAB_CACHE_LIFECYCLE
 static struct kmem_cache *find_mergeable(unsigned int size, slab_flags_t flags,
 		const char *name, struct kmem_cache_args *args)
 {
@@ -287,6 +291,7 @@ __kmem_cache_alias(const char *name, unsigned int size, slab_flags_t flags,
 
 	return s;
 }
+#endif /* !CONFIG_RUST_SLAB_CACHE_LIFECYCLE */
 
 /**
  * __kmem_cache_create_args - Create a kmem cache.
@@ -315,6 +320,7 @@ __kmem_cache_alias(const char *name, unsigned int size, slab_flags_t flags,
  *
  * Return: a pointer to the cache on success, NULL on failure.
  */
+#ifndef CONFIG_RUST_SLAB_CACHE_LIFECYCLE
 struct kmem_cache *__kmem_cache_create_args(const char *name,
 					    unsigned int object_size,
 					    struct kmem_cache_args *args,
@@ -406,6 +412,7 @@ out_unlock:
 	}
 	return s;
 }
+#endif /* !CONFIG_RUST_SLAB_CACHE_LIFECYCLE */
 EXPORT_SYMBOL(__kmem_cache_create_args);
 
 static struct kmem_cache *kmem_buckets_cache __ro_after_init;
@@ -531,6 +538,7 @@ void slab_kmem_cache_release(struct kmem_cache *s)
 	kmem_cache_free(kmem_cache, s);
 }
 
+#ifndef CONFIG_RUST_SLAB_CACHE_LIFECYCLE
 void kmem_cache_destroy(struct kmem_cache *s)
 {
 	bool sysfs_ready;
@@ -604,6 +612,7 @@ void kmem_cache_destroy(struct kmem_cache *s)
 
 	kmem_cache_release(s, sysfs_ready);
 }
+#endif /* !CONFIG_RUST_SLAB_CACHE_LIFECYCLE */
 EXPORT_SYMBOL(kmem_cache_destroy);
 
 /**
@@ -615,13 +624,422 @@ EXPORT_SYMBOL(kmem_cache_destroy);
  *
  * Return: %0 if all slabs were released, non-zero otherwise
  */
+#ifndef CONFIG_RUST_SLAB_CACHE_LIFECYCLE
 int kmem_cache_shrink(struct kmem_cache *cachep)
 {
 	kasan_cache_shrink(cachep);
 
 	return __kmem_cache_shrink(cachep);
 }
+#endif /* !CONFIG_RUST_SLAB_CACHE_LIFECYCLE */
 EXPORT_SYMBOL(kmem_cache_shrink);
+
+#ifdef CONFIG_RUST_SLAB_CACHE_LIFECYCLE
+
+#ifdef CONFIG_SLAB_CACHE_LIFECYCLE_KUNIT_TEST
+static unsigned int rust_slab_test_failures;
+static unsigned int rust_slab_test_failure_count_value;
+
+bool rust_helper_slab_test_failure(unsigned int stage)
+{
+	if (rust_slab_test_failures != stage)
+		return false;
+
+	rust_slab_test_failures = 0;
+	rust_slab_test_failure_count_value++;
+	return true;
+}
+
+void rust_slab_test_fail_next(unsigned int stage)
+{
+	rust_slab_test_failures = stage;
+}
+
+void rust_slab_test_reset(void)
+{
+	rust_slab_test_failures = 0;
+	rust_slab_test_failure_count_value = 0;
+}
+
+unsigned int rust_slab_test_failure_count(void)
+{
+	return rust_slab_test_failure_count_value;
+}
+
+bool rust_helper_slab_test_merge_enabled(void)
+{
+	return !slab_nomerge;
+}
+#endif
+
+void rust_helper_slab_cache_lock(void)
+{
+	mutex_lock(&slab_mutex);
+}
+
+void rust_helper_slab_cache_unlock(void)
+{
+	mutex_unlock(&slab_mutex);
+}
+
+slab_flags_t rust_helper_slab_debug_flags(void)
+{
+	return SLAB_DEBUG_FLAGS;
+}
+
+slab_flags_t rust_helper_slab_store_user_flag(void)
+{
+	return SLAB_STORE_USER;
+}
+
+void rust_helper_slab_enable_debug(void)
+{
+#ifdef CONFIG_SLUB_DEBUG
+	static_branch_enable(&slub_debug_enabled);
+#endif
+}
+
+void rust_helper_slab_init_stack_depot(void)
+{
+#ifdef CONFIG_SLUB_DEBUG
+	stack_depot_init();
+#endif
+}
+
+slab_flags_t rust_helper_slab_permitted_flags(void)
+{
+	return SLAB_FLAGS_PERMITTED;
+}
+
+slab_flags_t rust_helper_slab_no_merge_flag(void)
+{
+	return SLAB_NO_MERGE;
+}
+
+slab_flags_t rust_helper_slab_may_account_flag(void)
+{
+	return SLAB_MAY_ACCOUNT;
+}
+
+slab_flags_t rust_helper_slab_panic_flag(void)
+{
+	return SLAB_PANIC;
+}
+
+slab_flags_t rust_helper_slab_typesafe_by_rcu_flag(void)
+{
+	return SLAB_TYPESAFE_BY_RCU;
+}
+
+slab_flags_t rust_helper_slab_hwcache_align_flag(void)
+{
+	return SLAB_HWCACHE_ALIGN;
+}
+
+slab_flags_t rust_helper_slab_never_merge_flags(void)
+{
+	return SLAB_NEVER_MERGE;
+}
+
+slab_flags_t rust_helper_slab_merge_same_flags(void)
+{
+	return SLAB_MERGE_SAME;
+}
+
+bool rust_helper_slab_memcg_kmem_disabled(void)
+{
+	return mem_cgroup_kmem_disabled();
+}
+
+bool rust_helper_slab_in_interrupt(void)
+{
+	return in_interrupt();
+}
+
+unsigned int rust_helper_slab_kmalloc_max_size(void)
+{
+	return KMALLOC_MAX_SIZE;
+}
+
+bool rust_helper_slab_name_is_duplicate(const char *name)
+{
+#ifdef CONFIG_DEBUG_VM
+	return kmem_cache_is_duplicate_name(name);
+#else
+	return false;
+#endif
+}
+
+bool rust_helper_slab_name_has_space(const char *name)
+{
+	return strchr(name, ' ');
+}
+
+void rust_helper_slab_sanity_error(const char *name)
+{
+	pr_err("kmem_cache_create(%s) integrity check failed\n", name);
+}
+
+void rust_helper_slab_warn_duplicate_name(const char *name)
+{
+	WARN(true, "kmem_cache of name '%s' already exists\n", name);
+}
+
+void rust_helper_slab_warn_name_space(const char *name)
+{
+	WARN(true, "kmem_cache name '%s' contains a space\n", name);
+}
+
+void rust_helper_slab_warn_usercopy(void)
+{
+	WARN_ON(true);
+}
+
+bool rust_helper_slab_merge_disabled(void)
+{
+	return slab_nomerge;
+}
+
+slab_flags_t rust_helper_slab_adjust_flags(slab_flags_t flags, const char *name)
+{
+	return kmem_cache_flags(flags, name);
+}
+
+unsigned int rust_helper_slab_cache_line_size(void)
+{
+	return cache_line_size();
+}
+
+unsigned int rust_helper_slab_arch_minalign(void)
+{
+	return arch_slab_minalign();
+}
+
+bool rust_helper_slab_freeptr_alignment_valid(unsigned int offset)
+{
+	return IS_ALIGNED(offset, __alignof__(freeptr_t));
+}
+
+struct kmem_cache *rust_helper_slab_cache_last(void)
+{
+	return list_last_entry_or_null(&slab_caches, struct kmem_cache, list);
+}
+
+struct kmem_cache *rust_helper_slab_cache_prev(struct kmem_cache *s)
+{
+	if (s->list.prev == &slab_caches)
+		return NULL;
+
+	return list_prev_entry(s, list);
+}
+
+slab_flags_t rust_helper_slab_cache_flags(const struct kmem_cache *s)
+{
+	return s->flags;
+}
+
+unsigned int rust_helper_slab_cache_size(const struct kmem_cache *s)
+{
+	return s->size;
+}
+
+unsigned int rust_helper_slab_cache_object_size(const struct kmem_cache *s)
+{
+	return s->object_size;
+}
+
+unsigned int rust_helper_slab_cache_inuse(const struct kmem_cache *s)
+{
+	return s->inuse;
+}
+
+unsigned int rust_helper_slab_cache_usersize(const struct kmem_cache *s)
+{
+#ifdef CONFIG_HARDENED_USERCOPY
+	return s->usersize;
+#else
+	return 0;
+#endif
+}
+
+int rust_helper_slab_cache_refcount(const struct kmem_cache *s)
+{
+	return s->refcount;
+}
+
+bool rust_helper_slab_cache_ctor_present(const struct kmem_cache *s)
+{
+	return s->ctor;
+}
+
+int rust_helper_slab_sysfs_alias(struct kmem_cache *s, const char *name)
+{
+	return sysfs_slab_alias(s, name);
+}
+
+void rust_helper_slab_warn_alias(const char *name)
+{
+	pr_err("SLUB: Unable to add cache alias %s to sysfs\n", name);
+}
+
+void rust_helper_slab_cache_add_ref(struct kmem_cache *s)
+{
+	s->refcount++;
+}
+
+void rust_helper_slab_cache_set_object_size(struct kmem_cache *s,
+					    unsigned int size)
+{
+	s->object_size = size;
+}
+
+void rust_helper_slab_cache_set_inuse(struct kmem_cache *s, unsigned int size)
+{
+	s->inuse = size;
+}
+
+const char *rust_helper_slab_strdup_name(const char *name)
+{
+	return kstrdup_const(name, GFP_KERNEL);
+}
+
+void rust_helper_slab_free_name(const char *name)
+{
+	kfree_const(name);
+}
+
+struct kmem_cache *rust_helper_slab_cache_meta_alloc(void)
+{
+	return kmem_cache_zalloc(kmem_cache, GFP_KERNEL);
+}
+
+void rust_helper_slab_cache_meta_free(struct kmem_cache *s)
+{
+	kmem_cache_free(kmem_cache, s);
+}
+
+int rust_helper_slab_cache_do_create(struct kmem_cache *s, const char *name,
+				     unsigned int size,
+				     struct kmem_cache_args *args,
+				     slab_flags_t flags)
+{
+	return do_kmem_cache_create(s, name, size, args, flags);
+}
+
+void rust_helper_slab_cache_publish(struct kmem_cache *s)
+{
+	s->refcount = 1;
+	list_add(&s->list, &slab_caches);
+}
+
+void __noreturn rust_helper_slab_create_panic(const char *name, int error)
+{
+	panic("__kmem_cache_create_args: Failed to create slab '%s'. Error %d\n",
+	      name, error);
+}
+
+void rust_helper_slab_create_warn(const char *name, int error)
+{
+	pr_warn("__kmem_cache_create_args(%s) failed with error %d\n", name,
+		error);
+	if (!slab_in_kunit_test())
+		dump_stack();
+}
+
+bool rust_helper_slab_cache_valid(const struct kmem_cache *s)
+{
+	return s && kasan_check_byte(s);
+}
+
+void rust_helper_slab_kvfree_rcu_barrier(const struct kmem_cache *s)
+{
+	kvfree_rcu_barrier_on_cache((struct kmem_cache *)s);
+}
+
+bool rust_helper_slab_rcu_debug_barrier_needed(const struct kmem_cache *s)
+{
+#ifdef CONFIG_SLUB_RCU_DEBUG
+	return s->flags & SLAB_TYPESAFE_BY_RCU;
+#else
+	return false;
+#endif
+}
+
+void rust_helper_slab_rcu_barrier(void)
+{
+	rcu_barrier();
+}
+
+void rust_helper_slab_deferred_work_barrier(void)
+{
+	deferred_work_barrier();
+}
+
+void rust_helper_slab_cpus_read_lock(void)
+{
+	cpus_read_lock();
+}
+
+void rust_helper_slab_cpus_read_unlock(void)
+{
+	cpus_read_unlock();
+}
+
+int rust_helper_slab_cache_drop_ref(struct kmem_cache *s)
+{
+	return --s->refcount;
+}
+
+void rust_helper_slab_kasan_cache_shutdown(struct kmem_cache *s)
+{
+	kasan_cache_shutdown(s);
+}
+
+int rust_helper_slab_cache_backend_shutdown(struct kmem_cache *s)
+{
+	return __kmem_cache_shutdown(s);
+}
+
+void rust_helper_slab_cache_busy_warn(const struct kmem_cache *s, int error)
+{
+	if (!slab_in_kunit_test())
+		WARN(error, "%s %s: Slab cache still has objects\n", __func__,
+		     s->name);
+}
+
+void rust_helper_slab_cache_unlink(struct kmem_cache *s)
+{
+	list_del(&s->list);
+}
+
+bool rust_helper_slab_state_is_full(void)
+{
+	return slab_state >= FULL;
+}
+
+void rust_helper_slab_sysfs_unlink(struct kmem_cache *s)
+{
+	sysfs_slab_unlink(s);
+}
+
+void rust_helper_slab_debugfs_release(struct kmem_cache *s)
+{
+	debugfs_slab_release(s);
+}
+
+void rust_helper_slab_cache_release(struct kmem_cache *s, bool sysfs_ready)
+{
+	kmem_cache_release(s, sysfs_ready);
+}
+
+int rust_helper_slab_cache_shrink_impl(struct kmem_cache *s)
+{
+	kasan_cache_shrink(s);
+
+	return __kmem_cache_shrink(s);
+}
+
+#endif /* CONFIG_RUST_SLAB_CACHE_LIFECYCLE */
 
 bool slab_is_available(void)
 {

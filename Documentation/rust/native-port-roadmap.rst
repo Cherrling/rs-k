@@ -87,6 +87,33 @@ Order             Unit                        Status         Primary ownership
 14                ``tcp-connection-core``     complete       TCP connection and request state.
 ================  ==========================  =============  =====================================================
 
+Wave 3 work packages
+--------------------
+
+Wave 3 starts at the slab allocator core and then expands through virtual
+memory, scheduler balancing, timer and writeback state, and the TCP receive
+state machine. Each package moves a complete production boundary before the
+next package starts.
+
+================  ============================  =============  =====================================================
+Order             Unit                          Status         Primary ownership
+================  ============================  =============  =====================================================
+1                 ``slab-cache-lifecycle``      complete        Cache creation, merge, rollback, destruction, shrink.
+2                 ``slab-object-alloc``         pending        Per-cache and general object allocation policy.
+3                 ``slab-object-free``          pending        Per-cache and general object free policy.
+4                 ``vmalloc-area-lifecycle``    pending        Virtual-area allocation, publication, and release.
+5                 ``sched-fair-pick``           pending        Fair-class runqueue selection and task pickup.
+6                 ``sched-load-balance``        pending        Periodic and idle load-balancing control.
+7                 ``task-migration-affinity``   pending        Migration queue and affinity transition policy.
+8                 ``timer-wheel``               pending        Timer insertion, cascade, expiry, and migration.
+9                 ``folio-dirty-writeback``     pending        Dirtying, writeback marks, and completion.
+10                ``filemap-readahead``         pending        Read-ahead sizing, window advance, and retry.
+11                ``writeback-flusher``         pending        Dirty inode selection and flusher state.
+12                ``tcp-v4-receive-entry``      pending        IPv4 TCP receive admission and dispatch.
+13                ``tcp-established-input``     pending        Established receive input and data transition.
+14                ``tcp-state-input``           pending        TCP state-machine input transitions.
+================  ============================  =============  =====================================================
+
 Unit dependencies
 -----------------
 
@@ -116,6 +143,21 @@ and NAPI lifecycles must precede receive and transmit dispatch. Route and
 neighbour state must precede transport connection work. TCP is last because it
 depends on page, BIO, device, NAPI, receive, transmit, route, neighbour, and UDP
 contracts.
+
+Wave 3 begins with slab cache lifecycle because object allocation and free
+consume its creation, merge, and destruction contract. Virtual-area lifecycle
+follows before scheduler and writeback work that can allocate or reclaim kernel
+memory.
+
+Fair-class task selection precedes load balance because balancing moves tasks
+between runqueues selected by the fair class. Migration queue and affinity
+policy follows both scheduler boundaries. Timer-wheel migration depends on the
+task and CPU movement contracts.
+
+Folio dirty state precedes filemap read-ahead and writeback flusher work.
+Writeback completion requires both dirty-state and timer boundaries to be
+stable. TCP receive work is last because it consumes slab, timer, memory, and
+page-cache contracts from the earlier packages.
 
 Per-unit completion gate
 ------------------------

@@ -54,6 +54,7 @@ more details.
     native-skb-lifecycle
     native-page-folio-release
     native-page-alloc-free
+    native-slab-cache-lifecycle
     native-filemap-page-cache
     native-page-fault-core
     native-page-frag-lifecycle

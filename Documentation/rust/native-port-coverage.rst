@@ -3066,6 +3066,50 @@ state. A wrong request-window transition can advertise an invalid window. A
 wrong receive transition can bypass checksum or reset policy. A wrong destroy
 order can retain timers, queues, protocol state, or bind references.
 
+Slab cache lifecycle
+--------------------
+
+Status: ``migrated``.
+
+Evidence: :doc:`native-slab-cache-lifecycle`.
+
+Rust directly defines ``__kmem_cache_create_args()``, ``kmem_cache_destroy()``,
+and ``kmem_cache_shrink()`` with their original ordinary exports.
+
+Rust owns debug-flag admission, sheaf no-merge selection, duplicate and size
+validation, permitted flags, memory-cgroup accounting eligibility, usercopy
+fallback, custom free-pointer checks, hardware and explicit alignment,
+merge-compatible cache selection, alias geometry, name allocation rollback,
+cache construction rollback, fatal and warning policy, reference destruction,
+KASAN and RCU barrier ordering, cache publication, unlink policy, and shrink
+entry selection.
+
+C retains slab page, freelist, per-CPU sheaf, cache metadata, sysfs, KASAN, RCU,
+locking, debugging, and backend allocation layouts and primitives. The helper
+ABI is in ``include/linux/slab-cache-lifecycle-rust.h``.
+
+Test: Native with lockdep, PREEMPT_RT with lockdep, and DEBUG_VFS with
+PREEMPT_RT passed SMP1 and SMP4 with ten of ten cases. Fallback, C-only, and
+KASAN with lockdep passed SMP1 and SMP4 with seven of seven cases. A Native
+DEBUG_VM build passed SMP1 and SMP4 with eleven of eleven cases. Coverage
+includes normal creation, independent and constructor cache selection, cache
+merging, alias reference retention, hardware and explicit alignment, invalid
+flags and free-pointer rejection, failure injection, shrink recovery, and four
+concurrent workers.
+
+Native ``rust/kernel.o`` defines all three entries. Native
+``mm/slab_common.o`` defines none. Fallback and C-only objects retain all three
+implementations. Native and fallback ``Module.symvers`` files preserve three
+ordinary exports. External GPL and proprietary modules link all three entries.
+Reverse disassembly shows the admission, merge, alias, rollback, destruction,
+barrier, and shrink helper calls in the Rust object.
+
+Risk: A wrong admission, merge, or rollback decision can publish an invalid
+cache, alias incompatible caches, or leak a name or metadata object. A wrong
+reference transition can free a live cache, retain an unreachable cache, or
+release slab pages too early. A wrong shrink or barrier order can reclaim a
+page still owned by KASAN, RCU, deferred work, or a caller.
+
 Direct-entry audit
 ------------------
 
