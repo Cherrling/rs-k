@@ -57,6 +57,7 @@ more details.
     native-slab-cache-lifecycle
     native-slab-object-alloc
     native-slab-object-free
+    native-vmalloc-area-lifecycle
     native-filemap-page-cache
     native-page-fault-core
     native-page-frag-lifecycle

@@ -4579,6 +4579,19 @@ config SLAB_OBJECT_FREE_KUNIT_TEST
 
 	  If unsure, say N.
 
+config VMALLOC_AREA_LIFECYCLE_KUNIT_TEST
+	bool "KUnit test for vmalloc area lifecycle" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y && MMU
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit tests for virtual-area creation, mapping,
+	  lookup, removal, rollback, and release.
+
+	  The behavior cases run with either the C implementation or the native
+	  Rust implementation selected.
+
+	  If unsure, say N.
+
 config RATIONAL_KUNIT_TEST
 	tristate "KUnit test for rational.c" if !KUNIT_ALL_TESTS
 	depends on KUNIT && RATIONAL

@@ -576,6 +576,9 @@ rust_non_gpl_exports := \
 	kmem_cache_destroy \
 	kmem_cache_free \
 	kmem_cache_shrink \
+	vfree \
+	vmap \
+	vunmap \
 	__move_to_shrink_list \
 	d_make_discardable \
 	dput \
@@ -943,6 +946,12 @@ rust_non_gpl_exports := \
 
 # Rust-defined production symbols that must not receive automatic exports.
 rust_unexported_symbols := \
+	get_vm_area \
+	get_vm_area_caller \
+	__get_vm_area_caller \
+	find_vm_area \
+	remove_vm_area \
+	vfree_atomic \
 	__fput \
 	__get_unused_fd_flags \
 	__consume_stateless_skb \
@@ -1316,6 +1325,7 @@ rust_unexported_symbols := \
 # Rust-defined public symbols whose metadata remains in C because the
 # non-GPL list above only covers ordinary exports.
 rust_c_gpl_exports := \
+	free_vm_area \
 	netdev_is_rx_handler_busy \
 	netdev_rx_handler_register \
 	netdev_rx_handler_unregister \

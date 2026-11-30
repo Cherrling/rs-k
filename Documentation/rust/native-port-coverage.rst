@@ -3200,6 +3200,53 @@ the slab or page release path. A wrong trace, KASAN, memory-cgroup, KFENCE, or
 free-hook order can attach diagnostics to released memory or bypass required
 accounting.
 
+Vmalloc area lifecycle
+----------------------
+
+Status: ``migrated``.
+
+Evidence: :doc:`native-vmalloc-area-lifecycle`.
+
+Rust directly defines ``get_vm_area()``, ``get_vm_area_caller()``,
+``__get_vm_area_caller()``, ``find_vm_area()``, ``remove_vm_area()``,
+``vmap()``, ``vfree_atomic()``, ``vfree()``, ``vunmap()``, and
+``free_vm_area()``. Three entries retain ordinary exports and one retains a GPL
+export.
+
+Rust owns range selection, caller propagation, area identity, flag and count
+validation, guard normalization, mapping rollback, page-array ownership
+transfer, null and interrupt dispatch, NMI and alignment invariants, deferred
+release, and page, array, metadata, and direct-map release order.
+
+C retains the virtual-address allocator and trees, page tables, KASAN, KMSAN,
+debug checks, kmemleak, page accounting, direct-map protection, cache flushing,
+deferred work, context tests, layouts, and architecture primitives. The helper
+ABI is in ``include/linux/vmalloc-area-lifecycle-rust.h``.
+
+Test: Native, PREEMPT_RT, DEBUG_VFS with PREEMPT_RT, and DEBUG_VM with Native
+Rust passed SMP1 and SMP4 with eight of eight cases. Fallback, C-only, and KASAN
+with lockdep passed SMP1 and SMP4 with six of six cases. Coverage includes
+mapping, freeing, reserved-area release, null and zero handling, invalid flags,
+guard normalization, caller propagation, area and map failure recovery, and
+four concurrent workers.
+
+The Native image passes ``iov_iter`` at SMP1 and SMP4 with 17 of 17 cases,
+including page-array transfer through ``vmap(VM_MAP_PUT_PAGES)`` and release
+through ``vfree()``. The Native ``string`` suite passes 24 of 24 runnable
+cases at SMP1 and SMP4 with four disabled benchmarks skipped.
+
+Native ``rust/kernel.o`` defines all ten entries. Native ``mm/vmalloc.o``
+defines none. Fallback and C-only objects retain all ten implementations.
+Native and fallback preserve the three ordinary exports and one GPL export.
+Reverse disassembly shows the validation, rollback, ownership-transfer, and
+release decisions.
+
+Risk: A wrong range, guard, or rollback decision can overlap or leak virtual
+address space. A wrong ownership transfer can free a caller array or leak page
+references. A wrong context, KASAN, cache-flush, direct-map, or page-release
+order can sleep in atomic context, retain stale translations, or release live
+pages.
+
 Direct-entry audit
 ------------------
 

@@ -44,6 +44,7 @@
 #include <asm/shmparam.h>
 #include <linux/page_owner.h>
 #include <linux/cleanup.h>
+#include <linux/vmalloc-area-lifecycle-rust.h>
 
 #define CREATE_TRACE_POINTS
 #include <trace/events/vmalloc.h>
@@ -3266,6 +3267,93 @@ struct vm_struct *__get_vm_area_node(unsigned long size,
 	return area;
 }
 
+#ifdef CONFIG_RUST_VMALLOC_AREA_LIFECYCLE
+
+#ifdef CONFIG_VMALLOC_AREA_LIFECYCLE_KUNIT_TEST
+static struct task_struct *rust_vmalloc_area_test_owner;
+static unsigned int rust_vmalloc_area_test_failures;
+static unsigned int rust_vmalloc_area_test_failure_count_value;
+static unsigned long rust_vmalloc_area_test_last_caller_value;
+
+bool rust_helper_vmalloc_area_test_failure(unsigned int stage)
+{
+	if (READ_ONCE(rust_vmalloc_area_test_owner) != current ||
+	    READ_ONCE(rust_vmalloc_area_test_failures) != stage)
+		return false;
+
+	WRITE_ONCE(rust_vmalloc_area_test_failures, 0);
+	rust_vmalloc_area_test_failure_count_value++;
+	return true;
+}
+
+void rust_helper_vmalloc_area_test_fail_next(unsigned int stage)
+{
+	WRITE_ONCE(rust_vmalloc_area_test_failures, stage);
+	WRITE_ONCE(rust_vmalloc_area_test_owner, current);
+}
+
+void rust_helper_vmalloc_area_test_track_caller(void)
+{
+	WRITE_ONCE(rust_vmalloc_area_test_owner, current);
+}
+
+void rust_helper_vmalloc_area_test_reset(void)
+{
+	WRITE_ONCE(rust_vmalloc_area_test_owner, NULL);
+	WRITE_ONCE(rust_vmalloc_area_test_failures, 0);
+	rust_vmalloc_area_test_failure_count_value = 0;
+	WRITE_ONCE(rust_vmalloc_area_test_last_caller_value, 0);
+}
+
+unsigned int rust_helper_vmalloc_area_test_failure_count(void)
+{
+	return rust_vmalloc_area_test_failure_count_value;
+}
+
+unsigned long rust_helper_vmalloc_area_test_last_caller(void)
+{
+	return READ_ONCE(rust_vmalloc_area_test_last_caller_value);
+}
+
+static void rust_vmalloc_area_test_note_caller(unsigned long caller)
+{
+	if (READ_ONCE(rust_vmalloc_area_test_owner) == current)
+		WRITE_ONCE(rust_vmalloc_area_test_last_caller_value, caller);
+}
+#else
+static inline void rust_vmalloc_area_test_note_caller(unsigned long caller)
+{
+	(void)caller;
+}
+#endif
+
+struct vm_struct *rust_helper_vmalloc_area_get(unsigned long size,
+					       unsigned long flags,
+					       unsigned long start,
+					       unsigned long end,
+					       const void *caller)
+{
+	struct vm_struct *area;
+
+	area = __get_vm_area_node(size, 1, PAGE_SHIFT, flags, start, end,
+				  NUMA_NO_NODE, GFP_KERNEL, caller);
+	rust_vmalloc_area_test_note_caller((unsigned long)caller);
+	return area;
+}
+
+unsigned long rust_helper_vmalloc_area_start(void)
+{
+	return VMALLOC_START;
+}
+
+unsigned long rust_helper_vmalloc_area_end(void)
+{
+	return VMALLOC_END;
+}
+
+#endif /* CONFIG_RUST_VMALLOC_AREA_LIFECYCLE */
+
+#ifndef CONFIG_RUST_VMALLOC_AREA_LIFECYCLE
 struct vm_struct *__get_vm_area_caller(unsigned long size, unsigned long flags,
 				       unsigned long start, unsigned long end,
 				       const void *caller)
@@ -3300,6 +3388,7 @@ struct vm_struct *get_vm_area_caller(unsigned long size, unsigned long flags,
 				  VMALLOC_START, VMALLOC_END,
 				  NUMA_NO_NODE, GFP_KERNEL, caller);
 }
+#endif /* !CONFIG_RUST_VMALLOC_AREA_LIFECYCLE */
 
 /**
  * find_vm_area - find a continuous kernel virtual area
@@ -3311,6 +3400,7 @@ struct vm_struct *get_vm_area_caller(unsigned long size, unsigned long flags,
  *
  * Return: the area descriptor on success or %NULL on failure.
  */
+#ifndef CONFIG_RUST_VMALLOC_AREA_LIFECYCLE
 struct vm_struct *find_vm_area(const void *addr)
 {
 	struct vmap_area *va;
@@ -3321,27 +3411,29 @@ struct vm_struct *find_vm_area(const void *addr)
 
 	return va->vm;
 }
+#endif /* !CONFIG_RUST_VMALLOC_AREA_LIFECYCLE */
 
-/**
- * remove_vm_area - find and remove a continuous kernel virtual area
- * @addr:	    base address
- *
- * Search for the kernel VM area starting at @addr, and remove it.
- * This function returns the found VM area, but using it is NOT safe
- * on SMP machines, except for its size or flags.
- *
- * Return: the area descriptor on success or %NULL on failure.
+#ifdef CONFIG_RUST_VMALLOC_AREA_LIFECYCLE
+struct vm_struct *rust_helper_vmalloc_area_find(const void *addr)
+{
+	struct vmap_area *va;
+
+	va = find_vmap_area((unsigned long)addr);
+	if (!va)
+		return NULL;
+
+	return va->vm;
+}
+#endif
+
+/*
+ * Find and unlink the area after the public entry has performed context and
+ * alignment validation.
  */
-struct vm_struct *remove_vm_area(const void *addr)
+static struct vm_struct *remove_vm_area_backend(const void *addr)
 {
 	struct vmap_area *va;
 	struct vm_struct *vm;
-
-	might_sleep();
-
-	if (WARN(!PAGE_ALIGNED(addr), "Trying to vfree() bad address (%p)\n",
-			addr))
-		return NULL;
 
 	va = find_unlink_vmap_area((unsigned long)addr);
 	if (!va || !va->vm)
@@ -3356,6 +3448,34 @@ struct vm_struct *remove_vm_area(const void *addr)
 	free_unmap_vmap_area(va);
 	return vm;
 }
+
+#ifdef CONFIG_RUST_VMALLOC_AREA_LIFECYCLE
+struct vm_struct *rust_helper_vmalloc_area_remove(const void *addr)
+{
+	return remove_vm_area_backend(addr);
+}
+#else
+/**
+ * remove_vm_area - find and remove a continuous kernel virtual area
+ * @addr:	    base address
+ *
+ * Search for the kernel VM area starting at @addr, and remove it.
+ * This function returns the found VM area, but using it is NOT safe
+ * on SMP machines, except for its size or flags.
+ *
+ * Return: the area descriptor on success or %NULL on failure.
+ */
+struct vm_struct *remove_vm_area(const void *addr)
+{
+	might_sleep();
+
+	if (WARN(!PAGE_ALIGNED(addr), "Trying to vfree() bad address (%p)\n",
+		 addr))
+		return NULL;
+
+	return remove_vm_area_backend(addr);
+}
+#endif
 
 static inline void set_area_direct_map(const struct vm_struct *area,
 				       int (*set_direct_map)(struct page *page))
@@ -3421,6 +3541,7 @@ static void delayed_vfree_work(struct work_struct *w)
  * This one is just like vfree() but can be called in any atomic context
  * except NMIs.
  */
+#ifndef CONFIG_RUST_VMALLOC_AREA_LIFECYCLE
 void vfree_atomic(const void *addr)
 {
 	struct vfree_deferred *p = raw_cpu_ptr(&vfree_deferred);
@@ -3437,6 +3558,7 @@ void vfree_atomic(const void *addr)
 	if (addr && llist_add((struct llist_node *)addr, &p->list))
 		schedule_work(&p->wq);
 }
+#endif /* !CONFIG_RUST_VMALLOC_AREA_LIFECYCLE */
 
 /*
  * vm_area_free_pages - free a range of pages from a vmalloc allocation
@@ -3464,6 +3586,95 @@ static void vm_area_free_pages(struct vm_struct *vm, unsigned long start_idx,
 		vm->pages[i] = NULL;
 }
 
+#ifdef CONFIG_RUST_VMALLOC_AREA_LIFECYCLE
+void rust_helper_vmalloc_area_defer_free(const void *addr)
+{
+	struct vfree_deferred *p = raw_cpu_ptr(&vfree_deferred);
+
+	if (addr && llist_add((struct llist_node *)addr, &p->list))
+		schedule_work(&p->wq);
+}
+
+void rust_helper_vmalloc_area_reset_perms(struct vm_struct *area)
+{
+	vm_reset_perms(area);
+}
+
+void rust_helper_vmalloc_area_free_pages(struct vm_struct *area)
+{
+	vm_area_free_pages(area, 0, area->nr_pages);
+}
+
+int rust_helper_vmalloc_area_map(unsigned long addr, unsigned long size,
+				 pgprot_t prot, struct page **pages)
+{
+	return vmap_pages_range(addr, addr + size, pgprot_nx(prot), pages,
+				PAGE_SHIFT);
+}
+
+bool rust_helper_vmalloc_area_in_interrupt(void)
+{
+	return in_interrupt();
+}
+
+bool rust_helper_vmalloc_area_count_valid(unsigned int count)
+{
+	return count <= totalram_pages();
+}
+
+bool rust_helper_vmalloc_area_page_aligned(const void *addr)
+{
+	return PAGE_ALIGNED(addr);
+}
+
+bool rust_helper_vmalloc_area_warn_reset_perms(unsigned long flags)
+{
+	return WARN_ON_ONCE(flags & VM_FLUSH_RESET_PERMS);
+}
+
+bool rust_helper_vmalloc_area_warn_no_guard(unsigned long flags)
+{
+	return WARN_ON_ONCE(flags & VM_NO_GUARD);
+}
+
+void rust_helper_vmalloc_area_warn_bad_address(const void *addr)
+{
+	WARN(1, "Trying to vfree() bad address (%p)\n", addr);
+}
+
+void rust_helper_vmalloc_area_warn_missing(const void *addr, bool unmap)
+{
+	if (unmap)
+		WARN(1,
+		     KERN_ERR "Trying to vunmap() nonexistent vm area (%p)\n",
+		     addr);
+	else
+		WARN(1, KERN_ERR "Trying to vfree() nonexistent vm area (%p)\n",
+		     addr);
+}
+
+void rust_helper_vmalloc_area_kmemleak_free(const void *addr)
+{
+	kmemleak_free(addr);
+}
+
+void rust_helper_vmalloc_area_bug_on_nmi(void)
+{
+	BUG_ON(in_nmi());
+}
+
+void rust_helper_vmalloc_area_bug_on_interrupt(void)
+{
+	BUG_ON(in_interrupt());
+}
+
+void rust_helper_vmalloc_area_bug_on_mismatch(bool mismatch)
+{
+	BUG_ON(mismatch);
+}
+
+#endif /* CONFIG_RUST_VMALLOC_AREA_LIFECYCLE */
+
 /**
  * vfree - Release memory allocated by vmalloc()
  * @addr:  Memory base address
@@ -3481,6 +3692,7 @@ static void vm_area_free_pages(struct vm_struct *vm, unsigned long start_idx,
  * if we have CONFIG_ARCH_HAVE_NMI_SAFE_CMPXCHG, but making the calling
  * conventions for vfree() arch-dependent would be a really bad idea).
  */
+#ifndef CONFIG_RUST_VMALLOC_AREA_LIFECYCLE
 void vfree(const void *addr)
 {
 	struct vm_struct *vm;
@@ -3511,6 +3723,7 @@ void vfree(const void *addr)
 	kvfree(vm->pages);
 	kfree(vm);
 }
+#endif /* !CONFIG_RUST_VMALLOC_AREA_LIFECYCLE */
 EXPORT_SYMBOL(vfree);
 
 /**
@@ -3522,6 +3735,7 @@ EXPORT_SYMBOL(vfree);
  *
  * Must not be called in interrupt context.
  */
+#ifndef CONFIG_RUST_VMALLOC_AREA_LIFECYCLE
 void vunmap(const void *addr)
 {
 	struct vm_struct *vm;
@@ -3539,6 +3753,7 @@ void vunmap(const void *addr)
 	}
 	kfree(vm);
 }
+#endif /* !CONFIG_RUST_VMALLOC_AREA_LIFECYCLE */
 EXPORT_SYMBOL(vunmap);
 
 /**
@@ -3556,6 +3771,7 @@ EXPORT_SYMBOL(vunmap);
  *
  * Return: the address of the area or %NULL on failure
  */
+#ifndef CONFIG_RUST_VMALLOC_AREA_LIFECYCLE
 void *vmap(struct page **pages, unsigned int count,
 	   unsigned long flags, pgprot_t prot)
 {
@@ -3596,6 +3812,7 @@ void *vmap(struct page **pages, unsigned int count,
 	}
 	return area->addr;
 }
+#endif /* !CONFIG_RUST_VMALLOC_AREA_LIFECYCLE */
 EXPORT_SYMBOL(vmap);
 
 #ifdef CONFIG_VMAP_PFN
@@ -4882,6 +5099,7 @@ int remap_vmalloc_range(struct vm_area_struct *vma, void *addr,
 }
 EXPORT_SYMBOL(remap_vmalloc_range);
 
+#ifndef CONFIG_RUST_VMALLOC_AREA_LIFECYCLE
 void free_vm_area(struct vm_struct *area)
 {
 	struct vm_struct *ret;
@@ -4889,6 +5107,7 @@ void free_vm_area(struct vm_struct *area)
 	BUG_ON(ret != area);
 	kfree(area);
 }
+#endif /* !CONFIG_RUST_VMALLOC_AREA_LIFECYCLE */
 EXPORT_SYMBOL_GPL(free_vm_area);
 
 #ifdef CONFIG_SMP

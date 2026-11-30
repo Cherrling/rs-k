@@ -2397,6 +2397,24 @@ config RUST_SLAB_OBJECT_FREE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_VMALLOC_AREA_LIFECYCLE
+	bool "Rust implementation of vmalloc area lifecycle"
+	depends on RUST && MMU
+	default y
+	help
+	  Use Rust to directly define virtual-area creation, lookup, removal,
+	  mapping, rollback, and release policy.
+
+	  C retains the virtual-address allocator and trees, page tables, KASAN,
+	  debug checks, cache flushing, deferred work, and architecture
+	  primitives.
+
+	  The complete C implementation remains available when this option is
+	  disabled.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_PAGE_FOLIO_RELEASE
 	bool "Rust implementation of page and folio release"
 	depends on RUST && MMU
