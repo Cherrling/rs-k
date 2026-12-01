@@ -75,6 +75,7 @@ more details.
     native-tcp-state-input
     native-task-fork-control
     native-task-fork-publication
+    native-task-exit-orchestration
     native-port-coverage
     dup-task-struct
     task-teardown

@@ -2799,6 +2799,20 @@ config TASK_FORK_PUBLICATION_KUNIT_TEST
 
 	  If unsure, say N.
 
+config TASK_EXIT_ORCHESTRATION_KUNIT_TEST
+	bool "KUnit test for native task exit orchestration" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit coverage for do_exit(). The tests exercise
+	  ordinary kernel-thread exit and concurrent kernel-thread exits.
+
+	  The same tests run with either the C implementation or the native Rust
+	  implementation selected. Native runs also verify every mandatory Rust
+	  exit stage.
+
+	  If unsure, say N.
+
 config TASK_TEARDOWN_KUNIT_TEST
 	bool "KUnit test for final task resource teardown" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y

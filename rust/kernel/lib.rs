@@ -134,6 +134,8 @@ mod exit_signals;
 mod task_fork_control;
 #[cfg(CONFIG_RUST_TASK_FORK_PUBLICATION)]
 mod task_fork_publication;
+#[cfg(CONFIG_RUST_TASK_EXIT_ORCHESTRATION)]
+mod task_exit_orchestration;
 pub mod faux;
 #[cfg(CONFIG_RUST_FDTABLE_LIFECYCLE)]
 mod fdtable_lifecycle;

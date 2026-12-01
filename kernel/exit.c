@@ -15,6 +15,7 @@
 #include <linux/sched/cputime.h>
 #include <linux/task-group-exit-sync-rust.h>
 #include <linux/task-exit-notify-rust.h>
+#include <linux/task-exit-orchestration-rust.h>
 #include <linux/task-release-rust.h>
 #include <linux/interrupt.h>
 #include <linux/module.h>
@@ -947,6 +948,310 @@ static void synchronize_group_exit(struct task_struct *tsk, long code)
 
 #endif /* !CONFIG_RUST_TASK_GROUP_EXIT_SYNC */
 
+#ifdef CONFIG_RUST_TASK_EXIT_ORCHESTRATION
+
+struct task_struct *rust_helper_task_exit_current(void)
+{
+	return current;
+}
+
+void rust_helper_task_exit_check(struct task_struct *task)
+{
+	WARN_ON(irqs_disabled());
+	WARN_ON(task->plug);
+}
+
+struct kthread *rust_helper_task_exit_kthread(struct task_struct *task)
+{
+	return tsk_is_kthread(task);
+}
+
+void rust_helper_task_exit_kthread_do(struct kthread *kthread, long code)
+{
+	kthread_do_exit(kthread, code);
+}
+
+void rust_helper_task_exit_kcov(struct task_struct *task)
+{
+	kcov_task_exit(task);
+}
+
+void rust_helper_task_exit_kmsan(struct task_struct *task)
+{
+	kmsan_task_exit(task);
+}
+
+void rust_helper_task_exit_group_sync(struct task_struct *task, long code)
+{
+	synchronize_group_exit(task, code);
+}
+
+void rust_helper_task_exit_ptrace(struct task_struct *task, long code)
+{
+	ptrace_event(PTRACE_EVENT_EXIT, code);
+}
+
+void rust_helper_task_exit_user_events(struct task_struct *task)
+{
+	user_events_exit(task);
+}
+
+void rust_helper_task_exit_io_uring_cancel(void)
+{
+	io_uring_files_cancel();
+}
+
+void rust_helper_task_exit_sched_mm_cid(struct task_struct *task)
+{
+	sched_mm_cid_exit(task);
+}
+
+void rust_helper_task_exit_signals(struct task_struct *task)
+{
+	exit_signals(task);
+}
+
+void rust_helper_task_exit_seccomp(struct task_struct *task)
+{
+	seccomp_filter_release(task);
+}
+
+void rust_helper_task_exit_account_integrals(struct task_struct *task)
+{
+	acct_update_integrals(task);
+}
+
+bool rust_helper_task_exit_dec_live(struct task_struct *task)
+{
+	return atomic_dec_and_test(&task->signal->live);
+}
+
+void rust_helper_task_exit_finalize_group(struct task_struct *task, long code)
+{
+	/*
+	 * If the last thread of global init has exited, panic immediately to
+	 * get a usable coredump.
+	 */
+	if (unlikely(is_global_init(task)))
+		panic("Attempted to kill init! exitcode=0x%08x\n",
+		      task->signal->group_exit_code ?: (int)code);
+
+#ifdef CONFIG_POSIX_TIMERS
+	hrtimer_cancel(&task->signal->real_timer);
+	exit_itimers(task);
+#endif
+	if (task->mm)
+		setmax_mm_hiwater_rss(&task->signal->maxrss, task->mm);
+}
+
+void rust_helper_task_exit_collect_accounting(long code, bool group_dead)
+{
+	acct_collect(code, group_dead);
+}
+
+void rust_helper_task_exit_tty_audit(void)
+{
+	tty_audit_exit();
+}
+
+void rust_helper_task_exit_audit(struct task_struct *task)
+{
+	audit_free(task);
+}
+
+void rust_helper_task_exit_taskstats(struct task_struct *task, bool group_dead)
+{
+	taskstats_exit(task, group_dead);
+}
+
+void rust_helper_task_exit_trace(struct task_struct *task, bool group_dead)
+{
+	trace_sched_process_exit(task, group_dead);
+}
+
+void rust_helper_task_exit_perf(struct task_struct *task)
+{
+	perf_event_exit_task(task);
+}
+
+void rust_helper_task_exit_unwind(struct task_struct *task)
+{
+	unwind_deferred_task_exit(task);
+}
+
+void rust_helper_task_exit_mm(void)
+{
+	exit_mm();
+}
+
+void rust_helper_task_exit_process_accounting(void)
+{
+	acct_process();
+}
+
+void rust_helper_task_exit_sem(struct task_struct *task)
+{
+	exit_sem(task);
+}
+
+void rust_helper_task_exit_shm(struct task_struct *task)
+{
+	exit_shm(task);
+}
+
+void rust_helper_task_exit_disassociate_ctty(void)
+{
+	disassociate_ctty(1);
+}
+
+void rust_helper_task_exit_files(struct task_struct *task)
+{
+	exit_files(task);
+}
+
+void rust_helper_task_exit_fs(struct task_struct *task)
+{
+	exit_fs(task);
+}
+
+void rust_helper_task_exit_namespaces(struct task_struct *task)
+{
+	exit_nsproxy_namespaces(task);
+}
+
+void rust_helper_task_exit_task_work(struct task_struct *task)
+{
+	exit_task_work(task);
+}
+
+void rust_helper_task_exit_thread(struct task_struct *task)
+{
+	exit_thread(task);
+}
+
+void rust_helper_task_exit_autogroup(struct task_struct *task)
+{
+	sched_autogroup_exit_task(task);
+}
+
+void rust_helper_task_exit_cgroup(struct task_struct *task)
+{
+	cgroup_task_exit(task);
+}
+
+void rust_helper_task_exit_hw_breakpoint(struct task_struct *task)
+{
+	flush_ptrace_hw_breakpoint(task);
+}
+
+void rust_helper_task_exit_tasks_rcu_start(void)
+{
+	exit_tasks_rcu_start();
+}
+
+void rust_helper_task_exit_notify(struct task_struct *task, bool group_dead)
+{
+	exit_notify(task, group_dead);
+}
+
+void rust_helper_task_exit_proc_connector(struct task_struct *task)
+{
+	proc_exit_connector(task);
+}
+
+void rust_helper_task_exit_mempolicy(struct task_struct *task)
+{
+	mpol_put_task_policy(task);
+}
+
+bool rust_helper_task_exit_has_futex_cache(struct task_struct *task)
+{
+#ifdef CONFIG_FUTEX
+	return task->futex.pi_state_cache;
+#else
+	return false;
+#endif
+}
+
+void rust_helper_task_exit_free_futex_cache(struct task_struct *task)
+{
+#ifdef CONFIG_FUTEX
+	kfree(task->futex.pi_state_cache);
+#endif
+}
+
+void rust_helper_task_exit_lock_check(void)
+{
+	debug_check_no_locks_held();
+}
+
+void rust_helper_task_exit_io_context(struct task_struct *task)
+{
+	exit_io_context(task);
+}
+
+bool rust_helper_task_exit_has_splice_pipe(struct task_struct *task)
+{
+	return task->splice_pipe;
+}
+
+void rust_helper_task_exit_splice_pipe(struct task_struct *task)
+{
+	free_pipe_info(task->splice_pipe);
+}
+
+bool rust_helper_task_exit_has_task_frag(struct task_struct *task)
+{
+	return task->task_frag.page;
+}
+
+void rust_helper_task_exit_task_frag(struct task_struct *task)
+{
+	put_page(task->task_frag.page);
+}
+
+void rust_helper_task_exit_stack_account(struct task_struct *task)
+{
+	exit_task_stack_account(task);
+}
+
+void rust_helper_task_exit_stack_usage(void)
+{
+	check_stack_usage();
+}
+
+void rust_helper_task_exit_preempt_disable(void)
+{
+	preempt_disable();
+}
+
+void rust_helper_task_exit_dirty_leaks(struct task_struct *task)
+{
+	__this_cpu_add(dirty_throttle_leaks, task->nr_dirtied);
+}
+
+void rust_helper_task_exit_rcu(void)
+{
+	exit_rcu();
+}
+
+void rust_helper_task_exit_tasks_rcu_finish(void)
+{
+	exit_tasks_rcu_finish();
+}
+
+void rust_helper_task_exit_lockdep(struct task_struct *task)
+{
+	lockdep_free_task(task);
+}
+
+void __noreturn rust_helper_task_exit_dead(void)
+{
+	do_task_dead();
+}
+
+#else /* !CONFIG_RUST_TASK_EXIT_ORCHESTRATION */
+
 void __noreturn do_exit(long code)
 {
 	struct task_struct *tsk = current;
@@ -1073,6 +1378,9 @@ void __noreturn do_exit(long code)
 	lockdep_free_task(tsk);
 	do_task_dead();
 }
+
+#endif /* !CONFIG_RUST_TASK_EXIT_ORCHESTRATION */
+
 EXPORT_SYMBOL(do_exit);
 
 void __noreturn make_task_dead(int signr)

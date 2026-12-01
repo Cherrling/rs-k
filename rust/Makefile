@@ -1170,6 +1170,10 @@ rust_unexported_symbols := \
 	rust_fork_pub_test_entry_count \
 	rust_fork_pub_test_complete_count \
 	rust_fork_pub_test_stage_count \
+	do_exit \
+	rust_task_exit_orch_test_entry_count \
+	rust_task_exit_orch_test_dead_count \
+	rust_task_exit_orch_test_stage_count \
 	exchange_tids \
 	exit_creds \
 	free_pid \

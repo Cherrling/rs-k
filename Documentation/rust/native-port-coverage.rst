@@ -673,6 +673,37 @@ Task fork publication
   scheduler matrix, and matching state, CPU, activation, preemption,
   callback, and lock-release order.
 
+Task exit orchestration
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-task-exit-orchestration`.
+
+  Rust directly defines the production ``do_exit()`` entry. Rust owns the
+  irreversible order for kthread state, KCOV, KMSAN, group synchronization,
+  signals, accounting, process exit, address-space teardown, files, namespaces,
+  task work, parent notification, optional resources, RCU, and final scheduler
+  handoff. C retains one primitive or subsystem callback per helper, the
+  complete fallback entry, and the global-init panic boundary.
+
+  Test: Native, fallback, C-only, KASAN, and lockdep passed the two focused
+  cases at SMP4 and SMP1. The cases cover real kernel-thread exits and four
+  concurrent exits. Native SMP4 passed the complete all-suite run with 242
+  passes, one expected skip, and no failures. The 10-case native ``*exit*``
+  adjacent filter passed at SMP4 and SMP1.
+
+  Symbol inspection shows one strong ``do_exit()`` definition in native
+  ``rust/kernel.o`` and only an undefined reference in native
+  ``kernel/exit.o``. Fallback and C-only objects define the C entry. The
+  linked image has no unresolved symbol. The native ``Module.symvers`` entry
+  preserves ``EXPORT_SYMBOL(do_exit)``. No helper or test counter is exported.
+
+  Risk: A wrong order can expose a parent to an unreleaseable task, destroy an
+  address space before tracing or unwind teardown, leak an optional resource,
+  or free RCU-protected state too early. The exit condition is one production
+  definition in every configuration class, matching group and notification
+  behavior, a clean focused and adjacent matrix, and one safe terminal
+  handoff.
+
 Address-space user lifetime
   Status: ``migrated``.
 

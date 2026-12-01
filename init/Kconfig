@@ -2114,6 +2114,32 @@ config RUST_TASK_FORK_PUBLICATION
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_TASK_EXIT_ORCHESTRATION
+	bool "Rust implementation of task exit orchestration"
+	depends on RUST
+	depends on RUST_TASK_GROUP_EXIT_SYNC
+	depends on RUST_EXIT_SIGNALS
+	depends on RUST_EXIT_MMAP
+	depends on RUST_TASK_EXIT_NOTIFY
+	depends on RUST_TASK_WORK
+	default y
+	help
+	  Use Rust to directly define the production do_exit() entry. Rust
+	  owns the irreversible ordering of signal, accounting, address-space,
+	  file, namespace, task-work, notification, RCU, scheduler, and final
+	  scheduling transitions.
+
+	  Diagnostic checks, kthread state, subsystem teardown functions, group
+	  death and global-init checks, timers, accounting, lock and RCU
+	  primitives, optional resource predicates, and final scheduler handoff
+	  remain in C.
+
+	  The complete C implementation remains available when this option is
+	  disabled.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_TASK_WORK
 	bool "Rust implementation of task work queues"
 	depends on RUST
