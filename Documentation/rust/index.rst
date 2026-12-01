@@ -80,6 +80,7 @@ more details.
     native-ptrace-stop-continue
     native-signal-delivery-loop
     native-execve-transition
+    native-fair-enqueue-state
     native-wave4-stage-a
     native-port-coverage
     dup-task-struct

@@ -883,6 +883,47 @@ Exec transition
   diagnostic matrix, and matching point, publication, credential, security,
   execfd, and lock-release order.
 
+Fair enqueue state
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-fair-enqueue-state`.
+
+  Rust directly defines the production ``enqueue_task_fair()`` entry. Rust
+  owns throttled admission, estimated-utilization eligibility, delayed
+  requeue, current-entity placement, hierarchy traversal, entity action
+  selection, counter and idle propagation, propagated weight, root insertion,
+  deferred-server activation, overutilization admission, and final tick
+  update order. C retains task and runqueue layouts, EEVDF primitives,
+  utilization and load accounting, rbtree insertion, cpufreq updates, and
+  runqueue locks.
+
+  Test: Native and KASAN passed eight focused cases at SMP4 and SMP1. The
+  cases cover real enqueue, four concurrent tasks, repeated task cycles,
+  throttled and delayed plans, entity plans, post-hierarchy plans, and
+  test-only stage failure injection. Fallback and C-only passed the three
+  real task cases at both CPU counts. Lockdep passed all eight native cases at
+  both CPU counts.
+
+  Native SMP4 and SMP1 executed the integrated all-suite image. The new
+  ``sched_fair_enqueue`` suite passed 8 of 8 at both counts. The known TCP
+  receive-entry ordering tests remained the only unrelated failures and pass
+  when isolated.
+
+  Symbol inspection shows one production definition in native
+  ``rust/kernel.o``. Native ``kernel/sched/fair.o`` contains the primitive
+  helpers and no duplicate public entry. Fallback and C-only
+  ``kernel/sched/fair.o`` objects define the C entry. No production helper or
+  test symbol is exported. The production Rust object contains no counters or
+  injection state. A production ``W=1`` build passed, and startup reached the
+  expected missing-root-filesystem panic.
+
+  Risk: A wrong throttle or delayed decision can enqueue an ineligible task or
+  leave stale delayed state. Wrong counters can corrupt load balancing. Wrong
+  hierarchy order can omit ancestors. Wrong root insertion can duplicate or
+  omit an rbtree entity. The exit condition is one production definition in
+  every configuration class, a clean focused and diagnostic matrix, and
+  matching throttle, delayed, hierarchy, insertion, and accounting order.
+
 Address-space user lifetime
   Status: ``migrated``.
 

@@ -381,6 +381,8 @@ pub mod scatterlist;
 mod sched_core;
 #[cfg(CONFIG_RUST_SCHED_FAIR_PICK)]
 mod sched_fair_pick;
+#[cfg(CONFIG_RUST_SCHED_FAIR_ENQUEUE)]
+mod sched_fair_enqueue;
 #[cfg(CONFIG_RUST_SCHED_LOAD_BALANCE)]
 mod sched_load_balance;
 #[cfg(CONFIG_RUST_SCHED_TASK_MIGRATION_AFFINITY)]

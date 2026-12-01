@@ -1230,6 +1230,16 @@ rust_unexported_symbols := \
 	rust_execve_transition_test_reset \
 	rust_execve_transition_test_count \
 	rust_execve_transition_test_fail_next \
+	enqueue_task_fair \
+	rust_sched_fair_enqueue_test_start_plan \
+	rust_sched_fair_enqueue_test_entity_plan \
+	rust_sched_fair_enqueue_test_post_plan \
+	rust_sched_fair_enqueue_test_util_est \
+	rust_sched_fair_enqueue_test_reset \
+	rust_sched_fair_enqueue_test_count \
+	rust_sched_fair_enqueue_test_failure_count \
+	rust_sched_fair_enqueue_test_fail_next \
+	rust_sched_fair_enqueue_test_should_fail \
 	exchange_tids \
 	exit_creds \
 	free_pid \

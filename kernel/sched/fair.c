@@ -7091,7 +7091,9 @@ static bool enqueue_throttled_task(struct task_struct *p)
 	return false;
 }
 
+#ifndef CONFIG_RUST_SCHED_FAIR_ENQUEUE
 static void enqueue_task_fair(struct rq *rq, struct task_struct *p, int flags);
+#endif
 static int tg_unthrottle_up(struct task_group *tg, void *data)
 {
 	struct rq *rq = data;
@@ -8163,6 +8165,192 @@ requeue_delayed_entity(struct cfs_rq *cfs_rq, struct sched_entity *se)
 	clear_delayed(se);
 }
 
+/* Update curr's vruntime before placing entity or updating lag */
+static inline void update_curr_eevdf(struct cfs_rq *cfs_rq)
+{
+	if (!cfs_rq->curr)
+		return;
+
+	update_curr(cfs_rq_of(cfs_rq->curr));
+}
+
+#ifdef CONFIG_RUST_SCHED_FAIR_ENQUEUE
+bool rust_helper_sched_fair_enqueue_task_throttled(struct task_struct *p)
+{
+	return task_is_throttled(p);
+}
+
+bool rust_helper_sched_fair_enqueue_throttled_task(struct task_struct *p)
+{
+	return enqueue_throttled_task(p);
+}
+
+int rust_helper_sched_fair_enqueue_count(const struct rq *rq)
+{
+	return rq->cfs.h_nr_queued;
+}
+
+struct sched_entity *
+rust_helper_sched_fair_enqueue_task_entity(struct task_struct *p)
+{
+	return &p->se;
+}
+
+struct cfs_rq *rust_helper_sched_fair_enqueue_rq_cfs(struct rq *rq)
+{
+	return &rq->cfs;
+}
+
+bool rust_helper_sched_fair_enqueue_delayed(const struct sched_entity *se)
+{
+	return se->sched_delayed;
+}
+
+void rust_helper_sched_fair_enqueue_util_est(struct rq *rq,
+					     struct task_struct *p)
+{
+	util_est_enqueue(&rq->cfs, p);
+}
+
+void rust_helper_sched_fair_enqueue_update_cfs(struct cfs_rq *cfs_rq)
+{
+	update_curr(cfs_rq);
+}
+
+void rust_helper_sched_fair_enqueue_update_curr_eevdf(struct cfs_rq *cfs_rq)
+{
+	update_curr_eevdf(cfs_rq);
+}
+
+void rust_helper_sched_fair_enqueue_requeue_delayed(struct cfs_rq *cfs_rq,
+						    struct sched_entity *se)
+{
+	requeue_delayed_entity(cfs_rq, se);
+}
+
+bool rust_helper_sched_fair_enqueue_task_iowait(const struct task_struct *p)
+{
+	return p->in_iowait;
+}
+
+void rust_helper_sched_fair_enqueue_cpufreq_iowait(struct rq *rq)
+{
+	cpufreq_update_util(rq, SCHED_CPUFREQ_IOWAIT);
+}
+
+bool rust_helper_sched_fair_enqueue_is_curr(const struct cfs_rq *cfs_rq,
+					    const struct sched_entity *se)
+{
+	return cfs_rq->curr == se;
+}
+
+void rust_helper_sched_fair_enqueue_place(struct cfs_rq *cfs_rq,
+					  struct sched_entity *se, int flags)
+{
+	place_entity(cfs_rq, se, flags);
+}
+
+bool rust_helper_sched_fair_enqueue_entity_on_rq(const struct sched_entity *se)
+{
+	return se->on_rq;
+}
+
+void rust_helper_sched_fair_enqueue_entity(struct cfs_rq *cfs_rq,
+					   struct sched_entity *se, int flags)
+{
+	enqueue_entity(cfs_rq, se, flags);
+}
+
+void rust_helper_sched_fair_enqueue_existing(struct cfs_rq *cfs_rq,
+					     struct sched_entity *se)
+{
+	update_load_avg(cfs_rq, se, UPDATE_TG);
+	se_update_runnable(se);
+	update_cfs_group(se);
+}
+
+unsigned long rust_helper_sched_fair_enqueue_initial_weight(void)
+{
+	return NICE_0_LOAD;
+}
+
+int rust_helper_sched_fair_enqueue_task_idle(struct task_struct *p)
+{
+	return task_has_idle_policy(p);
+}
+
+bool rust_helper_sched_fair_enqueue_cfs_idle(struct cfs_rq *cfs_rq)
+{
+	return cfs_rq_is_idle(cfs_rq);
+}
+
+void rust_helper_sched_fair_enqueue_account(struct cfs_rq *cfs_rq,
+					    int h_nr_runnable, int h_nr_idle)
+{
+	cfs_rq->h_nr_runnable += h_nr_runnable;
+	cfs_rq->h_nr_queued++;
+	cfs_rq->h_nr_idle += h_nr_idle;
+}
+
+unsigned long rust_helper_sched_fair_enqueue_weight(struct cfs_rq *cfs_rq,
+						    struct sched_entity *se,
+						    unsigned long weight)
+{
+	return __calc_prop_weight(cfs_rq, se, weight);
+}
+
+struct cfs_rq *
+rust_helper_sched_fair_enqueue_entity_cfs(struct sched_entity *se)
+{
+	return cfs_rq_of(se);
+}
+
+struct sched_entity *
+rust_helper_sched_fair_enqueue_entity_parent(struct sched_entity *se)
+{
+	return parent_entity(se);
+}
+
+void rust_helper_sched_fair_enqueue_reweight(struct cfs_rq *cfs_rq,
+					     struct sched_entity *se,
+					     unsigned long weight)
+{
+	reweight_eevdf(cfs_rq, se, weight, false);
+}
+
+void rust_helper_sched_fair_enqueue_entity_tree(struct cfs_rq *cfs_rq,
+						struct sched_entity *se)
+{
+	__enqueue_entity(cfs_rq, se);
+}
+
+void rust_helper_sched_fair_enqueue_dl_start(struct rq *rq)
+{
+	dl_server_start(&rq->fair_server);
+}
+
+void rust_helper_sched_fair_enqueue_add_nr(struct rq *rq)
+{
+	add_nr_running(rq, 1);
+}
+
+void rust_helper_sched_fair_enqueue_update_overutilized(struct rq *rq)
+{
+	check_update_overutilized_status(rq);
+}
+
+void rust_helper_sched_fair_enqueue_assert_leaf(struct rq *rq)
+{
+	assert_list_leaf_cfs_rq(rq);
+}
+
+void rust_helper_sched_fair_enqueue_hrtick(struct rq *rq)
+{
+	hrtick_update(rq);
+}
+
+#else /* !CONFIG_RUST_SCHED_FAIR_ENQUEUE */
+
 static unsigned long enqueue_hierarchy(struct task_struct *p, int flags)
 {
 	unsigned long weight = NICE_0_LOAD;
@@ -8200,15 +8388,6 @@ static unsigned long enqueue_hierarchy(struct task_struct *p, int flags)
 	}
 
 	return weight;
-}
-
-/* Update curr's vruntime before placing entity or updating lag */
-static inline void update_curr_eevdf(struct cfs_rq *cfs_rq)
-{
-	if (!cfs_rq->curr)
-		return;
-
-	update_curr(cfs_rq_of(cfs_rq->curr));
 }
 
 /*
@@ -8298,6 +8477,8 @@ enqueue_task_fair(struct rq *rq, struct task_struct *p, int flags)
 
 	hrtick_update(rq);
 }
+
+#endif /* CONFIG_RUST_SCHED_FAIR_ENQUEUE */
 
 static void dequeue_hierarchy(struct task_struct *p, int flags)
 {

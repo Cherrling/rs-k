@@ -1339,6 +1339,25 @@ config RUST_SCHED_FAIR_PICK
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_SCHED_FAIR_ENQUEUE
+	bool "Rust implementation of fair-class task enqueue"
+	depends on RUST
+	default y
+	help
+	  Use Rust to directly define the production enqueue_task_fair()
+	  entry. Rust owns throttled-task admission, delayed-requeue
+	  selection, current-entity placement, hierarchy traversal, counter
+	  propagation, root entity insertion, deferred-server activation,
+	  overutilization admission, and final runqueue update order.
+
+	  The fair runqueue layout, utilization-estimation update,
+	  EEVDF entity placement, load and runnable accounting primitives,
+	  rbtree insertion, clock updates, deferred-server start, runqueue
+	  counters, and fallback definition remain in C.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_SCHED_LOAD_BALANCE
 	bool "Rust implementation of periodic and idle scheduler balancing"
 	depends on RUST

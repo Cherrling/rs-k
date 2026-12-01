@@ -2676,6 +2676,22 @@ config SCHED_WAKE_KUNIT_TEST
 
 	  If unsure, say N.
 
+config SCHED_FAIR_ENQUEUE_KUNIT_TEST
+	bool "KUnit test for fair-class enqueue state" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit tests for fair-class throttled admission,
+	  delayed requeue, current-entity placement, hierarchy state, root
+	  insertion planning, deferred-server activation, overutilization
+	  admission, failure injection, and real task enqueue.
+
+	  The native Rust implementation adds decision, counter, and failure
+	  cases. The real task and concurrent wake cases run with either the C
+	  implementation or the native Rust implementation.
+
+	  If unsure, say N.
+
 config MM_LIFETIME_KUNIT_TEST
 	bool "KUnit test for address-space reference lifetime" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y && MMU
