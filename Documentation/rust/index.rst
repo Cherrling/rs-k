@@ -87,6 +87,7 @@ more details.
     native-fair-idle-sibling
     native-rt-place-pick
     native-wave4-stage-a
+    native-wave4-stage-b
     native-port-coverage
     dup-task-struct
     task-teardown
