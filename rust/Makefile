@@ -1174,6 +1174,21 @@ rust_unexported_symbols := \
 	rust_task_exit_orch_test_entry_count \
 	rust_task_exit_orch_test_dead_count \
 	rust_task_exit_orch_test_stage_count \
+	cgroup_task_exit \
+	cgroup_task_dead \
+	cgroup_task_release \
+	cgroup_task_free \
+	rust_cgroup_task_dead_sync \
+	rust_cgroup_exit_test_exit_count \
+	rust_cgroup_exit_test_exit_callback_count \
+	rust_cgroup_exit_test_dead_count \
+	rust_cgroup_exit_test_deferred_count \
+	rust_cgroup_exit_test_dead_sync_count \
+	rust_cgroup_exit_test_dying_published_count \
+	rust_cgroup_exit_test_release_count \
+	rust_cgroup_exit_test_release_callback_count \
+	rust_cgroup_exit_test_free_count \
+	rust_cgroup_exit_test_free_list_count \
 	exchange_tids \
 	exit_creds \
 	free_pid \

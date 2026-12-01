@@ -2140,6 +2140,24 @@ config RUST_TASK_EXIT_ORCHESTRATION
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_CGROUP_EXIT_SEQUENCE
+	bool "Rust implementation of cgroup task exit sequencing"
+	depends on RUST && CGROUPS
+	default y
+	help
+	  Use Rust to directly define the production cgroup_task_exit(),
+	  cgroup_task_dead(), cgroup_task_release(), and cgroup_task_free()
+	  entries. Rust owns subsystem callback dispatch, synchronous or
+	  PREEMPT_RT deferred dead handling, css-set detachment, dying-leader
+	  publication, and final css-set release.
+
+	  Subsystem masks and callback tables, css-set locking, list operations,
+	  scheduler queries, cgroup freeze checks, lazy IRQ-work queues, and the
+	  complete C fallback remain in C.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_TASK_WORK
 	bool "Rust implementation of task work queues"
 	depends on RUST

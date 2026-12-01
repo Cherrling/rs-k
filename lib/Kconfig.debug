@@ -2813,6 +2813,22 @@ config TASK_EXIT_ORCHESTRATION_KUNIT_TEST
 
 	  If unsure, say N.
 
+config CGROUP_EXIT_SEQUENCE_KUNIT_TEST
+	bool "KUnit test for native cgroup task exit sequencing" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y
+	depends on CGROUPS
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit coverage for cgroup task exit, dead,
+	  release, and free sequencing. The tests stop real kernel threads in
+	  single and concurrent batches.
+
+	  Native runs verify callback dispatch and every lifecycle entry. The same
+	  tests run with either the C implementation or the native Rust
+	  implementation selected.
+
+	  If unsure, say N.
+
 config TASK_TEARDOWN_KUNIT_TEST
 	bool "KUnit test for final task resource teardown" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y

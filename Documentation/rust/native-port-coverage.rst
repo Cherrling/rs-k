@@ -704,6 +704,44 @@ Task exit orchestration
   behavior, a clean focused and adjacent matrix, and one safe terminal
   handoff.
 
+Cgroup exit sequence
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-cgroup-exit-sequence`.
+
+  Rust directly defines the production ``cgroup_task_exit()``,
+  ``cgroup_task_dead()``, ``cgroup_task_release()``, and
+  ``cgroup_task_free()`` entries. Rust owns callback order, css-set
+  detachment, css-set task accounting, dying-leader publication, deadline and
+  freeze transitions, the PREEMPT_RT deferred decision, release callback
+  dispatch, final list removal, and css-set release. C retains controller
+  tables, masks, locks, list primitives, scheduler predicates, lazy IRQ-work
+  delivery, and the complete fallback.
+
+  Test: Native, fallback, C-only, KASAN, and lockdep passed three focused
+  cases at SMP4 and SMP1. The cases cover one exiting task, four concurrent
+  exits, and a thread group where the leader is published on ``dying_tasks``
+  before the final free removes its linked cgroup list node. Native counters
+  verify every mandatory entry, callback class, deferred or synchronous dead
+  path, publication, release, free, and list-removal transition. Native SMP4
+  passed the complete all-suite run with 245 passes, one expected skip, and no
+  failures. The native SMP1 all-suite run had two existing TCP listener
+  ordering failures. The isolated TCP suite passed all 8 cases.
+
+  Symbol inspection shows one strong definition of each production entry in
+  native ``rust/kernel.o`` and none in native
+  ``kernel/cgroup/cgroup.o``. Fallback and C-only objects define all four C
+  entries and no Rust entry. Each linked image has one strong definition per
+  entry and no unresolved symbol. No public, deferred, helper, or test symbol
+  is exported. The production Rust object contains no test counter.
+
+  Risk: A wrong callback order, css-set count, dying-list decision, deferred
+  context, task reference, iterator skip, list removal, or css-set release can
+  break subsystem teardown, expose stale membership, delay a dead task, or
+  free a referenced task. The exit condition is one production definition in
+  every configuration class, a clean focused and diagnostic matrix, and
+  matching callback, list, signal-group, scheduler, and reference order.
+
 Address-space user lifetime
   Status: ``migrated``.
 

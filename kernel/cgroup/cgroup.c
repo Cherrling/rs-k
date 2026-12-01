@@ -58,6 +58,7 @@
 #include <linux/psi.h>
 #include <linux/nstree.h>
 #include <linux/irq_work.h>
+#include <linux/cgroup-exit-sequence-rust.h>
 #include <net/sock.h>
 
 #define CREATE_TRACE_POINTS
@@ -7171,6 +7172,166 @@ void cgroup_post_fork(struct task_struct *child,
 	cgroup_css_set_put_fork(kargs);
 }
 
+#ifdef CONFIG_PREEMPT_RT
+static DEFINE_PER_CPU(struct llist_head, cgrp_dead_tasks);
+static DEFINE_PER_CPU(struct irq_work, cgrp_dead_tasks_iwork);
+#endif
+
+#ifdef CONFIG_RUST_CGROUP_EXIT_SEQUENCE
+
+u32 rust_helper_cgroup_exit_mask(void)
+{
+	if (!CGROUP_HAS_SUBSYS_CONFIG)
+		return 0;
+	return have_exit_callback;
+}
+
+u32 rust_helper_cgroup_release_mask(void)
+{
+	if (!CGROUP_HAS_SUBSYS_CONFIG)
+		return 0;
+	return have_release_callback;
+}
+
+struct cgroup_subsys *rust_helper_cgroup_subsys(u32 ssid)
+{
+	if (!CGROUP_HAS_SUBSYS_CONFIG || ssid >= CGROUP_SUBSYS_COUNT)
+		return NULL;
+	return cgroup_subsys[ssid];
+}
+
+#ifdef CONFIG_PREEMPT_RT
+void rust_helper_cgroup_get_task(struct task_struct *task)
+{
+	get_task_struct(task);
+}
+
+void rust_helper_cgroup_dead_enqueue(struct task_struct *task)
+{
+	llist_add(&task->cg_dead_lnode, this_cpu_ptr(&cgrp_dead_tasks));
+}
+
+void rust_helper_cgroup_dead_queue(void)
+{
+	irq_work_queue(this_cpu_ptr(&cgrp_dead_tasks_iwork));
+}
+#endif /* CONFIG_PREEMPT_RT */
+
+unsigned long rust_helper_cgroup_dead_lock(void)
+{
+	unsigned long flags;
+
+	spin_lock_irqsave(&css_set_lock, flags);
+	return flags;
+}
+
+void rust_helper_cgroup_dead_unlock(unsigned long flags)
+{
+	spin_unlock_irqrestore(&css_set_lock, flags);
+}
+
+bool rust_helper_cgroup_dead_list_empty(struct task_struct *task)
+{
+	bool empty = list_empty(&task->cg_list);
+
+	WARN_ON_ONCE(empty);
+	return empty;
+}
+
+struct css_set *rust_helper_cgroup_task_css_set(struct task_struct *task)
+{
+	return task_css_set(task);
+}
+
+void rust_helper_cgroup_css_set_move_task(struct task_struct *task,
+					  struct css_set *cset)
+{
+	css_set_move_task(task, cset, NULL, false);
+}
+
+void rust_helper_cgroup_css_set_dec_tasks(struct css_set *cset)
+{
+	cset->nr_tasks--;
+}
+
+bool rust_helper_cgroup_thread_group_leader(struct task_struct *task)
+{
+	return thread_group_leader(task);
+}
+
+bool rust_helper_cgroup_signal_live(struct task_struct *task)
+{
+	return atomic_read(&task->signal->live);
+}
+
+void rust_helper_cgroup_add_dying(struct task_struct *task,
+				  struct css_set *cset)
+{
+	list_add_tail(&task->cg_list, &cset->dying_tasks);
+}
+
+bool rust_helper_cgroup_dl_task(struct task_struct *task)
+{
+	return dl_task(task);
+}
+
+void rust_helper_cgroup_dec_dl_tasks(struct task_struct *task)
+{
+	dec_dl_tasks_cs(task);
+}
+
+void rust_helper_cgroup_warn_frozen(struct task_struct *task)
+{
+	WARN_ON_ONCE(cgroup_task_frozen(task));
+}
+
+bool rust_helper_cgroup_is_kthread(struct task_struct *task)
+{
+	return task->flags & PF_KTHREAD;
+}
+
+bool rust_helper_cgroup_default_frozen(struct task_struct *task)
+{
+	return test_bit(CGRP_FREEZE, &task_dfl_cgroup(task)->flags);
+}
+
+void rust_helper_cgroup_update_frozen(struct task_struct *task)
+{
+	cgroup_update_frozen(task_dfl_cgroup(task));
+}
+
+bool rust_helper_cgroup_free_list_empty(struct task_struct *task)
+{
+	return list_empty(&task->cg_list);
+}
+
+void rust_helper_cgroup_free_lock(void)
+{
+	spin_lock_irq(&css_set_lock);
+}
+
+void rust_helper_cgroup_free_skip_task_iters(struct task_struct *task)
+{
+	css_set_skip_task_iters(task_css_set(task), task);
+}
+
+void rust_helper_cgroup_free_list_del(struct task_struct *task)
+{
+	list_del_init(&task->cg_list);
+}
+
+void rust_helper_cgroup_free_unlock(void)
+{
+	spin_unlock_irq(&css_set_lock);
+}
+
+void rust_helper_cgroup_put_css_set(struct css_set *cset)
+{
+	put_css_set(cset);
+}
+
+#else /* !CONFIG_RUST_CGROUP_EXIT_SEQUENCE */
+
 /**
  * cgroup_task_exit - detach cgroup from exiting task
  * @tsk: pointer to task_struct of exiting process
@@ -7215,6 +7376,8 @@ static void do_cgroup_task_dead(struct task_struct *tsk)
 	spin_unlock_irqrestore(&css_set_lock, flags);
 }
 
+#endif /* !CONFIG_RUST_CGROUP_EXIT_SEQUENCE */
+
 #ifdef CONFIG_PREEMPT_RT
 /*
  * cgroup_task_dead() is called from finish_task_switch() which doesn't allow
@@ -7225,8 +7388,6 @@ static void do_cgroup_task_dead(struct task_struct *tsk)
  * the cgroup and task_struct can be pinned indefinitely. Bounce through lazy
  * irq_work to allow batching while ensuring timely completion.
  */
-static DEFINE_PER_CPU(struct llist_head, cgrp_dead_tasks);
-static DEFINE_PER_CPU(struct irq_work, cgrp_dead_tasks_iwork);
 
 static void cgrp_dead_tasks_iwork_fn(struct irq_work *iwork)
 {
@@ -7235,7 +7396,11 @@ static void cgrp_dead_tasks_iwork_fn(struct irq_work *iwork)
 
 	lnode = llist_del_all(this_cpu_ptr(&cgrp_dead_tasks));
 	llist_for_each_entry_safe(task, next, lnode, cg_dead_lnode) {
+#ifdef CONFIG_RUST_CGROUP_EXIT_SEQUENCE
+		rust_cgroup_task_dead_sync(task);
+#else
 		do_cgroup_task_dead(task);
+#endif
 		put_task_struct(task);
 	}
 }
@@ -7251,20 +7416,22 @@ static void __init cgroup_rt_init(void)
 	}
 }
 
-void cgroup_task_dead(struct task_struct *task)
-{
-	get_task_struct(task);
-	llist_add(&task->cg_dead_lnode, this_cpu_ptr(&cgrp_dead_tasks));
-	irq_work_queue(this_cpu_ptr(&cgrp_dead_tasks_iwork));
-}
 #else	/* CONFIG_PREEMPT_RT */
 static void __init cgroup_rt_init(void) {}
+#endif /* CONFIG_PREEMPT_RT */
+
+#ifndef CONFIG_RUST_CGROUP_EXIT_SEQUENCE
 
 void cgroup_task_dead(struct task_struct *task)
 {
+#ifdef CONFIG_PREEMPT_RT
+	get_task_struct(task);
+	llist_add(&task->cg_dead_lnode, this_cpu_ptr(&cgrp_dead_tasks));
+	irq_work_queue(this_cpu_ptr(&cgrp_dead_tasks_iwork));
+#else
 	do_cgroup_task_dead(task);
+#endif
 }
-#endif	/* CONFIG_PREEMPT_RT */
 
 void cgroup_task_release(struct task_struct *task)
 {
@@ -7289,6 +7456,8 @@ void cgroup_task_free(struct task_struct *task)
 
 	put_css_set(cset);
 }
+
+#endif /* !CONFIG_RUST_CGROUP_EXIT_SEQUENCE */
 
 static int __init cgroup_disable(char *str)
 {
