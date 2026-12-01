@@ -2843,6 +2843,21 @@ config PTRACE_STOP_CONTINUE_KUNIT_TEST
 
 	  If unsure, say N.
 
+config SIGNAL_DELIVERY_KUNIT_TEST
+	bool "KUnit test for native pending-signal delivery" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y
+	depends on PTRACE_STOP_CONTINUE_KUNIT_TEST
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit coverage for get_signal() delivery,
+	  action selection, group stop, ptrace, and fatal exits.
+
+	  Native runs verify the Rust delivery loop. The same tests run with
+	  either the C implementation or the native Rust implementation
+	  selected.
+
+	  If unsure, say N.
+
 config TASK_TEARDOWN_KUNIT_TEST
 	bool "KUnit test for final task resource teardown" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y

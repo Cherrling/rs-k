@@ -32,6 +32,7 @@
 #include <linux/ptrace-stop-continue-rust.h>
 #include <linux/ptrace.h>
 #include <linux/signal.h>
+#include <linux/signal-delivery-rust.h>
 #include <linux/signal-retarget-rust.h>
 #include <linux/signal-wake-state-rust.h>
 #include <linux/signalfd.h>
@@ -3173,6 +3174,264 @@ static void hide_si_addr_tag_bits(struct ksignal *ksig)
 	}
 }
 
+#ifdef CONFIG_RUST_SIGNAL_DELIVERY
+void rust_helper_signal_delivery_clear_notify(void)
+{
+	clear_notify_signal();
+}
+
+bool rust_helper_signal_delivery_task_work_pending(void)
+{
+	return task_work_pending(current);
+}
+
+void rust_helper_signal_delivery_task_work_run(void)
+{
+	task_work_run();
+}
+
+bool rust_helper_signal_delivery_task_sigpending(void)
+{
+	return task_sigpending(current);
+}
+
+void *rust_helper_signal_delivery_blocked(void)
+{
+	return &current->blocked;
+}
+
+bool rust_helper_signal_delivery_uprobe_deny(void)
+{
+	return uprobe_deny_signal();
+}
+
+void rust_helper_signal_delivery_try_to_freeze(void)
+{
+	try_to_freeze();
+}
+
+void rust_helper_signal_delivery_lock_sighand(void)
+{
+	spin_lock_irq(&current->sighand->siglock);
+}
+
+void rust_helper_signal_delivery_unlock_sighand(void)
+{
+	spin_unlock_irq(&current->sighand->siglock);
+}
+
+unsigned int rust_helper_signal_delivery_clear_cld(void)
+{
+	unsigned int why = current->signal->flags & SIGNAL_CLD_MASK;
+
+	current->signal->flags &= ~SIGNAL_CLD_MASK;
+	return why;
+}
+
+bool rust_helper_signal_delivery_group_terminal(void)
+{
+	return current->signal->flags & SIGNAL_GROUP_EXIT ||
+	       current->signal->group_exec_task;
+}
+
+void rust_helper_signal_delivery_remove_pending(int sig)
+{
+	sigdelset(&current->pending.signal, sig);
+}
+
+void rust_helper_signal_delivery_trace(int sig, struct kernel_siginfo *info)
+{
+	struct k_sigaction *action = &current->sighand->action[sig - 1];
+
+	if (info)
+		trace_signal_deliver(sig, info, action);
+	else
+		trace_signal_deliver(sig, SEND_SIG_NOINFO, action);
+}
+
+void rust_helper_signal_delivery_recalc(void)
+{
+	recalc_sigpending();
+}
+
+bool rust_helper_signal_delivery_stop_pending(void)
+{
+	return current->jobctl & JOBCTL_STOP_PENDING;
+}
+
+bool rust_helper_signal_delivery_do_stop(int signr)
+{
+	return do_signal_stop(signr);
+}
+
+bool rust_helper_signal_delivery_has_trap(void)
+{
+	return current->jobctl & JOBCTL_TRAP_MASK;
+}
+
+bool rust_helper_signal_delivery_has_freeze_trap(void)
+{
+	return current->jobctl & JOBCTL_TRAP_FREEZE;
+}
+
+void rust_helper_signal_delivery_do_trap(void)
+{
+	do_jobctl_trap();
+}
+
+void rust_helper_signal_delivery_do_freeze_trap(void)
+{
+	do_freezer_trap();
+}
+
+bool rust_helper_signal_delivery_cgroup_frozen(void)
+{
+	return cgroup_task_frozen(current);
+}
+
+void rust_helper_signal_delivery_leave_frozen(bool fatal)
+{
+	cgroup_leave_frozen(fatal);
+}
+
+bool rust_helper_signal_delivery_ptraced(void)
+{
+	return current->ptrace;
+}
+
+bool rust_helper_signal_delivery_action_immutable(int sig)
+{
+	return current->sighand->action[sig - 1].sa.sa_flags & SA_IMMUTABLE;
+}
+
+int rust_helper_signal_delivery_ptrace_signal(int sig,
+					      struct kernel_siginfo *info,
+					      unsigned int pid_type)
+{
+	return ptrace_signal(sig, info, (enum pid_type)pid_type);
+}
+
+bool rust_helper_signal_delivery_action_ignored(int sig)
+{
+	return current->sighand->action[sig - 1].sa.sa_handler == SIG_IGN;
+}
+
+bool rust_helper_signal_delivery_action_default(int sig)
+{
+	return current->sighand->action[sig - 1].sa.sa_handler == SIG_DFL;
+}
+
+void rust_helper_signal_delivery_copy_action(int sig, struct ksignal *ksig)
+{
+	struct k_sigaction *action = &current->sighand->action[sig - 1];
+
+	ksig->ka = *action;
+	if (action->sa.sa_flags & SA_ONESHOT)
+		action->sa.sa_handler = SIG_DFL;
+}
+
+bool rust_helper_signal_delivery_action_exposes_tags(struct ksignal *ksig)
+{
+	return ksig->ka.sa.sa_flags & SA_EXPOSE_TAGBITS;
+}
+
+bool rust_helper_signal_delivery_ignored_signal(int sig)
+{
+	return sig_kernel_ignore(sig);
+}
+
+bool rust_helper_signal_delivery_kernel_only(int sig)
+{
+	return sig_kernel_only(sig);
+}
+
+bool rust_helper_signal_delivery_kernel_stop(int sig)
+{
+	return sig_kernel_stop(sig);
+}
+
+bool rust_helper_signal_delivery_kernel_coredump(int sig)
+{
+	return sig_kernel_coredump(sig);
+}
+
+bool rust_helper_signal_delivery_unkillable(void)
+{
+	return current->signal->flags & SIGNAL_UNKILLABLE;
+}
+
+bool rust_helper_signal_delivery_orphaned_pgrp(void)
+{
+	return is_current_pgrp_orphaned();
+}
+
+void rust_helper_signal_delivery_read_lock_tasklist(void)
+{
+	read_lock(&tasklist_lock);
+}
+
+void rust_helper_signal_delivery_read_unlock_tasklist(void)
+{
+	read_unlock(&tasklist_lock);
+}
+
+void rust_helper_signal_delivery_notify_parent(bool tracer, int why)
+{
+	do_notify_parent_cldstop(current, tracer, why);
+}
+
+bool rust_helper_signal_delivery_leader_reparented(void)
+{
+	return ptrace_reparented(current->group_leader);
+}
+
+void rust_helper_signal_delivery_notify_leader(bool tracer, int why)
+{
+	do_notify_parent_cldstop(current->group_leader, tracer, why);
+}
+
+void rust_helper_signal_delivery_set_signaled(void)
+{
+	current->flags |= PF_SIGNALED;
+}
+
+bool rust_helper_signal_delivery_print_fatal(void)
+{
+	return print_fatal_signals;
+}
+
+void rust_helper_signal_delivery_print_fatal_signal(int sig)
+{
+	print_fatal_signal(sig);
+}
+
+void rust_helper_signal_delivery_coredump_connector(void)
+{
+	proc_coredump_connector(current);
+}
+
+void rust_helper_signal_delivery_coredump(struct ksignal *ksig)
+{
+	vfs_coredump(&ksig->info);
+}
+
+bool rust_helper_signal_delivery_user_worker(void)
+{
+	return current->flags & PF_USER_WORKER;
+}
+
+__noreturn void rust_helper_signal_delivery_group_exit(int sig)
+{
+	do_group_exit(sig);
+}
+
+void rust_helper_signal_delivery_hide_tags(struct ksignal *ksig)
+{
+	hide_si_addr_tag_bits(ksig);
+}
+#endif /* CONFIG_RUST_SIGNAL_DELIVERY */
+
+#ifndef CONFIG_RUST_SIGNAL_DELIVERY
 bool get_signal(struct ksignal *ksig)
 {
 	struct sighand_struct *sighand = current->sighand;
@@ -3421,6 +3680,60 @@ relock:
 out:
 	return signr > 0;
 }
+#endif /* !CONFIG_RUST_SIGNAL_DELIVERY */
+
+#ifdef CONFIG_SIGNAL_DELIVERY_KUNIT_TEST
+void signal_delivery_test_set_action(int sig, void (*handler)(int),
+				     unsigned long flags)
+{
+	spin_lock_irq(&current->sighand->siglock);
+	current->sighand->action[sig - 1].sa.sa_handler = handler;
+	current->sighand->action[sig - 1].sa.sa_flags = flags;
+	spin_unlock_irq(&current->sighand->siglock);
+}
+
+void signal_delivery_test_save_action(int sig, struct k_sigaction *saved)
+{
+	spin_lock_irq(&current->sighand->siglock);
+	*saved = current->sighand->action[sig - 1];
+	spin_unlock_irq(&current->sighand->siglock);
+}
+
+void signal_delivery_test_restore_action(int sig,
+					 const struct k_sigaction *saved)
+{
+	spin_lock_irq(&current->sighand->siglock);
+	current->sighand->action[sig - 1] = *saved;
+	spin_unlock_irq(&current->sighand->siglock);
+}
+
+void signal_delivery_test_set_blocked(int sig, bool blocked)
+{
+	spin_lock_irq(&current->sighand->siglock);
+	if (blocked)
+		sigaddset(&current->blocked, sig);
+	else
+		sigdelset(&current->blocked, sig);
+	spin_unlock_irq(&current->sighand->siglock);
+	recalc_sigpending();
+}
+
+int signal_delivery_test_send(int sig)
+{
+	return send_sig(sig, current, 0);
+}
+
+int signal_delivery_test_set_group_exit(int sig)
+{
+	spin_lock_irq(&current->sighand->siglock);
+	current->signal->flags |= SIGNAL_GROUP_EXIT;
+	current->signal->group_exit_code = sig;
+	sigaddset(&current->pending.signal, sig);
+	recalc_sigpending();
+	spin_unlock_irq(&current->sighand->siglock);
+	return 0;
+}
+#endif /* CONFIG_SIGNAL_DELIVERY_KUNIT_TEST */
 
 /**
  * signal_delivered - called after signal delivery to update blocked signals

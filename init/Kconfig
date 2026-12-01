@@ -2176,6 +2176,26 @@ config RUST_PTRACE_STOP_CONTINUE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_SIGNAL_DELIVERY
+	bool "Rust implementation of the pending-signal delivery loop"
+	depends on RUST
+	depends on RUST_PTRACE_STOP_CONTINUE
+	depends on RUST_SIGNAL_DEQUEUE
+	default y
+	help
+	  Use Rust to directly define the production get_signal() entry.
+	  Rust owns continue/stop notification retries, terminal group-exit
+	  detection, job-control and freezer handling, ptrace dispatch,
+	  action selection, group-stop entry, fatal handling, and the final
+	  tagged-address decision.
+
+	  Signal queues, locks, task-list traversal, scheduling, ptrace stop,
+	  group-stop accounting, coredump, and architecture delivery remain
+	  in C.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_TASK_WORK
 	bool "Rust implementation of task work queues"
 	depends on RUST

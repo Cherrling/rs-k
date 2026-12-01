@@ -140,6 +140,8 @@ mod task_exit_orchestration;
 mod cgroup_exit_sequence;
 #[cfg(CONFIG_RUST_PTRACE_STOP_CONTINUE)]
 mod ptrace_stop_continue;
+#[cfg(CONFIG_RUST_SIGNAL_DELIVERY)]
+mod signal_delivery;
 pub mod faux;
 #[cfg(CONFIG_RUST_FDTABLE_LIFECYCLE)]
 mod fdtable_lifecycle;

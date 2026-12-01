@@ -24296,6 +24296,7 @@ F:	Documentation/rust/native-port-coverage.rst
 F:	Documentation/rust/native-ptrace-stop-continue.rst
 F:	Documentation/rust/native-rbtree.rst
 F:	Documentation/rust/native-rcuwait.rst
+F:	Documentation/rust/native-signal-delivery-loop.rst
 F:	Documentation/rust/native-task-work.rst
 F:	Documentation/rust/rwlock.rst
 F:	Documentation/rust/rwsem.rst
@@ -24346,6 +24347,7 @@ F:	include/linux/rwsem-rust.h
 F:	include/linux/sched-rust.h
 F:	include/linux/semaphore-rust.h
 F:	include/linux/send-signal-rust.h
+F:	include/linux/signal-delivery-rust.h
 F:	include/linux/signal-dequeue-rust.h
 F:	include/linux/signal-exit-rust.h
 F:	include/linux/signal-pending-recalc-rust.h
@@ -24436,6 +24438,7 @@ F:	lib/tests/test_rwsem.c
 F:	lib/tests/test_sched_wake.c
 F:	lib/tests/test_semaphore.c
 F:	lib/tests/test_send_signal.c
+F:	lib/tests/test_signal_delivery.c
 F:	lib/tests/test_signal_dequeue.c
 F:	lib/tests/test_signal_exit.c
 F:	lib/tests/test_signal_pending_recalc.c
@@ -24489,6 +24492,7 @@ F:	rust/kernel/rcuwait.rs
 F:	rust/kernel/rwlock_core.rs
 F:	rust/kernel/rwsem_core.rs
 F:	rust/kernel/semaphore_core.rs
+F:	rust/kernel/signal_delivery.rs
 F:	rust/kernel/task_exit_orchestration.rs
 F:	rust/kernel/task_fork_control.rs
 F:	rust/kernel/task_fork_publication.rs

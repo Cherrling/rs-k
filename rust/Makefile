@@ -1209,6 +1209,24 @@ rust_unexported_symbols := \
 	rust_ptrace_stop_continue_test_group_stop_count \
 	rust_ptrace_stop_continue_test_resume_count \
 	rust_ptrace_stop_continue_test_detach_count \
+	get_signal \
+	rust_signal_delivery_test_reset \
+	rust_signal_delivery_test_initial_count \
+	rust_signal_delivery_test_cld_count \
+	rust_signal_delivery_test_terminal_count \
+	rust_signal_delivery_test_stop_count \
+	rust_signal_delivery_test_trap_count \
+	rust_signal_delivery_test_freeze_count \
+	rust_signal_delivery_test_dequeue_count \
+	rust_signal_delivery_test_ptrace_count \
+	rust_signal_delivery_test_action_count \
+	rust_signal_delivery_test_ignore_count \
+	rust_signal_delivery_test_handler_count \
+	rust_signal_delivery_test_default_ignore_count \
+	rust_signal_delivery_test_group_stop_count \
+	rust_signal_delivery_test_fatal_count \
+	rust_signal_delivery_test_empty_count \
+	rust_signal_delivery_test_delivery_count \
 	exchange_tids \
 	exit_creds \
 	free_pid \

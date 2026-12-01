@@ -791,6 +791,53 @@ Ptrace stop and continue state
   and adjacent matrix, and matching attach, freeze, stop, resume, detach, and
   wake order.
 
+Pending-signal delivery loop
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-signal-delivery-loop`.
+
+  Rust directly defines the production ``get_signal()`` entry. Rust owns
+  notification retries, task-work execution, the pending-signal gate, uprobe
+  rejection, freeze entry, stop and continue notification, terminal group-exit
+  detection, existing-group-stop participation, ptrace and freezer traps,
+  frozen-accounting exit, synchronous and asynchronous dequeue selection,
+  traced-signal dispatch, action selection, one-shot reset, default-ignore
+  policy, unkillable filtering, group-stop entry, fatal handling, coredump
+  dispatch, user-worker return, group exit, and tagged-address masking. C
+  retains signal queues, action-table layout, locks, task-list traversal,
+  signal classification, ptrace stop, group-stop accounting, freezer and
+  cgroup primitives, parent notification, coredump, and architecture
+  delivery.
+
+  Test: Native, fallback, C-only, KASAN, and lockdep passed all eight focused
+  cases at SMP4 and SMP1. The cases cover an empty queue, explicit and default
+  ignore, a one-shot handler, a blocked signal, a real group stop, a real
+  traced signal, terminal group exit, and four concurrent deliveries. Native
+  counters verify every mandatory gate, notification, trap, dequeue, ptrace,
+  action, ignore, handler, group-stop, fatal, empty, and completed-delivery
+  stage.
+
+  Native SMP4 passed 256 cases, skipped one expected case, and had one normal
+  all-suite TCP ordering failure. Native SMP1 passed 244 cases, skipped 12
+  non-SMP cases, and had two normal all-suite TCP ordering failures. The
+  isolated TCP suite passed all eight cases at both CPU counts. A rebuilt
+  native PREEMPT_RT image passed the focused suite at both CPU counts.
+
+  Symbol inspection shows that native ``rust/kernel.o`` defines
+  ``get_signal()`` and native ``arch/x86/kernel/signal.o`` contains only an
+  undefined reference. Fallback and C-only ``kernel/signal.o`` objects define
+  the C entry. Each linked image has one strong definition and no unresolved
+  symbol. The entry and all test counters have no ``Module.symvers`` export.
+  The production Rust object contains no test counter.
+
+  Risk: A wrong loop result can lose a tracer report, consume a blocked
+  signal, skip a group stop, or return an uninitialized action. Wrong lock
+  release order can deadlock against task-list or ptrace operations. A wrong
+  fatal decision can return to user mode with SIGKILL pending or skip a
+  coredump. The exit condition is one production definition in every
+  configuration class, a clean focused and diagnostic matrix, and matching
+  dequeue, action, stop, trap, fatal, and lock-release order.
+
 Address-space user lifetime
   Status: ``migrated``.
 
