@@ -1261,6 +1261,18 @@ rust_unexported_symbols := \
 	rust_sched_fair_runtime_test_failure_count \
 	rust_sched_fair_runtime_test_fail_next \
 	rust_sched_fair_runtime_test_should_fail \
+	wake_wide \
+	wake_affine \
+	rust_sched_fair_wake_test_wide \
+	rust_sched_fair_wake_test_idle \
+	rust_sched_fair_wake_test_weight \
+	rust_sched_fair_wake_test_choice \
+	rust_sched_fair_wake_test_record \
+	rust_sched_fair_wake_test_reset \
+	rust_sched_fair_wake_test_count \
+	rust_sched_fair_wake_test_failure_count \
+	rust_sched_fair_wake_test_fail_next \
+	rust_sched_fair_wake_test_should_fail \
 	exchange_tids \
 	exit_creds \
 	free_pid \

@@ -9,6 +9,7 @@ struct rq;
 struct rq_flags;
 struct cpumask;
 struct sched_class;
+struct sched_domain;
 struct sched_entity;
 struct wake_q_head;
 struct wake_q_node;
@@ -762,6 +763,65 @@ bool rust_sched_fair_runtime_test_should_fail(u32 stage);
 #endif
 
 #endif /* CONFIG_RUST_SCHED_FAIR_RUNTIME_ACCOUNTING */
+
+#ifdef CONFIG_RUST_SCHED_FAIR_WAKE_AFFINE
+
+#define RUST_SCHED_FAIR_WAKE_STAGE_ENTRY 0
+#define RUST_SCHED_FAIR_WAKE_STAGE_WIDE_ENTRY 1
+#define RUST_SCHED_FAIR_WAKE_STAGE_WIDE_COMPLETE 2
+#define RUST_SCHED_FAIR_WAKE_STAGE_IDLE_FEATURE 3
+#define RUST_SCHED_FAIR_WAKE_STAGE_IDLE_COMPLETE 4
+#define RUST_SCHED_FAIR_WAKE_STAGE_WEIGHT_FEATURE 5
+#define RUST_SCHED_FAIR_WAKE_STAGE_WEIGHT_COMPLETE 6
+#define RUST_SCHED_FAIR_WAKE_STAGE_ATTEMPT 7
+#define RUST_SCHED_FAIR_WAKE_STAGE_PREV_RETURN 8
+#define RUST_SCHED_FAIR_WAKE_STAGE_THIS_RETURN 9
+#define RUST_SCHED_FAIR_WAKE_STAGE_COUNT 10
+
+int wake_wide(struct task_struct *p);
+int wake_affine(struct sched_domain *sd, struct task_struct *p, int this_cpu,
+		int prev_cpu, int sync);
+
+unsigned int rust_helper_sched_fair_wake_current_flips(void);
+unsigned int rust_helper_sched_fair_wake_task_flips(struct task_struct *p);
+int rust_helper_sched_fair_wake_llc_size(void);
+bool rust_helper_sched_fair_wake_idle_feature(void);
+bool rust_helper_sched_fair_wake_weight_feature(void);
+bool rust_helper_sched_fair_wake_bias_feature(void);
+int rust_helper_sched_fair_wake_nr_cpumask_bits(void);
+bool rust_helper_sched_fair_wake_idle_cpu(int cpu);
+bool rust_helper_sched_fair_wake_share_cache(int this_cpu, int prev_cpu);
+bool rust_helper_sched_fair_wake_sync_runnable(int cpu);
+u64 rust_helper_sched_fair_wake_cpu_load(int cpu);
+u64 rust_helper_sched_fair_wake_current_load(void);
+u64 rust_helper_sched_fair_wake_task_load(struct task_struct *p);
+u64 rust_helper_sched_fair_wake_capacity(int cpu);
+u32 rust_helper_sched_fair_wake_imbalance_pct(struct sched_domain *sd);
+void rust_helper_sched_fair_wake_stats_attempt(struct task_struct *p);
+void rust_helper_sched_fair_wake_stats_move(struct sched_domain *sd,
+					    struct task_struct *p);
+
+#ifdef CONFIG_KUNIT
+bool rust_sched_fair_wake_test_wide(unsigned int master, unsigned int slave,
+				    int factor);
+int rust_sched_fair_wake_test_idle(bool this_idle, bool shared, bool prev_idle,
+				   bool sync, bool sync_runnable, int this_cpu,
+				   int prev_cpu, int no_cpu);
+int rust_sched_fair_wake_test_weight(u64 this_load, u64 prev_load,
+				     u64 current_load, u64 task_load,
+				     u64 this_capacity, u64 prev_capacity,
+				     u32 imbalance_pct, bool bias, bool sync,
+				     int this_cpu, int no_cpu);
+int rust_sched_fair_wake_test_choice(int target, int this_cpu, int prev_cpu);
+void rust_sched_fair_wake_test_record(unsigned int stage);
+void rust_sched_fair_wake_test_reset(void);
+unsigned int rust_sched_fair_wake_test_count(unsigned int stage);
+unsigned int rust_sched_fair_wake_test_failure_count(void);
+void rust_sched_fair_wake_test_fail_next(unsigned int stage);
+bool rust_sched_fair_wake_test_should_fail(unsigned int stage);
+#endif
+
+#endif /* CONFIG_RUST_SCHED_FAIR_WAKE_AFFINE */
 
 #ifdef CONFIG_RUST_SCHED_PICK_NEXT_TASK
 

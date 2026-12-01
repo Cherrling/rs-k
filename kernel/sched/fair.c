@@ -9055,6 +9055,7 @@ static void record_wakee(struct task_struct *p)
  * whatever is irrelevant, spread criteria is apparent partner count exceeds
  * socket size.
  */
+#ifndef CONFIG_RUST_SCHED_FAIR_WAKE_AFFINE
 static int wake_wide(struct task_struct *p)
 {
 	unsigned int master = current->wakee_flips;
@@ -9173,6 +9174,100 @@ static int wake_affine(struct sched_domain *sd, struct task_struct *p,
 	schedstat_inc(p->stats.nr_wakeups_affine);
 	return target;
 }
+#endif /* CONFIG_RUST_SCHED_FAIR_WAKE_AFFINE */
+
+#ifdef CONFIG_RUST_SCHED_FAIR_WAKE_AFFINE
+
+unsigned int rust_helper_sched_fair_wake_current_flips(void)
+{
+	return current->wakee_flips;
+}
+
+unsigned int rust_helper_sched_fair_wake_task_flips(struct task_struct *p)
+{
+	return p->wakee_flips;
+}
+
+int rust_helper_sched_fair_wake_llc_size(void)
+{
+	return __this_cpu_read(sd_llc_size);
+}
+
+bool rust_helper_sched_fair_wake_idle_feature(void)
+{
+	return sched_feat(WA_IDLE);
+}
+
+bool rust_helper_sched_fair_wake_weight_feature(void)
+{
+	return sched_feat(WA_WEIGHT);
+}
+
+bool rust_helper_sched_fair_wake_bias_feature(void)
+{
+	return sched_feat(WA_BIAS);
+}
+
+int rust_helper_sched_fair_wake_nr_cpumask_bits(void)
+{
+	return nr_cpumask_bits;
+}
+
+bool rust_helper_sched_fair_wake_idle_cpu(int cpu)
+{
+	return available_idle_cpu(cpu);
+}
+
+bool rust_helper_sched_fair_wake_share_cache(int this_cpu, int prev_cpu)
+{
+	return cpus_share_cache(this_cpu, prev_cpu);
+}
+
+bool rust_helper_sched_fair_wake_sync_runnable(int cpu)
+{
+	struct rq *rq = cpu_rq(cpu);
+
+	return (rq->nr_running - cfs_h_nr_delayed(rq)) == 1;
+}
+
+u64 rust_helper_sched_fair_wake_cpu_load(int cpu)
+{
+	return cpu_load(cpu_rq(cpu));
+}
+
+u64 rust_helper_sched_fair_wake_current_load(void)
+{
+	return task_h_load(current);
+}
+
+u64 rust_helper_sched_fair_wake_task_load(struct task_struct *p)
+{
+	return task_h_load(p);
+}
+
+u64 rust_helper_sched_fair_wake_capacity(int cpu)
+{
+	return capacity_of(cpu);
+}
+
+u32 rust_helper_sched_fair_wake_imbalance_pct(struct sched_domain *sd)
+{
+	return sd->imbalance_pct;
+}
+
+void rust_helper_sched_fair_wake_stats_attempt(struct task_struct *p)
+{
+	schedstat_inc(p->stats.nr_wakeups_affine_attempts);
+}
+
+void rust_helper_sched_fair_wake_stats_move(struct sched_domain *sd,
+					    struct task_struct *p)
+{
+	schedstat_inc(sd->ttwu_move_affine);
+	schedstat_inc(p->stats.nr_wakeups_affine);
+}
+
+#endif /* CONFIG_RUST_SCHED_FAIR_WAKE_AFFINE */
 
 static struct sched_group *
 sched_balance_find_dst_group(struct sched_domain *sd, struct task_struct *p, int this_cpu);

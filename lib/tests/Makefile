@@ -31,6 +31,7 @@ obj-$(CONFIG_SCHED_WAKE_KUNIT_TEST) += test_sched_wake.o
 obj-$(CONFIG_SCHED_FAIR_ENQUEUE_KUNIT_TEST) += test_sched_fair_enqueue.o
 obj-$(CONFIG_SCHED_FAIR_DEQUEUE_KUNIT_TEST) += test_sched_fair_dequeue.o
 obj-$(CONFIG_SCHED_FAIR_RUNTIME_KUNIT_TEST) += test_sched_fair_runtime.o
+obj-$(CONFIG_SCHED_FAIR_WAKE_KUNIT_TEST) += test_sched_fair_wake.o
 obj-$(CONFIG_MM_LIFETIME_KUNIT_TEST) += test_mm_lifetime.o
 obj-$(CONFIG_DMAPOOL_KUNIT_TEST) += test_dmapool.o
 obj-$(CONFIG_COPY_MM_KUNIT_TEST) += test_copy_mm.o

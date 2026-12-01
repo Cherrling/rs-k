@@ -1394,6 +1394,23 @@ config RUST_SCHED_FAIR_RUNTIME_ACCOUNTING
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_SCHED_FAIR_WAKE_AFFINE
+	bool "Rust implementation of fair-class wake affinity"
+	depends on RUST
+	default y
+	help
+	  Use Rust to directly define the production wake_wide() and
+	  wake_affine() entries. Rust owns M:N wake-relationship detection,
+	  idle and synchronous wake placement, weighted CPU comparison,
+	  capacity bias, target fallback, and affinity statistics selection.
+
+	  Scheduler-domain layout, scheduling features, load and capacity
+	  reads, idle and cache predicates, runqueue counts, statistics
+	  updates, and the fallback definitions remain in C.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_SCHED_LOAD_BALANCE
 	bool "Rust implementation of periodic and idle scheduler balancing"
 	depends on RUST

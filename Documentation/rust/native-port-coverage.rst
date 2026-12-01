@@ -1005,6 +1005,43 @@ Fair runtime accounting
   configuration class, a clean focused and diagnostic matrix, and matching
   runtime, EEVDF, reschedule, and hierarchy order.
 
+Fair wake affinity
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-fair-wake-affine`.
+
+  Rust directly defines the production ``wake_wide()`` and ``wake_affine()``
+  entries. Rust owns M:N wake-relationship detection, idle and synchronous
+  placement, cache-sharing admission, wake-affine feature precedence,
+  capacity-biased load comparison, synchronous load adjustment, affinity
+  target fallback, and statistics selection. C retains scheduler-domain
+  layout, scheduling features, load and capacity reads, idle and cache
+  predicates, runqueue counts, statistics updates, CPU identifiers, and
+  runqueue and task locks.
+
+  Test: Native, KASAN, and lockdep passed eight focused cases at SMP4 and
+  SMP1. The cases cover real task wakeup, four concurrent tasks, repeated task
+  cycles, M:N frequency detection, idle and synchronous placement, weighted
+  load comparison, target publication, and failure injection. Fallback and
+  C-only passed the three real task cases at both CPU counts.
+
+  Symbol inspection shows the two production definitions in native
+  ``rust/kernel.o``. Native ``kernel/sched/fair.o`` contains the primitive
+  helpers and undefined references to both entries. Fallback and C-only
+  focused tests exercise the C implementation, whose static entries the
+  compiler inlines into the caller. No production helper or test symbol is
+  exported. The production Rust object contains no counters or injection
+  state. A production ``W=1`` build completed, and startup reached the
+  expected missing-root-filesystem panic.
+
+  Risk: A wrong wide decision can disable or enable affine placement for an
+  M:N wake relationship. A wrong idle decision can migrate to a CPU without
+  shared cache or miss the synchronous waker CPU. Wrong capacity or bias
+  arithmetic can move a task to the more loaded CPU. Wrong target fallback
+  can publish an ineligible CPU. The exit condition is one production
+  definition in every configuration class, a clean focused and diagnostic
+  matrix, and matching wide, idle, weighted, and affinity-return order.
+
 Address-space user lifetime
   Status: ``migrated``.
 

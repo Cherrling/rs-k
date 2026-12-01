@@ -83,6 +83,7 @@ more details.
     native-fair-enqueue-state
     native-fair-dequeue-state
     native-fair-runtime-accounting
+    native-fair-wake-affine
     native-wave4-stage-a
     native-port-coverage
     dup-task-struct
