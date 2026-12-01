@@ -24281,6 +24281,7 @@ F:	Documentation/rust/native-driver.rst
 F:	Documentation/rust/native-execve-transition.rst
 F:	Documentation/rust/native-fair-dequeue-state.rst
 F:	Documentation/rust/native-fair-enqueue-state.rst
+F:	Documentation/rust/native-fair-runtime-accounting.rst
 F:	Documentation/rust/native-irq-event.rst
 F:	Documentation/rust/native-irq-spurious.rst
 F:	Documentation/rust/native-interval-tree.rst
@@ -24442,6 +24443,7 @@ F:	lib/tests/test_rwlock.c
 F:	lib/tests/test_rwsem.c
 F:	lib/tests/test_sched_fair_dequeue.c
 F:	lib/tests/test_sched_fair_enqueue.c
+F:	lib/tests/test_sched_fair_runtime.c
 F:	lib/tests/test_sched_wake.c
 F:	lib/tests/test_semaphore.c
 F:	lib/tests/test_send_signal.c
@@ -24501,6 +24503,7 @@ F:	rust/kernel/rwlock_core.rs
 F:	rust/kernel/rwsem_core.rs
 F:	rust/kernel/sched_fair_dequeue.rs
 F:	rust/kernel/sched_fair_enqueue.rs
+F:	rust/kernel/sched_fair_runtime.rs
 F:	rust/kernel/semaphore_core.rs
 F:	rust/kernel/signal_delivery.rs
 F:	rust/kernel/task_exit_orchestration.rs

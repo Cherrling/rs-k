@@ -2222,6 +2222,7 @@ s64 update_curr_common(struct rq *rq)
 /*
  * Update the current task's runtime statistics.
  */
+#ifndef CONFIG_RUST_SCHED_FAIR_RUNTIME_ACCOUNTING
 static void update_curr(struct cfs_rq *cfs_rq)
 {
 	/*
@@ -2280,6 +2281,7 @@ static void update_curr_fair(struct rq *rq)
 	for_each_sched_entity(se)
 		update_curr(cfs_rq_of(se));
 }
+#endif /* CONFIG_RUST_SCHED_FAIR_RUNTIME_ACCOUNTING */
 
 static inline void
 update_stats_wait_start_fair(struct cfs_rq *cfs_rq, struct sched_entity *se)
@@ -8840,6 +8842,98 @@ static bool dequeue_task_fair(struct rq *rq, struct task_struct *p, int flags)
 }
 
 #endif /* CONFIG_RUST_SCHED_FAIR_DEQUEUE */
+
+#ifdef CONFIG_RUST_SCHED_FAIR_RUNTIME_ACCOUNTING
+
+struct cfs_rq *rust_helper_sched_fair_runtime_rq_cfs(struct rq *rq)
+{
+	return &rq->cfs;
+}
+
+struct sched_entity *
+rust_helper_sched_fair_runtime_h_curr(struct cfs_rq *cfs_rq)
+{
+	return cfs_rq->h_curr;
+}
+
+struct rq *rust_helper_sched_fair_runtime_rq_of(struct cfs_rq *cfs_rq)
+{
+	return rq_of(cfs_rq);
+}
+
+s64 rust_helper_sched_fair_runtime_update_se(struct rq *rq,
+					     struct sched_entity *se)
+{
+	return update_se(rq, se);
+}
+
+void rust_helper_sched_fair_runtime_account(struct cfs_rq *cfs_rq,
+					    s64 delta_exec)
+{
+	account_cfs_rq_runtime(cfs_rq, delta_exec);
+}
+
+bool rust_helper_sched_fair_runtime_entity_is_task(struct sched_entity *se)
+{
+	return entity_is_task(se);
+}
+
+void rust_helper_sched_fair_runtime_add_vruntime(struct sched_entity *se,
+						 s64 delta_exec)
+{
+	se->vruntime += calc_delta_fair(delta_exec, se);
+}
+
+bool rust_helper_sched_fair_runtime_update_deadline(struct cfs_rq *cfs_rq,
+						    struct sched_entity *se)
+{
+	return update_deadline(cfs_rq, se);
+}
+
+void rust_helper_sched_fair_runtime_dl_server(struct rq *rq, s64 delta_exec)
+{
+	dl_server_update(&rq->fair_server, delta_exec);
+}
+
+int rust_helper_sched_fair_runtime_nr_queued(struct cfs_rq *cfs_rq)
+{
+	return cfs_rq->h_nr_queued;
+}
+
+bool rust_helper_sched_fair_runtime_protect_slice(struct sched_entity *se)
+{
+	return protect_slice(se);
+}
+
+void rust_helper_sched_fair_runtime_resched(struct rq *rq)
+{
+	resched_curr_lazy(rq);
+}
+
+void rust_helper_sched_fair_runtime_clear_buddies(struct cfs_rq *cfs_rq,
+						  struct sched_entity *se)
+{
+	clear_buddies(cfs_rq, se);
+}
+
+struct sched_entity *rust_helper_sched_fair_runtime_donor(struct rq *rq)
+{
+	return &rq->donor->se;
+}
+
+struct cfs_rq *
+rust_helper_sched_fair_runtime_entity_cfs(struct sched_entity *se)
+{
+	return cfs_rq_of(se);
+}
+
+struct sched_entity *
+rust_helper_sched_fair_runtime_entity_parent(struct sched_entity *se)
+{
+	return parent_entity(se);
+}
+
+#endif /* CONFIG_RUST_SCHED_FAIR_RUNTIME_ACCOUNTING */
 
 static inline unsigned int cfs_h_nr_delayed(struct rq *rq)
 {

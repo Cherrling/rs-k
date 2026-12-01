@@ -1376,6 +1376,24 @@ config RUST_SCHED_FAIR_DEQUEUE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_SCHED_FAIR_RUNTIME_ACCOUNTING
+	bool "Rust implementation of fair-class runtime accounting"
+	depends on RUST
+	default y
+	help
+	  Use Rust to directly define the production update_curr() and
+	  update_curr_fair() entries. Rust owns runtime-clock delta admission,
+	  current-entity update order, root runqueue transition, EEVDF
+	  vruntime and deadline updates, fair-server runtime accounting, and
+	  deferred-reschedule admission.
+
+	  The fair runqueue layout, task runtime accounting, tracepoint and
+	  cgroup boundaries, bandwidth runtime, EEVDF primitives, runqueue
+	  notification, buddy cleanup, and fallback definitions remain in C.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_SCHED_LOAD_BALANCE
 	bool "Rust implementation of periodic and idle scheduler balancing"
 	depends on RUST

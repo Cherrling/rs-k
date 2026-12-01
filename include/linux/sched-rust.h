@@ -693,6 +693,76 @@ bool rust_sched_fair_dequeue_test_should_fail(unsigned int stage);
 
 #endif /* CONFIG_RUST_SCHED_FAIR_DEQUEUE */
 
+#ifdef CONFIG_RUST_SCHED_FAIR_RUNTIME_ACCOUNTING
+
+#define RUST_SCHED_FAIR_RUNTIME_ACTION_ACCOUNT_RUNTIME 0x01
+#define RUST_SCHED_FAIR_RUNTIME_ACTION_ROOT 0x02
+#define RUST_SCHED_FAIR_RUNTIME_ACTION_VRUNTIME 0x04
+#define RUST_SCHED_FAIR_RUNTIME_ACTION_DEADLINE 0x08
+#define RUST_SCHED_FAIR_RUNTIME_ACTION_DL_SERVER 0x10
+#define RUST_SCHED_FAIR_RUNTIME_ACTION_QUEUE_CHECK 0x20
+#define RUST_SCHED_FAIR_RUNTIME_ACTION_RESCHED 0x40
+#define RUST_SCHED_FAIR_RUNTIME_ACTION_BUDDIES 0x80
+
+#define RUST_SCHED_FAIR_RUNTIME_STAGE_ENTRY 0
+#define RUST_SCHED_FAIR_RUNTIME_STAGE_CURRENT 1
+#define RUST_SCHED_FAIR_RUNTIME_STAGE_DELTA 2
+#define RUST_SCHED_FAIR_RUNTIME_STAGE_RUNTIME 3
+#define RUST_SCHED_FAIR_RUNTIME_STAGE_GROUP_RETURN 4
+#define RUST_SCHED_FAIR_RUNTIME_STAGE_ROOT 5
+#define RUST_SCHED_FAIR_RUNTIME_STAGE_VRUNTIME 6
+#define RUST_SCHED_FAIR_RUNTIME_STAGE_DEADLINE 7
+#define RUST_SCHED_FAIR_RUNTIME_STAGE_DL_SERVER 8
+#define RUST_SCHED_FAIR_RUNTIME_STAGE_QUEUE_CHECK 9
+#define RUST_SCHED_FAIR_RUNTIME_STAGE_QUEUE_RETURN 10
+#define RUST_SCHED_FAIR_RUNTIME_STAGE_RESCHED 11
+#define RUST_SCHED_FAIR_RUNTIME_STAGE_BUDDIES 12
+#define RUST_SCHED_FAIR_RUNTIME_STAGE_COMPLETE 13
+#define RUST_SCHED_FAIR_RUNTIME_STAGE_HIERARCHY 14
+#define RUST_SCHED_FAIR_RUNTIME_STAGE_HIERARCHY_RETURN 15
+#define RUST_SCHED_FAIR_RUNTIME_STAGE_COUNT 16
+
+void update_curr(struct cfs_rq *cfs_rq);
+void update_curr_fair(struct rq *rq);
+
+struct cfs_rq *rust_helper_sched_fair_runtime_rq_cfs(struct rq *rq);
+struct sched_entity *
+rust_helper_sched_fair_runtime_h_curr(struct cfs_rq *cfs_rq);
+struct rq *rust_helper_sched_fair_runtime_rq_of(struct cfs_rq *cfs_rq);
+s64 rust_helper_sched_fair_runtime_update_se(struct rq *rq,
+					     struct sched_entity *se);
+void rust_helper_sched_fair_runtime_account(struct cfs_rq *cfs_rq,
+					    s64 delta_exec);
+bool rust_helper_sched_fair_runtime_entity_is_task(struct sched_entity *se);
+void rust_helper_sched_fair_runtime_add_vruntime(struct sched_entity *se,
+						 s64 delta_exec);
+bool rust_helper_sched_fair_runtime_update_deadline(struct cfs_rq *cfs_rq,
+						    struct sched_entity *se);
+void rust_helper_sched_fair_runtime_dl_server(struct rq *rq, s64 delta_exec);
+int rust_helper_sched_fair_runtime_nr_queued(struct cfs_rq *cfs_rq);
+bool rust_helper_sched_fair_runtime_protect_slice(struct sched_entity *se);
+void rust_helper_sched_fair_runtime_resched(struct rq *rq);
+void rust_helper_sched_fair_runtime_clear_buddies(struct cfs_rq *cfs_rq,
+						  struct sched_entity *se);
+struct sched_entity *rust_helper_sched_fair_runtime_donor(struct rq *rq);
+struct cfs_rq *
+rust_helper_sched_fair_runtime_entity_cfs(struct sched_entity *se);
+struct sched_entity *
+rust_helper_sched_fair_runtime_entity_parent(struct sched_entity *se);
+
+#ifdef CONFIG_KUNIT
+u32 rust_sched_fair_runtime_test_plan(bool entity_is_task, int nr_queued,
+				      bool resched, bool protected);
+bool rust_sched_fair_runtime_test_delta(s64 delta_exec);
+void rust_sched_fair_runtime_test_reset(void);
+u32 rust_sched_fair_runtime_test_count(u32 stage);
+u32 rust_sched_fair_runtime_test_failure_count(void);
+void rust_sched_fair_runtime_test_fail_next(u32 stage);
+bool rust_sched_fair_runtime_test_should_fail(u32 stage);
+#endif
+
+#endif /* CONFIG_RUST_SCHED_FAIR_RUNTIME_ACCOUNTING */
+
 #ifdef CONFIG_RUST_SCHED_PICK_NEXT_TASK
 
 #define RUST_SCHED_PICK_ACTION_RESTART		0x01

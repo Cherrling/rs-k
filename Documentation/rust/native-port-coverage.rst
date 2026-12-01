@@ -965,6 +965,46 @@ Fair dequeue state
   class, a clean focused and diagnostic matrix, and matching delayed,
   hierarchy, rollback, balance, and block order.
 
+Fair runtime accounting
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-fair-runtime-accounting`.
+
+  Rust directly defines the production ``update_curr()`` and
+  ``update_curr_fair()`` entries. Rust owns runtime-delta admission,
+  current-entity update order, root runqueue transition, EEVDF virtual-runtime
+  and deadline advancement, fair-server runtime propagation, single-queued
+  early return, deferred-reschedule admission, buddy cleanup, and donor
+  hierarchy traversal. C retains task runtime, tracepoint, group, mm and
+  cgroup accounting, bandwidth accounting, EEVDF primitives, runqueue
+  notification, buddy cleanup, layout access, and runqueue locks.
+
+  Test: Native and KASAN passed six focused cases at SMP4 and SMP1. Fallback
+  and C-only passed the three real task cases at both CPU counts. Lockdep
+  passed all six native cases at both CPU counts.
+
+  Native SMP4 and SMP1 executed the integrated all-suite image. SMP4 passed
+  all 34 top-level suites. SMP1 had only the existing TCP receive-entry
+  listener and request-retransmit ordering failures. The isolated TCP suite
+  passed 8 of 8. The new ``sched_fair_runtime`` suite passed 6 of 6 at both
+  counts.
+
+  Symbol inspection shows the two production definitions in native
+  ``rust/kernel.o``. Native ``kernel/sched/fair.o`` contains the primitive
+  helpers and undefined references to both entries. Fallback and C-only
+  ``kernel/sched/fair.o`` objects define the C entries. No production helper
+  or test symbol is exported. The production Rust object contains no counters
+  or injection state. A production ``W=1`` build completed with only existing
+  diagnostics outside this package, and startup reached the expected
+  missing-root-filesystem panic.
+
+  Risk: A wrong delta decision can account stale time. A wrong root selection
+  can update another runqueue. Wrong EEVDF, fair-server, or buddy order can
+  publish inconsistent deadline and pick state. A wrong hierarchy walk can
+  skip an ancestor. The exit condition is one production definition in every
+  configuration class, a clean focused and diagnostic matrix, and matching
+  runtime, EEVDF, reschedule, and hierarchy order.
+
 Address-space user lifetime
   Status: ``migrated``.
 

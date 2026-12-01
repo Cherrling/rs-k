@@ -385,6 +385,8 @@ mod sched_fair_pick;
 mod sched_fair_dequeue;
 #[cfg(CONFIG_RUST_SCHED_FAIR_ENQUEUE)]
 mod sched_fair_enqueue;
+#[cfg(CONFIG_RUST_SCHED_FAIR_RUNTIME_ACCOUNTING)]
+mod sched_fair_runtime;
 #[cfg(CONFIG_RUST_SCHED_LOAD_BALANCE)]
 mod sched_load_balance;
 #[cfg(CONFIG_RUST_SCHED_TASK_MIGRATION_AFFINITY)]

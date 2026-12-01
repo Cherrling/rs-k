@@ -2708,6 +2708,23 @@ config SCHED_FAIR_DEQUEUE_KUNIT_TEST
 
 	  If unsure, say N.
 
+config SCHED_FAIR_RUNTIME_KUNIT_TEST
+	bool "KUnit test for fair-class runtime accounting" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit tests for fair-class runtime-clock delta
+	  admission, current-entity update, task runtime accounting, EEVDF
+	  vruntime and deadline updates, fair-server accounting, deferred
+	  rescheduling, hierarchy traversal, failure injection, and real task
+	  runtime accounting.
+
+	  The native Rust implementation adds plan, counter, and failure cases.
+	  The real task, repeat, and concurrent cases run with either the C
+	  implementation or the native Rust implementation.
+
+	  If unsure, say N.
+
 config MM_LIFETIME_KUNIT_TEST
 	bool "KUnit test for address-space reference lifetime" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y && MMU
