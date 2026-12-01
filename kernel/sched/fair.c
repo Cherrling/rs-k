@@ -6743,7 +6743,9 @@ set_next_entity(struct cfs_rq *cfs_rq, struct sched_entity *se)
 	se->prev_sum_exec_runtime = se->sum_exec_runtime;
 }
 
+#ifndef CONFIG_RUST_SCHED_FAIR_DEQUEUE
 static bool __dequeue_task(struct rq *rq, struct task_struct *p, int flags);
+#endif
 
 static struct sched_entity *
 pick_next_entity(struct rq *rq, bool protect)
@@ -6957,7 +6959,9 @@ static inline bool task_is_throttled(struct task_struct *p)
 	return cfs_bandwidth_used() && p->throttled;
 }
 
+#ifndef CONFIG_RUST_SCHED_FAIR_DEQUEUE
 static bool dequeue_task_fair(struct rq *rq, struct task_struct *p, int flags);
+#endif
 static void throttle_cfs_rq_work(struct callback_head *work)
 {
 	struct task_struct *p = container_of(work, struct task_struct, sched_throttle_work);
@@ -8480,6 +8484,220 @@ enqueue_task_fair(struct rq *rq, struct task_struct *p, int flags)
 
 #endif /* CONFIG_RUST_SCHED_FAIR_ENQUEUE */
 
+#ifdef CONFIG_RUST_SCHED_FAIR_DEQUEUE
+
+bool rust_helper_sched_fair_dequeue_task_throttled(struct task_struct *p)
+{
+	return task_is_throttled(p);
+}
+
+void rust_helper_sched_fair_dequeue_throttled_task(struct task_struct *p,
+						   int flags)
+{
+	dequeue_throttled_task(p, flags);
+}
+
+struct sched_entity *
+rust_helper_sched_fair_dequeue_task_entity(struct task_struct *p)
+{
+	return &p->se;
+}
+
+int rust_helper_sched_fair_dequeue_task_idle(struct task_struct *p)
+{
+	return task_has_idle_policy(p);
+}
+
+struct cfs_rq *rust_helper_sched_fair_dequeue_rq_cfs(struct rq *rq)
+{
+	return &rq->cfs;
+}
+
+bool rust_helper_sched_fair_dequeue_delayed(const struct sched_entity *se)
+{
+	return se->sched_delayed;
+}
+
+void rust_helper_sched_fair_dequeue_util_est(struct rq *rq,
+					     struct task_struct *p)
+{
+	util_est_dequeue(&rq->cfs, p);
+}
+
+bool rust_helper_sched_fair_dequeue_sched_idle_rq(struct rq *rq)
+{
+	return sched_idle_rq(rq);
+}
+
+void rust_helper_sched_fair_dequeue_clear_buddies(struct cfs_rq *cfs_rq,
+						  struct sched_entity *se)
+{
+	clear_buddies(cfs_rq, se);
+}
+
+void rust_helper_sched_fair_dequeue_update_curr_eevdf(struct cfs_rq *cfs_rq)
+{
+	update_curr_eevdf(cfs_rq);
+}
+
+void rust_helper_sched_fair_dequeue_update_entity_lag(struct cfs_rq *cfs_rq,
+						      struct sched_entity *se)
+{
+	update_entity_lag(cfs_rq, se);
+}
+
+void rust_helper_sched_fair_dequeue_warn_delayed_missing(void)
+{
+	WARN_ON_ONCE(1);
+}
+
+void rust_helper_sched_fair_dequeue_warn_delayed_present(void)
+{
+	WARN_ON_ONCE(1);
+}
+
+bool rust_helper_sched_fair_dequeue_delay_feature(void)
+{
+	return sched_feat(DELAY_DEQUEUE);
+}
+
+bool rust_helper_sched_fair_dequeue_entity_eligible(struct cfs_rq *cfs_rq,
+						    struct sched_entity *se)
+{
+	return entity_eligible(cfs_rq, se);
+}
+
+void rust_helper_sched_fair_dequeue_update_util_est(struct cfs_rq *cfs_rq,
+						    struct sched_entity *se)
+{
+	update_load_avg(cfs_rq_of(se), se, UPDATE_UTIL_EST);
+}
+
+void rust_helper_sched_fair_dequeue_set_delayed(struct sched_entity *se)
+{
+	set_delayed(se);
+}
+
+void rust_helper_sched_fair_dequeue_update_cfs(struct cfs_rq *cfs_rq)
+{
+	update_curr(cfs_rq);
+}
+
+void rust_helper_sched_fair_dequeue_entity(struct cfs_rq *cfs_rq,
+					   struct sched_entity *se, int flags)
+{
+	dequeue_entity(cfs_rq, se, flags);
+}
+
+bool rust_helper_sched_fair_dequeue_cfs_has_load(const struct cfs_rq *cfs_rq)
+{
+	return cfs_rq->load.weight;
+}
+
+void rust_helper_sched_fair_dequeue_existing(struct cfs_rq *cfs_rq,
+					     struct sched_entity *se)
+{
+	update_load_avg(cfs_rq, se, UPDATE_TG);
+	se_update_runnable(se);
+	update_cfs_group(se);
+}
+
+void rust_helper_sched_fair_dequeue_account(struct cfs_rq *cfs_rq,
+					    int h_nr_runnable, int h_nr_idle)
+{
+	cfs_rq->h_nr_runnable -= h_nr_runnable;
+	cfs_rq->h_nr_queued--;
+	cfs_rq->h_nr_idle -= h_nr_idle;
+}
+
+bool rust_helper_sched_fair_dequeue_cfs_idle(struct cfs_rq *cfs_rq)
+{
+	return cfs_rq_is_idle(cfs_rq);
+}
+
+bool rust_helper_sched_fair_dequeue_throttled_hierarchy(struct cfs_rq *cfs_rq)
+{
+	return throttled_hierarchy(cfs_rq);
+}
+
+void rust_helper_sched_fair_dequeue_record_throttle_clock(struct cfs_rq *cfs_rq)
+{
+	record_throttle_clock(cfs_rq);
+}
+
+struct cfs_rq *
+rust_helper_sched_fair_dequeue_entity_cfs(struct sched_entity *se)
+{
+	return cfs_rq_of(se);
+}
+
+struct sched_entity *
+rust_helper_sched_fair_dequeue_entity_parent(struct sched_entity *se)
+{
+	return parent_entity(se);
+}
+
+bool rust_helper_sched_fair_dequeue_place_rel_deadline(void)
+{
+	return sched_feat(PLACE_REL_DEADLINE);
+}
+
+void rust_helper_sched_fair_dequeue_update_rel_deadline(struct sched_entity *se)
+{
+	se->deadline -= se->vruntime;
+	se->rel_deadline = 1;
+}
+
+bool rust_helper_sched_fair_dequeue_is_curr(const struct cfs_rq *cfs_rq,
+					    const struct sched_entity *se)
+{
+	return cfs_rq->curr == se;
+}
+
+void rust_helper_sched_fair_dequeue_remove_entity(struct cfs_rq *cfs_rq,
+						  struct sched_entity *se)
+{
+	__dequeue_entity(cfs_rq, se);
+}
+
+void rust_helper_sched_fair_dequeue_sub_nr(struct rq *rq)
+{
+	sub_nr_running(rq, 1);
+}
+
+void rust_helper_sched_fair_dequeue_set_next_balance_now(struct rq *rq)
+{
+	rq->next_balance = jiffies;
+}
+
+void rust_helper_sched_fair_dequeue_clear_delayed(struct sched_entity *se)
+{
+	clear_delayed(se);
+}
+
+void rust_helper_sched_fair_dequeue_warn_delayed_not_sleep(void)
+{
+	WARN_ON_ONCE(1);
+}
+
+int rust_helper_sched_fair_dequeue_task_on_rq(const struct task_struct *p)
+{
+	return p->on_rq;
+}
+
+void rust_helper_sched_fair_dequeue_warn_delayed_on_rq(void)
+{
+	WARN_ON_ONCE(1);
+}
+
+void rust_helper_sched_fair_dequeue_block_task(struct rq *rq,
+					       struct task_struct *p)
+{
+	__block_task(rq, p);
+}
+
+#else /* !CONFIG_RUST_SCHED_FAIR_DEQUEUE */
+
 static void dequeue_hierarchy(struct task_struct *p, int flags)
 {
 	struct sched_entity *se = &p->se;
@@ -8620,6 +8838,8 @@ static bool dequeue_task_fair(struct rq *rq, struct task_struct *p, int flags)
 	 */
 	return true;
 }
+
+#endif /* CONFIG_RUST_SCHED_FAIR_DEQUEUE */
 
 static inline unsigned int cfs_h_nr_delayed(struct rq *rq)
 {

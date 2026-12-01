@@ -134,7 +134,7 @@ A      5      ``ptrace-stop-continue``      complete       Stop, continue, and a
 A      6      ``signal-delivery-loop``      complete       Pending and delivered signals.
 A      7      ``execve-transition``         complete       Exec credential and MM commit.
 B      8      ``fair-enqueue-state``        complete       Fair enqueue and task state.
-B      9      ``fair-dequeue-state``        pending        Fair dequeue and state cleanup.
+B      9      ``fair-dequeue-state``        complete       Fair dequeue and state cleanup.
 B      10     ``fair-runtime-accounting``   pending        Runtime, load, and clock policy.
 B      11     ``fair-wake-affine``          pending        Wakeup placement and affinity.
 B      12     ``fair-idle-sibling``         pending        Idle CPU and sibling selection.

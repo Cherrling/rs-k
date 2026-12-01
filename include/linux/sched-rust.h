@@ -605,6 +605,94 @@ bool rust_sched_fair_enqueue_test_should_fail(unsigned int stage);
 
 #endif /* CONFIG_RUST_SCHED_FAIR_ENQUEUE */
 
+#ifdef CONFIG_RUST_SCHED_FAIR_DEQUEUE
+
+#define RUST_SCHED_FAIR_DEQUEUE_SLEEP 0x0001
+#define RUST_SCHED_FAIR_DEQUEUE_DELAYED 0x0020
+#define RUST_SCHED_FAIR_DEQUEUE_SPECIAL 0x00010000
+#define RUST_SCHED_FAIR_DEQUEUE_THROTTLE 0x00020000
+
+#define RUST_SCHED_FAIR_DEQUEUE_STAGE_ENTRY 0
+#define RUST_SCHED_FAIR_DEQUEUE_STAGE_THROTTLE_RETURN 2
+#define RUST_SCHED_FAIR_DEQUEUE_STAGE_DEFER 13
+#define RUST_SCHED_FAIR_DEQUEUE_STAGE_HIERARCHY 14
+#define RUST_SCHED_FAIR_DEQUEUE_STAGE_COMPLETE 26
+#define RUST_SCHED_FAIR_DEQUEUE_STAGE_RETURN 27
+#define RUST_SCHED_FAIR_DEQUEUE_STAGE_COUNT 28
+
+bool dequeue_task_fair(struct rq *rq, struct task_struct *p, int flags);
+bool __dequeue_task(struct rq *rq, struct task_struct *p, int flags);
+
+bool rust_helper_sched_fair_dequeue_task_throttled(struct task_struct *p);
+void rust_helper_sched_fair_dequeue_throttled_task(struct task_struct *p,
+						   int flags);
+struct sched_entity *
+rust_helper_sched_fair_dequeue_task_entity(struct task_struct *p);
+int rust_helper_sched_fair_dequeue_task_idle(struct task_struct *p);
+struct cfs_rq *rust_helper_sched_fair_dequeue_rq_cfs(struct rq *rq);
+bool rust_helper_sched_fair_dequeue_delayed(const struct sched_entity *se);
+void rust_helper_sched_fair_dequeue_util_est(struct rq *rq,
+					     struct task_struct *p);
+bool rust_helper_sched_fair_dequeue_sched_idle_rq(struct rq *rq);
+void rust_helper_sched_fair_dequeue_clear_buddies(struct cfs_rq *cfs_rq,
+						  struct sched_entity *se);
+void rust_helper_sched_fair_dequeue_update_curr_eevdf(struct cfs_rq *cfs_rq);
+void rust_helper_sched_fair_dequeue_update_entity_lag(struct cfs_rq *cfs_rq,
+						      struct sched_entity *se);
+void rust_helper_sched_fair_dequeue_warn_delayed_missing(void);
+void rust_helper_sched_fair_dequeue_warn_delayed_present(void);
+bool rust_helper_sched_fair_dequeue_delay_feature(void);
+bool rust_helper_sched_fair_dequeue_entity_eligible(struct cfs_rq *cfs_rq,
+						    struct sched_entity *se);
+void rust_helper_sched_fair_dequeue_update_util_est(struct cfs_rq *cfs_rq,
+						    struct sched_entity *se);
+void rust_helper_sched_fair_dequeue_set_delayed(struct sched_entity *se);
+void rust_helper_sched_fair_dequeue_update_cfs(struct cfs_rq *cfs_rq);
+void rust_helper_sched_fair_dequeue_entity(struct cfs_rq *cfs_rq,
+					   struct sched_entity *se, int flags);
+bool rust_helper_sched_fair_dequeue_cfs_has_load(const struct cfs_rq *cfs_rq);
+void rust_helper_sched_fair_dequeue_existing(struct cfs_rq *cfs_rq,
+					     struct sched_entity *se);
+void rust_helper_sched_fair_dequeue_account(struct cfs_rq *cfs_rq,
+					    int h_nr_runnable, int h_nr_idle);
+bool rust_helper_sched_fair_dequeue_cfs_idle(struct cfs_rq *cfs_rq);
+bool rust_helper_sched_fair_dequeue_throttled_hierarchy(struct cfs_rq *cfs_rq);
+void rust_helper_sched_fair_dequeue_record_throttle_clock(struct cfs_rq *cfs_rq);
+struct cfs_rq *
+rust_helper_sched_fair_dequeue_entity_cfs(struct sched_entity *se);
+struct sched_entity *
+rust_helper_sched_fair_dequeue_entity_parent(struct sched_entity *se);
+bool rust_helper_sched_fair_dequeue_place_rel_deadline(void);
+void rust_helper_sched_fair_dequeue_update_rel_deadline(struct sched_entity *se);
+bool rust_helper_sched_fair_dequeue_is_curr(const struct cfs_rq *cfs_rq,
+					    const struct sched_entity *se);
+void rust_helper_sched_fair_dequeue_remove_entity(struct cfs_rq *cfs_rq,
+						  struct sched_entity *se);
+void rust_helper_sched_fair_dequeue_sub_nr(struct rq *rq);
+void rust_helper_sched_fair_dequeue_set_next_balance_now(struct rq *rq);
+void rust_helper_sched_fair_dequeue_clear_delayed(struct sched_entity *se);
+void rust_helper_sched_fair_dequeue_warn_delayed_not_sleep(void);
+int rust_helper_sched_fair_dequeue_task_on_rq(const struct task_struct *p);
+void rust_helper_sched_fair_dequeue_warn_delayed_on_rq(void);
+void rust_helper_sched_fair_dequeue_block_task(struct rq *rq,
+					       struct task_struct *p);
+
+#ifdef CONFIG_KUNIT
+bool rust_sched_fair_dequeue_test_candidate(bool task_sleep, bool restricted);
+bool rust_sched_fair_dequeue_test_delay(bool candidate, bool feature,
+					bool eligible);
+bool rust_sched_fair_dequeue_test_hierarchy(bool dequeue, bool has_load);
+bool rust_sched_fair_dequeue_test_rel(bool feature, bool task_sleep);
+bool rust_sched_fair_dequeue_test_idle(bool was_idle, bool now_idle);
+void rust_sched_fair_dequeue_test_reset(void);
+unsigned int rust_sched_fair_dequeue_test_count(unsigned int stage);
+unsigned int rust_sched_fair_dequeue_test_failure_count(void);
+void rust_sched_fair_dequeue_test_fail_next(unsigned int stage);
+bool rust_sched_fair_dequeue_test_should_fail(unsigned int stage);
+#endif
+
+#endif /* CONFIG_RUST_SCHED_FAIR_DEQUEUE */
+
 #ifdef CONFIG_RUST_SCHED_PICK_NEXT_TASK
 
 #define RUST_SCHED_PICK_ACTION_RESTART		0x01

@@ -1358,6 +1358,24 @@ config RUST_SCHED_FAIR_ENQUEUE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_SCHED_FAIR_DEQUEUE
+	bool "Rust implementation of fair-class task dequeue"
+	depends on RUST
+	default y
+	help
+	  Use Rust to directly define the production dequeue_task_fair()
+	  entry. Rust owns throttled-task removal, delayed-dequeue policy,
+	  entity eligibility and deferral, bottom-up hierarchy removal,
+	  counter propagation, relative-deadline preservation, idle-balance
+	  admission, and delayed-task block handoff.
+
+	  The fair runqueue layout, EEVDF dequeue and load updates, rbtree
+	  removal, throttle-clock recording, runqueue counters, task blocking,
+	  and fallback definition remain in C.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_SCHED_LOAD_BALANCE
 	bool "Rust implementation of periodic and idle scheduler balancing"
 	depends on RUST

@@ -1240,6 +1240,18 @@ rust_unexported_symbols := \
 	rust_sched_fair_enqueue_test_failure_count \
 	rust_sched_fair_enqueue_test_fail_next \
 	rust_sched_fair_enqueue_test_should_fail \
+	dequeue_task_fair \
+	rust_sched_fair_dequeue_test_candidate \
+	rust_sched_fair_dequeue_test_delay \
+	rust_sched_fair_dequeue_test_hierarchy \
+	rust_sched_fair_dequeue_test_rel \
+	rust_sched_fair_dequeue_test_idle \
+	rust_sched_fair_dequeue_test_reset \
+	rust_sched_fair_dequeue_test_count \
+	rust_sched_fair_dequeue_test_failure_count \
+	rust_sched_fair_dequeue_test_fail_next \
+	rust_sched_fair_dequeue_test_should_fail \
+	__dequeue_task \
 	exchange_tids \
 	exit_creds \
 	free_pid \

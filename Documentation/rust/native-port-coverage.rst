@@ -924,6 +924,47 @@ Fair enqueue state
   every configuration class, a clean focused and diagnostic matrix, and
   matching throttle, delayed, hierarchy, insertion, and accounting order.
 
+Fair dequeue state
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-fair-dequeue-state`.
+
+  Rust directly defines the production ``dequeue_task_fair()`` entry and the
+  internal ``__dequeue_task()`` reconciliation entry. Rust owns throttled
+  removal, estimated-utilization eligibility, delayed-dequeue policy, entity
+  eligibility, hierarchy continuation, counter rollback, relative deadlines,
+  root removal, idle-balance admission, and delayed-task block handoff. C
+  retains task and runqueue layouts, EEVDF dequeue and load primitives,
+  rbtree removal, throttle clocks, runqueue counters, task blocking, and
+  runqueue locks.
+
+  Test: Native and KASAN passed eight focused cases at SMP4 and SMP1. The
+  cases cover real dequeue, four concurrent tasks, repeated task cycles,
+  delayed candidates, delayed policy, hierarchy continuation, post-dequeue
+  plans, and test-only production-path failure injection. Fallback and C-only
+  passed the three real task cases at both CPU counts. Lockdep passed all
+  eight native cases at both CPU counts.
+
+  Native SMP4 and SMP1 executed the integrated all-suite image. The new
+  ``sched_fair_dequeue`` suite passed 8 of 8 at both counts. The known TCP
+  receive-entry ordering tests remained the only unrelated failures and pass
+  when isolated.
+
+  Symbol inspection shows the two production definitions in native
+  ``rust/kernel.o``. Native ``kernel/sched/fair.o`` references both entries
+  and contains no duplicate definition. Fallback and C-only
+  ``kernel/sched/fair.o`` objects define both entries. No production helper or
+  test symbol is exported. The production Rust object contains no counters or
+  injection state. A production ``W=1`` build passed, and startup reached the
+  expected missing-root-filesystem panic.
+
+  Risk: A wrong delayed decision can retain an ineligible task. A wrong
+  hierarchy decision can remove a shared parent. Wrong counter rollback can
+  corrupt load balancing. A wrong block order can reference a released task.
+  The exit condition is one production definition in every configuration
+  class, a clean focused and diagnostic matrix, and matching delayed,
+  hierarchy, rollback, balance, and block order.
+
 Address-space user lifetime
   Status: ``migrated``.
 

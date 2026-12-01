@@ -24279,6 +24279,7 @@ F:	Documentation/rust/native-dec-and-lock.rst
 F:	Documentation/rust/native-device.rst
 F:	Documentation/rust/native-driver.rst
 F:	Documentation/rust/native-execve-transition.rst
+F:	Documentation/rust/native-fair-dequeue-state.rst
 F:	Documentation/rust/native-fair-enqueue-state.rst
 F:	Documentation/rust/native-irq-event.rst
 F:	Documentation/rust/native-irq-spurious.rst
@@ -24439,6 +24440,7 @@ F:	lib/tests/test_ptrace_stop_continue.c
 F:	lib/tests/test_refcount.c
 F:	lib/tests/test_rwlock.c
 F:	lib/tests/test_rwsem.c
+F:	lib/tests/test_sched_fair_dequeue.c
 F:	lib/tests/test_sched_fair_enqueue.c
 F:	lib/tests/test_sched_wake.c
 F:	lib/tests/test_semaphore.c
@@ -24497,6 +24499,7 @@ F:	rust/kernel/ptrace_stop_continue.rs
 F:	rust/kernel/rcuwait.rs
 F:	rust/kernel/rwlock_core.rs
 F:	rust/kernel/rwsem_core.rs
+F:	rust/kernel/sched_fair_dequeue.rs
 F:	rust/kernel/sched_fair_enqueue.rs
 F:	rust/kernel/semaphore_core.rs
 F:	rust/kernel/signal_delivery.rs
