@@ -142,6 +142,8 @@ mod cgroup_exit_sequence;
 mod ptrace_stop_continue;
 #[cfg(CONFIG_RUST_SIGNAL_DELIVERY)]
 mod signal_delivery;
+#[cfg(CONFIG_RUST_EXECVE_TRANSITION)]
+mod execve_transition;
 pub mod faux;
 #[cfg(CONFIG_RUST_FDTABLE_LIFECYCLE)]
 mod fdtable_lifecycle;

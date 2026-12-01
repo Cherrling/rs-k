@@ -132,7 +132,7 @@ A      3      ``task-exit-orchestration``   complete       Exit ordering and ter
 A      4      ``cgroup-exit-sequence``      complete       Cgroup release sequencing.
 A      5      ``ptrace-stop-continue``      complete       Stop, continue, and attach state.
 A      6      ``signal-delivery-loop``      complete       Pending and delivered signals.
-A      7      ``execve-transition``         pending        Exec credential and MM commit.
+A      7      ``execve-transition``         complete       Exec credential and MM commit.
 B      8      ``fair-enqueue-state``        pending        Fair enqueue and task state.
 B      9      ``fair-dequeue-state``        pending        Fair dequeue and state cleanup.
 B      10     ``fair-runtime-accounting``   pending        Runtime, load, and clock policy.

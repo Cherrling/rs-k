@@ -1227,6 +1227,9 @@ rust_unexported_symbols := \
 	rust_signal_delivery_test_fatal_count \
 	rust_signal_delivery_test_empty_count \
 	rust_signal_delivery_test_delivery_count \
+	rust_execve_transition_test_reset \
+	rust_execve_transition_test_count \
+	rust_execve_transition_test_fail_next \
 	exchange_tids \
 	exit_creds \
 	free_pid \

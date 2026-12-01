@@ -838,6 +838,51 @@ Pending-signal delivery loop
   configuration class, a clean focused and diagnostic matrix, and matching
   dequeue, action, stop, trap, fatal, and lock-release order.
 
+Exec transition
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-execve-transition`.
+
+  Rust directly defines the production ``begin_new_exec()`` entry. Rust owns
+  the point of no return, credential decision handoff, io_uring cancellation,
+  thread-group reduction, timer and file-table order, close-on-exec,
+  address-space publication, namespace and signal-handler unsharing,
+  architecture reset, secure-exec policy, dumpability, command name,
+  credential commit, monitoring changes, interpreter-fd installation, and
+  failure lock-release selection. C retains shared layouts, credential,
+  namespace, address-space, signal, file-table, security, tracing,
+  scheduling, architecture, and file-release primitives.
+
+  Test: Native and KASAN passed eight focused cases at SMP4 and SMP1. The
+  cases cover a pending loader, a real minimal-ELF exec, failure after
+  credentials, files, exe-file assignment, mmap, and completion, plus four
+  concurrent transitions. Fallback and C-only passed the pending-loader,
+  successful-exec, and concurrent cases at both CPU counts. Lockdep passed all
+  eight native cases at both CPU counts.
+
+  Native SMP4 and SMP1 executed all 31 top-level suites. The
+  ``execve_transition`` suite passed 8 of 8 at both counts. SMP4 passed all 31
+  top-level suites. SMP1 had only the existing TCP receive-entry listener and
+  request-retransmit ordering failures. An isolated TCP run passed 8 of 8. The
+  preceding process, signal, and ptrace suites passed.
+
+  Symbol inspection shows one production definition in native
+  ``rust/kernel.o``. Native ``fs/exec.o`` contains the helpers and no duplicate
+  public entry. Fallback and C-only ``fs/exec.o`` objects define the C entry.
+  ``begin_new_exec`` retains its existing export class. No helper or test
+  symbol is exported. The production Rust object contains no test counter or
+  injection state.
+
+  Risk: A wrong point-of-no-return decision can expose a partially changed
+  task. Wrong file or CLOEXEC order can expose a descriptor that must close.
+  Wrong mm publication can release the old address space too early. Wrong
+  credential, security, or lock-release order can deadlock exec against ptrace
+  or expose uncommitted credentials. Wrong interpreter-fd ownership can leak,
+  double-release, or misidentify the executable. The exit condition is one
+  production definition in every configuration class, a clean focused and
+  diagnostic matrix, and matching point, publication, credential, security,
+  execfd, and lock-release order.
+
 Address-space user lifetime
   Status: ``migrated``.
 

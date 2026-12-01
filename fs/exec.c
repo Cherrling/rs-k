@@ -47,6 +47,7 @@
 #include <linux/key.h>
 #include <linux/personality.h>
 #include <linux/binfmts.h>
+#include <linux/execve-transition-rust.h>
 #include <linux/utsname.h>
 #include <linux/pid_namespace.h>
 #include <linux/module.h>
@@ -1127,6 +1128,326 @@ static void posixtimer_exec(struct task_struct *me)
 #endif
 }
 
+#ifdef CONFIG_RUST_EXECVE_TRANSITION
+bool rust_helper_execve_transition_has_loader(const struct linux_binprm *bprm)
+{
+	return bprm->loader;
+}
+
+int rust_helper_execve_transition_bprm_creds_from_file(struct linux_binprm *bprm)
+{
+	return bprm_creds_from_file(bprm);
+}
+
+void rust_helper_execve_transition_trace_prepare_exec(struct linux_binprm *bprm)
+{
+	trace_sched_prepare_exec(current, bprm);
+}
+
+void rust_helper_execve_transition_mark_point_of_no_return(
+	struct linux_binprm *bprm)
+{
+	bprm->point_of_no_return = true;
+}
+
+void rust_helper_execve_transition_cancel_io_uring(void)
+{
+	io_uring_task_cancel();
+}
+
+int rust_helper_execve_transition_de_thread(void)
+{
+	return de_thread(current);
+}
+
+void rust_helper_execve_transition_posix_timers(void)
+{
+	posixtimer_exec(current);
+}
+
+void rust_helper_execve_transition_clear_fs_in_exec(void)
+{
+	current->fs->in_exec = 0;
+}
+
+int rust_helper_execve_transition_unshare_files(void)
+{
+	return unshare_files();
+}
+
+void rust_helper_execve_transition_close_on_exec(void)
+{
+	do_close_on_exec(current->files);
+}
+
+struct file *
+rust_helper_execve_transition_identity_file(struct linux_binprm *bprm)
+{
+	return bprm_identity_file(bprm);
+}
+
+int rust_helper_execve_transition_set_mm_exe_file(struct mm_struct *mm,
+						  struct file *file)
+{
+	return set_mm_exe_file(mm, file);
+}
+
+struct mm_struct *
+rust_helper_execve_transition_bprm_mm(const struct linux_binprm *bprm)
+{
+	return bprm->mm;
+}
+
+struct file *
+rust_helper_execve_transition_bprm_file(const struct linux_binprm *bprm)
+{
+	return bprm->file;
+}
+
+struct file *
+rust_helper_execve_transition_bprm_executable(const struct linux_binprm *bprm)
+{
+	return bprm->executable;
+}
+
+void rust_helper_execve_transition_would_dump(struct linux_binprm *bprm,
+					      struct file *file)
+{
+	would_dump(bprm, file);
+}
+
+bool rust_helper_execve_transition_have_execfd(const struct linux_binprm *bprm)
+{
+	return bprm->have_execfd;
+}
+
+void rust_helper_execve_transition_account_args(struct linux_binprm *bprm)
+{
+	acct_arg_size(bprm, 0);
+}
+
+int rust_helper_execve_transition_exec_mmap(struct linux_binprm *bprm)
+{
+	return exec_mmap(bprm);
+}
+
+void rust_helper_execve_transition_clear_bprm_mm(struct linux_binprm *bprm)
+{
+	bprm->mm = NULL;
+}
+
+int rust_helper_execve_transition_exec_task_namespaces(void)
+{
+	return exec_task_namespaces();
+}
+
+int rust_helper_execve_transition_unshare_sighand(void)
+{
+	return unshare_sighand(current);
+}
+
+void rust_helper_execve_transition_clear_task_flags(void)
+{
+	current->flags &= ~(PF_RANDOMIZE | PF_FORKNOEXEC | PF_NOFREEZE |
+			    PF_NO_SETAFFINITY);
+}
+
+void rust_helper_execve_transition_flush_thread(void)
+{
+	flush_thread();
+}
+
+unsigned int
+rust_helper_execve_transition_per_clear(const struct linux_binprm *bprm)
+{
+	return bprm->per_clear;
+}
+
+void rust_helper_execve_transition_clear_personality(unsigned int mask)
+{
+	current->personality &= ~mask;
+}
+
+void rust_helper_execve_transition_clear_syscall_dispatch(void)
+{
+	clear_syscall_work_syscall_user_dispatch(current);
+}
+
+bool rust_helper_execve_transition_secureexec(const struct linux_binprm *bprm)
+{
+	return bprm->secureexec;
+}
+
+void rust_helper_execve_transition_clear_pdeath_signal(void)
+{
+	current->pdeath_signal = 0;
+}
+
+unsigned long rust_helper_execve_transition_stack_limit(void)
+{
+	return _STK_LIM;
+}
+
+unsigned long
+rust_helper_execve_transition_rlim_stack(const struct linux_binprm *bprm)
+{
+	return bprm->rlim_stack.rlim_cur;
+}
+
+void rust_helper_execve_transition_set_rlim_stack(struct linux_binprm *bprm,
+						  unsigned long value)
+{
+	bprm->rlim_stack.rlim_cur = value;
+}
+
+void rust_helper_execve_transition_clear_sas(void)
+{
+	current->sas_ss_sp = 0;
+	current->sas_ss_size = 0;
+}
+
+bool rust_helper_execve_transition_enforce_nondump(
+	const struct linux_binprm *bprm)
+{
+	return bprm->interp_flags & BINPRM_FLAGS_ENFORCE_NONDUMP;
+}
+
+bool rust_helper_execve_transition_ids_match(void)
+{
+	return uid_eq(current_euid(), current_uid()) &&
+	       gid_eq(current_egid(), current_gid());
+}
+
+int rust_helper_execve_transition_suid_dumpable(void)
+{
+	return suid_dumpable;
+}
+
+void rust_helper_execve_transition_set_dumpable(int value)
+{
+	task_exec_state_set_dumpable(value);
+}
+
+void rust_helper_execve_transition_perf_event_exec(void)
+{
+	perf_event_exec();
+}
+
+bool rust_helper_execve_transition_comm_from_dentry(
+	const struct linux_binprm *bprm)
+{
+	return bprm->comm_from_dentry;
+}
+
+struct file *rust_helper_execve_transition_comm_file(struct linux_binprm *bprm)
+{
+	return bprm_identity_file(bprm);
+}
+
+void rust_helper_execve_transition_set_comm_from_dentry(struct file *file)
+{
+	const char *name;
+
+	rcu_read_lock();
+	/* Order the terminating NUL from __d_alloc() before the name load. */
+	name = smp_load_acquire(&file->f_path.dentry->d_name.name);
+	__set_task_comm(current, name, true);
+	rcu_read_unlock();
+}
+
+void rust_helper_execve_transition_set_comm_from_filename(
+	struct linux_binprm *bprm)
+{
+	__set_task_comm(current, kbasename(bprm->filename), true);
+}
+
+void rust_helper_execve_transition_increment_self_exec_id(void)
+{
+	WRITE_ONCE(current->self_exec_id, current->self_exec_id + 1);
+}
+
+void rust_helper_execve_transition_flush_signal_handlers(void)
+{
+	flush_signal_handlers(current, 0);
+}
+
+int rust_helper_execve_transition_set_cred_ucounts(struct linux_binprm *bprm)
+{
+	return set_cred_ucounts(bprm->cred);
+}
+
+void rust_helper_execve_transition_security_committing(struct linux_binprm *bprm)
+{
+	security_bprm_committing_creds(bprm);
+}
+
+void rust_helper_execve_transition_commit_creds(struct linux_binprm *bprm)
+{
+	commit_creds(bprm->cred);
+	bprm->cred = NULL;
+}
+
+int rust_helper_execve_transition_task_dumpable(void)
+{
+	return task_exec_state_get_dumpable(current);
+}
+
+void rust_helper_execve_transition_perf_event_exit(void)
+{
+	perf_event_exit_task(current);
+}
+
+void rust_helper_execve_transition_security_committed(struct linux_binprm *bprm)
+{
+	security_bprm_committed_creds(bprm);
+}
+
+struct file *
+rust_helper_execve_transition_take_executable(struct linux_binprm *bprm)
+{
+	struct file *executable = bprm->executable;
+
+	bprm->executable = NULL;
+	return executable;
+}
+
+void rust_helper_execve_transition_allow_write_access(struct file *file)
+{
+	exe_file_allow_write_access(file);
+}
+
+int rust_helper_execve_transition_install_execfd(struct file *file)
+{
+	return FD_ADD(0, file);
+}
+
+void rust_helper_execve_transition_set_execfd(struct linux_binprm *bprm,
+					      int execfd)
+{
+	bprm->execfd = execfd;
+}
+
+void rust_helper_execve_transition_fput(struct file *file)
+{
+	fput(file);
+}
+
+void rust_helper_execve_transition_unlock_exec_update(void)
+{
+	up_write(&current->signal->exec_update_lock);
+}
+
+void rust_helper_execve_transition_unlock_cred_guard(void)
+{
+	mutex_unlock(&current->signal->cred_guard_mutex);
+}
+
+bool rust_helper_execve_transition_has_cred(const struct linux_binprm *bprm)
+{
+	return bprm->cred;
+}
+
+#else
 /*
  * Calling this is the point of no return. None of the failures will be
  * seen by userspace since either the process is already taking a fatal
@@ -1358,6 +1679,7 @@ out:
 	return retval;
 }
 EXPORT_SYMBOL(begin_new_exec);
+#endif /* CONFIG_RUST_EXECVE_TRANSITION */
 
 void would_dump(struct linux_binprm *bprm, struct file *file)
 {
@@ -1896,6 +2218,35 @@ out:
 
 	return retval;
 }
+
+#ifdef CONFIG_EXECVE_TRANSITION_KUNIT_TEST
+int rust_execve_transition_test_exec_fd(int fd)
+{
+	CLASS(filename_kernel, filename)("");
+	CLASS(bprm, bprm)(fd, filename, AT_EMPTY_PATH);
+	int retval;
+
+	if (IS_ERR(bprm))
+		return PTR_ERR(bprm);
+
+	bprm->argc = 1;
+	bprm->envc = 0;
+	retval = bprm_stack_limits(bprm);
+	if (retval < 0)
+		return retval;
+
+	retval = copy_string_kernel(bprm->filename, bprm);
+	if (retval < 0)
+		return retval;
+	bprm->exec = bprm->p;
+
+	retval = copy_string_kernel("execve-transition-test", bprm);
+	if (retval < 0)
+		return retval;
+
+	return bprm_execve(bprm);
+}
+#endif /* CONFIG_EXECVE_TRANSITION_KUNIT_TEST */
 
 static int do_execveat_common(int fd, struct filename *filename,
 			      struct user_arg_ptr argv,

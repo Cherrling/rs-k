@@ -2858,6 +2858,23 @@ config SIGNAL_DELIVERY_KUNIT_TEST
 
 	  If unsure, say N.
 
+config EXECVE_TRANSITION_KUNIT_TEST
+	bool "KUnit test for native exec transition" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y
+	depends on SIGNAL_DELIVERY_KUNIT_TEST
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit coverage for begin_new_exec(). The tests
+	  execute a minimal ELF through the real userspace transition, check
+	  concurrent transitions, reject a pending interpreter, and inject
+	  failures at selected commit stages.
+
+	  Native runs verify every Rust transition stage. The same functional
+	  cases run with either the C implementation or the native Rust
+	  implementation selected.
+
+	  If unsure, say N.
+
 config TASK_TEARDOWN_KUNIT_TEST
 	bool "KUnit test for final task resource teardown" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y

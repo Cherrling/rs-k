@@ -79,6 +79,7 @@ more details.
     native-cgroup-exit-sequence
     native-ptrace-stop-continue
     native-signal-delivery-loop
+    native-execve-transition
     native-port-coverage
     dup-task-struct
     task-teardown

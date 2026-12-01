@@ -2196,6 +2196,27 @@ config RUST_SIGNAL_DELIVERY
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_EXECVE_TRANSITION
+	bool "Rust implementation of the exec transition"
+	depends on RUST
+	depends on RUST_SIGNAL_DELIVERY
+	default y
+	help
+	  Use Rust to directly define the production begin_new_exec() entry.
+	  Rust owns the point of no return, thread-group reduction, file-table
+	  and CLOEXEC order, staged address-space publication, namespace and
+	  signal-handler unsharing, architecture reset, secure-exec policy,
+	  dumpability, command name, credential commit, monitoring transition,
+	  execfd installation, and all applicable failure cleanup.
+
+	  Credential, namespace, address-space, signal, file-table, security,
+	  tracing, scheduling, and architecture primitives remain in C.
+	  The complete C transition remains available when this option is
+	  disabled.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_TASK_WORK
 	bool "Rust implementation of task work queues"
 	depends on RUST

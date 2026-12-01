@@ -199,6 +199,8 @@
 #include <linux/socket-lifecycle-rust.h>
 #include <linux/skb-lifecycle-rust.h>
 #include <linux/prepare-signal-rust.h>
+#include <linux/binfmts.h>
+#include <linux/execve-transition-rust.h>
 #include <linux/signal-delivery-rust.h>
 #include <linux/signal-dequeue-rust.h>
 #include <linux/signal-exit-rust.h>
