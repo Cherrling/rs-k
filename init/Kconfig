@@ -1516,6 +1516,23 @@ config RUST_FUTEX_PI_OWNER
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_RTMUTEX_PI_TRANSITION
+	bool "Rust implementation of RT-mutex PI transition"
+	depends on RUST && RT_MUTEXES
+	default y
+	help
+	  Use Rust to directly define the shared RT-mutex acquisition and owner
+	  transition. Rust owns waiter-bit marking, owner selection, priority
+	  and deadline stealing, queued-waiter removal, blocked-task cleanup,
+	  top-waiter PI publication, and final owner installation.
+
+	  RT-mutex locks, priority-lock primitives, the waiter rbtree, task and
+	  waiter layout, scheduler priority adjustment, and the complete
+	  fallback implementation remain in C.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_SCHED_LOAD_BALANCE
 	bool "Rust implementation of periodic and idle scheduler balancing"
 	depends on RUST

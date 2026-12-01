@@ -143,7 +143,7 @@ B      14     ``deadline-admit-pick``       complete       Admission and earlies
 C      15     ``futex-wait-wake``           complete       Wait, wake, and timeout transitions.
 C      16     ``futex-requeue``             complete       Requeue validation and move atomicity.
 C      17     ``futex-pi-owner``            complete       PI owner and waiter chain state.
-C      18     ``rtmutex-pi-transition``     pending        PI lock and owner transitions.
+C      18     ``rtmutex-pi-transition``     complete       PI lock and owner transitions.
 C      19     ``workqueue-pool-lifecycle``  pending        Worker-pool create and teardown.
 C      20     ``workqueue-work-lifecycle``  pending        Work queue, execute, and completion.
 C      21     ``rcu-callback-lifecycle``    pending        Callback queue, invoke, and release.

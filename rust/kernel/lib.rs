@@ -171,6 +171,8 @@ mod futex_wait_wake;
 mod futex_requeue;
 #[cfg(CONFIG_RUST_FUTEX_PI_OWNER)]
 mod futex_pi_owner;
+#[cfg(CONFIG_RUST_RTMUTEX_PI_TRANSITION)]
+mod rtmutex_pi_transition;
 #[cfg(CONFIG_RUST_GENRADIX)]
 mod genradix;
 #[cfg(CONFIG_GPU_BUDDY = "y")]

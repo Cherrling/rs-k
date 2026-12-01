@@ -1305,6 +1305,51 @@ Futex PI owner
   configuration class, a clean focused and diagnostic matrix, and matching
   owner, lifecycle, exit-race, PI-state publication, and return order.
 
+RT-mutex PI transition
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-rtmutex-pi-transition`.
+
+  Rust directly defines the shared production ``try_to_take_rt_mutex()``
+  acquisition and owner transition for regular RT mutexes, RT rwlocks, RT
+  spinlocks, and wound-wait mutexes. Rust owns waiter-bit marking, owner
+  rejection, queued waiter selection, priority and deadline comparison,
+  lateral-steal policy, waiter removal, blocked-task cleanup, top-waiter PI
+  publication, owner installation, and terminal result selection. C retains
+  RT-mutex and waiter layout, raw priority locks, rbtree operations, task and
+  deadline field access, owner-bit atomic exchange, waiter-bit atomic marking,
+  scheduler priority adjustment, lockdep assertions, and the complete
+  fallback implementation.
+
+  Test: Native, KASAN, and lockdep passed eight focused cases at SMP4 and
+  SMP1. The cases cover uncontended lock and unlock, contended trylock,
+  blocked-waiter handoff, two-lock PI boost propagation, repeated contention,
+  direct production transition, steal decisions, and failure injection.
+  Fallback and C-only passed the five real locking cases at both CPU counts.
+  All runs reached the expected missing-root-filesystem panic. The KASAN logs
+  contain no report, and the PREEMPT_RT lockdep logs contain no dependency
+  warning.
+
+  Symbol inspection shows the Rust transition in native ``rust/kernel.o``.
+  Native locking objects contain no C transition definition. Fallback and
+  C-only contain their C transition and no Rust production definition. The
+  production linked image contains one Rust transition and no RT-mutex test
+  symbol. Automatic Rust export metadata excludes the production entry and
+  test helpers. Production PREEMPT_RT locking and Rust targets build with
+  ``W=1`` without a warning. Production non-RT SMP4 and SMP1 startup reached
+  the expected missing-root-filesystem panic with no warning.
+
+  Targeted Rustfmt, Clippy, rustdoc, focused Sphinx, strict checkpatch,
+  changed-hunk clang-format, and diff checks pass.
+
+  Risk: A wrong steal comparison can admit a lower-priority task before a
+  waiter. Wrong lateral-steal selection can regress RT spinlock latency. A
+  missed waiter dequeue can corrupt the lock and task rbtrees. A missed top
+  waiter publication can leave the new owner unboosted. The exit condition is
+  one production definition in every configuration class, a clean focused and
+  diagnostic matrix, and matching waiter, priority, PI publication, owner,
+  and return order.
+
 Address-space user lifetime
   Status: ``migrated``.
 

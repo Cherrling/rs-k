@@ -24307,6 +24307,7 @@ F:	Documentation/rust/native-ptrace-stop-continue.rst
 F:	Documentation/rust/native-rbtree.rst
 F:	Documentation/rust/native-rcuwait.rst
 F:	Documentation/rust/native-rt-place-pick.rst
+F:	Documentation/rust/native-rtmutex-pi-transition.rst
 F:	Documentation/rust/native-signal-delivery-loop.rst
 F:	Documentation/rust/native-task-work.rst
 F:	Documentation/rust/rwlock.rst

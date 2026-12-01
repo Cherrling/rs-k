@@ -161,6 +161,7 @@ more details.
     native-futex-wait-wake
     native-futex-requeue
     native-futex-pi-owner
+    native-rtmutex-pi-transition
     itimer
     timerqueue
     native-timer-wheel

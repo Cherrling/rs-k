@@ -2829,6 +2829,19 @@ config FUTEX_PI_OWNER_KUNIT_TEST
 
 	  If unsure, say N.
 
+config RTMUTEX_PI_TRANSITION_KUNIT_TEST
+	bool "KUnit test for RT-mutex PI transition" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y && RT_MUTEXES
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit tests for RT-mutex acquisition, contention,
+	  PI propagation, blocked-task cleanup, owner transfer, steal decisions,
+	  and failure injection.
+
+	  The tests run with either the C or native Rust implementation.
+
+	  If unsure, say N.
+
 config MM_LIFETIME_KUNIT_TEST
 	bool "KUnit test for address-space reference lifetime" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y && MMU

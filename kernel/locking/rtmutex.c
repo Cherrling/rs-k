@@ -22,6 +22,7 @@
 #include <linux/sched/signal.h>
 #include <linux/sched/rt.h>
 #include <linux/sched/wake_q.h>
+#include <linux/rtmutex-rust.h>
 #include <linux/ww_mutex.h>
 
 #include <trace/events/lock.h>
@@ -1081,6 +1082,25 @@ static int __sched rt_mutex_adjust_prio_chain(struct task_struct *task,
 	return ret;
 }
 
+#ifdef CONFIG_RUST_RTMUTEX_PI_TRANSITION
+
+#ifdef RT_MUTEX_BUILD_SPINLOCKS
+#define RTMUTEX_RUST_ALLOW_LATERAL true
+#else
+#define RTMUTEX_RUST_ALLOW_LATERAL false
+#endif
+
+/*
+ * Rust owns the acquisition and owner-transition state machine. Keep this
+ * preprocessor call direct so every rtmutex build context invokes the same
+ * production implementation without a C wrapper.
+ */
+#define try_to_take_rt_mutex(lock, task, waiter)                      \
+	rust_rtmutex_try_to_take_transition((lock), (task), (waiter), \
+					    RTMUTEX_RUST_ALLOW_LATERAL)
+
+#else /* CONFIG_RUST_RTMUTEX_PI_TRANSITION */
+
 /*
  * Try to take an rt-mutex
  *
@@ -1201,6 +1221,8 @@ takeit:
 
 	return 1;
 }
+
+#endif /* CONFIG_RUST_RTMUTEX_PI_TRANSITION */
 
 /*
  * Task blocks on lock.

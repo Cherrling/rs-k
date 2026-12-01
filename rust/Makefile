@@ -1468,6 +1468,7 @@ rust_unexported_symbols := \
 	futex_wait \
 	futex_requeue \
 	futex_lock_pi_atomic \
+	rust_rtmutex_try_to_take_transition \
 	rust_futex_test_wake_entry \
 	rust_futex_test_wake_limit \
 	rust_futex_test_wait_step \
@@ -1488,7 +1489,12 @@ rust_unexported_symbols := \
 	rust_futex_pi_owner_test_reset \
 	rust_futex_pi_owner_test_count \
 	rust_futex_pi_owner_test_failure_count \
-	rust_futex_pi_owner_test_fail_next
+	rust_futex_pi_owner_test_fail_next \
+	rust_rtmutex_pi_transition_test_steal_action \
+	rust_rtmutex_pi_transition_test_reset \
+	rust_rtmutex_pi_transition_test_count \
+	rust_rtmutex_pi_transition_test_failure_count \
+	rust_rtmutex_pi_transition_test_fail_next
 
 # Rust-defined public symbols whose metadata remains in C because the
 # non-GPL list above only covers ordinary exports.

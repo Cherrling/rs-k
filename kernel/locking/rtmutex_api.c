@@ -8,6 +8,102 @@
 #define RT_MUTEX_BUILD_MUTEX
 #include "rtmutex.c"
 
+#ifdef CONFIG_RUST_RTMUTEX_PI_TRANSITION
+
+void rust_helper_rtmutex_mark_waiters(struct rt_mutex_base *lock)
+{
+	mark_rt_mutex_waiters(lock);
+}
+
+struct task_struct *rust_helper_rtmutex_owner(struct rt_mutex_base *lock)
+{
+	return rt_mutex_owner(lock);
+}
+
+bool rust_helper_rtmutex_has_waiters(struct rt_mutex_base *lock)
+{
+	return rt_mutex_has_waiters(lock);
+}
+
+struct rt_mutex_waiter *
+rust_helper_rtmutex_top_waiter(struct rt_mutex_base *lock)
+{
+	return rt_mutex_top_waiter(lock);
+}
+
+int rust_helper_rtmutex_waiter_prio(struct rt_mutex_waiter *waiter)
+{
+	return waiter->tree.prio;
+}
+
+u64 rust_helper_rtmutex_waiter_deadline(struct rt_mutex_waiter *waiter)
+{
+	return waiter->tree.deadline;
+}
+
+int rust_helper_rtmutex_task_prio(struct task_struct *task)
+{
+	return task->prio;
+}
+
+u64 rust_helper_rtmutex_task_deadline(struct task_struct *task)
+{
+	return task->dl.deadline;
+}
+
+void rust_helper_rtmutex_dequeue_waiter(struct rt_mutex_base *lock,
+					struct rt_mutex_waiter *waiter)
+{
+	rt_mutex_dequeue(lock, waiter);
+}
+
+void rust_helper_rtmutex_task_pi_lock(struct task_struct *task)
+{
+	raw_spin_lock(&task->pi_lock);
+}
+
+void rust_helper_rtmutex_task_pi_unlock(struct task_struct *task)
+{
+	raw_spin_unlock(&task->pi_lock);
+}
+
+void rust_helper_rtmutex_clear_blocked(struct task_struct *task)
+{
+	task->pi_blocked_on = NULL;
+}
+
+void rust_helper_rtmutex_enqueue_pi(struct task_struct *task,
+				    struct rt_mutex_waiter *waiter)
+{
+	rt_mutex_enqueue_pi(task, waiter);
+}
+
+void rust_helper_rtmutex_set_owner(struct rt_mutex_base *lock,
+				   struct task_struct *task)
+{
+	rt_mutex_set_owner(lock, task);
+}
+
+#ifdef CONFIG_RTMUTEX_PI_TRANSITION_KUNIT_TEST
+int rust_helper_rtmutex_pi_transition_test_run(struct rt_mutex_base *lock,
+					       struct task_struct *task,
+					       bool allow_lateral_steal)
+{
+	unsigned long flags;
+	int ret;
+
+	raw_spin_lock_irqsave(&lock->wait_lock, flags);
+	ret = rust_rtmutex_try_to_take_transition(lock, task, NULL,
+						  allow_lateral_steal);
+	fixup_rt_mutex_waiters(lock, true);
+	raw_spin_unlock_irqrestore(&lock->wait_lock, flags);
+
+	return ret;
+}
+#endif
+
+#endif /* CONFIG_RUST_RTMUTEX_PI_TRANSITION */
+
 /*
  * Max number of times we'll walk the boosting chain:
  */
