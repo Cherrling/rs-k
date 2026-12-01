@@ -35,7 +35,8 @@ static void wq_work_test_workfn(struct work_struct *work)
 	complete(&item->done);
 }
 
-static void wq_work_test_init(struct wq_work_test_item *item, bool wait_for_gate)
+static void wq_work_test_init(struct wq_work_test_item *item,
+			      bool wait_for_gate)
 {
 	memset(item, 0, sizeof(*item));
 	INIT_WORK(&item->work, wq_work_test_workfn);
@@ -80,17 +81,17 @@ static void wq_work_test_execute(struct kunit *test)
 	KUNIT_EXPECT_EQ(test, 1, atomic_read(&item.runs));
 
 #ifdef CONFIG_RUST_WORKQUEUE_WORK_LIFECYCLE
-	KUNIT_EXPECT_GT(
-		test, rust_workqueue_work_test_count(
-			      RUST_WORKQUEUE_WORK_STAGE_QUEUE_ACTIVE),
-		0);
-	KUNIT_EXPECT_GT(
-		test, rust_workqueue_work_test_count(
-			      RUST_WORKQUEUE_WORK_STAGE_QUEUE_KICK),
-		0);
-	KUNIT_EXPECT_TRUE(test, wq_work_test_wait_stage(
-					RUST_WORKQUEUE_WORK_STAGE_PROCESS_COMPLETE,
-					1));
+	KUNIT_EXPECT_GT(test,
+			rust_workqueue_work_test_count(
+				RUST_WORKQUEUE_WORK_STAGE_QUEUE_ACTIVE),
+			0);
+	KUNIT_EXPECT_GT(test,
+			rust_workqueue_work_test_count(
+				RUST_WORKQUEUE_WORK_STAGE_QUEUE_KICK),
+			0);
+	KUNIT_EXPECT_TRUE(
+		test, wq_work_test_wait_stage(
+			      RUST_WORKQUEUE_WORK_STAGE_PROCESS_COMPLETE, 1));
 #endif
 	destroy_workqueue(wq);
 }
@@ -114,10 +115,10 @@ static void wq_work_test_active_limit(struct kunit *test)
 					&first.started, WQ_WORK_TEST_TIMEOUT));
 	KUNIT_EXPECT_TRUE(test, queue_work(wq, &second.work));
 #ifdef CONFIG_RUST_WORKQUEUE_WORK_LIFECYCLE
-	KUNIT_EXPECT_GT(
-		test, rust_workqueue_work_test_count(
-			      RUST_WORKQUEUE_WORK_STAGE_QUEUE_INACTIVE),
-		0);
+	KUNIT_EXPECT_GT(test,
+			rust_workqueue_work_test_count(
+				RUST_WORKQUEUE_WORK_STAGE_QUEUE_INACTIVE),
+			0);
 #endif
 
 	complete(&first.gate);
@@ -158,9 +159,10 @@ static void wq_work_test_concurrent(struct kunit *test)
 	flush_workqueue(wq);
 
 #ifdef CONFIG_RUST_WORKQUEUE_WORK_LIFECYCLE
-	KUNIT_EXPECT_TRUE(test, wq_work_test_wait_stage(
-					RUST_WORKQUEUE_WORK_STAGE_PROCESS_COMPLETE,
-					WQ_WORK_TEST_CONCURRENT));
+	KUNIT_EXPECT_TRUE(test,
+			  wq_work_test_wait_stage(
+				  RUST_WORKQUEUE_WORK_STAGE_PROCESS_COMPLETE,
+				  WQ_WORK_TEST_CONCURRENT));
 #endif
 	kfree(items);
 	destroy_workqueue(wq);
@@ -181,8 +183,9 @@ static void wq_work_test_duplicate_requeue(struct kunit *test)
 	wq_work_test_init(&item, false);
 
 	KUNIT_EXPECT_TRUE(test, queue_work(wq, &blocker.work));
-	KUNIT_ASSERT_TRUE(test, wait_for_completion_timeout(
-					&blocker.started, WQ_WORK_TEST_TIMEOUT));
+	KUNIT_ASSERT_TRUE(test,
+			  wait_for_completion_timeout(&blocker.started,
+						      WQ_WORK_TEST_TIMEOUT));
 	KUNIT_EXPECT_TRUE(test, queue_work(wq, &item.work));
 	KUNIT_EXPECT_FALSE(test, queue_work(wq, &item.work));
 	complete(&blocker.gate);
@@ -228,9 +231,9 @@ static void wq_work_test_queue_failure(struct kunit *test)
 		KUNIT_EXPECT_EQ(test, 1,
 				rust_workqueue_work_test_failure_count());
 		KUNIT_EXPECT_TRUE(test, queue_work(wq, &item.work));
-		KUNIT_ASSERT_TRUE(test, wait_for_completion_timeout(
-						&item.done,
-						WQ_WORK_TEST_TIMEOUT));
+		KUNIT_ASSERT_TRUE(test,
+				  wait_for_completion_timeout(
+					  &item.done, WQ_WORK_TEST_TIMEOUT));
 		flush_workqueue(wq);
 		KUNIT_EXPECT_EQ(test, 1, atomic_read(&item.runs));
 	}

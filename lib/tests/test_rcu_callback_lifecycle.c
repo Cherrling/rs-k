@@ -77,12 +77,12 @@ static void rcu_callback_test_execute(struct kunit *test)
 	rcu_barrier();
 
 #ifdef CONFIG_RUST_RCU_CALLBACK_LIFECYCLE
-	KUNIT_EXPECT_TRUE(test, rcu_callback_test_wait_stage(
-					RUST_RCU_CALLBACK_STAGE_QUEUE_COMPLETE,
-					1));
-	KUNIT_EXPECT_TRUE(test, rcu_callback_test_wait_stage(
-					RUST_RCU_CALLBACK_STAGE_BATCH_COMPLETE,
-					1));
+	KUNIT_EXPECT_TRUE(test,
+			  rcu_callback_test_wait_stage(
+				  RUST_RCU_CALLBACK_STAGE_QUEUE_COMPLETE, 1));
+	KUNIT_EXPECT_TRUE(test,
+			  rcu_callback_test_wait_stage(
+				  RUST_RCU_CALLBACK_STAGE_BATCH_COMPLETE, 1));
 #endif
 	destroy_rcu_head(&item.head);
 }
@@ -102,12 +102,12 @@ static void rcu_callback_test_hurry(struct kunit *test)
 	rcu_barrier();
 
 #ifdef CONFIG_RUST_RCU_CALLBACK_LIFECYCLE
-	KUNIT_EXPECT_TRUE(test, rcu_callback_test_wait_stage(
-					RUST_RCU_CALLBACK_STAGE_QUEUE_COMPLETE,
-					1));
-	KUNIT_EXPECT_TRUE(test, rcu_callback_test_wait_stage(
-					RUST_RCU_CALLBACK_STAGE_BATCH_COMPLETE,
-					1));
+	KUNIT_EXPECT_TRUE(test,
+			  rcu_callback_test_wait_stage(
+				  RUST_RCU_CALLBACK_STAGE_QUEUE_COMPLETE, 1));
+	KUNIT_EXPECT_TRUE(test,
+			  rcu_callback_test_wait_stage(
+				  RUST_RCU_CALLBACK_STAGE_BATCH_COMPLETE, 1));
 #endif
 	destroy_rcu_head(&item.head);
 }
@@ -164,17 +164,18 @@ static void rcu_callback_test_rcu_work(struct kunit *test)
 	init_completion(&test_work.done);
 	INIT_RCU_WORK(&test_work.rwork, rcu_callback_test_workfn);
 
-	KUNIT_EXPECT_TRUE(test, queue_rcu_work(system_dfl_wq, &test_work.rwork));
-	KUNIT_ASSERT_TRUE(test, wait_for_completion_timeout(
-					&test_work.done,
-					RCU_CALLBACK_TEST_TIMEOUT));
+	KUNIT_EXPECT_TRUE(test,
+			  queue_rcu_work(system_dfl_wq, &test_work.rwork));
+	KUNIT_ASSERT_TRUE(
+		test, wait_for_completion_timeout(&test_work.done,
+						  RCU_CALLBACK_TEST_TIMEOUT));
 	flush_rcu_work(&test_work.rwork);
 	KUNIT_EXPECT_FALSE(test, flush_rcu_work(&test_work.rwork));
 
 #ifdef CONFIG_RUST_RCU_CALLBACK_LIFECYCLE
-	KUNIT_EXPECT_TRUE(test, rcu_callback_test_wait_stage(
-					RUST_RCU_CALLBACK_STAGE_QUEUE_COMPLETE,
-					1));
+	KUNIT_EXPECT_TRUE(test,
+			  rcu_callback_test_wait_stage(
+				  RUST_RCU_CALLBACK_STAGE_QUEUE_COMPLETE, 1));
 #endif
 }
 
@@ -185,8 +186,7 @@ static void rcu_callback_test_failure(struct kunit *test)
 
 	rust_rcu_callback_test_reset();
 	rcu_callback_test_init(&item);
-	rust_rcu_callback_test_fail_next(
-		RUST_RCU_CALLBACK_STAGE_QUEUE_ENTRY);
+	rust_rcu_callback_test_fail_next(RUST_RCU_CALLBACK_STAGE_QUEUE_ENTRY);
 	call_rcu(&item.head, rcu_callback_test_fn);
 	msleep(20);
 	KUNIT_EXPECT_EQ(test, 1, rust_rcu_callback_test_failure_count());

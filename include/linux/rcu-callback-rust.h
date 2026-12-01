@@ -69,9 +69,8 @@ void rust_helper_rcu_batch_extract(struct rcu_data *rdp,
 				   struct rust_rcu_batch_context *context);
 struct rcu_head *
 rust_helper_rcu_batch_dequeue(struct rust_rcu_batch_context *context);
-rcu_callback_t
-rust_helper_rcu_batch_callback_begin(struct rcu_data *rdp,
-				     struct rcu_head *head);
+rcu_callback_t rust_helper_rcu_batch_callback_begin(struct rcu_data *rdp,
+						    struct rcu_head *head);
 void rust_helper_rcu_batch_callback_end(void);
 bool rust_helper_rcu_batch_should_break(struct rcu_data *rdp,
 					struct rust_rcu_batch_context *context,
