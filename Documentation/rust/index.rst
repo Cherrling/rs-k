@@ -88,6 +88,7 @@ more details.
     native-rt-place-pick
     native-wave4-stage-a
     native-wave4-stage-b
+    native-wave4-stage-c
     native-port-coverage
     dup-task-struct
     task-teardown
