@@ -2741,6 +2741,22 @@ config SCHED_FAIR_WAKE_KUNIT_TEST
 
 	  If unsure, say N.
 
+config SCHED_FAIR_IDLE_SIBLING_KUNIT_TEST
+	bool "KUnit test for fair-class idle sibling selection" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y && SMP
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit tests for target, previous-CPU,
+	  stacked-kthread, recent-CPU, asymmetric-capacity, LLC, idle-core,
+	  SMT-sibling, idle-CPU, scan-budget, capacity-rank, fallback,
+	  failure-injection, and real task wake placement.
+
+	  The native Rust implementation adds decision, counter, and failure
+	  cases. The real task, repeat, and concurrent wake cases run with
+	  either the C implementation or the native Rust implementation.
+
+	  If unsure, say N.
+
 config MM_LIFETIME_KUNIT_TEST
 	bool "KUnit test for address-space reference lifetime" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y && MMU

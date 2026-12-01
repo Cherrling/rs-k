@@ -823,6 +823,114 @@ bool rust_sched_fair_wake_test_should_fail(unsigned int stage);
 
 #endif /* CONFIG_RUST_SCHED_FAIR_WAKE_AFFINE */
 
+#ifdef CONFIG_RUST_SCHED_FAIR_IDLE_SIBLING
+
+#define RUST_SCHED_FAIR_IDLE_STAGE_ENTRY 0
+#define RUST_SCHED_FAIR_IDLE_STAGE_TARGET 1
+#define RUST_SCHED_FAIR_IDLE_STAGE_PREV 2
+#define RUST_SCHED_FAIR_IDLE_STAGE_STACK 3
+#define RUST_SCHED_FAIR_IDLE_STAGE_RECENT 4
+#define RUST_SCHED_FAIR_IDLE_STAGE_ASYM 5
+#define RUST_SCHED_FAIR_IDLE_STAGE_LLC 6
+#define RUST_SCHED_FAIR_IDLE_STAGE_SMT 7
+#define RUST_SCHED_FAIR_IDLE_STAGE_SCAN 8
+#define RUST_SCHED_FAIR_IDLE_STAGE_FALLBACK 9
+#define RUST_SCHED_FAIR_IDLE_STAGE_TARGET_RETURN 10
+#define RUST_SCHED_FAIR_IDLE_STAGE_PREV_RETURN 11
+#define RUST_SCHED_FAIR_IDLE_STAGE_STACK_RETURN 12
+#define RUST_SCHED_FAIR_IDLE_STAGE_RECENT_RETURN 13
+#define RUST_SCHED_FAIR_IDLE_STAGE_ASYM_RETURN 14
+#define RUST_SCHED_FAIR_IDLE_STAGE_SMT_RETURN 15
+#define RUST_SCHED_FAIR_IDLE_STAGE_SCAN_RETURN 16
+#define RUST_SCHED_FAIR_IDLE_STAGE_COMPLETE 17
+#define RUST_SCHED_FAIR_IDLE_STAGE_COUNT 18
+
+#define RUST_SCHED_FAIR_IDLE_PREV_REJECT 0
+#define RUST_SCHED_FAIR_IDLE_PREV_RETURN 1
+#define RUST_SCHED_FAIR_IDLE_PREV_AFFINE 2
+
+#define RUST_SCHED_FAIR_IDLE_RECENT_REJECT 0
+#define RUST_SCHED_FAIR_IDLE_RECENT_RETURN 1
+#define RUST_SCHED_FAIR_IDLE_RECENT_FALLBACK 2
+
+int select_idle_sibling(struct task_struct *p, int prev, int target);
+
+void rust_helper_sched_fair_idle_assert_irqs_disabled(void);
+int rust_helper_sched_fair_idle_nr_cpumask_bits(void);
+bool rust_helper_sched_fair_idle_asym_active(void);
+void rust_helper_sched_fair_idle_sync_entity(struct task_struct *p);
+u64 rust_helper_sched_fair_idle_task_util(struct task_struct *p);
+u64 rust_helper_sched_fair_idle_util_min(struct task_struct *p);
+u64 rust_helper_sched_fair_idle_util_max(struct task_struct *p);
+bool rust_helper_sched_fair_idle_available(int cpu);
+bool rust_helper_sched_fair_idle_sched_idle(int cpu, struct task_struct *p);
+bool rust_helper_sched_fair_idle_choose(int cpu, struct task_struct *p);
+bool rust_helper_sched_fair_idle_cookie(int cpu, struct task_struct *p);
+bool rust_helper_sched_fair_idle_share_cache(int cpu, int target);
+bool rust_helper_sched_fair_idle_share_resources(int cpu, int target);
+bool rust_helper_sched_fair_idle_per_cpu_kthread(void);
+bool rust_helper_sched_fair_idle_in_task(void);
+int rust_helper_sched_fair_idle_this_cpu(void);
+int rust_helper_sched_fair_idle_this_nr_running(void);
+int rust_helper_sched_fair_idle_recent_used(struct task_struct *p);
+void rust_helper_sched_fair_idle_set_recent_used(struct task_struct *p,
+						 int cpu);
+bool rust_helper_sched_fair_idle_allowed(struct task_struct *p, int cpu);
+struct sched_domain *rust_helper_sched_fair_idle_asym_domain(int cpu);
+struct sched_domain *rust_helper_sched_fair_idle_llc_domain(int cpu);
+bool rust_helper_sched_fair_idle_smt_active(void);
+bool rust_helper_sched_fair_idle_test_idle_cores(int cpu);
+void rust_helper_sched_fair_idle_set_idle_cores(int cpu, bool value);
+bool rust_helper_sched_fair_idle_core_idle(int cpu);
+int rust_helper_sched_fair_idle_util_fits(u64 util, u64 util_min, u64 util_max,
+					  int cpu);
+u64 rust_helper_sched_fair_idle_capacity(int cpu);
+u64 rust_helper_sched_fair_idle_actual_capacity(int cpu);
+bool rust_helper_sched_fair_idle_sis_util(void);
+bool rust_helper_sched_fair_idle_cluster_active(void);
+bool rust_helper_sched_fair_idle_has_shared(struct sched_domain *sd);
+int rust_helper_sched_fair_idle_idle_scan(struct sched_domain *sd);
+bool rust_helper_sched_fair_idle_group_cluster(struct sched_domain *sd);
+struct cpumask *rust_helper_sched_fair_idle_group_span(struct sched_domain *sd);
+struct cpumask *
+rust_helper_sched_fair_idle_domain_span(struct sched_domain *sd);
+struct cpumask *
+rust_helper_sched_fair_idle_prepare_mask(struct task_struct *p,
+					 struct sched_domain *sd);
+const struct cpumask *rust_helper_sched_fair_idle_smt_mask(int cpu);
+int rust_helper_sched_fair_idle_mask_next(const struct cpumask *mask, int cpu);
+int rust_helper_sched_fair_idle_mask_next_wrap(const struct cpumask *mask,
+					       int start, int prior_cpu);
+bool rust_helper_sched_fair_idle_mask_test(const struct cpumask *mask, int cpu);
+void rust_helper_sched_fair_idle_mask_clear_smt(struct cpumask *mask, int cpu);
+void rust_helper_sched_fair_idle_mask_clear_group(struct cpumask *mask,
+						  struct sched_domain *sd);
+
+#ifdef CONFIG_KUNIT
+int rust_sched_fair_idle_test_budget(bool sis_util, bool has_shared,
+				     int nr_idle_scan);
+int rust_sched_fair_idle_test_prev(bool cache, bool idle, bool fit,
+				   bool cluster, bool resources);
+int rust_sched_fair_idle_test_stack(bool per_cpu, bool in_task, bool same_cpu,
+				    bool runnable, bool fit);
+int rust_sched_fair_idle_test_recent(bool same_prev, bool same_target,
+				     bool cache, bool idle, bool allowed,
+				     bool fit, bool cluster, bool resources);
+int rust_sched_fair_idle_test_rank(bool preferred, int fits);
+bool rust_sched_fair_idle_test_better(int fits, u64 capacity, int best_fits,
+				      u64 best_capacity);
+int rust_sched_fair_idle_test_fallback(int prev_aff, int recent, int target,
+				       int nr);
+void rust_sched_fair_idle_test_record(unsigned int stage);
+void rust_sched_fair_idle_test_reset(void);
+unsigned int rust_sched_fair_idle_test_count(unsigned int stage);
+unsigned int rust_sched_fair_idle_test_failure_count(void);
+void rust_sched_fair_idle_test_fail_next(unsigned int stage);
+bool rust_sched_fair_idle_test_should_fail(unsigned int stage);
+#endif
+
+#endif /* CONFIG_RUST_SCHED_FAIR_IDLE_SIBLING */
+
 #ifdef CONFIG_RUST_SCHED_PICK_NEXT_TASK
 
 #define RUST_SCHED_PICK_ACTION_RESTART		0x01

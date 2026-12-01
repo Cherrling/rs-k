@@ -1042,6 +1042,47 @@ Fair wake affinity
   definition in every configuration class, a clean focused and diagnostic
   matrix, and matching wide, idle, weighted, and affinity-return order.
 
+Fair idle-sibling selection
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-fair-idle-sibling`.
+
+  Rust directly defines the production ``select_idle_sibling()`` entry. Rust
+  owns target, previous-CPU, stacked-kthread, recent-CPU, asymmetric-capacity,
+  LLC, cluster-group, idle-core, SMT-sibling, idle-CPU, scan-budget, and
+  fallback candidate selection. C retains scheduler-domain and scheduler-group
+  layout, SMT and cache topology, cpumask primitives, idle and cookie
+  predicates, capacity and utilization fits, runqueue reads, idle-core shared
+  state, per-CPU scan-mask storage, RCU protection, and CPU identifiers.
+
+  Test: Native, KASAN, and lockdep passed nine focused cases at SMP4 and SMP1.
+  The cases cover real task wakeup, four concurrent tasks, repeated task
+  cycles, candidate precedence, capacity ranking, scan-budget wrapping,
+  ascending and one-wrap mask iteration, fallback CPU bounds, and failure
+  injection. Fallback and C-only passed the three real task cases at both CPU
+  counts. All runs reached the expected missing-root-filesystem panic, and the
+  KASAN logs contain no report.
+
+  Symbol inspection shows the production definition in native
+  ``rust/kernel.o``. Native ``kernel/sched/fair.o`` contains the primitive
+  helpers and an undefined reference to the entry. Fallback and C-only inline
+  their static C entry and expose no external symbol. No production helper,
+  entry, or test symbol is exported. The production Rust object contains no
+  counters or injection state. Production SMP4 and SMP1 startup reached the
+  expected missing-root-filesystem panic.
+
+  Targeted Rustfmt, Clippy, rustdoc, focused Sphinx, strict checkpatch,
+  changed-hunk clang-format, and diff checks pass. The repository-wide Rustfmt
+  check retains formatting failures in Rust modules outside this package.
+
+  Risk: A wrong target or previous-CPU decision can lose cache affinity. A
+  wrong capacity rank can select a slower CPU. A wrong cluster scan can reset
+  a shared idle candidate or exceed the scan budget. A wrong final bound can
+  publish a CPU outside the live mask. The exit condition is one production
+  definition in every configuration class, a clean focused and diagnostic
+  matrix, and matching target, previous, stack, recent, capacity, cluster,
+  SMT, scan, and fallback order.
+
 Address-space user lifetime
   Status: ``migrated``.
 

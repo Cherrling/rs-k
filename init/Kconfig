@@ -1411,6 +1411,23 @@ config RUST_SCHED_FAIR_WAKE_AFFINE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_SCHED_FAIR_IDLE_SIBLING
+	bool "Rust implementation of fair-class idle sibling selection"
+	depends on RUST && SMP
+	default y
+	help
+	  Use Rust to directly define the production select_idle_sibling()
+	  entry. Rust owns target, previous-CPU, stacked-kthread, recent-CPU,
+	  asymmetric-capacity, LLC, idle-core, SMT-sibling, idle-CPU, and
+	  fallback candidate selection.
+
+	  CPU topology, scheduler-domain layout, cpumask primitives, idle and
+	  cookie predicates, scan-budget state, capacity and utilization fits,
+	  runqueue reads, and the fallback definition remain in C.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_SCHED_LOAD_BALANCE
 	bool "Rust implementation of periodic and idle scheduler balancing"
 	depends on RUST

@@ -1315,7 +1315,9 @@ static bool update_deadline(struct cfs_rq *cfs_rq, struct sched_entity *se)
 
 #include "pelt.h"
 
+#ifndef CONFIG_RUST_SCHED_FAIR_IDLE_SIBLING
 static int select_idle_sibling(struct task_struct *p, int prev_cpu, int cpu);
+#endif
 static unsigned long task_h_load(struct task_struct *p);
 static unsigned long capacity_of(int cpu);
 
@@ -9385,6 +9387,7 @@ static inline int sched_balance_find_dst_cpu(struct sched_domain *sd, struct tas
 	return new_cpu;
 }
 
+#ifndef CONFIG_RUST_SCHED_FAIR_IDLE_SIBLING
 static inline int __select_idle_cpu(int cpu, struct task_struct *p)
 {
 	if (choose_idle_cpu(cpu, p) && sched_cpu_cookie_match(cpu_rq(cpu), p))
@@ -9392,6 +9395,7 @@ static inline int __select_idle_cpu(int cpu, struct task_struct *p)
 
 	return -1;
 }
+#endif /* CONFIG_RUST_SCHED_FAIR_IDLE_SIBLING */
 
 DEFINE_STATIC_KEY_FALSE(sched_smt_present);
 EXPORT_SYMBOL_GPL(sched_smt_present);
@@ -9445,6 +9449,7 @@ unlock:
 	rcu_read_unlock();
 }
 
+#ifndef CONFIG_RUST_SCHED_FAIR_IDLE_SIBLING
 /*
  * Scan the entire LLC domain for idle cores; this dynamically switches off if
  * there are no idle cores left in the system; tracked through
@@ -9901,6 +9906,240 @@ static int select_idle_sibling(struct task_struct *p, int prev, int target)
 
 	return target;
 }
+#endif /* CONFIG_RUST_SCHED_FAIR_IDLE_SIBLING */
+
+#ifdef CONFIG_RUST_SCHED_FAIR_IDLE_SIBLING
+
+void rust_helper_sched_fair_idle_assert_irqs_disabled(void)
+{
+	lockdep_assert_irqs_disabled();
+}
+
+int rust_helper_sched_fair_idle_nr_cpumask_bits(void)
+{
+	return nr_cpumask_bits;
+}
+
+bool rust_helper_sched_fair_idle_asym_active(void)
+{
+	return sched_asym_cpucap_active();
+}
+
+void rust_helper_sched_fair_idle_sync_entity(struct task_struct *p)
+{
+	sync_entity_load_avg(&p->se);
+}
+
+u64 rust_helper_sched_fair_idle_task_util(struct task_struct *p)
+{
+	return task_util_est(p);
+}
+
+u64 rust_helper_sched_fair_idle_util_min(struct task_struct *p)
+{
+	return uclamp_eff_value(p, UCLAMP_MIN);
+}
+
+u64 rust_helper_sched_fair_idle_util_max(struct task_struct *p)
+{
+	return uclamp_eff_value(p, UCLAMP_MAX);
+}
+
+bool rust_helper_sched_fair_idle_available(int cpu)
+{
+	return available_idle_cpu(cpu);
+}
+
+bool rust_helper_sched_fair_idle_sched_idle(int cpu, struct task_struct *p)
+{
+	return choose_sched_idle_rq(cpu_rq(cpu), p);
+}
+
+bool rust_helper_sched_fair_idle_choose(int cpu, struct task_struct *p)
+{
+	return choose_idle_cpu(cpu, p);
+}
+
+bool rust_helper_sched_fair_idle_cookie(int cpu, struct task_struct *p)
+{
+	return sched_cpu_cookie_match(cpu_rq(cpu), p);
+}
+
+bool rust_helper_sched_fair_idle_share_cache(int cpu, int target)
+{
+	return cpus_share_cache(cpu, target);
+}
+
+bool rust_helper_sched_fair_idle_share_resources(int cpu, int target)
+{
+	return cpus_share_resources(cpu, target);
+}
+
+bool rust_helper_sched_fair_idle_per_cpu_kthread(void)
+{
+	return is_per_cpu_kthread(current);
+}
+
+bool rust_helper_sched_fair_idle_in_task(void)
+{
+	return in_task();
+}
+
+int rust_helper_sched_fair_idle_this_cpu(void)
+{
+	return smp_processor_id();
+}
+
+int rust_helper_sched_fair_idle_this_nr_running(void)
+{
+	return this_rq()->nr_running;
+}
+
+int rust_helper_sched_fair_idle_recent_used(struct task_struct *p)
+{
+	return p->recent_used_cpu;
+}
+
+void rust_helper_sched_fair_idle_set_recent_used(struct task_struct *p, int cpu)
+{
+	p->recent_used_cpu = cpu;
+}
+
+bool rust_helper_sched_fair_idle_allowed(struct task_struct *p, int cpu)
+{
+	return cpumask_test_cpu(cpu, p->cpus_ptr);
+}
+
+struct sched_domain *rust_helper_sched_fair_idle_asym_domain(int cpu)
+{
+	return rcu_dereference_all(per_cpu(sd_asym_cpucapacity, cpu));
+}
+
+struct sched_domain *rust_helper_sched_fair_idle_llc_domain(int cpu)
+{
+	return rcu_dereference_all(per_cpu(sd_llc, cpu));
+}
+
+bool rust_helper_sched_fair_idle_smt_active(void)
+{
+	return sched_smt_active();
+}
+
+bool rust_helper_sched_fair_idle_test_idle_cores(int cpu)
+{
+	return test_idle_cores(cpu);
+}
+
+void rust_helper_sched_fair_idle_set_idle_cores(int cpu, bool value)
+{
+	set_idle_cores(cpu, value);
+}
+
+bool rust_helper_sched_fair_idle_core_idle(int cpu)
+{
+	return is_core_idle(cpu);
+}
+
+int rust_helper_sched_fair_idle_util_fits(u64 util, u64 util_min, u64 util_max,
+					  int cpu)
+{
+	return util_fits_cpu(util, util_min, util_max, cpu);
+}
+
+u64 rust_helper_sched_fair_idle_capacity(int cpu)
+{
+	return capacity_of(cpu);
+}
+
+u64 rust_helper_sched_fair_idle_actual_capacity(int cpu)
+{
+	return get_actual_cpu_capacity(cpu);
+}
+
+bool rust_helper_sched_fair_idle_sis_util(void)
+{
+	return sched_feat(SIS_UTIL);
+}
+
+bool rust_helper_sched_fair_idle_cluster_active(void)
+{
+	return static_branch_unlikely(&sched_cluster_active);
+}
+
+bool rust_helper_sched_fair_idle_has_shared(struct sched_domain *sd)
+{
+	return sd->shared;
+}
+
+int rust_helper_sched_fair_idle_idle_scan(struct sched_domain *sd)
+{
+	return READ_ONCE(sd->shared->nr_idle_scan);
+}
+
+bool rust_helper_sched_fair_idle_group_cluster(struct sched_domain *sd)
+{
+	return sd->groups && (sd->groups->flags & SD_CLUSTER);
+}
+
+struct cpumask *rust_helper_sched_fair_idle_group_span(struct sched_domain *sd)
+{
+	return sched_group_span(sd->groups);
+}
+
+struct cpumask *rust_helper_sched_fair_idle_domain_span(struct sched_domain *sd)
+{
+	return sched_domain_span(sd);
+}
+
+struct cpumask *
+rust_helper_sched_fair_idle_prepare_mask(struct task_struct *p,
+					 struct sched_domain *sd)
+{
+	struct cpumask *cpus = this_cpu_cpumask_var_ptr(select_rq_mask);
+
+	cpumask_and(cpus, sched_domain_span(sd), p->cpus_ptr);
+	return cpus;
+}
+
+const struct cpumask *rust_helper_sched_fair_idle_smt_mask(int cpu)
+{
+	return cpu_smt_mask(cpu);
+}
+
+int rust_helper_sched_fair_idle_mask_next(const struct cpumask *mask, int cpu)
+{
+	return find_next_bit(cpumask_bits(mask), small_cpumask_bits, cpu);
+}
+
+int rust_helper_sched_fair_idle_mask_next_wrap(const struct cpumask *mask,
+					       int start, int prior_cpu)
+{
+	const unsigned long *bits = cpumask_bits(mask);
+
+	if (prior_cpu < 0)
+		return find_next_bit_wrap(bits, small_cpumask_bits, start);
+
+	return __for_each_wrap(bits, small_cpumask_bits, start,
+			       (unsigned int)prior_cpu + 1);
+}
+
+bool rust_helper_sched_fair_idle_mask_test(const struct cpumask *mask, int cpu)
+{
+	return cpumask_test_cpu(cpu, mask);
+}
+
+void rust_helper_sched_fair_idle_mask_clear_smt(struct cpumask *mask, int cpu)
+{
+	cpumask_andnot(mask, mask, cpu_smt_mask(cpu));
+}
+
+void rust_helper_sched_fair_idle_mask_clear_group(struct cpumask *mask,
+						  struct sched_domain *sd)
+{
+	cpumask_andnot(mask, mask, sched_group_span(sd->groups));
+}
+
+#endif /* CONFIG_RUST_SCHED_FAIR_IDLE_SIBLING */
 
 /**
  * cpu_util() - Estimates the amount of CPU capacity used by CFS tasks.
