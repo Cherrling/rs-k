@@ -6,6 +6,8 @@
 #include <linux/workqueue.h>
 
 struct worker_pool;
+struct worker;
+struct pool_workqueue;
 
 #ifdef CONFIG_WORKQUEUE_POOL_LIFECYCLE_KUNIT_TEST
 int rust_helper_workqueue_pool_test_cycle(const struct workqueue_attrs *attrs);
@@ -83,5 +85,125 @@ void rust_workqueue_pool_test_fail_next(unsigned int stage);
 #endif
 
 #endif /* CONFIG_RUST_WORKQUEUE_POOL_LIFECYCLE */
+
+#ifdef CONFIG_RUST_WORKQUEUE_WORK_LIFECYCLE
+
+#define RUST_WORKQUEUE_WORK_STAGE_QUEUE_ENTRY 0
+#define RUST_WORKQUEUE_WORK_STAGE_QUEUE_WARN 1
+#define RUST_WORKQUEUE_WORK_STAGE_QUEUE_REJECT 2
+#define RUST_WORKQUEUE_WORK_STAGE_QUEUE_CPU 3
+#define RUST_WORKQUEUE_WORK_STAGE_QUEUE_LOOKUP 4
+#define RUST_WORKQUEUE_WORK_STAGE_QUEUE_LAST_POOL 5
+#define RUST_WORKQUEUE_WORK_STAGE_QUEUE_LOCK 6
+#define RUST_WORKQUEUE_WORK_STAGE_QUEUE_READY 7
+#define RUST_WORKQUEUE_WORK_STAGE_QUEUE_PREPARE 8
+#define RUST_WORKQUEUE_WORK_STAGE_QUEUE_ACTIVE 9
+#define RUST_WORKQUEUE_WORK_STAGE_QUEUE_INACTIVE 10
+#define RUST_WORKQUEUE_WORK_STAGE_QUEUE_KICK 11
+#define RUST_WORKQUEUE_WORK_STAGE_QUEUE_COMPLETE 12
+#define RUST_WORKQUEUE_WORK_STAGE_PROCESS_ENTRY 13
+#define RUST_WORKQUEUE_WORK_STAGE_PROCESS_BEGIN 14
+#define RUST_WORKQUEUE_WORK_STAGE_PROCESS_PUBLISH 15
+#define RUST_WORKQUEUE_WORK_STAGE_PROCESS_EXECUTE 16
+#define RUST_WORKQUEUE_WORK_STAGE_PROCESS_COMPLETE 17
+#define RUST_WORKQUEUE_WORK_STAGE_COUNT 18
+
+struct rust_workqueue_process_context {
+	work_func_t func;
+	unsigned long work_data;
+#ifdef CONFIG_LOCKDEP
+	struct lockdep_map lockdep_map;
+#endif
+	int lockdep_start_depth;
+	int rcu_start_depth;
+	bool bh_draining;
+};
+
+void __queue_work(int cpu, struct workqueue_struct *wq,
+		  struct work_struct *work);
+void process_one_work(struct worker *worker, struct work_struct *work);
+
+void rust_helper_workqueue_queue_assert_irqs_disabled(void);
+void rust_helper_workqueue_queue_warn_deprecated(struct workqueue_struct *wq,
+						 struct work_struct *work);
+bool rust_helper_workqueue_queue_rejected(struct workqueue_struct *wq,
+					  struct work_struct *work);
+int rust_helper_workqueue_select_cpu(int requested_cpu,
+				     struct workqueue_struct *wq);
+void rust_helper_workqueue_queue_rcu_lock(void);
+void rust_helper_workqueue_queue_rcu_unlock(void);
+struct pool_workqueue *
+rust_helper_workqueue_lookup_pwq(struct workqueue_struct *wq, int cpu);
+struct worker_pool *rust_helper_workqueue_pwq_pool(struct pool_workqueue *pwq);
+struct worker_pool *rust_helper_workqueue_work_pool(struct work_struct *work);
+bool rust_helper_workqueue_is_ordered(struct workqueue_struct *wq);
+bool rust_helper_workqueue_is_unbound(struct workqueue_struct *wq);
+void rust_helper_workqueue_pool_lock(struct worker_pool *pool);
+void rust_helper_workqueue_pool_unlock(struct worker_pool *pool);
+struct pool_workqueue *
+rust_helper_workqueue_running_pwq_locked(struct worker_pool *pool,
+					 struct work_struct *work,
+					 struct workqueue_struct *wq);
+int rust_helper_workqueue_pwq_refcnt(struct pool_workqueue *pwq);
+void rust_helper_workqueue_warn_zero_refcnt(struct workqueue_struct *wq,
+					    int cpu);
+void rust_helper_workqueue_cpu_relax(void);
+bool rust_helper_workqueue_work_entry_empty(struct work_struct *work);
+void rust_helper_workqueue_warn_work_queued(struct work_struct *work,
+					    struct workqueue_struct *wq);
+bool rust_helper_workqueue_pwq_inactive_empty(struct pool_workqueue *pwq);
+bool rust_helper_workqueue_pool_worklist_empty(struct worker_pool *pool);
+void rust_helper_workqueue_trace_queue(int requested_cpu,
+				       struct pool_workqueue *pwq,
+				       struct work_struct *work);
+unsigned int rust_helper_workqueue_prepare_queue(struct pool_workqueue *pwq);
+unsigned int rust_helper_workqueue_inactive_flag(void);
+void rust_helper_workqueue_cancel_queue(struct pool_workqueue *pwq,
+					struct worker_pool *pool,
+					struct work_struct *work);
+bool rust_helper_workqueue_pwq_tryinc_nr_active(struct pool_workqueue *pwq);
+void rust_helper_workqueue_set_progress(struct worker_pool *pool);
+void rust_helper_workqueue_trace_activate(struct work_struct *work);
+void rust_helper_workqueue_insert_active(struct pool_workqueue *pwq,
+					 struct worker_pool *pool,
+					 struct work_struct *work,
+					 unsigned int flags);
+void rust_helper_workqueue_insert_inactive(struct pool_workqueue *pwq,
+					   struct work_struct *work,
+					   unsigned int flags);
+void rust_helper_workqueue_kick_pool(struct worker_pool *pool,
+				     struct task_struct **wake_task);
+void rust_helper_workqueue_wake_task(struct task_struct *task);
+void rust_helper_workqueue_clear_pending(struct work_struct *work);
+void rust_helper_workqueue_clear_pending_for_pool(struct work_struct *work,
+						  struct worker_pool *pool);
+struct pool_workqueue *
+rust_helper_workqueue_process_pwq(struct work_struct *work);
+void rust_helper_workqueue_process_prepare(
+	struct worker *worker, struct work_struct *work,
+	struct pool_workqueue *pwq,
+	struct rust_workqueue_process_context *context);
+void rust_helper_workqueue_process_publish(struct worker *worker,
+					   struct work_struct *work,
+					   struct pool_workqueue *pwq,
+					   struct task_struct **wake_task);
+void rust_helper_workqueue_process_enter(
+	struct worker *worker, struct work_struct *work,
+	struct pool_workqueue *pwq,
+	struct rust_workqueue_process_context *context,
+	struct task_struct *wake_task);
+void rust_helper_workqueue_process_leave(
+	struct worker *worker, struct work_struct *work,
+	struct pool_workqueue *pwq,
+	struct rust_workqueue_process_context *context);
+
+#ifdef CONFIG_WORKQUEUE_WORK_LIFECYCLE_KUNIT_TEST
+void rust_workqueue_work_test_reset(void);
+unsigned int rust_workqueue_work_test_count(unsigned int stage);
+unsigned int rust_workqueue_work_test_failure_count(void);
+void rust_workqueue_work_test_fail_next(unsigned int stage);
+#endif
+
+#endif /* CONFIG_RUST_WORKQUEUE_WORK_LIFECYCLE */
 
 #endif /* _LINUX_WORKQUEUE_RUST_H */

@@ -1396,6 +1396,45 @@ Unbound worker-pool lifecycle
   and diagnostic matrix, and matching hash, NUMA, worker, manager, timer, and
   RCU order.
 
+Work-item queue and execution lifecycle
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-workqueue-work-lifecycle`.
+
+  Rust directly defines ``__queue_work()`` and ``process_one_work()``. Rust
+  owns pending-state selection, affected-CPU and pwq selection, previous-pool
+  protection, active and inactive insertion, pool kick publication, execution
+  claims, callback publication, completion ordering, and test-only failure
+  rollback. C retains work, pool, pwq, and worker layouts, raw locks, RCU,
+  lists, hash tables, tracepoints, lockdep, scheduler interaction, callback
+  ABI, and the complete fallback implementation.
+
+  Test: Native, KASAN, lockdep, and PREEMPT_RT passed six focused cases at
+  SMP4 and SMP1. The cases cover execution, max-active blocking, 32
+  concurrent work items, duplicate and sequential requeue, four queueing
+  failure points, and safe process-entry retry. Fallback and C-only passed
+  four real workqueue cases at both CPU counts. All runs reached the expected
+  missing-root-filesystem panic. The KASAN logs contain no report, and the
+  lockdep and PREEMPT_RT logs contain no dependency warning.
+
+  Symbol inspection shows both production entries in native
+  ``rust/kernel.o``. Native ``kernel/workqueue.o`` has undefined references
+  and helper definitions. The production linked image contains one definition
+  of each entry and no lifecycle test symbol. Automatic Rust export metadata
+  excludes production and test entries. Disassembly shows direct calls from
+  queueing, timer, RCU-work, BH-worker, and regular-worker call sites.
+  Production non-RT SMP4 and SMP1 startup reached the expected
+  missing-root-filesystem panic with KUnit disabled. Production non-RT and
+  PREEMPT_RT targets build with ``W=1`` without a warning.
+
+  Risk: A stale pwq can enqueue work on a dead pool. A wrong previous-pool
+  decision can allow concurrent execution of one work item. Lost active or
+  in-flight accounting can stall flushing. An incorrect PENDING transition
+  can lose or duplicate a work item. A callback publication gap can expose
+  incomplete worker state. The exit condition is one production definition in
+  every configuration class, a clean focused and diagnostic matrix, and
+  matching pending, pwq, active, execution, completion, and wake order.
+
 Address-space user lifetime
   Status: ``migrated``.
 

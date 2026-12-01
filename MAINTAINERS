@@ -24311,6 +24311,7 @@ F:	Documentation/rust/native-rtmutex-pi-transition.rst
 F:	Documentation/rust/native-signal-delivery-loop.rst
 F:	Documentation/rust/native-task-work.rst
 F:	Documentation/rust/native-workqueue-pool-lifecycle.rst
+F:	Documentation/rust/native-workqueue-work-lifecycle.rst
 F:	Documentation/rust/rwlock.rst
 F:	Documentation/rust/rwsem.rst
 F:	Documentation/rust/semaphore.rst
@@ -24484,6 +24485,7 @@ F:	lib/tests/test_vma_unmap.c
 F:	lib/tests/test_wait_bit.c
 F:	lib/tests/test_waitqueue.c
 F:	lib/tests/test_workqueue_pool_lifecycle.c
+F:	lib/tests/test_workqueue_work_lifecycle.c
 F:	rust/
 F:	rust/helpers/klist.c
 F:	rust/helpers/list_lru.c
@@ -24536,6 +24538,7 @@ F:	rust/kernel/task_work.rs
 F:	rust/kernel/wait_bit_core.rs
 F:	rust/kernel/waitqueue_core.rs
 F:	rust/kernel/workqueue_pool_lifecycle.rs
+F:	rust/kernel/workqueue_work_lifecycle.rs
 F:	samples/rust/
 F:	scripts/*rust*
 F:	tools/testing/selftests/copy_mm/

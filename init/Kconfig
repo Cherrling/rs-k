@@ -1550,6 +1550,23 @@ config RUST_WORKQUEUE_POOL_LIFECYCLE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_WORKQUEUE_WORK_LIFECYCLE
+	bool "Rust implementation of work-item queue and execution lifecycle"
+	depends on RUST
+	default y
+	help
+	  Use Rust to directly define __queue_work() and process_one_work().
+	  Rust owns pending-state selection, workqueue and pool selection,
+	  active and inactive insertion, worker execution claims, callback
+	  publication, completion ordering, and test-only rollback decisions.
+
+	  Work and worker layouts, locks, RCU, lists, hash tables, tracepoints,
+	  lockdep, scheduler interaction, callback ABI, and the complete
+	  fallback implementation remain in C.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_SCHED_LOAD_BALANCE
 	bool "Rust implementation of periodic and idle scheduler balancing"
 	depends on RUST

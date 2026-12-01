@@ -2324,6 +2324,7 @@ static int wq_select_unbound_cpu(int cpu)
 	return new_cpu;
 }
 
+#ifndef CONFIG_RUST_WORKQUEUE_WORK_LIFECYCLE
 static void __queue_work(int cpu, struct workqueue_struct *wq,
 			 struct work_struct *work)
 {
@@ -2464,6 +2465,7 @@ out:
 		wake_up_process(wake_task);
 	rcu_read_unlock();
 }
+#endif /* CONFIG_RUST_WORKQUEUE_WORK_LIFECYCLE */
 
 static bool clear_pending_if_disabled(struct work_struct *work)
 {
@@ -3288,6 +3290,7 @@ static bool manage_workers(struct worker *worker)
  * CONTEXT:
  * raw_spin_lock_irq(pool->lock) which is released and regrabbed.
  */
+#ifndef CONFIG_RUST_WORKQUEUE_WORK_LIFECYCLE
 static void process_one_work(struct worker *worker, struct work_struct *work)
 __releases(&pool->lock)
 __acquires(&pool->lock)
@@ -3458,6 +3461,7 @@ __acquires(&pool->lock)
 	/* must be the last step, see the function comment */
 	pwq_dec_nr_in_flight(pwq, work_data);
 }
+#endif /* CONFIG_RUST_WORKQUEUE_WORK_LIFECYCLE */
 
 /**
  * process_scheduled_works - process scheduled works
@@ -5498,6 +5502,340 @@ int rust_helper_workqueue_pool_test_cycle(const struct workqueue_attrs *attrs)
 	return ret;
 }
 #endif
+
+#ifdef CONFIG_RUST_WORKQUEUE_WORK_LIFECYCLE
+
+void rust_helper_workqueue_queue_assert_irqs_disabled(void)
+{
+	lockdep_assert_irqs_disabled();
+}
+
+void rust_helper_workqueue_queue_warn_deprecated(struct workqueue_struct *wq,
+						 struct work_struct *work)
+{
+	if (unlikely(wq->flags & __WQ_DEPRECATED))
+		pr_warn_once("workqueue: deprecated workqueue used for %ps\n",
+			     work->func);
+}
+
+bool rust_helper_workqueue_queue_rejected(struct workqueue_struct *wq,
+					  struct work_struct *work)
+{
+	if (unlikely(wq->flags & (__WQ_DESTROYING | __WQ_DRAINING) &&
+		     WARN_ONCE(!is_chained_work(wq),
+			       "workqueue: cannot queue %ps on wq %s\n",
+			       work->func, wq->name)))
+		return true;
+
+	return false;
+}
+
+int rust_helper_workqueue_select_cpu(int requested_cpu,
+				     struct workqueue_struct *wq)
+{
+	if (requested_cpu != WORK_CPU_UNBOUND)
+		return requested_cpu;
+	if (wq->flags & WQ_UNBOUND)
+		return wq_select_unbound_cpu(raw_smp_processor_id());
+	return raw_smp_processor_id();
+}
+
+void rust_helper_workqueue_queue_rcu_lock(void)
+{
+	rcu_read_lock();
+}
+
+void rust_helper_workqueue_queue_rcu_unlock(void)
+{
+	rcu_read_unlock();
+}
+
+struct pool_workqueue *
+rust_helper_workqueue_lookup_pwq(struct workqueue_struct *wq, int cpu)
+{
+	return rcu_dereference(*per_cpu_ptr(wq->cpu_pwq, cpu));
+}
+
+struct worker_pool *rust_helper_workqueue_pwq_pool(struct pool_workqueue *pwq)
+{
+	return pwq->pool;
+}
+
+struct worker_pool *rust_helper_workqueue_work_pool(struct work_struct *work)
+{
+	return get_work_pool(work);
+}
+
+bool rust_helper_workqueue_is_ordered(struct workqueue_struct *wq)
+{
+	return wq->flags & __WQ_ORDERED;
+}
+
+bool rust_helper_workqueue_is_unbound(struct workqueue_struct *wq)
+{
+	return wq->flags & WQ_UNBOUND;
+}
+
+void rust_helper_workqueue_pool_lock(struct worker_pool *pool)
+{
+	raw_spin_lock(&pool->lock);
+}
+
+void rust_helper_workqueue_pool_unlock(struct worker_pool *pool)
+{
+	raw_spin_unlock(&pool->lock);
+}
+
+struct pool_workqueue *
+rust_helper_workqueue_running_pwq_locked(struct worker_pool *pool,
+					 struct work_struct *work,
+					 struct workqueue_struct *wq)
+{
+	struct worker *worker = find_worker_executing_work(pool, work);
+
+	if (worker && worker->current_pwq->wq == wq)
+		return worker->current_pwq;
+	return NULL;
+}
+
+int rust_helper_workqueue_pwq_refcnt(struct pool_workqueue *pwq)
+{
+	return pwq->refcnt;
+}
+
+void rust_helper_workqueue_warn_zero_refcnt(struct workqueue_struct *wq,
+					    int cpu)
+{
+	WARN_ONCE(true, "workqueue: per-cpu pwq for %s on cpu%d has 0 refcnt",
+		  wq->name, cpu);
+}
+
+void rust_helper_workqueue_cpu_relax(void)
+{
+	cpu_relax();
+}
+
+bool rust_helper_workqueue_work_entry_empty(struct work_struct *work)
+{
+	return list_empty(&work->entry);
+}
+
+void rust_helper_workqueue_warn_work_queued(struct work_struct *work,
+					    struct workqueue_struct *wq)
+{
+	WARN_ON(!list_empty(&work->entry));
+}
+
+bool rust_helper_workqueue_pwq_inactive_empty(struct pool_workqueue *pwq)
+{
+	return list_empty(&pwq->inactive_works);
+}
+
+bool rust_helper_workqueue_pool_worklist_empty(struct worker_pool *pool)
+{
+	return list_empty(&pool->worklist);
+}
+
+void rust_helper_workqueue_trace_queue(int requested_cpu,
+				       struct pool_workqueue *pwq,
+				       struct work_struct *work)
+{
+	trace_workqueue_queue_work(requested_cpu, pwq, work);
+}
+
+unsigned int rust_helper_workqueue_prepare_queue(struct pool_workqueue *pwq)
+{
+	pwq->nr_in_flight[pwq->work_color]++;
+	return work_color_to_flags(pwq->work_color);
+}
+
+unsigned int rust_helper_workqueue_inactive_flag(void)
+{
+	return WORK_STRUCT_INACTIVE;
+}
+
+void rust_helper_workqueue_cancel_queue(struct pool_workqueue *pwq,
+					struct worker_pool *pool,
+					struct work_struct *work)
+{
+	pwq->nr_in_flight[pwq->work_color]--;
+	set_work_pool_and_clear_pending(work, pool->id, pool_offq_flags(pool));
+}
+
+bool rust_helper_workqueue_pwq_tryinc_nr_active(struct pool_workqueue *pwq)
+{
+	return pwq_tryinc_nr_active(pwq, false);
+}
+
+void rust_helper_workqueue_set_progress(struct worker_pool *pool)
+{
+	pool->last_progress_ts = jiffies;
+}
+
+void rust_helper_workqueue_trace_activate(struct work_struct *work)
+{
+	trace_workqueue_activate_work(work);
+}
+
+void rust_helper_workqueue_insert_active(struct pool_workqueue *pwq,
+					 struct worker_pool *pool,
+					 struct work_struct *work,
+					 unsigned int flags)
+{
+	insert_work(pwq, work, &pool->worklist, flags);
+}
+
+void rust_helper_workqueue_insert_inactive(struct pool_workqueue *pwq,
+					   struct work_struct *work,
+					   unsigned int flags)
+{
+	insert_work(pwq, work, &pwq->inactive_works, flags);
+}
+
+void rust_helper_workqueue_kick_pool(struct worker_pool *pool,
+				     struct task_struct **wake_task)
+{
+	kick_pool_pick(pool, wake_task);
+}
+
+void rust_helper_workqueue_wake_task(struct task_struct *task)
+{
+	wake_up_process(task);
+}
+
+void rust_helper_workqueue_clear_pending(struct work_struct *work)
+{
+	struct work_offq_data offqd;
+
+	work_offqd_unpack(&offqd, *work_data_bits(work));
+	set_work_pool_and_clear_pending(work, offqd.pool_id,
+					work_offqd_pack_flags(&offqd));
+}
+
+void rust_helper_workqueue_clear_pending_for_pool(struct work_struct *work,
+						  struct worker_pool *pool)
+{
+	set_work_pool_and_clear_pending(work, pool->id, pool_offq_flags(pool));
+}
+
+struct pool_workqueue *
+rust_helper_workqueue_process_pwq(struct work_struct *work)
+{
+	return get_work_pwq(work);
+}
+
+void rust_helper_workqueue_process_prepare(
+	struct worker *worker, struct work_struct *work,
+	struct pool_workqueue *pwq,
+	struct rust_workqueue_process_context *context)
+{
+	struct worker_pool *pool = worker->pool;
+
+	lockdep_assert_held(&pool->lock);
+
+	debug_work_deactivate(work);
+	hash_add(pool->busy_hash, &worker->hentry, (unsigned long)work);
+	worker->current_work = work;
+	worker->current_func = work->func;
+	worker->current_pwq = pwq;
+	if (worker->task)
+		worker->current_at =
+			READ_ONCE(worker->task->se.sum_exec_runtime);
+	worker->current_start = jiffies;
+	context->work_data = *work_data_bits(work);
+	context->func = worker->current_func;
+	worker->current_color = get_work_color(context->work_data);
+	strscpy(worker->desc, pwq->wq->name, WORKER_DESC_LEN);
+	list_del_init(&work->entry);
+#ifdef CONFIG_LOCKDEP
+	lockdep_copy_map(&context->lockdep_map, &work->lockdep_map);
+#endif
+	context->bh_draining = pool->flags & POOL_BH_DRAINING;
+}
+
+void rust_helper_workqueue_process_publish(struct worker *worker,
+					   struct work_struct *work,
+					   struct pool_workqueue *pwq,
+					   struct task_struct **wake_task)
+{
+	struct worker_pool *pool = worker->pool;
+
+	if (unlikely(pwq->wq->flags & WQ_CPU_INTENSIVE))
+		worker_set_flags(worker, WORKER_CPU_INTENSIVE);
+
+	kick_pool_pick(pool, wake_task);
+	set_work_pool_and_clear_pending(work, pool->id, pool_offq_flags(pool));
+	pwq->stats[PWQ_STAT_STARTED]++;
+}
+
+void rust_helper_workqueue_process_enter(
+	struct worker *worker, struct work_struct *work,
+	struct pool_workqueue *pwq,
+	struct rust_workqueue_process_context *context,
+	struct task_struct *wake_task)
+{
+	struct worker_pool *pool = worker->pool;
+
+	rcu_read_lock();
+	raw_spin_unlock_irq(&pool->lock);
+	if (wake_task)
+		wake_up_process(wake_task);
+	rcu_read_unlock();
+
+	context->rcu_start_depth = rcu_preempt_depth();
+	context->lockdep_start_depth = lockdep_depth(current);
+	if (!context->bh_draining)
+		lock_map_acquire(pwq->wq->lockdep_map);
+#ifdef CONFIG_LOCKDEP
+	lock_map_acquire(&context->lockdep_map);
+#endif
+	lockdep_invariant_state(true);
+	trace_workqueue_execute_start(work);
+}
+
+void rust_helper_workqueue_process_leave(
+	struct worker *worker, struct work_struct *work,
+	struct pool_workqueue *pwq,
+	struct rust_workqueue_process_context *context)
+{
+	struct worker_pool *pool = worker->pool;
+
+	trace_workqueue_execute_end(work, context->func);
+#ifdef CONFIG_LOCKDEP
+	lock_map_release(&context->lockdep_map);
+#endif
+	if (!context->bh_draining)
+		lock_map_release(pwq->wq->lockdep_map);
+
+	if (unlikely((worker->task && in_atomic()) ||
+		     lockdep_depth(current) != context->lockdep_start_depth ||
+		     rcu_preempt_depth() != context->rcu_start_depth)) {
+		pr_err("BUG: workqueue leaked atomic, lock or RCU: %s[%d]\n"
+		       "     preempt=0x%08x lock=%d->%d RCU=%d->%d workfn=%ps\n",
+		       current->comm, task_pid_nr(current), preempt_count(),
+		       context->lockdep_start_depth, lockdep_depth(current),
+		       context->rcu_start_depth, rcu_preempt_depth(),
+		       context->func);
+		debug_show_held_locks(current);
+		dump_stack();
+	}
+
+	if (worker->task)
+		cond_resched();
+
+	raw_spin_lock_irq(&pool->lock);
+	pwq->stats[PWQ_STAT_COMPLETED]++;
+	worker_clr_flags(worker, WORKER_CPU_INTENSIVE);
+	worker->last_func = worker->current_func;
+	hash_del(&worker->hentry);
+	worker->current_work = NULL;
+	worker->current_func = NULL;
+	worker->current_pwq = NULL;
+	worker->current_color = INT_MAX;
+	pwq_dec_nr_in_flight(pwq, context->work_data);
+}
+
+#endif /* CONFIG_RUST_WORKQUEUE_WORK_LIFECYCLE */
 
 /*
  * Scheduled on pwq_release_worker by put_pwq() when an unbound pwq hits zero

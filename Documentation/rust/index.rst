@@ -163,6 +163,7 @@ more details.
     native-futex-pi-owner
     native-rtmutex-pi-transition
     native-workqueue-pool-lifecycle
+    native-workqueue-work-lifecycle
     itimer
     timerqueue
     native-timer-wheel
