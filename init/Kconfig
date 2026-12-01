@@ -1447,6 +1447,24 @@ config RUST_SCHED_RT_PLACE_PICK
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_SCHED_DL_ADMIT_PICK
+	bool "Rust implementation of deadline admission and pickup"
+	depends on RUST && SMP
+	default y
+	help
+	  Use Rust to directly define deadline bandwidth admission, wake
+	  placement, and earliest-deadline task pickup. Rust owns admission
+	  classification and accounting order, wake migration decisions, the
+	  earliest-deadline destination test, runnable checks, DL server retry
+	  policy, and terminal task selection.
+
+	  Bandwidth storage, root-domain and capacity primitives, CPUDL
+	  placement, runqueue and deadline-tree layout, RCU, locks, server
+	  callbacks, and the fallback definitions remain in C.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_SCHED_LOAD_BALANCE
 	bool "Rust implementation of periodic and idle scheduler balancing"
 	depends on RUST

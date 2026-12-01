@@ -1123,6 +1123,51 @@ Real-time placement and pickup
   diagnostic matrix, and matching wake, capacity, priority, group, pickup, and
   fallback order.
 
+Deadline admission and pickup
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-dl-admit-pick`.
+
+  Rust directly defines the production ``sched_dl_overflow()``,
+  ``select_task_rq_dl()``, and ``pick_task_dl()`` entries. Rust owns
+  special-server and unchanged-bandwidth admission, enter/change/leave/reject
+  classification, root-domain overflow rejection, bandwidth commit and
+  utilization order, wake donor and capacity decisions, earliest-deadline
+  destination admission, the runnable gate, deadline-server retry policy, and
+  terminal task selection. C retains task, runqueue, root-domain, bandwidth,
+  and deadline-tree layout, capacity and policy predicates, bandwidth
+  counters, CPUDL and later-runqueue search, root-entity lookup, RCU, locks,
+  server callbacks, task conversion, accounting primitives, balancing, and
+  scheduling-class registration.
+
+  Test: Native, KASAN, and lockdep passed eight focused cases at SMP4 and SMP1.
+  The cases cover real and concurrent SCHED_DEADLINE tasks, repeated task
+  cycles, admission transitions, overflow boundaries, wake placement,
+  earliest-deadline and server pickup, and failure injection. Fallback and
+  C-only passed the three real deadline task cases at both CPU counts. All
+  runs reached the expected missing-root-filesystem panic, and the KASAN logs
+  contain no report.
+
+  Symbol inspection shows all three production entries in native
+  ``rust/kernel.o``. Native ``kernel/sched/build_policy.o`` contains the helper
+  boundary and undefined references to all three entries. Fallback and C-only
+  keep their C entries and expose no Rust production symbol. No production
+  entry, helper, or test symbol is exported. The production Rust object
+  contains no counters or injection state. Production SMP4 and SMP1 startup
+  reached the expected missing-root-filesystem panic.
+
+  Targeted Rustfmt, Clippy, rustdoc, focused Sphinx, strict checkpatch,
+  changed-hunk clang-format, and diff checks pass. The repository-wide Rustfmt
+  check retains formatting failures in Rust modules outside this package.
+
+  Risk: A wrong admission class can admit an overloaded root domain or corrupt
+  a concurrent parameter change. A wrong wake decision can move a task behind
+  an earlier deadline. A wrong pickup decision can omit a deadline server or
+  return a non-runnable task. The exit condition is one production definition
+  for each entry in every configuration class, a clean focused and diagnostic
+  matrix, and matching admission, accounting, wake, capacity, CPUDL, server,
+  and pickup order.
+
 Address-space user lifetime
   Status: ``migrated``.
 

@@ -22,6 +22,7 @@
 #include <uapi/linux/sched/types.h>
 #include "sched.h"
 #include "pelt.h"
+#include <linux/sched-rust.h>
 
 /*
  * Default limits for DL period; on the top end we guard against small util
@@ -2603,6 +2604,7 @@ static inline bool dl_task_is_earliest_deadline(struct task_struct *p,
 
 static int find_later_rq(struct task_struct *task);
 
+#ifndef CONFIG_RUST_SCHED_DL_ADMIT_PICK
 static int
 select_task_rq_dl(struct task_struct *p, int cpu, int flags)
 {
@@ -2651,6 +2653,50 @@ select_task_rq_dl(struct task_struct *p, int cpu, int flags)
 
 	return cpu;
 }
+#else
+static_assert(RUST_SCHED_DL_WAKE_TTWU == WF_TTWU);
+
+struct rq *rust_helper_sched_dl_rq(int cpu)
+{
+	return cpu_rq(cpu);
+}
+
+void rust_helper_sched_dl_rcu_read_lock(void)
+{
+	rcu_read_lock();
+}
+
+void rust_helper_sched_dl_rcu_read_unlock(void)
+{
+	rcu_read_unlock();
+}
+
+void rust_helper_sched_dl_wakeup_state(struct rq *rq, struct task_struct *p,
+				       int cpu,
+				       struct rust_sched_dl_wakeup_state *state)
+{
+	struct task_struct *curr = READ_ONCE(rq->curr);
+	struct task_struct *donor = READ_ONCE(rq->donor);
+
+	state->donor_is_dl = donor && dl_task(donor);
+	state->task_preempts_donor = state->donor_is_dl &&
+				     dl_entity_preempt(&p->dl, &donor->dl);
+	state->asym_cpucap = sched_asym_cpucap_active();
+	state->task_fits = !state->asym_cpucap || dl_task_fits_capacity(p, cpu);
+	state->curr_nr_cpus_allowed = curr ? curr->nr_cpus_allowed : 0;
+	state->task_nr_cpus_allowed = p->nr_cpus_allowed;
+}
+
+int rust_helper_sched_dl_find_later_rq(struct task_struct *p)
+{
+	return find_later_rq(p);
+}
+
+bool rust_helper_sched_dl_target_earliest(struct task_struct *p, int cpu)
+{
+	return dl_task_is_earliest_deadline(p, cpu_rq(cpu));
+}
+#endif /* CONFIG_RUST_SCHED_DL_ADMIT_PICK */
 
 static void migrate_task_rq_dl(struct task_struct *p, int new_cpu __maybe_unused)
 {
@@ -2814,6 +2860,7 @@ static struct sched_dl_entity *pick_next_dl_entity(struct dl_rq *dl_rq)
  * __pick_next_task_dl - Helper to pick the next -deadline task to run.
  * @rq: The runqueue to pick the next task from.
  */
+#ifndef CONFIG_RUST_SCHED_DL_ADMIT_PICK
 static struct task_struct *__pick_task_dl(struct rq *rq, struct rq_flags *rf)
 {
 	struct sched_dl_entity *dl_se;
@@ -2845,6 +2892,49 @@ static struct task_struct *pick_task_dl(struct rq *rq, struct rq_flags *rf)
 {
 	return __pick_task_dl(rq, rf);
 }
+#else
+bool rust_helper_sched_dl_runnable(struct rq *rq)
+{
+	return sched_dl_runnable(rq);
+}
+
+struct sched_dl_entity *rust_helper_sched_dl_root_entity(struct rq *rq)
+{
+	struct sched_dl_entity *dl_se = pick_next_dl_entity(&rq->dl);
+
+	WARN_ON_ONCE(!dl_se);
+	return dl_se;
+}
+
+bool rust_helper_sched_dl_is_server(struct sched_dl_entity *dl_se)
+{
+	return dl_server(dl_se);
+}
+
+struct task_struct *
+rust_helper_sched_dl_server_pick(struct sched_dl_entity *dl_se,
+				 struct rq_flags *rf)
+{
+	return dl_se->server_pick_task(dl_se, rf);
+}
+
+void rust_helper_sched_dl_server_stop(struct sched_dl_entity *dl_se)
+{
+	dl_server_stop(dl_se);
+}
+
+void rust_helper_sched_dl_set_server(struct rq *rq,
+				     struct sched_dl_entity *dl_se)
+{
+	rq->dl_server = dl_se;
+}
+
+struct task_struct *
+rust_helper_sched_dl_entity_task(struct sched_dl_entity *dl_se)
+{
+	return dl_task_of(dl_se);
+}
+#endif /* CONFIG_RUST_SCHED_DL_ADMIT_PICK */
 
 static void put_prev_task_dl(struct rq *rq, struct task_struct *p, struct task_struct *next)
 {
@@ -3776,6 +3866,7 @@ void sched_dl_do_global(void)
  *
  * This function is called while holding p's rq->lock.
  */
+#ifndef CONFIG_RUST_SCHED_DL_ADMIT_PICK
 int sched_dl_overflow(struct task_struct *p, int policy,
 		      const struct sched_attr *attr)
 {
@@ -3833,6 +3924,66 @@ int sched_dl_overflow(struct task_struct *p, int policy,
 
 	return err;
 }
+#else
+void rust_helper_sched_dl_admission_snapshot(
+	struct task_struct *p, int policy, const struct sched_attr *attr,
+	struct rust_sched_dl_admission *state)
+{
+	u64 period = attr->sched_period ?: attr->sched_deadline;
+
+	*state = (struct rust_sched_dl_admission){
+		.special = attr->sched_flags & SCHED_FLAG_SUGOV,
+		.policy_is_dl = dl_policy(policy),
+		.task_has_dl = task_has_dl_policy(p),
+		.cpu = task_cpu(p),
+		.old_bw = p->dl.dl_bw,
+		.new_bw = dl_policy(policy) ?
+				  to_ratio(period, attr->sched_runtime) :
+				  0,
+	};
+	state->unchanged = state->new_bw == state->old_bw && state->task_has_dl;
+}
+
+void rust_helper_sched_dl_admission_lock(struct task_struct *p,
+					 struct rust_sched_dl_admission *state)
+{
+	struct dl_bw *dl_b = dl_bw_of(state->cpu);
+	unsigned long cap;
+
+	raw_spin_lock(&dl_b->lock);
+	state->root_bw = dl_b;
+	state->cpus = dl_bw_cpus(state->cpu);
+	cap = dl_bw_capacity(state->cpu);
+	state->root_infinite = dl_b->bw == -1;
+	state->root_total_bw = dl_b->total_bw;
+	state->root_capacity_bw = 0;
+	if (!state->root_infinite)
+		state->root_capacity_bw = cap_scale(dl_b->bw, cap);
+	state->inactive_active = hrtimer_active(&p->dl.inactive_timer);
+}
+
+void rust_helper_sched_dl_admission_unlock(struct rust_sched_dl_admission *state)
+{
+	raw_spin_unlock(&state->root_bw->lock);
+}
+
+void rust_helper_sched_dl_admission_sub(struct rust_sched_dl_admission *state,
+					u64 bw)
+{
+	__dl_sub(state->root_bw, bw, state->cpus);
+}
+
+void rust_helper_sched_dl_admission_add(struct rust_sched_dl_admission *state,
+					u64 bw)
+{
+	__dl_add(state->root_bw, bw, state->cpus);
+}
+
+void rust_helper_sched_dl_change_utilization(struct task_struct *p, u64 new_bw)
+{
+	dl_change_utilization(p, new_bw);
+}
+#endif /* CONFIG_RUST_SCHED_DL_ADMIT_PICK */
 
 /*
  * This function initializes the sched_dl_entity of a newly becoming

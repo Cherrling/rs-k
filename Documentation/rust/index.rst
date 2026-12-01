@@ -156,6 +156,7 @@ more details.
     native-sched-load-balance
     native-sched-task-migration
     cpupri
+    native-dl-admit-pick
     itimer
     timerqueue
     native-timer-wheel

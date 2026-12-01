@@ -379,6 +379,8 @@ pub mod scatterlist;
     CONFIG_RUST_SCHED_CORE_PICK_TASK
 ))]
 mod sched_core;
+#[cfg(CONFIG_RUST_SCHED_DL_ADMIT_PICK)]
+mod sched_dl;
 #[cfg(CONFIG_RUST_SCHED_FAIR_PICK)]
 mod sched_fair_pick;
 #[cfg(CONFIG_RUST_SCHED_FAIR_DEQUEUE)]

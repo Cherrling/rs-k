@@ -11,6 +11,9 @@ struct cpumask;
 struct sched_class;
 struct sched_domain;
 struct sched_entity;
+struct sched_attr;
+struct sched_dl_entity;
+struct dl_bw;
 struct wake_q_head;
 struct wake_q_node;
 
@@ -1000,6 +1003,119 @@ bool rust_sched_rt_test_should_fail(unsigned int stage);
 #endif
 
 #endif /* CONFIG_RUST_SCHED_RT_PLACE_PICK */
+
+#ifdef CONFIG_RUST_SCHED_DL_ADMIT_PICK
+
+#define RUST_SCHED_DL_WAKE_TTWU 0x08
+
+#define RUST_SCHED_DL_ADMISSION_REJECT 0
+#define RUST_SCHED_DL_ADMISSION_ENTER 1
+#define RUST_SCHED_DL_ADMISSION_CHANGE 2
+#define RUST_SCHED_DL_ADMISSION_LEAVE 3
+
+#define RUST_SCHED_DL_PICK_IDLE 0
+#define RUST_SCHED_DL_PICK_TASK 1
+#define RUST_SCHED_DL_PICK_RETRY 2
+
+#define RUST_SCHED_DL_STAGE_ENTRY 0
+#define RUST_SCHED_DL_STAGE_ADMISSION_EARLY 1
+#define RUST_SCHED_DL_STAGE_ADMISSION_LOCKED 2
+#define RUST_SCHED_DL_STAGE_ADMISSION_COMMIT 3
+#define RUST_SCHED_DL_STAGE_ADMISSION_REJECT 4
+#define RUST_SCHED_DL_STAGE_WAKE_SNAPSHOT 5
+#define RUST_SCHED_DL_STAGE_WAKE_SEARCH 6
+#define RUST_SCHED_DL_STAGE_WAKE_TARGET 7
+#define RUST_SCHED_DL_STAGE_WAKE_COMPLETE 8
+#define RUST_SCHED_DL_STAGE_PICK_ENTRY 9
+#define RUST_SCHED_DL_STAGE_PICK_RUNNABLE 10
+#define RUST_SCHED_DL_STAGE_PICK_ENTITY 11
+#define RUST_SCHED_DL_STAGE_PICK_SERVER 12
+#define RUST_SCHED_DL_STAGE_PICK_TASK 13
+#define RUST_SCHED_DL_STAGE_PICK_RETRY 14
+#define RUST_SCHED_DL_STAGE_COMPLETE 15
+#define RUST_SCHED_DL_STAGE_COUNT 16
+
+struct rust_sched_dl_admission {
+	bool special;
+	bool unchanged;
+	bool policy_is_dl;
+	bool task_has_dl;
+	bool root_infinite;
+	bool inactive_active;
+	int cpu;
+	int cpus;
+	u64 old_bw;
+	u64 new_bw;
+	u64 root_total_bw;
+	u64 root_capacity_bw;
+	struct dl_bw *root_bw;
+};
+
+struct rust_sched_dl_wakeup_state {
+	bool donor_is_dl;
+	bool task_preempts_donor;
+	bool asym_cpucap;
+	bool task_fits;
+	int curr_nr_cpus_allowed;
+	int task_nr_cpus_allowed;
+};
+
+int sched_dl_overflow(struct task_struct *p, int policy,
+		      const struct sched_attr *attr);
+int select_task_rq_dl(struct task_struct *p, int cpu, int flags);
+struct task_struct *pick_task_dl(struct rq *rq, struct rq_flags *rf);
+
+void rust_helper_sched_dl_admission_snapshot(
+	struct task_struct *p, int policy, const struct sched_attr *attr,
+	struct rust_sched_dl_admission *state);
+void rust_helper_sched_dl_admission_lock(struct task_struct *p,
+					 struct rust_sched_dl_admission *state);
+void rust_helper_sched_dl_admission_unlock(
+	struct rust_sched_dl_admission *state);
+void rust_helper_sched_dl_admission_sub(struct rust_sched_dl_admission *state,
+					u64 bw);
+void rust_helper_sched_dl_admission_add(struct rust_sched_dl_admission *state,
+					u64 bw);
+void rust_helper_sched_dl_change_utilization(struct task_struct *p, u64 new_bw);
+struct rq *rust_helper_sched_dl_rq(int cpu);
+void rust_helper_sched_dl_rcu_read_lock(void);
+void rust_helper_sched_dl_rcu_read_unlock(void);
+void rust_helper_sched_dl_wakeup_state(struct rq *rq, struct task_struct *p,
+				       int cpu,
+				       struct rust_sched_dl_wakeup_state *state);
+int rust_helper_sched_dl_find_later_rq(struct task_struct *p);
+bool rust_helper_sched_dl_target_earliest(struct task_struct *p, int cpu);
+bool rust_helper_sched_dl_runnable(struct rq *rq);
+struct sched_dl_entity *rust_helper_sched_dl_root_entity(struct rq *rq);
+bool rust_helper_sched_dl_is_server(struct sched_dl_entity *dl_se);
+struct task_struct *
+rust_helper_sched_dl_server_pick(struct sched_dl_entity *dl_se,
+				 struct rq_flags *rf);
+void rust_helper_sched_dl_server_stop(struct sched_dl_entity *dl_se);
+void rust_helper_sched_dl_set_server(struct rq *rq,
+				     struct sched_dl_entity *dl_se);
+struct task_struct *
+rust_helper_sched_dl_entity_task(struct sched_dl_entity *dl_se);
+
+#ifdef CONFIG_KUNIT
+bool rust_sched_dl_test_overflow(bool infinite, u64 capacity, u64 total,
+				 u64 old_bw, u64 new_bw);
+unsigned int rust_sched_dl_test_admission(bool policy_dl, bool task_has_dl,
+					  bool overflow);
+bool rust_sched_dl_test_wake(bool donor_dl, bool curr_exclusive,
+			     bool task_preempts, bool task_migratable,
+			     bool asym_cpucap, bool task_fits);
+unsigned int rust_sched_dl_test_pick(bool runnable, bool entity, bool server,
+				     bool server_task);
+void rust_sched_dl_test_record(unsigned int stage);
+void rust_sched_dl_test_reset(void);
+unsigned int rust_sched_dl_test_count(unsigned int stage);
+unsigned int rust_sched_dl_test_failure_count(void);
+void rust_sched_dl_test_fail_next(unsigned int stage);
+bool rust_sched_dl_test_should_fail(unsigned int stage);
+#endif
+
+#endif /* CONFIG_RUST_SCHED_DL_ADMIT_PICK */
 
 #ifdef CONFIG_RUST_SCHED_PICK_NEXT_TASK
 

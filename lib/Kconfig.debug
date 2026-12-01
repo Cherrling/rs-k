@@ -2773,6 +2773,23 @@ config SCHED_RT_PLACE_PICK_KUNIT_TEST
 
 	  If unsure, say N.
 
+config SCHED_DL_ADMIT_PICK_KUNIT_TEST
+	bool "KUnit test for deadline admission and pickup" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y && SMP
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit tests for deadline bandwidth admission,
+	  wake migration, earliest-deadline destination checks, concurrency,
+	  repeated deadline task cycles, DL server pickup, and failure
+	  injection.
+
+	  The native Rust implementation adds decision, stage-counter, and
+	  failure cases. Real deadline task admission, wake, and pickup cases
+	  run with either the C implementation or the native Rust
+	  implementation.
+
+	  If unsure, say N.
+
 config MM_LIFETIME_KUNIT_TEST
 	bool "KUnit test for address-space reference lifetime" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y && MMU

@@ -139,7 +139,7 @@ B      10     ``fair-runtime-accounting``   complete       Runtime, load, and cl
 B      11     ``fair-wake-affine``          complete       Wakeup placement and affinity.
 B      12     ``fair-idle-sibling``         complete       Idle CPU and sibling selection.
 B      13     ``rt-place-pick``             complete       Real-time placement and pickup.
-B      14     ``deadline-admit-pick``       pending        Admission and earliest-deadline selection.
+B      14     ``deadline-admit-pick``       complete       Admission and earliest-deadline selection.
 C      15     ``futex-wait-wake``           pending        Wait, wake, and timeout transitions.
 C      16     ``futex-requeue``             pending        Requeue validation and move atomicity.
 C      17     ``futex-pi-owner``            pending        PI owner and waiter chain state.
