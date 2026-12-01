@@ -99,6 +99,7 @@
 #include <linux/futex-rust.h>
 #include <linux/rtmutex-rust.h>
 #include <linux/workqueue-rust.h>
+#include <linux/rcu-callback-rust.h>
 #include <linux/fwctl.h>
 #include <linux/fs.h>
 #include <linux/inode-rust.h>

@@ -1435,6 +1435,50 @@ Work-item queue and execution lifecycle
   every configuration class, a clean focused and diagnostic matrix, and
   matching pending, pwq, active, execution, completion, and wake order.
 
+Tree RCU callback lifecycle
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-rcu-callback-lifecycle`.
+
+  Rust directly defines ``call_rcu()`` and ``rcu_do_batch()``. Rust also
+  defines ``call_rcu_hurry()`` when ``CONFIG_RCU_LAZY`` is enabled. Rust owns
+  callback validation, head preparation, lazy and hurry policy, per-CPU
+  handoff selection, batch extraction, callback invocation, time limits,
+  requeue decisions, and release accounting. C retains callback, RCU-data, and
+  callback-list layouts, locks, IRQ primitives, debugobjects, KASAN
+  annotation, NOCB internals, tracepoints, grace-period state, callback ABI,
+  and the complete fallback implementation.
+
+  Test: Native, KASAN, lockdep, and PREEMPT_RT passed five focused cases at
+  SMP4 and SMP1. The cases cover ordinary callback execution, hurry callback
+  execution, a 64-callback batch, RCU-work handoff with repeated flush, and
+  queue-entry failure recovery. Fallback and C-only passed four real callback
+  cases at both CPU counts. All runs reached the expected
+  missing-root-filesystem panic. The KASAN logs contain no report, and the
+  lockdep and PREEMPT_RT logs contain no dependency warning.
+
+  A separate lazy/NOCB diagnostic enabled ``CONFIG_RCU_LAZY`` and offloaded
+  every CPU. Native passed five cases and fallback passed four cases at both
+  CPU counts. It confirmed the independent Rust and C ``call_rcu_hurry()``
+  definitions. Production non-RT and PREEMPT_RT SMP4 and SMP1 startup reached
+  the expected missing-root-filesystem panic. Production targets passed
+  ``W=1``.
+
+  Symbol inspection shows the native Rust definitions and no duplicate native
+  C definitions. Fallback and C-only retain their C implementations. The
+  linked production image has no callback-lifecycle test symbol. Automatic
+  Rust export metadata excludes production and test symbols. Disassembly
+  shows direct calls to the Rust entries without a wrapper or tail-call
+  adapter.
+
+  Risk: A duplicate queue can corrupt the callback list. Incorrect IRQ or
+  NOCB state can lose a wakeup. A wrong lazy decision can delay a
+  latency-sensitive callback. A batch extraction or requeue error can lose
+  callbacks or retain stale counts. The exit condition is one production
+  definition in every configuration class, a clean focused and diagnostic
+  matrix, and matching validation, handoff, invocation, throttle, requeue, and
+  release order.
+
 Address-space user lifetime
   Status: ``migrated``.
 

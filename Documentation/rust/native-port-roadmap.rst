@@ -146,7 +146,7 @@ C      17     ``futex-pi-owner``            complete       PI owner and waiter c
 C      18     ``rtmutex-pi-transition``     complete       PI lock and owner transitions.
 C      19     ``workqueue-pool-lifecycle``  complete       Worker-pool create and teardown.
 C      20     ``workqueue-work-lifecycle``  complete       Work queue, execute, and completion.
-C      21     ``rcu-callback-lifecycle``    pending        Callback queue, invoke, and release.
+C      21     ``rcu-callback-lifecycle``    complete       Callback queue, invoke, and release.
 D      22     ``rmap-map-unmap``            pending        Reverse-map insertion and removal.
 D      23     ``anon-page-fault``           pending        Anonymous fault and PTE state.
 D      24     ``file-page-fault``           pending        File-backed fault and read policy.

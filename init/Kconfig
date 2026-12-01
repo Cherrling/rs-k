@@ -1567,6 +1567,25 @@ config RUST_WORKQUEUE_WORK_LIFECYCLE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_RCU_CALLBACK_LIFECYCLE
+	bool "Rust implementation of Tree RCU callback lifecycle"
+	depends on RUST && TREE_RCU
+	default y
+	help
+	  Use Rust to directly define call_rcu() and rcu_do_batch(). Rust
+	  also defines call_rcu_hurry() when CONFIG_RCU_LAZY is enabled.
+	  Rust owns callback validation, head preparation, per-CPU enqueue
+	  selection, lazy and hurry policy, NOCB handoff, batch extraction
+	  orchestration, callback invocation, time limits, requeue decisions,
+	  and release accounting.
+
+	  RCU callback-list layouts, locks, IRQ primitives, debug-head state,
+	  NOCB internals, tracepoints, grace-period state, and the complete
+	  fallback implementation remain in C.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_SCHED_LOAD_BALANCE
 	bool "Rust implementation of periodic and idle scheduler balancing"
 	depends on RUST

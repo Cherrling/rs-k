@@ -164,6 +164,7 @@ more details.
     native-rtmutex-pi-transition
     native-workqueue-pool-lifecycle
     native-workqueue-work-lifecycle
+    native-rcu-callback-lifecycle
     itimer
     timerqueue
     native-timer-wheel

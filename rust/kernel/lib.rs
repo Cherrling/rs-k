@@ -177,6 +177,8 @@ mod rtmutex_pi_transition;
 mod workqueue_pool_lifecycle;
 #[cfg(CONFIG_RUST_WORKQUEUE_WORK_LIFECYCLE)]
 mod workqueue_work_lifecycle;
+#[cfg(CONFIG_RUST_RCU_CALLBACK_LIFECYCLE)]
+mod rcu_callback_lifecycle;
 #[cfg(CONFIG_RUST_GENRADIX)]
 mod genradix;
 #[cfg(CONFIG_GPU_BUDDY = "y")]

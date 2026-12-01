@@ -1473,6 +1473,9 @@ rust_unexported_symbols := \
 	rust_workqueue_put_unbound_pool \
 	__queue_work \
 	process_one_work \
+	call_rcu \
+	call_rcu_hurry \
+	rcu_do_batch \
 	rust_workqueue_pool_test_create \
 	rust_futex_test_wake_entry \
 	rust_futex_test_wake_limit \
@@ -1507,7 +1510,11 @@ rust_unexported_symbols := \
 	rust_workqueue_work_test_reset \
 	rust_workqueue_work_test_count \
 	rust_workqueue_work_test_failure_count \
-	rust_workqueue_work_test_fail_next
+	rust_workqueue_work_test_fail_next \
+	rust_rcu_callback_test_reset \
+	rust_rcu_callback_test_count \
+	rust_rcu_callback_test_failure_count \
+	rust_rcu_callback_test_fail_next
 
 # Rust-defined public symbols whose metadata remains in C because the
 # non-GPL list above only covers ordinary exports.

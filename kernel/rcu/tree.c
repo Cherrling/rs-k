@@ -64,6 +64,7 @@
 #include <linux/mm.h>
 #include <linux/kasan.h>
 #include <linux/context_tracking.h>
+#include <linux/rcu-callback-rust.h>
 #include "../time/tick-internal.h"
 
 #include "tree.h"
@@ -2570,6 +2571,7 @@ static bool rcu_do_batch_check_time(long count, long tlimit,
  * Invoke any RCU callbacks that have made it to the end of their grace
  * period.  Throttle as specified by rdp->blimit.
  */
+#ifndef CONFIG_RUST_RCU_CALLBACK_LIFECYCLE
 static void rcu_do_batch(struct rcu_data *rdp)
 {
 	long bl;
@@ -2717,6 +2719,7 @@ static void rcu_do_batch(struct rcu_data *rdp)
 
 	tick_dep_clear_task(current, TICK_DEP_BIT_RCU);
 }
+#endif /* CONFIG_RUST_RCU_CALLBACK_LIFECYCLE */
 
 /*
  * This function is invoked from each scheduling-clock interrupt,
@@ -3148,6 +3151,7 @@ static void check_cb_ovld(struct rcu_data *rdp)
 	raw_spin_unlock_rcu_node(rnp);
 }
 
+#ifndef CONFIG_RUST_RCU_CALLBACK_LIFECYCLE
 static void
 __call_rcu_common(struct rcu_head *head, rcu_callback_t func, bool lazy_in)
 {
@@ -3205,6 +3209,7 @@ __call_rcu_common(struct rcu_head *head, rcu_callback_t func, bool lazy_in)
 		call_rcu_core(rdp, head, flags);
 	local_irq_restore(flags);
 }
+#endif /* CONFIG_RUST_RCU_CALLBACK_LIFECYCLE */
 
 #ifdef CONFIG_RCU_LAZY
 static bool enable_rcu_lazy __read_mostly = !IS_ENABLED(CONFIG_RCU_LAZY_DEFAULT_OFF);
@@ -3230,10 +3235,12 @@ module_param(enable_rcu_lazy, bool, 0444);
  * reuses call_rcu()'s logic. Refer to call_rcu() for more details about memory
  * ordering and other functionality.
  */
+#ifndef CONFIG_RUST_RCU_CALLBACK_LIFECYCLE
 void call_rcu_hurry(struct rcu_head *head, rcu_callback_t func)
 {
 	__call_rcu_common(head, func, false);
 }
+#endif /* CONFIG_RUST_RCU_CALLBACK_LIFECYCLE */
 EXPORT_SYMBOL_GPL(call_rcu_hurry);
 #else
 #define enable_rcu_lazy		false
@@ -3296,11 +3303,263 @@ EXPORT_SYMBOL_GPL(call_rcu_hurry);
  * on low-utilization battery-powered devices.  To avoid this delay,
  * in latency-sensitive kernel code, use call_rcu_hurry().
  */
+#ifndef CONFIG_RUST_RCU_CALLBACK_LIFECYCLE
 void call_rcu(struct rcu_head *head, rcu_callback_t func)
 {
 	__call_rcu_common(head, func, enable_rcu_lazy);
 }
+#endif /* CONFIG_RUST_RCU_CALLBACK_LIFECYCLE */
 EXPORT_SYMBOL_GPL(call_rcu);
+
+#ifdef CONFIG_RUST_RCU_CALLBACK_LIFECYCLE
+
+void rust_helper_rcu_head_misaligned(struct rcu_head *head)
+{
+	WARN_ON_ONCE((unsigned long)head & (sizeof(void *) - 1));
+}
+
+bool rust_helper_rcu_callback_missing(rcu_callback_t func)
+{
+	return WARN_ON_ONCE(!func);
+}
+
+bool rust_helper_rcu_debug_head_queue(struct rcu_head *head)
+{
+	return debug_rcu_head_queue(head);
+}
+
+void rust_helper_rcu_report_double_free(struct rcu_head *head)
+{
+	static atomic_t doublefrees;
+
+	if (atomic_inc_return(&doublefrees) < 4) {
+		pr_err("__call_rcu_common(): Double-freed CB %p->%pS()!!!  ",
+		       head, head->func);
+		mem_dump_obj(head);
+	}
+	WRITE_ONCE(head->func, rcu_leak_callback);
+}
+
+void rust_helper_rcu_prepare_head(struct rcu_head *head, rcu_callback_t func)
+{
+	head->func = func;
+	head->next = NULL;
+	kasan_record_aux_stack(head);
+}
+
+bool rust_helper_rcu_default_lazy(void)
+{
+	return enable_rcu_lazy;
+}
+
+bool rust_helper_rcu_lazy_for(bool lazy_in)
+{
+	return lazy_in && !rcu_async_should_hurry();
+}
+
+unsigned long rust_helper_rcu_irq_save(void)
+{
+	unsigned long flags;
+
+	local_irq_save(flags);
+	return flags;
+}
+
+void rust_helper_rcu_irq_restore(unsigned long flags)
+{
+	local_irq_restore(flags);
+}
+
+struct rcu_data *rust_helper_rcu_current_rdp(void)
+{
+	return this_cpu_ptr(&rcu_data);
+}
+
+void rust_helper_rcu_check_online(struct rcu_data *rdp)
+{
+	RCU_LOCKDEP_WARN(!rcu_rdp_cpu_online(rdp),
+			 "Callback enqueued on offline CPU!");
+}
+
+bool rust_helper_rcu_cblist_enabled(struct rcu_data *rdp)
+{
+	return rcu_segcblist_is_enabled(&rdp->cblist);
+}
+
+void rust_helper_rcu_prepare_cblist(struct rcu_data *rdp)
+{
+	WARN_ON_ONCE(rcu_scheduler_active != RCU_SCHEDULER_INACTIVE);
+	WARN_ON_ONCE(!rcu_is_watching());
+	if (rcu_segcblist_empty(&rdp->cblist))
+		rcu_segcblist_init(&rdp->cblist);
+}
+
+void rust_helper_rcu_check_overload(struct rcu_data *rdp)
+{
+	check_cb_ovld(rdp);
+}
+
+bool rust_helper_rcu_rdp_offloaded(struct rcu_data *rdp)
+{
+	return rcu_rdp_is_offloaded(rdp);
+}
+
+void rust_helper_rcu_call_nocb(struct rcu_data *rdp, struct rcu_head *head,
+			       unsigned long flags, bool lazy)
+{
+	call_rcu_nocb(rdp, head, flags, lazy);
+}
+
+void rust_helper_rcu_call_core(struct rcu_data *rdp, struct rcu_head *head,
+			       unsigned long flags)
+{
+	call_rcu_core(rdp, head, flags);
+}
+
+bool rust_helper_rcu_batch_ready(struct rcu_data *rdp)
+{
+	return rcu_segcblist_ready_cbs(&rdp->cblist);
+}
+
+void rust_helper_rcu_batch_empty(struct rcu_data *rdp)
+{
+	trace_rcu_batch_start(rcu_state.name, rcu_segcblist_n_cbs(&rdp->cblist),
+			      0);
+	trace_rcu_batch_end(rcu_state.name, 0,
+			    !rcu_segcblist_empty(&rdp->cblist), need_resched(),
+			    is_idle_task(current),
+			    rcu_is_callbacks_kthread(rdp));
+}
+
+void rust_helper_rcu_batch_extract(struct rcu_data *rdp,
+				   struct rust_rcu_batch_context *context)
+{
+	long pending;
+	int div;
+
+	rcu_cblist_init(&context->rcl);
+	rcu_nocb_lock_irqsave(rdp, context->flags);
+	WARN_ON_ONCE(cpu_is_offline(smp_processor_id()));
+	pending = rcu_segcblist_get_seglen(&rdp->cblist, RCU_DONE_TAIL);
+	div = READ_ONCE(rcu_divisor);
+	div = div < 0			 ? 7 :
+	      div > sizeof(long) * 8 - 2 ? sizeof(long) * 8 - 2 :
+					   div;
+	context->bl = max(rdp->blimit, pending >> div);
+	if ((in_serving_softirq() ||
+	     rdp->rcu_cpu_kthread_status == RCU_KTHREAD_RUNNING) &&
+	    (IS_ENABLED(CONFIG_RCU_DOUBLE_CHECK_CB_TIME) ||
+	     unlikely(context->bl > 100))) {
+		const long npj = NSEC_PER_SEC / HZ;
+		long rrn = READ_ONCE(rcu_resched_ns);
+
+		rrn = clamp(rrn, NSEC_PER_MSEC, NSEC_PER_SEC);
+		context->tlimit = local_clock() + rrn;
+		context->jlimit = jiffies + (rrn + npj + 1) / npj;
+		context->jlimit_check = true;
+	} else {
+		context->tlimit = 0;
+		context->jlimit = 0;
+		context->jlimit_check = false;
+	}
+	trace_rcu_batch_start(rcu_state.name, rcu_segcblist_n_cbs(&rdp->cblist),
+			      context->bl);
+	rcu_segcblist_extract_done_cbs(&rdp->cblist, &context->rcl);
+	if (rcu_rdp_is_offloaded(rdp))
+		rdp->qlen_last_fqs_check = rcu_segcblist_n_cbs(&rdp->cblist);
+	trace_rcu_segcb_stats(&rdp->cblist, TPS("SegCbDequeued"));
+	rcu_nocb_unlock_irqrestore(rdp, context->flags);
+	tick_dep_set_task(current, TICK_DEP_BIT_RCU);
+}
+
+struct rcu_head *
+rust_helper_rcu_batch_dequeue(struct rust_rcu_batch_context *context)
+{
+	return rcu_cblist_dequeue(&context->rcl);
+}
+
+rcu_callback_t rust_helper_rcu_batch_callback_begin(struct rcu_data *rdp,
+						    struct rcu_head *head)
+{
+	rcu_callback_t func;
+
+	debug_rcu_head_unqueue(head);
+	rcu_lock_acquire(&rcu_callback_map);
+	trace_rcu_invoke_callback(rcu_state.name, head);
+	func = head->func;
+	debug_rcu_head_callback(head);
+	WRITE_ONCE(head->func, (rcu_callback_t)0L);
+	return func;
+}
+
+void rust_helper_rcu_batch_callback_end(void)
+{
+	rcu_lock_release(&rcu_callback_map);
+}
+
+bool rust_helper_rcu_batch_should_break(struct rcu_data *rdp,
+					struct rust_rcu_batch_context *context,
+					long count)
+{
+	if (in_serving_softirq()) {
+		if (count >= context->bl &&
+		    (need_resched() || !is_idle_task(current)))
+			return true;
+		return rcu_do_batch_check_time(count, context->tlimit,
+					       context->jlimit_check,
+					       context->jlimit);
+	}
+
+	local_bh_enable();
+	lockdep_assert_irqs_enabled();
+	cond_resched_tasks_rcu_qs();
+	lockdep_assert_irqs_enabled();
+	local_bh_disable();
+	if (rdp->rcu_cpu_kthread_status == RCU_KTHREAD_RUNNING &&
+	    rcu_do_batch_check_time(count, context->tlimit,
+				    context->jlimit_check, context->jlimit)) {
+		WRITE_ONCE(rdp->rcu_cpu_has_work, 1);
+		return true;
+	}
+	return false;
+}
+
+void rust_helper_rcu_batch_finish(struct rcu_data *rdp,
+				  struct rust_rcu_batch_context *context,
+				  long count)
+{
+	bool empty;
+	long remaining;
+
+	rcu_nocb_lock_irqsave(rdp, context->flags);
+	rdp->n_cbs_invoked += count;
+	trace_rcu_batch_end(rcu_state.name, count, !!context->rcl.head,
+			    need_resched(), is_idle_task(current),
+			    rcu_is_callbacks_kthread(rdp));
+	rcu_segcblist_insert_done_cbs(&rdp->cblist, &context->rcl);
+	rcu_segcblist_add_len(&rdp->cblist, -count);
+	remaining = rcu_segcblist_n_cbs(&rdp->cblist);
+	if (rdp->blimit >= DEFAULT_MAX_RCU_BLIMIT && remaining <= qlowmark)
+		rdp->blimit = blimit;
+	if (remaining == 0 && rdp->qlen_last_fqs_check != 0) {
+		rdp->qlen_last_fqs_check = 0;
+		rdp->n_force_qs_snap = READ_ONCE(rcu_state.n_force_qs);
+	} else if (remaining < rdp->qlen_last_fqs_check - qhimark) {
+		rdp->qlen_last_fqs_check = remaining;
+	}
+
+	empty = rcu_segcblist_empty(&rdp->cblist);
+	WARN_ON_ONCE(remaining == 0 && !empty);
+	WARN_ON_ONCE(!IS_ENABLED(CONFIG_RCU_NOCB_CPU) && remaining != 0 &&
+		     empty);
+	WARN_ON_ONCE(remaining == 0 &&
+		     rcu_segcblist_n_segment_cbs(&rdp->cblist) != 0);
+	WARN_ON_ONCE(!empty && rcu_segcblist_n_segment_cbs(&rdp->cblist) == 0);
+	rcu_nocb_unlock_irqrestore(rdp, context->flags);
+	tick_dep_clear_task(current, TICK_DEP_BIT_RCU);
+}
+
+#endif /* CONFIG_RUST_RCU_CALLBACK_LIFECYCLE */
 
 /*
  * During early boot, any blocking grace-period wait automatically

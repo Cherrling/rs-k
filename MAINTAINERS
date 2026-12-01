@@ -24305,6 +24305,7 @@ F:	Documentation/rust/native-plist.rst
 F:	Documentation/rust/native-port-coverage.rst
 F:	Documentation/rust/native-ptrace-stop-continue.rst
 F:	Documentation/rust/native-rbtree.rst
+F:	Documentation/rust/native-rcu-callback-lifecycle.rst
 F:	Documentation/rust/native-rcuwait.rst
 F:	Documentation/rust/native-rt-place-pick.rst
 F:	Documentation/rust/native-rtmutex-pi-transition.rst
@@ -24356,6 +24357,7 @@ F:	include/linux/pid-rust.h
 F:	include/linux/plist-rust.h
 F:	include/linux/prepare-signal-rust.h
 F:	include/linux/ptrace-stop-continue-rust.h
+F:	include/linux/rcu-callback-rust.h
 F:	include/linux/rcuwait-rust.h
 F:	include/linux/refcount-rust.h
 F:	include/linux/rwlock-rust.h
@@ -24451,6 +24453,7 @@ F:	lib/tests/test_pid_number.c
 F:	lib/tests/test_pid_lifecycle.c
 F:	lib/tests/test_prepare_signal.c
 F:	lib/tests/test_ptrace_stop_continue.c
+F:	lib/tests/test_rcu_callback_lifecycle.c
 F:	lib/tests/test_refcount.c
 F:	lib/tests/test_rwlock.c
 F:	lib/tests/test_rwsem.c
@@ -24518,6 +24521,7 @@ F:	rust/kernel/lockref.rs
 F:	rust/kernel/mutex_core.rs
 F:	rust/kernel/percpu_refcount.rs
 F:	rust/kernel/ptrace_stop_continue.rs
+F:	rust/kernel/rcu_callback_lifecycle.rs
 F:	rust/kernel/rcuwait.rs
 F:	rust/kernel/rwlock_core.rs
 F:	rust/kernel/rwsem_core.rs

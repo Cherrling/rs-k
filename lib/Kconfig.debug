@@ -2867,6 +2867,19 @@ config WORKQUEUE_WORK_LIFECYCLE_KUNIT_TEST
 
 	  If unsure, say N.
 
+config RCU_CALLBACK_LIFECYCLE_KUNIT_TEST
+	bool "KUnit test for Tree RCU callback lifecycle" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y && TREE_RCU
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit tests for RCU callback queueing, batch
+	  invocation, callback completion, RCU-work handoff, and failure
+	  recovery.
+
+	  The tests run with either the C or native Rust implementation.
+
+	  If unsure, say N.
+
 config MM_LIFETIME_KUNIT_TEST
 	bool "KUnit test for address-space reference lifetime" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y && MMU
