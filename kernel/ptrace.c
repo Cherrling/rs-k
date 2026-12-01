@@ -33,6 +33,7 @@
 #include <linux/compat.h>
 #include <linux/sched/signal.h>
 #include <linux/minmax.h>
+#include <linux/ptrace-stop-continue-rust.h>
 #include <linux/syscall_user_dispatch.h>
 
 #include <asm/syscall.h>	/* for syscall_get_* */
@@ -104,6 +105,7 @@ static void ptrace_link(struct task_struct *child, struct task_struct *new_paren
 	__ptrace_link(child, new_parent, current_cred());
 }
 
+#ifndef CONFIG_RUST_PTRACE_STOP_CONTINUE
 /**
  * __ptrace_unlink - unlink ptracee and restore its execution state
  * @child: ptracee to be unlinked
@@ -177,6 +179,7 @@ void __ptrace_unlink(struct task_struct *child)
 
 	spin_unlock(&child->sighand->siglock);
 }
+#endif /* !CONFIG_RUST_PTRACE_STOP_CONTINUE */
 
 static bool looks_like_a_spurious_pid(struct task_struct *task)
 {
@@ -199,6 +202,7 @@ static bool looks_like_a_spurious_pid(struct task_struct *task)
  * A task is switched to this state while a ptrace operation is in progress;
  * such that the ptrace operation is uninterruptible.
  */
+#ifndef CONFIG_RUST_PTRACE_STOP_CONTINUE
 static bool ptrace_freeze_traced(struct task_struct *task)
 {
 	bool ret = false;
@@ -217,7 +221,93 @@ static bool ptrace_freeze_traced(struct task_struct *task)
 
 	return ret;
 }
+#endif /* !CONFIG_RUST_PTRACE_STOP_CONTINUE */
 
+#ifdef CONFIG_RUST_PTRACE_STOP_CONTINUE
+bool rust_helper_ptrace_looks_like_spurious_pid(struct task_struct *task)
+{
+	return looks_like_a_spurious_pid(task);
+}
+
+void rust_helper_ptrace_lock_sighand(struct task_struct *task)
+{
+	spin_lock_irq(&task->sighand->siglock);
+}
+
+void rust_helper_ptrace_unlock_sighand(struct task_struct *task)
+{
+	spin_unlock_irq(&task->sighand->siglock);
+}
+
+void rust_helper_ptrace_lock_sighand_noirq(struct task_struct *task)
+{
+	spin_lock(&task->sighand->siglock);
+}
+
+void rust_helper_ptrace_unlock_sighand_noirq(struct task_struct *task)
+{
+	spin_unlock(&task->sighand->siglock);
+}
+
+void rust_helper_ptrace_unlock_task_sighand(struct task_struct *task,
+					    unsigned long flags)
+{
+	unlock_task_sighand(task, &flags);
+}
+
+bool rust_helper_ptrace_fatal_signal_pending(struct task_struct *task)
+{
+	return __fatal_signal_pending(task);
+}
+
+bool rust_helper_ptrace_task_is_traced(struct task_struct *task)
+{
+	return task_is_traced(task);
+}
+
+bool rust_helper_ptrace_reparented(struct task_struct *task)
+{
+	return ptrace_reparented(task);
+}
+
+bool rust_helper_ptrace_same_thread_group(struct task_struct *left,
+					  struct task_struct *right)
+{
+	return same_thread_group(left, right);
+}
+
+bool rust_helper_ptrace_thread_group_empty(struct task_struct *task)
+{
+	return thread_group_empty(task);
+}
+
+bool rust_helper_ptrace_thread_group_leader(struct task_struct *task)
+{
+	return thread_group_leader(task);
+}
+
+void rust_helper_ptrace_put_cred(const struct cred *cred)
+{
+	put_cred(cred);
+}
+
+void rust_helper_ptrace_del_entry(struct task_struct *task)
+{
+	list_del_init(&task->ptrace_entry);
+}
+
+void rust_helper_ptrace_set_exit_dead(struct task_struct *task)
+{
+	task->exit_state = EXIT_DEAD;
+}
+
+bool rust_helper_ptrace_unlink_check(struct task_struct *task)
+{
+	return WARN_ON_ONCE(!task->ptrace);
+}
+#endif /* CONFIG_RUST_PTRACE_STOP_CONTINUE */
+
+#ifndef CONFIG_RUST_PTRACE_STOP_CONTINUE
 static void ptrace_unfreeze_traced(struct task_struct *task)
 {
 	unsigned long flags;
@@ -282,6 +372,7 @@ static int ptrace_check_attach(struct task_struct *child, bool ignore_state)
 
 	return ret;
 }
+#endif /* !CONFIG_RUST_PTRACE_STOP_CONTINUE */
 
 static bool ptrace_has_cap(struct user_namespace *ns, unsigned int mode)
 {
@@ -431,6 +522,7 @@ static inline void ptrace_set_stopped(struct task_struct *task, bool seize)
 	}
 }
 
+#ifndef CONFIG_RUST_PTRACE_STOP_CONTINUE
 static int ptrace_attach(struct task_struct *task, long request,
 			 unsigned long addr,
 			 unsigned long flags)
@@ -502,6 +594,93 @@ static int ptrace_attach(struct task_struct *task, long request,
 
 	return 0;
 }
+#else
+void rust_helper_ptrace_audit(struct task_struct *task)
+{
+	audit_ptrace(task);
+}
+
+bool rust_helper_ptrace_is_kthread(struct task_struct *task)
+{
+	return task->flags & PF_KTHREAD;
+}
+
+int rust_helper_ptrace_cred_guard_lock(struct task_struct *task)
+{
+	return mutex_lock_interruptible(&task->signal->cred_guard_mutex);
+}
+
+void rust_helper_ptrace_cred_guard_unlock(struct task_struct *task)
+{
+	mutex_unlock(&task->signal->cred_guard_mutex);
+}
+
+void rust_helper_ptrace_task_lock(struct task_struct *task)
+{
+	task_lock(task);
+}
+
+void rust_helper_ptrace_task_unlock(struct task_struct *task)
+{
+	task_unlock(task);
+}
+
+int rust_helper_ptrace_access_check(struct task_struct *task)
+{
+	return __ptrace_may_access(task, PTRACE_MODE_ATTACH_REALCREDS);
+}
+
+void rust_helper_ptrace_write_lock_tasklist(void)
+{
+	write_lock_irq(&tasklist_lock);
+}
+
+void rust_helper_ptrace_write_unlock_tasklist(void)
+{
+	write_unlock_irq(&tasklist_lock);
+}
+
+void rust_helper_ptrace_link(struct task_struct *child,
+			     struct task_struct *new_parent)
+{
+	ptrace_link(child, new_parent);
+}
+
+void rust_helper_ptrace_set_stopped(struct task_struct *task, bool seize)
+{
+	ptrace_set_stopped(task, seize);
+}
+
+void rust_helper_ptrace_wait_trapping(struct task_struct *task)
+{
+	wait_on_bit(&task->jobctl, JOBCTL_TRAPPING_BIT, TASK_KILLABLE);
+}
+
+void rust_helper_ptrace_connector(struct task_struct *task, long request)
+{
+	proc_ptrace_connector(task, request);
+}
+
+int rust_helper_ptrace_check_options(unsigned long data)
+{
+	return check_ptrace_options(data);
+}
+
+bool rust_helper_ptrace_options_valid(unsigned long data)
+{
+	return !(data & ~(unsigned long)PTRACE_O_MASK);
+}
+
+u32 rust_helper_ptrace_seize_flags(unsigned long options)
+{
+	return PT_PTRACED | PT_SEIZED | (options << PT_OPT_FLAG_SHIFT);
+}
+
+u32 rust_helper_ptrace_ptraced_flag(void)
+{
+	return PT_PTRACED;
+}
+#endif /* CONFIG_RUST_PTRACE_STOP_CONTINUE */
 
 /**
  * ptrace_traceme  --  helper for PTRACE_TRACEME
@@ -509,6 +688,7 @@ static int ptrace_attach(struct task_struct *task, long request,
  * Performs checks and sets PT_PTRACED.
  * Should be used by all ptrace implementations for PTRACE_TRACEME.
  */
+#ifndef CONFIG_RUST_PTRACE_STOP_CONTINUE
 static int ptrace_traceme(void)
 {
 	int ret = -EPERM;
@@ -531,6 +711,7 @@ static int ptrace_traceme(void)
 
 	return ret;
 }
+#endif /* !CONFIG_RUST_PTRACE_STOP_CONTINUE */
 
 /*
  * Called with irqs disabled, returns true if childs should reap themselves.
@@ -544,6 +725,108 @@ static int ignoring_children(struct sighand_struct *sigh)
 	spin_unlock(&sigh->siglock);
 	return ret;
 }
+
+#ifdef CONFIG_RUST_PTRACE_STOP_CONTINUE
+bool rust_helper_ptrace_ignoring_children(struct sighand_struct *sighand)
+{
+	return ignoring_children(sighand);
+}
+
+bool rust_helper_ptrace_same_thread_group_parent(struct task_struct *task,
+						 struct task_struct *tracer)
+{
+	return same_thread_group(task->real_parent, tracer);
+}
+
+bool rust_helper_ptrace_valid_signal(unsigned int data)
+{
+	return valid_signal(data);
+}
+
+void rust_helper_ptrace_disable(struct task_struct *task)
+{
+	ptrace_disable(task);
+}
+
+void rust_helper_ptrace_warn_detach(struct task_struct *task)
+{
+	WARN_ON(!task->ptrace || task->exit_state);
+}
+
+void rust_helper_ptrace_clear_syscall_work(struct task_struct *task)
+{
+	clear_task_syscall_work(task, SYSCALL_TRACE);
+#if defined(CONFIG_GENERIC_ENTRY) || defined(TIF_SYSCALL_EMU)
+	clear_task_syscall_work(task, SYSCALL_EMU);
+#endif
+}
+
+void rust_helper_ptrace_set_syscall_mode(struct task_struct *task, long request)
+{
+	if (request == PTRACE_SYSCALL)
+		set_task_syscall_work(task, SYSCALL_TRACE);
+	else
+		clear_task_syscall_work(task, SYSCALL_TRACE);
+
+#if defined(CONFIG_GENERIC_ENTRY) || defined(TIF_SYSCALL_EMU)
+	if (request == PTRACE_SYSEMU || request == PTRACE_SYSEMU_SINGLESTEP)
+		set_task_syscall_work(task, SYSCALL_EMU);
+	else
+		clear_task_syscall_work(task, SYSCALL_EMU);
+#endif
+}
+
+bool rust_helper_ptrace_is_singleblock(long request)
+{
+#ifdef PTRACE_SINGLEBLOCK
+	return request == PTRACE_SINGLEBLOCK;
+#else
+	return false;
+#endif
+}
+
+bool rust_helper_ptrace_is_singlestep(long request)
+{
+	return request == PTRACE_SINGLESTEP;
+}
+
+bool rust_helper_ptrace_is_sysemu(long request)
+{
+#ifdef PTRACE_SYSEMU
+	return request == PTRACE_SYSEMU;
+#else
+	return false;
+#endif
+}
+
+bool rust_helper_ptrace_is_sysemu_singlestep(long request)
+{
+#ifdef PTRACE_SYSEMU_SINGLESTEP
+	return request == PTRACE_SYSEMU_SINGLESTEP;
+#else
+	return false;
+#endif
+}
+
+bool rust_helper_ptrace_arch_has_block_step(void)
+{
+	return arch_has_block_step();
+}
+
+bool rust_helper_ptrace_arch_has_single_step(void)
+{
+	return arch_has_single_step();
+}
+
+bool rust_helper_ptrace_wait_task_inactive(struct task_struct *task)
+{
+	bool inactive;
+
+	inactive = wait_task_inactive(task, __TASK_TRACED | TASK_FROZEN);
+	WARN_ON_ONCE(!inactive);
+	return inactive;
+}
+#endif /* CONFIG_RUST_PTRACE_STOP_CONTINUE */
 
 /*
  * Called with tasklist_lock held for writing.
@@ -560,6 +843,7 @@ static int ignoring_children(struct sighand_struct *sigh)
  * reap it now, in that case we must also wake up sub-threads sleeping in
  * do_wait().
  */
+#ifndef CONFIG_RUST_PTRACE_STOP_CONTINUE
 static bool __ptrace_detach(struct task_struct *tracer, struct task_struct *p)
 {
 	bool dead;
@@ -612,6 +896,7 @@ static int ptrace_detach(struct task_struct *child, unsigned int data)
 
 	return 0;
 }
+#endif /* !CONFIG_RUST_PTRACE_STOP_CONTINUE */
 
 /*
  * Detach all tasks we were using ptrace on. Called with tasklist held
@@ -846,6 +1131,7 @@ static long ptrace_get_rseq_configuration(struct task_struct *task,
 #define is_sysemu_singlestep(request)	0
 #endif
 
+#ifndef CONFIG_RUST_PTRACE_STOP_CONTINUE
 static int ptrace_resume(struct task_struct *child, long request,
 			 unsigned long data)
 {
@@ -893,6 +1179,52 @@ static int ptrace_resume(struct task_struct *child, long request,
 
 	return 0;
 }
+#endif /* !CONFIG_RUST_PTRACE_STOP_CONTINUE */
+
+#ifdef CONFIG_PTRACE_STOP_CONTINUE_KUNIT_TEST
+int ptrace_stop_continue_test_attach(struct task_struct *task, long request,
+				     unsigned long addr, unsigned long data)
+{
+	return ptrace_attach(task, request, addr, data);
+}
+
+int ptrace_stop_continue_test_traceme(void)
+{
+	return ptrace_traceme();
+}
+
+int ptrace_stop_continue_test_resume(struct task_struct *child, long request,
+				     unsigned long data)
+{
+	int ret;
+
+	ret = ptrace_check_attach(child, false);
+	if (ret)
+		return ret;
+
+	ret = ptrace_resume(child, request, data);
+	if (ret || request != PTRACE_DETACH)
+		ptrace_unfreeze_traced(child);
+
+	return ret;
+}
+
+int ptrace_stop_continue_test_detach(struct task_struct *child,
+				     unsigned int data)
+{
+	int ret;
+
+	ret = ptrace_check_attach(child, false);
+	if (ret)
+		return ret;
+
+	ret = ptrace_detach(child, data);
+	if (ret)
+		ptrace_unfreeze_traced(child);
+
+	return ret;
+}
+#endif /* CONFIG_PTRACE_STOP_CONTINUE_KUNIT_TEST */
 
 #ifdef CONFIG_HAVE_ARCH_TRACEHOOK
 

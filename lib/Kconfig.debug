@@ -2829,6 +2829,20 @@ config CGROUP_EXIT_SEQUENCE_KUNIT_TEST
 
 	  If unsure, say N.
 
+config PTRACE_STOP_CONTINUE_KUNIT_TEST
+	bool "KUnit test for native ptrace stop and continue state" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit coverage for ptrace attach, stop,
+	  continue, detach, traceme, and concurrent tracee transitions.
+
+	  Native runs verify every Rust state-machine entry. The same tests run
+	  with either the C implementation or the native Rust implementation
+	  selected.
+
+	  If unsure, say N.
+
 config TASK_TEARDOWN_KUNIT_TEST
 	bool "KUnit test for final task resource teardown" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y

@@ -742,6 +742,55 @@ Cgroup exit sequence
   every configuration class, a clean focused and diagnostic matrix, and
   matching callback, list, signal-group, scheduler, and reference order.
 
+Ptrace stop and continue state
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-ptrace-stop-continue`.
+
+  Rust directly defines the production ``ptrace_stop()``,
+  ``ptrace_notify()``, ``ptrace_check_attach()``, ``ptrace_freeze_traced()``,
+  ``ptrace_unfreeze_traced()``, ``ptrace_attach()``, ``ptrace_traceme()``,
+  ``ptrace_resume()``, ``ptrace_detach()``, ``__ptrace_detach()``, and
+  ``__ptrace_unlink()`` entries. Rust owns attach validation, task
+  publication, tracee freeze, stop publication, group-stop participation,
+  resume mode selection, detach cleanup, and final wake decisions. C retains
+  task and signal layouts, locks, credential checks, signal predicates,
+  parent notification, cgroup hooks, scheduler primitives, and architecture
+  stop and step hooks.
+
+  Test: Native, fallback, C-only, KASAN, and lockdep passed four focused
+  cases at SMP4 and SMP1. The cases cover invalid attach and kernel-thread
+  rejection, a real attach/continue/detach flow, a real TRACEME flow, and four
+  concurrent tracees. Native counters verify every mandatory attach, freeze,
+  check, unlink, stop, group-stop, resume, detach, and TRACEME entry.
+
+  The final native SMP4 all-suite run passed 249 cases, skipped one expected
+  case, and had no failures. The native SMP1 run had two existing TCP listener
+  ordering failures, and the isolated TCP suite passed all 8 cases. The signal
+  adjacent suite passed at both CPU counts. The task adjacent suite passed 19
+  of 19 cases at SMP4 and 18 cases with one expected skip at SMP1.
+
+  Symbol inspection shows one strong definition of each native entry in
+  ``rust/kernel.o``. Native ``kernel/ptrace.o`` and ``kernel/signal.o``
+  contain only undefined references to the applicable entries. The fallback
+  and C-only objects contain the original C implementations. Every linked
+  native image has one definition for each emitted entry and no unresolved
+  symbol. No public entry, helper, or test counter is exported. The production
+  Rust object contains no test counter.
+
+  A production build with the focused KUnit option disabled passed Clippy,
+  Rustdoc, and ``W=1``. Its four-vCPU boot reached only the expected missing
+  root filesystem panic.
+
+  Risk: A wrong attach publication can expose a partially linked tracer. A
+  missed freeze can operate on a running tracee. Wrong stop order can lose a
+  tracer wakeup or leave TRAPPING set. Wrong resume mode can execute an
+  unexpected syscall or instruction step. Wrong unlink order can expose stale
+  credentials or release a task with visible ptrace state. The exit condition
+  is one production definition in every configuration class, a clean focused
+  and adjacent matrix, and matching attach, freeze, stop, resume, detach, and
+  wake order.
+
 Address-space user lifetime
   Status: ``migrated``.
 

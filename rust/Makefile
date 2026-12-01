@@ -1189,6 +1189,26 @@ rust_unexported_symbols := \
 	rust_cgroup_exit_test_release_callback_count \
 	rust_cgroup_exit_test_free_count \
 	rust_cgroup_exit_test_free_list_count \
+	ptrace_stop \
+	ptrace_notify \
+	ptrace_check_attach \
+	ptrace_freeze_traced \
+	ptrace_unfreeze_traced \
+	ptrace_attach \
+	ptrace_traceme \
+	ptrace_resume \
+	ptrace_detach \
+	__ptrace_detach \
+	__ptrace_unlink \
+	rust_ptrace_stop_continue_test_attach_count \
+	rust_ptrace_stop_continue_test_traceme_count \
+	rust_ptrace_stop_continue_test_check_attach_count \
+	rust_ptrace_stop_continue_test_freeze_count \
+	rust_ptrace_stop_continue_test_unlink_count \
+	rust_ptrace_stop_continue_test_stop_count \
+	rust_ptrace_stop_continue_test_group_stop_count \
+	rust_ptrace_stop_continue_test_resume_count \
+	rust_ptrace_stop_continue_test_detach_count \
 	exchange_tids \
 	exit_creds \
 	free_pid \

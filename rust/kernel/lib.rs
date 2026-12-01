@@ -138,6 +138,8 @@ mod task_fork_publication;
 mod task_exit_orchestration;
 #[cfg(CONFIG_RUST_CGROUP_EXIT_SEQUENCE)]
 mod cgroup_exit_sequence;
+#[cfg(CONFIG_RUST_PTRACE_STOP_CONTINUE)]
+mod ptrace_stop_continue;
 pub mod faux;
 #[cfg(CONFIG_RUST_FDTABLE_LIFECYCLE)]
 mod fdtable_lifecycle;

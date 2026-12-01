@@ -29,6 +29,7 @@
 #include <linux/coredump.h>
 #include <linux/security.h>
 #include <linux/syscalls.h>
+#include <linux/ptrace-stop-continue-rust.h>
 #include <linux/ptrace.h>
 #include <linux/signal.h>
 #include <linux/signal-retarget-rust.h>
@@ -2588,6 +2589,124 @@ static void do_notify_parent_cldstop(struct task_struct *tsk,
 	spin_unlock_irqrestore(&sighand->siglock, flags);
 }
 
+#ifdef CONFIG_RUST_PTRACE_STOP_CONTINUE
+bool rust_helper_ptrace_arch_stop_needed(void)
+{
+	return arch_ptrace_stop_needed();
+}
+
+void rust_helper_ptrace_arch_stop(void)
+{
+	arch_ptrace_stop();
+}
+
+void rust_helper_ptrace_lock_current_sighand(void)
+{
+	spin_lock_irq(&current->sighand->siglock);
+}
+
+void rust_helper_ptrace_unlock_current_sighand(void)
+{
+	spin_unlock_irq(&current->sighand->siglock);
+}
+
+bool rust_helper_ptrace_can_stop_current(void)
+{
+	return current->ptrace && !__fatal_signal_pending(current);
+}
+
+void rust_helper_ptrace_set_current_traced(void)
+{
+	set_special_state(TASK_TRACED);
+}
+
+void rust_helper_ptrace_wmb(void)
+{
+	/* Publish the traced state before the tracer observes TRAPPING clear. */
+	smp_wmb();
+}
+
+bool rust_helper_ptrace_participate_group_stop(struct task_struct *task)
+{
+	return task_participate_group_stop(task);
+}
+
+void rust_helper_ptrace_notify_parent_stop(struct task_struct *task,
+					   bool tracer, int why)
+{
+	do_notify_parent_cldstop(task, tracer, why);
+}
+
+void rust_helper_ptrace_read_lock_tasklist(void)
+{
+	read_lock(&tasklist_lock);
+}
+
+void rust_helper_ptrace_read_unlock_tasklist(void)
+{
+	read_unlock(&tasklist_lock);
+}
+
+void rust_helper_ptrace_preempt_disable(void)
+{
+	preempt_disable();
+}
+
+void rust_helper_ptrace_preempt_enable_no_resched(void)
+{
+	preempt_enable_no_resched();
+}
+
+void rust_helper_ptrace_cgroup_enter_frozen(void)
+{
+	cgroup_enter_frozen();
+}
+
+void rust_helper_ptrace_cgroup_leave_frozen(void)
+{
+	cgroup_leave_frozen(true);
+}
+
+void rust_helper_ptrace_schedule(void)
+{
+	schedule();
+}
+
+void rust_helper_ptrace_recalc_sigpending(void)
+{
+	recalc_sigpending_tsk(current);
+}
+
+void rust_helper_ptrace_fill_notify_info(kernel_siginfo_t *info, int exit_code)
+{
+	clear_siginfo(info);
+	info->si_signo = SIGTRAP;
+	info->si_code = exit_code;
+	info->si_pid = task_pid_vnr(current);
+	info->si_uid = from_kuid_munged(current_user_ns(), current_uid());
+}
+
+bool rust_helper_ptrace_notify_code_check(int exit_code)
+{
+	return WARN_ON_ONCE((exit_code & (0x7f | ~0xffff)) != SIGTRAP);
+}
+
+bool rust_helper_ptrace_info_is_stop(kernel_siginfo_t *info)
+{
+	return info->si_code >> 8 == PTRACE_EVENT_STOP;
+}
+
+bool rust_helper_ptrace_task_work_pending(void)
+{
+	return task_work_pending(current);
+}
+
+void rust_helper_ptrace_task_work_run(void)
+{
+	task_work_run();
+}
+#endif /* CONFIG_RUST_PTRACE_STOP_CONTINUE */
+
 /*
  * This must be called with current->sighand->siglock held.
  *
@@ -2600,6 +2719,7 @@ static void do_notify_parent_cldstop(struct task_struct *tsk,
  * with.  If the code did not stop because the tracer is gone,
  * the stop signal remains unchanged unless clear_code.
  */
+#ifndef CONFIG_RUST_PTRACE_STOP_CONTINUE
 static int ptrace_stop(int exit_code, int why, unsigned long message,
 		       kernel_siginfo_t *info)
 	__releases(&current->sighand->siglock)
@@ -2750,6 +2870,7 @@ static int ptrace_stop(int exit_code, int why, unsigned long message,
 	recalc_sigpending_tsk(current);
 	return exit_code;
 }
+#endif /* !CONFIG_RUST_PTRACE_STOP_CONTINUE */
 
 static int ptrace_do_notify(int signr, int exit_code, int why, unsigned long message)
 {
@@ -2765,6 +2886,7 @@ static int ptrace_do_notify(int signr, int exit_code, int why, unsigned long mes
 	return ptrace_stop(exit_code, why, message, &info);
 }
 
+#ifndef CONFIG_RUST_PTRACE_STOP_CONTINUE
 int ptrace_notify(int exit_code, unsigned long message)
 {
 	int signr;
@@ -2778,6 +2900,7 @@ int ptrace_notify(int exit_code, unsigned long message)
 	spin_unlock_irq(&current->sighand->siglock);
 	return signr;
 }
+#endif /* !CONFIG_RUST_PTRACE_STOP_CONTINUE */
 
 /**
  * do_signal_stop - handle group stop for SIGSTOP and other stop signals

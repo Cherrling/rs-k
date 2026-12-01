@@ -77,6 +77,7 @@ more details.
     native-task-fork-publication
     native-task-exit-orchestration
     native-cgroup-exit-sequence
+    native-ptrace-stop-continue
     native-port-coverage
     dup-task-struct
     task-teardown

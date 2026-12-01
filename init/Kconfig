@@ -2158,6 +2158,24 @@ config RUST_CGROUP_EXIT_SEQUENCE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_PTRACE_STOP_CONTINUE
+	bool "Rust implementation of ptrace stop and continue state"
+	depends on RUST
+	default y
+	help
+	  Use Rust to directly define the production ptrace stop, notify,
+	  attach, detach, freeze, check, unlink, and resume state machines.
+	  Rust owns task state validation, attach options, stop notification
+	  order, group-stop participation, tracee freeze and unfreeze, resume
+	  mode selection, detach cleanup, and final wake decisions.
+
+	  Task-list and signal locks, signal predicates, parent notification,
+	  cgroup hook calls, scheduling, credentials, architecture stop and
+	  step hooks, and the complete C fallback remain in C.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_TASK_WORK
 	bool "Rust implementation of task work queues"
 	depends on RUST
