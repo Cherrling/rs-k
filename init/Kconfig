@@ -1497,6 +1497,25 @@ config RUST_FUTEX_REQUEUE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_FUTEX_PI_OWNER
+	bool "Rust implementation of futex PI owner state"
+	depends on RUST && FUTEX_PI && MMU
+	default y
+	help
+	  Use Rust to directly define the futex PI atomic owner state machine.
+	  Rust owns user-value validation, deadlock checks, existing PI-state
+	  validation, owner lookup and lifecycle checks, exit-race recovery,
+	  cross-MM rejection, new PI-state owner establishment, takeover, and
+	  terminal result selection.
+
+	  Task and PI-state layout, task references, priority locks, rtmutex
+	  locks and initialization, PI-state cache and references, user access,
+	  hash buckets, futex keys, and the complete fallback definition remain
+	  in C.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_SCHED_LOAD_BALANCE
 	bool "Rust implementation of periodic and idle scheduler balancing"
 	depends on RUST

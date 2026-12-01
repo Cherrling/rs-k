@@ -3,6 +3,7 @@
 #include <linux/slab.h>
 #include <linux/sched/rt.h>
 #include <linux/sched/task.h>
+#include <linux/futex-rust.h>
 
 #include "futex.h"
 #include "../locking/rtmutex_common.h"
@@ -246,6 +247,8 @@ void put_pi_state(struct futex_pi_state *pi_state)
  *    mutex after finishing the cleanup the waiters make progress and
  *    re-evaluate the situation.
  */
+
+#ifndef CONFIG_RUST_FUTEX_PI_OWNER
 
 /*
  * Validate that the existing waiter has a pi_state and sanity check
@@ -673,6 +676,138 @@ int futex_lock_pi_atomic(u32 __user *uaddr, struct futex_hash_bucket *hb,
 	 */
 	return attach_to_pi_owner(uaddr, newval, key, ps, exiting);
 }
+
+#else /* CONFIG_RUST_FUTEX_PI_OWNER */
+
+int rust_helper_futex_pi_owner_read_locked(u32 __user *uaddr, u32 *value)
+{
+	return futex_get_value_locked(value, uaddr);
+}
+
+bool rust_helper_futex_pi_owner_should_fail(void)
+{
+	return should_fail_futex(true);
+}
+
+int rust_helper_futex_pi_owner_task_pid(struct task_struct *task)
+{
+	return task_pid_vnr(task);
+}
+
+struct futex_q *
+rust_helper_futex_pi_owner_top_waiter(struct futex_hash_bucket *hb,
+				      union futex_key *key)
+{
+	return futex_top_waiter(hb, key);
+}
+
+struct futex_pi_state *rust_helper_futex_pi_owner_q_state(struct futex_q *q)
+{
+	return q->pi_state;
+}
+
+void rust_helper_futex_pi_owner_validate_ref(struct futex_pi_state *pi_state)
+{
+	WARN_ON(!refcount_read(&pi_state->refcount));
+}
+
+void rust_helper_futex_pi_owner_wait_lock(struct futex_pi_state *pi_state)
+{
+	raw_spin_lock_irq(&pi_state->pi_mutex.wait_lock);
+}
+
+void rust_helper_futex_pi_owner_wait_unlock(struct futex_pi_state *pi_state)
+{
+	raw_spin_unlock_irq(&pi_state->pi_mutex.wait_lock);
+}
+
+struct task_struct *
+rust_helper_futex_pi_owner_pi_owner(struct futex_pi_state *pi_state)
+{
+	return pi_state->owner;
+}
+
+void rust_helper_futex_pi_owner_get(struct futex_pi_state *pi_state)
+{
+	get_pi_state(pi_state);
+}
+
+void rust_helper_futex_pi_owner_put(struct futex_pi_state *pi_state)
+{
+	put_pi_state(pi_state);
+}
+
+struct task_struct *rust_helper_futex_pi_owner_find_task(int pid)
+{
+	return find_get_task_by_vpid(pid);
+}
+
+void rust_helper_futex_pi_owner_put_task(struct task_struct *task)
+{
+	put_task_struct(task);
+}
+
+bool rust_helper_futex_pi_owner_task_is_kthread(struct task_struct *task)
+{
+	return task->flags & PF_KTHREAD;
+}
+
+void rust_helper_futex_pi_owner_task_pi_lock(struct task_struct *task)
+{
+	raw_spin_lock_irq(&task->pi_lock);
+}
+
+void rust_helper_futex_pi_owner_task_pi_unlock(struct task_struct *task)
+{
+	raw_spin_unlock_irq(&task->pi_lock);
+}
+
+unsigned int rust_helper_futex_pi_owner_task_state(struct task_struct *task)
+{
+	return task->futex.state;
+}
+
+bool rust_helper_futex_pi_owner_key_matches_task(struct task_struct *task,
+						 union futex_key *key)
+{
+	if (!IS_ENABLED(CONFIG_MMU) || !futex_key_is_private(key))
+		return true;
+	return task->mm == key->private.mm;
+}
+
+struct futex_pi_state *rust_helper_futex_pi_owner_alloc(void)
+{
+	return alloc_pi_state();
+}
+
+void rust_helper_futex_pi_owner_init_proxy(struct futex_pi_state *pi_state,
+					   struct task_struct *task)
+{
+	__assume_ctx_lock(&pi_state->pi_mutex.wait_lock);
+	rt_mutex_init_proxy_locked(&pi_state->pi_mutex, task);
+}
+
+void rust_helper_futex_pi_owner_store_key(struct futex_pi_state *pi_state,
+					  union futex_key *key)
+{
+	pi_state->key = *key;
+}
+
+void rust_helper_futex_pi_owner_attach_new(struct futex_pi_state *pi_state,
+					   struct task_struct *task)
+{
+	WARN_ON(!list_empty(&pi_state->list));
+	list_add(&pi_state->list, &task->futex.pi_state_list);
+	pi_state->owner = task;
+}
+
+int rust_helper_futex_pi_owner_cmpxchg(u32 __user *uaddr, u32 expected, u32 new,
+				       u32 *curval)
+{
+	return futex_cmpxchg_value_locked(curval, uaddr, expected, new);
+}
+
+#endif /* CONFIG_RUST_FUTEX_PI_OWNER */
 
 /*
  * Caller must hold a reference on @pi_state.

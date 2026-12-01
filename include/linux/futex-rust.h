@@ -235,4 +235,74 @@ void rust_futex_requeue_test_fail_next(unsigned int stage);
 
 #endif /* CONFIG_RUST_FUTEX_REQUEUE */
 
+#ifdef CONFIG_RUST_FUTEX_PI_OWNER
+
+#define RUST_FUTEX_PI_OWNER_ATTACH 0
+#define RUST_FUTEX_PI_OWNER_INVALID 1
+
+#define RUST_FUTEX_PI_OWNER_STATE_CONTINUE 0
+#define RUST_FUTEX_PI_OWNER_STATE_EXITING 1
+#define RUST_FUTEX_PI_OWNER_STATE_EXIT_RACE 2
+
+#define RUST_FUTEX_PI_OWNER_STAGE_ENTRY 0
+#define RUST_FUTEX_PI_OWNER_STAGE_READ 1
+#define RUST_FUTEX_PI_OWNER_STAGE_FAULT_CHECK 2
+#define RUST_FUTEX_PI_OWNER_STAGE_DEADLOCK 3
+#define RUST_FUTEX_PI_OWNER_STAGE_EXISTING_STATE 4
+#define RUST_FUTEX_PI_OWNER_STAGE_TAKEOVER 5
+#define RUST_FUTEX_PI_OWNER_STAGE_UPDATE 6
+#define RUST_FUTEX_PI_OWNER_STAGE_FIRST_WAITER 7
+#define RUST_FUTEX_PI_OWNER_STAGE_OWNER_LOOKUP 8
+#define RUST_FUTEX_PI_OWNER_STAGE_OWNER_STATE 9
+#define RUST_FUTEX_PI_OWNER_STAGE_EXIT_RACE 10
+#define RUST_FUTEX_PI_OWNER_STAGE_ATTACH_OWNER 11
+#define RUST_FUTEX_PI_OWNER_STAGE_COMPLETE 12
+#define RUST_FUTEX_PI_OWNER_STAGE_COUNT 13
+
+int rust_helper_futex_pi_owner_read_locked(u32 __user *uaddr, u32 *value);
+bool rust_helper_futex_pi_owner_should_fail(void);
+int rust_helper_futex_pi_owner_task_pid(struct task_struct *task);
+struct futex_q *
+rust_helper_futex_pi_owner_top_waiter(struct futex_hash_bucket *hb,
+				      union futex_key *key);
+struct futex_pi_state *rust_helper_futex_pi_owner_q_state(struct futex_q *q);
+void rust_helper_futex_pi_owner_validate_ref(struct futex_pi_state *pi_state);
+void rust_helper_futex_pi_owner_wait_lock(struct futex_pi_state *pi_state);
+void rust_helper_futex_pi_owner_wait_unlock(struct futex_pi_state *pi_state);
+struct task_struct *
+rust_helper_futex_pi_owner_pi_owner(struct futex_pi_state *pi_state);
+void rust_helper_futex_pi_owner_get(struct futex_pi_state *pi_state);
+void rust_helper_futex_pi_owner_put(struct futex_pi_state *pi_state);
+struct task_struct *rust_helper_futex_pi_owner_find_task(int pid);
+void rust_helper_futex_pi_owner_put_task(struct task_struct *task);
+bool rust_helper_futex_pi_owner_task_is_kthread(struct task_struct *task);
+void rust_helper_futex_pi_owner_task_pi_lock(struct task_struct *task);
+void rust_helper_futex_pi_owner_task_pi_unlock(struct task_struct *task);
+unsigned int rust_helper_futex_pi_owner_task_state(struct task_struct *task);
+bool rust_helper_futex_pi_owner_key_matches_task(struct task_struct *task,
+						 union futex_key *key);
+struct futex_pi_state *rust_helper_futex_pi_owner_alloc(void);
+void rust_helper_futex_pi_owner_init_proxy(struct futex_pi_state *pi_state,
+					   struct task_struct *task);
+void rust_helper_futex_pi_owner_store_key(struct futex_pi_state *pi_state,
+					  union futex_key *key);
+void rust_helper_futex_pi_owner_attach_new(struct futex_pi_state *pi_state,
+					   struct task_struct *task);
+int rust_helper_futex_pi_owner_cmpxchg(u32 __user *uaddr, u32 expected, u32 new,
+				       u32 *curval);
+
+#ifdef CONFIG_FUTEX_PI_OWNER_KUNIT_TEST
+unsigned int rust_futex_pi_owner_test_attach_action(u32 uval, bool has_owner,
+						    int owner_tid);
+unsigned int rust_futex_pi_owner_test_state_action(unsigned int state);
+unsigned int rust_futex_pi_owner_test_update_action(int ret, u32 curval,
+						    u32 expected);
+void rust_futex_pi_owner_test_reset(void);
+unsigned int rust_futex_pi_owner_test_count(unsigned int stage);
+unsigned int rust_futex_pi_owner_test_failure_count(void);
+void rust_futex_pi_owner_test_fail_next(unsigned int stage);
+#endif
+
+#endif /* CONFIG_RUST_FUTEX_PI_OWNER */
+
 #endif /* _LINUX_FUTEX_RUST_H */

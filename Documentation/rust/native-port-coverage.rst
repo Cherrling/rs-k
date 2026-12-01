@@ -1258,6 +1258,53 @@ Futex requeue
   configuration class, a clean focused and diagnostic matrix, and matching
   key, compare, bucket, PI proxy, rollback, traversal, and wake order.
 
+Futex PI owner
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-futex-pi-owner`.
+
+  Rust directly defines the production ``futex_lock_pi_atomic()`` entry.
+  Rust owns target-value validation, deadlock and configured-failure checks,
+  existing top-waiter and PI-state reuse, owner-died and owner-TID decisions,
+  task lookup, kernel-thread rejection, live, exiting, and dead owner
+  handling, exit-race recovery, private-futex address-space checks,
+  PI-state proxy initialization and publication, uncontended takeover,
+  known-owner and first-waiter attachment, and terminal result selection.
+  C retains task, futex, and PI-state layout, task references, priority and
+  rtmutex locks, user access, PI-state allocation and references, rtmutex
+  initialization, futex lifecycle storage, hash buckets, and the complete
+  fallback implementation.
+
+  Test: Native, KASAN, and lockdep passed ten focused cases at SMP4 and SMP1.
+  The cases cover uncontended lock and unlock, self-owner deadlock rejection,
+  missing-owner exit handling, kernel-thread rejection, contended trylock,
+  first-waiter attachment and wake, existing PI-state attachment with two
+  waiters, eight repeat cycles, decision tables, and failure injection.
+  Fallback and C-only passed the eight real locking cases at both CPU counts.
+  All runs reached the expected missing-root-filesystem panic. The KASAN logs
+  contain no report, and the PREEMPT_RT lockdep logs contain no dependency
+  warning.
+
+  Symbol inspection shows ``futex_lock_pi_atomic`` in native
+  ``rust/kernel.o``. Native ``kernel/futex/built-in.a`` contains an undefined
+  reference and the helper boundary. Fallback and C-only contain their C
+  definitions and no Rust production definition. The production linked image
+  contains one definition and no PI-owner test symbol. Automatic Rust export
+  metadata excludes the production entry and test helpers. C helpers have no
+  export entry. Production PREEMPT_RT ``W=1`` futex and Rust targets build
+  without a warning. Production SMP4 and SMP1 startup reached the expected
+  missing-root-filesystem panic.
+
+  Targeted Rustfmt, Clippy, rustdoc, focused Sphinx, strict checkpatch,
+  changed-hunk clang-format, and diff checks pass.
+
+  Risk: A wrong owner lookup can attach PI-state to the wrong task. A missed
+  lifecycle check can race task exit or exec. A wrong private-key check can
+  retain a reference to a freed address space. A wrong atomic update can
+  bypass PI unlock. The exit condition is one production definition in every
+  configuration class, a clean focused and diagnostic matrix, and matching
+  owner, lifecycle, exit-race, PI-state publication, and return order.
+
 Address-space user lifetime
   Status: ``migrated``.
 

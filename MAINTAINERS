@@ -24277,6 +24277,7 @@ F:	Documentation/rust/native-cgroup-exit-sequence.rst
 F:	Documentation/rust/native-class.rst
 F:	Documentation/rust/native-dec-and-lock.rst
 F:	Documentation/rust/native-dl-admit-pick.rst
+F:	Documentation/rust/native-futex-pi-owner.rst
 F:	Documentation/rust/native-futex-requeue.rst
 F:	Documentation/rust/native-futex-wait-wake.rst
 F:	Documentation/rust/native-device.rst

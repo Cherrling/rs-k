@@ -160,6 +160,7 @@ more details.
     native-dl-admit-pick
     native-futex-wait-wake
     native-futex-requeue
+    native-futex-pi-owner
     itimer
     timerqueue
     native-timer-wheel

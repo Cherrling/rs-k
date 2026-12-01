@@ -169,6 +169,8 @@ pub mod fwctl;
 mod futex_wait_wake;
 #[cfg(CONFIG_RUST_FUTEX_REQUEUE)]
 mod futex_requeue;
+#[cfg(CONFIG_RUST_FUTEX_PI_OWNER)]
+mod futex_pi_owner;
 #[cfg(CONFIG_RUST_GENRADIX)]
 mod genradix;
 #[cfg(CONFIG_GPU_BUDDY = "y")]
