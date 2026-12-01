@@ -256,8 +256,9 @@ const CORE_PICK_ACTION_CONTINUE: u32 = bindings::RUST_SCHED_CORE_PICK_ACTION_CON
 /// must provide exclusive access to `head`.
 #[cfg(CONFIG_RUST_SCHED_WAKE_Q)]
 unsafe fn wake_q_add_one(head: *mut WakeQHead, task: *mut Task) -> bool {
-    // SAFETY: The caller guarantees that the task remains live.
-    let node = unsafe { core::ptr::addr_of_mut!((*task).wake_q) };
+    // SAFETY: The caller guarantees that the task remains live. The C helper
+    // resolves the randomized task layout to the embedded wake-queue node.
+    let node = unsafe { bindings::rust_helper_sched_wake_q_node(task) };
     // SAFETY: The caller provides exclusive access to `head`, and the task
     // remains live across the compare-exchange.
     if !unsafe { bindings::rust_helper_sched_wake_q_claim(node) } {

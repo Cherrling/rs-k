@@ -21,9 +21,10 @@ void resched_curr(struct rq *rq);
 
 #ifdef CONFIG_RUST_SCHED_WAKE_Q
 
-#define RUST_SCHED_WAKE_Q_TAIL		1UL
+#define RUST_SCHED_WAKE_Q_TAIL 1UL
 
 bool rust_helper_sched_wake_q_claim(struct wake_q_node *node);
+struct wake_q_node *rust_helper_sched_wake_q_node(struct task_struct *task);
 struct task_struct *rust_helper_sched_wake_q_task(struct wake_q_node *node);
 
 #endif /* CONFIG_RUST_SCHED_WAKE_Q */

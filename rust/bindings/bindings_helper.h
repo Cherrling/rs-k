@@ -96,6 +96,7 @@
 #include <linux/file.h>
 #include <linux/file-lifecycle-rust.h>
 #include <linux/firmware.h>
+#include <linux/futex-rust.h>
 #include <linux/fwctl.h>
 #include <linux/fs.h>
 #include <linux/inode-rust.h>
@@ -252,6 +253,9 @@
 #include <net/neighbour.h>
 #include <net/netlink.h>
 #include <trace/events/rust_sample.h>
+
+/* The futex Rust code needs the internal queue layout. */
+#include "../../kernel/futex/futex.h"
 
 /*
  * The driver-core Rust code needs to know about some C driver-core private

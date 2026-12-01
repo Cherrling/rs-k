@@ -158,6 +158,7 @@ more details.
     native-sched-task-migration
     cpupri
     native-dl-admit-pick
+    native-futex-wait-wake
     itimer
     timerqueue
     native-timer-wheel

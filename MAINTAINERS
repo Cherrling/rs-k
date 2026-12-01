@@ -24277,6 +24277,7 @@ F:	Documentation/rust/native-cgroup-exit-sequence.rst
 F:	Documentation/rust/native-class.rst
 F:	Documentation/rust/native-dec-and-lock.rst
 F:	Documentation/rust/native-dl-admit-pick.rst
+F:	Documentation/rust/native-futex-wait-wake.rst
 F:	Documentation/rust/native-device.rst
 F:	Documentation/rust/native-driver.rst
 F:	Documentation/rust/native-execve-transition.rst
@@ -24327,6 +24328,7 @@ F:	include/linux/driver-rust.h
 F:	include/linux/dup-mmap-rust.h
 F:	include/linux/dup-task-struct-rust.h
 F:	include/linux/execve-transition-rust.h
+F:	include/linux/futex-rust.h
 F:	include/linux/exit-mmap-rust.h
 F:	include/linux/generic-radix-tree-rust.h
 F:	include/linux/hrtimer-rust.h
@@ -24429,6 +24431,7 @@ F:	lib/tests/test_cpupri.c
 F:	lib/tests/test_dup_mmap.c
 F:	lib/tests/test_dup_task_struct.c
 F:	lib/tests/test_execve_transition.c
+F:	lib/tests/test_futex_wait_wake.c
 F:	lib/tests/test_exit_mmap.c
 F:	lib/tests/test_hrtimer_core.c
 F:	lib/tests/test_itimer.c
@@ -24490,6 +24493,7 @@ F:	rust/kernel/dec_and_lock.rs
 F:	rust/kernel/device_core.rs
 F:	rust/kernel/driver_core.rs
 F:	rust/kernel/execve_transition.rs
+F:	rust/kernel/futex_wait_wake.rs
 F:	rust/kernel/exit_signals.rs
 F:	rust/kernel/interval_tree.rs
 F:	rust/kernel/irq_event.rs
@@ -24509,6 +24513,7 @@ F:	rust/kernel/ptrace_stop_continue.rs
 F:	rust/kernel/rcuwait.rs
 F:	rust/kernel/rwlock_core.rs
 F:	rust/kernel/rwsem_core.rs
+F:	rust/kernel/sched_core.rs
 F:	rust/kernel/sched_dl.rs
 F:	rust/kernel/sched_fair_dequeue.rs
 F:	rust/kernel/sched_fair_enqueue.rs

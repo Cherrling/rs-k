@@ -1168,6 +1168,49 @@ Deadline admission and pickup
   matrix, and matching admission, accounting, wake, capacity, CPUDL, server,
   and pickup order.
 
+Futex wait and wake
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-futex-wait-wake`.
+
+  Rust directly defines the production ``futex_wake()``, ``__futex_wait()``,
+  and ``futex_wait()`` entries. Rust owns bitset validation, robust-unlock
+  failure order, strict zero-wake exit, bucket-pending short circuit, address
+  and priority-inheritance matching, wake limits, wait setup retries, terminal
+  wait selection, timer lifecycle, and restart packet selection. C retains
+  futex keys, private-hash references, hash and queue layout, bucket locks,
+  plist traversal, wake callbacks, wake queues, timers, user access, task
+  state, and the complete fallback implementations.
+
+  Test: Native, KASAN, and lockdep passed eight focused cases at SMP4 and
+  SMP1. The cases cover a real wake, four concurrent waiters with a wake
+  limit, timeout, signal interruption, restart selection, eight repeat
+  cycles, decision tables, and failure injection. Fallback and C-only passed
+  the five real wait and wake cases at both CPU counts. All runs reached the
+  expected missing-root-filesystem panic, and the KASAN logs contain no
+  report.
+
+  Symbol inspection shows all three production entries in native
+  ``rust/kernel.o``. Native ``kernel/futex/built-in.a`` contains undefined
+  references to all three entries. Fallback and C-only keep their C
+  definitions. The production image contains no test symbol. Automatic Rust
+  export metadata excludes production and test symbols, and C helpers have no
+  export entry. Production PREEMPT_RT SMP4 and SMP1 startup reached the
+  expected missing-root-filesystem panic.
+
+  The test found and corrected two wake queue defects. Rust now obtains the
+  randomized task wake-queue node through C. The futex wake queue now uses
+  pinned storage for its self-referential tail pointer.
+
+  Targeted Rustfmt, Clippy, rustdoc, focused Sphinx, strict checkpatch,
+  changed-hunk clang-format, and diff checks pass.
+
+  Risk: A wrong match can wake an unrelated task. A wrong wake limit can
+  over-wake or omit a waiter. A wrong timer or restart decision can lose an
+  absolute timeout. The exit condition is one production definition for each
+  entry in every configuration class, a clean focused and diagnostic matrix,
+  and matching key, bucket, lock, wake, timeout, signal, and restart order.
+
 Address-space user lifetime
   Status: ``migrated``.
 

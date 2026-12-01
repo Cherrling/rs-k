@@ -35,6 +35,7 @@ obj-$(CONFIG_SCHED_FAIR_WAKE_KUNIT_TEST) += test_sched_fair_wake.o
 obj-$(CONFIG_SCHED_FAIR_IDLE_SIBLING_KUNIT_TEST) += test_sched_fair_idle.o
 obj-$(CONFIG_SCHED_RT_PLACE_PICK_KUNIT_TEST) += test_sched_rt.o
 obj-$(CONFIG_SCHED_DL_ADMIT_PICK_KUNIT_TEST) += test_sched_dl.o
+obj-$(CONFIG_FUTEX_WAIT_WAKE_KUNIT_TEST) += test_futex_wait_wake.o
 obj-$(CONFIG_MM_LIFETIME_KUNIT_TEST) += test_mm_lifetime.o
 obj-$(CONFIG_DMAPOOL_KUNIT_TEST) += test_dmapool.o
 obj-$(CONFIG_COPY_MM_KUNIT_TEST) += test_copy_mm.o

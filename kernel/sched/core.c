@@ -1297,6 +1297,11 @@ bool rust_helper_sched_wake_q_claim(struct wake_q_node *node)
 	return !cmpxchg_relaxed(&node->next, NULL, WAKE_Q_TAIL);
 }
 
+struct wake_q_node *rust_helper_sched_wake_q_node(struct task_struct *task)
+{
+	return &task->wake_q;
+}
+
 struct task_struct *rust_helper_sched_wake_q_task(struct wake_q_node *node)
 {
 	return container_of(node, struct task_struct, wake_q);

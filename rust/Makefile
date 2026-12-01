@@ -1462,7 +1462,17 @@ rust_unexported_symbols := \
 	__hrtimer_rearm_deferred \
 	hrtimer_get_next_event \
 	hrtimer_next_event_without \
-	hrtimer_cancel_wait_running
+	hrtimer_cancel_wait_running \
+	futex_wake \
+	__futex_wait \
+	futex_wait \
+	rust_futex_test_wake_entry \
+	rust_futex_test_wake_limit \
+	rust_futex_test_wait_step \
+	rust_futex_test_reset \
+	rust_futex_test_count \
+	rust_futex_test_failure_count \
+	rust_futex_test_fail_next
 
 # Rust-defined public symbols whose metadata remains in C because the
 # non-GPL list above only covers ordinary exports.

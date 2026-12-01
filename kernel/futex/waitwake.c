@@ -6,6 +6,7 @@
 #include <linux/freezer.h>
 
 #include "futex.h"
+#include <linux/futex-rust.h>
 
 /*
  * READ this before attempting to hack on futexes!
@@ -175,7 +176,9 @@ efault:
 /*
  * Wake up waiters matching bitset queued on this futex (uaddr).
  */
-int futex_wake(u32 __user *uaddr, unsigned int flags, void __user *pop, int nr_wake, u32 bitset)
+#ifndef CONFIG_RUST_FUTEX_WAIT_WAKE
+int futex_wake(u32 __user *uaddr, unsigned int flags, void __user *pop,
+	       int nr_wake, u32 bitset)
 {
 	union futex_key key = FUTEX_KEY_INIT;
 	struct futex_q *this, *next;
@@ -225,6 +228,7 @@ int futex_wake(u32 __user *uaddr, unsigned int flags, void __user *pop, int nr_w
 	wake_up_q(&wake_q);
 	return ret;
 }
+#endif /* CONFIG_RUST_FUTEX_WAIT_WAKE */
 
 static int futex_atomic_op_inuser(unsigned int encoded_op, u32 __user *uaddr)
 {
@@ -360,7 +364,9 @@ out_unlock:
 	return ret;
 }
 
+#ifndef CONFIG_RUST_FUTEX_WAIT_WAKE
 static long futex_wait_restart(struct restart_block *restart);
+#endif
 
 /**
  * futex_do_wait() - wait for wakeup, timeout, or signal
@@ -698,6 +704,7 @@ retry_private:
 	return ret;
 }
 
+#ifndef CONFIG_RUST_FUTEX_WAIT_WAKE
 int __futex_wait(u32 __user *uaddr, unsigned int flags, u32 val,
 		 struct hrtimer_sleeper *to, u32 bitset)
 {
@@ -780,7 +787,194 @@ static long futex_wait_restart(struct restart_block *restart)
 
 	restart->fn = do_no_restart_syscall;
 
-	return (long)futex_wait(uaddr, restart->futex.flags,
-				restart->futex.val, tp, restart->futex.bitset);
+	return (long)futex_wait(uaddr, restart->futex.flags, restart->futex.val,
+				tp, restart->futex.bitset);
+}
+#else /* CONFIG_RUST_FUTEX_WAIT_WAKE */
+void rust_helper_futex_key_init(union futex_key *key)
+{
+	*key = FUTEX_KEY_INIT;
 }
 
+int rust_helper_futex_get_key(u32 __user *uaddr, unsigned int flags,
+			      union futex_key *key)
+{
+	return get_futex_key(uaddr, flags, key, FUTEX_READ);
+}
+
+bool rust_helper_futex_robust_unlock(u32 __user *uaddr, unsigned int flags,
+				     void __user *pop)
+{
+	return futex_robust_unlock(uaddr, flags, pop);
+}
+
+void rust_helper_futex_hash(union futex_key *key,
+			    struct futex_bucket_ref *bucket)
+{
+	*bucket = futex_hash(key);
+}
+
+struct futex_hash_bucket *
+rust_helper_futex_bucket_hb(struct futex_bucket_ref *bucket)
+{
+	return bucket->hb;
+}
+
+void rust_helper_futex_bucket_put(struct futex_bucket_ref *bucket)
+{
+	if (bucket->fph)
+		futex_private_hash_put(bucket->fph);
+}
+
+bool rust_helper_futex_waiters_pending(struct futex_hash_bucket *hb)
+{
+	return futex_hb_waiters_pending(hb);
+}
+
+void rust_helper_futex_bucket_lock(struct futex_hash_bucket *hb)
+{
+	spin_lock(&hb->lock);
+}
+
+void rust_helper_futex_bucket_unlock(struct futex_hash_bucket *hb)
+{
+	spin_unlock(&hb->lock);
+}
+
+void rust_helper_futex_wake_q_init(struct wake_q_head *wake_q)
+{
+	wake_q_init(wake_q);
+}
+
+void rust_helper_futex_wake_q_flush(struct wake_q_head *wake_q)
+{
+	wake_up_q(wake_q);
+}
+
+void rust_helper_futex_wake_iter_init(struct rust_futex_wake_iter *iter,
+				      struct futex_hash_bucket *hb)
+{
+	iter->hb = hb;
+	if (plist_head_empty(&hb->chain)) {
+		iter->next = NULL;
+	} else {
+		struct plist_node *node = plist_first(&hb->chain);
+
+		iter->next = container_of(node, struct futex_q, list);
+	}
+}
+
+struct futex_q *
+rust_helper_futex_wake_iter_next(struct rust_futex_wake_iter *iter)
+{
+	struct futex_q *q = iter->next;
+	struct plist_node *next;
+
+	if (!q)
+		return NULL;
+
+	next = plist_next(&q->list);
+	if (&next->node_list == &iter->hb->chain.node_list)
+		iter->next = NULL;
+	else
+		iter->next = container_of(next, struct futex_q, list);
+
+	return q;
+}
+
+bool rust_helper_futex_q_matches(struct futex_q *q, union futex_key *key)
+{
+	return futex_match(&q->key, key);
+}
+
+bool rust_helper_futex_q_has_pi(struct futex_q *q)
+{
+	return q->pi_state || q->rt_waiter;
+}
+
+u32 rust_helper_futex_q_bitset(struct futex_q *q)
+{
+	return q->bitset;
+}
+
+void rust_helper_futex_q_wake(struct wake_q_head *wake_q, struct futex_q *q)
+{
+	q->wake(wake_q, q);
+}
+
+void rust_helper_futex_wait_init(struct futex_q *q, u32 bitset)
+{
+	*q = futex_q_init;
+	q->bitset = bitset;
+}
+
+int rust_helper_futex_wait_setup(u32 __user *uaddr, u32 val, unsigned int flags,
+				 struct futex_q *q, union futex_key *key2,
+				 struct task_struct *task)
+{
+	return futex_wait_setup(uaddr, val, flags, q, key2, task);
+}
+
+void rust_helper_futex_do_wait(struct futex_q *q,
+			       struct hrtimer_sleeper *timeout)
+{
+	futex_do_wait(q, timeout);
+}
+
+int rust_helper_futex_unqueue(struct futex_q *q)
+{
+	return futex_unqueue(q);
+}
+
+bool rust_helper_futex_signal_pending(void)
+{
+	return signal_pending(current);
+}
+
+bool rust_helper_futex_timer_expired(struct hrtimer_sleeper *timeout)
+{
+	return timeout && !timeout->task;
+}
+
+struct hrtimer_sleeper *rust_helper_futex_setup_timer(
+	ktime_t *abs_time, struct hrtimer_sleeper *timeout, unsigned int flags)
+{
+	return futex_setup_timer(abs_time, timeout, flags,
+				 current->timer_slack_ns);
+}
+
+void rust_helper_futex_destroy_timer(struct hrtimer_sleeper *timeout)
+{
+	hrtimer_cancel(&timeout->timer);
+	destroy_hrtimer_on_stack(&timeout->timer);
+}
+
+static long rust_futex_wait_restart(struct restart_block *restart)
+{
+	u32 __user *uaddr = restart->futex.uaddr;
+	ktime_t *tp = NULL;
+
+	if (restart->futex.flags & FLAGS_HAS_TIMEOUT)
+		tp = &restart->futex.time;
+
+	restart->fn = do_no_restart_syscall;
+
+	return (long)futex_wait(uaddr, restart->futex.flags, restart->futex.val,
+				tp, restart->futex.bitset);
+}
+
+int rust_helper_futex_set_restart(struct task_struct *task, u32 __user *uaddr,
+				  unsigned int flags, u32 val,
+				  ktime_t *abs_time, u32 bitset)
+{
+	struct restart_block *restart = &task->restart_block;
+
+	restart->futex.uaddr = uaddr;
+	restart->futex.val = val;
+	restart->futex.time = *abs_time;
+	restart->futex.bitset = bitset;
+	restart->futex.flags = flags | FLAGS_HAS_TIMEOUT;
+
+	return set_restart_fn(restart, rust_futex_wait_restart);
+}
+#endif /* CONFIG_RUST_FUTEX_WAIT_WAKE */

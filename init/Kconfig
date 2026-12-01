@@ -1465,6 +1465,22 @@ config RUST_SCHED_DL_ADMIT_PICK
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_FUTEX_WAIT_WAKE
+	bool "Rust implementation of futex wait and wake"
+	depends on RUST && FUTEX && MMU
+	default y
+	help
+	  Use Rust to directly define futex wake, wait setup retry, timeout,
+	  signal, restart, and wake matching state machines. Rust owns wake
+	  matching and limits, wait outcomes, timer lifecycle decisions, and
+	  restart packet selection.
+
+	  Futex keys, hash buckets, queue layout, locks, user access, timers,
+	  wake queues, and complete fallback definitions remain in C.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_SCHED_LOAD_BALANCE
 	bool "Rust implementation of periodic and idle scheduler balancing"
 	depends on RUST
