@@ -1211,6 +1211,53 @@ Futex wait and wake
   entry in every configuration class, a clean focused and diagnostic matrix,
   and matching key, bucket, lock, wake, timeout, signal, and restart order.
 
+Futex requeue
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-futex-requeue`.
+
+  Rust directly defines the production ``futex_requeue()`` entry. Rust owns
+  argument validation, PI capability checks, distinct-address rejection, the
+  PI wake limit, PI-state cache preparation, source and target key matching,
+  compare-value checks, private and shared retries, wake and move budgets,
+  waiter traversal, PI top-waiter checks, target-key checks, atomic PI proxy
+  locking, proxy-lock completion and rollback, waiter movement, task-count
+  selection, and terminal wake queue flush. C retains futex keys and
+  private-hash references, hash buckets and plist layout, bucket and rtmutex
+  locks, iterator access, user access, PI-state allocation and references,
+  rtmutex proxy operations, wake callbacks, wake queues, and the complete
+  fallback implementation.
+
+  Test: Native, KASAN, and lockdep passed thirteen focused cases at SMP4 and
+  SMP1. The cases cover validation, compare-value rejection, four concurrent
+  plain waiters, wake and move limits, zero budget, eight repeat cycles, an
+  uncontended PI atomic acquisition, a contended PI proxy move, PI target-key
+  rejection, plain and PI operation mismatch, eight PI repeat cycles, decision
+  tables, and failure injection. Fallback and C-only passed the eleven real
+  plain and PI cases at both CPU counts. All runs reached the expected
+  missing-root-filesystem panic. The KASAN logs contain no report, and the
+  PREEMPT_RT lockdep logs contain no dependency warning.
+
+  Symbol inspection shows ``futex_requeue`` in native ``rust/kernel.o``.
+  Native ``kernel/futex/built-in.a`` contains an undefined reference and the
+  helper boundary. Fallback and C-only contain their C definitions and no Rust
+  production definition. The production linked image contains one definition
+  and no requeue test symbol. Automatic Rust export metadata excludes the
+  production entry and test helpers. C helpers have no export entry.
+  Production PREEMPT_RT ``W=1`` futex and Rust targets build without a
+  warning. Production SMP4 and SMP1 startup reached the expected
+  missing-root-filesystem panic.
+
+  Targeted Rustfmt, Clippy, rustdoc, focused Sphinx, strict checkpatch,
+  changed-hunk clang-format, and diff checks pass.
+
+  Risk: A wrong key or target check can move a waiter to an unrelated queue.
+  A wrong PI proxy result can lose an owner reference, corrupt waiter state, or
+  deadlock a PI futex. A wrong wake or move budget can over-wake or omit a
+  waiter. The exit condition is one production definition in every
+  configuration class, a clean focused and diagnostic matrix, and matching
+  key, compare, bucket, PI proxy, rollback, traversal, and wake order.
+
 Address-space user lifetime
   Status: ``migrated``.
 

@@ -5,6 +5,7 @@
 
 #include "futex.h"
 #include "../locking/rtmutex_common.h"
+#include <linux/futex-rust.h>
 
 /*
  * On PREEMPT_RT, the hash bucket lock is a 'sleeping' spinlock with an
@@ -285,7 +286,7 @@ void requeue_pi_wake_futex(struct futex_q *q, union futex_key *key,
  *  - >0 - acquired the lock, return value is vpid of the top_waiter
  *  - <0 - error
  */
-static int
+static int __maybe_unused
 futex_proxy_trylock_atomic(u32 __user *pifutex, struct futex_hash_bucket *hb1,
 			   struct futex_hash_bucket *hb2, union futex_key *key1,
 			   union futex_key *key2, struct futex_pi_state **ps,
@@ -367,6 +368,8 @@ futex_proxy_trylock_atomic(u32 __user *pifutex, struct futex_hash_bucket *hb1,
 	}
 	return ret;
 }
+
+#ifndef CONFIG_RUST_FUTEX_REQUEUE
 
 /**
  * futex_requeue() - Requeue waiters from uaddr1 to uaddr2
@@ -705,6 +708,279 @@ out_unlock:
 	wake_up_q(&wake_q);
 	return ret ? ret : task_count;
 }
+
+#else /* CONFIG_RUST_FUTEX_REQUEUE */
+
+void rust_helper_futex_requeue_key_init(union futex_key *key)
+{
+	*key = FUTEX_KEY_INIT;
+}
+
+int rust_helper_futex_requeue_get_key(u32 __user *uaddr, unsigned int flags,
+				      union futex_key *key, bool write)
+{
+	return get_futex_key(uaddr, flags, key,
+			     write ? FUTEX_WRITE : FUTEX_READ);
+}
+
+bool rust_helper_futex_requeue_key_match(union futex_key *key1,
+					 union futex_key *key2)
+{
+	return futex_match(key1, key2);
+}
+
+void rust_helper_futex_requeue_hash(union futex_key *key,
+				    struct futex_bucket_ref *bucket)
+{
+	*bucket = futex_hash(key);
+}
+
+struct futex_hash_bucket *
+rust_helper_futex_requeue_bucket_hb(struct futex_bucket_ref *bucket)
+{
+	return bucket->hb;
+}
+
+void rust_helper_futex_requeue_bucket_put(struct futex_bucket_ref *bucket)
+{
+	if (bucket->fph)
+		futex_private_hash_put(bucket->fph);
+}
+
+void rust_helper_futex_requeue_waiters_inc(struct futex_hash_bucket *hb)
+{
+	futex_hb_waiters_inc(hb);
+}
+
+void rust_helper_futex_requeue_waiters_dec(struct futex_hash_bucket *hb)
+{
+	futex_hb_waiters_dec(hb);
+}
+
+void rust_helper_futex_requeue_double_lock(struct futex_hash_bucket *hb1,
+					   struct futex_hash_bucket *hb2)
+{
+	double_lock_hb(hb1, hb2);
+}
+
+void rust_helper_futex_requeue_double_unlock(struct futex_hash_bucket *hb1,
+					     struct futex_hash_bucket *hb2)
+{
+	double_unlock_hb(hb1, hb2);
+}
+
+int rust_helper_futex_requeue_value_locked(u32 __user *uaddr, u32 *value)
+{
+	return futex_get_value_locked(value, uaddr);
+}
+
+int rust_helper_futex_requeue_user_value(u32 __user *uaddr, u32 *value)
+{
+	return get_user(*value, uaddr);
+}
+
+int rust_helper_futex_requeue_fault_in_writeable(u32 __user *uaddr)
+{
+	return fault_in_user_writeable(uaddr);
+}
+
+void rust_helper_futex_requeue_wait_owner(int ret, struct task_struct *exiting)
+{
+	wait_for_owner_exiting(ret, exiting);
+}
+
+void rust_helper_futex_requeue_cond_resched(void)
+{
+	cond_resched();
+}
+
+bool rust_helper_futex_requeue_pi_capable(void)
+{
+	return IS_ENABLED(CONFIG_FUTEX_PI);
+}
+
+int rust_helper_futex_requeue_refill_pi_state(void)
+{
+	return refill_pi_state_cache();
+}
+
+bool rust_helper_futex_requeue_should_fail_pi(void)
+{
+	return should_fail_futex(true);
+}
+
+struct futex_q *
+rust_helper_futex_requeue_top_waiter(struct futex_hash_bucket *hb,
+				     union futex_key *key)
+{
+	return futex_top_waiter(hb, key);
+}
+
+void rust_helper_futex_requeue_iter_init(struct rust_futex_requeue_iter *iter,
+					 struct futex_hash_bucket *hb)
+{
+	iter->hb = hb;
+	if (plist_head_empty(&hb->chain)) {
+		iter->next = NULL;
+	} else {
+		struct plist_node *node = plist_first(&hb->chain);
+
+		iter->next = container_of(node, struct futex_q, list);
+	}
+}
+
+struct futex_q *
+rust_helper_futex_requeue_iter_next(struct rust_futex_requeue_iter *iter)
+{
+	struct futex_q *q = iter->next;
+	struct plist_node *next;
+
+	if (!q)
+		return NULL;
+
+	next = plist_next(&q->list);
+	if (&next->node_list == &iter->hb->chain.node_list)
+		iter->next = NULL;
+	else
+		iter->next = container_of(next, struct futex_q, list);
+
+	return q;
+}
+
+bool rust_helper_futex_requeue_q_matches(struct futex_q *q,
+					 union futex_key *key)
+{
+	return futex_match(&q->key, key);
+}
+
+unsigned int rust_helper_futex_requeue_q_kind(struct futex_q *q)
+{
+	if (q->rt_waiter && !q->pi_state)
+		return RUST_FUTEX_REQUEUE_PI;
+	if (!q->rt_waiter && !q->pi_state)
+		return RUST_FUTEX_REQUEUE_PLAIN;
+	return RUST_FUTEX_REQUEUE_INVALID;
+}
+
+bool rust_helper_futex_requeue_q_target_matches(struct futex_q *q,
+						union futex_key *key)
+{
+	return futex_match(q->requeue_pi_key, key);
+}
+
+void rust_helper_futex_requeue_q_wake(struct wake_q_head *wake_q,
+				      struct futex_q *q)
+{
+	q->wake(wake_q, q);
+}
+
+void rust_helper_futex_requeue_move(struct futex_q *q,
+				    struct futex_hash_bucket *hb1,
+				    struct futex_hash_bucket *hb2,
+				    union futex_key *key2)
+{
+	requeue_futex(q, hb1, hb2, key2);
+}
+
+bool rust_helper_futex_requeue_pi_prepare(struct futex_q *q,
+					  struct futex_pi_state *pi_state)
+{
+	return futex_requeue_pi_prepare(q, pi_state);
+}
+
+void rust_helper_futex_requeue_pi_complete(struct futex_q *q, int locked)
+{
+	futex_requeue_pi_complete(q, locked);
+}
+
+void rust_helper_futex_requeue_drop_top(struct futex_q *q,
+					struct futex_hash_bucket *hb)
+{
+	plist_del(&q->list, &hb->chain);
+	futex_hb_waiters_dec(hb);
+}
+
+struct task_struct *rust_helper_futex_requeue_q_task(struct futex_q *q)
+{
+	return q->task;
+}
+
+void rust_helper_futex_requeue_get_pi_state(struct futex_pi_state *pi_state)
+{
+	get_pi_state(pi_state);
+}
+
+void rust_helper_futex_requeue_put_pi_state(struct futex_pi_state *pi_state)
+{
+	put_pi_state(pi_state);
+}
+
+int rust_helper_futex_requeue_lock_pi_atomic(
+	u32 __user *uaddr, struct futex_hash_bucket *hb, union futex_key *key,
+	struct futex_pi_state **pi_state, struct task_struct *task,
+	struct task_struct **exiting, int set_waiters)
+{
+	return futex_lock_pi_atomic(uaddr, hb, key, pi_state, task, exiting,
+				    set_waiters);
+}
+
+int rust_helper_futex_requeue_start_proxy_lock(struct futex_pi_state *pi_state,
+					       struct futex_q *q)
+{
+	return rt_mutex_start_proxy_lock(&pi_state->pi_mutex, q->rt_waiter,
+					 q->task);
+}
+
+void rust_helper_futex_requeue_clear_q_pi_state(struct futex_q *q)
+{
+	q->pi_state = NULL;
+}
+
+void rust_helper_futex_requeue_pi_wake(struct futex_q *q, union futex_key *key,
+				       struct futex_hash_bucket *hb)
+{
+	requeue_pi_wake_futex(q, key, hb);
+}
+
+void rust_helper_futex_requeue_wake_q_init(struct wake_q_head *wake_q)
+{
+	wake_q_init(wake_q);
+}
+
+void rust_helper_futex_requeue_wake_q_flush(struct wake_q_head *wake_q)
+{
+	wake_up_q(wake_q);
+}
+
+#endif /* CONFIG_RUST_FUTEX_REQUEUE */
+
+#ifdef CONFIG_FUTEX_REQUEUE_KUNIT_TEST
+unsigned int futex_requeue_test_waiter_count(u32 __user *uaddr,
+					     unsigned int flags)
+{
+	struct futex_bucket_ref bucket;
+	struct futex_q *q;
+	union futex_key key = FUTEX_KEY_INIT;
+	unsigned int count = 0;
+	int ret;
+
+	ret = get_futex_key(uaddr, flags, &key, FUTEX_READ);
+	if (ret)
+		return 0;
+
+	bucket = futex_hash(&key);
+	spin_lock(&bucket.hb->lock);
+	plist_for_each_entry(q, &bucket.hb->chain, list) {
+		if (futex_match(&q->key, &key))
+			count++;
+	}
+	spin_unlock(&bucket.hb->lock);
+	if (bucket.fph)
+		futex_private_hash_put(bucket.fph);
+
+	return count;
+}
+#endif
 
 /**
  * handle_early_requeue_pi_wakeup() - Handle early wakeup on the initial futex

@@ -1481,6 +1481,22 @@ config RUST_FUTEX_WAIT_WAKE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_FUTEX_REQUEUE
+	bool "Rust implementation of futex requeue"
+	depends on RUST && FUTEX && MMU
+	default y
+	help
+	  Use Rust to directly define futex requeue validation, compare-value
+	  checks, waiter traversal, wake and move limits, PI proxy-lock
+	  coordination, retry recovery, and terminal result selection.
+
+	  Futex keys, hash buckets, queue and plist layout, bucket and rtmutex
+	  locks, user access, PI state allocation, proxy wake callbacks, wake
+	  queues, and the complete fallback definition remain in C.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_SCHED_LOAD_BALANCE
 	bool "Rust implementation of periodic and idle scheduler balancing"
 	depends on RUST

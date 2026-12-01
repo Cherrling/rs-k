@@ -2803,6 +2803,19 @@ config FUTEX_WAIT_WAKE_KUNIT_TEST
 
 	  If unsure, say N.
 
+config FUTEX_REQUEUE_KUNIT_TEST
+	bool "KUnit test for futex requeue" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y && FUTEX && MMU
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit tests for futex requeue validation,
+	  compare-value rejection, wake and move budgets, PI target guards,
+	  concurrent waiters, repeated operations, and failure injection.
+
+	  The tests run with either the C or native Rust implementation.
+
+	  If unsure, say N.
+
 config MM_LIFETIME_KUNIT_TEST
 	bool "KUnit test for address-space reference lifetime" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y && MMU

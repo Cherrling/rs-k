@@ -159,6 +159,7 @@ more details.
     cpupri
     native-dl-admit-pick
     native-futex-wait-wake
+    native-futex-requeue
     itimer
     timerqueue
     native-timer-wheel

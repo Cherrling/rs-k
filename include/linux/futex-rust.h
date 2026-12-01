@@ -8,6 +8,7 @@
 
 struct futex_bucket_ref;
 struct futex_hash_bucket;
+struct futex_pi_state;
 struct futex_q;
 struct hrtimer_sleeper;
 struct restart_block;
@@ -22,6 +23,9 @@ int __futex_wait(u32 __user *uaddr, unsigned int flags, u32 val,
 		 struct hrtimer_sleeper *to, u32 bitset);
 int futex_wait(u32 __user *uaddr, unsigned int flags, u32 val,
 	       ktime_t *abs_time, u32 bitset);
+int futex_requeue(u32 __user *uaddr1, unsigned int flags1, u32 __user *uaddr2,
+		  unsigned int flags2, int nr_wake, int nr_requeue, u32 *cmpval,
+		  int requeue_pi);
 #endif
 
 #ifdef CONFIG_RUST_FUTEX_WAIT_WAKE
@@ -112,5 +116,123 @@ void rust_futex_test_fail_next(unsigned int stage);
 #endif
 
 #endif /* CONFIG_RUST_FUTEX_WAIT_WAKE */
+
+#ifdef CONFIG_FUTEX_REQUEUE_KUNIT_TEST
+unsigned int futex_requeue_test_waiter_count(u32 __user *uaddr,
+					     unsigned int flags);
+#endif
+
+#ifdef CONFIG_RUST_FUTEX_REQUEUE
+
+#define RUST_FUTEX_FLAGS_SHARED 0x0010
+
+#define RUST_FUTEX_REQUEUE_WAKE 0
+#define RUST_FUTEX_REQUEUE_MOVE 1
+
+#define RUST_FUTEX_REQUEUE_PLAIN 0
+#define RUST_FUTEX_REQUEUE_PI 1
+#define RUST_FUTEX_REQUEUE_INVALID 2
+
+#define RUST_FUTEX_REQUEUE_PROXY_CONTINUE 0
+#define RUST_FUTEX_REQUEUE_PROXY_WOKEN 1
+#define RUST_FUTEX_REQUEUE_PROXY_FAULT 2
+#define RUST_FUTEX_REQUEUE_PROXY_RETRY 3
+#define RUST_FUTEX_REQUEUE_PROXY_STOP 4
+
+#define RUST_FUTEX_REQUEUE_STAGE_ENTRY 0
+#define RUST_FUTEX_REQUEUE_STAGE_VALIDATE 1
+#define RUST_FUTEX_REQUEUE_STAGE_PI_PREPARE 2
+#define RUST_FUTEX_REQUEUE_STAGE_KEY1 3
+#define RUST_FUTEX_REQUEUE_STAGE_KEY2 4
+#define RUST_FUTEX_REQUEUE_STAGE_BUCKETS 5
+#define RUST_FUTEX_REQUEUE_STAGE_LOCKED 6
+#define RUST_FUTEX_REQUEUE_STAGE_COMPARE 7
+#define RUST_FUTEX_REQUEUE_STAGE_PROXY 8
+#define RUST_FUTEX_REQUEUE_STAGE_WAKE 9
+#define RUST_FUTEX_REQUEUE_STAGE_MOVE 10
+#define RUST_FUTEX_REQUEUE_STAGE_COMPLETE 11
+#define RUST_FUTEX_REQUEUE_STAGE_RETRY_PRIVATE 12
+#define RUST_FUTEX_REQUEUE_STAGE_RETRY_SHARED 13
+#define RUST_FUTEX_REQUEUE_STAGE_FLUSH 14
+#define RUST_FUTEX_REQUEUE_STAGE_COUNT 15
+
+struct rust_futex_requeue_iter {
+	struct futex_hash_bucket *hb;
+	struct futex_q *next;
+};
+
+void rust_helper_futex_requeue_key_init(union futex_key *key);
+int rust_helper_futex_requeue_get_key(u32 __user *uaddr, unsigned int flags,
+				      union futex_key *key, bool write);
+bool rust_helper_futex_requeue_key_match(union futex_key *key1,
+					 union futex_key *key2);
+void rust_helper_futex_requeue_hash(union futex_key *key,
+				    struct futex_bucket_ref *bucket);
+struct futex_hash_bucket *
+rust_helper_futex_requeue_bucket_hb(struct futex_bucket_ref *bucket);
+void rust_helper_futex_requeue_bucket_put(struct futex_bucket_ref *bucket);
+void rust_helper_futex_requeue_waiters_inc(struct futex_hash_bucket *hb);
+void rust_helper_futex_requeue_waiters_dec(struct futex_hash_bucket *hb);
+void rust_helper_futex_requeue_double_lock(struct futex_hash_bucket *hb1,
+					   struct futex_hash_bucket *hb2);
+void rust_helper_futex_requeue_double_unlock(struct futex_hash_bucket *hb1,
+					     struct futex_hash_bucket *hb2);
+int rust_helper_futex_requeue_value_locked(u32 __user *uaddr, u32 *value);
+int rust_helper_futex_requeue_user_value(u32 __user *uaddr, u32 *value);
+int rust_helper_futex_requeue_fault_in_writeable(u32 __user *uaddr);
+void rust_helper_futex_requeue_wait_owner(int ret, struct task_struct *exiting);
+void rust_helper_futex_requeue_cond_resched(void);
+bool rust_helper_futex_requeue_pi_capable(void);
+int rust_helper_futex_requeue_refill_pi_state(void);
+bool rust_helper_futex_requeue_should_fail_pi(void);
+struct futex_q *
+rust_helper_futex_requeue_top_waiter(struct futex_hash_bucket *hb,
+				     union futex_key *key);
+void rust_helper_futex_requeue_iter_init(struct rust_futex_requeue_iter *iter,
+					 struct futex_hash_bucket *hb);
+struct futex_q *
+rust_helper_futex_requeue_iter_next(struct rust_futex_requeue_iter *iter);
+bool rust_helper_futex_requeue_q_matches(struct futex_q *q,
+					 union futex_key *key);
+unsigned int rust_helper_futex_requeue_q_kind(struct futex_q *q);
+bool rust_helper_futex_requeue_q_target_matches(struct futex_q *q,
+						union futex_key *key);
+void rust_helper_futex_requeue_q_wake(struct wake_q_head *wake_q,
+				      struct futex_q *q);
+void rust_helper_futex_requeue_move(struct futex_q *q,
+				    struct futex_hash_bucket *hb1,
+				    struct futex_hash_bucket *hb2,
+				    union futex_key *key2);
+bool rust_helper_futex_requeue_pi_prepare(struct futex_q *q,
+					  struct futex_pi_state *pi_state);
+void rust_helper_futex_requeue_pi_complete(struct futex_q *q, int locked);
+void rust_helper_futex_requeue_drop_top(struct futex_q *q,
+					struct futex_hash_bucket *hb);
+struct task_struct *rust_helper_futex_requeue_q_task(struct futex_q *q);
+void rust_helper_futex_requeue_get_pi_state(struct futex_pi_state *pi_state);
+void rust_helper_futex_requeue_put_pi_state(struct futex_pi_state *pi_state);
+int rust_helper_futex_requeue_lock_pi_atomic(
+	u32 __user *uaddr, struct futex_hash_bucket *hb, union futex_key *key,
+	struct futex_pi_state **pi_state, struct task_struct *task,
+	struct task_struct **exiting, int set_waiters);
+int rust_helper_futex_requeue_start_proxy_lock(struct futex_pi_state *pi_state,
+					       struct futex_q *q);
+void rust_helper_futex_requeue_clear_q_pi_state(struct futex_q *q);
+void rust_helper_futex_requeue_pi_wake(struct futex_q *q, union futex_key *key,
+				       struct futex_hash_bucket *hb);
+void rust_helper_futex_requeue_wake_q_init(struct wake_q_head *wake_q);
+void rust_helper_futex_requeue_wake_q_flush(struct wake_q_head *wake_q);
+
+#ifdef CONFIG_FUTEX_REQUEUE_KUNIT_TEST
+unsigned int rust_futex_requeue_test_action(int task_count, int nr_wake);
+bool rust_futex_requeue_test_limit(int task_count, int nr_wake, int nr_requeue);
+unsigned int rust_futex_requeue_test_proxy_step(int ret);
+void rust_futex_requeue_test_reset(void);
+unsigned int rust_futex_requeue_test_count(unsigned int stage);
+unsigned int rust_futex_requeue_test_failure_count(void);
+void rust_futex_requeue_test_fail_next(unsigned int stage);
+#endif
+
+#endif /* CONFIG_RUST_FUTEX_REQUEUE */
 
 #endif /* _LINUX_FUTEX_RUST_H */

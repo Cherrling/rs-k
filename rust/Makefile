@@ -1466,13 +1466,21 @@ rust_unexported_symbols := \
 	futex_wake \
 	__futex_wait \
 	futex_wait \
+	futex_requeue \
 	rust_futex_test_wake_entry \
 	rust_futex_test_wake_limit \
 	rust_futex_test_wait_step \
 	rust_futex_test_reset \
 	rust_futex_test_count \
 	rust_futex_test_failure_count \
-	rust_futex_test_fail_next
+	rust_futex_test_fail_next \
+	rust_futex_requeue_test_action \
+	rust_futex_requeue_test_limit \
+	rust_futex_requeue_test_proxy_step \
+	rust_futex_requeue_test_reset \
+	rust_futex_requeue_test_count \
+	rust_futex_requeue_test_failure_count \
+	rust_futex_requeue_test_fail_next
 
 # Rust-defined public symbols whose metadata remains in C because the
 # non-GPL list above only covers ordinary exports.
