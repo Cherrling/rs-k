@@ -6,6 +6,7 @@
 
 #include "sched.h"
 #include "pelt.h"
+#include <linux/sched-rust.h>
 
 int sched_rr_timeslice = RR_TIMESLICE;
 /* More than 4 hours if BW_SHIFT equals 20. */
@@ -1500,6 +1501,7 @@ static void yield_task_rt(struct rq *rq)
 
 static int find_lowest_rq(struct task_struct *task);
 
+#ifndef CONFIG_RUST_SCHED_RT_PLACE_PICK
 static int
 select_task_rq_rt(struct task_struct *p, int cpu, int flags)
 {
@@ -1572,6 +1574,50 @@ out_unlock:
 out:
 	return cpu;
 }
+#else
+struct rq *rust_helper_sched_rt_rq(int cpu)
+{
+	return cpu_rq(cpu);
+}
+
+void rust_helper_sched_rt_rcu_read_lock(void)
+{
+	rcu_read_lock();
+}
+
+void rust_helper_sched_rt_rcu_read_unlock(void)
+{
+	rcu_read_unlock();
+}
+
+void rust_helper_sched_rt_wakeup_state(struct rq *rq, struct task_struct *p,
+				       struct rust_sched_rt_wakeup_state *state)
+{
+	struct task_struct *donor = READ_ONCE(rq->donor);
+
+	state->curr = READ_ONCE(rq->curr);
+	state->donor_rt = donor && rt_task(donor);
+	state->curr_nr_cpus_allowed =
+		state->curr ? state->curr->nr_cpus_allowed : 0;
+	state->donor_prio = donor ? donor->prio : MAX_PRIO;
+	state->task_prio = p->prio;
+}
+
+bool rust_helper_sched_rt_task_fits(struct task_struct *p, int cpu)
+{
+	return rt_task_fits_capacity(p, cpu);
+}
+
+int rust_helper_sched_rt_find_lowest_rq(struct task_struct *p)
+{
+	return find_lowest_rq(p);
+}
+
+int rust_helper_sched_rt_highest_prio(int cpu)
+{
+	return cpu_rq(cpu)->rt.highest_prio.curr;
+}
+#endif /* CONFIG_RUST_SCHED_RT_PLACE_PICK */
 
 static void check_preempt_equal_prio(struct rq *rq, struct task_struct *p)
 {
@@ -1698,6 +1744,7 @@ static struct sched_rt_entity *pick_next_rt_entity(struct rt_rq *rt_rq)
 	return next;
 }
 
+#ifndef CONFIG_RUST_SCHED_RT_PLACE_PICK
 static struct task_struct *_pick_next_task_rt(struct rq *rq)
 {
 	struct sched_rt_entity *rt_se;
@@ -1724,6 +1771,38 @@ static struct task_struct *pick_task_rt(struct rq *rq, struct rq_flags *rf)
 
 	return p;
 }
+#else
+bool rust_helper_sched_rt_runnable(struct rq *rq)
+{
+	return sched_rt_runnable(rq);
+}
+
+struct sched_rt_entity *rust_helper_sched_rt_root_entity(struct rq *rq)
+{
+	return pick_next_rt_entity(&rq->rt);
+}
+
+struct sched_rt_entity *
+rust_helper_sched_rt_next_group_entity(struct sched_rt_entity *rt_se)
+{
+	struct rt_rq *rt_rq = group_rt_rq(rt_se);
+
+	if (!rt_rq)
+		return NULL;
+	return pick_next_rt_entity(rt_rq);
+}
+
+struct rt_rq *rust_helper_sched_rt_entity_group(struct sched_rt_entity *rt_se)
+{
+	return group_rt_rq(rt_se);
+}
+
+struct task_struct *
+rust_helper_sched_rt_entity_task(struct sched_rt_entity *rt_se)
+{
+	return rt_task_of(rt_se);
+}
+#endif /* CONFIG_RUST_SCHED_RT_PLACE_PICK */
 
 static void put_prev_task_rt(struct rq *rq, struct task_struct *p, struct task_struct *next)
 {

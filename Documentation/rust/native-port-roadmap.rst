@@ -138,7 +138,7 @@ B      9      ``fair-dequeue-state``        complete       Fair dequeue and stat
 B      10     ``fair-runtime-accounting``   complete       Runtime, load, and clock policy.
 B      11     ``fair-wake-affine``          complete       Wakeup placement and affinity.
 B      12     ``fair-idle-sibling``         complete       Idle CPU and sibling selection.
-B      13     ``rt-place-pick``             pending        Real-time placement and pickup.
+B      13     ``rt-place-pick``             complete       Real-time placement and pickup.
 B      14     ``deadline-admit-pick``       pending        Admission and earliest-deadline selection.
 C      15     ``futex-wait-wake``           pending        Wait, wake, and timeout transitions.
 C      16     ``futex-requeue``             pending        Requeue validation and move atomicity.

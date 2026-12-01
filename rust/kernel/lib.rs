@@ -391,6 +391,8 @@ mod sched_fair_runtime;
 mod sched_fair_idle;
 #[cfg(CONFIG_RUST_SCHED_FAIR_WAKE_AFFINE)]
 mod sched_fair_wake;
+#[cfg(CONFIG_RUST_SCHED_RT_PLACE_PICK)]
+mod sched_rt;
 #[cfg(CONFIG_RUST_SCHED_LOAD_BALANCE)]
 mod sched_load_balance;
 #[cfg(CONFIG_RUST_SCHED_TASK_MIGRATION_AFFINITY)]

@@ -2757,6 +2757,22 @@ config SCHED_FAIR_IDLE_SIBLING_KUNIT_TEST
 
 	  If unsure, say N.
 
+config SCHED_RT_PLACE_PICK_KUNIT_TEST
+	bool "KUnit test for real-time placement and pickup" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y && SMP
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit tests for real-time wake validation,
+	  current and donor decisions, target capacity and priority admission,
+	  hierarchical task-pick traversal, concurrent wakeups, repeated RT
+	  task cycles, and failure injection.
+
+	  The native Rust implementation adds decision, stage-counter, and
+	  failure cases. Real RT wake and pickup cases run with either the C
+	  implementation or the native Rust implementation.
+
+	  If unsure, say N.
+
 config MM_LIFETIME_KUNIT_TEST
 	bool "KUnit test for address-space reference lifetime" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y && MMU

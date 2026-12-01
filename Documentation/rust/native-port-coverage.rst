@@ -1083,6 +1083,46 @@ Fair idle-sibling selection
   matrix, and matching target, previous, stack, recent, capacity, cluster,
   SMT, scan, and fallback order.
 
+Real-time placement and pickup
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-rt-place-pick`.
+
+  Rust directly defines the production ``select_task_rq_rt()`` and
+  ``pick_task_rt()`` entries. Rust owns wake flags, current and donor
+  admission, capacity-motivated migration, destination capacity and priority
+  admission, the RT runnable gate, hierarchical entity-group traversal, and
+  terminal task selection. C retains task affinity, RT capacity fitting,
+  cpupri, lowest-priority CPU search, runqueue locks, RCU, priority bitmaps,
+  RT queues, entity lists, group topology, task conversion, accounting, push
+  and pull balancing, and scheduling-class registration.
+
+  Test: Native, KASAN, and lockdep passed seven focused cases at SMP4 and SMP1.
+  The cases cover real and concurrent SCHED_FIFO wakeups, repeated policy and
+  wake cycles, wake and destination plans, hierarchical pickup, and failure
+  injection. Fallback and C-only passed the three real RT task cases at both
+  CPU counts. All runs reached the expected missing-root-filesystem panic, and
+  the KASAN logs contain no report.
+
+  Symbol inspection shows both production entries in native
+  ``rust/kernel.o``. Native ``kernel/sched/build_policy.o`` contains the helper
+  boundary and undefined references to both entries. Fallback and C-only keep
+  their static C entries and expose no external symbol. No production entry,
+  helper, or test symbol is exported. The production Rust object contains no
+  counters or injection state. Production SMP4 and SMP1 startup reached the
+  expected missing-root-filesystem panic.
+
+  Targeted Rustfmt, Clippy, rustdoc, focused Sphinx, strict checkpatch,
+  changed-hunk clang-format, and diff checks pass. The repository-wide Rustfmt
+  check retains formatting failures in Rust modules outside this package.
+
+  Risk: A wrong wake or destination decision can overload an RT runqueue or
+  place a task behind equal or higher RT work. A wrong runnable or group
+  decision can return the wrong entity. The exit condition is one production
+  definition for each entry in every configuration class, a clean focused and
+  diagnostic matrix, and matching wake, capacity, priority, group, pickup, and
+  fallback order.
+
 Address-space user lifetime
   Status: ``migrated``.
 

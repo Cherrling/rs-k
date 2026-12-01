@@ -931,6 +931,76 @@ bool rust_sched_fair_idle_test_should_fail(unsigned int stage);
 
 #endif /* CONFIG_RUST_SCHED_FAIR_IDLE_SIBLING */
 
+#ifdef CONFIG_RUST_SCHED_RT_PLACE_PICK
+
+#define RUST_SCHED_RT_WAKE_TTWU 0x08
+#define RUST_SCHED_RT_WAKE_FORK 0x04
+
+#define RUST_SCHED_RT_PICK_IDLE 0x01
+#define RUST_SCHED_RT_PICK_DESCEND 0x02
+#define RUST_SCHED_RT_PICK_TASK 0x04
+
+#define RUST_SCHED_RT_STAGE_ENTRY 0
+#define RUST_SCHED_RT_STAGE_WAKE_DEFAULT 1
+#define RUST_SCHED_RT_STAGE_WAKE_SNAPSHOT 2
+#define RUST_SCHED_RT_STAGE_WAKE_SEARCH 3
+#define RUST_SCHED_RT_STAGE_WAKE_TARGET 4
+#define RUST_SCHED_RT_STAGE_WAKE_COMPLETE 5
+#define RUST_SCHED_RT_STAGE_PICK_ENTRY 6
+#define RUST_SCHED_RT_STAGE_PICK_RUNNABLE 7
+#define RUST_SCHED_RT_STAGE_PICK_ENTITY 8
+#define RUST_SCHED_RT_STAGE_PICK_DESCEND 9
+#define RUST_SCHED_RT_STAGE_PICK_TASK 10
+#define RUST_SCHED_RT_STAGE_PICK_IDLE 11
+#define RUST_SCHED_RT_STAGE_COMPLETE 12
+#define RUST_SCHED_RT_STAGE_COUNT 13
+
+struct rust_sched_rt_wakeup_state {
+	struct task_struct *curr;
+	bool donor_rt;
+	int curr_nr_cpus_allowed;
+	int donor_prio;
+	int task_prio;
+};
+
+int select_task_rq_rt(struct task_struct *p, int cpu, int flags);
+struct task_struct *pick_task_rt(struct rq *rq, struct rq_flags *rf);
+
+struct rq *rust_helper_sched_rt_rq(int cpu);
+void rust_helper_sched_rt_rcu_read_lock(void);
+void rust_helper_sched_rt_rcu_read_unlock(void);
+void rust_helper_sched_rt_wakeup_state(struct rq *rq, struct task_struct *p,
+				       struct rust_sched_rt_wakeup_state *state);
+bool rust_helper_sched_rt_task_fits(struct task_struct *p, int cpu);
+int rust_helper_sched_rt_find_lowest_rq(struct task_struct *p);
+int rust_helper_sched_rt_highest_prio(int cpu);
+bool rust_helper_sched_rt_runnable(struct rq *rq);
+struct sched_rt_entity *rust_helper_sched_rt_root_entity(struct rq *rq);
+struct sched_rt_entity *
+rust_helper_sched_rt_next_group_entity(struct sched_rt_entity *rt_se);
+struct rt_rq *rust_helper_sched_rt_entity_group(struct sched_rt_entity *rt_se);
+struct task_struct *
+rust_helper_sched_rt_entity_task(struct sched_rt_entity *rt_se);
+
+#ifdef CONFIG_KUNIT
+bool rust_sched_rt_test_wake_search(bool wakeup, bool curr_present,
+				    bool donor_rt, int curr_nr_cpus_allowed,
+				    int donor_prio, int task_prio,
+				    bool target_fits);
+int rust_sched_rt_test_target(bool test, int target, bool target_fits,
+			      int task_prio, int target_highest, int cpu);
+unsigned int rust_sched_rt_test_pick_plan(bool runnable, bool entity,
+					  bool group);
+void rust_sched_rt_test_record(unsigned int stage);
+void rust_sched_rt_test_reset(void);
+unsigned int rust_sched_rt_test_count(unsigned int stage);
+unsigned int rust_sched_rt_test_failure_count(void);
+void rust_sched_rt_test_fail_next(unsigned int stage);
+bool rust_sched_rt_test_should_fail(unsigned int stage);
+#endif
+
+#endif /* CONFIG_RUST_SCHED_RT_PLACE_PICK */
+
 #ifdef CONFIG_RUST_SCHED_PICK_NEXT_TASK
 
 #define RUST_SCHED_PICK_ACTION_RESTART		0x01

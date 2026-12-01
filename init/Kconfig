@@ -1428,6 +1428,25 @@ config RUST_SCHED_FAIR_IDLE_SIBLING
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_SCHED_RT_PLACE_PICK
+	bool "Rust implementation of real-time placement and pickup"
+	depends on RUST && SMP
+	default y
+	help
+	  Use Rust to directly define the production real-time wake placement
+	  and task-pick entries. Rust owns wake validation, current and donor
+	  sampling decisions, capacity migration selection, destination
+	  priority admission, runnable checks, and hierarchical RT entity
+	  traversal.
+
+	  CPU topology, capacity-fit policy, lowest-priority CPU search,
+	  runqueue and RT queue layout, priority bitmaps, RT entity lists, RCU,
+	  locks, accounting, balancing, and the fallback definitions remain in
+	  C.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_SCHED_LOAD_BALANCE
 	bool "Rust implementation of periodic and idle scheduler balancing"
 	depends on RUST
