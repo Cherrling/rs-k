@@ -1350,6 +1350,52 @@ RT-mutex PI transition
   diagnostic matrix, and matching waiter, priority, PI publication, owner,
   and return order.
 
+Unbound worker-pool lifecycle
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-workqueue-pool-lifecycle`.
+
+  Rust directly defines ``get_unbound_pool()`` and ``put_unbound_pool()``.
+  Rust owns attribute matching and reuse, NUMA selection, pool allocation and
+  initialization, ID assignment, initial-worker creation, partial-create
+  rollback, hash publication, reference transition, manager acquisition,
+  worker draining, detachment, reaping, timer synchronization, and RCU
+  handoff. C retains pool and worker layout, hash traversal, allocators, raw
+  locks, mutexes, timers, RCU, worker creation and attachment, and the
+  complete fallback implementation.
+
+  Test: Native, KASAN, lockdep, and PREEMPT_RT passed eight focused cases at
+  SMP4 and SMP1. The cases cover work execution, pool reuse, four concurrent
+  workqueue users, repeated workqueue creation, a forced new-pool lifecycle,
+  and nine lookup and create failure points. Fallback and C-only passed five
+  real lifecycle cases at both CPU counts. The fallback and C-only direct
+  case also forced a new pool and final release. All runs reached the expected
+  missing-root-filesystem panic. The KASAN logs contain no report, and the
+  lockdep and PREEMPT_RT logs contain no dependency warning.
+
+  The direct lifecycle test found a moved self-referential cull list. Rust
+  now keeps the list pinned through worker detachment and reaping.
+
+  Symbol inspection shows both production entries in native
+  ``rust/kernel.o``. Native ``kernel/workqueue.o`` has lifecycle references
+  and helper definitions but no duplicate C lifecycle definition. Fallback
+  and C-only retain their C definitions. The production linked image contains
+  no worker-pool test symbol. Automatic Rust export metadata excludes
+  production and test entries. Production PREEMPT_RT workqueue and Rust
+  targets build with ``W=1`` without a warning. Production non-RT SMP4 and
+  SMP1 startup reached the expected missing-root-filesystem panic.
+
+  Targeted Rustfmt, Clippy, Rustdoc, focused Sphinx, strict checkpatch,
+  changed-hunk clang-format, and diff checks pass.
+
+  Risk: A wrong attribute match can alias unrelated pools. A wrong NUMA
+  decision can place workers on the wrong node. Incomplete rollback can leak
+  an ID, worker, timer, or allocation. A missed manager handshake can deadlock
+  detachment. A wrong RCU handoff can expose a freed pool. The exit condition
+  is one production definition in every configuration class, a clean focused
+  and diagnostic matrix, and matching hash, NUMA, worker, manager, timer, and
+  RCU order.
+
 Address-space user lifetime
   Status: ``migrated``.
 

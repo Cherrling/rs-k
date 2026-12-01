@@ -1533,6 +1533,23 @@ config RUST_RTMUTEX_PI_TRANSITION
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_WORKQUEUE_POOL_LIFECYCLE
+	bool "Rust implementation of unbound worker-pool lifecycle"
+	depends on RUST
+	default y
+	help
+	  Use Rust to directly define unbound worker-pool acquisition and final
+	  release. Rust owns attribute lookup, pool reuse, NUMA placement,
+	  partial-create rollback, reference-count transitions, manager
+	  acquisition, worker draining, timer synchronization, and RCU handoff.
+
+	  Worker-pool layout, hash traversal, allocator, locks, worker creation,
+	  timer and RCU primitives, and the complete fallback implementation
+	  remain in C.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_SCHED_LOAD_BALANCE
 	bool "Rust implementation of periodic and idle scheduler balancing"
 	depends on RUST

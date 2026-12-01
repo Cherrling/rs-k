@@ -33,6 +33,7 @@
 #include <linux/signal.h>
 #include <linux/completion.h>
 #include <linux/workqueue.h>
+#include <linux/workqueue-rust.h>
 #include <linux/slab.h>
 #include <linux/cpu.h>
 #include <linux/notifier.h>
@@ -58,6 +59,11 @@
 #include <linux/irq_work.h>
 
 #include "workqueue_internal.h"
+
+#ifdef CONFIG_RUST_WORKQUEUE_POOL_LIFECYCLE
+#define get_unbound_pool(attrs) rust_workqueue_get_unbound_pool(attrs)
+#define put_unbound_pool(pool) rust_workqueue_put_unbound_pool(pool)
+#endif
 
 enum worker_pool_flags {
 	/*
@@ -5120,6 +5126,207 @@ static void rcu_free_pool(struct rcu_head *rcu)
 	kfree(pool);
 }
 
+#ifdef CONFIG_RUST_WORKQUEUE_POOL_LIFECYCLE
+
+void rust_helper_workqueue_pool_assert_locked(void)
+{
+	lockdep_assert_held(&wq_pool_mutex);
+}
+
+u32 rust_helper_workqueue_attrs_hash(const struct workqueue_attrs *attrs)
+{
+	return wqattrs_hash(attrs);
+}
+
+struct worker_pool *
+rust_helper_workqueue_find_unbound_pool(const struct workqueue_attrs *attrs,
+					u32 hash)
+{
+	struct worker_pool *pool;
+
+	hash_for_each_possible(unbound_pool_hash, pool, hash_node, hash) {
+		if (wqattrs_equal(pool->attrs, attrs))
+			return pool;
+	}
+
+	return NULL;
+}
+
+void rust_helper_workqueue_pool_get_ref(struct worker_pool *pool)
+{
+	pool->refcnt++;
+}
+
+int rust_helper_workqueue_attrs_node(const struct workqueue_attrs *attrs)
+{
+	struct wq_pod_type *pt = &wq_pod_types[WQ_AFFN_NUMA];
+	int pod;
+
+	for (pod = 0; pod < pt->nr_pods; pod++) {
+		if (cpumask_subset(attrs->__pod_cpumask, pt->pod_cpus[pod]))
+			return pt->pod_node[pod];
+	}
+
+	return NUMA_NO_NODE;
+}
+
+struct worker_pool *rust_helper_workqueue_alloc_pool(int node)
+{
+	return kzalloc_node(sizeof(struct worker_pool), GFP_KERNEL, node);
+}
+
+int rust_helper_workqueue_init_pool(struct worker_pool *pool, int node)
+{
+	int ret = init_worker_pool(pool);
+
+	if (!ret)
+		pool->node = node;
+	return ret;
+}
+
+void rust_helper_workqueue_copy_attrs(struct worker_pool *pool,
+				      const struct workqueue_attrs *attrs)
+{
+	copy_workqueue_attrs(pool->attrs, attrs);
+	wqattrs_clear_for_pool(pool->attrs);
+}
+
+int rust_helper_workqueue_assign_id(struct worker_pool *pool)
+{
+	return worker_pool_assign_id(pool);
+}
+
+bool rust_helper_workqueue_online(void)
+{
+	return wq_online;
+}
+
+bool rust_helper_workqueue_create_worker(struct worker_pool *pool)
+{
+	return !!create_worker(pool);
+}
+
+void rust_helper_workqueue_hash_pool(struct worker_pool *pool, u32 hash)
+{
+	hash_add(unbound_pool_hash, &pool->hash_node, hash);
+}
+
+bool rust_helper_workqueue_pool_put_ref(struct worker_pool *pool)
+{
+	return --pool->refcnt == 0;
+}
+
+bool rust_helper_workqueue_pool_can_destroy(struct worker_pool *pool)
+{
+	if (WARN_ON(is_percpu_pool(pool)) ||
+	    WARN_ON(!list_empty(&pool->worklist)))
+		return false;
+
+	return true;
+}
+
+void rust_helper_workqueue_unhash_pool(struct worker_pool *pool)
+{
+	if (pool->id >= 0)
+		idr_remove(&worker_pool_idr, pool->id);
+	hash_del(&pool->hash_node);
+}
+
+void rust_helper_workqueue_wait_for_manager(struct worker_pool *pool)
+{
+	rcuwait_wait_event(&manager_wait, !(pool->flags & POOL_MANAGER_ACTIVE),
+			   TASK_UNINTERRUPTIBLE);
+}
+
+bool rust_helper_workqueue_try_acquire_manager(struct worker_pool *pool)
+{
+	mutex_lock(&wq_pool_attach_mutex);
+	raw_spin_lock_irq(&pool->lock);
+	if (!(pool->flags & POOL_MANAGER_ACTIVE)) {
+		pool->flags |= POOL_MANAGER_ACTIVE;
+		return true;
+	}
+	raw_spin_unlock_irq(&pool->lock);
+	mutex_unlock(&wq_pool_attach_mutex);
+	return false;
+}
+
+void rust_helper_workqueue_cull_init(struct list_head *cull_list)
+{
+	INIT_LIST_HEAD(cull_list);
+}
+
+bool rust_helper_workqueue_steal_idle_worker(struct worker_pool *pool,
+					     struct list_head *cull_list)
+{
+	struct worker *worker = first_idle_worker(pool);
+
+	if (!worker)
+		return false;
+	set_worker_dying(worker, cull_list);
+	return true;
+}
+
+void rust_helper_workqueue_finish_worker_drain(struct worker_pool *pool)
+{
+	WARN_ON(pool->nr_workers || pool->nr_idle);
+	raw_spin_unlock_irq(&pool->lock);
+}
+
+void rust_helper_workqueue_detach_workers(struct list_head *cull_list)
+{
+	detach_dying_workers(cull_list);
+}
+
+void rust_helper_workqueue_unlock_attach(void)
+{
+	mutex_unlock(&wq_pool_attach_mutex);
+}
+
+void rust_helper_workqueue_reap_workers(struct list_head *cull_list)
+{
+	reap_dying_workers(cull_list);
+}
+
+void rust_helper_workqueue_sync_pool_timers(struct worker_pool *pool)
+{
+	timer_delete_sync(&pool->idle_timer);
+	cancel_work_sync(&pool->idle_cull_work);
+	timer_delete_sync(&pool->mayday_timer);
+}
+
+void rust_helper_workqueue_rcu_free_pool(struct worker_pool *pool)
+{
+	call_rcu(&pool->rcu, rcu_free_pool);
+}
+
+#ifdef CONFIG_WORKQUEUE_POOL_LIFECYCLE_KUNIT_TEST
+int rust_helper_workqueue_pool_test_create_release(
+	const struct workqueue_attrs *attrs)
+{
+	struct worker_pool *pool;
+	int ret = 0;
+
+	mutex_lock(&wq_pool_mutex);
+	pool = rust_workqueue_pool_test_create(attrs);
+	if (!pool) {
+		ret = -ENOMEM;
+	} else {
+		if (pool->id < 0 || pool->refcnt != 1 ||
+		    pool->node != rust_helper_workqueue_attrs_node(attrs) ||
+		    !hash_hashed(&pool->hash_node) ||
+		    !wqattrs_equal(pool->attrs, attrs))
+			ret = -EINVAL;
+		put_unbound_pool(pool);
+	}
+	mutex_unlock(&wq_pool_mutex);
+
+	return ret;
+}
+#endif
+
+#else /* CONFIG_RUST_WORKQUEUE_POOL_LIFECYCLE */
+
 /**
  * put_unbound_pool - put a worker_pool
  * @pool: worker_pool to put
@@ -5263,6 +5470,34 @@ fail:
 		put_unbound_pool(pool);
 	return NULL;
 }
+
+#endif /* CONFIG_RUST_WORKQUEUE_POOL_LIFECYCLE */
+
+#ifdef CONFIG_WORKQUEUE_POOL_LIFECYCLE_KUNIT_TEST
+int rust_helper_workqueue_pool_test_cycle(const struct workqueue_attrs *attrs)
+{
+	struct worker_pool *pool;
+	bool found = false;
+	u32 hash = wqattrs_hash(attrs);
+	int ret;
+
+	mutex_lock(&wq_pool_mutex);
+	hash_for_each_possible(unbound_pool_hash, pool, hash_node, hash) {
+		if (wqattrs_equal(pool->attrs, attrs)) {
+			found = true;
+			break;
+		}
+	}
+
+	pool = get_unbound_pool(attrs);
+	ret = pool ? !found : -ENOMEM;
+	if (pool)
+		put_unbound_pool(pool);
+	mutex_unlock(&wq_pool_mutex);
+
+	return ret;
+}
+#endif
 
 /*
  * Scheduled on pwq_release_worker by put_pwq() when an unbound pwq hits zero

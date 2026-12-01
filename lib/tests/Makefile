@@ -39,6 +39,7 @@ obj-$(CONFIG_FUTEX_WAIT_WAKE_KUNIT_TEST) += test_futex_wait_wake.o
 obj-$(CONFIG_FUTEX_REQUEUE_KUNIT_TEST) += test_futex_requeue.o
 obj-$(CONFIG_FUTEX_PI_OWNER_KUNIT_TEST) += test_futex_pi_owner.o
 obj-$(CONFIG_RTMUTEX_PI_TRANSITION_KUNIT_TEST) += test_rtmutex_pi_transition.o
+obj-$(CONFIG_WORKQUEUE_POOL_LIFECYCLE_KUNIT_TEST) += test_workqueue_pool_lifecycle.o
 obj-$(CONFIG_MM_LIFETIME_KUNIT_TEST) += test_mm_lifetime.o
 obj-$(CONFIG_DMAPOOL_KUNIT_TEST) += test_dmapool.o
 obj-$(CONFIG_COPY_MM_KUNIT_TEST) += test_copy_mm.o
