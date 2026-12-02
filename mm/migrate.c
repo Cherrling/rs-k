@@ -14,6 +14,7 @@
  */
 
 #include <linux/migrate.h>
+#include <linux/folio-migration-rust.h>
 #include <linux/export.h>
 #include <linux/swap.h>
 #include <linux/leafops.h>
@@ -1147,6 +1148,7 @@ static int move_to_new_folio(struct folio *dst, struct folio *src,
  * field of struct folio of the newly allocated destination folio.
  * This is safe because nobody is using it except us.
  */
+#ifndef CONFIG_RUST_FOLIO_MIGRATION
 enum {
 	FOLIO_WAS_MAPPED = BIT(0),
 	FOLIO_WAS_MLOCKED = BIT(1),
@@ -1457,7 +1459,9 @@ out:
 
 	return rc;
 }
+#endif /* !CONFIG_RUST_FOLIO_MIGRATION */
 
+#ifndef CONFIG_RUST_FOLIO_MIGRATION
 /*
  * Counterpart of migrate_folio_unmap() and migrate_folio_move() for hugetlb
  * folio migration.
@@ -1587,6 +1591,7 @@ out:
 
 	return rc;
 }
+#endif /* !CONFIG_RUST_FOLIO_MIGRATION */
 
 static inline int try_split_folio(struct folio *folio, struct list_head *split_folios,
 				  enum migrate_mode mode)
@@ -1617,6 +1622,7 @@ static inline int try_split_folio(struct folio *folio, struct list_head *split_f
 #define NR_MAX_MIGRATE_SYNC_RETRY					\
 	(NR_MAX_MIGRATE_PAGES_RETRY - NR_MAX_MIGRATE_ASYNC_RETRY)
 
+#ifndef CONFIG_RUST_FOLIO_MIGRATION
 struct migrate_pages_stats {
 	int nr_succeeded;	/* Normal and large folios migrated successfully, in
 				   units of base pages */
@@ -1723,7 +1729,492 @@ static int migrate_hugetlbs(struct list_head *from, new_folio_t get_new_folio,
 
 	return nr_failed;
 }
+#endif /* !CONFIG_RUST_FOLIO_MIGRATION */
 
+#ifdef CONFIG_RUST_FOLIO_MIGRATION
+
+unsigned int rust_helper_folio_mig_max_batched(void)
+{
+	return NR_MAX_BATCHED_MIGRATION;
+}
+
+bool rust_helper_folio_mig_current_memalloc(void)
+{
+	return current->flags & PF_MEMALLOC;
+}
+
+void rust_helper_folio_mig_cond_resched(void)
+{
+	cond_resched();
+}
+
+void rust_helper_folio_mig_cond_resched_tasks_rcu_qs(void)
+{
+	cond_resched_tasks_rcu_qs();
+}
+
+bool rust_helper_folio_mig_thp_supported(void)
+{
+	return thp_migration_supported();
+}
+
+bool rust_helper_folio_mig_huge_supported(struct folio *folio)
+{
+	return hugepage_migration_supported(folio_hstate(folio));
+}
+
+void rust_helper_folio_mig_warn_batch_mode(unsigned int mode, bool empty,
+					   bool singular)
+{
+	VM_WARN_ON_ONCE(mode != MIGRATE_ASYNC && !empty && !singular);
+}
+
+struct folio *rust_helper_folio_mig_first_folio(struct list_head *head)
+{
+	if (list_empty(head))
+		return NULL;
+	return list_first_entry(head, struct folio, lru);
+}
+
+struct folio *rust_helper_folio_mig_next_folio(struct list_head *head,
+					       struct folio *folio)
+{
+	if (folio->lru.next == head)
+		return NULL;
+	return list_next_entry(folio, lru);
+}
+
+struct list_head *rust_helper_folio_mig_prev_lru(struct folio *folio)
+{
+	return folio->lru.prev;
+}
+
+bool rust_helper_folio_mig_list_empty(struct list_head *head)
+{
+	return list_empty(head);
+}
+
+bool rust_helper_folio_mig_list_singular(struct list_head *head)
+{
+	return list_is_singular(head);
+}
+
+void rust_helper_folio_mig_list_init(struct list_head *head)
+{
+	INIT_LIST_HEAD(head);
+}
+
+void rust_helper_folio_mig_list_add(struct folio *folio, struct list_head *head)
+{
+	list_add(&folio->lru, head);
+}
+
+void rust_helper_folio_mig_list_add_tail(struct folio *folio,
+					 struct list_head *head)
+{
+	list_add_tail(&folio->lru, head);
+}
+
+void rust_helper_folio_mig_list_move(struct folio *folio,
+				     struct list_head *head)
+{
+	list_move(&folio->lru, head);
+}
+
+void rust_helper_folio_mig_list_move_tail(struct folio *folio,
+					  struct list_head *head)
+{
+	list_move_tail(&folio->lru, head);
+}
+
+void rust_helper_folio_mig_list_del(struct folio *folio)
+{
+	list_del(&folio->lru);
+}
+
+void rust_helper_folio_mig_list_splice(struct list_head *list,
+				       struct list_head *head)
+{
+	list_splice(list, head);
+}
+
+void rust_helper_folio_mig_list_splice_tail(struct list_head *list,
+					    struct list_head *head)
+{
+	list_splice_tail(list, head);
+}
+
+void rust_helper_folio_mig_list_splice_init(struct list_head *list,
+					    struct list_head *head)
+{
+	list_splice_init(list, head);
+}
+
+void rust_helper_folio_mig_list_splice_tail_init(struct list_head *list,
+						 struct list_head *head)
+{
+	list_splice_tail_init(list, head);
+}
+
+void rust_helper_folio_mig_list_cut_before(struct list_head *list,
+					   struct list_head *head,
+					   struct list_head *entry)
+{
+	list_cut_before(list, head, entry);
+}
+
+void rust_helper_folio_mig_list_cut_through(struct list_head *list,
+					    struct list_head *head,
+					    struct folio *last)
+{
+	list_cut_before(list, head, last->lru.next);
+}
+
+bool rust_helper_folio_mig_test_hugetlb(struct folio *folio)
+{
+	return folio_test_hugetlb(folio);
+}
+
+bool rust_helper_folio_mig_test_large(struct folio *folio)
+{
+	return folio_test_large(folio);
+}
+
+bool rust_helper_folio_mig_test_pmd_mappable(struct folio *folio)
+{
+	return folio_test_pmd_mappable(folio);
+}
+
+bool rust_helper_folio_mig_test_mlocked(struct folio *folio)
+{
+	return folio_test_mlocked(folio);
+}
+
+bool rust_helper_folio_mig_test_writeback(struct folio *folio)
+{
+	return folio_test_writeback(folio);
+}
+
+bool rust_helper_folio_mig_test_uptodate(struct folio *folio)
+{
+	return folio_test_uptodate(folio);
+}
+
+bool rust_helper_folio_mig_test_anon(struct folio *folio)
+{
+	return folio_test_anon(folio);
+}
+
+bool rust_helper_folio_mig_test_ksm(struct folio *folio)
+{
+	return folio_test_ksm(folio);
+}
+
+bool rust_helper_folio_mig_test_private(struct folio *folio)
+{
+	return folio_test_private(folio);
+}
+
+bool rust_helper_folio_mig_test_mapped(struct folio *folio)
+{
+	return folio_mapped(folio);
+}
+
+bool rust_helper_folio_mig_test_partially_mapped(struct folio *folio)
+{
+	return folio_test_partially_mapped(folio);
+}
+
+bool rust_helper_folio_mig_test_movable(struct folio *folio)
+{
+	return page_has_movable_ops(&folio->page);
+}
+
+bool rust_helper_folio_mig_has_mapping(struct folio *folio)
+{
+	return folio->mapping;
+}
+
+int rust_helper_folio_mig_ref_count(struct folio *folio)
+{
+	return folio_ref_count(folio);
+}
+
+unsigned int rust_helper_folio_mig_nr_pages(struct folio *folio)
+{
+	return folio_nr_pages(folio);
+}
+
+unsigned int rust_helper_folio_mig_order(struct folio *folio)
+{
+	return folio_order(folio);
+}
+
+bool rust_helper_folio_mig_trylock(struct folio *folio)
+{
+	return folio_trylock(folio);
+}
+
+void rust_helper_folio_mig_lock(struct folio *folio)
+{
+	folio_lock(folio);
+}
+
+void rust_helper_folio_mig_unlock(struct folio *folio)
+{
+	folio_unlock(folio);
+}
+
+void rust_helper_folio_mig_wait_writeback(struct folio *folio)
+{
+	folio_wait_writeback(folio);
+}
+
+void rust_helper_folio_mig_clear_active(struct folio *folio)
+{
+	folio_clear_active(folio);
+}
+
+void rust_helper_folio_mig_clear_unevictable(struct folio *folio)
+{
+	folio_clear_unevictable(folio);
+}
+
+struct anon_vma *rust_helper_folio_mig_get_anon_vma(struct folio *folio)
+{
+	return folio_get_anon_vma(folio);
+}
+
+void rust_helper_folio_mig_put_anon_vma(struct anon_vma *anon_vma)
+{
+	put_anon_vma(anon_vma);
+}
+
+void rust_helper_folio_mig_set_migrate_info(struct folio *folio,
+					    unsigned long info)
+{
+	folio->migrate_info = info;
+}
+
+unsigned long rust_helper_folio_mig_migrate_info(struct folio *folio)
+{
+	return folio->migrate_info;
+}
+
+void rust_helper_folio_mig_check_anon_mapping(struct folio *folio,
+					      struct anon_vma *anon_vma)
+{
+	bool missing_anon_vma = folio_test_anon(folio) &&
+				!folio_test_ksm(folio) && !anon_vma;
+
+	VM_WARN_ON_FOLIO(missing_anon_vma, folio);
+}
+
+void rust_helper_folio_mig_try_to_migrate(struct folio *folio, bool async_mode)
+{
+	try_to_migrate(folio, async_mode ? TTU_BATCH_FLUSH : 0);
+}
+
+bool rust_helper_folio_mig_try_to_free_buffers(struct folio *folio)
+{
+	return try_to_free_buffers(folio);
+}
+
+void rust_helper_folio_mig_add_lru(struct folio *folio)
+{
+	folio_add_lru(folio);
+}
+
+void rust_helper_folio_mig_lru_add_drain(void)
+{
+	lru_add_drain();
+}
+
+void rust_helper_folio_mig_deferred_split(struct folio *dst, struct folio *src,
+					  bool partially_mapped)
+{
+	deferred_split_folio(dst, partially_mapped);
+}
+
+void rust_helper_folio_mig_remove_migration_ptes(struct folio *src,
+						 struct folio *dst)
+{
+	remove_migration_ptes(src, dst, 0);
+}
+
+void rust_helper_folio_mig_set_owner_reason(struct folio *dst,
+					    unsigned int reason)
+{
+	folio_set_owner_migrate_reason(dst, reason);
+}
+
+void rust_helper_folio_mig_put_folio(struct folio *folio)
+{
+	folio_put(folio);
+}
+
+void rust_helper_folio_mig_done(struct folio *folio, unsigned int reason)
+{
+	if (likely(!page_has_movable_ops(&folio->page)) &&
+	    reason != MR_DEMOTION)
+		mod_node_page_state(folio_pgdat(folio),
+				    NR_ISOLATED_ANON + folio_is_file_lru(folio),
+				    -folio_nr_pages(folio));
+
+	if (reason != MR_MEMORY_FAILURE)
+		folio_put(folio);
+}
+
+void rust_helper_folio_mig_putback_hugetlb(struct folio *folio)
+{
+	folio_putback_hugetlb(folio);
+}
+
+bool rust_helper_folio_mig_hugetlb_has_subpool(struct folio *folio)
+{
+	return hugetlb_folio_subpool(folio);
+}
+
+bool rust_helper_folio_mig_hugetlb_has_mapping(struct folio *folio)
+{
+	return folio_mapping(folio);
+}
+
+struct address_space *
+rust_helper_folio_mig_hugetlb_lock_mapping(struct folio *folio)
+{
+	return hugetlb_folio_mapping_lock_write(folio);
+}
+
+void rust_helper_folio_mig_hugetlb_unlock_mapping(struct address_space *mapping)
+{
+	i_mmap_unlock_write(mapping);
+}
+
+void rust_helper_folio_mig_hugetlb_try_to_migrate(struct folio *folio,
+						  bool rmap_locked)
+{
+	try_to_migrate(folio, rmap_locked ? TTU_RMAP_LOCKED : 0);
+}
+
+void rust_helper_folio_mig_hugetlb_remove_ptes(struct folio *src,
+					       struct folio *dst,
+					       bool rmap_locked)
+{
+	remove_migration_ptes(src, dst, rmap_locked ? TTU_RMAP_LOCKED : 0);
+}
+
+void rust_helper_folio_mig_hugetlb_move_state(struct folio *src,
+					      struct folio *dst,
+					      unsigned int reason)
+{
+	move_hugetlb_state(src, dst, reason);
+}
+
+int rust_helper_folio_mig_move_to_new(struct folio *dst, struct folio *src,
+				      unsigned int mode)
+{
+	return move_to_new_folio(dst, src, mode);
+}
+
+int rust_helper_folio_mig_move_movable_ops(struct folio *dst, struct folio *src,
+					   unsigned int mode)
+{
+	return migrate_movable_ops_page(&dst->page, &src->page, mode);
+}
+
+int rust_helper_folio_mig_try_split(struct folio *folio,
+				    struct list_head *split_folios,
+				    unsigned int mode)
+{
+	return try_split_folio(folio, split_folios, mode);
+}
+
+void rust_helper_folio_mig_flush_unmap(void)
+{
+	try_to_unmap_flush();
+}
+
+void rust_helper_folio_mig_undo_src(struct folio *src, bool was_mapped,
+				    struct anon_vma *anon_vma, bool locked,
+				    struct list_head *ret_folios)
+{
+	if (was_mapped)
+		remove_migration_ptes(src, src, 0);
+	if (anon_vma)
+		put_anon_vma(anon_vma);
+	if (locked)
+		folio_unlock(src);
+	if (ret_folios)
+		list_move_tail(&src->lru, ret_folios);
+}
+
+void rust_helper_folio_mig_undo_dst(struct folio *dst, bool locked,
+				    free_folio_t put_new_folio,
+				    unsigned long private)
+{
+	if (locked)
+		folio_unlock(dst);
+	if (put_new_folio)
+		put_new_folio(dst, private);
+	else
+		folio_put(dst);
+}
+
+void rust_helper_folio_mig_count_vm_events(unsigned long success,
+					   unsigned long failed_pages,
+					   unsigned long thp_success,
+					   unsigned long thp_failed,
+					   unsigned long thp_split)
+{
+	count_vm_events(PGMIGRATE_SUCCESS, success);
+	count_vm_events(PGMIGRATE_FAIL, failed_pages);
+	count_vm_events(THP_MIGRATION_SUCCESS, thp_success);
+	count_vm_events(THP_MIGRATION_FAIL, thp_failed);
+	count_vm_events(THP_MIGRATION_SPLIT, thp_split);
+}
+
+void rust_helper_folio_mig_trace_start(unsigned int mode, unsigned int reason)
+{
+	trace_mm_migrate_pages_start(mode, reason);
+}
+
+void rust_helper_folio_mig_trace(unsigned long success,
+				 unsigned long failed_pages,
+				 unsigned long thp_success,
+				 unsigned long thp_failed,
+				 unsigned long thp_split, unsigned long split,
+				 unsigned int mode, unsigned int reason)
+{
+	trace_mm_migrate_pages(success, failed_pages, thp_success, thp_failed,
+			       thp_split, split, mode, reason);
+}
+
+#ifdef CONFIG_FOLIO_MIGRATION_KUNIT_TEST
+static atomic_t rust_folio_mig_test_failure_state = ATOMIC_INIT(-1);
+
+int rust_helper_folio_mig_test_failure(unsigned int stage)
+{
+	int expected = (int)stage;
+
+	return atomic_cmpxchg(&rust_folio_mig_test_failure_state, expected,
+			      -1) == expected;
+}
+
+void rust_helper_folio_mig_fail_next(unsigned int stage)
+{
+	atomic_set(&rust_folio_mig_test_failure_state, stage);
+}
+
+void rust_helper_folio_mig_test_reset(void)
+{
+	atomic_set(&rust_folio_mig_test_failure_state, -1);
+}
+#endif
+
+#endif /* CONFIG_RUST_FOLIO_MIGRATION */
+
+#ifndef CONFIG_RUST_FOLIO_MIGRATION
 static void migrate_folios_move(struct list_head *src_folios,
 		struct list_head *dst_folios,
 		free_folio_t put_new_folio, unsigned long private,
@@ -2193,6 +2684,7 @@ out:
 
 	return rc_gather;
 }
+#endif /* !CONFIG_RUST_FOLIO_MIGRATION */
 
 struct folio *alloc_migration_target(struct folio *src, unsigned long private)
 {

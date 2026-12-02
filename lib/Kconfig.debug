@@ -3466,6 +3466,21 @@ config RECLAIM_FOLIO_SCAN_KUNIT_TEST
 
 	  If unsure, say N.
 
+config FOLIO_MIGRATION_KUNIT_TEST
+	bool "KUnit test for folio migration" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y && MMU && MIGRATION
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit tests for folio migration batching,
+	  synchronous retry, destination allocation, source and destination
+	  locking, move and rollback state, split handling, repeated
+	  migrations, failure injection, and concurrent migration.
+
+	  The behavior cases run with either the C implementation or the native
+	  Rust implementation selected.
+
+	  If unsure, say N.
+
 config PAGE_FRAG_LIFECYCLE_KUNIT_TEST
 	bool "KUnit test for page-fragment lifecycle" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y

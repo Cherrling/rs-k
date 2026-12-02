@@ -3921,6 +3921,49 @@ The two focused-test counters are GPL-only and test-gated.
 Risk: A wrong taken-page, scan, LRU flag, or reference decision can stall
 reclaim, skip a folio twice, leak isolation state, or corrupt an LRU list.
 
+Folio migration
+---------------
+
+Status: ``migrated``.
+
+Evidence: :doc:`native-folio-migration`.
+
+Rust directly defines ``migrate_pages()``.
+
+Rust owns huge and ordinary folio retry passes, batch limits and list
+partitioning, synchronous retries, source and destination lock policy,
+writeback and ``PF_MEMALLOC`` rejection, reverse-map unmap selection,
+``anon_vma`` lifetime, destination migration-info encoding, deferred-split
+restoration, LRU and PTE publication order, failure rollback, source cleanup,
+all migration counters, trace arguments, and final list repair.
+
+C retains page, folio, list, ``anon_vma``, address-space, page-table, and
+callback layouts. C also retains locks, flags, references, reverse-map and
+migration-PTE transactions, allocation and filesystem move callbacks,
+writeback waits, hugetlb mapping serialization, vmstat and trace-point
+delivery, diagnostics, and the complete fallback. The helper ABI is in
+``include/linux/folio-migration-rust.h``.
+
+Test: Native runs seven cases. Fallback and C-only run four behavior cases.
+Coverage includes empty lists, real anonymous mappings, synchronous and
+asynchronous migration, source-lock retry, destination-allocation rollback,
+move and PTE rollback, data preservation, and four concurrent migrations.
+Native KASAN and PREEMPT_RT lockdep runs passed all seven cases at SMP1 and
+SMP4. Every focused boot reported no failed case, BUG, warning, KASAN
+report, lockdep complaint, or Oops. Native, fallback, and C-only production
+boots reached the expected missing-root-filesystem panic.
+
+Native ``rust/kernel.o`` defines ``migrate_pages()`` and native
+``mm/migrate.o`` leaves it undefined. Fallback and C-only ``mm/migrate.o``
+define it. Native ``vmlinux.symvers`` contains no
+``rust_helper_folio_mig_*`` symbol. The three focused-test entry points are
+GPL-only and test-gated.
+
+Risk: A wrong move or rollback decision can free a mapped folio, restore a
+migration entry to the wrong destination, lose deferred-split state, leak
+references, corrupt a failure list, or publish incorrect migration
+statistics.
+
 Page-fragment allocation and recycling
 --------------------------------------
 

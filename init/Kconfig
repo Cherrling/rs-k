@@ -3150,6 +3150,32 @@ config RUST_RECLAIM_FOLIO_SCAN
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_FOLIO_MIGRATION
+	bool "Rust implementation of folio migration"
+	depends on RUST && MMU && MIGRATION
+	default y
+	help
+	  Use Rust to directly define migrate_pages() and the folio
+	  migration state machine. Rust owns batch sizing, huge-folio and
+	  ordinary-folio retry state, source and destination lock policy,
+	  writeback handling, reverse-map unmap selection, deferred-split
+	  restoration, migration-info encoding, move and rollback ordering,
+	  split-threshold decisions, statistics, tracing, and final list
+	  cleanup.
+
+	  C retains page, folio, list, anon_vma, address-space, and migration
+	  callback layouts. C also retains locks and flags, folio references,
+	  reverse-map and page-table transactions, allocation callbacks,
+	  filesystem move callbacks, writeback waits, hugetlb hardware
+	  serialization, vmstat and trace-point delivery, and the complete
+	  fallback implementation.
+
+	  The complete C implementation remains available when this option is
+	  disabled.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_PAGE_FRAG_LIFECYCLE
 	bool "Rust implementation of page-fragment lifecycle"
 	depends on RUST
