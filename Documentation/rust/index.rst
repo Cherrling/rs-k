@@ -61,6 +61,7 @@ more details.
     native-filemap-page-cache
     native-page-fault-core
     native-rmap-map-unmap
+    native-anon-page-fault
     native-page-frag-lifecycle
     native-page-pool-lifecycle
     native-bio-block-lifecycle

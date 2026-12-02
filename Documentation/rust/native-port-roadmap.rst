@@ -148,7 +148,7 @@ C      19     ``workqueue-pool-lifecycle``  complete       Worker-pool create an
 C      20     ``workqueue-work-lifecycle``  complete       Work queue, execute, and completion.
 C      21     ``rcu-callback-lifecycle``    complete       Callback queue, invoke, and release.
 D      22     ``rmap-map-unmap``            complete       Reverse-map insertion and removal.
-D      23     ``anon-page-fault``           pending        Anonymous fault and PTE state.
+D      23     ``anon-page-fault``           complete       Anonymous fault and PTE state.
 D      24     ``file-page-fault``           pending        File-backed fault and read policy.
 D      25     ``swap-page-fault``           pending        Swap-in and migration policy.
 D      26     ``write-protect-fault``       pending        COW and write-protect transitions.

@@ -3042,6 +3042,29 @@ config RUST_RMAP_MAP_UNMAP
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_ANON_PAGE_FAULT
+	bool "Rust implementation of anonymous page faults"
+	depends on RUST && MMU
+	default y
+	help
+	  Use Rust to directly define anonymous fault preparation and the
+	  anonymous page-fault state machine. Rust owns VMA-lock preparation,
+	  zero-page selection, page-table allocation ordering, anonymous folio
+	  allocation recovery, PTE revalidation, stable-address checks,
+	  userfaultfd delivery, PTE publication order, and fault completion.
+
+	  C retains page, folio, VMA, fault, and page-table layouts. C also
+	  retains anon_vma locks, allocation and charging, THP order selection,
+	  page-table locks and TLB maintenance, PTE construction, userfaultfd
+	  callbacks, counters, diagnostics, and the complete fallback
+	  implementation.
+
+	  The complete C implementation remains available when this option is
+	  disabled.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_PAGE_FRAG_LIFECYCLE
 	bool "Rust implementation of page-fragment lifecycle"
 	depends on RUST

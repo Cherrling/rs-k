@@ -3393,6 +3393,21 @@ config RMAP_MAP_UNMAP_KUNIT_TEST
 
 	  If unsure, say N.
 
+config ANON_PAGE_FAULT_KUNIT_TEST
+	bool "KUnit test for anonymous page faults" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y && MMU
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit tests for anonymous fault preparation,
+	  zero-page reads, private page allocation, page-table allocation
+	  failure, userfaultfd selection, stable-address failures, repeated
+	  faults, and concurrent anonymous faults.
+
+	  The behavior cases run with either the C implementation or the native
+	  Rust implementation selected.
+
+	  If unsure, say N.
+
 config PAGE_FRAG_LIFECYCLE_KUNIT_TEST
 	bool "KUnit test for page-fragment lifecycle" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y

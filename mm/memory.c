@@ -78,6 +78,7 @@
 #include <linux/vmalloc.h>
 #include <linux/sched/sysctl.h>
 #include <linux/pgalloc.h>
+#include <linux/anon-page-fault-rust.h>
 #include <linux/uaccess.h>
 
 #include <trace/events/kmem.h>
@@ -96,7 +97,9 @@
 #endif
 
 static vm_fault_t do_fault(struct vm_fault *vmf);
+#ifndef CONFIG_RUST_ANON_PAGE_FAULT
 static vm_fault_t do_anonymous_page(struct vm_fault *vmf);
+#endif
 static bool vmf_pte_changed(struct vm_fault *vmf);
 
 /*
@@ -3948,6 +3951,7 @@ static inline vm_fault_t vmf_can_call_fault(const struct vm_fault *vmf)
  * Return: 0 if fault handling can proceed.  Any other value should be
  * returned to the caller.
  */
+#ifndef CONFIG_RUST_ANON_PAGE_FAULT
 vm_fault_t __vmf_anon_prepare(struct vm_fault *vmf)
 {
 	struct vm_area_struct *vma = vmf->vma;
@@ -3965,6 +3969,7 @@ vm_fault_t __vmf_anon_prepare(struct vm_fault *vmf)
 		mmap_read_unlock(vma->vm_mm);
 	return ret;
 }
+#endif /* CONFIG_RUST_ANON_PAGE_FAULT */
 
 /*
  * Handle the case of a page which we actually need to copy to a new page,
@@ -5409,6 +5414,7 @@ void map_anon_folio_pte_nopf(struct folio *folio, pte_t *pte,
 	update_mmu_cache_range(NULL, vma, addr, pte, nr_pages);
 }
 
+#ifndef CONFIG_RUST_ANON_PAGE_FAULT
 static void map_anon_folio_pte_pf(struct folio *folio, pte_t *pte,
 		struct vm_area_struct *vma, unsigned long addr, bool uffd_wp)
 {
@@ -5418,6 +5424,7 @@ static void map_anon_folio_pte_pf(struct folio *folio, pte_t *pte,
 	add_mm_counter(vma->vm_mm, MM_ANONPAGES, 1L << order);
 	count_mthp_stat(order, MTHP_STAT_ANON_FAULT_ALLOC);
 }
+#endif /* !CONFIG_RUST_ANON_PAGE_FAULT */
 
 /*
  * We enter with either the VMA lock or the mmap_lock held (see
@@ -5425,6 +5432,7 @@ static void map_anon_folio_pte_pf(struct folio *folio, pte_t *pte,
  * We return with the lock still held, but pte unmapped and unlocked.
  * If VM_FAULT_RETRY is returned, the lock may have been released.
  */
+#ifndef CONFIG_RUST_ANON_PAGE_FAULT
 static vm_fault_t do_anonymous_page(struct vm_fault *vmf)
 {
 	struct vm_area_struct *vma = vmf->vma;
@@ -5529,6 +5537,245 @@ release:
 oom:
 	return VM_FAULT_OOM;
 }
+#endif /* CONFIG_RUST_ANON_PAGE_FAULT */
+
+#ifdef CONFIG_RUST_ANON_PAGE_FAULT
+
+static_assert(FAULT_FLAG_WRITE == RUST_ANON_FAULT_FLAG_WRITE);
+static_assert(FAULT_FLAG_VMA_LOCK == RUST_ANON_FAULT_FLAG_VMA_LOCK);
+static_assert(VM_SHARED == RUST_ANON_FAULT_VM_SHARED);
+static_assert(VM_FAULT_OOM == RUST_ANON_FAULT_VM_FAULT_OOM);
+static_assert(VM_FAULT_SIGBUS == RUST_ANON_FAULT_VM_FAULT_SIGBUS);
+static_assert(VM_FAULT_RETRY == RUST_ANON_FAULT_VM_FAULT_RETRY);
+
+#ifdef CONFIG_ANON_PAGE_FAULT_KUNIT_TEST
+static atomic_t anon_fault_test_next_failure = ATOMIC_INIT(-1);
+
+int rust_helper_anon_fault_test_failure(unsigned int stage)
+{
+	int next = atomic_read(&anon_fault_test_next_failure);
+
+	if (next != stage)
+		return 0;
+	return atomic_cmpxchg(&anon_fault_test_next_failure, stage, -1) ==
+	       stage;
+}
+
+void rust_helper_anon_fault_test_fail_next(unsigned int stage)
+{
+	atomic_set(&anon_fault_test_next_failure, stage);
+}
+
+void rust_helper_anon_fault_test_reset(void)
+{
+	atomic_set(&anon_fault_test_next_failure, -1);
+}
+#endif
+
+struct vm_area_struct *rust_helper_anon_fault_vma(struct vm_fault *vmf)
+{
+	return vmf->vma;
+}
+
+unsigned int rust_helper_anon_fault_flags(struct vm_fault *vmf)
+{
+	return vmf->flags;
+}
+
+unsigned long rust_helper_anon_fault_address(struct vm_fault *vmf)
+{
+	return vmf->address;
+}
+
+struct anon_vma *rust_helper_anon_fault_vma_anon_vma(struct vm_area_struct *vma)
+{
+	return vma->anon_vma;
+}
+
+struct mm_struct *rust_helper_anon_fault_vma_mm(struct vm_area_struct *vma)
+{
+	return vma->vm_mm;
+}
+
+unsigned long rust_helper_anon_fault_vma_flags(struct vm_area_struct *vma)
+{
+	return vma->vm_flags;
+}
+
+void rust_helper_anon_fault_mmap_unlock(struct vm_area_struct *vma)
+{
+	mmap_read_unlock(vma->vm_mm);
+}
+
+bool rust_helper_anon_fault_anon_vma_prepare(struct vm_area_struct *vma)
+{
+	return __anon_vma_prepare(vma);
+}
+
+bool rust_helper_anon_fault_pte_alloc(struct vm_fault *vmf)
+{
+	return pte_alloc(vmf->vma->vm_mm, vmf->pmd);
+}
+
+bool rust_helper_anon_fault_zero_page_forbidden(struct vm_fault *vmf)
+{
+	return mm_forbids_zeropage(vmf->vma->vm_mm);
+}
+
+bool rust_helper_anon_fault_lock_pte(struct vm_fault *vmf,
+				     unsigned long address)
+{
+	vmf->pte = pte_offset_map_lock(vmf->vma->vm_mm, vmf->pmd, address,
+				       &vmf->ptl);
+	return vmf->pte;
+}
+
+bool rust_helper_anon_fault_pte_changed(struct vm_fault *vmf)
+{
+	return vmf_pte_changed(vmf);
+}
+
+bool rust_helper_anon_fault_range_changed(struct vm_fault *vmf,
+					  unsigned int nr_pages)
+{
+	if (nr_pages == 1)
+		return vmf_pte_changed(vmf);
+	return !pte_range_none(vmf->pte, nr_pages);
+}
+
+void rust_helper_anon_fault_update_tlb(struct vm_fault *vmf,
+				       unsigned long address)
+{
+	update_mmu_tlb(vmf->vma, address, vmf->pte);
+}
+
+void rust_helper_anon_fault_update_tlb_range(struct vm_fault *vmf,
+					     unsigned long address,
+					     unsigned int nr_pages)
+{
+	update_mmu_tlb_range(vmf->vma, address, vmf->pte, nr_pages);
+}
+
+vm_fault_t rust_helper_anon_fault_stable(struct vm_fault *vmf)
+{
+	return check_stable_address_space(vmf->vma->vm_mm);
+}
+
+bool rust_helper_anon_fault_userfault_missing(struct vm_fault *vmf)
+{
+	return userfaultfd_missing(vmf->vma);
+}
+
+vm_fault_t rust_helper_anon_fault_handle_missing(struct vm_fault *vmf)
+{
+	return handle_userfault(vmf, VM_UFFD_MISSING);
+}
+
+bool rust_helper_anon_fault_orig_pte_uffd_wp(struct vm_fault *vmf)
+{
+	return vmf_orig_pte_uffd_wp(vmf);
+}
+
+void rust_helper_anon_fault_set_zero_pte(struct vm_fault *vmf,
+					 unsigned long address, bool uffd_wp)
+{
+	struct vm_area_struct *vma = vmf->vma;
+	pte_t entry;
+
+	entry = pte_mkspecial(pfn_pte(zero_pfn(address), vma->vm_page_prot));
+	if (uffd_wp)
+		entry = pte_mkuffd(entry);
+	set_pte_at(vma->vm_mm, address, vmf->pte, entry);
+	update_mmu_cache(vma, address, vmf->pte);
+}
+
+void rust_helper_anon_fault_unlock(struct vm_fault *vmf)
+{
+	if (vmf->pte)
+		pte_unmap_unlock(vmf->pte, vmf->ptl);
+}
+
+vm_fault_t rust_helper_anon_fault_prepare(struct vm_fault *vmf)
+{
+	return vmf_anon_prepare(vmf);
+}
+
+struct folio *rust_helper_anon_fault_alloc(struct vm_fault *vmf)
+{
+	return alloc_anon_folio(vmf);
+}
+
+bool rust_helper_anon_fault_alloc_retry(struct folio *folio)
+{
+	return IS_ERR(folio);
+}
+
+unsigned int rust_helper_anon_fault_nr_pages(struct folio *folio)
+{
+	return folio_nr_pages(folio);
+}
+
+unsigned long rust_helper_anon_fault_align(unsigned long address,
+					   unsigned int nr_pages)
+{
+	return ALIGN_DOWN(address, nr_pages * PAGE_SIZE);
+}
+
+void rust_helper_anon_fault_mark_uptodate(struct folio *folio)
+{
+	__folio_mark_uptodate(folio);
+}
+
+void rust_helper_anon_fault_map_ref(struct folio *folio)
+{
+	folio_ref_add(folio, folio_nr_pages(folio) - 1);
+}
+
+void rust_helper_anon_fault_map_rmap(struct folio *folio,
+				     struct vm_area_struct *vma,
+				     unsigned long address)
+{
+	folio_add_new_anon_rmap(folio, vma, address, RMAP_EXCLUSIVE);
+}
+
+void rust_helper_anon_fault_map_lru(struct folio *folio,
+				    struct vm_area_struct *vma)
+{
+	folio_add_lru_vma(folio, vma);
+}
+
+void rust_helper_anon_fault_publish_pte(struct vm_fault *vmf,
+					struct folio *folio,
+					unsigned long address, bool uffd_wp)
+{
+	struct vm_area_struct *vma = vmf->vma;
+	const unsigned int nr_pages = folio_nr_pages(folio);
+	pte_t entry = folio_mk_pte(folio, vma->vm_page_prot);
+
+	entry = pte_sw_mkyoung(entry);
+	if (vma->vm_flags & VM_WRITE)
+		entry = pte_mkwrite(pte_mkdirty(entry), vma);
+	if (uffd_wp)
+		entry = pte_mkuffd(entry);
+	set_ptes(vma->vm_mm, address, vmf->pte, entry, nr_pages);
+	update_mmu_cache_range(NULL, vma, address, vmf->pte, nr_pages);
+}
+
+void rust_helper_anon_fault_account_map(struct vm_fault *vmf,
+					struct folio *folio)
+{
+	const unsigned int order = folio_order(folio);
+
+	add_mm_counter(vmf->vma->vm_mm, MM_ANONPAGES, 1L << order);
+	count_mthp_stat(order, MTHP_STAT_ANON_FAULT_ALLOC);
+}
+
+void rust_helper_anon_fault_folio_put(struct folio *folio)
+{
+	folio_put(folio);
+}
+
+#endif /* CONFIG_RUST_ANON_PAGE_FAULT */
 
 /*
  * Either the VMA lock or the mmap_lock must have been held on entry

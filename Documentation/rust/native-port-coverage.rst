@@ -3745,6 +3745,43 @@ defines none. Fallback and C-only ``mm/rmap.o`` define each entry. Native
 Risk: A wrong mapcount or exclusive-page transition can hide a live mapping,
 expose private memory, misaccount THP state, or queue the wrong split work.
 
+Anonymous page-fault preparation and publication
+------------------------------------------------
+
+Status: ``migrated``.
+
+Evidence: :doc:`native-anon-page-fault`.
+
+Rust directly defines ``__vmf_anon_prepare()`` and
+``do_anonymous_page()``.
+
+Rust owns VMA-lock preparation, anonymous VMA preparation, shared-mapping
+rejection, page-table allocation order, zero-page selection, anonymous folio
+allocation recovery, address alignment, PTE and range revalidation,
+stable-address rejection, userfaultfd delivery selection, folio reference and
+reverse-map order, LRU insertion, PTE publication, accounting, and failure
+cleanup.
+
+C retains fault, VMA, anon_vma, folio, page, and page-table layouts. C also
+retains locks, folio allocation and charging, THP order selection, zero-page
+and PTE construction, reverse mapping, LRU operations, TLB maintenance, MM
+counters, statistics, userfaultfd callbacks, and the complete fallback. The
+helper ABI is in ``include/linux/anon-page-fault-rust.h``.
+
+Test: Native runs six cases. Fallback and C-only run four cases. Coverage
+includes zero-page reads, private writes, repeated faults, shared SIGBUS,
+stable-address SIGBUS, page-table and all production-stage failure injection,
+userfaultfd missing-fault delivery, cross-layer PTE, mapcount, LRU, and MM
+accounting, and four concurrent workers.
+
+Native ``rust/kernel.o`` defines both entries, while native ``mm/memory.o``
+defines neither. Fallback and C-only ``mm/memory.o`` define both. Native
+``Module.symvers`` leaks no focused-test symbol.
+
+Risk: A wrong lock, revalidation, or publication decision can expose private
+memory, overwrite a concurrent mapping, deadlock on a PTE, or leak anonymous
+memory.
+
 Page-fragment allocation and recycling
 --------------------------------------
 
