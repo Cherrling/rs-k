@@ -191,6 +191,7 @@ static void filemap_ra_test_async_advance(struct kunit *test)
 {
 	struct filemap_ra_fixture *fixture;
 	struct folio *folio;
+	unsigned int expected_order;
 	DEFINE_READAHEAD(ractl, NULL, NULL, NULL, 0);
 
 	fixture = filemap_ra_fixture_create(test);
@@ -215,7 +216,12 @@ static void filemap_ra_test_async_advance(struct kunit *test)
 	KUNIT_EXPECT_EQ(test, 16L, fixture->file->f_ra.start);
 	KUNIT_EXPECT_EQ(test, 32U, fixture->file->f_ra.size);
 	KUNIT_EXPECT_EQ(test, 32U, fixture->file->f_ra.async_size);
-	KUNIT_EXPECT_EQ(test, 0U, fixture->file->f_ra.order);
+	expected_order =
+		mapping_large_folio_support(fixture->mapping) ?
+			min_t(unsigned int, 2,
+			      mapping_max_folio_order(fixture->mapping)) :
+			0U;
+	KUNIT_EXPECT_EQ(test, expected_order, fixture->file->f_ra.order);
 
 	folio = filemap_get_folio(fixture->mapping, 16);
 	KUNIT_ASSERT_NOT_ERR_OR_NULL(test, folio);
