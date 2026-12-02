@@ -150,7 +150,7 @@ C      21     ``rcu-callback-lifecycle``    complete       Callback queue, invok
 D      22     ``rmap-map-unmap``            complete       Reverse-map insertion and removal.
 D      23     ``anon-page-fault``           complete       Anonymous fault and PTE state.
 D      24     ``file-page-fault``           complete       File-backed fault and read policy.
-D      25     ``swap-page-fault``           pending        Swap-in and migration policy.
+D      25     ``swap-page-fault``           complete       Swap-in and migration policy.
 D      26     ``write-protect-fault``       pending        COW and write-protect transitions.
 D      27     ``reclaim-folio-scan``        pending        Reclaim isolation and scan state.
 D      28     ``folio-migration``           pending        Folio move and rollback state.

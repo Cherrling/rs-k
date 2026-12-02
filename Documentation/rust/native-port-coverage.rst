@@ -3817,6 +3817,42 @@ Risk: A wrong mm lifetime, stable-address, PTE, reference, or counter decision
 can expose private memory, overwrite a concurrent mapping, leak a folio, or
 leave an invalid page-table lock.
 
+Swap and migration page-fault state
+-----------------------------------
+
+Status: ``migrated``.
+
+Evidence: :doc:`native-swap-page-fault`.
+
+Rust directly defines ``do_swap_page()``.
+
+Rust owns swap-entry classification, migration and device handling,
+swap-device and swap-cache acquisition, synchronous or readahead swapin
+selection, folio locking, PTE revalidation, entry matching, hardware-poison
+and KSM transitions, throttling, large-folio layout validation, exclusive and
+userfaultfd policy, reverse-map and counter order, PTE publication,
+swapcache release, COW fallback, and every rollback path.
+
+C retains fault, VMA, swap-entry, swap-device, folio, page, and page-table
+layouts. C also retains locks, swap I/O, page-table construction, reverse
+mapping, architecture hooks, statistics, TLB maintenance, and the complete
+fallback. The helper ABI is in ``include/linux/swap-page-fault-rust.h``.
+
+Test: Native runs 13 cases. Fallback and C-only run two behavior cases and
+skip the synthetic swapin cases. Coverage includes swap-cache hits and misses,
+read write-back, non-exclusive COW, exclusive writes, order-1 large-folio
+publication, large-layout fallback, user-visible data, PTE and folio state,
+MM counters, deep failure injection, and four concurrent workers. KASAN and
+PREEMPT_RT lockdep each pass 12 cases with one expected hardware-poison skip.
+
+Native ``rust/kernel.o`` defines ``do_swap_page()`` and native ``mm/memory.o``
+defines no copy. Fallback and C-only ``mm/memory.o`` define it. Native
+``Module.symvers`` leaks no focused-test symbol.
+
+Risk: A wrong entry, exclusivity, revalidation, or reference decision can
+expose private memory, map a stale swap entry, leak a folio, or retain a
+page-table lock.
+
 Page-fragment allocation and recycling
 --------------------------------------
 

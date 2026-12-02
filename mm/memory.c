@@ -80,6 +80,7 @@
 #include <linux/pgalloc.h>
 #include <linux/anon-page-fault-rust.h>
 #include <linux/file-page-fault-rust.h>
+#include <linux/swap-page-fault-rust.h>
 #include <linux/uaccess.h>
 
 #include <trace/events/kmem.h>
@@ -4879,6 +4880,729 @@ static void check_swap_exclusive(struct folio *folio, swp_entry_t entry,
 	} while (--nr_pages);
 }
 
+#ifdef CONFIG_RUST_SWAP_PAGE_FAULT
+
+#ifdef CONFIG_SWAP_PAGE_FAULT_KUNIT_TEST
+#define RUST_SWAP_FAULT_TEST_TYPE (MAX_SWAPFILES - 1)
+
+static atomic_t swap_fault_test_next_failure = ATOMIC_INIT(-1);
+static struct swap_info_struct swap_fault_test_info = {
+	.flags = SWP_SYNCHRONOUS_IO,
+};
+
+static struct folio *swap_fault_test_folio;
+static bool swap_fault_test_cache_miss;
+
+static bool swap_fault_test_entry_is_mock(swp_entry_t entry)
+{
+	return swp_type(entry) == RUST_SWAP_FAULT_TEST_TYPE;
+}
+
+int rust_helper_swap_fault_test_failure(unsigned int stage)
+{
+	int next = atomic_read(&swap_fault_test_next_failure);
+
+	if (next != stage)
+		return 0;
+	return atomic_cmpxchg(&swap_fault_test_next_failure, stage, -1) ==
+	       stage;
+}
+
+void rust_helper_swap_fault_test_fail_next(unsigned int stage)
+{
+	atomic_set(&swap_fault_test_next_failure, stage);
+}
+
+void rust_helper_swap_fault_test_reset(void)
+{
+	atomic_set(&swap_fault_test_next_failure, -1);
+}
+
+swp_entry_t rust_helper_swap_fault_test_entry(void)
+{
+	return swp_entry(RUST_SWAP_FAULT_TEST_TYPE, 0);
+}
+
+void rust_helper_swap_fault_test_set_folio(struct folio *folio)
+{
+	swap_fault_test_folio = folio;
+}
+
+void rust_helper_swap_fault_test_clear_folio(void)
+{
+	swap_fault_test_folio = NULL;
+	swap_fault_test_cache_miss = false;
+}
+
+void rust_helper_swap_fault_test_set_cache_miss(bool miss)
+{
+	swap_fault_test_cache_miss = miss;
+}
+
+int rust_helper_swap_fault_test_prepare_anon(struct vm_area_struct *vma)
+{
+	return __anon_vma_prepare(vma);
+}
+#endif
+
+static_assert(FAULT_FLAG_WRITE == RUST_SWAP_FAULT_FLAG_WRITE);
+static_assert(FAULT_FLAG_VMA_LOCK == RUST_SWAP_FAULT_FLAG_VMA_LOCK);
+static_assert(VM_WRITE == RUST_SWAP_FAULT_VM_WRITE);
+static_assert(VM_LOCKED == RUST_SWAP_FAULT_VM_LOCKED);
+static_assert(VM_FAULT_OOM == RUST_SWAP_FAULT_VM_FAULT_OOM);
+static_assert(VM_FAULT_SIGBUS == RUST_SWAP_FAULT_VM_FAULT_SIGBUS);
+static_assert(VM_FAULT_MAJOR == RUST_SWAP_FAULT_VM_FAULT_MAJOR);
+static_assert(VM_FAULT_HWPOISON == RUST_SWAP_FAULT_VM_FAULT_HWPOISON);
+static_assert(VM_FAULT_SIGSEGV == RUST_SWAP_FAULT_VM_FAULT_SIGSEGV);
+static_assert(VM_FAULT_RETRY == RUST_SWAP_FAULT_VM_FAULT_RETRY);
+static_assert(VM_FAULT_ERROR == RUST_SWAP_FAULT_VM_FAULT_ERROR);
+static_assert(RMAP_EXCLUSIVE == RUST_SWAP_FAULT_RMAP_EXCLUSIVE);
+
+static inline swp_entry_t rust_swap_fault_entry(unsigned long value)
+{
+	return (swp_entry_t){ .val = value };
+}
+
+struct vm_area_struct *rust_helper_swap_fault_vma(struct vm_fault *vmf)
+{
+	return vmf->vma;
+}
+
+unsigned int rust_helper_swap_fault_flags(struct vm_fault *vmf)
+{
+	return vmf->flags;
+}
+
+unsigned long rust_helper_swap_fault_address(struct vm_fault *vmf)
+{
+	return vmf->address;
+}
+
+unsigned long rust_helper_swap_fault_vma_flags(struct vm_area_struct *vma)
+{
+	return vma->vm_flags;
+}
+
+unsigned long rust_helper_swap_fault_entry(struct vm_fault *vmf)
+{
+	return softleaf_from_pte(vmf->orig_pte).val;
+}
+
+bool rust_helper_swap_fault_pte_unmap_same(struct vm_fault *vmf)
+{
+	return pte_unmap_same(vmf);
+}
+
+struct page *rust_helper_swap_fault_vmf_page(struct vm_fault *vmf)
+{
+	return vmf->page;
+}
+
+bool rust_helper_swap_fault_is_swap(unsigned long value)
+{
+	return softleaf_is_swap(rust_swap_fault_entry(value));
+}
+
+bool rust_helper_swap_fault_is_migration(unsigned long value)
+{
+	return softleaf_is_migration(rust_swap_fault_entry(value));
+}
+
+bool rust_helper_swap_fault_is_device_exclusive(unsigned long value)
+{
+	return softleaf_is_device_exclusive(rust_swap_fault_entry(value));
+}
+
+bool rust_helper_swap_fault_is_device_private(unsigned long value)
+{
+	return softleaf_is_device_private(rust_swap_fault_entry(value));
+}
+
+bool rust_helper_swap_fault_is_hwpoison(unsigned long value)
+{
+	return softleaf_is_hwpoison(rust_swap_fault_entry(value));
+}
+
+bool rust_helper_swap_fault_is_marker(unsigned long value)
+{
+	return softleaf_is_marker(rust_swap_fault_entry(value));
+}
+
+void rust_helper_swap_fault_wait_migration(struct vm_fault *vmf)
+{
+	migration_entry_wait(vmf->vma->vm_mm, vmf->pmd, vmf->address);
+}
+
+void rust_helper_swap_fault_set_page(struct vm_fault *vmf, unsigned long value)
+{
+	vmf->page = softleaf_to_page(rust_swap_fault_entry(value));
+}
+
+vm_fault_t rust_helper_swap_fault_remove_device_exclusive(struct vm_fault *vmf)
+{
+	return remove_device_exclusive_entry(vmf);
+}
+
+void rust_helper_swap_fault_vma_end_read(struct vm_area_struct *vma)
+{
+	vma_end_read(vma);
+}
+
+bool rust_helper_swap_fault_lock_pte(struct vm_fault *vmf,
+				     unsigned long address)
+{
+	vmf->pte = pte_offset_map_lock(vmf->vma->vm_mm, vmf->pmd, address,
+				       &vmf->ptl);
+	return vmf->pte;
+}
+
+bool rust_helper_swap_fault_pte_same(struct vm_fault *vmf)
+{
+	return vmf->pte && pte_same(ptep_get(vmf->pte), vmf->orig_pte);
+}
+
+bool rust_helper_swap_fault_trylock_page(struct page *page)
+{
+	return trylock_page(page);
+}
+
+void rust_helper_swap_fault_get_page(struct page *page)
+{
+	get_page(page);
+}
+
+vm_fault_t rust_helper_swap_fault_migrate_device_private(struct vm_fault *vmf,
+							 struct page *page)
+{
+	struct dev_pagemap *pgmap;
+	vm_fault_t ret;
+
+	pte_unmap_unlock(vmf->pte, vmf->ptl);
+	vmf->pte = NULL;
+	pgmap = page_pgmap(page);
+	ret = pgmap->ops->migrate_to_ram(vmf);
+	unlock_page(page);
+	put_page(page);
+	return ret;
+}
+
+void rust_helper_swap_fault_wait_locked_entry(struct vm_fault *vmf,
+					      unsigned long value)
+{
+	spinlock_t *ptl = vmf->ptl;
+
+	pte_unmap(vmf->pte);
+	vmf->pte = NULL;
+	softleaf_entry_wait_on_locked(rust_swap_fault_entry(value), ptl);
+}
+
+vm_fault_t rust_helper_swap_fault_handle_marker(struct vm_fault *vmf)
+{
+	return handle_pte_marker(vmf);
+}
+
+void rust_helper_swap_fault_print_bad_pte(struct vm_fault *vmf)
+{
+	print_bad_pte(vmf->vma, vmf->address, vmf->orig_pte, NULL);
+}
+
+struct swap_info_struct *rust_helper_swap_fault_get_device(unsigned long value)
+{
+	swp_entry_t entry = rust_swap_fault_entry(value);
+
+#ifdef CONFIG_SWAP_PAGE_FAULT_KUNIT_TEST
+	if (swap_fault_test_entry_is_mock(entry))
+		return &swap_fault_test_info;
+#endif
+	return get_swap_device(entry);
+}
+
+void rust_helper_swap_fault_put_device(struct swap_info_struct *si)
+{
+#ifdef CONFIG_SWAP_PAGE_FAULT_KUNIT_TEST
+	if (si == &swap_fault_test_info)
+		return;
+#endif
+	put_swap_device(si);
+}
+
+struct folio *rust_helper_swap_fault_cache_get(unsigned long value)
+{
+	swp_entry_t entry = rust_swap_fault_entry(value);
+
+#ifdef CONFIG_SWAP_PAGE_FAULT_KUNIT_TEST
+	if (swap_fault_test_entry_is_mock(entry))
+		return swap_fault_test_cache_miss ? NULL :
+						    swap_fault_test_folio;
+#endif
+	return swap_cache_get_folio(entry);
+}
+
+void rust_helper_swap_fault_update_readahead(struct folio *folio,
+					     struct vm_area_struct *vma,
+					     unsigned long address)
+{
+#ifdef CONFIG_SWAP_PAGE_FAULT_KUNIT_TEST
+	if (folio == swap_fault_test_folio)
+		return;
+#endif
+	swap_update_readahead(folio, vma, address);
+}
+
+bool rust_helper_swap_fault_is_synchronous(struct swap_info_struct *si)
+{
+#ifdef CONFIG_SWAP_PAGE_FAULT_KUNIT_TEST
+	if (si == &swap_fault_test_info)
+		return true;
+#endif
+	/* The caller holds the swap-device reference. */
+	return data_race(si->flags & SWP_SYNCHRONOUS_IO);
+}
+
+unsigned long rust_helper_swap_fault_suitable_orders(struct vm_fault *vmf)
+{
+	return thp_swapin_suitable_orders(vmf);
+}
+
+struct folio *rust_helper_swap_fault_swapin_sync(unsigned long value,
+						 unsigned long orders,
+						 struct vm_fault *vmf)
+{
+#ifdef CONFIG_SWAP_PAGE_FAULT_KUNIT_TEST
+	if (swap_fault_test_entry_is_mock(rust_swap_fault_entry(value)))
+		return swap_fault_test_folio;
+#endif
+	return swapin_sync(rust_swap_fault_entry(value), GFP_HIGHUSER_MOVABLE,
+			   orders, vmf, NULL, 0);
+}
+
+struct folio *rust_helper_swap_fault_swapin_readahead(unsigned long value,
+						      struct vm_fault *vmf)
+{
+#ifdef CONFIG_SWAP_PAGE_FAULT_KUNIT_TEST
+	if (swap_fault_test_entry_is_mock(rust_swap_fault_entry(value)))
+		return swap_fault_test_folio;
+#endif
+	return swapin_readahead(rust_swap_fault_entry(value),
+				GFP_HIGHUSER_MOVABLE, vmf);
+}
+
+bool rust_helper_swap_fault_folio_invalid(struct folio *folio)
+{
+	return IS_ERR_OR_NULL(folio);
+}
+
+void rust_helper_swap_fault_count_major(struct vm_area_struct *vma)
+{
+	count_vm_event(PGMAJFAULT);
+	count_memcg_event_mm(vma->vm_mm, PGMAJFAULT);
+}
+
+vm_fault_t rust_helper_swap_fault_folio_lock(struct folio *folio,
+					     struct vm_fault *vmf)
+{
+	return folio_lock_or_retry(folio, vmf);
+}
+
+struct page *rust_helper_swap_fault_folio_file_page(struct folio *folio,
+						    unsigned long value)
+{
+	return folio_file_page(folio, swp_offset(rust_swap_fault_entry(value)));
+}
+
+bool rust_helper_swap_fault_folio_matches(struct folio *folio,
+					  unsigned long value)
+{
+	return folio_matches_swap_entry(folio, rust_swap_fault_entry(value));
+}
+
+bool rust_helper_swap_fault_page_hwpoison(struct page *page)
+{
+	return PageHWPoison(page);
+}
+
+struct folio *rust_helper_swap_fault_ksm_copy(struct folio *folio,
+					      struct vm_area_struct *vma,
+					      unsigned long address)
+{
+	return ksm_might_need_to_copy(folio, vma, address);
+}
+
+bool rust_helper_swap_fault_folio_hwpoison_error(struct folio *folio)
+{
+	return folio == ERR_PTR(-EHWPOISON);
+}
+
+void rust_helper_swap_fault_throttle(struct folio *folio)
+{
+	folio_throttle_swaprate(folio, GFP_KERNEL);
+}
+
+bool rust_helper_swap_fault_folio_uptodate(struct folio *folio)
+{
+	return folio_test_uptodate(folio);
+}
+
+bool rust_helper_swap_fault_large_swapcache(struct folio *folio)
+{
+	return folio_test_large(folio) && folio_test_swapcache(folio);
+}
+
+void rust_helper_swap_fault_large_layout(struct vm_fault *vmf,
+					 struct folio *folio, struct page *page,
+					 struct rust_swap_fault_layout *layout)
+{
+	struct vm_area_struct *vma = vmf->vma;
+
+	layout->nr_pages = folio_nr_pages(folio);
+	layout->page_idx = folio_page_idx(folio, page);
+	layout->start = vmf->address - layout->page_idx * PAGE_SIZE;
+	layout->end = layout->start + layout->nr_pages * PAGE_SIZE;
+	layout->low_bound = max(vmf->address & PMD_MASK, vma->vm_start);
+	layout->high_bound = pmd_addr_end(vmf->address, vma->vm_end);
+}
+
+bool rust_helper_swap_fault_large_pte_match(struct vm_fault *vmf,
+					    unsigned long page_idx,
+					    unsigned int nr_pages)
+{
+	pte_t *folio_ptep = vmf->pte - page_idx;
+	pte_t folio_pte = ptep_get(folio_ptep);
+
+	if (!pte_same(folio_pte, pte_move_swp_offset(vmf->orig_pte, -page_idx)))
+		return false;
+	return swap_pte_batch(folio_ptep, nr_pages, folio_pte) == nr_pages;
+}
+
+void rust_helper_swap_fault_activate_large(struct vm_fault *vmf,
+					   unsigned long page_idx)
+{
+	vmf->pte -= page_idx;
+}
+
+unsigned long rust_helper_swap_fault_folio_swap(struct folio *folio)
+{
+	return folio->swap.val;
+}
+
+struct page *rust_helper_swap_fault_folio_base_page(struct folio *folio)
+{
+	return &folio->page;
+}
+
+bool rust_helper_swap_fault_folio_anon(struct folio *folio)
+{
+	return folio_test_anon(folio);
+}
+
+bool rust_helper_swap_fault_folio_ksm(struct folio *folio)
+{
+	return folio_test_ksm(folio);
+}
+
+bool rust_helper_swap_fault_folio_large(struct folio *folio)
+{
+	return folio_test_large(folio);
+}
+
+bool rust_helper_swap_fault_folio_writeback(struct folio *folio)
+{
+	return folio_test_writeback(folio);
+}
+
+bool rust_helper_swap_fault_folio_mlocked(struct folio *folio)
+{
+	return folio_test_mlocked(folio);
+}
+
+bool rust_helper_swap_fault_folio_swapcache(struct folio *folio)
+{
+	return folio_test_swapcache(folio);
+}
+
+unsigned int rust_helper_swap_fault_folio_nr_pages(struct folio *folio)
+{
+	return folio_nr_pages(folio);
+}
+
+void rust_helper_swap_fault_remove_swapcache(struct folio *folio)
+{
+#ifdef CONFIG_SWAP_PAGE_FAULT_KUNIT_TEST
+	if (folio == swap_fault_test_folio) {
+		folio_clear_swapcache(folio);
+		folio->swap.val = 0;
+		return;
+	}
+#endif
+	swap_cache_del_folio(folio);
+}
+
+bool rust_helper_swap_fault_warn_dirty(struct folio *folio)
+{
+	return WARN_ON_ONCE(folio_test_dirty(folio));
+}
+
+void rust_helper_swap_fault_check_folio(struct folio *folio, struct page *page)
+{
+	BUG_ON(!folio_test_anon(folio) && folio_test_mappedtodisk(folio));
+	BUG_ON(folio_test_anon(folio) && PageAnonExclusive(page));
+}
+
+void rust_helper_swap_fault_check_exclusive(struct folio *folio,
+					    unsigned long value,
+					    unsigned int nr_pages)
+{
+#ifdef CONFIG_SWAP_PAGE_FAULT_KUNIT_TEST
+	if (folio == swap_fault_test_folio)
+		return;
+#endif
+	check_swap_exclusive(folio, rust_swap_fault_entry(value), nr_pages);
+}
+
+bool rust_helper_swap_fault_pte_exclusive(struct vm_fault *vmf)
+{
+	return pte_swp_exclusive(vmf->orig_pte);
+}
+
+bool rust_helper_swap_fault_stable_writes(struct swap_info_struct *si)
+{
+	/* The caller holds the swap-device reference. */
+	return data_race(si->flags & SWP_STABLE_WRITES);
+}
+
+void rust_helper_swap_fault_arch_restore(unsigned long value,
+					 struct folio *folio)
+{
+	swp_entry_t entry = rust_swap_fault_entry(value);
+
+	arch_swap_restore(folio_swap(entry, folio), folio);
+}
+
+void rust_helper_swap_fault_account_swapin(struct vm_area_struct *vma,
+					   unsigned int nr_pages)
+{
+	add_mm_counter(vma->vm_mm, MM_ANONPAGES, nr_pages);
+	add_mm_counter(vma->vm_mm, MM_SWAPENTS, -(long)nr_pages);
+}
+
+pte_t rust_helper_swap_fault_make_pte(struct vm_area_struct *vma,
+				      struct page *page)
+{
+	return mk_pte(page, vma->vm_page_prot);
+}
+
+bool rust_helper_swap_fault_pte_swp_soft_dirty(struct vm_fault *vmf)
+{
+	return pte_swp_soft_dirty(vmf->orig_pte);
+}
+
+bool rust_helper_swap_fault_pte_swp_uffd(struct vm_fault *vmf)
+{
+	return pte_swp_uffd(vmf->orig_pte);
+}
+
+pte_t rust_helper_swap_fault_pte_soft_dirty(pte_t pte)
+{
+	return pte_mksoft_dirty(pte);
+}
+
+pte_t rust_helper_swap_fault_pte_uffd(pte_t pte)
+{
+	return pte_mkuffd(pte);
+}
+
+pte_t rust_helper_swap_fault_pte_modify_none(pte_t pte)
+{
+	return pte_modify(pte, PAGE_NONE);
+}
+
+pte_t rust_helper_swap_fault_pte_write(pte_t pte, struct vm_area_struct *vma)
+{
+	return pte_mkwrite(pte, vma);
+}
+
+pte_t rust_helper_swap_fault_pte_dirty(pte_t pte)
+{
+	return pte_mkdirty(pte);
+}
+
+bool rust_helper_swap_fault_pte_is_write(pte_t pte)
+{
+	return pte_write(pte);
+}
+
+bool rust_helper_swap_fault_vma_writable(struct vm_area_struct *vma)
+{
+	return vma->vm_flags & VM_WRITE;
+}
+
+bool rust_helper_swap_fault_vma_page_wp(struct vm_area_struct *vma, pte_t pte)
+{
+	return userfaultfd_pte_wp(vma, pte);
+}
+
+bool rust_helper_swap_fault_pte_needs_softdirty_wp(struct vm_area_struct *vma,
+						   pte_t pte)
+{
+	return pte_needs_soft_dirty_wp(vma, pte);
+}
+
+bool rust_helper_swap_fault_vma_rwp(struct vm_area_struct *vma)
+{
+	return userfaultfd_rwp(vma);
+}
+
+void rust_helper_swap_fault_folio_ref_add(struct folio *folio,
+					  unsigned int nr_pages)
+{
+	folio_ref_add(folio, nr_pages - 1);
+}
+
+void rust_helper_swap_fault_flush_icache(struct vm_area_struct *vma,
+					 struct page *page,
+					 unsigned int nr_pages)
+{
+	flush_icache_pages(vma, page, nr_pages);
+}
+
+void rust_helper_swap_fault_set_orig_pte(struct vm_fault *vmf, pte_t pte,
+					 unsigned long page_idx)
+{
+	vmf->orig_pte = pte_advance_pfn(pte, page_idx);
+}
+
+void rust_helper_swap_fault_add_new_anon_rmap(struct folio *folio,
+					      struct vm_area_struct *vma,
+					      unsigned long address)
+{
+	folio_add_new_anon_rmap(folio, vma, address, RMAP_EXCLUSIVE);
+}
+
+void rust_helper_swap_fault_add_lru(struct folio *folio,
+				    struct vm_area_struct *vma)
+{
+	folio_add_lru_vma(folio, vma);
+}
+
+void rust_helper_swap_fault_put_swap(struct folio *folio, struct page *page)
+{
+#ifdef CONFIG_SWAP_PAGE_FAULT_KUNIT_TEST
+	if (folio == swap_fault_test_folio) {
+		folio_clear_swapcache(folio);
+		folio->swap.val = 0;
+		return;
+	}
+#endif
+	folio_put_swap(folio, page);
+}
+
+void rust_helper_swap_fault_add_new_anon_rmap_flags(struct folio *folio,
+						    struct vm_area_struct *vma,
+						    unsigned long address,
+						    int rmap_flags)
+{
+	folio_add_new_anon_rmap(folio, vma, address,
+				(__force rmap_t)rmap_flags);
+}
+
+void rust_helper_swap_fault_check_new_anon(struct folio *folio,
+					   unsigned int nr_pages)
+{
+	VM_WARN_ON_ONCE_FOLIO(folio_nr_pages(folio) != nr_pages, folio);
+	VM_WARN_ON_ONCE_FOLIO(folio_mapped(folio), folio);
+}
+
+/* clang-format off */
+void rust_helper_swap_fault_add_anon_rmap_ptes(struct folio *folio,
+					       struct page *page,
+					       unsigned int nr_pages,
+					       struct vm_area_struct *vma,
+					       unsigned long address,
+					       int rmap_flags)
+{
+	/* clang-format on */
+	folio_add_anon_rmap_ptes(folio, page, nr_pages, vma, address,
+				 (__force rmap_t)rmap_flags);
+}
+
+void rust_helper_swap_fault_check_anon_map(struct folio *folio,
+					   struct page *page,
+					   unsigned int nr_pages, pte_t pte)
+{
+	VM_WARN_ON_ONCE(nr_pages != 1 && nr_pages != folio_nr_pages(folio));
+	VM_BUG_ON(!folio_test_anon(folio) ||
+		  (pte_write(pte) && !PageAnonExclusive(page)));
+}
+
+void rust_helper_swap_fault_install_ptes(struct vm_fault *vmf, pte_t pte,
+					 unsigned int nr_pages,
+					 unsigned long address)
+{
+	struct vm_area_struct *vma = vmf->vma;
+
+	set_ptes(vma->vm_mm, address, vmf->pte, pte, nr_pages);
+	arch_do_swap_page_nr(vma->vm_mm, vma, address, pte, pte, nr_pages);
+}
+
+bool rust_helper_swap_fault_swap_full(struct folio *folio)
+{
+#ifdef CONFIG_SWAP_PAGE_FAULT_KUNIT_TEST
+	if (folio == swap_fault_test_folio)
+		return false;
+#endif
+	return mem_cgroup_swap_full(folio);
+}
+
+void rust_helper_swap_fault_free_swap(struct folio *folio)
+{
+#ifdef CONFIG_SWAP_PAGE_FAULT_KUNIT_TEST
+	if (folio == swap_fault_test_folio) {
+		folio_clear_swapcache(folio);
+		folio->swap.val = 0;
+		return;
+	}
+#endif
+	folio_free_swap(folio);
+}
+
+void rust_helper_swap_fault_folio_unlock(struct folio *folio)
+{
+	folio_unlock(folio);
+}
+
+void rust_helper_swap_fault_folio_put(struct folio *folio)
+{
+#ifdef CONFIG_SWAP_PAGE_FAULT_KUNIT_TEST
+	if (folio == swap_fault_test_folio) {
+		folio_clear_swapcache(folio);
+		folio->swap.val = 0;
+	}
+#endif
+	folio_put(folio);
+}
+
+vm_fault_t rust_helper_swap_fault_cow(struct vm_fault *vmf)
+{
+	return do_wp_page(vmf);
+}
+
+void rust_helper_swap_fault_update_mmu(struct vm_fault *vmf, pte_t pte,
+				       unsigned int nr_pages,
+				       unsigned long address)
+{
+	update_mmu_cache_range(vmf, vmf->vma, address, vmf->pte, nr_pages);
+}
+
+void rust_helper_swap_fault_unlock_pte(struct vm_fault *vmf)
+{
+	if (vmf->pte) {
+		pte_unmap_unlock(vmf->pte, vmf->ptl);
+		vmf->pte = NULL;
+	}
+}
+
+#else /* !CONFIG_RUST_SWAP_PAGE_FAULT */
+
 /*
  * We enter with either the VMA lock or the mmap_lock held (see
  * FAULT_FLAG_VMA_LOCK), and pte mapped but not yet locked.
@@ -5294,6 +6018,7 @@ out_release:
 		put_swap_device(si);
 	return ret;
 }
+#endif /* CONFIG_RUST_SWAP_PAGE_FAULT */
 
 static bool pte_range_none(pte_t *pte, int nr_pages)
 {

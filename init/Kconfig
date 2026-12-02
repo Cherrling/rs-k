@@ -3088,6 +3088,27 @@ config RUST_FILE_PAGE_FAULT
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_SWAP_PAGE_FAULT
+	bool "Rust implementation of swap and migration page faults"
+	depends on RUST && MMU && SWAP
+	default y
+	help
+	  Use Rust to directly define swap and migration page-fault handling.
+	  Rust owns swap-entry dispatch, swap device and swapcache acquisition,
+	  readahead selection, folio locking and revalidation, exclusive and
+	  userfaultfd policy, reverse-map and counter order, swapcache release,
+	  write-fault fallback, and all rollback paths.
+
+	  C retains swap I/O, page-table encoding, page and folio layouts,
+	  architecture hooks, reverse mapping, userfaultfd hooks, and the
+	  complete fallback implementation.
+
+	  The complete C implementation remains available when this option is
+	  disabled.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_PAGE_FRAG_LIFECYCLE
 	bool "Rust implementation of page-fragment lifecycle"
 	depends on RUST

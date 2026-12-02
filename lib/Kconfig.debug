@@ -3423,6 +3423,21 @@ config FILE_PAGE_FAULT_KUNIT_TEST
 
 	  If unsure, say N.
 
+config SWAP_PAGE_FAULT_KUNIT_TEST
+	bool "KUnit test for swap and migration page faults" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y && MMU && SWAP
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit tests for swap-entry dispatch, migration
+	  and device-entry handling, swapcache and folio transitions, exclusive
+	  and userfaultfd policy, PTE publication, failure injection, and
+	  rollback.
+
+	  The behavior cases run with either the C implementation or the native
+	  Rust implementation selected.
+
+	  If unsure, say N.
+
 config PAGE_FRAG_LIFECYCLE_KUNIT_TEST
 	bool "KUnit test for page-fragment lifecycle" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y

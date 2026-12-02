@@ -63,6 +63,7 @@ more details.
     native-rmap-map-unmap
     native-anon-page-fault
     native-file-page-fault
+    native-swap-page-fault
     native-page-frag-lifecycle
     native-page-pool-lifecycle
     native-bio-block-lifecycle
