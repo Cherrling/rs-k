@@ -17211,12 +17211,14 @@ W:	http://www.linux-mm.org
 T:	git git://git.kernel.org/pub/scm/linux/kernel/git/akpm/mm
 F:	Documentation/admin-guide/sysctl/vm.rst
 F:	Documentation/rust/native-anon-page-fault.rst
+F:	Documentation/rust/native-file-page-fault.rst
 F:	Documentation/rust/native-filemap-page-cache.rst
 F:	Documentation/rust/native-page-alloc-free.rst
 F:	Documentation/rust/native-page-fault-core.rst
 F:	Documentation/rust/native-page-frag-lifecycle.rst
 F:	Documentation/rust/native-page-folio-release.rst
 F:	include/linux/anon-page-fault-rust.h
+F:	include/linux/file-page-fault-rust.h
 F:	include/linux/filemap-page-cache-rust.h
 F:	include/linux/folio_batch.h
 F:	include/linux/gfp.h
@@ -17247,6 +17249,7 @@ F:	lib/tests/page_fault_core_kunit.c
 F:	lib/tests/page_frag_lifecycle_kunit.c
 F:	lib/tests/page_folio_release_kunit.c
 F:	lib/tests/test_anon_page_fault.c
+F:	lib/tests/test_file_page_fault.c
 F:	mm/Kconfig
 F:	mm/debug.c
 F:	mm/folio-compat.c
@@ -17268,6 +17271,7 @@ F:	mm/util.c
 F:	mm/vmpressure.c
 F:	mm/vmstat.c
 F:	rust/kernel/anon_page_fault.rs
+F:	rust/kernel/file_page_fault.rs
 F:	rust/kernel/filemap_page_cache.rs
 F:	rust/kernel/page_alloc_free.rs
 F:	rust/kernel/page_fault_core.rs

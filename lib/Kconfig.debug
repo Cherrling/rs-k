@@ -3408,6 +3408,21 @@ config ANON_PAGE_FAULT_KUNIT_TEST
 
 	  If unsure, say N.
 
+config FILE_PAGE_FAULT_KUNIT_TEST
+	bool "KUnit test for file-backed page faults" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y && MMU && SHMEM
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit tests for file-backed read faults, private
+	  COW faults, shared write faults, page-table completion, failure
+	  injection, repeated faults, cross-layer accounting, and concurrent
+	  faults.
+
+	  The behavior cases run with either the C implementation or the native
+	  Rust implementation selected.
+
+	  If unsure, say N.
+
 config PAGE_FRAG_LIFECYCLE_KUNIT_TEST
 	bool "KUnit test for page-fragment lifecycle" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y

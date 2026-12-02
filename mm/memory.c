@@ -79,6 +79,7 @@
 #include <linux/sched/sysctl.h>
 #include <linux/pgalloc.h>
 #include <linux/anon-page-fault-rust.h>
+#include <linux/file-page-fault-rust.h>
 #include <linux/uaccess.h>
 
 #include <trace/events/kmem.h>
@@ -96,7 +97,9 @@
 #warning Unfortunate NUMA and NUMA Balancing config, growing page-frame for last_cpupid.
 #endif
 
+#ifndef CONFIG_RUST_FILE_PAGE_FAULT
 static vm_fault_t do_fault(struct vm_fault *vmf);
+#endif
 #ifndef CONFIG_RUST_ANON_PAGE_FAULT
 static vm_fault_t do_anonymous_page(struct vm_fault *vmf);
 #endif
@@ -5987,6 +5990,7 @@ static bool vmf_pte_changed(struct vm_fault *vmf)
 	return !pte_none(ptep_get(vmf->pte));
 }
 
+#ifndef CONFIG_RUST_FILE_PAGE_FAULT
 /**
  * finish_fault - finish page fault once we have prepared the page to fault
  *
@@ -6118,6 +6122,343 @@ unlock:
 	pte_unmap_unlock(vmf->pte, vmf->ptl);
 	return ret;
 }
+#endif /* CONFIG_RUST_FILE_PAGE_FAULT */
+
+#ifdef CONFIG_RUST_FILE_PAGE_FAULT
+
+static_assert(FAULT_FLAG_WRITE == RUST_FILE_FAULT_FLAG_WRITE);
+static_assert(VM_SHARED == RUST_FILE_FAULT_VM_SHARED);
+static_assert(VM_FAULT_OOM == RUST_FILE_FAULT_VM_FAULT_OOM);
+static_assert(VM_FAULT_SIGBUS == RUST_FILE_FAULT_VM_FAULT_SIGBUS);
+static_assert(VM_FAULT_HWPOISON == RUST_FILE_FAULT_VM_FAULT_HWPOISON);
+static_assert(VM_FAULT_NOPAGE == RUST_FILE_FAULT_VM_FAULT_NOPAGE);
+static_assert(VM_FAULT_RETRY == RUST_FILE_FAULT_VM_FAULT_RETRY);
+static_assert(VM_FAULT_FALLBACK == RUST_FILE_FAULT_VM_FAULT_FALLBACK);
+static_assert(VM_FAULT_DONE_COW == RUST_FILE_FAULT_VM_FAULT_DONE_COW);
+static_assert(VM_FAULT_ERROR == RUST_FILE_FAULT_VM_FAULT_ERROR);
+
+#ifdef CONFIG_FILE_PAGE_FAULT_KUNIT_TEST
+static atomic_t file_fault_test_next_failure = ATOMIC_INIT(-1);
+
+int rust_helper_file_fault_test_failure(unsigned int stage)
+{
+	int next = atomic_read(&file_fault_test_next_failure);
+
+	if (next != stage)
+		return 0;
+	return atomic_cmpxchg(&file_fault_test_next_failure, stage, -1) ==
+	       stage;
+}
+
+void rust_helper_file_fault_test_fail_next(unsigned int stage)
+{
+	atomic_set(&file_fault_test_next_failure, stage);
+}
+
+void rust_helper_file_fault_test_reset(void)
+{
+	atomic_set(&file_fault_test_next_failure, -1);
+}
+#endif
+
+struct vm_area_struct *rust_helper_file_fault_vma(struct vm_fault *vmf)
+{
+	return vmf->vma;
+}
+
+unsigned int rust_helper_file_fault_flags(struct vm_fault *vmf)
+{
+	return vmf->flags;
+}
+
+unsigned long rust_helper_file_fault_address(struct vm_fault *vmf)
+{
+	return vmf->address;
+}
+
+pgoff_t rust_helper_file_fault_pgoff(struct vm_fault *vmf)
+{
+	return vmf->pgoff;
+}
+
+unsigned long rust_helper_file_fault_vma_flags(struct vm_area_struct *vma)
+{
+	return vma->vm_flags;
+}
+
+bool rust_helper_file_fault_vma_has_fault(struct vm_area_struct *vma)
+{
+	return vma->vm_ops->fault;
+}
+
+bool rust_helper_file_fault_vma_has_page_mkwrite(struct vm_area_struct *vma)
+{
+	return vma->vm_ops->page_mkwrite;
+}
+
+struct file *rust_helper_file_fault_vma_file(struct vm_area_struct *vma)
+{
+	return vma->vm_file;
+}
+
+struct mm_struct *rust_helper_file_fault_vma_mm(struct vm_area_struct *vma)
+{
+	return vma->vm_mm;
+}
+
+struct address_space *rust_helper_file_fault_file_mapping(struct file *file)
+{
+	return file->f_mapping;
+}
+
+pgoff_t rust_helper_file_fault_mapping_file_end(struct address_space *mapping)
+{
+	return DIV_ROUND_UP(i_size_read(mapping->host), PAGE_SIZE);
+}
+
+bool rust_helper_file_fault_mapping_is_shmem(struct address_space *mapping)
+{
+	return shmem_mapping(mapping);
+}
+
+struct page *rust_helper_file_fault_vmf_page(struct vm_fault *vmf)
+{
+	return vmf->page;
+}
+
+struct page *rust_helper_file_fault_vmf_cow_page(struct vm_fault *vmf)
+{
+	return vmf->cow_page;
+}
+
+void rust_helper_file_fault_set_cow_page(struct vm_fault *vmf,
+					 struct folio *folio)
+{
+	vmf->cow_page = &folio->page;
+}
+
+struct folio *rust_helper_file_fault_page_folio(struct page *page)
+{
+	return page_folio(page);
+}
+
+struct page *rust_helper_file_fault_folio_page(struct folio *folio)
+{
+	return &folio->page;
+}
+
+unsigned int rust_helper_file_fault_folio_nr_pages(struct folio *folio)
+{
+	return folio_nr_pages(folio);
+}
+
+pgoff_t rust_helper_file_fault_folio_next_index(struct folio *folio)
+{
+	return folio_next_index(folio);
+}
+
+pgoff_t rust_helper_file_fault_folio_page_idx(struct folio *folio,
+					      struct page *page)
+{
+	return folio_page_idx(folio, page);
+}
+
+bool rust_helper_file_fault_folio_pmd_mappable(struct folio *folio)
+{
+	return folio_test_pmd_mappable(folio);
+}
+
+vm_fault_t rust_helper_file_fault_stable(struct vm_fault *vmf)
+{
+	return check_stable_address_space(vmf->vma->vm_mm);
+}
+
+void rust_helper_file_fault_folio_unlock(struct folio *folio)
+{
+	folio_unlock(folio);
+}
+
+void rust_helper_file_fault_folio_put(struct folio *folio)
+{
+	folio_put(folio);
+}
+
+void rust_helper_file_fault_folio_mark_uptodate(struct folio *folio)
+{
+	__folio_mark_uptodate(folio);
+}
+
+bool rust_helper_file_fault_pmd_none(struct vm_fault *vmf)
+{
+	return pmd_none(*vmf->pmd);
+}
+
+vm_fault_t rust_helper_file_fault_try_pmd(struct vm_fault *vmf,
+					  struct folio *folio,
+					  struct page *page)
+{
+	return do_set_pmd(vmf, folio, page);
+}
+
+bool rust_helper_file_fault_install_pte(struct vm_fault *vmf)
+{
+	struct mm_struct *mm = vmf->vma->vm_mm;
+
+	if (vmf->prealloc_pte) {
+		pmd_install(mm, vmf->pmd, &vmf->prealloc_pte);
+		return false;
+	}
+	return pte_alloc(mm, vmf->pmd);
+}
+
+bool rust_helper_file_fault_userfaultfd_armed(struct vm_area_struct *vma)
+{
+	return userfaultfd_armed(vma);
+}
+
+pgoff_t rust_helper_file_fault_vma_start_pgoff(struct vm_area_struct *vma)
+{
+	return vma_start_pgoff(vma);
+}
+
+unsigned long rust_helper_file_fault_vma_pages(struct vm_area_struct *vma)
+{
+	return vma_pages(vma);
+}
+
+unsigned long rust_helper_file_fault_pte_index(unsigned long address)
+{
+	return pte_index(address);
+}
+
+unsigned long rust_helper_file_fault_ptrs_per_pte(void)
+{
+	return PTRS_PER_PTE;
+}
+
+unsigned long rust_helper_file_fault_page_size(void)
+{
+	return PAGE_SIZE;
+}
+
+bool rust_helper_file_fault_lock_pte(struct vm_fault *vmf,
+				     unsigned long address)
+{
+	vmf->pte = pte_offset_map_lock(vmf->vma->vm_mm, vmf->pmd, address,
+				       &vmf->ptl);
+	return vmf->pte;
+}
+
+bool rust_helper_file_fault_pte_changed(struct vm_fault *vmf)
+{
+	return vmf_pte_changed(vmf);
+}
+
+bool rust_helper_file_fault_pte_range_none(struct vm_fault *vmf,
+					   unsigned int nr_pages)
+{
+	return pte_range_none(vmf->pte, nr_pages);
+}
+
+bool rust_helper_file_fault_pte_none(struct vm_fault *vmf)
+{
+	return pte_none(ptep_get(vmf->pte));
+}
+
+void rust_helper_file_fault_update_tlb(struct vm_fault *vmf,
+				       unsigned long address)
+{
+	update_mmu_tlb(vmf->vma, address, vmf->pte);
+}
+
+void rust_helper_file_fault_unlock_pte(struct vm_fault *vmf)
+{
+	if (vmf->pte)
+		pte_unmap_unlock(vmf->pte, vmf->ptl);
+}
+
+void rust_helper_file_fault_map_ref(struct folio *folio, unsigned int nr_pages)
+{
+	folio_ref_add(folio, nr_pages - 1);
+}
+
+void rust_helper_file_fault_set_pte_range(struct vm_fault *vmf,
+					  struct folio *folio,
+					  struct page *page,
+					  unsigned int nr_pages,
+					  unsigned long address)
+{
+	set_pte_range(vmf, folio, page, nr_pages, address);
+}
+
+void rust_helper_file_fault_account_map(struct vm_fault *vmf, bool is_cow,
+					unsigned int nr_pages)
+{
+	const int type = is_cow ? MM_ANONPAGES :
+				  mm_counter_file(page_folio(vmf->page));
+
+	add_mm_counter(vmf->vma->vm_mm, type, nr_pages);
+}
+
+vm_fault_t rust_helper_file_fault_can_call(struct vm_fault *vmf)
+{
+	return vmf_can_call_fault(vmf);
+}
+
+vm_fault_t rust_helper_file_fault_anon_prepare(struct vm_fault *vmf)
+{
+	return vmf_anon_prepare(vmf);
+}
+
+vm_fault_t rust_helper_file_fault_read_page(struct vm_fault *vmf)
+{
+	return __do_fault(vmf);
+}
+
+struct folio *rust_helper_file_fault_prealloc(struct vm_fault *vmf)
+{
+	struct vm_area_struct *vma = vmf->vma;
+
+	return folio_prealloc(vma->vm_mm, vma, vmf->address, false);
+}
+
+int rust_helper_file_fault_copy_page(struct vm_fault *vmf, struct folio *folio)
+{
+	return copy_mc_user_highpage(vmf->cow_page, vmf->page, vmf->address,
+				     vmf->vma);
+}
+
+vm_fault_t rust_helper_file_fault_page_mkwrite(struct vm_fault *vmf,
+					       struct folio *folio)
+{
+	return do_page_mkwrite(vmf, folio);
+}
+
+vm_fault_t rust_helper_file_fault_dirty_shared(struct vm_fault *vmf)
+{
+	return fault_dirty_shared_page(vmf);
+}
+
+void rust_helper_file_fault_put_page(struct page *page)
+{
+	put_page(page);
+}
+
+void rust_helper_file_fault_unlock_page(struct page *page)
+{
+	unlock_page(page);
+}
+
+void rust_helper_file_fault_free_prealloc(struct mm_struct *mm,
+					  struct vm_fault *vmf)
+{
+	if (vmf->prealloc_pte) {
+		pte_free(mm, vmf->prealloc_pte);
+		vmf->prealloc_pte = NULL;
+	}
+}
+
+#endif /* CONFIG_RUST_FILE_PAGE_FAULT */
 
 static unsigned long fault_around_pages __read_mostly =
 	65536 >> PAGE_SHIFT;
@@ -6225,6 +6566,7 @@ static inline bool should_fault_around(struct vm_fault *vmf)
 	return fault_around_pages > 1;
 }
 
+#ifndef CONFIG_RUST_FILE_PAGE_FAULT
 static vm_fault_t do_read_fault(struct vm_fault *vmf)
 {
 	vm_fault_t ret = 0;
@@ -6340,6 +6682,21 @@ static vm_fault_t do_shared_fault(struct vm_fault *vmf)
 	ret |= fault_dirty_shared_page(vmf);
 	return ret;
 }
+#endif /* CONFIG_RUST_FILE_PAGE_FAULT */
+
+#ifdef CONFIG_RUST_FILE_PAGE_FAULT
+
+vm_fault_t rust_helper_file_fault_around(struct vm_fault *vmf)
+{
+	return do_fault_around(vmf);
+}
+
+bool rust_helper_file_fault_should_around(struct vm_fault *vmf)
+{
+	return should_fault_around(vmf);
+}
+
+#endif /* CONFIG_RUST_FILE_PAGE_FAULT */
 
 /*
  * We enter with either the VMA lock or the mmap_lock held (see
@@ -6349,6 +6706,7 @@ static vm_fault_t do_shared_fault(struct vm_fault *vmf)
  * If the lock is released, vma may become invalid (for example
  * by other thread calling munmap()).
  */
+#ifndef CONFIG_RUST_FILE_PAGE_FAULT
 static vm_fault_t do_fault(struct vm_fault *vmf)
 {
 	struct vm_area_struct *vma = vmf->vma;
@@ -6392,6 +6750,7 @@ static vm_fault_t do_fault(struct vm_fault *vmf)
 	}
 	return ret;
 }
+#endif /* CONFIG_RUST_FILE_PAGE_FAULT */
 
 int numa_migrate_check(struct folio *folio, struct vm_fault *vmf,
 		      unsigned long addr, int *flags,

@@ -3782,6 +3782,41 @@ Risk: A wrong lock, revalidation, or publication decision can expose private
 memory, overwrite a concurrent mapping, deadlock on a PTE, or leak anonymous
 memory.
 
+File-backed page-fault dispatch and completion
+----------------------------------------------
+
+Status: ``migrated``.
+
+Evidence: :doc:`native-file-page-fault`.
+
+Rust directly defines ``finish_fault()`` and ``do_fault()``.
+
+Rust owns read fault-around fallback, private COW preparation and rollback,
+shared-write page-mkwrite dispatch, dirty-page publication, stable-address
+checks, file-size and PMD fallback, PTE alignment, range revalidation,
+folio-reference and MM-counter order, source and COW folio release, and
+preallocated page-table cleanup.
+
+C retains fault, VMA, file, mapping, page, folio, and page-table layouts. C
+also retains locks, file callbacks, page-cache and copy operations, page-table
+installation, reverse mapping, accounting, dirty-page throttling, TLB
+maintenance, and the complete fallback. The helper ABI is in
+``include/linux/file-page-fault-rust.h``.
+
+Test: Native runs seven cases with shmem PMD mappings enabled. Fallback and
+C-only run six behavior cases. Coverage includes read faults, private COW,
+shared writes and file-data visibility, fault-around, PMD completion, PTE and
+folio state, stable-address recovery, all 17 stage failures, and four
+concurrent workers.
+
+Native ``rust/kernel.o`` defines both entries, while native ``mm/memory.o``
+defines neither. Fallback and C-only ``mm/memory.o`` define both. Native
+``Module.symvers`` leaks no focused-test symbol.
+
+Risk: A wrong mm lifetime, stable-address, PTE, reference, or counter decision
+can expose private memory, overwrite a concurrent mapping, leak a folio, or
+leave an invalid page-table lock.
+
 Page-fragment allocation and recycling
 --------------------------------------
 
