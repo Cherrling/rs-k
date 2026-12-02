@@ -155,7 +155,7 @@ D      26     ``write-protect-fault``       complete       COW and write-protect
 D      27     ``reclaim-folio-scan``        complete       Reclaim isolation and scan state.
 D      28     ``folio-migration``           complete       Folio move and rollback state.
 E      29     ``namei-create``              complete       Creation lookup and commit.
-E      30     ``namei-remove``              pending        Remove lookup and rollback.
+E      30     ``namei-remove``              complete       Remove lookup and rollback.
 E      31     ``namei-rename``              pending        Rename validation and exchange.
 E      32     ``namei-link-symlink``        pending        Link and symlink mutation state.
 E      33     ``mount-namespace``           pending        Mount namespace attach and clone.

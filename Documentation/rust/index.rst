@@ -50,6 +50,7 @@ more details.
     native-path-lookup
     native-open-entry
     native-namei-create
+    native-namei-remove
     native-vfs-io
     native-socket-lifecycle
     native-skb-lifecycle

@@ -2781,6 +2781,28 @@ config RUST_NAMEI_CREATE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_NAMEI_REMOVE
+	bool "Rust implementation of name removal orchestration"
+	depends on RUST
+	default y
+	help
+	  Use Rust to directly define removal-path preparation for named
+	  objects and regular-file unlink. Rust owns removal lookup, parent
+	  and target lock timing, deletion validation, swapfile and mountpoint
+	  rejection, security checks, delegation breaks, filesystem unlink
+	  callbacks, mount detachment, and notification selection.
+
+	  C retains the dentry, inode, qstr, idmap, and delegated-inode
+	  layouts. C also retains lookup, locking, dentry state, LSM, lease,
+	  filesystem callback, mount, and notification primitives plus the
+	  complete fallback definitions.
+
+	  The complete C implementation remains available when this option is
+	  disabled.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_VFS_IO
 	bool "Rust implementation of VFS I/O orchestration"
 	depends on RUST && RUST_FILE_LIFECYCLE

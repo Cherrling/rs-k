@@ -22,6 +22,7 @@
 #include <linux/fs.h>
 #include <linux/filelock.h>
 #include <linux/namei-create-rust.h>
+#include <linux/namei-remove-rust.h>
 #include <linux/namei.h>
 #include <linux/path-lookup-rust.h>
 #include <linux/pagemap.h>
@@ -3531,6 +3532,7 @@ EXPORT_SYMBOL(start_creating);
  *
  * Returns: a positive dentry, or an error.
  */
+#ifndef CONFIG_RUST_NAMEI_REMOVE
 struct dentry *start_removing(struct mnt_idmap *idmap, struct dentry *parent,
 			      struct qstr *name)
 {
@@ -3540,6 +3542,7 @@ struct dentry *start_removing(struct mnt_idmap *idmap, struct dentry *parent,
 		return ERR_PTR(err);
 	return start_dirop(parent, name, 0);
 }
+#endif /* !CONFIG_RUST_NAMEI_REMOVE */
 EXPORT_SYMBOL(start_removing);
 
 /**
@@ -3592,6 +3595,7 @@ EXPORT_SYMBOL(start_creating_killable);
  *
  * Returns: a positive dentry, or an error.
  */
+#ifndef CONFIG_RUST_NAMEI_REMOVE
 struct dentry *start_removing_killable(struct mnt_idmap *idmap,
 				       struct dentry *parent,
 				       struct qstr *name)
@@ -3602,6 +3606,7 @@ struct dentry *start_removing_killable(struct mnt_idmap *idmap,
 		return ERR_PTR(err);
 	return __start_dirop(parent, name, 0, TASK_KILLABLE);
 }
+#endif /* !CONFIG_RUST_NAMEI_REMOVE */
 EXPORT_SYMBOL(start_removing_killable);
 
 /**
@@ -3643,6 +3648,7 @@ EXPORT_SYMBOL(start_creating_noperm);
  *
  * Returns: a positive dentry, or an error.
  */
+#ifndef CONFIG_RUST_NAMEI_REMOVE
 struct dentry *start_removing_noperm(struct dentry *parent,
 				     struct qstr *name)
 {
@@ -3652,6 +3658,7 @@ struct dentry *start_removing_noperm(struct dentry *parent,
 		return ERR_PTR(err);
 	return start_dirop(parent, name, 0);
 }
+#endif /* !CONFIG_RUST_NAMEI_REMOVE */
 EXPORT_SYMBOL(start_removing_noperm);
 
 /**
@@ -3704,6 +3711,7 @@ EXPORT_SYMBOL(start_creating_dentry);
  *
  * Returns: the valid dentry, or an error.
  */
+#ifndef CONFIG_RUST_NAMEI_REMOVE
 struct dentry *start_removing_dentry(struct dentry *parent,
 				     struct dentry *child)
 {
@@ -3720,6 +3728,7 @@ struct dentry *start_removing_dentry(struct dentry *parent,
 	}
 	return dget(child);
 }
+#endif /* !CONFIG_RUST_NAMEI_REMOVE */
 EXPORT_SYMBOL(start_removing_dentry);
 
 #ifdef CONFIG_UNIX98_PTYS
@@ -6210,6 +6219,7 @@ SYSCALL_DEFINE1(rmdir, const char __user *, pathname)
  * On non-idmapped mounts or if permission checking is to be performed on the
  * raw inode simply pass @nop_mnt_idmap.
  */
+#ifndef CONFIG_RUST_NAMEI_REMOVE
 int vfs_unlink(struct mnt_idmap *idmap, struct inode *dir,
 	       struct dentry *dentry, struct delegated_inode *delegated_inode)
 {
@@ -6256,7 +6266,165 @@ out:
 
 	return error;
 }
+#endif /* !CONFIG_RUST_NAMEI_REMOVE */
 EXPORT_SYMBOL(vfs_unlink);
+
+#ifdef CONFIG_RUST_NAMEI_REMOVE
+
+int rust_helper_namei_remove_lookup_one(struct mnt_idmap *idmap,
+					struct qstr *name,
+					struct dentry *parent)
+{
+	return lookup_one_common(idmap, name, parent);
+}
+
+int rust_helper_namei_remove_lookup_noperm(struct qstr *name,
+					   struct dentry *parent)
+{
+	return lookup_noperm_common(name, parent);
+}
+
+int rust_helper_namei_remove_lock_parent(struct dentry *parent, bool killable)
+{
+	struct inode *dir = d_inode(parent);
+
+	if (!killable) {
+		inode_lock_nested(dir, I_MUTEX_PARENT);
+		return 0;
+	}
+	return down_write_killable_nested(&dir->i_rwsem, I_MUTEX_PARENT);
+}
+
+struct dentry *rust_helper_namei_remove_lookup_child(struct dentry *parent,
+						     struct qstr *name)
+{
+	return lookup_one_qstr_excl(name, parent, 0);
+}
+
+void rust_helper_namei_remove_unlock_parent(struct dentry *parent)
+{
+	inode_unlock(d_inode(parent));
+}
+
+struct inode *rust_helper_namei_remove_parent_inode(struct dentry *dentry)
+{
+	return d_inode(dentry->d_parent);
+}
+
+struct inode *rust_helper_namei_remove_inode(struct dentry *dentry)
+{
+	return d_backing_inode(dentry);
+}
+
+bool rust_helper_namei_remove_is_dead(struct inode *dir)
+{
+	return IS_DEADDIR(dir);
+}
+
+bool rust_helper_namei_remove_same_parent(struct dentry *parent,
+					  struct dentry *child)
+{
+	return child->d_parent == parent;
+}
+
+bool rust_helper_namei_remove_is_hashed(struct dentry *dentry)
+{
+	return !d_unhashed(dentry);
+}
+
+bool rust_helper_namei_remove_is_negative(struct dentry *dentry)
+{
+	return d_is_negative(dentry);
+}
+
+struct dentry *rust_helper_namei_remove_dget(struct dentry *dentry)
+{
+	return dget(dentry);
+}
+
+int rust_helper_namei_remove_may_delete(struct mnt_idmap *idmap,
+					struct inode *dir,
+					struct dentry *dentry)
+{
+	return may_delete_dentry(idmap, dir, dentry, false);
+}
+
+bool rust_helper_namei_remove_has_unlink(struct inode *dir)
+{
+	return dir->i_op->unlink;
+}
+
+void rust_helper_namei_remove_lock_target(struct inode *target)
+{
+	inode_lock(target);
+}
+
+void rust_helper_namei_remove_unlock_target(struct inode *target)
+{
+	inode_unlock(target);
+}
+
+bool rust_helper_namei_remove_is_swapfile(struct inode *target)
+{
+	return IS_SWAPFILE(target);
+}
+
+bool rust_helper_namei_remove_is_mountpoint(struct dentry *dentry)
+{
+	return is_local_mountpoint(dentry);
+}
+
+int rust_helper_namei_remove_security(struct inode *dir, struct dentry *dentry)
+{
+	return security_inode_unlink(dir, dentry);
+}
+
+int rust_helper_namei_remove_parent_deleg(struct inode *dir,
+					  struct delegated_inode *delegated)
+{
+	return try_break_deleg(dir, LEASE_BREAK_DIR_DELETE, delegated);
+}
+
+int rust_helper_namei_remove_target_deleg(struct inode *target,
+					  struct delegated_inode *delegated)
+{
+	return try_break_deleg(target, 0, delegated);
+}
+
+int rust_helper_namei_remove_fs_unlink(struct inode *dir, struct dentry *dentry)
+{
+	return dir->i_op->unlink(dir, dentry);
+}
+
+void rust_helper_namei_remove_detach_mounts(struct dentry *dentry)
+{
+	dont_mount(dentry);
+	detach_mounts(dentry);
+}
+
+bool rust_helper_namei_remove_is_nfsfs_renamed(struct dentry *dentry)
+{
+	return dentry->d_flags & DCACHE_NFSFS_RENAMED;
+}
+
+void rust_helper_namei_remove_fsnotify_unlink(struct inode *dir,
+					      struct dentry *dentry)
+{
+	fsnotify_unlink(dir, dentry);
+}
+
+void rust_helper_namei_remove_fsnotify_link_count(struct inode *target)
+{
+	fsnotify_link_count(target);
+}
+
+void rust_helper_namei_remove_delete_notify(struct inode *dir,
+					    struct dentry *dentry)
+{
+	d_delete_notify(dir, dentry);
+}
+
+#endif /* CONFIG_RUST_NAMEI_REMOVE */
 
 /*
  * Make sure that the actual truncation of the file will occur outside its

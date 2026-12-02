@@ -7572,6 +7572,33 @@ negative, unhashed, wrong-parent, and dead-directory validation, missing
 create callbacks, all ten failure-injection stages, success-only notification,
 and four concurrent creators.
 
+Named-object removal
+--------------------
+
+Status: ``migrated``.
+
+Evidence: :doc:`native-namei-remove`.
+
+Rust directly defines ``start_removing()``, ``start_removing_killable()``,
+``start_removing_noperm()``, ``start_removing_dentry()``, and
+``vfs_unlink()``. Rust owns permission prevalidation, parent and target lock
+timing, removal lookup, dentry validation, deletion checks, swapfile and
+mountpoint rejection, security and delegation ordering, filesystem callback
+dispatch, mount detachment, notification selection, and every unlock and
+error path.
+
+C retains dentry, inode, qstr, idmap, and delegated-inode layouts. C also
+retains inode locking, lookup and dentry primitives, LSM and lease operations,
+filesystem callbacks, mount detachment, fsnotify delivery, and the complete
+fallback.
+
+Test: Native, KASAN, and PREEMPT_RT with lockdep passed SMP1 and SMP4 with five
+of five cases. Fallback and C-only passed SMP1 and SMP4 with four of four
+behavior cases. Coverage includes all removal entries, direct positive,
+negative, unhashed, wrong-parent, and dead-directory validation, missing
+unlink callbacks, all fifteen failure-injection stages, mount-detachment and
+notification suppression, and four concurrent removers.
+
 Pending inventory
 -----------------
 
@@ -7612,8 +7639,8 @@ Signals and process lifecycles
 Core filesystem
   Status: ``pending``.
 
-  Named-object creation is complete. Continue with removal, rename, link and
-  symlink creation, mount namespace, unmount propagation, and truncate
+  Named-object creation and removal are complete. Continue with rename, link
+  and symlink creation, mount namespace, unmount propagation, and truncate
   metadata.
 
 Core networking
