@@ -10081,6 +10081,7 @@ F:	Documentation/rust/native-dentry-lifecycle.rst
 F:	Documentation/rust/native-fdtable-lifecycle.rst
 F:	Documentation/rust/native-file-lifecycle.rst
 F:	Documentation/rust/native-inode-lifecycle.rst
+F:	Documentation/rust/native-mount-namespace.rst
 F:	Documentation/rust/native-namei-create.rst
 F:	Documentation/rust/native-namei-link-symlink.rst
 F:	Documentation/rust/native-namei-remove.rst
@@ -10095,6 +10096,7 @@ F:	include/linux/dentry-rust.h
 F:	include/linux/fdtable-rust.h
 F:	include/linux/file-lifecycle-rust.h
 F:	include/linux/inode-rust.h
+F:	include/linux/mount-namespace-rust.h
 F:	include/linux/namei-create-rust.h
 F:	include/linux/namei-link-symlink-rust.h
 F:	include/linux/namei-remove-rust.h
@@ -10114,6 +10116,7 @@ F:	lib/tests/dentry_lifecycle_kunit.c
 F:	lib/tests/fdtable_lifecycle_kunit.c
 F:	lib/tests/file_lifecycle_kunit.c
 F:	lib/tests/inode_lifecycle_kunit.c
+F:	lib/tests/test_mount_namespace.c
 F:	lib/tests/test_namei_create.c
 F:	lib/tests/test_namei_link_symlink.c
 F:	lib/tests/test_namei_remove.c

@@ -158,7 +158,7 @@ E      29     ``namei-create``              complete       Creation lookup and c
 E      30     ``namei-remove``              complete       Remove lookup and rollback.
 E      31     ``namei-rename``              complete       Rename validation and exchange.
 E      32     ``namei-link-symlink``        complete       Link and symlink mutation state.
-E      33     ``mount-namespace``           pending        Mount namespace attach and clone.
+E      33     ``mount-namespace``           complete       Mount namespace attach and clone.
 E      34     ``unmount-propagation``       pending        Unmount and propagation order.
 E      35     ``truncate-metadata``         pending        Truncate and metadata commit.
 F      36     ``socket-bind-connect``       pending        Local identity and connect state.

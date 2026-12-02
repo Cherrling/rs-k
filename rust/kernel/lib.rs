@@ -289,6 +289,8 @@ mod move_page_tables;
 mod move_pgt_entry;
 #[cfg(CONFIG_RUST_MPROTECT)]
 mod mprotect;
+#[cfg(CONFIG_RUST_MOUNT_NAMESPACE)]
+mod mount_namespace;
 #[cfg(CONFIG_RUST_NAMEI_CREATE)]
 mod namei_create;
 #[cfg(CONFIG_RUST_NAMEI_LINK_SYMLINK)]

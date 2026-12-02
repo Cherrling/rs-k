@@ -25,6 +25,7 @@
 #include <linux/proc_ns.h>
 #include <linux/magic.h>
 #include <linux/memblock.h>
+#include <linux/mount-namespace-rust.h>
 #include <linux/proc_fs.h>
 #include <linux/task_work.h>
 #include <linux/sched/task.h>
@@ -4912,6 +4913,269 @@ static struct mnt_namespace *alloc_mnt_ns(struct user_namespace *user_ns, bool a
 	return new_ns;
 }
 
+#ifdef CONFIG_RUST_MOUNT_NAMESPACE
+
+bool rust_helper_mount_ns_is_err(const void *value)
+{
+	return IS_ERR(value);
+}
+
+void *rust_helper_mount_ns_err_ptr(long error)
+{
+	return ERR_PTR(error);
+}
+
+long rust_helper_mount_ns_ptr_err(const void *value)
+{
+	return PTR_ERR(value);
+}
+
+struct mnt_namespace *rust_helper_mount_ns_alloc(struct user_namespace *user_ns)
+{
+	return alloc_mnt_ns(user_ns, false);
+}
+
+void rust_helper_mount_ns_get(struct mnt_namespace *ns)
+{
+	get_mnt_ns(ns);
+}
+
+struct mnt_namespace *rust_helper_mount_ns_from_common(struct ns_common *ns)
+{
+	return to_mnt_ns(ns);
+}
+
+struct user_namespace *
+rust_helper_mount_ns_user_ns(struct mnt_namespace *ns)
+{
+	return ns->user_ns;
+}
+
+bool rust_helper_mount_ns_same_user(struct mnt_namespace *ns,
+				    struct user_namespace *user_ns)
+{
+	return ns->user_ns == user_ns;
+}
+
+bool rust_helper_mount_ns_is_anon(struct mnt_namespace *ns)
+{
+	return is_anon_ns(ns);
+}
+
+unsigned int rust_helper_mount_ns_nr_mounts(struct mnt_namespace *ns)
+{
+	return ns->nr_mounts;
+}
+
+struct mount *rust_helper_mount_ns_root(struct mnt_namespace *ns)
+{
+	return ns->root;
+}
+
+struct dentry *rust_helper_mount_ns_root_dentry(struct mount *mnt)
+{
+	return mnt->mnt.mnt_root;
+}
+
+struct vfsmount *rust_helper_mount_ns_root_mount(struct mount *mnt)
+{
+	return &mnt->mnt;
+}
+
+struct mount *rust_helper_mount_ns_next(struct mount *mnt,
+					struct mount *root)
+{
+	return next_mnt(mnt, root);
+}
+
+struct mount *rust_helper_mount_ns_skip_tree(struct mount *mnt)
+{
+	return skip_mnt_tree(mnt);
+}
+
+void rust_helper_mount_ns_lock(void)
+{
+	namespace_lock();
+}
+
+void rust_helper_mount_ns_unlock(void)
+{
+	namespace_unlock();
+}
+
+void rust_helper_mount_ns_lock_mounts(void)
+{
+	lock_mount_hash();
+}
+
+void rust_helper_mount_ns_unlock_mounts(void)
+{
+	unlock_mount_hash();
+}
+
+void rust_helper_mount_ns_lock_tree(struct mount *root)
+{
+	lock_mnt_tree(root);
+}
+
+struct mount *rust_helper_mount_ns_clone_tree(struct mount *old,
+					      int copy_flags)
+{
+	return clone_mnt(old, old->mnt.mnt_root, copy_flags);
+}
+
+struct mount *rust_helper_mount_ns_copy_tree(struct mount *old,
+					     int copy_flags)
+{
+	return copy_tree(old, old->mnt.mnt_root, copy_flags);
+}
+
+int rust_helper_mount_ns_default_copy_flags(void)
+{
+	return CL_COPY_UNBINDABLE | CL_EXPIRE;
+}
+
+int rust_helper_mount_ns_slave_flag(void)
+{
+	return CL_SLAVE;
+}
+
+void rust_helper_mount_ns_set_root(struct mnt_namespace *ns,
+				   struct mount *root)
+{
+	ns->root = root;
+}
+
+void rust_helper_mount_ns_add_mount(struct mnt_namespace *ns,
+				    struct mount *mnt)
+{
+	mnt_add_to_ns(ns, mnt);
+}
+
+void rust_helper_mount_ns_inc_nr_mounts(struct mnt_namespace *ns)
+{
+	ns->nr_mounts++;
+}
+
+void rust_helper_mount_ns_add_tree(struct mnt_namespace *ns)
+{
+	ns_tree_add_raw(ns);
+}
+
+void rust_helper_mount_ns_set_emptied(struct mnt_namespace *ns)
+{
+	emptied_ns = ns;
+}
+
+void rust_helper_mount_ns_set_empty_fs_paths(struct fs_struct *fs,
+					     struct mount *root,
+					     struct path *old_root,
+					     struct path *old_pwd)
+{
+	*old_root = fs->root;
+	*old_pwd = fs->pwd;
+
+	fs->root.mnt = mntget(&root->mnt);
+	fs->root.dentry = dget(root->mnt.mnt_root);
+
+	fs->pwd.mnt = mntget(&root->mnt);
+	fs->pwd.dentry = dget(root->mnt.mnt_root);
+}
+
+bool rust_helper_mount_ns_replace_root_mount(struct fs_struct *fs,
+					     struct mount *old,
+					     struct mount *new,
+					     struct path *old_root)
+{
+	if (&old->mnt != fs->root.mnt)
+		return false;
+
+	old_root->mnt = fs->root.mnt;
+	fs->root.mnt = mntget(&new->mnt);
+	return true;
+}
+
+bool rust_helper_mount_ns_replace_pwd_mount(struct fs_struct *fs,
+					    struct mount *old,
+					    struct mount *new,
+					    struct path *old_pwd)
+{
+	if (&old->mnt != fs->pwd.mnt)
+		return false;
+
+	old_pwd->mnt = fs->pwd.mnt;
+	fs->pwd.mnt = mntget(&new->mnt);
+	return true;
+}
+
+struct nsproxy *rust_helper_mount_ns_nsset_proxy(struct nsset *nsset)
+{
+	return nsset->nsproxy;
+}
+
+struct fs_struct *rust_helper_mount_ns_nsset_fs(struct nsset *nsset)
+{
+	return nsset->fs;
+}
+
+struct user_namespace *
+rust_helper_mount_ns_nsset_user_ns(struct nsset *nsset)
+{
+	return nsset->cred->user_ns;
+}
+
+bool rust_helper_mount_ns_install_capable(struct mnt_namespace *mnt_ns,
+					  struct user_namespace *user_ns)
+{
+	return ns_capable(mnt_ns->user_ns, CAP_SYS_ADMIN) &&
+	       ns_capable(user_ns, CAP_SYS_CHROOT) &&
+	       ns_capable(user_ns, CAP_SYS_ADMIN);
+}
+
+bool rust_helper_mount_ns_current_fs_exclusive(void)
+{
+	return current->fs->users == 1;
+}
+
+struct mnt_namespace *
+rust_helper_mount_ns_nsproxy_mnt(struct nsproxy *nsproxy)
+{
+	return nsproxy->mnt_ns;
+}
+
+void rust_helper_mount_ns_nsproxy_set_mnt(struct nsproxy *nsproxy,
+					  struct mnt_namespace *mnt_ns)
+{
+	nsproxy->mnt_ns = mnt_ns;
+}
+
+int rust_helper_mount_ns_lookup_root(struct mnt_namespace *mnt_ns,
+				     struct path *root)
+{
+	return vfs_path_lookup(mnt_ns->root->mnt.mnt_root,
+			       &mnt_ns->root->mnt, "/", LOOKUP_DOWN, root);
+}
+
+void rust_helper_mount_ns_set_fs_paths(struct fs_struct *fs,
+				       const struct path *root)
+{
+	set_fs_pwd(fs, root);
+	set_fs_root(fs, root);
+}
+
+void rust_helper_mount_ns_put(struct mnt_namespace *ns)
+{
+	put_mnt_ns(ns);
+}
+
+void rust_helper_mount_ns_path_put(const struct path *path)
+{
+	path_put(path);
+}
+
+#endif /* CONFIG_RUST_MOUNT_NAMESPACE */
+
+#ifndef CONFIG_RUST_MOUNT_NAMESPACE
 __latent_entropy
 struct mnt_namespace *copy_mnt_ns(u64 flags, struct mnt_namespace *ns,
 		struct user_namespace *user_ns, struct fs_struct *new_fs)
@@ -5011,6 +5275,7 @@ struct mnt_namespace *copy_mnt_ns(u64 flags, struct mnt_namespace *ns,
 	ns_tree_add_raw(new_ns);
 	return new_ns;
 }
+#endif /* !CONFIG_RUST_MOUNT_NAMESPACE */
 
 struct dentry *mount_subtree(struct vfsmount *m, const char *name)
 {
@@ -7221,6 +7486,7 @@ static void mntns_put(struct ns_common *ns)
 	put_mnt_ns(to_mnt_ns(ns));
 }
 
+#ifndef CONFIG_RUST_MOUNT_NAMESPACE
 static int mntns_install(struct nsset *nsset, struct ns_common *ns)
 {
 	struct nsproxy *nsproxy = nsset->nsproxy;
@@ -7264,6 +7530,7 @@ static int mntns_install(struct nsset *nsset, struct ns_common *ns)
 	path_put(&root);
 	return 0;
 }
+#endif /* !CONFIG_RUST_MOUNT_NAMESPACE */
 
 static struct user_namespace *mntns_owner(struct ns_common *ns)
 {

@@ -1544,6 +1544,12 @@ rust_unexported_symbols := \
 	start_renaming_two_dentries \
 	end_renaming \
 	vfs_rename \
+	copy_mnt_ns \
+	mntns_install \
+	rust_mount_ns_test_reset \
+	rust_mount_ns_test_count \
+	rust_mount_ns_test_failure_count \
+	rust_mount_ns_test_fail_next \
 	rust_namei_rename_start_no_permission \
 	rust_namei_rename_test_reset \
 	rust_namei_rename_test_count \

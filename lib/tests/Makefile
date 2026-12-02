@@ -70,6 +70,7 @@ obj-$(CONFIG_NAMEI_CREATE_KUNIT_TEST) += test_namei_create.o
 obj-$(CONFIG_NAMEI_LINK_SYMLINK_KUNIT_TEST) += test_namei_link_symlink.o
 obj-$(CONFIG_NAMEI_REMOVE_KUNIT_TEST) += test_namei_remove.o
 obj-$(CONFIG_NAMEI_RENAME_KUNIT_TEST) += test_namei_rename.o
+obj-$(CONFIG_MOUNT_NAMESPACE_KUNIT_TEST) += test_mount_namespace.o
 obj-$(CONFIG_VFS_IO_KUNIT_TEST) += vfs_io_kunit.o
 obj-$(CONFIG_SOCKET_LIFECYCLE_KUNIT_TEST) += socket_lifecycle_kunit.o
 obj-$(CONFIG_SKB_LIFECYCLE_KUNIT_TEST) += skb_lifecycle_kunit.o

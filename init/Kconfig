@@ -2848,6 +2848,29 @@ config RUST_NAMEI_RENAME
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_MOUNT_NAMESPACE
+	bool "Rust implementation of mount namespace cloning and attachment"
+	depends on RUST
+	default y
+	help
+	  Use Rust to directly define mount namespace creation and attachment.
+	  Rust owns copy selection, mount tree copy policy, namespace and mount
+	  lock ordering, root and working-directory remapping, namespace tree
+	  publication, setns capability and state validation, namespace proxy
+	  replacement, reference replacement, and every rollback path.
+
+	  C retains the mount namespace, mount, filesystem state, namespace
+	  proxy, and path layouts. C also retains allocation, mount tree copy
+	  and traversal, namespace and mount locks, capability checks, path
+	  lookup, filesystem path updates, namespace tree insertion, and
+	  reference primitives plus the complete fallback definitions.
+
+	  The complete C implementation remains available when this option is
+	  disabled.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_VFS_IO
 	bool "Rust implementation of VFS I/O orchestration"
 	depends on RUST && RUST_FILE_LIFECYCLE

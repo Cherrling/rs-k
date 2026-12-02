@@ -53,6 +53,7 @@ more details.
     native-namei-link-symlink
     native-namei-remove
     native-namei-rename
+    native-mount-namespace
     native-vfs-io
     native-socket-lifecycle
     native-skb-lifecycle

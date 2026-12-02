@@ -3342,6 +3342,23 @@ config NAMEI_RENAME_KUNIT_TEST
 
 	  If unsure, say N.
 
+config MOUNT_NAMESPACE_KUNIT_TEST
+	bool "KUnit test for native mount namespace orchestration" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit tests for mount namespace copy selection,
+	  complete and empty tree creation, root and working-directory
+	  remapping, namespace publication, setns validation, namespace proxy
+	  replacement, reference replacement, rollback, and concurrent
+	  namespace creators.
+
+	  The stage-failure cases run only with the native Rust
+	  implementation. The behavior cases run with either the C
+	  implementation or the native Rust implementation selected.
+
+	  If unsure, say N.
+
 config VFS_IO_KUNIT_TEST
 	bool "KUnit test for VFS I/O orchestration" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y

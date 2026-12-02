@@ -7659,6 +7659,33 @@ four concurrent workers. Native and fallback builds retain two ordinary
 exports. A Proprietary external module linked both symbols against either
 tree.
 
+Native mount namespaces
+-----------------------
+
+Status: ``migrated``.
+
+Evidence: :doc:`native-mount-namespace`.
+
+Rust directly defines ``copy_mnt_ns()`` and ``mntns_install()``. Rust owns
+clone flag decoding, the reference-only fast path, copy policy, mount tree
+traversal, namespace and mount lock order, root and working-directory
+remapping, namespace publication, setns validation, namespace proxy
+replacement, reference order, and every rollback path.
+
+C retains mount namespace, mount, filesystem state, namespace proxy, and path
+layouts. C also retains allocation, mount tree copy and traversal, locks,
+capability checks, path lookup, filesystem path updates, namespace insertion,
+reference primitives, and the complete fallback.
+
+Test: Native, KASAN, and PREEMPT_RT with lockdep passed SMP1 and SMP4 with seven
+of seven cases. Fallback and C-only passed SMP1 and SMP4 with five of five
+behavior cases. Coverage includes empty and complete copies, full tree
+traversal, remapping, successful setns, all eighteen stage counters, eleven
+injected failures, and four concurrent copy workers. Native, fallback, and
+C-only production SMP1 and SMP4 boots reached the expected
+missing-root-filesystem panic. Native and fallback symbol ownership checks
+passed, and no production or helper symbol is exported.
+
 Pending inventory
 -----------------
 
@@ -7699,8 +7726,8 @@ Signals and process lifecycles
 Core filesystem
   Status: ``pending``.
 
-  Named-object creation and removal are complete. Continue with rename, link
-  and symlink creation, mount namespace, unmount propagation, and truncate
+  Named-object creation, removal, rename, links, symlinks, and mount
+  namespaces are complete. Continue with unmount propagation and truncate
   metadata.
 
 Core networking

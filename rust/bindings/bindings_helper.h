@@ -144,6 +144,7 @@
 #include <linux/mmap-region-setup-rust.h>
 #include <linux/mprotect-rust.h>
 #include <linux/move-page-tables-rust.h>
+#include <linux/mount-namespace-rust.h>
 #include <linux/namei-create-rust.h>
 #include <linux/namei-link-symlink-rust.h>
 #include <linux/namei-remove-rust.h>
