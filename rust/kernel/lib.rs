@@ -470,6 +470,8 @@ mod slab_object_free;
 pub mod soc;
 #[cfg(CONFIG_RUST_SOCKET_LIFECYCLE)]
 mod socket_lifecycle;
+#[cfg(CONFIG_RUST_SOCKET_BIND_CONNECT)]
+mod socket_bind_connect;
 #[doc(hidden)]
 pub mod std_vendor;
 pub mod str;

@@ -2957,6 +2957,28 @@ config RUST_SOCKET_LIFECYCLE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_SOCKET_BIND_CONNECT
+	bool "Rust implementation of socket bind and connect state"
+	depends on INET && RUST && RUST_SOCKET_LIFECYCLE
+	default y
+	help
+	  Use Rust to directly define socket bind and connect dispatch,
+	  kernel-space bind and connect entry points, IPv4 local address
+	  validation and port reservation, UDP auto-binding and connect, and
+	  TCP stream connect state transitions.
+
+	  C retains socket, sock, protocol, address, and waitqueue layouts.
+	  C also retains user-copy and descriptor primitives, LSM and BPF
+	  hooks, namespace capability checks, address-type and route
+	  helpers, locks, wait primitives, protocol callbacks, and network
+	  diagnostics.
+
+	  The complete C implementation remains available when this option is
+	  disabled.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_SKB_LIFECYCLE
 	bool "Rust implementation of skb lifecycle"
 	depends on NET && RUST && TRACEPOINTS

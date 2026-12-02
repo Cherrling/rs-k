@@ -7736,6 +7736,35 @@ cleanup, supplied timestamps, all 30 stage counters, 28 injected failures, and
 four concurrent workers. Native, fallback, and C-only production boots reached
 the expected missing-root-filesystem panic. Symbol ownership checks passed.
 
+Native socket bind and connect
+------------------------------
+
+Status: ``migrated``.
+
+Evidence: :doc:`native-socket-bind-connect`.
+
+Rust directly defines ``__sys_bind_socket()``, ``connect_socket()``,
+``kernel_bind()``, ``kernel_connect()``, ``inet_bind_sk()``, ``inet_bind()``,
+``__inet_bind()``, ``inet_dgram_connect()``, ``__inet_stream_connect()``, and
+``inet_stream_connect()``. Rust owns generic dispatch, IPv4 local-identity
+validation, privileged-port checks, port reservation and rollback, UDP
+auto-binding and peer selection, TCP wait and signal state, and close-state
+recovery.
+
+C retains socket, sock, protocol, address, and waitqueue layouts. C also
+retains LSM and BPF hooks, address and route helpers, capability checks,
+locks, wait primitives, protocol callbacks, diagnostics, and the complete
+fallback.
+
+Test: Native, KASAN, and PREEMPT_RT with lockdep passed SMP1 and SMP4 with
+seven of seven cases. Fallback and C-only passed SMP1 and SMP4 with six of six
+behavior cases. Coverage includes generic dispatch, IPv4 validation, UDP
+disconnect and connect, TCP connect and wait, close recovery, all 39 stage
+counters, 39 injected failures, and four concurrent work items. Native,
+fallback, and C-only production boots reached the expected
+missing-root-filesystem panic. Native, fallback, and C-only symbol ownership
+checks passed.
+
 Pending inventory
 -----------------
 
@@ -7786,8 +7815,8 @@ Core networking
   The generic skb lifecycle is complete. Continue with the page and frame,
   receive, transmit, route, neighbour, UDP, and TCP production paths. The
   page, network, route, neighbour, UDP, TCP Wave 2, Wave 3 receive-entry,
-  TCP established receive, and TCP state-input boundaries are complete. A
-  broader networking inventory remains.
+  TCP established receive, TCP state-input, and socket bind and connect
+  boundaries are complete. A broader networking inventory remains.
 
 Device drivers
   Status: ``pending``.

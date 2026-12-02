@@ -1118,6 +1118,14 @@ rust_unexported_symbols := \
 	sk_destruct \
 	__sys_socket \
 	__sys_socket_file \
+	__sys_bind_socket \
+	connect_socket \
+	inet_bind_sk \
+	__inet_bind \
+	rust_bind_connect_test_reset \
+	rust_bind_connect_test_fail_next \
+	rust_bind_connect_test_count \
+	rust_bind_connect_test_failure_count \
 	vfs_path_lookup \
 	vfs_path_parent_lookup \
 	rust_super_test_counter \
@@ -1579,6 +1587,16 @@ rust_c_gpl_exports := \
 	validate_xmit_skb_list \
 	__udp4_lib_lookup \
 	udp4_lib_lookup
+
+# Preserve the ordinary export class of these Rust-defined networking
+# entries.
+rust_non_gpl_exports += \
+	kernel_bind \
+	kernel_connect \
+	inet_bind \
+	inet_dgram_connect \
+	__inet_stream_connect \
+	inet_stream_connect
 
 rust_exports = $(NM) -p --defined-only $(1) | awk '$$2~/(T|R|D|B)/ && $$3!~/__(pfx|cfi|odr_asan)/ { printf $(2),$$3 }'
 rust_auto_export_skip := $(rust_non_gpl_exports) $(rust_c_gpl_exports) \

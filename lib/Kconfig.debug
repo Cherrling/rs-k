@@ -3420,6 +3420,22 @@ config SOCKET_LIFECYCLE_KUNIT_TEST
 
 	  If unsure, say N.
 
+config SOCKET_BIND_CONNECT_KUNIT_TEST
+	bool "KUnit test for socket bind and connect state" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y && INET
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit tests for generic bind and connect
+	  dispatch, IPv4 local address validation, port reservation, UDP
+	  auto-binding and connect, TCP stream connect state, failure
+	  injection, and concurrent bind and connect.
+
+	  The behavior cases run with either the C implementation or the
+	  native Rust implementation selected. Rust failure injection and
+	  observation counters run only with the native implementation.
+
+	  If unsure, say N.
+
 config SKB_LIFECYCLE_KUNIT_TEST
 	bool "KUnit test for skb lifecycle" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y && NET

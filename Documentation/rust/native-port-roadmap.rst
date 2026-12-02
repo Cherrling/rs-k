@@ -161,7 +161,7 @@ E      32     ``namei-link-symlink``        complete       Link and symlink muta
 E      33     ``mount-namespace``           complete       Mount namespace attach and clone.
 E      34     ``unmount-propagation``       complete       Unmount and propagation order.
 E      35     ``truncate-metadata``         complete       Truncate and metadata commit.
-F      36     ``socket-bind-connect``       pending        Local identity and connect state.
+F      36     ``socket-bind-connect``       complete       Local identity and connect state.
 F      37     ``socket-listen-accept``      pending        Listener and accept transitions.
 F      38     ``socket-sendmsg-recvmsg``    pending        Message copy and ownership transfer.
 F      39     ``skb-clone-fragment``        pending        SKB clone and fragment ownership.

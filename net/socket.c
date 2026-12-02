@@ -90,6 +90,7 @@
 #include <linux/nospec.h>
 #include <linux/indirect_call_wrapper.h>
 #include <linux/io_uring/net.h>
+#include <linux/socket-bind-connect-rust.h>
 
 #include <linux/uaccess.h>
 #include <asm/unistd.h>
@@ -2188,6 +2189,51 @@ SYSCALL_DEFINE4(socketpair, int, family, int, type, int, protocol,
 	return __sys_socketpair(family, type, protocol, usockvec);
 }
 
+#ifdef CONFIG_RUST_SOCKET_BIND_CONNECT
+
+void rust_helper_socket_copy_addr(struct __kernel_sockaddr_storage *address,
+				  const struct sockaddr_unsized *source,
+				  int addrlen)
+{
+	memcpy(address, source, addrlen);
+}
+
+int rust_helper_socket_bind_security(struct socket *sock,
+				     struct __kernel_sockaddr_storage *address,
+				     int addrlen)
+{
+	return security_socket_bind(sock, (struct sockaddr *)address, addrlen);
+}
+
+int rust_helper_socket_bind_ops(struct socket *sock,
+				struct __kernel_sockaddr_storage *address,
+				int addrlen)
+{
+	const struct proto_ops *ops = READ_ONCE(sock->ops);
+
+	return ops->bind(sock, (struct sockaddr_unsized *)address, addrlen);
+}
+
+int rust_helper_socket_connect_sec(struct socket *sock,
+				   struct __kernel_sockaddr_storage *address,
+				   int addrlen)
+{
+	return security_socket_connect(sock, (struct sockaddr *)address,
+				       addrlen);
+}
+
+int rust_helper_socket_connect_ops(struct socket *sock,
+				   struct __kernel_sockaddr_storage *address,
+				   int addrlen, int flags)
+{
+	const struct proto_ops *ops = READ_ONCE(sock->ops);
+
+	return ops->connect(sock, (struct sockaddr_unsized *)address, addrlen,
+			    flags);
+}
+
+#else
+
 int __sys_bind_socket(struct socket *sock, struct sockaddr_storage *address,
 		      int addrlen)
 {
@@ -2201,6 +2247,8 @@ int __sys_bind_socket(struct socket *sock, struct sockaddr_storage *address,
 						 addrlen);
 	return err;
 }
+
+#endif /* CONFIG_RUST_SOCKET_BIND_CONNECT */
 
 /*
  *	Bind a name to a socket. Nothing much to do here since it's
@@ -2382,6 +2430,8 @@ SYSCALL_DEFINE3(accept, int, fd, struct sockaddr __user *, upeer_sockaddr,
 	return __sys_accept4(fd, upeer_sockaddr, upeer_addrlen, 0);
 }
 
+#ifndef CONFIG_RUST_SOCKET_BIND_CONNECT
+
 int connect_socket(struct socket *sock, struct sockaddr_storage *address,
 		   int addrlen, int flags)
 {
@@ -2395,6 +2445,8 @@ int connect_socket(struct socket *sock, struct sockaddr_storage *address,
 	return READ_ONCE(sock->ops)->connect(sock, (struct sockaddr_unsized *)address,
 					     addrlen, flags);
 }
+
+#endif /* CONFIG_RUST_SOCKET_BIND_CONNECT */
 
 /*
  *	Attempt to connect to a socket with the server address.  The address
@@ -3920,6 +3972,8 @@ static long compat_sock_ioctl(struct file *file, unsigned int cmd,
  *	Returns 0 or an error.
  */
 
+#ifndef CONFIG_RUST_SOCKET_BIND_CONNECT
+
 int kernel_bind(struct socket *sock, struct sockaddr_unsized *addr, int addrlen)
 {
 	struct sockaddr_storage address;
@@ -3929,6 +3983,7 @@ int kernel_bind(struct socket *sock, struct sockaddr_unsized *addr, int addrlen)
 	return READ_ONCE(sock->ops)->bind(sock, (struct sockaddr_unsized *)&address,
 					  addrlen);
 }
+#endif /* CONFIG_RUST_SOCKET_BIND_CONNECT */
 EXPORT_SYMBOL(kernel_bind);
 
 /**
@@ -3999,6 +4054,8 @@ EXPORT_SYMBOL(kernel_accept);
  *	Returns 0 or an error code.
  */
 
+#ifndef CONFIG_RUST_SOCKET_BIND_CONNECT
+
 int kernel_connect(struct socket *sock, struct sockaddr_unsized *addr, int addrlen,
 		   int flags)
 {
@@ -4009,6 +4066,7 @@ int kernel_connect(struct socket *sock, struct sockaddr_unsized *addr, int addrl
 	return READ_ONCE(sock->ops)->connect(sock, (struct sockaddr_unsized *)&address,
 					     addrlen, flags);
 }
+#endif /* CONFIG_RUST_SOCKET_BIND_CONNECT */
 EXPORT_SYMBOL(kernel_connect);
 
 /**

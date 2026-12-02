@@ -75,6 +75,7 @@ obj-$(CONFIG_UNMOUNT_PROPAGATION_KUNIT_TEST) += test_unmount_propagation.o
 obj-$(CONFIG_TRUNCATE_METADATA_KUNIT_TEST) += test_truncate_metadata.o
 obj-$(CONFIG_VFS_IO_KUNIT_TEST) += vfs_io_kunit.o
 obj-$(CONFIG_SOCKET_LIFECYCLE_KUNIT_TEST) += socket_lifecycle_kunit.o
+obj-$(CONFIG_SOCKET_BIND_CONNECT_KUNIT_TEST) += test_socket_bind_connect.o
 obj-$(CONFIG_SKB_LIFECYCLE_KUNIT_TEST) += skb_lifecycle_kunit.o
 obj-$(CONFIG_PAGE_FOLIO_RELEASE_KUNIT_TEST) += page_folio_release_kunit.o
 obj-$(CONFIG_PAGE_ALLOC_FREE_KUNIT_TEST) += page_alloc_free_kunit.o

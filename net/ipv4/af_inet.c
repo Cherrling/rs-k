@@ -110,6 +110,7 @@
 #include <net/raw.h>
 #include <net/icmp.h>
 #include <net/inet_common.h>
+#include <linux/socket-bind-connect-rust.h>
 #include <net/ip_tunnels.h>
 #include <net/xfrm.h>
 #include <net/net_namespace.h>
@@ -446,6 +447,206 @@ int inet_release(struct socket *sock)
 }
 EXPORT_SYMBOL(inet_release);
 
+#ifdef CONFIG_RUST_SOCKET_BIND_CONNECT
+
+const struct proto *rust_helper_inet_proto_read(struct sock *sk)
+{
+	return READ_ONCE(sk->sk_prot);
+}
+
+u8 rust_helper_inet_sk_state(const struct sock *sk)
+{
+	return sk->sk_state;
+}
+
+u16 rust_helper_inet_num(const struct sock *sk)
+{
+	return inet_sk(sk)->inet_num;
+}
+
+u32 rust_helper_inet_fib_table(struct sock *sk)
+{
+	return l3mdev_fib_table_by_index(sock_net(sk), sk->sk_bound_dev_if) ?:
+		       RT_TABLE_LOCAL;
+}
+
+unsigned int rust_helper_inet_addr_type(struct sock *sk, __be32 address)
+{
+	return inet_addr_type_table(sock_net(sk), address,
+				    rust_helper_inet_fib_table(sk));
+}
+
+bool rust_helper_inet_addr_valid_or_nonlocal(struct sock *sk, __be32 address,
+					     unsigned int address_type)
+{
+	return inet_addr_valid_or_nonlocal(sock_net(sk), inet_sk(sk), address,
+					   address_type);
+}
+
+bool rust_helper_inet_port_needs_bind_service(struct sock *sk,
+					      unsigned short port)
+{
+	return inet_port_requires_bind_service(sock_net(sk), port);
+}
+
+bool rust_helper_inet_ns_capable(struct sock *sk)
+{
+	return ns_capable(sock_net(sk)->user_ns, CAP_NET_BIND_SERVICE);
+}
+
+int rust_helper_inet_bind_bpf(struct sock *sk, struct sockaddr_unsized *address,
+			      int *addrlen, u32 *flags)
+{
+	return BPF_CGROUP_RUN_PROG_INET_BIND_LOCK(sk, address, addrlen,
+						  CGROUP_INET4_BIND, flags);
+}
+
+int rust_helper_inet_post_bind_bpf(struct sock *sk)
+{
+	return BPF_CGROUP_RUN_PROG_INET4_POST_BIND(sk);
+}
+
+void rust_helper_inet_lock_sock(struct sock *sk)
+{
+	lock_sock(sk);
+}
+
+void rust_helper_inet_release_sock(struct sock *sk)
+{
+	release_sock(sk);
+}
+
+bool rust_helper_inet_bind_address_no_port(struct sock *sk)
+{
+	return inet_test_bit(BIND_ADDRESS_NO_PORT, sk);
+}
+
+void rust_helper_inet_set_bind_addr(struct sock *sk, __be32 address,
+				    bool use_device)
+{
+	struct inet_sock *inet = inet_sk(sk);
+
+	inet->inet_rcv_saddr = address;
+	inet->inet_saddr = address;
+	if (use_device)
+		inet->inet_saddr = 0;
+}
+
+void rust_helper_inet_clear_bind_addr(struct sock *sk)
+{
+	struct inet_sock *inet = inet_sk(sk);
+
+	inet->inet_saddr = 0;
+	inet->inet_rcv_saddr = 0;
+}
+
+void rust_helper_inet_finish_bind(struct sock *sk, unsigned short port)
+{
+	struct inet_sock *inet = inet_sk(sk);
+
+	if (inet->inet_rcv_saddr)
+		sk->sk_userlocks |= SOCK_BINDADDR_LOCK;
+	if (port)
+		sk->sk_userlocks |= SOCK_BINDPORT_LOCK;
+	inet->inet_sport = htons(inet->inet_num);
+	inet->inet_daddr = 0;
+	inet->inet_dport = 0;
+	sk_dst_reset(sk);
+}
+
+int rust_helper_inet_proto_get_port(const struct proto *prot, struct sock *sk,
+				    unsigned short port)
+{
+	return prot->get_port(sk, port);
+}
+
+void rust_helper_inet_proto_put_port(const struct proto *prot, struct sock *sk)
+{
+	if (prot->put_port)
+		prot->put_port(sk);
+}
+
+bool rust_helper_inet_pre_connect_enabled(struct sock *sk)
+{
+	return BPF_CGROUP_PRE_CONNECT_ENABLED(sk);
+}
+
+bool rust_helper_inet_defer_connect(struct sock *sk)
+{
+	return inet_test_bit(DEFER_CONNECT, sk);
+}
+
+int rust_helper_inet_autobind(struct sock *sk)
+{
+	return inet_autobind(sk);
+}
+
+int rust_helper_inet_proto_disconnect(const struct proto *prot, struct sock *sk,
+				      int flags)
+{
+	return prot->disconnect(sk, flags);
+}
+
+int rust_helper_inet_proto_pre_connect(const struct proto *prot,
+				       struct sock *sk,
+				       struct sockaddr_unsized *address,
+				       int addrlen)
+{
+	return prot->pre_connect(sk, address, addrlen);
+}
+
+int rust_helper_inet_proto_connect(const struct proto *prot, struct sock *sk,
+				   struct sockaddr_unsized *address,
+				   int addrlen)
+{
+	return prot->connect(sk, address, addrlen);
+}
+
+int rust_helper_inet_connect_disconnects(const struct sock *sk)
+{
+	return sk->sk_disconnects;
+}
+
+void rust_helper_inet_connect_disconnects_inc(struct sock *sk)
+{
+	sk->sk_disconnects++;
+}
+
+long rust_helper_inet_connect_sndtimeo(struct sock *sk, int flags)
+{
+	return sock_sndtimeo(sk, flags & O_NONBLOCK);
+}
+
+bool rust_helper_inet_connect_wait_needed(const struct sock *sk)
+{
+	return (1 << sk->sk_state) & (TCPF_SYN_SENT | TCPF_SYN_RECV);
+}
+
+int rust_helper_inet_connect_writebias(const struct sock *sk)
+{
+	return sk->sk_protocol == IPPROTO_TCP && tcp_sk(sk)->fastopen_req &&
+	       tcp_sk(sk)->fastopen_req->data;
+}
+
+long rust_helper_inet_sock_intr_errno(long timeo)
+{
+	return sock_intr_errno(timeo);
+}
+
+bool rust_helper_inet_connect_signal_pending(void)
+{
+	return signal_pending(current);
+}
+
+int rust_helper_inet_sock_error(struct sock *sk)
+{
+	return sock_error(sk);
+}
+
+#endif /* CONFIG_RUST_SOCKET_BIND_CONNECT */
+
+#ifndef CONFIG_RUST_SOCKET_BIND_CONNECT
+
 int inet_bind_sk(struct sock *sk, struct sockaddr_unsized *uaddr, int addr_len)
 {
 	u32 flags = BIND_WITH_LOCK;
@@ -473,7 +674,6 @@ int inet_bind(struct socket *sock, struct sockaddr_unsized *uaddr, int addr_len)
 {
 	return inet_bind_sk(sock->sk, uaddr, addr_len);
 }
-EXPORT_SYMBOL(inet_bind);
 
 int __inet_bind(struct sock *sk, struct sockaddr_unsized *uaddr, int addr_len,
 		u32 flags)
@@ -598,6 +798,10 @@ int inet_dgram_connect(struct socket *sock, struct sockaddr_unsized *uaddr,
 		return -EAGAIN;
 	return prot->connect(sk, uaddr, addr_len);
 }
+
+#endif /* CONFIG_RUST_SOCKET_BIND_CONNECT */
+
+EXPORT_SYMBOL(inet_bind);
 EXPORT_SYMBOL(inet_dgram_connect);
 
 static long inet_wait_for_connect(struct sock *sk, long timeo, int writebias)
@@ -624,10 +828,22 @@ static long inet_wait_for_connect(struct sock *sk, long timeo, int writebias)
 	return timeo;
 }
 
+#ifdef CONFIG_RUST_SOCKET_BIND_CONNECT
+
+long rust_helper_inet_wait_for_connect(struct sock *sk, long timeo,
+				       int writebias)
+{
+	return inet_wait_for_connect(sk, timeo, writebias);
+}
+
+#endif /* CONFIG_RUST_SOCKET_BIND_CONNECT */
+
 /*
  *	Connect to a remote host. There is regrettably still a little
  *	TCP 'magic' in here.
  */
+#ifndef CONFIG_RUST_SOCKET_BIND_CONNECT
+
 int __inet_stream_connect(struct socket *sock, struct sockaddr_unsized *uaddr,
 			  int addr_len, int flags, int is_sendmsg)
 {
@@ -744,7 +960,6 @@ sock_error:
 		sock->state = SS_DISCONNECTING;
 	goto out;
 }
-EXPORT_SYMBOL(__inet_stream_connect);
 
 int inet_stream_connect(struct socket *sock, struct sockaddr_unsized *uaddr,
 			int addr_len, int flags)
@@ -756,6 +971,10 @@ int inet_stream_connect(struct socket *sock, struct sockaddr_unsized *uaddr,
 	release_sock(sock->sk);
 	return err;
 }
+
+#endif /* CONFIG_RUST_SOCKET_BIND_CONNECT */
+
+EXPORT_SYMBOL(__inet_stream_connect);
 EXPORT_SYMBOL(inet_stream_connect);
 
 void __inet_accept(struct socket *sock, struct socket *newsock, struct sock *newsk)
