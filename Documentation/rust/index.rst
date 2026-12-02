@@ -65,6 +65,7 @@ more details.
     native-file-page-fault
     native-swap-page-fault
     native-write-protect-fault
+    native-reclaim-folio-scan
     native-page-frag-lifecycle
     native-page-pool-lifecycle
     native-bio-block-lifecycle

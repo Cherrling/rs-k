@@ -17219,6 +17219,7 @@ F:	Documentation/rust/native-page-alloc-free.rst
 F:	Documentation/rust/native-page-fault-core.rst
 F:	Documentation/rust/native-page-frag-lifecycle.rst
 F:	Documentation/rust/native-page-folio-release.rst
+F:	Documentation/rust/native-reclaim-folio-scan.rst
 F:	include/linux/anon-page-fault-rust.h
 F:	include/linux/file-page-fault-rust.h
 F:	include/linux/filemap-page-cache-rust.h
@@ -17239,6 +17240,7 @@ F:	include/linux/page-alloc-free-rust.h
 F:	include/linux/page-fault-core-rust.h
 F:	include/linux/page-frag-lifecycle-rust.h
 F:	include/linux/page-folio-release-rust.h
+F:	include/linux/reclaim-folio-scan-rust.h
 F:	include/linux/pagewalk.h
 F:	include/linux/pgalloc.h
 F:	include/linux/pgtable.h

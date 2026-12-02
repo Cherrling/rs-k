@@ -3889,6 +3889,38 @@ Risk: A wrong exclusivity, unshare, userfaultfd, PTE, reverse-map, or
 counter-rollback decision can expose private memory, bypass notification,
 publish a stale mapping, reuse an old page early, or corrupt mm RSS state.
 
+Reclaim LRU folio isolation
+---------------------------
+
+Status: ``migrated``.
+
+Evidence: :doc:`native-reclaim-folio-scan`.
+
+Rust directly defines ``isolate_lru_folios()``.
+
+Rust owns the scan budget, zone filtering, bounded skip list, skip-list
+reinsertion, trace and vmstat values, LRU and mapping checks, temporary folio
+reference acquisition, LRU removal, reference rollback, per-zone taken
+counts, scanned-page result, and final LRU-size update.
+
+C retains LRU, folio, zone, scan-control, and list layouts. C also retains the
+LRU lock, folio flags and references, list operations, vmstat events, trace
+points, LRU accounting, and the complete fallback. The helper ABI is in
+``include/linux/reclaim-folio-scan-rust.h``.
+
+Test: Native runs six cases. Fallback and C-only run five behavior cases.
+Coverage includes order-zero isolation, complete order-one scan accounting,
+zone skip and reinsertion, mapped-folio policy, five failure points, and four
+concurrent isolators. KASAN and PREEMPT_RT lockdep pass all applicable cases.
+
+Native ``rust/kernel.o`` defines ``isolate_lru_folios()`` and native
+``mm/vmscan.o`` leaves it undefined. Fallback and C-only ``mm/vmscan.o``
+define it. Native ``Module.symvers`` contains no reclaim-scan helper symbol.
+The two focused-test counters are GPL-only and test-gated.
+
+Risk: A wrong taken-page, scan, LRU flag, or reference decision can stall
+reclaim, skip a folio twice, leak isolation state, or corrupt an LRU list.
+
 Page-fragment allocation and recycling
 --------------------------------------
 

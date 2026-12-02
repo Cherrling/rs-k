@@ -58,6 +58,7 @@
 #include <linux/random.h>
 #include <linux/mmu_notifier.h>
 #include <linux/parser.h>
+#include <linux/reclaim-folio-scan-rust.h>
 #include <linux/swap_ops.h>
 
 #include <asm/tlbflush.h>
@@ -1654,6 +1655,147 @@ static __always_inline void update_lru_sizes(struct lruvec *lruvec,
 
 }
 
+#ifdef CONFIG_RUST_RECLAIM_FOLIO_SCAN
+
+#ifdef CONFIG_RECLAIM_FOLIO_SCAN_KUNIT_TEST
+static atomic_t reclaim_scan_test_next_failure = ATOMIC_INIT(-1);
+
+int rust_helper_reclaim_scan_test_failure(unsigned int stage)
+{
+	int next = atomic_read(&reclaim_scan_test_next_failure);
+
+	if (next != stage)
+		return 0;
+	return atomic_cmpxchg(&reclaim_scan_test_next_failure, stage, -1) ==
+	       stage;
+}
+
+void rust_helper_reclaim_scan_test_fail_next(unsigned int stage)
+{
+	atomic_set(&reclaim_scan_test_next_failure, stage);
+}
+
+void rust_helper_reclaim_scan_test_reset(void)
+{
+	atomic_set(&reclaim_scan_test_next_failure, -1);
+}
+#endif
+
+static_assert(SWAP_CLUSTER_MAX_SKIPPED == RUST_RECLAIM_SCAN_MAX_SKIPPED);
+
+struct list_head *rust_helper_reclaim_scan_lru_head(struct lruvec *lruvec,
+						    enum lru_list lru)
+{
+	return &lruvec->lists[lru];
+}
+
+struct folio *rust_helper_reclaim_scan_tail(struct list_head *head)
+{
+	return lru_to_folio(head);
+}
+
+struct list_head *rust_helper_reclaim_scan_folio_lru(struct folio *folio)
+{
+	return &folio->lru;
+}
+
+void rust_helper_reclaim_scan_list_init(struct list_head *list)
+{
+	INIT_LIST_HEAD(list);
+}
+
+bool rust_helper_reclaim_scan_list_empty(struct list_head *list)
+{
+	return list_empty(list);
+}
+
+void rust_helper_reclaim_scan_list_move(struct list_head *list,
+					struct list_head *head)
+{
+	list_move(list, head);
+}
+
+void rust_helper_reclaim_scan_list_splice(struct list_head *list,
+					  struct list_head *head)
+{
+	list_splice(list, head);
+}
+
+void rust_helper_reclaim_scan_prefetch(struct folio *folio,
+				       struct list_head *src)
+{
+	prefetchw_prev_lru_folio(folio, src, flags);
+}
+
+unsigned long rust_helper_reclaim_scan_nr_pages(struct folio *folio)
+{
+	return folio_nr_pages(folio);
+}
+
+int rust_helper_reclaim_scan_zonenum(struct folio *folio)
+{
+	return folio_zonenum(folio);
+}
+
+bool rust_helper_reclaim_scan_test_lru(struct folio *folio)
+{
+	return folio_test_lru(folio);
+}
+
+bool rust_helper_reclaim_scan_mapped(struct folio *folio)
+{
+	return folio_mapped(folio);
+}
+
+bool rust_helper_reclaim_scan_try_get(struct folio *folio)
+{
+	return folio_try_get(folio);
+}
+
+bool rust_helper_reclaim_scan_test_clear_lru(struct folio *folio)
+{
+	return folio_test_clear_lru(folio);
+}
+
+void rust_helper_reclaim_scan_put(struct folio *folio)
+{
+	folio_put(folio);
+}
+
+bool rust_helper_reclaim_scan_may_unmap(struct scan_control *sc)
+{
+	return sc->may_unmap;
+}
+
+int rust_helper_reclaim_scan_reclaim_idx(struct scan_control *sc)
+{
+	return sc->reclaim_idx;
+}
+
+void rust_helper_reclaim_scan_update_lru_sizes(struct lruvec *lruvec,
+					       enum lru_list lru,
+					       unsigned long *nr_zone_taken)
+{
+	update_lru_sizes(lruvec, lru, nr_zone_taken);
+}
+
+void rust_helper_reclaim_scan_count_skip(int zid, unsigned long pages)
+{
+	__count_zid_vm_events(PGSCAN_SKIP, zid, pages);
+}
+
+void rust_helper_reclaim_scan_trace(struct scan_control *sc, int lru,
+				    unsigned long nr_to_scan,
+				    unsigned long total_scan,
+				    unsigned long skipped,
+				    unsigned long nr_taken)
+{
+	trace_mm_vmscan_lru_isolate(sc->reclaim_idx, sc->order, nr_to_scan,
+				    total_scan, skipped, nr_taken, lru);
+}
+
+#endif /* CONFIG_RUST_RECLAIM_FOLIO_SCAN */
+
 /*
  * Isolating page from the lruvec to fill in @dst list by nr_to_scan times.
  *
@@ -1675,6 +1817,7 @@ static __always_inline void update_lru_sizes(struct lruvec *lruvec,
  *
  * returns how many pages were moved onto *@dst.
  */
+#ifndef CONFIG_RUST_RECLAIM_FOLIO_SCAN
 static unsigned long isolate_lru_folios(unsigned long nr_to_scan,
 		struct lruvec *lruvec, struct list_head *dst,
 		unsigned long *nr_scanned, struct scan_control *sc,
@@ -1768,6 +1911,45 @@ move:
 	update_lru_sizes(lruvec, lru, nr_zone_taken);
 	return nr_taken;
 }
+#endif /* CONFIG_RUST_RECLAIM_FOLIO_SCAN */
+
+#ifdef CONFIG_RECLAIM_FOLIO_SCAN_KUNIT_TEST
+unsigned long rust_reclaim_scan_test_isolate(struct folio *folio,
+					     unsigned long nr_to_scan,
+					     bool may_unmap, int reclaim_idx,
+					     struct list_head *dst,
+					     unsigned long *nr_scanned)
+{
+	struct scan_control sc = {
+		.gfp_mask = GFP_KERNEL,
+		.may_unmap = may_unmap,
+		.reclaim_idx = reclaim_idx,
+	};
+	struct lruvec *lruvec;
+	enum lru_list lru;
+	unsigned long nr_taken;
+
+	if (!folio_test_lru(folio))
+		return 0;
+
+	lru = folio_lru_list(folio);
+	lruvec = folio_lruvec_lock_irq(folio);
+	nr_taken = isolate_lru_folios(nr_to_scan, lruvec, dst, nr_scanned, &sc,
+				      lru);
+	lruvec_unlock_irq(lruvec);
+	return nr_taken;
+}
+
+bool rust_reclaim_folio_scan_test_isolate_one(struct folio *folio)
+{
+	return folio_isolate_lru(folio);
+}
+
+void rust_reclaim_folio_scan_test_putback(struct folio *folio)
+{
+	folio_putback_lru(folio);
+}
+#endif
 
 /**
  * folio_isolate_lru() - Try to isolate a folio from its LRU list.

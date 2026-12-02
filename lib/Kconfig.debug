@@ -3452,6 +3452,20 @@ config WRITE_PROTECT_FAULT_KUNIT_TEST
 
 	  If unsure, say N.
 
+config RECLAIM_FOLIO_SCAN_KUNIT_TEST
+	bool "KUnit test for reclaim LRU folio isolation" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y && MMU
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit tests for reclaim LRU scan budgets,
+	  zone filtering, skip-list handling, mapping policy, reference and
+	  LRU transitions, failure injection, and concurrent isolation.
+
+	  The behavior cases run with either the C implementation or the native
+	  Rust implementation selected.
+
+	  If unsure, say N.
+
 config PAGE_FRAG_LIFECYCLE_KUNIT_TEST
 	bool "KUnit test for page-fragment lifecycle" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y

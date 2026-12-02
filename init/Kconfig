@@ -3131,6 +3131,25 @@ config RUST_WRITE_PROTECT_FAULT
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_RECLAIM_FOLIO_SCAN
+	bool "Rust implementation of reclaim LRU folio isolation"
+	depends on RUST && MMU
+	default y
+	help
+	  Use Rust to directly define reclaim LRU scan and isolation state.
+	  Rust owns the scan budget, zone filtering, skip-list splice order,
+	  LRU removal, reference acquisition, and scan accounting decisions.
+
+	  C retains LRU layouts and locks, folio flag and reference
+	  primitives, list operations, zone and vmstat accounting, tracing,
+	  and the complete fallback implementation.
+
+	  The complete C implementation remains available when this option is
+	  disabled.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_PAGE_FRAG_LIFECYCLE
 	bool "Rust implementation of page-fragment lifecycle"
 	depends on RUST
