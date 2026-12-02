@@ -1553,6 +1553,12 @@ rust_unexported_symbols := \
 	rust_unmount_test_failure_count \
 	rust_unmount_test_fail_next \
 	rust_unmount_test_tree \
+	do_truncate \
+	notify_change \
+	rust_truncate_test_reset \
+	rust_truncate_test_count \
+	rust_truncate_test_failure_count \
+	rust_truncate_test_fail_next \
 	rust_mount_ns_test_reset \
 	rust_mount_ns_test_count \
 	rust_mount_ns_test_failure_count \

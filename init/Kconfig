@@ -2895,6 +2895,29 @@ config RUST_UNMOUNT_PROPAGATION
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_TRUNCATE_METADATA
+	bool "Rust implementation of truncate and metadata commit"
+	depends on RUST && RUST_DENTRY_LIFECYCLE && RUST_INODE_LIFECYCLE
+	default y
+	help
+	  Use Rust to directly define truncate and metadata commit state.
+
+	  Rust owns truncate attribute construction, privilege removal, inode
+	  lock sequencing, metadata validation, timestamp normalization, set-id
+	  cleanup, idmapping checks, security and delegation ordering,
+	  filesystem setattr dispatch, and notification ordering.
+
+	  C retains inode, dentry, idmap, attribute, file, and delegated-inode
+	  layouts. C also retains locking, LSM, idmapping, delegation,
+	  filesystem callbacks, filesystem notification, simple-filesystem
+	  primitives, and complete fallback definitions.
+
+	  The complete C implementation remains available when this option is
+	  disabled.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_VFS_IO
 	bool "Rust implementation of VFS I/O orchestration"
 	depends on RUST && RUST_FILE_LIFECYCLE

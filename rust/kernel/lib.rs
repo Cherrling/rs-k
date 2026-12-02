@@ -502,6 +502,8 @@ pub mod time;
 mod timerqueue_core;
 #[cfg(CONFIG_RUST_TIMER_WHEEL)]
 mod timer_wheel;
+#[cfg(CONFIG_RUST_TRUNCATE_METADATA)]
+mod truncate_metadata;
 pub mod tracepoint;
 pub mod transmute;
 pub mod types;

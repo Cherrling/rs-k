@@ -3375,6 +3375,21 @@ config UNMOUNT_PROPAGATION_KUNIT_TEST
 
 	  If unsure, say N.
 
+config TRUNCATE_METADATA_KUNIT_TEST
+	bool "KUnit test for native truncate and metadata commit" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y && TMPFS
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit tests for truncate validation, privilege
+	  removal, inode locking, metadata normalization, idmapping checks,
+	  security, delegation, filesystem callbacks, and notifications.
+
+	  The failure-injection cases run only with the native Rust
+	  implementation. The behavior cases run with either the C
+	  implementation or the native Rust implementation selected.
+
+	  If unsure, say N.
+
 config VFS_IO_KUNIT_TEST
 	bool "KUnit test for VFS I/O orchestration" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y

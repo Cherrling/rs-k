@@ -33,8 +33,34 @@
 #include <linux/compat.h>
 #include <linux/mnt_idmapping.h>
 #include <linux/filelock.h>
+#include <linux/truncate-metadata-rust.h>
 
 #include "internal.h"
+
+#ifdef CONFIG_RUST_TRUNCATE_METADATA
+
+struct inode *rust_helper_truncate_dentry_inode(struct dentry *dentry)
+{
+	return dentry->d_inode;
+}
+
+int rust_helper_truncate_needs_remove_privs(struct mnt_idmap *idmap,
+					    struct dentry *dentry)
+{
+	return dentry_needs_remove_privs(idmap, dentry);
+}
+
+int rust_helper_truncate_inode_lock_killable(struct inode *inode)
+{
+	return inode_lock_killable(inode);
+}
+
+void rust_helper_truncate_inode_unlock(struct inode *inode)
+{
+	inode_unlock(inode);
+}
+
+#else
 
 int do_truncate(struct mnt_idmap *idmap, struct dentry *dentry,
 		loff_t length, unsigned int time_attrs, struct file *filp)
@@ -69,6 +95,8 @@ int do_truncate(struct mnt_idmap *idmap, struct dentry *dentry,
 	inode_unlock(dentry->d_inode);
 	return ret;
 }
+
+#endif /* CONFIG_RUST_TRUNCATE_METADATA */
 
 int vfs_truncate(const struct path *path, loff_t length)
 {

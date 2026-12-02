@@ -160,7 +160,7 @@ E      31     ``namei-rename``              complete       Rename validation and
 E      32     ``namei-link-symlink``        complete       Link and symlink mutation state.
 E      33     ``mount-namespace``           complete       Mount namespace attach and clone.
 E      34     ``unmount-propagation``       complete       Unmount and propagation order.
-E      35     ``truncate-metadata``         pending        Truncate and metadata commit.
+E      35     ``truncate-metadata``         complete       Truncate and metadata commit.
 F      36     ``socket-bind-connect``       pending        Local identity and connect state.
 F      37     ``socket-listen-accept``      pending        Listener and accept transitions.
 F      38     ``socket-sendmsg-recvmsg``    pending        Message copy and ownership transfer.

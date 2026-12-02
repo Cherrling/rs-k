@@ -55,6 +55,7 @@ more details.
     native-namei-rename
     native-mount-namespace
     native-unmount-propagation
+    native-truncate-metadata
     native-vfs-io
     native-socket-lifecycle
     native-skb-lifecycle

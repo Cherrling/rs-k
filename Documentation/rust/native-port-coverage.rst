@@ -7712,6 +7712,30 @@ workers. Native, fallback, and C-only production boots reached the expected
 missing-root-filesystem panic. Native, fallback, and C-only symbol ownership
 checks passed.
 
+Native truncate and metadata commit
+-----------------------------------
+
+Status: ``migrated``.
+
+Evidence: :doc:`native-truncate-metadata`.
+
+Rust directly defines ``do_truncate()`` and ``notify_change()``. Rust owns
+truncate attribute construction, privilege removal, inode lock order,
+permission checks, timestamp normalization, set-id cleanup, mapping
+validation, security and delegation order, filesystem dispatch, and
+notification order.
+
+C retains inode, dentry, idmap, attribute, file, and delegated-inode layouts.
+C also retains locking, security, idmapping, delegation, filesystem callback,
+notification, and simple-filesystem primitives plus the complete fallback.
+
+Test: Native, KASAN, and PREEMPT_RT with lockdep passed SMP1 and SMP4 with
+seven of seven cases. Fallback and C-only passed SMP1 and SMP4 with six of six
+behavior cases. Coverage includes growth, shrink, mode changes, suid and sgid
+cleanup, supplied timestamps, all 30 stage counters, 28 injected failures, and
+four concurrent workers. Native, fallback, and C-only production boots reached
+the expected missing-root-filesystem panic. Symbol ownership checks passed.
+
 Pending inventory
 -----------------
 
@@ -7753,7 +7777,8 @@ Core filesystem
   Status: ``pending``.
 
   Named-object creation, removal, rename, links, symlinks, mount namespaces,
-  and unmount propagation are complete. Continue with truncate metadata.
+  unmount propagation, truncate, and metadata commit are complete. The Wave 4
+  VFS mutation stage is complete.
 
 Core networking
   Status: ``pending``.

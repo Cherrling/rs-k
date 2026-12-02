@@ -16,6 +16,7 @@
 #include <linux/fcntl.h>
 #include <linux/filelock.h>
 #include <linux/security.h>
+#include <linux/truncate-metadata-rust.h>
 
 /**
  * setattr_should_drop_sgid - determine whether the setgid bit needs to be
@@ -397,6 +398,121 @@ int may_setattr(struct mnt_idmap *idmap, struct inode *inode,
 }
 EXPORT_SYMBOL(may_setattr);
 
+#ifdef CONFIG_RUST_TRUNCATE_METADATA
+
+void rust_helper_truncate_warn_unlocked(struct inode *inode)
+{
+	WARN_ON_ONCE(!inode_is_locked(inode));
+}
+
+int rust_helper_truncate_may_setattr(struct mnt_idmap *idmap,
+				     struct inode *inode, unsigned int ia_valid)
+{
+	return may_setattr(idmap, inode, ia_valid);
+}
+
+umode_t rust_helper_truncate_inode_mode(const struct inode *inode)
+{
+	return inode->i_mode;
+}
+
+void rust_helper_truncate_clear_nosec(struct inode *inode)
+{
+	inode->i_flags &= ~S_NOSEC;
+}
+
+struct timespec64 rust_helper_truncate_current_time(struct inode *inode)
+{
+	return current_time(inode);
+}
+
+struct timespec64 rust_helper_truncate_timestamp(struct timespec64 time,
+						 struct inode *inode)
+{
+	return timestamp_truncate(time, inode);
+}
+
+int rust_helper_truncate_security_need_killpriv(struct dentry *dentry)
+{
+	return security_inode_need_killpriv(dentry);
+}
+
+__noreturn void rust_helper_truncate_bug(void)
+{
+	BUG();
+}
+
+bool rust_helper_truncate_uid_has_mapping(struct mnt_idmap *idmap,
+					  const struct inode *inode,
+					  vfsuid_t vfsuid)
+{
+	return vfsuid_has_fsmapping(idmap, inode->i_sb->s_user_ns, vfsuid);
+}
+
+bool rust_helper_truncate_gid_has_mapping(struct mnt_idmap *idmap,
+					  const struct inode *inode,
+					  vfsgid_t vfsgid)
+{
+	return vfsgid_has_fsmapping(idmap, inode->i_sb->s_user_ns, vfsgid);
+}
+
+bool rust_helper_truncate_uid_valid(struct mnt_idmap *idmap,
+				    const struct inode *inode)
+{
+	return vfsuid_valid(i_uid_into_vfsuid(idmap, inode));
+}
+
+bool rust_helper_truncate_gid_valid(struct mnt_idmap *idmap,
+				    const struct inode *inode)
+{
+	return vfsgid_valid(i_gid_into_vfsgid(idmap, inode));
+}
+
+int rust_helper_truncate_security_setattr(struct mnt_idmap *idmap,
+					  struct dentry *dentry,
+					  struct iattr *attr)
+{
+	return security_inode_setattr(idmap, dentry, attr);
+}
+
+int rust_helper_truncate_try_break_deleg(struct inode *inode,
+					 struct delegated_inode *delegated)
+{
+	return try_break_deleg(inode, 0, delegated);
+}
+
+bool rust_helper_truncate_has_setattr(const struct inode *inode)
+{
+	return !!inode->i_op->setattr;
+}
+
+int rust_helper_truncate_fs_setattr(struct mnt_idmap *idmap,
+				    struct dentry *dentry, struct iattr *attr)
+{
+	return dentry->d_inode->i_op->setattr(idmap, dentry, attr);
+}
+
+int rust_helper_truncate_simple_setattr(struct mnt_idmap *idmap,
+					struct dentry *dentry,
+					struct iattr *attr)
+{
+	return simple_setattr(idmap, dentry, attr);
+}
+
+void rust_helper_truncate_notify(struct dentry *dentry, unsigned int ia_valid)
+{
+	fsnotify_change(dentry, ia_valid);
+}
+
+void rust_helper_truncate_post_setattr(struct mnt_idmap *idmap,
+				       struct dentry *dentry,
+				       unsigned int ia_valid)
+{
+	security_inode_post_setattr(idmap, dentry, ia_valid);
+}
+
+#else
+
 /**
  * notify_change - modify attributes of a filesystem object
  * @idmap:	idmap of the mount the inode was found from
@@ -564,4 +680,6 @@ int notify_change(struct mnt_idmap *idmap, struct dentry *dentry,
 
 	return error;
 }
+#endif /* CONFIG_RUST_TRUNCATE_METADATA */
+
 EXPORT_SYMBOL(notify_change);
