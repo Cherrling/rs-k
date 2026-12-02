@@ -158,6 +158,7 @@
 #include <linux/anon-page-fault-rust.h>
 #include <linux/file-page-fault-rust.h>
 #include <linux/swap-page-fault-rust.h>
+#include <linux/write-protect-fault-rust.h>
 #include <linux/path-lookup-rust.h>
 #include <linux/vfs-io-rust.h>
 #include <linux/move-pgt-entry-rust.h>

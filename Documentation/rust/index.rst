@@ -64,6 +64,7 @@ more details.
     native-anon-page-fault
     native-file-page-fault
     native-swap-page-fault
+    native-write-protect-fault
     native-page-frag-lifecycle
     native-page-pool-lifecycle
     native-bio-block-lifecycle

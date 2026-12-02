@@ -3438,6 +3438,20 @@ config SWAP_PAGE_FAULT_KUNIT_TEST
 
 	  If unsure, say N.
 
+config WRITE_PROTECT_FAULT_KUNIT_TEST
+	bool "KUnit test for write-protect and COW page faults" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y && MMU
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit tests for userfaultfd write protection,
+	  shared and private write faults, anonymous-page reuse, COW copy,
+	  failure injection, PTE and reverse-map state, and rollback.
+
+	  The behavior cases run with either the C implementation or the native
+	  Rust implementation selected.
+
+	  If unsure, say N.
+
 config PAGE_FRAG_LIFECYCLE_KUNIT_TEST
 	bool "KUnit test for page-fragment lifecycle" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y

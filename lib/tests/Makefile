@@ -81,6 +81,7 @@ obj-$(CONFIG_RMAP_MAP_UNMAP_KUNIT_TEST) += test_rmap_map_unmap.o
 obj-$(CONFIG_ANON_PAGE_FAULT_KUNIT_TEST) += test_anon_page_fault.o
 obj-$(CONFIG_FILE_PAGE_FAULT_KUNIT_TEST) += test_file_page_fault.o
 obj-$(CONFIG_SWAP_PAGE_FAULT_KUNIT_TEST) += test_swap_page_fault.o
+obj-$(CONFIG_WRITE_PROTECT_FAULT_KUNIT_TEST) += test_write_protect_fault.o
 obj-$(CONFIG_PAGE_FRAG_LIFECYCLE_KUNIT_TEST) += page_frag_lifecycle_kunit.o
 obj-$(CONFIG_PAGE_POOL_LIFECYCLE_KUNIT_TEST) += page_pool_lifecycle_kunit.o
 obj-$(CONFIG_BIO_BLOCK_LIFECYCLE_KUNIT_TEST) += bio_block_lifecycle_kunit.o

@@ -3853,6 +3853,42 @@ Risk: A wrong entry, exclusivity, revalidation, or reference decision can
 expose private memory, map a stale swap entry, leak a folio, or retain a
 page-table lock.
 
+Write-protect and copy-on-write page-fault state
+------------------------------------------------
+
+Status: ``migrated``.
+
+Evidence: :doc:`native-write-protect-fault`.
+
+Rust directly defines ``do_wp_page()``.
+
+Rust owns userfaultfd write-protect delivery and clearing, deferred TLB flush
+selection, shared and private dispatch, PFN and page callbacks, anonymous
+folio reuse, unshare handling, COW preparation, allocation, copy, notifier
+ordering, PTE revalidation, MM-counter rollback, reverse-map and PTE
+publication, and every release path.
+
+C retains fault, VMA, page, folio, page-table, and mmu-notifier layouts. C
+also retains locks, allocation and copy operations, callback bodies, reverse
+mapping, LRU insertion, accounting, PTE construction, TLB maintenance,
+architecture hooks, and the complete fallback. The helper ABI is in
+``include/linux/write-protect-fault-rust.h``.
+
+Test: Native runs nine cases. Fallback and C-only run seven behavior cases.
+Coverage includes private reuse, reuse-check COW, unshare, real fork COW and
+data isolation, file COW, shared page and PFN callbacks, synchronous and
+asynchronous userfaultfd, deferred TLB failure, reversible COW failures, MM
+counter rollback, user-visible data, and four concurrent writers. KASAN and
+PREEMPT_RT lockdep each pass all nine cases.
+
+Native ``rust/kernel.o`` defines ``do_wp_page()`` and native ``mm/memory.o``
+defines no copy. Fallback and C-only ``mm/memory.o`` define it. Native
+``Module.symvers`` leaks no focused-test symbol.
+
+Risk: A wrong exclusivity, unshare, userfaultfd, PTE, reverse-map, or
+counter-rollback decision can expose private memory, bypass notification,
+publish a stale mapping, reuse an old page early, or corrupt mm RSS state.
+
 Page-fragment allocation and recycling
 --------------------------------------
 

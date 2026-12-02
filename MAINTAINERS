@@ -17213,6 +17213,7 @@ F:	Documentation/admin-guide/sysctl/vm.rst
 F:	Documentation/rust/native-anon-page-fault.rst
 F:	Documentation/rust/native-file-page-fault.rst
 F:	Documentation/rust/native-swap-page-fault.rst
+F:	Documentation/rust/native-write-protect-fault.rst
 F:	Documentation/rust/native-filemap-page-cache.rst
 F:	Documentation/rust/native-page-alloc-free.rst
 F:	Documentation/rust/native-page-fault-core.rst
@@ -17222,6 +17223,7 @@ F:	include/linux/anon-page-fault-rust.h
 F:	include/linux/file-page-fault-rust.h
 F:	include/linux/filemap-page-cache-rust.h
 F:	include/linux/swap-page-fault-rust.h
+F:	include/linux/write-protect-fault-rust.h
 F:	include/linux/folio_batch.h
 F:	include/linux/gfp.h
 F:	include/linux/gfp_types.h
@@ -17253,6 +17255,7 @@ F:	lib/tests/page_folio_release_kunit.c
 F:	lib/tests/test_anon_page_fault.c
 F:	lib/tests/test_file_page_fault.c
 F:	lib/tests/test_swap_page_fault.c
+F:	lib/tests/test_write_protect_fault.c
 F:	mm/Kconfig
 F:	mm/debug.c
 F:	mm/folio-compat.c
@@ -17276,6 +17279,7 @@ F:	mm/vmstat.c
 F:	rust/kernel/anon_page_fault.rs
 F:	rust/kernel/file_page_fault.rs
 F:	rust/kernel/swap_page_fault.rs
+F:	rust/kernel/write_protect_fault.rs
 F:	rust/kernel/filemap_page_cache.rs
 F:	rust/kernel/page_alloc_free.rs
 F:	rust/kernel/page_fault_core.rs

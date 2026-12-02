@@ -3109,6 +3109,28 @@ config RUST_SWAP_PAGE_FAULT
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_WRITE_PROTECT_FAULT
+	bool "Rust implementation of write-protect and COW page faults"
+	depends on RUST && MMU
+	default y
+	help
+	  Use Rust to directly define write-protect and COW page-fault
+	  handling. Rust owns userfaultfd write-protect transitions, shared
+	  and private mapping selection, anonymous-folio reuse, COW
+	  preparation, copy rollback, reverse-map and PTE update order, and
+	  every cleanup path.
+
+	  C retains page and folio layouts, page allocation and copy, mmap and
+	  page-table locks, userfaultfd and filesystem callbacks, reverse
+	  mapping, page-table installation, TLB maintenance, and the complete
+	  fallback implementation.
+
+	  The complete C implementation remains available when this option is
+	  disabled.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_PAGE_FRAG_LIFECYCLE
 	bool "Rust implementation of page-fragment lifecycle"
 	depends on RUST

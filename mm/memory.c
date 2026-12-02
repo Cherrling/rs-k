@@ -81,6 +81,7 @@
 #include <linux/anon-page-fault-rust.h>
 #include <linux/file-page-fault-rust.h>
 #include <linux/swap-page-fault-rust.h>
+#include <linux/write-protect-fault-rust.h>
 #include <linux/uaccess.h>
 
 #include <trace/events/kmem.h>
@@ -3992,6 +3993,7 @@ vm_fault_t __vmf_anon_prepare(struct vm_fault *vmf)
  *   held to the old page, as well as updating the rmap.
  * - In any case, unlock the PTL and drop the reference we took to the old page.
  */
+#ifndef CONFIG_RUST_WRITE_PROTECT_FAULT
 static vm_fault_t wp_page_copy(struct vm_fault *vmf)
 {
 	const bool unshare = vmf->flags & FAULT_FLAG_UNSHARE;
@@ -4142,6 +4144,7 @@ out:
 	delayacct_wpcopy_end();
 	return ret;
 }
+#endif /* CONFIG_RUST_WRITE_PROTECT_FAULT */
 
 /**
  * finish_mkwrite_fault - finish page fault for a shared mapping, making PTE
@@ -4184,6 +4187,7 @@ static vm_fault_t finish_mkwrite_fault(struct vm_fault *vmf, struct folio *folio
  * Handle write page faults for VM_MIXEDMAP or VM_PFNMAP for a VM_SHARED
  * mapping
  */
+#ifndef CONFIG_RUST_WRITE_PROTECT_FAULT
 static vm_fault_t wp_pfn_shared(struct vm_fault *vmf)
 {
 	struct vm_area_struct *vma = vmf->vma;
@@ -4245,6 +4249,7 @@ static vm_fault_t wp_page_shared(struct vm_fault *vmf, struct folio *folio)
 
 	return ret;
 }
+#endif /* CONFIG_RUST_WRITE_PROTECT_FAULT */
 
 #ifdef CONFIG_TRANSPARENT_HUGEPAGE
 static bool __wp_can_reuse_large_anon_folio(struct folio *folio,
@@ -4365,6 +4370,426 @@ static bool wp_can_reuse_anon_folio(struct folio *folio,
 	return true;
 }
 
+#ifdef CONFIG_RUST_WRITE_PROTECT_FAULT
+
+#ifdef CONFIG_WRITE_PROTECT_FAULT_KUNIT_TEST
+static atomic_t wp_fault_test_next_failure = ATOMIC_INIT(-1);
+
+int rust_helper_wp_fault_test_failure(unsigned int stage)
+{
+	int next = atomic_read(&wp_fault_test_next_failure);
+
+	if (next != stage)
+		return 0;
+	return atomic_cmpxchg(&wp_fault_test_next_failure, stage, -1) == stage;
+}
+
+void rust_helper_wp_fault_test_fail_next(unsigned int stage)
+{
+	atomic_set(&wp_fault_test_next_failure, stage);
+}
+
+void rust_helper_wp_fault_test_reset(void)
+{
+	atomic_set(&wp_fault_test_next_failure, -1);
+}
+#endif
+
+static_assert(FAULT_FLAG_WRITE == RUST_WP_FAULT_FLAG_WRITE);
+static_assert(FAULT_FLAG_UNSHARE == RUST_WP_FAULT_FLAG_UNSHARE);
+static_assert(FAULT_FLAG_VMA_LOCK == RUST_WP_FAULT_FLAG_VMA_LOCK);
+static_assert(VM_FAULT_OOM == RUST_WP_FAULT_VM_FAULT_OOM);
+static_assert(VM_FAULT_SIGBUS == RUST_WP_FAULT_VM_FAULT_SIGBUS);
+static_assert(VM_FAULT_HWPOISON == RUST_WP_FAULT_VM_FAULT_HWPOISON);
+static_assert(VM_FAULT_SIGSEGV == RUST_WP_FAULT_VM_FAULT_SIGSEGV);
+static_assert(VM_FAULT_NOPAGE == RUST_WP_FAULT_VM_FAULT_NOPAGE);
+static_assert(VM_FAULT_RETRY == RUST_WP_FAULT_VM_FAULT_RETRY);
+static_assert(VM_FAULT_FALLBACK == RUST_WP_FAULT_VM_FAULT_FALLBACK);
+static_assert(VM_FAULT_COMPLETED == RUST_WP_FAULT_VM_FAULT_COMPLETED);
+static_assert(VM_FAULT_ERROR == RUST_WP_FAULT_VM_FAULT_ERROR);
+static_assert(EHWPOISON == RUST_WP_FAULT_EHWPOISON);
+
+struct vm_area_struct *rust_helper_wp_fault_vma(struct vm_fault *vmf)
+{
+	return vmf->vma;
+}
+
+unsigned int rust_helper_wp_fault_flags(struct vm_fault *vmf)
+{
+	return vmf->flags;
+}
+
+unsigned long rust_helper_wp_fault_address(struct vm_fault *vmf)
+{
+	return vmf->address;
+}
+
+pte_t rust_helper_wp_fault_orig_pte(struct vm_fault *vmf)
+{
+	return vmf->orig_pte;
+}
+
+pte_t rust_helper_wp_fault_current_pte(struct vm_fault *vmf)
+{
+	return ptep_get(vmf->pte);
+}
+
+struct page *rust_helper_wp_fault_page(struct vm_fault *vmf)
+{
+	return vmf->page;
+}
+
+void rust_helper_wp_fault_set_page(struct vm_fault *vmf, struct page *page)
+{
+	vmf->page = page;
+}
+
+void rust_helper_wp_fault_unlock_pte(struct vm_fault *vmf)
+{
+	if (vmf->pte) {
+		pte_unmap_unlock(vmf->pte, vmf->ptl);
+		vmf->pte = NULL;
+	}
+}
+
+bool rust_helper_wp_fault_userfaultfd_pte_wp(struct vm_area_struct *vma,
+					     pte_t pte)
+{
+	return userfaultfd_pte_wp(vma, pte);
+}
+
+bool rust_helper_wp_fault_userfaultfd_wp_async(struct vm_area_struct *vma)
+{
+	return userfaultfd_wp_async(vma);
+}
+
+bool rust_helper_wp_fault_userfaultfd_wp(struct vm_area_struct *vma)
+{
+	return userfaultfd_wp(vma);
+}
+
+bool rust_helper_wp_fault_tlb_flush_pending(struct vm_area_struct *vma)
+{
+	return mm_tlb_flush_pending(vma->vm_mm);
+}
+
+void rust_helper_wp_fault_flush_tlb_page(struct vm_area_struct *vma,
+					 unsigned long address)
+{
+	flush_tlb_page(vma, address);
+}
+
+pte_t rust_helper_wp_fault_clear_uffd(struct vm_fault *vmf)
+{
+	pte_t pte = pte_clear_uffd(ptep_get(vmf->pte));
+
+	set_pte_at(vmf->vma->vm_mm, vmf->address, vmf->pte, pte);
+	vmf->orig_pte = pte;
+	return pte;
+}
+
+unsigned long rust_helper_wp_fault_uffd_wp_reason(void)
+{
+	return VM_UFFD_WP;
+}
+
+vm_fault_t rust_helper_wp_fault_handle_userfault(struct vm_fault *vmf,
+						 unsigned long reason)
+{
+	return handle_userfault(vmf, reason);
+}
+
+struct page *rust_helper_wp_fault_normal_page(struct vm_fault *vmf, pte_t entry)
+{
+	return vm_normal_page(vmf->vma, vmf->address, entry);
+}
+
+bool rust_helper_wp_fault_vma_shared(struct vm_area_struct *vma)
+{
+	return vma->vm_flags & (VM_SHARED | VM_MAYSHARE);
+}
+
+bool rust_helper_wp_fault_is_fsdax_page(struct page *page)
+{
+	return is_fsdax_page(page);
+}
+
+bool rust_helper_wp_fault_has_pfn_mkwrite(struct vm_area_struct *vma)
+{
+	return vma->vm_ops && vma->vm_ops->pfn_mkwrite;
+}
+
+bool rust_helper_wp_fault_has_page_mkwrite(struct vm_area_struct *vma)
+{
+	return vma->vm_ops && vma->vm_ops->page_mkwrite;
+}
+
+vm_fault_t rust_helper_wp_fault_can_call_fault(struct vm_fault *vmf)
+{
+	return vmf_can_call_fault(vmf);
+}
+
+vm_fault_t rust_helper_wp_fault_pfn_mkwrite(struct vm_fault *vmf)
+{
+	vmf->flags |= FAULT_FLAG_MKWRITE;
+	return vmf->vma->vm_ops->pfn_mkwrite(vmf);
+}
+
+vm_fault_t rust_helper_wp_fault_do_page_mkwrite(struct vm_fault *vmf,
+						struct folio *folio)
+{
+	return do_page_mkwrite(vmf, folio);
+}
+
+vm_fault_t rust_helper_wp_fault_finish_mkwrite(struct vm_fault *vmf,
+					       struct folio *folio)
+{
+	return finish_mkwrite_fault(vmf, folio);
+}
+
+struct folio *rust_helper_wp_fault_page_folio(struct page *page)
+{
+	return page_folio(page);
+}
+
+void rust_helper_wp_fault_folio_get(struct folio *folio)
+{
+	folio_get(folio);
+}
+
+void rust_helper_wp_fault_folio_put(struct folio *folio)
+{
+	folio_put(folio);
+}
+
+void rust_helper_wp_fault_folio_lock(struct folio *folio)
+{
+	folio_lock(folio);
+}
+
+void rust_helper_wp_fault_folio_unlock(struct folio *folio)
+{
+	folio_unlock(folio);
+}
+
+bool rust_helper_wp_fault_folio_anon(struct folio *folio)
+{
+	return folio_test_anon(folio);
+}
+
+bool rust_helper_wp_fault_page_exclusive(struct page *page)
+{
+	return PageAnonExclusive(page);
+}
+
+void rust_helper_wp_fault_set_page_exclusive(struct page *page)
+{
+	SetPageAnonExclusive(page);
+}
+
+bool rust_helper_wp_fault_can_reuse_anon_folio(struct folio *folio,
+					       struct vm_area_struct *vma)
+{
+	return wp_can_reuse_anon_folio(folio, vma);
+}
+
+void rust_helper_wp_fault_reuse(struct vm_fault *vmf, struct folio *folio)
+{
+	wp_page_reuse(vmf, folio);
+}
+
+void rust_helper_wp_fault_count_ksm_cow(struct folio *folio)
+{
+#ifdef CONFIG_KSM
+	if (folio_test_ksm(folio))
+		count_vm_event(COW_KSM);
+#else
+	(void)folio;
+#endif
+}
+
+vm_fault_t rust_helper_wp_fault_dirty_shared_page(struct vm_fault *vmf)
+{
+	return fault_dirty_shared_page(vmf);
+}
+
+void rust_helper_wp_fault_delayacct_start(void)
+{
+	delayacct_wpcopy_start();
+}
+
+void rust_helper_wp_fault_delayacct_end(void)
+{
+	delayacct_wpcopy_end();
+}
+
+vm_fault_t rust_helper_wp_fault_anon_prepare(struct vm_fault *vmf)
+{
+	return vmf_anon_prepare(vmf);
+}
+
+bool rust_helper_wp_fault_pfn_is_zero(struct vm_fault *vmf)
+{
+	return is_zero_pfn(pte_pfn(vmf->orig_pte));
+}
+
+struct folio *rust_helper_wp_fault_prealloc(struct vm_fault *vmf,
+					    bool pfn_is_zero)
+{
+	return folio_prealloc(vmf->vma->vm_mm, vmf->vma, vmf->address,
+			      pfn_is_zero);
+}
+
+int rust_helper_wp_fault_copy_user(struct folio *new_folio,
+				   struct page *old_page, struct vm_fault *vmf)
+{
+	return __wp_page_copy_user(&new_folio->page, old_page, vmf);
+}
+
+void rust_helper_wp_fault_copy_meta(struct folio *new_folio,
+				    struct page *old_page)
+{
+	kmsan_copy_page_meta(&new_folio->page, old_page);
+}
+
+void rust_helper_wp_fault_mark_uptodate(struct folio *new_folio)
+{
+	__folio_mark_uptodate(new_folio);
+}
+
+void rust_helper_wp_fault_range_init(struct vm_fault *vmf, void *range)
+{
+	unsigned long address = vmf->address & PAGE_MASK;
+
+	mmu_notifier_range_init(range, MMU_NOTIFY_CLEAR, 0, vmf->vma->vm_mm,
+				address, address + PAGE_SIZE);
+}
+
+void rust_helper_wp_fault_range_start(void *range)
+{
+	mmu_notifier_invalidate_range_start(range);
+}
+
+void rust_helper_wp_fault_range_end(void *range)
+{
+	mmu_notifier_invalidate_range_end(range);
+}
+
+bool rust_helper_wp_fault_lock_pte(struct vm_fault *vmf)
+{
+	vmf->pte = pte_offset_map_lock(vmf->vma->vm_mm, vmf->pmd, vmf->address,
+				       &vmf->ptl);
+	return vmf->pte;
+}
+
+bool rust_helper_wp_fault_pte_same(struct vm_fault *vmf)
+{
+	return pte_same(ptep_get(vmf->pte), vmf->orig_pte);
+}
+
+void rust_helper_wp_fault_update_tlb(struct vm_fault *vmf)
+{
+	update_mmu_tlb(vmf->vma, vmf->address, vmf->pte);
+}
+
+void rust_helper_wp_fault_account_file_to_anon(struct vm_fault *vmf,
+					       struct folio *old_folio)
+{
+	dec_mm_counter(vmf->vma->vm_mm, mm_counter_file(old_folio));
+	inc_mm_counter(vmf->vma->vm_mm, MM_ANONPAGES);
+}
+
+void rust_helper_wp_fault_account_zero_page(struct vm_fault *vmf)
+{
+	ksm_might_unmap_zero_page(vmf->vma->vm_mm, vmf->orig_pte);
+	inc_mm_counter(vmf->vma->vm_mm, MM_ANONPAGES);
+}
+
+void rust_helper_wp_fault_rollback_account(struct vm_fault *vmf,
+					   struct folio *old_folio)
+{
+	struct mm_struct *mm = vmf->vma->vm_mm;
+
+	if (!old_folio) {
+#ifdef CONFIG_KSM
+		ksm_map_zero_page(mm);
+#endif
+		dec_mm_counter(mm, MM_ANONPAGES);
+	} else if (!folio_test_anon(old_folio)) {
+		inc_mm_counter(mm, mm_counter_file(old_folio));
+		dec_mm_counter(mm, MM_ANONPAGES);
+	}
+}
+
+void rust_helper_wp_fault_flush_cache(struct vm_fault *vmf)
+{
+	flush_cache_page(vmf->vma, vmf->address, pte_pfn(vmf->orig_pte));
+}
+
+pte_t rust_helper_wp_fault_make_copy_pte(struct vm_fault *vmf,
+					 struct folio *new_folio, bool unshare)
+{
+	pte_t entry = folio_mk_pte(new_folio, vmf->vma->vm_page_prot);
+
+	entry = pte_sw_mkyoung(entry);
+	if (unshare) {
+		if (pte_soft_dirty(vmf->orig_pte))
+			entry = pte_mksoft_dirty(entry);
+		if (pte_uffd(vmf->orig_pte))
+			entry = pte_mkuffd(entry);
+	} else {
+		entry = maybe_mkwrite(pte_mkdirty(entry), vmf->vma);
+	}
+	return entry;
+}
+
+void rust_helper_wp_fault_clear_flush(struct vm_fault *vmf)
+{
+	ptep_clear_flush(vmf->vma, vmf->address, vmf->pte);
+}
+
+void rust_helper_wp_fault_add_new_anon_rmap(struct vm_fault *vmf,
+					    struct folio *new_folio)
+{
+	folio_add_new_anon_rmap(new_folio, vmf->vma, vmf->address,
+				RMAP_EXCLUSIVE);
+}
+
+void rust_helper_wp_fault_add_lru(struct vm_fault *vmf, struct folio *new_folio)
+{
+	folio_add_lru_vma(new_folio, vmf->vma);
+}
+
+bool rust_helper_wp_fault_check_unshare_pte(bool unshare, pte_t entry)
+{
+	return !unshare || !pte_write(entry);
+}
+
+void rust_helper_wp_fault_set_pte(struct vm_fault *vmf, pte_t entry)
+{
+	set_pte_at(vmf->vma->vm_mm, vmf->address, vmf->pte, entry);
+}
+
+void rust_helper_wp_fault_update_mmu(struct vm_fault *vmf)
+{
+	update_mmu_cache_range(vmf, vmf->vma, vmf->address, vmf->pte, 1);
+}
+
+void rust_helper_wp_fault_remove_rmap(struct vm_fault *vmf,
+				      struct folio *old_folio)
+{
+	folio_remove_rmap_pte(old_folio, vmf->page, vmf->vma);
+}
+
+void rust_helper_wp_fault_free_swap_cache(struct folio *folio)
+{
+	free_swap_cache(folio);
+}
+
+#endif /* CONFIG_RUST_WRITE_PROTECT_FAULT */
+
+#ifndef CONFIG_RUST_WRITE_PROTECT_FAULT
+
 /*
  * This routine handles present pages, when
  * * users try to write to a shared page (FAULT_FLAG_WRITE)
@@ -4481,6 +4906,8 @@ static vm_fault_t do_wp_page(struct vm_fault *vmf)
 #endif
 	return wp_page_copy(vmf);
 }
+
+#endif /* CONFIG_RUST_WRITE_PROTECT_FAULT */
 
 static inline void unmap_mapping_range_tree(struct address_space *mapping,
 					    pgoff_t first_index,

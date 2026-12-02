@@ -18,6 +18,7 @@
 #include <linux/leafops.h>
 #include <linux/userfaultfd_k.h>
 #include <linux/anon-page-fault-rust.h>
+#include <linux/write-protect-fault-rust.h>
 #include <linux/mmu_notifier.h>
 #include <linux/hugetlb.h>
 #include <linux/list.h>
@@ -4892,6 +4893,62 @@ int rust_helper_anon_fault_test_userfaultfd_setup(unsigned long start,
 
 	ret = userfaultfd_register_range(ctx, vma, VM_UFFD_MISSING, start, end,
 					 false);
+out_unlock:
+	mmap_write_unlock(ctx->mm);
+	fput(file);
+	if (ret) {
+		close_fd(fd);
+		return ret;
+	}
+	return fd;
+}
+#endif
+
+#if defined(CONFIG_RUST_WRITE_PROTECT_FAULT) && \
+	defined(CONFIG_WRITE_PROTECT_FAULT_KUNIT_TEST)
+int rust_helper_wp_fault_test_userfaultfd_setup(unsigned long start,
+						unsigned long end, bool async)
+{
+	struct userfaultfd_ctx *ctx;
+	struct vm_area_struct *vma;
+	struct file *file;
+	int ret;
+	int fd;
+
+	if (!PAGE_ALIGNED(start) || !PAGE_ALIGNED(end) || start >= end)
+		return -EINVAL;
+
+	fd = new_userfaultfd(O_CLOEXEC | O_NONBLOCK);
+	if (fd < 0)
+		return fd;
+
+	file = fget(fd);
+	if (!file) {
+		close_fd(fd);
+		return -EBADF;
+	}
+
+	ctx = file->private_data;
+	ctx->features = uffd_ctx_features(UFFD_FEATURE_SIGBUS |
+					  (async ? UFFD_FEATURE_WP_ASYNC : 0));
+
+	mmap_write_lock(ctx->mm);
+	vma = find_vma(ctx->mm, start);
+	if (!vma || start < vma->vm_start || end > vma->vm_end) {
+		ret = -ENOENT;
+		goto out_unlock;
+	}
+	if (!(vma->vm_flags & VM_MAYWRITE)) {
+		ret = -EPERM;
+		goto out_unlock;
+	}
+
+	ret = userfaultfd_register_range(ctx, vma, VM_UFFD_WP, start, end,
+					 async);
+	if (!ret)
+		ret = uffd_wp_range(vma, start, end - start, true);
+	if (ret > 0)
+		ret = 0;
 out_unlock:
 	mmap_write_unlock(ctx->mm);
 	fput(file);
