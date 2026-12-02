@@ -49,6 +49,7 @@ more details.
     native-vfsmount-lifecycle
     native-path-lookup
     native-open-entry
+    native-namei-create
     native-vfs-io
     native-socket-lifecycle
     native-skb-lifecycle

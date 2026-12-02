@@ -289,6 +289,8 @@ mod move_page_tables;
 mod move_pgt_entry;
 #[cfg(CONFIG_RUST_MPROTECT)]
 mod mprotect;
+#[cfg(CONFIG_RUST_NAMEI_CREATE)]
+mod namei_create;
 #[cfg(CONFIG_RUST_MREMAP_BATCH)]
 mod mremap_batch;
 #[cfg(CONFIG_RUST_MREMAP_COPY)]

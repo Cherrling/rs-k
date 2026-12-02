@@ -3275,6 +3275,22 @@ config OPEN_ENTRY_KUNIT_TEST
 
 	  If unsure, say N.
 
+config NAMEI_CREATE_KUNIT_TEST
+	bool "KUnit test for native name creation orchestration" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit tests for creation lookup, parent locking,
+	  negative-dentry validation, permission checks, mode preparation,
+	  security and delegation ordering, filesystem create callbacks,
+	  notification ordering, rollback, and concurrent creators.
+
+	  The stage-failure cases run only with the native Rust
+	  implementation. The behavior cases run with either the C
+	  implementation or the native Rust implementation selected.
+
+	  If unsure, say N.
+
 config VFS_IO_KUNIT_TEST
 	bool "KUnit test for VFS I/O orchestration" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y

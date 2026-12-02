@@ -66,6 +66,7 @@ obj-$(CONFIG_SUPERBLOCK_LIFECYCLE_KUNIT_TEST) += superblock_lifecycle_kunit.o
 obj-$(CONFIG_VFSMOUNT_LIFECYCLE_KUNIT_TEST) += vfsmount_lifecycle_kunit.o
 obj-$(CONFIG_PATH_LOOKUP_KUNIT_TEST) += path_lookup_kunit.o
 obj-$(CONFIG_OPEN_ENTRY_KUNIT_TEST) += open_entry_kunit.o
+obj-$(CONFIG_NAMEI_CREATE_KUNIT_TEST) += test_namei_create.o
 obj-$(CONFIG_VFS_IO_KUNIT_TEST) += vfs_io_kunit.o
 obj-$(CONFIG_SOCKET_LIFECYCLE_KUNIT_TEST) += socket_lifecycle_kunit.o
 obj-$(CONFIG_SKB_LIFECYCLE_KUNIT_TEST) += skb_lifecycle_kunit.o

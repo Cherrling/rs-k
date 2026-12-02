@@ -1514,7 +1514,16 @@ rust_unexported_symbols := \
 	rust_rcu_callback_test_reset \
 	rust_rcu_callback_test_count \
 	rust_rcu_callback_test_failure_count \
-	rust_rcu_callback_test_fail_next
+	rust_rcu_callback_test_fail_next \
+	start_creating \
+	start_creating_killable \
+	start_creating_noperm \
+	start_creating_dentry \
+	vfs_create \
+	rust_namei_create_test_reset \
+	rust_namei_create_test_count \
+	rust_namei_create_test_failure_count \
+	rust_namei_create_test_fail_next
 
 # Rust-defined public symbols whose metadata remains in C because the
 # non-GPL list above only covers ordinary exports.

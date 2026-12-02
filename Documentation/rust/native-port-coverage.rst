@@ -7547,6 +7547,31 @@ initialization, user-access and barrier helpers, scatterlist mutation, and
 ordinary export metadata remain named C boundaries. Rust defines every public
 out-of-line entry and owns every copy, framing, segment, and index decision.
 
+Named-object creation
+---------------------
+
+Status: ``migrated``.
+
+Evidence: :doc:`native-namei-create`.
+
+Rust directly defines ``start_creating()``, ``start_creating_killable()``,
+``start_creating_noperm()``, ``start_creating_dentry()``, and
+``vfs_create()``. Rust owns permission prevalidation, parent lock acquisition,
+creation lookup, dentry validation, mode preparation, security and delegation
+ordering, filesystem callback dispatch, success-only notification, and every
+unlock and error path.
+
+C retains dentry, inode, qstr, idmap, and delegated-inode layouts. C also
+retains inode locking, lookup and dentry primitives, LSM and lease operations,
+filesystem callbacks, fsnotify delivery, and the complete fallback.
+
+Test: Native, KASAN, and PREEMPT_RT with lockdep passed SMP1 and SMP4 with six
+of six cases. Fallback and C-only passed SMP1 and SMP4 with four of four
+behavior cases. Coverage includes all creation entries, direct positive,
+negative, unhashed, wrong-parent, and dead-directory validation, missing
+create callbacks, all ten failure-injection stages, success-only notification,
+and four concurrent creators.
+
 Pending inventory
 -----------------
 
@@ -7587,7 +7612,9 @@ Signals and process lifecycles
 Core filesystem
   Status: ``pending``.
 
-  Begin after the core contracts stabilize.
+  Named-object creation is complete. Continue with removal, rename, link and
+  symlink creation, mount namespace, unmount propagation, and truncate
+  metadata.
 
 Core networking
   Status: ``pending``.

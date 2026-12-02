@@ -2759,6 +2759,28 @@ config RUST_OPEN_ENTRY
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_NAMEI_CREATE
+	bool "Rust implementation of name creation orchestration"
+	depends on RUST
+	default y
+	help
+	  Use Rust to directly define creation-path preparation for named
+	  objects and regular-file creation. Rust owns permission
+	  prevalidation, parent lock acquisition, creation lookup, dentry
+	  validation, security checks, delegation breaks, filesystem create
+	  callbacks, and notification ordering.
+
+	  C retains the dentry, inode, qstr, idmap, and delegated-inode
+	  layouts. C also retains inode locking, lookup primitives, dentry
+	  field access, LSM and lease calls, filesystem creation callbacks,
+	  fsnotify delivery, and complete fallback definitions.
+
+	  The complete C implementation remains available when this option is
+	  disabled.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_VFS_IO
 	bool "Rust implementation of VFS I/O orchestration"
 	depends on RUST && RUST_FILE_LIFECYCLE

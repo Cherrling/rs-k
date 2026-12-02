@@ -21,6 +21,7 @@
 #include <linux/wordpart.h>
 #include <linux/fs.h>
 #include <linux/filelock.h>
+#include <linux/namei-create-rust.h>
 #include <linux/namei.h>
 #include <linux/path-lookup-rust.h>
 #include <linux/pagemap.h>
@@ -3501,6 +3502,7 @@ EXPORT_SYMBOL(lookup_noperm_positive_unlocked);
  *
  * Returns: a negative or positive dentry, or an error.
  */
+#ifndef CONFIG_RUST_NAMEI_CREATE
 struct dentry *start_creating(struct mnt_idmap *idmap, struct dentry *parent,
 			      struct qstr *name)
 {
@@ -3510,6 +3512,7 @@ struct dentry *start_creating(struct mnt_idmap *idmap, struct dentry *parent,
 		return ERR_PTR(err);
 	return start_dirop(parent, name, LOOKUP_CREATE);
 }
+#endif /* !CONFIG_RUST_NAMEI_CREATE */
 EXPORT_SYMBOL(start_creating);
 
 /**
@@ -3556,6 +3559,7 @@ EXPORT_SYMBOL(start_removing);
  *
  * Returns: a negative or positive dentry, or an error.
  */
+#ifndef CONFIG_RUST_NAMEI_CREATE
 struct dentry *start_creating_killable(struct mnt_idmap *idmap,
 				       struct dentry *parent,
 				       struct qstr *name)
@@ -3566,6 +3570,7 @@ struct dentry *start_creating_killable(struct mnt_idmap *idmap,
 		return ERR_PTR(err);
 	return __start_dirop(parent, name, LOOKUP_CREATE, TASK_KILLABLE);
 }
+#endif /* !CONFIG_RUST_NAMEI_CREATE */
 EXPORT_SYMBOL(start_creating_killable);
 
 /**
@@ -3611,6 +3616,7 @@ EXPORT_SYMBOL(start_removing_killable);
  *
  * Returns: a negative or positive dentry, or an error.
  */
+#ifndef CONFIG_RUST_NAMEI_CREATE
 struct dentry *start_creating_noperm(struct dentry *parent,
 				     struct qstr *name)
 {
@@ -3620,6 +3626,7 @@ struct dentry *start_creating_noperm(struct dentry *parent,
 		return ERR_PTR(err);
 	return start_dirop(parent, name, LOOKUP_CREATE);
 }
+#endif /* !CONFIG_RUST_NAMEI_CREATE */
 EXPORT_SYMBOL(start_creating_noperm);
 
 /**
@@ -3662,6 +3669,7 @@ EXPORT_SYMBOL(start_removing_noperm);
  *
  * Returns: the valid dentry, or an error.
  */
+#ifndef CONFIG_RUST_NAMEI_CREATE
 struct dentry *start_creating_dentry(struct dentry *parent,
 				     struct dentry *child)
 {
@@ -3678,6 +3686,7 @@ struct dentry *start_creating_dentry(struct dentry *parent,
 	}
 	return dget(child);
 }
+#endif /* !CONFIG_RUST_NAMEI_CREATE */
 EXPORT_SYMBOL(start_creating_dentry);
 
 /**
@@ -4279,6 +4288,7 @@ static inline umode_t vfs_prepare_mode(struct mnt_idmap *idmap,
  * On non-idmapped mounts or if permission checking is to be performed on the
  * raw inode simply pass @nop_mnt_idmap.
  */
+#ifndef CONFIG_RUST_NAMEI_CREATE
 int vfs_create(struct mnt_idmap *idmap, struct dentry *dentry, umode_t mode,
 	       struct delegated_inode *di)
 {
@@ -4304,7 +4314,125 @@ int vfs_create(struct mnt_idmap *idmap, struct dentry *dentry, umode_t mode,
 		fsnotify_create(dir, dentry);
 	return error;
 }
+#endif /* !CONFIG_RUST_NAMEI_CREATE */
 EXPORT_SYMBOL(vfs_create);
+
+#ifdef CONFIG_RUST_NAMEI_CREATE
+
+int rust_helper_namei_create_lookup_one(struct mnt_idmap *idmap,
+					struct qstr *name,
+					struct dentry *parent)
+{
+	return lookup_one_common(idmap, name, parent);
+}
+
+int rust_helper_namei_create_lookup_noperm(struct qstr *name,
+					   struct dentry *parent)
+{
+	return lookup_noperm_common(name, parent);
+}
+
+int rust_helper_namei_create_lock_parent(struct dentry *parent, bool killable)
+{
+	struct inode *dir = d_inode(parent);
+
+	if (!killable) {
+		inode_lock_nested(dir, I_MUTEX_PARENT);
+		return 0;
+	}
+	return down_write_killable_nested(&dir->i_rwsem, I_MUTEX_PARENT);
+}
+
+struct dentry *rust_helper_namei_create_lookup_child(struct dentry *parent,
+						     struct qstr *name)
+{
+	return lookup_one_qstr_excl(name, parent, LOOKUP_CREATE);
+}
+
+void rust_helper_namei_create_unlock_parent(struct dentry *parent)
+{
+	inode_unlock(d_inode(parent));
+}
+
+struct inode *rust_helper_namei_create_inode(struct dentry *dentry)
+{
+	return d_inode(dentry);
+}
+
+struct inode *rust_helper_namei_create_parent_inode(struct dentry *dentry)
+{
+	return d_inode(dentry->d_parent);
+}
+
+bool rust_helper_namei_create_is_dead(struct inode *dir)
+{
+	return IS_DEADDIR(dir);
+}
+
+bool rust_helper_namei_create_same_parent(struct dentry *parent,
+					  struct dentry *child)
+{
+	return child->d_parent == parent;
+}
+
+bool rust_helper_namei_create_is_hashed(struct dentry *dentry)
+{
+	return !d_unhashed(dentry);
+}
+
+bool rust_helper_namei_create_is_positive(struct dentry *dentry)
+{
+	return d_is_positive(dentry);
+}
+
+struct dentry *rust_helper_namei_create_dget(struct dentry *dentry)
+{
+	return dget(dentry);
+}
+
+bool rust_helper_namei_create_has_create(struct inode *dir)
+{
+	return dir->i_op->create;
+}
+
+int rust_helper_namei_create_may_create(struct mnt_idmap *idmap,
+					struct inode *dir,
+					struct dentry *dentry)
+{
+	return may_create_dentry(idmap, dir, dentry);
+}
+
+umode_t rust_helper_namei_create_prepare_mode(struct mnt_idmap *idmap,
+					      struct inode *dir, umode_t mode)
+{
+	return vfs_prepare_mode(idmap, dir, mode, S_IALLUGO, S_IFREG);
+}
+
+int rust_helper_namei_create_security(struct inode *dir, struct dentry *dentry,
+				      umode_t mode)
+{
+	return security_inode_create(dir, dentry, mode);
+}
+
+int rust_helper_namei_create_break_deleg(struct inode *dir,
+					 struct delegated_inode *delegated)
+{
+	return try_break_deleg(dir, LEASE_BREAK_DIR_CREATE, delegated);
+}
+
+int rust_helper_namei_create_fs_create(struct mnt_idmap *idmap,
+				       struct inode *dir, struct dentry *dentry,
+				       umode_t mode)
+{
+	return dir->i_op->create(idmap, dir, dentry, mode);
+}
+
+void rust_helper_namei_create_fsnotify(struct inode *dir, struct dentry *dentry)
+{
+	fsnotify_create(dir, dentry);
+}
+
+#endif /* CONFIG_RUST_NAMEI_CREATE */
 
 int vfs_mkobj(struct dentry *dentry, umode_t mode,
 		int (*f)(struct dentry *, umode_t, void *),
