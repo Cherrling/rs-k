@@ -50,6 +50,7 @@ more details.
     native-path-lookup
     native-open-entry
     native-namei-create
+    native-namei-link-symlink
     native-namei-remove
     native-namei-rename
     native-vfs-io

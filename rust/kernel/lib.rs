@@ -291,6 +291,8 @@ mod move_pgt_entry;
 mod mprotect;
 #[cfg(CONFIG_RUST_NAMEI_CREATE)]
 mod namei_create;
+#[cfg(CONFIG_RUST_NAMEI_LINK_SYMLINK)]
+mod namei_link_symlink;
 #[cfg(CONFIG_RUST_NAMEI_REMOVE)]
 mod namei_remove;
 #[cfg(CONFIG_RUST_NAMEI_RENAME)]

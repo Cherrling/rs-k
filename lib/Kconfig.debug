@@ -3291,6 +3291,23 @@ config NAMEI_CREATE_KUNIT_TEST
 
 	  If unsure, say N.
 
+config NAMEI_LINK_SYMLINK_KUNIT_TEST
+	bool "KUnit test for native hard-link and symlink orchestration" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit tests for hard-link and symbolic-link
+	  creation, destination validation, inode eligibility, link-count and
+	  tmpfile state transitions, source inode locking, security and
+	  delegation ordering, filesystem callbacks, notification ordering,
+	  rollback, and concurrent creators.
+
+	  The stage-failure cases run only with the native Rust
+	  implementation. The behavior cases run with either the C
+	  implementation or the native Rust implementation selected.
+
+	  If unsure, say N.
+
 config NAMEI_REMOVE_KUNIT_TEST
 	bool "KUnit test for native name removal orchestration" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y

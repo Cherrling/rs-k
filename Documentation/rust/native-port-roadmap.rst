@@ -157,7 +157,7 @@ D      28     ``folio-migration``           complete       Folio move and rollba
 E      29     ``namei-create``              complete       Creation lookup and commit.
 E      30     ``namei-remove``              complete       Remove lookup and rollback.
 E      31     ``namei-rename``              complete       Rename validation and exchange.
-E      32     ``namei-link-symlink``        pending        Link and symlink mutation state.
+E      32     ``namei-link-symlink``        complete       Link and symlink mutation state.
 E      33     ``mount-namespace``           pending        Mount namespace attach and clone.
 E      34     ``unmount-propagation``       pending        Unmount and propagation order.
 E      35     ``truncate-metadata``         pending        Truncate and metadata commit.

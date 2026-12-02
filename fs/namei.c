@@ -22,6 +22,7 @@
 #include <linux/fs.h>
 #include <linux/filelock.h>
 #include <linux/namei-create-rust.h>
+#include <linux/namei-link-symlink-rust.h>
 #include <linux/namei-remove-rust.h>
 #include <linux/namei-rename-rust.h>
 #include <linux/namei.h>
@@ -6860,6 +6861,150 @@ SYSCALL_DEFINE1(unlink, const char __user *, pathname)
 	return filename_unlinkat(AT_FDCWD, name);
 }
 
+#ifdef CONFIG_RUST_NAMEI_LINK_SYMLINK
+
+struct inode *rust_helper_namei_link_source_inode(struct dentry *dentry)
+{
+	return dentry->d_inode;
+}
+
+unsigned int rust_helper_namei_link_max_links(struct inode *dir)
+{
+	return dir->i_sb->s_max_links;
+}
+
+unsigned int rust_helper_namei_link_nlink(struct inode *inode)
+{
+	return inode->i_nlink;
+}
+
+bool rust_helper_namei_link_is_linkable(struct inode *inode)
+{
+	return inode_state_read_once(inode) & I_LINKABLE;
+}
+
+void rust_helper_namei_link_clear_linkable(struct inode *inode)
+{
+	spin_lock(&inode->i_lock);
+	inode_state_clear(inode, I_LINKABLE);
+	spin_unlock(&inode->i_lock);
+}
+
+int rust_helper_namei_link_may_create(struct mnt_idmap *idmap,
+				      struct inode *dir, struct dentry *dentry)
+{
+	return may_create_dentry(idmap, dir, dentry);
+}
+
+bool rust_helper_namei_link_same_superblock(struct inode *dir,
+					    struct inode *inode)
+{
+	return dir->i_sb == inode->i_sb;
+}
+
+bool rust_helper_namei_link_has_ineligible_flags(struct inode *inode)
+{
+	return IS_APPEND(inode) || IS_IMMUTABLE(inode);
+}
+
+bool rust_helper_namei_link_has_unmapped_id(struct mnt_idmap *idmap,
+					    struct inode *inode)
+{
+	return HAS_UNMAPPED_ID(idmap, inode);
+}
+
+bool rust_helper_namei_link_has_link(struct inode *dir)
+{
+	return dir->i_op->link;
+}
+
+bool rust_helper_namei_link_is_dir(struct inode *inode)
+{
+	return S_ISDIR(inode->i_mode);
+}
+
+int rust_helper_namei_link_security(struct dentry *old_dentry,
+				    struct inode *dir,
+				    struct dentry *new_dentry)
+{
+	return security_inode_link(old_dentry, dir, new_dentry);
+}
+
+void rust_helper_namei_link_lock_inode(struct inode *inode)
+{
+	inode_lock(inode);
+}
+
+void rust_helper_namei_link_unlock_inode(struct inode *inode)
+{
+	inode_unlock(inode);
+}
+
+int rust_helper_namei_link_dir_deleg(struct inode *dir,
+				     struct delegated_inode *delegated)
+{
+	return try_break_deleg(dir, LEASE_BREAK_DIR_CREATE, delegated);
+}
+
+int rust_helper_namei_link_inode_deleg(struct inode *inode,
+				       struct delegated_inode *delegated)
+{
+	return try_break_deleg(inode, 0, delegated);
+}
+
+int rust_helper_namei_link_fs_link(struct dentry *old_dentry, struct inode *dir,
+				   struct dentry *new_dentry)
+{
+	return dir->i_op->link(old_dentry, dir, new_dentry);
+}
+
+void rust_helper_namei_link_fsnotify(struct inode *dir, struct inode *inode,
+				     struct dentry *new_dentry)
+{
+	fsnotify_link(dir, inode, new_dentry);
+}
+
+int rust_helper_namei_symlink_may_create(struct mnt_idmap *idmap,
+					 struct inode *dir,
+					 struct dentry *dentry)
+{
+	return may_create_dentry(idmap, dir, dentry);
+}
+
+bool rust_helper_namei_symlink_has_callback(struct inode *dir)
+{
+	return dir->i_op->symlink;
+}
+
+int rust_helper_namei_symlink_security(struct inode *dir, struct dentry *dentry,
+				       const char *oldname)
+{
+	return security_inode_symlink(dir, dentry, oldname);
+}
+
+int rust_helper_namei_symlink_dir_deleg(struct inode *dir,
+					struct delegated_inode *delegated)
+{
+	return try_break_deleg(dir, LEASE_BREAK_DIR_CREATE, delegated);
+}
+
+int rust_helper_namei_symlink_fs_symlink(struct mnt_idmap *idmap,
+					 struct inode *dir,
+					 struct dentry *dentry,
+					 const char *oldname)
+{
+	return dir->i_op->symlink(idmap, dir, dentry, oldname);
+}
+
+void rust_helper_namei_symlink_fsnotify(struct inode *dir,
+					struct dentry *dentry)
+{
+	fsnotify_create(dir, dentry);
+}
+
+#endif /* CONFIG_RUST_NAMEI_LINK_SYMLINK */
+
+#ifndef CONFIG_RUST_NAMEI_LINK_SYMLINK
 /**
  * vfs_symlink - create symlink
  * @idmap:	idmap of the mount the inode was found from
@@ -6902,6 +7047,7 @@ int vfs_symlink(struct mnt_idmap *idmap, struct inode *dir,
 		fsnotify_create(dir, dentry);
 	return error;
 }
+#endif /* !CONFIG_RUST_NAMEI_LINK_SYMLINK */
 EXPORT_SYMBOL(vfs_symlink);
 
 int filename_symlinkat(struct filename *from, int newdfd, struct filename *to)
@@ -6952,6 +7098,7 @@ SYSCALL_DEFINE2(symlink, const char __user *, oldname, const char __user *, newn
 	return filename_symlinkat(old, AT_FDCWD, new);
 }
 
+#ifndef CONFIG_RUST_NAMEI_LINK_SYMLINK
 /**
  * vfs_link - create a new link
  * @old_dentry:	object to be linked
@@ -7041,6 +7188,7 @@ int vfs_link(struct dentry *old_dentry, struct mnt_idmap *idmap,
 		fsnotify_link(dir, inode, new_dentry);
 	return error;
 }
+#endif /* !CONFIG_RUST_NAMEI_LINK_SYMLINK */
 EXPORT_SYMBOL(vfs_link);
 
 /*

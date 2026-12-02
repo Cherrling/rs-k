@@ -7630,6 +7630,35 @@ machine. Native and fallback builds retain five ordinary exports. An external
 Proprietary module linked all five symbols against both trees. Native SMP1 and
 fallback SMP1 KUnit smoke runs passed 4/4 and 3/3 cases.
 
+Native hard links and symbolic links
+------------------------------------
+
+Status: ``migrated``.
+
+Evidence: :doc:`native-namei-link-symlink`.
+
+Rust directly defines ``vfs_link()`` and ``vfs_symlink()``. Rust owns
+destination creation validation, hard-link eligibility, source inode locking,
+unlinked-file and temporary-file state transitions, hard-link limits,
+delegation ordering, filesystem callback dispatch, notification ordering, and
+every unlock and rollback path.
+
+C retains dentry, inode, idmap, and delegated-inode layouts. C also retains
+permission, inode state, inode locking, LSM and lease operations, filesystem
+callbacks, fsnotify delivery, filename lookup and retry loops, and the complete
+fallback.
+
+Test: Native, KASAN, and PREEMPT_RT with lockdep passed SMP1 and SMP4 with eight
+of eight cases. Fallback and C-only passed SMP1 and SMP4 with six of six
+behavior cases. Coverage includes hard-link and symbolic-link success,
+existing-target, append-only, immutable, unlinked, link-limit,
+absent-callback, directory, cross-superblock, and callback failures,
+temporary-file ``I_LINKABLE`` transition, all twenty-two stage counters,
+nineteen injected failures, two success-only notification suppressions, and
+four concurrent workers. Native and fallback builds retain two ordinary
+exports. A Proprietary external module linked both symbols against either
+tree.
+
 Pending inventory
 -----------------
 

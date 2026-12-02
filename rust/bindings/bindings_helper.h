@@ -145,6 +145,7 @@
 #include <linux/mprotect-rust.h>
 #include <linux/move-page-tables-rust.h>
 #include <linux/namei-create-rust.h>
+#include <linux/namei-link-symlink-rust.h>
 #include <linux/namei-remove-rust.h>
 #include <linux/namei-rename-rust.h>
 #include <linux/open-entry-rust.h>

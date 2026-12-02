@@ -2781,6 +2781,27 @@ config RUST_NAMEI_CREATE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_NAMEI_LINK_SYMLINK
+	bool "Rust implementation of hard-link and symlink orchestration"
+	depends on RUST
+	default y
+	help
+	  Use Rust to directly define hard-link and symbolic-link creation.
+	  Rust owns creation validation, hard-link eligibility, source inode
+	  locking, link-count and tmpfile state transitions, security and
+	  delegation ordering, filesystem callbacks, and notification order.
+
+	  C retains the dentry, inode, idmap, and delegated-inode layouts. C
+	  also retains permission, LSM, lease, inode locking, filesystem
+	  callback, and fsnotify primitives plus the complete fallback
+	  definitions.
+
+	  The complete C implementation remains available when this option is
+	  disabled.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_NAMEI_REMOVE
 	bool "Rust implementation of name removal orchestration"
 	depends on RUST

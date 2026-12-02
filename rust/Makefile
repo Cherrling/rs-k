@@ -1524,6 +1524,12 @@ rust_unexported_symbols := \
 	rust_namei_create_test_count \
 	rust_namei_create_test_failure_count \
 	rust_namei_create_test_fail_next \
+	vfs_link \
+	vfs_symlink \
+	rust_namei_link_symlink_test_reset \
+	rust_namei_link_symlink_test_count \
+	rust_namei_link_symlink_test_failure_count \
+	rust_namei_link_symlink_test_fail_next \
 	start_removing \
 	start_removing_killable \
 	start_removing_noperm \
