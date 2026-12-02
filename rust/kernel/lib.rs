@@ -510,6 +510,8 @@ pub mod uaccess;
 mod udp_core;
 #[cfg(CONFIG_USB = "y")]
 pub mod usb;
+#[cfg(CONFIG_RUST_UNMOUNT_PROPAGATION)]
+mod unmount_propagation;
 #[cfg(CONFIG_RUST_VFS_IO)]
 mod vfs_io;
 #[cfg(CONFIG_RUST_VFSMOUNT_LIFECYCLE)]

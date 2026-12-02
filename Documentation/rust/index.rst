@@ -54,6 +54,7 @@ more details.
     native-namei-remove
     native-namei-rename
     native-mount-namespace
+    native-unmount-propagation
     native-vfs-io
     native-socket-lifecycle
     native-skb-lifecycle

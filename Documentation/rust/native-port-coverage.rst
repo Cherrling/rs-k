@@ -7686,6 +7686,32 @@ C-only production SMP1 and SMP4 boots reached the expected
 missing-root-filesystem panic. Native and fallback symbol ownership checks
 passed, and no production or helper symbol is exported.
 
+Native unmount and propagation
+------------------------------
+
+Status: ``migrated``.
+
+Evidence: :doc:`native-unmount-propagation`.
+
+Rust directly defines ``path_umount()`` and ``umount_tree()``. Rust owns
+path validation, expiry, forced-unmount notification, root remount selection,
+namespace and mount lock order, busy checks, tree collection, propagation
+expansion, cover selection, namespace accounting, detached queueing, and
+notification order.
+
+C retains mount, path, namespace, propagation, and list layouts. C also
+retains security, capability, superblock, mountpoint, propagation,
+notification, reference, and locking primitives plus the complete fallback.
+
+Test: Native, KASAN, and PREEMPT_RT with lockdep passed SMP1 and SMP4 with
+eight of eight cases. Fallback passed SMP1 and SMP4 with six of six behavior
+cases. Coverage includes ordinary, busy, expiry, propagated, rejected, and
+forced unmounts, direct tree teardown, all 41 stage counters, 26 injected
+failures, cover selection, synchronous-flag suppression, and four concurrent
+workers. Native, fallback, and C-only production boots reached the expected
+missing-root-filesystem panic. Native, fallback, and C-only symbol ownership
+checks passed.
+
 Pending inventory
 -----------------
 
@@ -7726,9 +7752,8 @@ Signals and process lifecycles
 Core filesystem
   Status: ``pending``.
 
-  Named-object creation, removal, rename, links, symlinks, and mount
-  namespaces are complete. Continue with unmount propagation and truncate
-  metadata.
+  Named-object creation, removal, rename, links, symlinks, mount namespaces,
+  and unmount propagation are complete. Continue with truncate metadata.
 
 Core networking
   Status: ``pending``.

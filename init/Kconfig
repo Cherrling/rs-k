@@ -2871,6 +2871,30 @@ config RUST_MOUNT_NAMESPACE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_UNMOUNT_PROPAGATION
+	bool "Rust implementation of unmount and propagation orchestration"
+	depends on RUST
+	default y
+	help
+	  Use Rust to directly define path-level unmount and mount tree
+	  propagation teardown.
+
+	  Rust owns path permission checks, expiry handling, forced unmount
+	  notification, root remount selection, namespace and mount lock order,
+	  busy checks, tree collection, propagation expansion, cover selection,
+	  namespace accounting, unmount queueing, and notification order.
+
+	  C retains mount, path, namespace, propagation, and list layouts. C also
+	  retains security, capability, superblock, mountpoint, propagation,
+	  notification, reference, and locking primitives plus the complete
+	  fallback definitions.
+
+	  The complete C implementation remains available when this option is
+	  disabled.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_VFS_IO
 	bool "Rust implementation of VFS I/O orchestration"
 	depends on RUST && RUST_FILE_LIFECYCLE

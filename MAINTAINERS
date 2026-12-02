@@ -10089,6 +10089,7 @@ F:	Documentation/rust/native-namei-rename.rst
 F:	Documentation/rust/native-open-entry.rst
 F:	Documentation/rust/native-path-lookup.rst
 F:	Documentation/rust/native-superblock-lifecycle.rst
+F:	Documentation/rust/native-unmount-propagation.rst
 F:	Documentation/rust/native-vfs-io.rst
 F:	Documentation/rust/native-vfsmount-lifecycle.rst
 F:	fs/*
@@ -10104,6 +10105,7 @@ F:	include/linux/namei-rename-rust.h
 F:	include/linux/open-entry-rust.h
 F:	include/linux/path-lookup-rust.h
 F:	include/linux/superblock-rust.h
+F:	include/linux/unmount-propagation-rust.h
 F:	include/linux/vfs-io-rust.h
 F:	include/linux/vfsmount-rust.h
 F:	include/linux/fs.h
@@ -10117,6 +10119,7 @@ F:	lib/tests/fdtable_lifecycle_kunit.c
 F:	lib/tests/file_lifecycle_kunit.c
 F:	lib/tests/inode_lifecycle_kunit.c
 F:	lib/tests/test_mount_namespace.c
+F:	lib/tests/test_unmount_propagation.c
 F:	lib/tests/test_namei_create.c
 F:	lib/tests/test_namei_link_symlink.c
 F:	lib/tests/test_namei_remove.c
@@ -10137,6 +10140,7 @@ F:	rust/kernel/namei_rename.rs
 F:	rust/kernel/open_entry.rs
 F:	rust/kernel/path_lookup.rs
 F:	rust/kernel/superblock_lifecycle.rs
+F:	rust/kernel/unmount_propagation.rs
 F:	rust/kernel/vfs_io.rs
 F:	rust/kernel/vfsmount_lifecycle.rs
 F:	rust/kernel/fs.rs

@@ -1546,6 +1546,13 @@ rust_unexported_symbols := \
 	vfs_rename \
 	copy_mnt_ns \
 	mntns_install \
+	path_umount \
+	umount_tree \
+	rust_unmount_test_reset \
+	rust_unmount_test_count \
+	rust_unmount_test_failure_count \
+	rust_unmount_test_fail_next \
+	rust_unmount_test_tree \
 	rust_mount_ns_test_reset \
 	rust_mount_ns_test_count \
 	rust_mount_ns_test_failure_count \

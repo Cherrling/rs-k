@@ -3359,6 +3359,22 @@ config MOUNT_NAMESPACE_KUNIT_TEST
 
 	  If unsure, say N.
 
+config UNMOUNT_PROPAGATION_KUNIT_TEST
+	bool "KUnit test for native unmount and propagation orchestration" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit tests for path-level unmount errors,
+	  expiry, forced and lazy unmount, propagation to peer mounts, mount
+	  tree teardown, rollback, reference accounting, and concurrent
+	  unmounts.
+
+	  The failure-injection cases run only with the native Rust
+	  implementation. The behavior cases run with either the C
+	  implementation or the native Rust implementation selected.
+
+	  If unsure, say N.
+
 config VFS_IO_KUNIT_TEST
 	bool "KUnit test for VFS I/O orchestration" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y

@@ -149,6 +149,7 @@
 #include <linux/namei-link-symlink-rust.h>
 #include <linux/namei-remove-rust.h>
 #include <linux/namei-rename-rust.h>
+#include <linux/unmount-propagation-rust.h>
 #include <linux/open-entry-rust.h>
 #include <linux/page-alloc-free-rust.h>
 #include <linux/filemap-page-cache-rust.h>

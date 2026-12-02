@@ -26,6 +26,7 @@
 #include <linux/magic.h>
 #include <linux/memblock.h>
 #include <linux/mount-namespace-rust.h>
+#include <linux/unmount-propagation-rust.h>
 #include <linux/proc_fs.h>
 #include <linux/task_work.h>
 #include <linux/sched/task.h>
@@ -2327,13 +2328,10 @@ static inline void namespace_lock(void)
 	down_write(&namespace_sem);
 }
 
-enum umount_tree_flags {
-	UMOUNT_SYNC = 1,
-	UMOUNT_PROPAGATE = 2,
-	UMOUNT_COVER = 4,
-};
+static void shrink_submounts(struct mount *mnt);
 
 /* Do we need to leave the mountpoint on the parent covered? */
+#ifndef CONFIG_RUST_UNMOUNT_PROPAGATION
 static bool needs_cover(struct mount *mnt, enum umount_tree_flags how)
 {
 	if (how & UMOUNT_SYNC)
@@ -2342,12 +2340,157 @@ static bool needs_cover(struct mount *mnt, enum umount_tree_flags how)
 		return false;
 	return (how & UMOUNT_COVER) || IS_MNT_LOCKED(mnt);
 }
+#endif
+
+#ifdef CONFIG_RUST_UNMOUNT_PROPAGATION
+
+void rust_helper_unmount_init_list(struct list_head *list)
+{
+	INIT_LIST_HEAD(list);
+}
+
+void rust_helper_unmount_propagate_unlock(struct mount *mnt)
+{
+	propagate_mount_unlock(mnt);
+}
+
+void rust_helper_unmount_warn_marked(struct mount *mnt)
+{
+	VFS_WARN_ON_ONCE(mnt->mnt.mnt_flags & MNT_UMOUNT);
+}
+
+void rust_helper_unmount_mark(struct mount *mnt)
+{
+	mnt->mnt.mnt_flags |= MNT_UMOUNT;
+}
+
+bool rust_helper_unmount_ns_attached(const struct mount *mnt)
+{
+	return mnt_ns_attached(mnt);
+}
+
+void rust_helper_unmount_move_from_ns(struct mount *mnt)
+{
+	move_from_ns(mnt);
+}
+
+void rust_helper_unmount_add_tail(struct list_head *list, struct mount *mnt)
+{
+	list_add_tail(&mnt->mnt_list, list);
+}
+
+struct mount *rust_helper_unmount_next(struct mount *mnt, struct mount *root)
+{
+	return next_mnt(mnt, root);
+}
+
+struct mount *rust_helper_unmount_first(struct list_head *list)
+{
+	if (list_empty(list))
+		return NULL;
+	return list_first_entry(list, struct mount, mnt_list);
+}
+
+struct mount *rust_helper_unmount_next_in_list(struct mount *mnt,
+					       struct list_head *list)
+{
+	if (mnt->mnt_list.next == list)
+		return NULL;
+	return list_next_entry(mnt, mnt_list);
+}
+
+void rust_helper_unmount_hide(struct mount *mnt)
+{
+	list_del_init(&mnt->mnt_child);
+}
+
+void rust_helper_unmount_propagate(struct list_head *list)
+{
+	propagate_umount(list);
+}
+
+void rust_helper_unmount_bulk_make_private(struct list_head *list)
+{
+	bulk_make_private(list);
+}
+
+bool rust_helper_unmount_list_empty(struct list_head *list)
+{
+	return list_empty(list);
+}
+
+void rust_helper_unmount_del_expire(struct mount *mnt)
+{
+	list_del_init(&mnt->mnt_expire);
+}
+
+void rust_helper_unmount_del_list(struct mount *mnt)
+{
+	list_del_init(&mnt->mnt_list);
+}
+
+struct mnt_namespace *rust_helper_unmount_ns(const struct mount *mnt)
+{
+	return mnt->mnt_ns;
+}
+
+void rust_helper_unmount_dec_nr_mounts(struct mnt_namespace *ns)
+{
+	ns->nr_mounts--;
+}
+
+void rust_helper_unmount_touch_ns(struct mnt_namespace *ns)
+{
+	__touch_mnt_namespace(ns);
+}
+
+void rust_helper_unmount_clear_ns(struct mount *mnt)
+{
+	WRITE_ONCE(mnt->mnt_ns, NULL);
+}
+
+void rust_helper_unmount_set_sync(struct mount *mnt)
+{
+	mnt->mnt.mnt_flags |= MNT_SYNC_UMOUNT;
+}
+
+bool rust_helper_unmount_parent_umount(const struct mount *mnt)
+{
+	return mnt->mnt_parent->mnt.mnt_flags & MNT_UMOUNT;
+}
+
+bool rust_helper_unmount_locked(const struct mount *mnt)
+{
+	return mnt->mnt.mnt_flags & MNT_LOCKED;
+}
+
+void rust_helper_unmount_leave_cover(struct mount *mnt)
+{
+	leave_cover(mnt);
+}
+
+void rust_helper_unmount_detach(struct mount *mnt)
+{
+	umount_mnt(mnt);
+}
+
+void rust_helper_unmount_queue(struct mount *mnt)
+{
+	hlist_add_head(&mnt->mnt_umount, &unmounted);
+}
+
+void rust_helper_unmount_notify(struct mount *mnt)
+{
+	mnt_notify_add(mnt);
+}
+
+#else
 
 /*
  * mount_lock must be held
  * namespace_sem must be held for write
  */
-static void umount_tree(struct mount *mnt, enum umount_tree_flags how)
+void umount_tree(struct mount *mnt, enum umount_tree_flags how)
 {
 	LIST_HEAD(tmp_list);
 	struct mount *p;
@@ -2412,7 +2555,7 @@ static void umount_tree(struct mount *mnt, enum umount_tree_flags how)
 	}
 }
 
-static void shrink_submounts(struct mount *mnt);
+#endif /* CONFIG_RUST_UNMOUNT_PROPAGATION */
 
 static int do_umount_root(struct super_block *sb)
 {
@@ -2437,6 +2580,138 @@ static int do_umount_root(struct super_block *sb)
 	return ret;
 }
 
+#ifdef CONFIG_RUST_UNMOUNT_PROPAGATION
+
+struct mount *rust_helper_unmount_real_mount(const struct path *path)
+{
+	return real_mount(path->mnt);
+}
+
+struct super_block *rust_helper_unmount_super(const struct mount *mnt)
+{
+	return mnt->mnt.mnt_sb;
+}
+
+struct mnt_namespace *rust_helper_unmount_ns(const struct mount *mnt);
+
+bool rust_helper_unmount_may_mount(void)
+{
+	return may_mount();
+}
+
+bool rust_helper_unmount_path_mounted(const struct path *path)
+{
+	return path_mounted(path);
+}
+
+bool rust_helper_unmount_check_mnt(const struct mount *mnt)
+{
+	return check_mnt(mnt);
+}
+
+bool rust_helper_unmount_locked(const struct mount *mnt);
+
+bool rust_helper_unmount_force_capable(const struct super_block *sb)
+{
+	return ns_capable(sb->s_user_ns, CAP_SYS_ADMIN);
+}
+
+int rust_helper_unmount_security(struct mount *mnt, int flags)
+{
+	return security_sb_umount(&mnt->mnt, flags);
+}
+
+bool rust_helper_unmount_current_root(const struct mount *mnt)
+{
+	return &mnt->mnt == current->fs->root.mnt;
+}
+
+bool rust_helper_unmount_has_children(const struct mount *mnt)
+{
+	return !list_empty(&mnt->mnt_mounts);
+}
+
+unsigned int rust_helper_unmount_count(struct mount *mnt)
+{
+	return mnt_get_count(mnt);
+}
+
+bool rust_helper_unmount_expiry_exchange(struct mount *mnt)
+{
+	return !xchg(&mnt->mnt_expiry_mark, 1);
+}
+
+void rust_helper_unmount_umount_begin(struct mount *mnt)
+{
+	struct super_block *sb = mnt->mnt.mnt_sb;
+
+	if (sb->s_op->umount_begin)
+		sb->s_op->umount_begin(sb);
+}
+
+bool rust_helper_unmount_root_capable(const struct super_block *sb)
+{
+	return ns_capable(sb->s_user_ns, CAP_SYS_ADMIN);
+}
+
+int rust_helper_unmount_root_remount(struct super_block *sb)
+{
+	return do_umount_root(sb);
+}
+
+bool rust_helper_unmount_has_parent(const struct mount *mnt)
+{
+	return mnt_has_parent(mnt);
+}
+
+void rust_helper_unmount_inc_event(void)
+{
+	event++;
+}
+
+void rust_helper_unmount_namespace_lock(void)
+{
+	namespace_lock();
+}
+
+void rust_helper_unmount_namespace_unlock(void)
+{
+	namespace_unlock();
+}
+
+void rust_helper_unmount_mount_lock(void)
+{
+	lock_mount_hash();
+}
+
+void rust_helper_unmount_mount_unlock(void)
+{
+	unlock_mount_hash();
+}
+
+void rust_helper_unmount_shrink_submounts(struct mount *mnt)
+{
+	shrink_submounts(mnt);
+}
+
+bool rust_helper_unmount_busy(struct mount *mnt, unsigned int count)
+{
+	return propagate_mount_busy(mnt, count);
+}
+
+void rust_helper_unmount_dput(const struct path *path)
+{
+	dput(path->dentry);
+}
+
+void rust_helper_unmount_mntput_no_expire(struct mount *mnt)
+{
+	mntput_no_expire(mnt);
+}
+
+#endif /* CONFIG_RUST_UNMOUNT_PROPAGATION */
+
+#ifndef CONFIG_RUST_UNMOUNT_PROPAGATION
 static int do_umount(struct mount *mnt, int flags)
 {
 	struct super_block *sb = mnt->mnt.mnt_sb;
@@ -2536,6 +2811,7 @@ out:
 	namespace_unlock();
 	return retval;
 }
+#endif /* !CONFIG_RUST_UNMOUNT_PROPAGATION */
 
 /*
  * __detach_mounts - lazily unmount all mounts on the specified dentry
@@ -2593,6 +2869,7 @@ static void warn_mandlock(void)
 		     "=======================================================\n");
 }
 
+#ifndef CONFIG_RUST_UNMOUNT_PROPAGATION
 static int can_umount(const struct path *path, int flags)
 {
 	struct mount *mnt = real_mount(path->mnt);
@@ -2626,6 +2903,7 @@ int path_umount(const struct path *path, int flags)
 	mntput_no_expire(mnt);
 	return ret;
 }
+#endif /* !CONFIG_RUST_UNMOUNT_PROPAGATION */
 
 static int ksys_umount(char __user *name, int flags)
 {
