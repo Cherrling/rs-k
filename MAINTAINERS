@@ -17216,6 +17216,7 @@ F:	Documentation/rust/native-swap-page-fault.rst
 F:	Documentation/rust/native-write-protect-fault.rst
 F:	Documentation/rust/native-filemap-page-cache.rst
 F:	Documentation/rust/native-folio-migration.rst
+F:	Documentation/rust/native-wave4-stage-*.rst
 F:	Documentation/rust/native-page-alloc-free.rst
 F:	Documentation/rust/native-page-fault-core.rst
 F:	Documentation/rust/native-page-frag-lifecycle.rst
