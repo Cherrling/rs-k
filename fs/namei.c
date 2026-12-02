@@ -23,6 +23,7 @@
 #include <linux/filelock.h>
 #include <linux/namei-create-rust.h>
 #include <linux/namei-remove-rust.h>
+#include <linux/namei-rename-rust.h>
 #include <linux/namei.h>
 #include <linux/path-lookup-rust.h>
 #include <linux/pagemap.h>
@@ -3963,6 +3964,346 @@ static void unlock_rename(struct dentry *p1, struct dentry *p2)
 	}
 }
 
+#ifdef CONFIG_RUST_NAMEI_RENAME
+
+int rust_helper_namei_rename_lookup_create(void)
+{
+	return LOOKUP_CREATE;
+}
+
+int rust_helper_namei_rename_lookup_excl_flag(void)
+{
+	return LOOKUP_EXCL;
+}
+
+int rust_helper_namei_rename_lookup_target(void)
+{
+	return LOOKUP_RENAME_TARGET;
+}
+
+int rust_helper_namei_rename_lookup(struct mnt_idmap *idmap, struct qstr *name,
+				    struct dentry *parent)
+{
+	return lookup_one_common(idmap, name, parent);
+}
+
+struct dentry *rust_helper_namei_rename_lookup_excl(struct qstr *name,
+						    struct dentry *parent,
+						    int flags)
+{
+	return lookup_one_qstr_excl(name, parent, flags);
+}
+
+struct dentry *rust_helper_namei_rename_lock(struct dentry *old_parent,
+					     struct dentry *new_parent)
+{
+	return lock_rename(old_parent, new_parent);
+}
+
+struct dentry *rust_helper_namei_rename_lock_child(struct dentry *old_dentry,
+						   struct dentry *new_parent)
+{
+	return lock_rename_child(old_dentry, new_parent);
+}
+
+void rust_helper_namei_rename_unlock(struct dentry *old_parent,
+				     struct dentry *new_parent)
+{
+	unlock_rename(old_parent, new_parent);
+}
+
+struct mnt_idmap *rust_helper_namei_rename_idmap(struct renamedata *rd)
+{
+	return rd->mnt_idmap;
+}
+
+struct dentry *rust_helper_namei_rename_old_parent(struct renamedata *rd)
+{
+	return rd->old_parent;
+}
+
+struct dentry *rust_helper_namei_rename_old_dentry(struct renamedata *rd)
+{
+	return rd->old_dentry;
+}
+
+struct dentry *rust_helper_namei_rename_new_parent(struct renamedata *rd)
+{
+	return rd->new_parent;
+}
+
+struct dentry *rust_helper_namei_rename_new_dentry(struct renamedata *rd)
+{
+	return rd->new_dentry;
+}
+
+struct delegated_inode *
+rust_helper_namei_rename_delegated(struct renamedata *rd)
+{
+	return rd->delegated_inode;
+}
+
+unsigned int rust_helper_namei_rename_flags(struct renamedata *rd)
+{
+	return rd->flags;
+}
+
+void rust_helper_namei_rename_set_old_dentry(struct renamedata *rd,
+					     struct dentry *dentry)
+{
+	rd->old_dentry = dentry;
+}
+
+void rust_helper_namei_rename_set_new_dentry(struct renamedata *rd,
+					     struct dentry *dentry)
+{
+	rd->new_dentry = dentry;
+}
+
+void rust_helper_namei_rename_set_old_parent(struct renamedata *rd,
+					     struct dentry *dentry)
+{
+	rd->old_parent = dentry;
+}
+
+struct inode *rust_helper_namei_rename_dentry_inode(struct dentry *dentry)
+{
+	return d_inode(dentry);
+}
+
+struct inode *rust_helper_namei_rename_parent_inode(struct dentry *dentry)
+{
+	return d_inode(dentry);
+}
+
+struct dentry *rust_helper_namei_rename_parent_of(struct dentry *dentry)
+{
+	return dentry->d_parent;
+}
+
+bool rust_helper_namei_rename_is_dir(struct dentry *dentry)
+{
+	return d_is_dir(dentry);
+}
+
+bool rust_helper_namei_rename_is_positive(struct dentry *dentry)
+{
+	return d_is_positive(dentry);
+}
+
+bool rust_helper_namei_rename_is_unhashed(struct dentry *dentry)
+{
+	return d_unhashed(dentry);
+}
+
+bool rust_helper_namei_rename_same_parent(struct dentry *parent,
+					  struct dentry *dentry)
+{
+	return parent == dentry->d_parent;
+}
+
+struct dentry *rust_helper_namei_rename_dget(struct dentry *dentry)
+{
+	return dget(dentry);
+}
+
+void rust_helper_namei_rename_dput(struct dentry *dentry)
+{
+	dput(dentry);
+}
+
+int rust_helper_namei_rename_may_delete(struct mnt_idmap *idmap,
+					struct inode *dir,
+					struct dentry *dentry, bool is_dir)
+{
+	return may_delete_dentry(idmap, dir, dentry, is_dir);
+}
+
+int rust_helper_namei_rename_may_create(struct mnt_idmap *idmap,
+					struct inode *dir,
+					struct dentry *dentry)
+{
+	return may_create_dentry(idmap, dir, dentry);
+}
+
+bool rust_helper_namei_rename_has_rename(struct inode *dir)
+{
+	return dir->i_op->rename;
+}
+
+int rust_helper_namei_rename_permission(struct mnt_idmap *idmap,
+					struct inode *inode, int mask)
+{
+	return inode_permission(idmap, inode, mask);
+}
+
+int rust_helper_namei_rename_security(struct inode *old_dir,
+				      struct dentry *old_dentry,
+				      struct inode *new_dir,
+				      struct dentry *new_dentry,
+				      unsigned int flags)
+{
+	return security_inode_rename(old_dir, old_dentry, new_dir, new_dentry,
+				     flags);
+}
+
+void rust_helper_namei_rename_snapshot(struct name_snapshot *name,
+				       struct dentry *dentry)
+{
+	take_dentry_name_snapshot(name, dentry);
+}
+
+void rust_helper_namei_rename_release_snapshot(struct name_snapshot *name)
+{
+	release_dentry_name_snapshot(name);
+}
+
+void rust_helper_namei_rename_lock_source_child(struct inode *source)
+{
+	inode_lock_nested(source, I_MUTEX_CHILD);
+}
+
+void rust_helper_namei_rename_lock_target_child(struct inode *target)
+{
+	inode_lock_nested(target, I_MUTEX_CHILD);
+}
+
+void rust_helper_namei_rename_lock_source(struct inode *source)
+{
+	inode_lock(source);
+}
+
+void rust_helper_namei_rename_lock_target(struct inode *target)
+{
+	inode_lock(target);
+}
+
+void rust_helper_namei_rename_lock_two_nondirectories(struct inode *source,
+						      struct inode *target)
+{
+	lock_two_nondirectories(source, target);
+}
+
+void rust_helper_namei_rename_unlock_source(struct inode *source)
+{
+	inode_unlock(source);
+}
+
+void rust_helper_namei_rename_unlock_target(struct inode *target)
+{
+	inode_unlock(target);
+}
+
+bool rust_helper_namei_rename_is_swapfile(struct inode *inode)
+{
+	return IS_SWAPFILE(inode);
+}
+
+bool rust_helper_namei_rename_is_mountpoint(struct dentry *dentry)
+{
+	return is_local_mountpoint(dentry);
+}
+
+unsigned int rust_helper_namei_rename_max_links(struct inode *dir)
+{
+	return dir->i_sb->s_max_links;
+}
+
+unsigned int rust_helper_namei_rename_nlink(struct inode *dir)
+{
+	return dir->i_nlink;
+}
+
+int rust_helper_namei_rename_source_dir_deleg(struct inode *dir, bool same_dir,
+					      struct delegated_inode *delegated)
+{
+	int flags = same_dir ? LEASE_BREAK_DIR_RENAME : LEASE_BREAK_DIR_DELETE;
+
+	return try_break_deleg(dir, flags, delegated);
+}
+
+int rust_helper_namei_rename_dest_dir_deleg(struct inode *dir,
+					    struct delegated_inode *delegated)
+{
+	return try_break_deleg(dir, LEASE_BREAK_DIR_CREATE, delegated);
+}
+
+int rust_helper_namei_rename_source_deleg(struct inode *inode,
+					  struct delegated_inode *delegated)
+{
+	return try_break_deleg(inode, 0, delegated);
+}
+
+int rust_helper_namei_rename_target_deleg(struct inode *inode,
+					  struct delegated_inode *delegated)
+{
+	return try_break_deleg(inode, 0, delegated);
+}
+
+int rust_helper_namei_rename_fs_rename(struct renamedata *rd,
+				       struct inode *old_dir,
+				       struct inode *new_dir,
+				       struct dentry *old_dentry,
+				       struct dentry *new_dentry)
+{
+	return old_dir->i_op->rename(rd->mnt_idmap, old_dir, old_dentry,
+				     new_dir, new_dentry, rd->flags);
+}
+
+void rust_helper_namei_rename_retire_directory_target(struct dentry *dentry,
+						      struct inode *target)
+{
+	shrink_dcache_parent(dentry);
+	target->i_flags |= S_DEAD;
+}
+
+void rust_helper_namei_rename_detach_mounts(struct dentry *dentry)
+{
+	dont_mount(dentry);
+	detach_mounts(dentry);
+}
+
+bool rust_helper_namei_rename_fs_does_d_move(struct inode *old_dir)
+{
+	return old_dir->i_sb->s_type->fs_flags & FS_RENAME_DOES_D_MOVE;
+}
+
+void rust_helper_namei_rename_d_move(struct dentry *old_dentry,
+				     struct dentry *new_dentry)
+{
+	d_move(old_dentry, new_dentry);
+}
+
+void rust_helper_namei_rename_d_exchange(struct dentry *old_dentry,
+					 struct dentry *new_dentry)
+{
+	d_exchange(old_dentry, new_dentry);
+}
+
+void rust_helper_namei_rename_notify(struct inode *old_dir,
+				     struct inode *new_dir,
+				     struct name_snapshot *old_name,
+				     bool is_dir, struct inode *target,
+				     struct dentry *old_dentry)
+{
+	fsnotify_move(old_dir, new_dir, &old_name->name, is_dir, target,
+		      old_dentry);
+}
+
+void rust_helper_namei_rename_notify_exchange(struct inode *new_dir,
+					      struct inode *old_dir,
+					      struct dentry *old_dentry,
+					      bool new_is_dir,
+					      struct dentry *new_dentry)
+{
+	fsnotify_move(new_dir, old_dir, &old_dentry->d_name, new_is_dir, NULL,
+		      new_dentry);
+}
+
+#endif /* CONFIG_RUST_NAMEI_RENAME */
+
+#ifndef CONFIG_RUST_NAMEI_RENAME
+
 /**
  * __start_renaming - lookup and lock names for rename
  * @rd:           rename data containing parents and flags, and
@@ -4077,8 +4418,10 @@ int start_renaming(struct renamedata *rd, int lookup_flags,
 		return err;
 	return __start_renaming(rd, lookup_flags, old_last, new_last);
 }
+#endif /* !CONFIG_RUST_NAMEI_RENAME */
 EXPORT_SYMBOL(start_renaming);
 
+#ifndef CONFIG_RUST_NAMEI_RENAME
 static int
 __start_renaming_dentry(struct renamedata *rd, int lookup_flags,
 			struct dentry *old_dentry, struct qstr *new_last)
@@ -4171,8 +4514,10 @@ int start_renaming_dentry(struct renamedata *rd, int lookup_flags,
 		return err;
 	return __start_renaming_dentry(rd, lookup_flags, old_dentry, new_last);
 }
+#endif /* !CONFIG_RUST_NAMEI_RENAME */
 EXPORT_SYMBOL(start_renaming_dentry);
 
+#ifndef CONFIG_RUST_NAMEI_RENAME
 /**
  * start_renaming_two_dentries - Lock to dentries in given parents for rename
  * @rd:           rename data containing parent
@@ -4236,8 +4581,10 @@ out_unlock:
 	unlock_rename(old_dentry->d_parent, rd->new_parent);
 	return err;
 }
+#endif /* !CONFIG_RUST_NAMEI_RENAME */
 EXPORT_SYMBOL(start_renaming_two_dentries);
 
+#ifndef CONFIG_RUST_NAMEI_RENAME
 void end_renaming(struct renamedata *rd)
 {
 	unlock_rename(rd->old_parent, rd->new_parent);
@@ -4245,6 +4592,7 @@ void end_renaming(struct renamedata *rd)
 	dput(rd->new_dentry);
 	dput(rd->old_parent);
 }
+#endif /* !CONFIG_RUST_NAMEI_RENAME */
 EXPORT_SYMBOL(end_renaming);
 
 /**
@@ -6830,6 +7178,7 @@ SYSCALL_DEFINE2(link, const char __user *, oldname, const char __user *, newname
  *	   ->i_rwsem on parents, which works but leads to some truly excessive
  *	   locking].
  */
+#ifndef CONFIG_RUST_NAMEI_RENAME
 int vfs_rename(struct renamedata *rd)
 {
 	int error;
@@ -7000,6 +7349,7 @@ out:
 
 	return error;
 }
+#endif /* !CONFIG_RUST_NAMEI_RENAME */
 EXPORT_SYMBOL(vfs_rename);
 
 int filename_renameat2(int olddfd, struct filename *from,
@@ -7056,7 +7406,12 @@ retry_deleg:
 	rd.delegated_inode = &delegated_inode;
 	rd.flags	   = flags;
 
+#ifdef CONFIG_RUST_NAMEI_RENAME
+	error = rust_namei_rename_start_no_permission(&rd, lookup_flags,
+						      &old_last, &new_last);
+#else
 	error = __start_renaming(&rd, lookup_flags, &old_last, &new_last);
+#endif
 	if (error)
 		goto exit_lock_rename;
 

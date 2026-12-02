@@ -3308,6 +3308,23 @@ config NAMEI_REMOVE_KUNIT_TEST
 
 	  If unsure, say N.
 
+config NAMEI_RENAME_KUNIT_TEST
+	bool "KUnit test for native name rename orchestration" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit tests for rename lookup, rename-domain and
+	  dentry locking, ancestor traps, source and target validation,
+	  replacement and exchange, cross-directory permissions, child lock
+	  ordering, delegation breaks, filesystem callbacks, dentry movement,
+	  notification ordering, rollback, and concurrent renamers.
+
+	  The stage-failure cases run only with the native Rust
+	  implementation. The behavior cases run with either the C
+	  implementation or the native Rust implementation selected.
+
+	  If unsure, say N.
+
 config VFS_IO_KUNIT_TEST
 	bool "KUnit test for VFS I/O orchestration" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y

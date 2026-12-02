@@ -7599,6 +7599,37 @@ negative, unhashed, wrong-parent, and dead-directory validation, missing
 unlink callbacks, all fifteen failure-injection stages, mount-detachment and
 notification suppression, and four concurrent removers.
 
+Native name rename
+------------------
+
+Status: ``migrated``.
+
+Evidence: :doc:`native-namei-rename`.
+
+Rust directly defines ``start_renaming()``, ``start_renaming_dentry()``,
+``start_renaming_two_dentries()``, ``end_renaming()``, and ``vfs_rename()``.
+Rust owns rename lookup, rename-domain and parent locking, ancestor trap
+detection, replacement and exchange validation, deletion and creation checks,
+cross-directory permissions, child lock ordering, delegation ordering,
+filesystem callback dispatch, dentry movement, target retirement, mount
+detachment, notifications, and every rollback and unlock path.
+
+C retains dentry, inode, qstr, idmap, delegated-inode, snapshot, and rename-data
+layouts. C also retains lookup, inode and rename-domain locking, permission and
+LSM hooks, lease operations, filesystem callbacks, dentry relocation, mount
+detachment, fsnotify delivery, and the complete fallback.
+
+Test: Native, KASAN, and PREEMPT_RT with lockdep passed SMP1 and SMP4 with four
+of four cases. Fallback and C-only passed SMP1 and SMP4 with three of three
+behavior cases. Coverage includes all rename preparation entries, ordinary
+rename, replacement, exchange, same-inode fast return, ``RENAME_NOREPLACE``,
+missing callbacks, all twenty-six stage counters, twenty-three injected
+failures, and three success-only suppression injections for detach, dentry
+movement, and notification. Four concurrent renamers also exercised the state
+machine. Native and fallback builds retain five ordinary exports. An external
+Proprietary module linked all five symbols against both trees. Native SMP1 and
+fallback SMP1 KUnit smoke runs passed 4/4 and 3/3 cases.
+
 Pending inventory
 -----------------
 

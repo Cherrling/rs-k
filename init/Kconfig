@@ -2803,6 +2803,30 @@ config RUST_NAMEI_REMOVE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_NAMEI_RENAME
+	bool "Rust implementation of name rename orchestration"
+	depends on RUST
+	default y
+	help
+	  Use Rust to directly define rename-path preparation for named
+	  objects and filesystem rename dispatch. Rust owns lookup, rename
+	  domain and dentry locking, ancestor trap detection, replacement and
+	  exchange validation, deletion and creation checks, cross-directory
+	  permissions, child lock ordering, delegation breaks, filesystem
+	  callbacks, dentry movement, and notification ordering.
+
+	  C retains the dentry, inode, qstr, idmap, delegated-inode, snapshot,
+	  and rename-data layouts. C also retains lookup, inode and rename
+	  domain locking, dentry state, LSM and lease calls, filesystem
+	  callbacks, dentry relocation, mount detachment, fsnotify delivery,
+	  and complete fallback definitions.
+
+	  The complete C implementation remains available when this option is
+	  disabled.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_VFS_IO
 	bool "Rust implementation of VFS I/O orchestration"
 	depends on RUST && RUST_FILE_LIFECYCLE

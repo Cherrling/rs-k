@@ -51,6 +51,7 @@ more details.
     native-open-entry
     native-namei-create
     native-namei-remove
+    native-namei-rename
     native-vfs-io
     native-socket-lifecycle
     native-skb-lifecycle

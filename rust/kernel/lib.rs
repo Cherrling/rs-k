@@ -293,6 +293,8 @@ mod mprotect;
 mod namei_create;
 #[cfg(CONFIG_RUST_NAMEI_REMOVE)]
 mod namei_remove;
+#[cfg(CONFIG_RUST_NAMEI_RENAME)]
+mod namei_rename;
 #[cfg(CONFIG_RUST_MREMAP_BATCH)]
 mod mremap_batch;
 #[cfg(CONFIG_RUST_MREMAP_COPY)]

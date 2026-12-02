@@ -10083,6 +10083,7 @@ F:	Documentation/rust/native-file-lifecycle.rst
 F:	Documentation/rust/native-inode-lifecycle.rst
 F:	Documentation/rust/native-namei-create.rst
 F:	Documentation/rust/native-namei-remove.rst
+F:	Documentation/rust/native-namei-rename.rst
 F:	Documentation/rust/native-open-entry.rst
 F:	Documentation/rust/native-path-lookup.rst
 F:	Documentation/rust/native-superblock-lifecycle.rst
@@ -10095,6 +10096,7 @@ F:	include/linux/file-lifecycle-rust.h
 F:	include/linux/inode-rust.h
 F:	include/linux/namei-create-rust.h
 F:	include/linux/namei-remove-rust.h
+F:	include/linux/namei-rename-rust.h
 F:	include/linux/open-entry-rust.h
 F:	include/linux/path-lookup-rust.h
 F:	include/linux/superblock-rust.h
@@ -10112,6 +10114,7 @@ F:	lib/tests/file_lifecycle_kunit.c
 F:	lib/tests/inode_lifecycle_kunit.c
 F:	lib/tests/test_namei_create.c
 F:	lib/tests/test_namei_remove.c
+F:	lib/tests/test_namei_rename.c
 F:	lib/tests/open_entry_kunit.c
 F:	lib/tests/path_lookup_kunit.c
 F:	lib/tests/superblock_lifecycle_kunit.c
@@ -10123,6 +10126,7 @@ F:	rust/kernel/file_lifecycle.rs
 F:	rust/kernel/inode_lifecycle.rs
 F:	rust/kernel/namei_create.rs
 F:	rust/kernel/namei_remove.rs
+F:	rust/kernel/namei_rename.rs
 F:	rust/kernel/open_entry.rs
 F:	rust/kernel/path_lookup.rs
 F:	rust/kernel/superblock_lifecycle.rs

@@ -1532,7 +1532,17 @@ rust_unexported_symbols := \
 	rust_namei_remove_test_reset \
 	rust_namei_remove_test_count \
 	rust_namei_remove_test_failure_count \
-	rust_namei_remove_test_fail_next
+	rust_namei_remove_test_fail_next \
+	start_renaming \
+	start_renaming_dentry \
+	start_renaming_two_dentries \
+	end_renaming \
+	vfs_rename \
+	rust_namei_rename_start_no_permission \
+	rust_namei_rename_test_reset \
+	rust_namei_rename_test_count \
+	rust_namei_rename_test_failure_count \
+	rust_namei_rename_test_fail_next
 
 # Rust-defined public symbols whose metadata remains in C because the
 # non-GPL list above only covers ordinary exports.
