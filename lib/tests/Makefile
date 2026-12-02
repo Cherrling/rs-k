@@ -77,6 +77,7 @@ obj-$(CONFIG_SLAB_OBJECT_FREE_KUNIT_TEST) += slab_object_free_kunit.o
 obj-$(CONFIG_VMALLOC_AREA_LIFECYCLE_KUNIT_TEST) += vmalloc_area_lifecycle_kunit.o
 obj-$(CONFIG_FILEMAP_PAGE_CACHE_KUNIT_TEST) += filemap_page_cache_kunit.o
 obj-$(CONFIG_PAGE_FAULT_CORE_KUNIT_TEST) += page_fault_core_kunit.o
+obj-$(CONFIG_RMAP_MAP_UNMAP_KUNIT_TEST) += test_rmap_map_unmap.o
 obj-$(CONFIG_PAGE_FRAG_LIFECYCLE_KUNIT_TEST) += page_frag_lifecycle_kunit.o
 obj-$(CONFIG_PAGE_POOL_LIFECYCLE_KUNIT_TEST) += page_pool_lifecycle_kunit.o
 obj-$(CONFIG_BIO_BLOCK_LIFECYCLE_KUNIT_TEST) += bio_block_lifecycle_kunit.o

@@ -154,6 +154,7 @@
 #include <linux/page-frag-lifecycle-rust.h>
 #include <linux/page-pool-lifecycle-rust.h>
 #include <linux/page-folio-release-rust.h>
+#include <linux/rmap-rust.h>
 #include <linux/path-lookup-rust.h>
 #include <linux/vfs-io-rust.h>
 #include <linux/move-pgt-entry-rust.h>

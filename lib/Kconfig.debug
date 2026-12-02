@@ -3378,6 +3378,21 @@ config PAGE_FAULT_CORE_KUNIT_TEST
 
 	  If unsure, say N.
 
+config RMAP_MAP_UNMAP_KUNIT_TEST
+	bool "KUnit test for reverse-map insertion and removal" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y && MMU
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit tests for anonymous and file reverse-map
+	  insertion, removal, mapping moves, small and large folios, partial
+	  mapping state, repeated transitions, injected early failures, and
+	  concurrent mapcount updates.
+
+	  The behavior cases run with either the C implementation or the native
+	  Rust implementation selected.
+
+	  If unsure, say N.
+
 config PAGE_FRAG_LIFECYCLE_KUNIT_TEST
 	bool "KUnit test for page-fragment lifecycle" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y

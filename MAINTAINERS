@@ -17490,10 +17490,14 @@ R:	Jann Horn <jannh@google.com>
 R:	Lance Yang <lance.yang@linux.dev>
 L:	linux-mm@kvack.org
 S:	Maintained
+F:	Documentation/rust/native-rmap-map-unmap.rst
+F:	include/linux/rmap-rust.h
 F:	include/linux/rmap.h
+F:	lib/tests/test_rmap_map_unmap.c
 F:	mm/interval_tree.c
 F:	mm/page_vma_mapped.c
 F:	mm/rmap.c
+F:	rust/kernel/rmap_map_unmap.rs
 F:	tools/testing/selftests/mm/rmap.c
 
 MEMORY MANAGEMENT - SECRETMEM

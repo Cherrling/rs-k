@@ -328,6 +328,8 @@ pub mod page;
 mod page_alloc_free;
 #[cfg(CONFIG_RUST_PAGE_FAULT_CORE)]
 mod page_fault_core;
+#[cfg(CONFIG_RUST_RMAP_MAP_UNMAP)]
+mod rmap_map_unmap;
 #[cfg(CONFIG_RUST_PAGE_FOLIO_RELEASE)]
 mod page_folio_release;
 #[cfg(CONFIG_RUST_PAGE_FRAG_LIFECYCLE)]

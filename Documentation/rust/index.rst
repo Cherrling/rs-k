@@ -60,6 +60,7 @@ more details.
     native-vmalloc-area-lifecycle
     native-filemap-page-cache
     native-page-fault-core
+    native-rmap-map-unmap
     native-page-frag-lifecycle
     native-page-pool-lifecycle
     native-bio-block-lifecycle

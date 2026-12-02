@@ -3705,6 +3705,46 @@ disassembly shows the Rust production entry and helper calls.
 Risk: A wrong fault-flag or lock-ownership decision can expose private memory,
 corrupt mmap locking, or leave memory-cgroup OOM state unbalanced.
 
+Reverse-map insertion and removal
+---------------------------------
+
+Status: ``migrated``.
+
+Evidence: :doc:`native-rmap-map-unmap`.
+
+Rust directly defines ten entries. These are ``folio_move_anon_rmap()``,
+``folio_add_anon_rmap_ptes()``, ``folio_add_anon_rmap_pmd()``,
+``folio_add_new_anon_rmap()``, ``folio_add_file_rmap_ptes()``,
+``folio_add_file_rmap_pmd()``, ``folio_add_file_rmap_pud()``,
+``folio_remove_rmap_ptes()``, ``folio_remove_rmap_pmd()``, and
+``folio_remove_rmap_pud()``.
+
+Rust owns small and large folio mapcount transitions, entire-folio mapcounts,
+first-mapping detection, exclusive-page publication, partial-map detection,
+deferred-split publication, anonymous mapping moves, statistics order, mlock
+order, and PTE, PMD, and PUD entry dispatch.
+
+C retains page, folio, VMA, anon_vma, and page-table layouts. C also retains
+mapcount atomics, flags, reference locks, page-table locks and TLB maintenance,
+anonymous index and root operations, statistics, mlock, deferred split,
+diagnostics, and the complete fallback. The helper ABI is in
+``include/linux/rmap-rust.h``.
+
+Test: Native passed SMP1 and SMP4 with six of six cases. Native with
+transparent huge pages passed with seven of seven cases. Fallback and C-only
+passed with five of five cases. Native with no page mapcount passed with seven
+of seven cases. KASAN and PREEMPT_RT with lockdep passed with six of six cases.
+Coverage includes anonymous and file mappings, PMD transitions, partial large
+folios, deferred split, PTE through PUD failure injection, and concurrent
+shared-page mapping.
+
+Native ``rust/kernel.o`` defines all ten entries, while native ``mm/rmap.o``
+defines none. Fallback and C-only ``mm/rmap.o`` define each entry. Native
+``Module.symvers`` keeps the existing GPL exports and leaks no test symbol.
+
+Risk: A wrong mapcount or exclusive-page transition can hide a live mapping,
+expose private memory, misaccount THP state, or queue the wrong split work.
+
 Page-fragment allocation and recycling
 --------------------------------------
 

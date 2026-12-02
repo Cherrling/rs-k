@@ -62,6 +62,7 @@
 #include <linux/init.h>
 #include <linux/ksm.h>
 #include <linux/rmap.h>
+#include <linux/rmap-rust.h>
 #include <linux/rcupdate.h>
 #include <linux/export.h>
 #include <linux/memcontrol.h>
@@ -1359,6 +1360,39 @@ static void __folio_mod_stat(struct folio *folio, int nr, int nr_pmdmapped)
 	}
 }
 
+/**
+ * __folio_set_anon - set up a new anonymous rmap for a folio
+ * @folio:	The folio to set up the new anonymous rmap for.
+ * @vma:	VM area to add the folio to.
+ * @address:	User virtual address of the mapping
+ * @exclusive:	Whether the folio is exclusive to the process.
+ */
+static void __folio_set_anon(struct folio *folio, struct vm_area_struct *vma,
+			     unsigned long address, bool exclusive)
+{
+	struct anon_vma *anon_vma = vma->anon_vma;
+
+	BUG_ON(!anon_vma);
+
+	/*
+	 * If the folio isn't exclusive to this vma, we must use the _oldest_
+	 * possible anon_vma for the folio mapping!
+	 */
+	if (!exclusive)
+		anon_vma = anon_vma->root;
+
+	/*
+	 * page_idle does a lockless/optimistic rmap scan on folio->mapping.
+	 * Make sure the compiler doesn't split the stores of anon_vma and
+	 * the FOLIO_MAPPING_ANON type identifier, otherwise the rmap code
+	 * could mistake the mapping for a struct address_space and crash.
+	 */
+	anon_vma = (void *)anon_vma + FOLIO_MAPPING_ANON;
+	WRITE_ONCE(folio->mapping, (struct address_space *)anon_vma);
+	folio->index = linear_anon_page_index(vma, address);
+}
+
+#ifndef CONFIG_RUST_RMAP_MAP_UNMAP
 static __always_inline void __folio_add_rmap(struct folio *folio,
 		struct page *page, int nr_pages, struct vm_area_struct *vma,
 		enum pgtable_level level)
@@ -1461,38 +1495,6 @@ void folio_move_anon_rmap(struct folio *folio, struct vm_area_struct *vma)
 	 * folio_test_anon()) will not see one without the other.
 	 */
 	WRITE_ONCE(folio->mapping, anon_vma);
-}
-
-/**
- * __folio_set_anon - set up a new anonymous rmap for a folio
- * @folio:	The folio to set up the new anonymous rmap for.
- * @vma:	VM area to add the folio to.
- * @address:	User virtual address of the mapping
- * @exclusive:	Whether the folio is exclusive to the process.
- */
-static void __folio_set_anon(struct folio *folio, struct vm_area_struct *vma,
-			     unsigned long address, bool exclusive)
-{
-	struct anon_vma *anon_vma = vma->anon_vma;
-
-	BUG_ON(!anon_vma);
-
-	/*
-	 * If the folio isn't exclusive to this vma, we must use the _oldest_
-	 * possible anon_vma for the folio mapping!
-	 */
-	if (!exclusive)
-		anon_vma = anon_vma->root;
-
-	/*
-	 * page_idle does a lockless/optimistic rmap scan on folio->mapping.
-	 * Make sure the compiler doesn't split the stores of anon_vma and
-	 * the FOLIO_MAPPING_ANON type identifier, otherwise the rmap code
-	 * could mistake the mapping for a struct address_space and crash.
-	 */
-	anon_vma = (void *) anon_vma + FOLIO_MAPPING_ANON;
-	WRITE_ONCE(folio->mapping, (struct address_space *) anon_vma);
-	folio->index = linear_anon_page_index(vma, address);
 }
 
 /**
@@ -1950,6 +1952,436 @@ void folio_remove_rmap_pud(struct folio *folio, struct page *page,
 	WARN_ON_ONCE(true);
 #endif
 }
+#endif /* CONFIG_RUST_RMAP_MAP_UNMAP */
+
+#ifdef CONFIG_RUST_RMAP_MAP_UNMAP
+
+static_assert(RUST_RMAP_LEVEL_PTE == PGTABLE_LEVEL_PTE);
+static_assert(RUST_RMAP_LEVEL_PMD == PGTABLE_LEVEL_PMD);
+static_assert(RUST_RMAP_LEVEL_PUD == PGTABLE_LEVEL_PUD);
+static_assert(RUST_RMAP_ENTIRELY_MAPPED == ENTIRELY_MAPPED);
+static_assert(RUST_RMAP_PAGES_MAPPED == FOLIO_PAGES_MAPPED);
+static_assert(RUST_RMAP_EXCLUSIVE == (int)RMAP_EXCLUSIVE);
+
+#ifdef CONFIG_RMAP_MAP_UNMAP_KUNIT_TEST
+static atomic_t rmap_test_next_failure = ATOMIC_INIT(-1);
+
+int rust_helper_rmap_test_failure(unsigned int stage)
+{
+	int next = atomic_xchg(&rmap_test_next_failure, -1);
+
+	return next == stage;
+}
+
+void rust_helper_rmap_test_fail_next(unsigned int stage)
+{
+	atomic_set(&rmap_test_next_failure, stage);
+}
+
+int rust_helper_rmap_test_page_mapcount(struct page *page)
+{
+	int mapcount = atomic_read(&page->_mapcount) + 1;
+
+	return page_mapcount_is_type(mapcount) ? 0 : mapcount;
+}
+
+int rust_helper_rmap_test_folio_mapcount(struct folio *folio)
+{
+	return folio_mapcount(folio);
+}
+
+int rust_helper_rmap_test_large_mapcount(struct folio *folio)
+{
+	return folio_large_mapcount(folio);
+}
+#endif
+
+void rust_helper_rmap_sanity_check(struct folio *folio, struct page *page,
+				   int nr_pages, int level)
+{
+	switch (level) {
+	case PGTABLE_LEVEL_PTE:
+		__folio_rmap_sanity_checks(folio, page, nr_pages,
+					   PGTABLE_LEVEL_PTE);
+		break;
+	case PGTABLE_LEVEL_PMD:
+		__folio_rmap_sanity_checks(folio, page, nr_pages,
+					   PGTABLE_LEVEL_PMD);
+		break;
+	case PGTABLE_LEVEL_PUD:
+		__folio_rmap_sanity_checks(folio, page, nr_pages,
+					   PGTABLE_LEVEL_PUD);
+		break;
+	default:
+		WARN_ON_ONCE(1);
+		break;
+	}
+}
+
+bool rust_helper_rmap_folio_test_large(struct folio *folio)
+{
+	return folio_test_large(folio);
+}
+
+bool rust_helper_rmap_folio_test_anon(struct folio *folio)
+{
+	return folio_test_anon(folio);
+}
+
+bool rust_helper_rmap_folio_test_swapbacked(struct folio *folio)
+{
+	return folio_test_swapbacked(folio);
+}
+
+bool rust_helper_rmap_folio_test_ksm(struct folio *folio)
+{
+	return folio_test_ksm(folio);
+}
+
+bool rust_helper_rmap_folio_test_hugetlb(struct folio *folio)
+{
+	return folio_test_hugetlb(folio);
+}
+
+bool rust_helper_rmap_folio_test_pmd_mappable(struct folio *folio)
+{
+	return folio_test_pmd_mappable(folio);
+}
+
+bool rust_helper_rmap_folio_test_partially_mapped(struct folio *folio)
+{
+	return folio_test_partially_mapped(folio);
+}
+
+bool rust_helper_rmap_folio_is_device_private(struct folio *folio)
+{
+	return folio_is_device_private(folio);
+}
+
+bool rust_helper_rmap_folio_test_locked(struct folio *folio)
+{
+	return folio_test_locked(folio);
+}
+
+unsigned int rust_helper_rmap_folio_nr_pages(struct folio *folio)
+{
+	return folio_nr_pages(folio);
+}
+
+unsigned int rust_helper_rmap_folio_large_nr_pages(struct folio *folio)
+{
+	return folio_large_nr_pages(folio);
+}
+
+unsigned int rust_helper_rmap_folio_order(struct folio *folio)
+{
+	return folio_order(folio);
+}
+
+unsigned int rust_helper_rmap_hpage_pmd_nr(void)
+{
+#ifdef CONFIG_TRANSPARENT_HUGEPAGE
+	return HPAGE_PMD_NR;
+#else
+	return 0;
+#endif
+}
+
+unsigned int rust_helper_rmap_hpage_pud_nr(void)
+{
+#if defined(CONFIG_TRANSPARENT_HUGEPAGE) && \
+	defined(CONFIG_HAVE_ARCH_TRANSPARENT_HUGEPAGE_PUD)
+	return HPAGE_PUD_NR;
+#else
+	return 0;
+#endif
+}
+
+struct anon_vma *rust_helper_rmap_vma_anon_vma(struct vm_area_struct *vma)
+{
+	return vma->anon_vma;
+}
+
+struct anon_vma *rust_helper_rmap_anon_vma_root(struct anon_vma *anon_vma)
+{
+	return anon_vma->root;
+}
+
+unsigned long rust_helper_rmap_vma_flags(struct vm_area_struct *vma)
+{
+	return vma->vm_flags;
+}
+
+bool rust_helper_rmap_vma_droppable(struct vm_area_struct *vma)
+{
+	return vma->vm_flags & VM_DROPPABLE;
+}
+
+unsigned long
+rust_helper_rmap_linear_anon_index(struct vm_area_struct *vma,
+				   unsigned long address)
+{
+	return linear_anon_page_index(vma, address);
+}
+
+void rust_helper_rmap_store_anon_mapping(struct folio *folio,
+					 struct anon_vma *anon_vma)
+{
+	void *mapping = anon_vma;
+
+	mapping += FOLIO_MAPPING_ANON;
+	WRITE_ONCE(folio->mapping, mapping);
+}
+
+void rust_helper_rmap_set_folio_index(struct folio *folio,
+				      unsigned long index)
+{
+	folio->index = index;
+}
+
+void rust_helper_rmap_move_anon_sanity(struct folio *folio,
+				       struct vm_area_struct *vma)
+{
+	VM_BUG_ON_FOLIO(!folio_test_locked(folio), folio);
+	VM_BUG_ON_VMA(!vma->anon_vma, vma);
+}
+
+void rust_helper_rmap_set_swapbacked(struct folio *folio)
+{
+	__folio_set_swapbacked(folio);
+}
+
+struct page *rust_helper_rmap_folio_page(struct folio *folio,
+					 unsigned int index)
+{
+	return folio_page(folio, index);
+}
+
+bool rust_helper_rmap_page_mapcount_inc_and_test(struct page *page)
+{
+	return atomic_inc_and_test(&page->_mapcount);
+}
+
+int rust_helper_rmap_page_mapcount_add_negative(struct page *page)
+{
+	return atomic_add_negative(-1, &page->_mapcount);
+}
+
+void rust_helper_rmap_page_mapcount_set_zero(struct page *page)
+{
+	atomic_set(&page->_mapcount, 0);
+}
+
+void rust_helper_rmap_page_set_anon_exclusive(struct page *page)
+{
+	SetPageAnonExclusive(page);
+}
+
+bool rust_helper_rmap_page_test_anon_exclusive(struct page *page)
+{
+	return PageAnonExclusive(page);
+}
+
+bool rust_helper_rmap_folio_mapcount_inc_and_test(struct folio *folio)
+{
+	return atomic_inc_and_test(&folio->_mapcount);
+}
+
+int rust_helper_rmap_folio_mapcount_add_negative(struct folio *folio)
+{
+	return atomic_add_negative(-1, &folio->_mapcount);
+}
+
+void rust_helper_rmap_folio_mapcount_set_zero(struct folio *folio)
+{
+	atomic_set(&folio->_mapcount, 0);
+}
+
+bool rust_helper_rmap_entire_mapcount_inc_and_test(struct folio *folio)
+{
+	return atomic_inc_and_test(&folio->_entire_mapcount);
+}
+
+int rust_helper_rmap_entire_mapcount_add_negative(struct folio *folio)
+{
+	return atomic_add_negative(-1, &folio->_entire_mapcount);
+}
+
+void rust_helper_rmap_mapped_set(struct folio *folio, int value)
+{
+	atomic_set(&folio->_nr_pages_mapped, value);
+}
+
+int rust_helper_rmap_mapped_read(struct folio *folio)
+{
+	return atomic_read(&folio->_nr_pages_mapped);
+}
+
+int rust_helper_rmap_mapped_add_return(struct folio *folio, int value)
+{
+	return atomic_add_return_relaxed(value, &folio->_nr_pages_mapped);
+}
+
+int rust_helper_rmap_mapped_sub_return(struct folio *folio, int value)
+{
+	return atomic_sub_return_relaxed(value, &folio->_nr_pages_mapped);
+}
+
+int rust_helper_rmap_entire_mapcount_read(struct folio *folio)
+{
+	return atomic_read(&folio->_entire_mapcount) + 1;
+}
+
+void rust_helper_rmap_entire_mapcount_set(struct folio *folio, int value)
+{
+	atomic_set(&folio->_entire_mapcount, value);
+}
+
+int rust_helper_rmap_large_add_return(struct folio *folio, int value,
+				      struct vm_area_struct *vma)
+{
+#ifdef CONFIG_MM_ID
+	return folio_add_return_large_mapcount(folio, value, vma);
+#else
+	folio_add_large_mapcount(folio, value, vma);
+	return 0;
+#endif
+}
+
+void rust_helper_rmap_large_add(struct folio *folio, int value,
+				struct vm_area_struct *vma)
+{
+	folio_add_large_mapcount(folio, value, vma);
+}
+
+int rust_helper_rmap_large_sub_return(struct folio *folio, int value,
+				      struct vm_area_struct *vma)
+{
+#ifdef CONFIG_MM_ID
+	return folio_sub_return_large_mapcount(folio, value, vma);
+#else
+	folio_sub_large_mapcount(folio, value, vma);
+	return 0;
+#endif
+}
+
+void rust_helper_rmap_large_sub(struct folio *folio, int value,
+				struct vm_area_struct *vma)
+{
+	folio_sub_large_mapcount(folio, value, vma);
+}
+
+void rust_helper_rmap_large_set(struct folio *folio, int value,
+				struct vm_area_struct *vma)
+{
+	folio_set_large_mapcount(folio, value, vma);
+}
+
+int rust_helper_rmap_large_read(struct folio *folio)
+{
+	return folio_large_mapcount(folio);
+}
+
+void rust_helper_rmap_check_anon(struct folio *folio, struct page *page,
+				 struct vm_area_struct *vma,
+				 unsigned long address)
+{
+	VM_BUG_ON_FOLIO(folio_anon_vma(folio)->root != vma->anon_vma->root,
+			folio);
+	VM_BUG_ON_PAGE(page_pgoff(folio, page) !=
+		       linear_anon_page_index(vma, address), page);
+}
+
+void rust_helper_rmap_warn_non_anon(struct folio *folio)
+{
+	VM_WARN_ON_FOLIO(!folio_test_anon(folio), folio);
+}
+
+void rust_helper_rmap_warn_anon(struct folio *folio)
+{
+	VM_WARN_ON_FOLIO(folio_test_anon(folio), folio);
+}
+
+void rust_helper_rmap_warn_hugetlb(struct folio *folio)
+{
+	VM_WARN_ON_FOLIO(folio_test_hugetlb(folio), folio);
+}
+
+void rust_helper_rmap_warn_unlocked(struct folio *folio)
+{
+	VM_WARN_ON_FOLIO(!folio_test_locked(folio), folio);
+}
+
+void rust_helper_rmap_validate_anon_exclusive(struct folio *folio,
+					      struct page *page,
+					      int nr_pages)
+{
+	int i;
+
+	VM_WARN_ON_FOLIO(!folio_test_large(folio) && PageAnonExclusive(page) &&
+			 atomic_read(&folio->_mapcount) > 0, folio);
+	for (i = 0; i < nr_pages; i++) {
+		struct page *cur_page = page + i;
+
+		VM_WARN_ON_FOLIO(folio_test_large(folio) &&
+				 folio_entire_mapcount(folio) > 1 &&
+				 PageAnonExclusive(cur_page), folio);
+		if (IS_ENABLED(CONFIG_NO_PAGE_MAPCOUNT))
+			continue;
+		VM_WARN_ON_FOLIO(atomic_read(&cur_page->_mapcount) > 0 &&
+				 PageAnonExclusive(cur_page), folio);
+	}
+}
+
+void rust_helper_rmap_warn_anon_pud(void)
+{
+	WARN_ON_ONCE(1);
+}
+
+void rust_helper_rmap_validate_new_address(struct folio *folio,
+					   struct vm_area_struct *vma,
+					   unsigned long address,
+					   int nr_pages)
+{
+	VM_WARN_ON_ONCE(address < vma->vm_start ||
+			address + ((unsigned long)nr_pages << PAGE_SHIFT) >
+			vma->vm_end);
+}
+
+void rust_helper_rmap_mod_stat(struct folio *folio, int nr,
+			       int nr_pmdmapped)
+{
+	__folio_mod_stat(folio, nr, nr_pmdmapped);
+}
+
+void rust_helper_rmap_mlock_vma_folio(struct folio *folio,
+				      struct vm_area_struct *vma)
+{
+	mlock_vma_folio(folio, vma);
+}
+
+void rust_helper_rmap_munlock_vma_folio(struct folio *folio,
+					struct vm_area_struct *vma)
+{
+	munlock_vma_folio(folio, vma);
+}
+
+void rust_helper_rmap_deferred_split_folio(struct folio *folio)
+{
+	deferred_split_folio(folio, true);
+}
+
+void rust_helper_rmap_mod_mthp_stat(struct folio *folio)
+{
+	mod_mthp_stat(folio_order(folio), MTHP_STAT_NR_ANON, 1);
+}
+
+void rust_helper_rmap_warn_thp_disabled(void)
+{
+	WARN_ON_ONCE(true);
+}
+
+#endif /* CONFIG_RUST_RMAP_MAP_UNMAP */
 
 static inline unsigned int folio_unmap_pte_batch(struct folio *folio,
 			struct page_vma_mapped_walk *pvmw,
