@@ -3147,6 +3147,31 @@ config RUST_SKB_CLONE_FRAGMENT
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_SKB_FRAGMENT_LIFECYCLE
+	bool "Rust implementation of skb fragment lifecycle"
+	depends on NET && RUST && RUST_SKB_LIFECYCLE && RUST_SKB_CLONE_FRAGMENT
+	default y
+	help
+	  Use Rust to directly define RX fragment coalescing, socket
+	  page-fragment refill, page-fragment append, paged skb allocation,
+	  page-pool copy-on-write, and XDP copy-on-write admission.
+
+	  Rust owns fragment size and length updates, page reuse and fallback,
+	  coalescing and capacity decisions, page-order reduction, paged
+	  allocation rollback, page-pool copy ordering, and XDP capability
+	  checks.
+
+	  C retains skb, shared-info, page-fragment, page, page-pool, and BPF
+	  layouts. C also retains allocation, page references, zero-copy
+	  conversion, page-pool recycling, copy primitives, DMA, and hardware
+	  boundaries.
+
+	  The complete C implementation remains available when this option is
+	  disabled.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_TCP_OUTPUT_TRANSITION
 	bool "Rust implementation of TCP output transitions"
 	depends on INET && RUST && RUST_SKB_CLONE_FRAGMENT && \

@@ -8089,6 +8089,34 @@ edge delivery, user-copy failure recovery, and four concurrent callback
 workers. All ten production boots reach the expected missing-root-filesystem
 panic.
 
+Native skb fragment lifecycle
+-----------------------------
+
+Status: ``migrated``.
+
+Evidence: :doc:`native-skb-fragment-lifecycle`.
+
+Rust directly defines ``skb_coalesce_rx_frag()``,
+``skb_page_frag_refill()``, ``skb_append_pagefrags()``,
+``alloc_skb_with_frags()``, ``skb_pp_cow_data()``, and
+``skb_cow_data_for_xdp()``. Rust owns fragment accounting, page reuse,
+high-order fallback, append coalescing, page-order reduction, allocation
+unwind, page-pool copy ordering, failure rollback, and XDP admission.
+
+C retains skb, shared-info, page-fragment, page-pool, and BPF layouts. C also
+retains allocation, page references, zero-copy conversion, page-pool
+recycling, copies, DMA, hardware boundaries, and complete fallback
+implementations. Five entries retain their ordinary export class and
+``skb_append_pagefrags()`` remains GPL-only.
+
+Test: Native, KASAN, and PREEMPT_RT with lockdep KUnit runs pass nine cases on
+SMP1 and SMP4. Fallback and C-only runs pass seven behavior cases on SMP1 and
+SMP4. Coverage includes coalescing, page refill and replacement, append
+capacity, paged allocation, high-order fallback, page-pool copy-on-write, XDP
+admission, four concurrent workers, all 45 stage counters, and 45 failure
+checkpoints. All ten production boots reach the expected
+missing-root-filesystem panic.
+
 Pending inventory
 -----------------
 
@@ -8141,8 +8169,9 @@ Core networking
   page, network, route, neighbour, UDP, TCP Wave 2, Wave 3 receive-entry,
   TCP established receive, TCP state-input, socket bind and connect, and
   socket listen and accept, socket send and receive message, skb clone and
-  fragment, TCP output transition, and TCP retransmission boundaries are
-  complete. A broader networking inventory remains.
+  fragment state, skb fragment lifecycle, TCP output transition, TCP
+  retransmission, and TCP close timer boundaries are complete. A broader
+  networking inventory remains.
 
 Device drivers
   Status: ``pending``.

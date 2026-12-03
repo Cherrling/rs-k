@@ -3527,6 +3527,22 @@ config SKB_CLONE_FRAGMENT_KUNIT_TEST
 
 	  If unsure, say N.
 
+config SKB_FRAGMENT_LIFECYCLE_KUNIT_TEST
+	bool "KUnit test for skb fragment lifecycle" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y && NET && PAGE_POOL
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit tests for RX fragment coalescing,
+	  socket page-fragment refill, page-fragment append, paged skb
+	  allocation, page-pool copy-on-write, XDP admission, rollback, and
+	  concurrent fragment lifecycles.
+
+	  The behavior cases run with either the C implementation or the
+	  native Rust implementation selected. Rust failure injection runs
+	  only with the native implementation.
+
+	  If unsure, say N.
+
 config TCP_OUTPUT_TRANSITION_KUNIT_TEST
 	bool "KUnit test for TCP output transitions" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y && INET

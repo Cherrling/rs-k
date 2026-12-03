@@ -472,6 +472,8 @@ pub mod sizes;
 mod skb_lifecycle;
 #[cfg(CONFIG_RUST_SKB_CLONE_FRAGMENT)]
 mod skb_clone_fragment;
+#[cfg(CONFIG_RUST_SKB_FRAGMENT_LIFECYCLE)]
+mod skb_fragment_lifecycle;
 #[cfg(CONFIG_RUST_TCP_OUTPUT_TRANSITION)]
 mod tcp_output_transition;
 #[cfg(CONFIG_RUST_TCP_CLOSE_TIMERS)]

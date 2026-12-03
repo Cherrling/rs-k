@@ -132,6 +132,7 @@
 #include <linux/net_tstamp.h>
 #include <net/xfrm.h>
 #include <linux/ipsec.h>
+#include <linux/skb-fragment-lifecycle-rust.h>
 #include <net/cls_cgroup.h>
 #include <net/netprio_cgroup.h>
 #include <linux/sock_diag.h>
@@ -3524,6 +3525,74 @@ static void sk_leave_memory_pressure(struct sock *sk)
 
 DEFINE_STATIC_KEY_FALSE(net_high_order_alloc_disable_key);
 
+#ifdef CONFIG_RUST_SKB_FRAGMENT_LIFECYCLE
+struct page *rust_helper_skb_fragment_pfrag_page(const struct page_frag *pfrag)
+{
+	return pfrag->page;
+}
+
+void rust_helper_skb_fragment_pfrag_set_page(struct page_frag *pfrag,
+					     struct page *page)
+{
+	pfrag->page = page;
+}
+
+unsigned int
+rust_helper_skb_fragment_pfrag_offset(const struct page_frag *pfrag)
+{
+	return pfrag->offset;
+}
+
+void rust_helper_skb_fragment_pfrag_set_offset(struct page_frag *pfrag,
+					       unsigned int offset)
+{
+	pfrag->offset = offset;
+}
+
+unsigned int rust_helper_skb_fragment_pfrag_size(const struct page_frag *pfrag)
+{
+	return pfrag->size;
+}
+
+void rust_helper_skb_fragment_pfrag_set_size(struct page_frag *pfrag,
+					     unsigned int size)
+{
+	pfrag->size = size;
+}
+
+int rust_helper_skb_fragment_page_ref_count(const struct page *page)
+{
+	return page_ref_count(page);
+}
+
+unsigned int rust_helper_skb_fragment_page_order(void)
+{
+	return SKB_FRAG_PAGE_ORDER;
+}
+
+bool rust_helper_skb_fragment_high_order_disabled(void)
+{
+	return static_branch_unlikely(&net_high_order_alloc_disable_key);
+}
+
+gfp_t rust_helper_skb_fragment_refill_gfp(gfp_t gfp)
+{
+	return (gfp & ~__GFP_DIRECT_RECLAIM) | __GFP_COMP | __GFP_NOWARN |
+	       __GFP_NORETRY;
+}
+
+struct page *rust_helper_skb_fragment_refill_pages(gfp_t gfp,
+						   unsigned int order)
+{
+	return alloc_pages(gfp, order);
+}
+
+struct page *rust_helper_skb_fragment_refill_page(gfp_t gfp)
+{
+	return alloc_page(gfp);
+}
+#endif /* CONFIG_RUST_SKB_FRAGMENT_LIFECYCLE */
+
 /**
  * skb_page_frag_refill - check that a page_frag contains enough room
  * @sz: minimum size of the fragment we want to get
@@ -3534,6 +3603,7 @@ DEFINE_STATIC_KEY_FALSE(net_high_order_alloc_disable_key);
  * no guarantee that allocations succeed. Therefore, @sz MUST be
  * less or equal than PAGE_SIZE.
  */
+#ifndef CONFIG_RUST_SKB_FRAGMENT_LIFECYCLE
 bool skb_page_frag_refill(unsigned int sz, struct page_frag *pfrag, gfp_t gfp)
 {
 	if (pfrag->page) {
@@ -3566,6 +3636,9 @@ bool skb_page_frag_refill(unsigned int sz, struct page_frag *pfrag, gfp_t gfp)
 	}
 	return false;
 }
+#else /* CONFIG_RUST_SKB_FRAGMENT_LIFECYCLE */
+bool skb_page_frag_refill(unsigned int sz, struct page_frag *pfrag, gfp_t gfp);
+#endif /* !CONFIG_RUST_SKB_FRAGMENT_LIFECYCLE */
 EXPORT_SYMBOL(skb_page_frag_refill);
 
 bool sk_page_frag_refill(struct sock *sk, struct page_frag *pfrag)

@@ -221,6 +221,7 @@
 #include <linux/socket-listen-accept-rust.h>
 #include <linux/socket-sendmsg-recvmsg-rust.h>
 #include <linux/skb-clone-fragment-rust.h>
+#include <linux/skb-fragment-lifecycle-rust.h>
 #include <linux/skb-lifecycle-rust.h>
 #include <linux/tcp-output-transition-rust.h>
 #include <linux/tcp-close-timers-rust.h>

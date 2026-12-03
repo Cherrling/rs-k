@@ -63,6 +63,7 @@ more details.
     native-socket-lifecycle
     native-skb-lifecycle
     native-skb-clone-fragment
+    native-skb-fragment-lifecycle
     native-tcp-output-transition
     native-tcp-retransmit-path
     native-tcp-close-timers

@@ -1687,7 +1687,13 @@ rust_unexported_symbols := \
 	rust_namei_rename_test_reset \
 	rust_namei_rename_test_count \
 	rust_namei_rename_test_failure_count \
-	rust_namei_rename_test_fail_next
+	rust_namei_rename_test_fail_next \
+	rust_skb_fragment_test_reset \
+	rust_skb_fragment_test_fail_next \
+	rust_skb_fragment_test_force_high_order_failure \
+	rust_skb_fragment_test_force_xdp_frags \
+	rust_skb_fragment_test_count \
+	rust_skb_fragment_test_failure_count
 
 # Rust-defined public symbols whose metadata remains in C because the
 # non-GPL list above only covers ordinary exports.
@@ -1699,7 +1705,8 @@ rust_c_gpl_exports := \
 	validate_xmit_skb_list \
 	__udp4_lib_lookup \
 	udp4_lib_lookup \
-	__inet_accept
+	__inet_accept \
+	skb_append_pagefrags
 
 # Preserve the ordinary export class of these Rust-defined networking
 # entries.
@@ -1717,7 +1724,12 @@ rust_non_gpl_exports += \
 	sock_sendmsg \
 	kernel_sendmsg \
 	sock_recvmsg \
-	kernel_recvmsg
+	kernel_recvmsg \
+	skb_coalesce_rx_frag \
+	skb_pp_cow_data \
+	skb_cow_data_for_xdp \
+	alloc_skb_with_frags \
+	skb_page_frag_refill
 
 rust_exports = $(NM) -p --defined-only $(1) | awk '$$2~/(T|R|D|B)/ && $$3!~/__(pfx|cfi|odr_asan)/ { printf $(2),$$3 }'
 rust_auto_export_skip := $(rust_non_gpl_exports) $(rust_c_gpl_exports) \

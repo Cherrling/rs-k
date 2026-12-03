@@ -53,6 +53,7 @@
 #include <linux/skbuff.h>
 #include <linux/skbuff_ref.h>
 #include <linux/skb-clone-fragment-rust.h>
+#include <linux/skb-fragment-lifecycle-rust.h>
 #include <linux/skb-lifecycle-rust.h>
 #include <linux/splice.h>
 #include <linux/cache.h>
@@ -119,6 +120,217 @@ static struct kmem_cache *skbuff_ext_cache __ro_after_init;
 
 #define SKB_SMALL_HEAD_HEADROOM						\
 	SKB_WITH_OVERHEAD(SKB_SMALL_HEAD_CACHE_SIZE)
+
+#ifdef CONFIG_RUST_SKB_FRAGMENT_LIFECYCLE
+struct skb_shared_info *
+rust_helper_skb_fragment_shinfo(const struct sk_buff *skb)
+{
+	return skb_shinfo(skb);
+}
+
+int rust_helper_skb_fragment_nr_frags(const struct sk_buff *skb)
+{
+	return skb_shinfo(skb)->nr_frags;
+}
+
+void rust_helper_skb_fragment_size_add(struct sk_buff *skb, int index, int size)
+{
+	skb_frag_size_add(&skb_shinfo(skb)->frags[index], size);
+}
+
+void rust_helper_skb_fragment_check_size(int size, unsigned int truesize)
+{
+	DEBUG_NET_WARN_ON_ONCE(size > truesize);
+}
+
+bool rust_helper_skb_fragment_can_coalesce(struct sk_buff *skb, int index,
+					   const struct page *page, int offset)
+{
+	return skb_can_coalesce(skb, index, page, offset);
+}
+
+void rust_helper_skb_fragment_downgrade(struct sk_buff *skb)
+{
+	skb_zcopy_downgrade_managed(skb);
+}
+
+void rust_helper_skb_fragment_get_page(struct page *page)
+{
+	get_page(page);
+}
+
+void rust_helper_skb_fragment_put_page(struct page *page)
+{
+	put_page(page);
+}
+
+void rust_helper_skb_fragment_fill(struct sk_buff *skb, int index,
+				   struct page *page, int offset, int size)
+{
+	skb_fill_page_desc_noacc(skb, index, page, offset, size);
+}
+
+unsigned long rust_helper_skb_fragment_max_data(int order)
+{
+	return MAX_SKB_FRAGS * (PAGE_SIZE << order);
+}
+
+unsigned long rust_helper_skb_fragment_order_size(int order)
+{
+	return PAGE_SIZE << order;
+}
+
+unsigned long rust_helper_skb_fragment_page_align(unsigned long size)
+{
+	return PAGE_ALIGN(size);
+}
+
+gfp_t rust_helper_skb_fragment_high_order_gfp(gfp_t gfp)
+{
+	return (gfp & ~__GFP_DIRECT_RECLAIM) | __GFP_COMP | __GFP_NOWARN;
+}
+
+struct sk_buff *rust_helper_skb_fragment_alloc_skb(unsigned long header_len,
+						   gfp_t gfp)
+{
+	return alloc_skb(header_len, gfp);
+}
+
+struct page *rust_helper_skb_fragment_alloc_pages(gfp_t gfp, unsigned int order)
+{
+	return alloc_pages(gfp, order);
+}
+
+struct page *rust_helper_skb_fragment_alloc_page(gfp_t gfp)
+{
+	return alloc_page(gfp);
+}
+
+void rust_helper_skb_fragment_truesize_add(struct sk_buff *skb,
+					   unsigned long size)
+{
+	skb->truesize += size;
+}
+
+void rust_helper_skb_fragment_kfree_skb(struct sk_buff *skb)
+{
+	kfree_skb(skb);
+}
+
+bool rust_helper_skb_fragment_xdp_has_frags(const struct bpf_prog *prog)
+{
+	return prog->aux->xdp_has_frags;
+}
+
+unsigned int rust_helper_skb_fragment_xdp_headroom(void)
+{
+	return XDP_PACKET_HEADROOM;
+}
+
+unsigned int rust_helper_skb_fragment_max_frags(void)
+{
+	return MAX_SKB_FRAGS;
+}
+
+unsigned int rust_helper_skb_fragment_max_head(unsigned int headroom)
+{
+	return SKB_WITH_OVERHEAD(PAGE_SIZE - headroom);
+}
+
+unsigned int rust_helper_skb_fragment_head_align(unsigned int size)
+{
+	return SKB_HEAD_ALIGN(size);
+}
+
+#ifdef CONFIG_PAGE_POOL
+void *rust_helper_skb_fragment_page_pool_alloc_va(struct page_pool *pool,
+						  unsigned int *truesize)
+{
+	return page_pool_dev_alloc_va(pool, truesize);
+}
+
+struct sk_buff *rust_helper_skb_fragment_build_pool_skb(void *data,
+							unsigned int truesize)
+{
+	struct sk_buff *skb;
+
+	local_bh_disable();
+	skb = napi_build_skb(data, truesize);
+	local_bh_enable();
+
+	return skb;
+}
+
+void rust_helper_skb_fragment_page_pool_free_va(struct page_pool *pool,
+						void *data)
+{
+	page_pool_free_va(pool, data, true);
+}
+
+void rust_helper_skb_fragment_reserve(struct sk_buff *skb,
+				      unsigned int headroom)
+{
+	skb_reserve(skb, headroom);
+}
+
+void rust_helper_skb_fragment_copy_header(struct sk_buff *destination,
+					  const struct sk_buff *source)
+{
+	skb_copy_header(destination, source);
+}
+
+void rust_helper_skb_fragment_mark_recycle(struct sk_buff *skb)
+{
+	skb_mark_for_recycle(skb);
+}
+
+int rust_helper_skb_fragment_copy_bits(const struct sk_buff *source,
+				       unsigned int offset, void *destination,
+				       unsigned int size)
+{
+	return skb_copy_bits(source, offset, destination, size);
+}
+
+void rust_helper_skb_fragment_put(struct sk_buff *skb, unsigned int size)
+{
+	skb_put(skb, size);
+}
+
+int rust_helper_skb_fragment_headroom(const struct sk_buff *skb)
+{
+	return skb_headroom(skb);
+}
+
+void rust_helper_skb_fragment_headers_update(struct sk_buff *skb, int offset)
+{
+	skb_headers_offset_update(skb, offset);
+}
+
+struct page *rust_helper_skb_fragment_page_pool_alloc(struct page_pool *pool,
+						      unsigned int *offset,
+						      unsigned int *truesize)
+{
+	return page_pool_dev_alloc(pool, offset, truesize);
+}
+
+void rust_helper_skb_fragment_add_rx_frag(struct sk_buff *skb, int index,
+					  struct page *page, int offset,
+					  int size, unsigned int truesize)
+{
+	skb_add_rx_frag(skb, index, page, offset, size, truesize);
+}
+
+void *rust_helper_skb_fragment_page_address(struct page *page)
+{
+	return page_address(page);
+}
+
+void rust_helper_skb_fragment_consume_skb(struct sk_buff *skb)
+{
+	consume_skb(skb);
+}
+#endif /* CONFIG_PAGE_POOL */
+#endif /* CONFIG_RUST_SKB_FRAGMENT_LIFECYCLE */
 
 /* kcm_write_msgs() relies on casting paged frags to bio_vec to use
  * iov_iter_bvec(). These static asserts ensure the cast is valid is long as the
@@ -897,7 +1109,7 @@ skb_fail:
 }
 EXPORT_SYMBOL(napi_alloc_skb);
 
-
+#ifndef CONFIG_RUST_SKB_FRAGMENT_LIFECYCLE
 void skb_coalesce_rx_frag(struct sk_buff *skb, int i, int size,
 			  unsigned int truesize)
 {
@@ -910,6 +1122,10 @@ void skb_coalesce_rx_frag(struct sk_buff *skb, int i, int size,
 	skb->data_len += size;
 	skb->truesize += truesize;
 }
+#else /* CONFIG_RUST_SKB_FRAGMENT_LIFECYCLE */
+void skb_coalesce_rx_frag(struct sk_buff *skb, int i, int size,
+			  unsigned int truesize);
+#endif /* !CONFIG_RUST_SKB_FRAGMENT_LIFECYCLE */
 EXPORT_SYMBOL(skb_coalesce_rx_frag);
 
 static void skb_drop_list(struct sk_buff **listp)
@@ -943,6 +1159,7 @@ static void skb_clone_fraglist(struct sk_buff *skb)
  *
  * Return: 0 on success or a negative errno on failure.
  */
+#ifndef CONFIG_RUST_SKB_FRAGMENT_LIFECYCLE
 int skb_pp_cow_data(struct page_pool *pool, struct sk_buff **pskb,
 		    unsigned int headroom)
 {
@@ -1017,8 +1234,13 @@ int skb_pp_cow_data(struct page_pool *pool, struct sk_buff **pskb,
 	return -EOPNOTSUPP;
 #endif
 }
+#else /* CONFIG_RUST_SKB_FRAGMENT_LIFECYCLE */
+int skb_pp_cow_data(struct page_pool *pool, struct sk_buff **pskb,
+		    unsigned int headroom);
+#endif /* !CONFIG_RUST_SKB_FRAGMENT_LIFECYCLE */
 EXPORT_SYMBOL(skb_pp_cow_data);
 
+#ifndef CONFIG_RUST_SKB_FRAGMENT_LIFECYCLE
 int skb_cow_data_for_xdp(struct page_pool *pool, struct sk_buff **pskb,
 			 const struct bpf_prog *prog)
 {
@@ -1027,6 +1249,10 @@ int skb_cow_data_for_xdp(struct page_pool *pool, struct sk_buff **pskb,
 
 	return skb_pp_cow_data(pool, pskb, XDP_PACKET_HEADROOM);
 }
+#else /* CONFIG_RUST_SKB_FRAGMENT_LIFECYCLE */
+int skb_cow_data_for_xdp(struct page_pool *pool, struct sk_buff **pskb,
+			 const struct bpf_prog *prog);
+#endif /* !CONFIG_RUST_SKB_FRAGMENT_LIFECYCLE */
 EXPORT_SYMBOL(skb_cow_data_for_xdp);
 
 #if IS_ENABLED(CONFIG_PAGE_POOL)
@@ -5276,6 +5502,7 @@ unsigned int skb_find_text(struct sk_buff *skb, unsigned int from,
 }
 EXPORT_SYMBOL(skb_find_text);
 
+#ifndef CONFIG_RUST_SKB_FRAGMENT_LIFECYCLE
 int skb_append_pagefrags(struct sk_buff *skb, struct page *page,
 			 int offset, size_t size, size_t max_frags)
 {
@@ -5293,6 +5520,10 @@ int skb_append_pagefrags(struct sk_buff *skb, struct page *page,
 
 	return 0;
 }
+#else /* CONFIG_RUST_SKB_FRAGMENT_LIFECYCLE */
+int skb_append_pagefrags(struct sk_buff *skb, struct page *page, int offset,
+			 size_t size, size_t max_frags);
+#endif /* !CONFIG_RUST_SKB_FRAGMENT_LIFECYCLE */
 EXPORT_SYMBOL_GPL(skb_append_pagefrags);
 
 /**
@@ -7425,6 +7656,7 @@ EXPORT_SYMBOL_GPL(skb_mpls_dec_ttl);
  *
  * This can be used to allocate a paged skb, given a maximal order for frags.
  */
+#ifndef CONFIG_RUST_SKB_FRAGMENT_LIFECYCLE
 struct sk_buff *alloc_skb_with_frags(unsigned long header_len,
 				     unsigned long data_len,
 				     int order,
@@ -7478,6 +7710,11 @@ failure:
 	kfree_skb(skb);
 	return NULL;
 }
+#else /* CONFIG_RUST_SKB_FRAGMENT_LIFECYCLE */
+struct sk_buff *alloc_skb_with_frags(unsigned long header_len,
+				     unsigned long data_len, int order,
+				     int *errcode, gfp_t gfp_mask);
+#endif /* !CONFIG_RUST_SKB_FRAGMENT_LIFECYCLE */
 EXPORT_SYMBOL(alloc_skb_with_frags);
 
 /* pskb_carve_inside_header() and pskb_carve_inside_nonlinear()

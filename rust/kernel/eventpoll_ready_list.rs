@@ -288,10 +288,13 @@ unsafe extern "C" fn ep_done_scan(ep: *mut Eventpoll, scan_batch: *mut ListHead)
 
     // SAFETY: The eventpoll lock is held and ep->ws has eventpoll lifetime.
     unsafe { bindings::rust_helper_eventpoll_pm_relax((*ep).ws) };
-    // SAFETY: The ready list remains protected by the eventpoll lock.
-    if !unsafe { bindings::rust_helper_eventpoll_list_empty(ptr::addr_of!((*ep).rdllist)) }
-        && unsafe { bindings::rust_helper_eventpoll_waitqueue_active(ptr::addr_of_mut!((*ep).wq)) }
-    {
+    // SAFETY: The eventpoll lock protects the ready list.
+    let ready_empty =
+        unsafe { bindings::rust_helper_eventpoll_list_empty(ptr::addr_of!((*ep).rdllist)) };
+    // SAFETY: The eventpoll lock protects the waitqueue head.
+    let waitqueue_active =
+        unsafe { bindings::rust_helper_eventpoll_waitqueue_active(ptr::addr_of_mut!((*ep).wq)) };
+    if !ready_empty && waitqueue_active {
         // SAFETY: Wakeup occurs under the ready-list lock, as required.
         unsafe { bindings::rust_helper_eventpoll_wake_up(ptr::addr_of_mut!((*ep).wq)) };
         record(Stage::ScanDoneWake);
@@ -545,7 +548,6 @@ unsafe extern "C" fn ep_send_events(
     unsafe { ep_start_scan(ep, &mut scan_batch) };
     record(Stage::SendStart);
 
-    // SAFETY: The caller-private list remains stable while ep->mtx is held.
     let batch_head = ptr::addr_of_mut!(scan_batch);
     let mut link = scan_batch.next;
     while link != batch_head {

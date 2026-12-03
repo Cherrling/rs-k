@@ -82,6 +82,7 @@ obj-$(CONFIG_SOCKET_LISTEN_ACCEPT_KUNIT_TEST) += test_socket_listen_accept.o
 obj-$(CONFIG_SOCKET_SENDMSG_RECVMSG_KUNIT_TEST) += test_socket_sendmsg_recvmsg.o
 obj-$(CONFIG_SKB_LIFECYCLE_KUNIT_TEST) += skb_lifecycle_kunit.o
 obj-$(CONFIG_SKB_CLONE_FRAGMENT_KUNIT_TEST) += test_skb_clone_fragment.o
+obj-$(CONFIG_SKB_FRAGMENT_LIFECYCLE_KUNIT_TEST) += skb_fragment_lifecycle_kunit.o
 obj-$(CONFIG_TCP_OUTPUT_TRANSITION_KUNIT_TEST) += test_tcp_output_transition.o
 obj-$(CONFIG_TCP_RETRANSMIT_PATH_KUNIT_TEST) += test_tcp_retransmit_path.o
 obj-$(CONFIG_TCP_CLOSE_TIMERS_KUNIT_TEST) += test_tcp_close_timers.o
