@@ -16,6 +16,7 @@ struct percpu_ref_test {
 	struct percpu_ref ref;
 	struct completion released;
 	struct completion confirmed;
+	atomic_t releases;
 };
 
 static void test_release(struct percpu_ref *ref)
@@ -23,6 +24,7 @@ static void test_release(struct percpu_ref *ref)
 	struct percpu_ref_test *test =
 		container_of(ref, struct percpu_ref_test, ref);
 
+	atomic_inc(&test->releases);
 	complete(&test->released);
 }
 
@@ -40,6 +42,7 @@ static void percpu_ref_test_init(struct kunit *test,
 {
 	init_completion(&ctx->released);
 	init_completion(&ctx->confirmed);
+	atomic_set(&ctx->releases, 0);
 	KUNIT_ASSERT_EQ(test, 0,
 			percpu_ref_init(&ctx->ref, test_release, flags,
 					GFP_KERNEL));
@@ -184,20 +187,95 @@ static void percpu_ref_test_tryget_live(struct kunit *test)
 	percpu_ref_exit(&ctx.ref);
 }
 
+static void percpu_ref_test_fastpath_ownership(struct kunit *test)
+{
+	struct percpu_ref_test ctx;
+	bool acquired;
+
+	percpu_ref_test_init(test, &ctx, PERCPU_REF_INIT_DEAD);
+	KUNIT_EXPECT_FALSE(test, percpu_ref_tryget(&ctx.ref));
+	KUNIT_EXPECT_FALSE(test, percpu_ref_tryget_many(&ctx.ref, 3));
+	KUNIT_EXPECT_FALSE(test, percpu_ref_tryget_live(&ctx.ref));
+
+	rcu_read_lock();
+	acquired = percpu_ref_tryget_live_rcu(&ctx.ref);
+	rcu_read_unlock();
+	KUNIT_EXPECT_FALSE(test, acquired);
+	KUNIT_EXPECT_EQ(test, atomic_read(&ctx.releases), 0);
+
+	percpu_ref_reinit(&ctx.ref);
+	KUNIT_EXPECT_FALSE(test, percpu_ref_is_dying(&ctx.ref));
+	KUNIT_EXPECT_FALSE(test, percpu_ref_is_zero(&ctx.ref));
+
+	percpu_ref_get(&ctx.ref);
+	percpu_ref_put(&ctx.ref);
+	percpu_ref_get_many(&ctx.ref, 3);
+	percpu_ref_put_many(&ctx.ref, 3);
+
+	KUNIT_EXPECT_TRUE(test, percpu_ref_tryget(&ctx.ref));
+	percpu_ref_put(&ctx.ref);
+	KUNIT_EXPECT_TRUE(test, percpu_ref_tryget_many(&ctx.ref, 4));
+	percpu_ref_put_many(&ctx.ref, 4);
+	KUNIT_EXPECT_TRUE(test, percpu_ref_tryget_live(&ctx.ref));
+	percpu_ref_put(&ctx.ref);
+
+	rcu_read_lock();
+	acquired = percpu_ref_tryget_live_rcu(&ctx.ref);
+	rcu_read_unlock();
+	KUNIT_EXPECT_TRUE(test, acquired);
+	percpu_ref_put(&ctx.ref);
+
+	percpu_ref_kill(&ctx.ref);
+	KUNIT_EXPECT_TRUE(test, percpu_ref_test_wait(&ctx.released));
+	KUNIT_EXPECT_EQ(test, atomic_read(&ctx.releases), 1);
+	KUNIT_EXPECT_TRUE(test, percpu_ref_is_zero(&ctx.ref));
+
+	rcu_barrier();
+	percpu_ref_exit(&ctx.ref);
+}
+
 struct percpu_ref_worker {
 	struct percpu_ref *ref;
 	atomic_t *ready;
 	atomic64_t *operations;
+	atomic_t *failures;
 };
 
 static int percpu_ref_worker(void *data)
 {
 	struct percpu_ref_worker *worker = data;
+	bool acquired;
 
 	atomic_inc(worker->ready);
 	while (!kthread_should_stop()) {
+		percpu_ref_get(worker->ref);
+		percpu_ref_put(worker->ref);
 		percpu_ref_get_many(worker->ref, 3);
 		percpu_ref_put_many(worker->ref, 3);
+
+		if (!percpu_ref_tryget(worker->ref))
+			atomic_inc(worker->failures);
+		else
+			percpu_ref_put(worker->ref);
+
+		if (!percpu_ref_tryget_many(worker->ref, 2))
+			atomic_inc(worker->failures);
+		else
+			percpu_ref_put_many(worker->ref, 2);
+
+		if (!percpu_ref_tryget_live(worker->ref))
+			atomic_inc(worker->failures);
+		else
+			percpu_ref_put(worker->ref);
+
+		rcu_read_lock();
+		acquired = percpu_ref_tryget_live_rcu(worker->ref);
+		rcu_read_unlock();
+		if (!acquired)
+			atomic_inc(worker->failures);
+		else
+			percpu_ref_put(worker->ref);
+
 		atomic64_inc(worker->operations);
 		cond_resched();
 	}
@@ -211,6 +289,7 @@ static void percpu_ref_test_concurrent_switch(struct kunit *test)
 	struct percpu_ref_worker workers[PERCPU_REF_TEST_WORKERS];
 	atomic_t ready = ATOMIC_INIT(0);
 	atomic64_t operations = ATOMIC64_INIT(0);
+	atomic_t failures = ATOMIC_INIT(0);
 	unsigned long deadline;
 	unsigned int started = 0;
 	int i;
@@ -221,6 +300,7 @@ static void percpu_ref_test_concurrent_switch(struct kunit *test)
 		workers[i].ref = &ctx.ref;
 		workers[i].ready = &ready;
 		workers[i].operations = &operations;
+		workers[i].failures = &failures;
 		tasks[i] = kthread_run(percpu_ref_worker, &workers[i],
 				       "percpu-ref-%d", i);
 		if (IS_ERR_OR_NULL(tasks[i])) {
@@ -245,6 +325,7 @@ static void percpu_ref_test_concurrent_switch(struct kunit *test)
 	}
 
 	KUNIT_EXPECT_GT(test, atomic64_read(&operations), 0);
+	KUNIT_EXPECT_EQ(test, atomic_read(&failures), 0);
 	KUNIT_EXPECT_FALSE(test, percpu_ref_is_zero(&ctx.ref));
 
 cleanup:
@@ -266,6 +347,7 @@ static struct kunit_case percpu_ref_test_cases[] = {
 	KUNIT_CASE(percpu_ref_test_reinit),
 	KUNIT_CASE(percpu_ref_test_resurrect),
 	KUNIT_CASE(percpu_ref_test_tryget_live),
+	KUNIT_CASE(percpu_ref_test_fastpath_ownership),
 	KUNIT_CASE(percpu_ref_test_concurrent_switch),
 	{}
 };

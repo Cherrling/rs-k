@@ -955,6 +955,14 @@ rust_unexported_symbols := \
 	refcount_set \
 	refcount_set_release \
 	refcount_read \
+	percpu_ref_get \
+	percpu_ref_get_many \
+	percpu_ref_put \
+	percpu_ref_put_many \
+	percpu_ref_tryget \
+	percpu_ref_tryget_many \
+	percpu_ref_tryget_live \
+	percpu_ref_tryget_live_rcu \
 	pick_task_fair \
 	sched_balance_domains \
 	sched_balance_newidle \

@@ -120,15 +120,22 @@ Reference counting
 Per-CPU reference lifecycle
   Status: ``migrated``.
 
-  Evidence: :doc:`native-percpu-refcount`.
+  Evidence: :doc:`native-percpu-refcount`,
+  :doc:`native-wave5-percpu-ref-state-ownership`.
 
-  Rust directly defines the nine public initialization, mode-switch, kill,
-  exit, zero-test, reinitialization, and resurrection entry points. Rust owns
-  every mode transition, initial count, RCU confirmation, release, and
-  resurrection decision. C retains the shared layout and flags, inline
-  get/put fast paths, allocation, locking, RCU, per-CPU, atomic, and
-  diagnostic helpers. C fallback configurations retain the complete
-  lifecycle.
+  Rust directly defines seventeen production entries. They cover get, tryget,
+  put, initialization, mode switching, kill, exit, zero testing,
+  reinitialization, and resurrection. Rust owns mode selection, live
+  admission, final-release callback selection, every lifecycle transition,
+  initial count, RCU confirmation, and resurrection. C retains the shared
+  layout and flags, allocation, locking, RCU read sections, per-CPU
+  arithmetic, atomic-long operations, and diagnostic helpers. C fallback
+  configurations retain the complete implementation.
+
+  Test: Native, per-CPU fallback, C-only, KASAN, and PREEMPT_RT with lockdep
+  passed SMP1 and SMP4 with 8 of 8 cases. The native SMP4 image also passed 44
+  adjacent cases. Nine lifecycle entries retain GPL exports, and eight
+  formerly inline state entries use ordinary exports.
 
 Lockref operations
   Status: ``migrated``.
@@ -5759,8 +5766,8 @@ Per-CPU reference layout and flags
   Reason: C and Rust share the encoded per-CPU pointer, mode and dead flags,
   backing data object, count bias, callback ABI, and embedded RCU head.
 
-  Test: Six configurations pass the seven-case lifecycle suite on SMP1 and
-  SMP4, including concurrent mode switching.
+  Test: Five configurations pass the eight-case state suite on SMP1 and SMP4,
+  including concurrent mode switching and fast-path ownership.
 
   Risk: A flag, bias, layout, or callback mismatch can leak references, free
   live storage, or expose a partially switched counter.
@@ -5768,18 +5775,20 @@ Per-CPU reference layout and flags
   Exit condition: Rust owns an equivalent reference type, flag encoding, and
   callback layout.
 
-Per-CPU reference fast paths and lifecycle helpers
+Per-CPU reference primitives and lifecycle helpers
   Status: ``boundary-retained``.
 
   Owner: ``include/linux/percpu-refcount.h`` and ``lib/percpu-refcount.c``.
 
-  Reason: Lockless get, put, and live-tryget paths remain inline C. C also
-  retains per-CPU and backing allocation, switch locking and waiting, RCU
-  queueing, release-store publication, counter collection, and diagnostics.
+  Reason: C retains per-CPU and backing allocation, switch locking and
+  waiting, RCU read sections and queueing, per-CPU arithmetic, atomic-long
+  operations, release-store publication, counter collection, and
+  diagnostics.
 
-  Test: Native, fallback, C-only, KASAN, lockdep, and PREEMPT_RT exercise
-  both mode-switch directions, RCU confirmation, reinitialization,
-  resurrection, and concurrent switching.
+  Test: Native, per-CPU fallback, C-only, KASAN, and PREEMPT_RT with lockdep
+  exercise both mode-switch directions, every get and put form, live
+  admission, RCU confirmation, reinitialization, resurrection, and concurrent
+  switching.
 
   Risk: A missing barrier, lock, or reference can lose the final release or
   retain a stale per-CPU mode.

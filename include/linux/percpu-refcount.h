@@ -195,6 +195,16 @@ static inline bool __ref_is_percpu(struct percpu_ref *ref,
  *
  * This function is safe to call as long as @ref is between init and exit.
  */
+#ifdef CONFIG_RUST_PERCPU_REFCOUNT
+void percpu_ref_get_many(struct percpu_ref *ref, unsigned long nr);
+void percpu_ref_get(struct percpu_ref *ref);
+bool percpu_ref_tryget_many(struct percpu_ref *ref, unsigned long nr);
+bool percpu_ref_tryget(struct percpu_ref *ref);
+bool percpu_ref_tryget_live_rcu(struct percpu_ref *ref);
+bool percpu_ref_tryget_live(struct percpu_ref *ref);
+void percpu_ref_put_many(struct percpu_ref *ref, unsigned long nr);
+void percpu_ref_put(struct percpu_ref *ref);
+#else
 static inline void percpu_ref_get_many(struct percpu_ref *ref, unsigned long nr)
 {
 	unsigned long __percpu *percpu_count;
@@ -351,6 +361,7 @@ static inline void percpu_ref_put(struct percpu_ref *ref)
 {
 	percpu_ref_put_many(ref, 1);
 }
+#endif
 
 /**
  * percpu_ref_is_dying - test whether a percpu refcount is dying or dead

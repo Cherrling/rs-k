@@ -606,29 +606,51 @@ void rust_percpu_ref_zero_percpu(unsigned long percpu)
 		per_cpu_ptr(count, cpu)[0] = 0;
 }
 
-bool rust_percpu_ref_read_is_percpu(struct percpu_ref *ref,
-				    unsigned long *percpu)
+void rust_percpu_ref_rcu_read_lock(void)
 {
-	unsigned long __percpu *count = NULL;
-	bool ret = __ref_is_percpu(ref, &count);
-
-	*percpu = (unsigned long)count;
-	return ret;
+	rcu_read_lock();
 }
 
-bool rust_percpu_ref_is_dying_inline(struct percpu_ref *ref)
+void rust_percpu_ref_rcu_read_unlock(void)
 {
-	return percpu_ref_is_dying(ref);
+	rcu_read_unlock();
 }
 
-void rust_percpu_ref_get(struct percpu_ref *ref)
+void rust_percpu_ref_warn_rcu_not_held(void)
 {
-	percpu_ref_get(ref);
+	WARN_ON_ONCE(!rcu_read_lock_held());
 }
 
-void rust_percpu_ref_put(struct percpu_ref *ref)
+void rust_percpu_ref_this_cpu_add(unsigned long percpu, unsigned long nr)
 {
-	percpu_ref_put(ref);
+	unsigned long __percpu *count = (void __percpu *)percpu;
+
+	this_cpu_add(*count, nr);
+}
+
+void rust_percpu_ref_this_cpu_sub(unsigned long percpu, unsigned long nr)
+{
+	unsigned long __percpu *count = (void __percpu *)percpu;
+
+	this_cpu_sub(*count, nr);
+}
+
+bool rust_percpu_ref_atomic_long_add_unless(struct percpu_ref_data *data,
+					    unsigned long nr,
+					    unsigned long unless)
+{
+	return atomic_long_add_unless(&data->count, nr, unless);
+}
+
+bool rust_percpu_ref_atomic_long_inc_not_zero(struct percpu_ref_data *data)
+{
+	return atomic_long_inc_not_zero(&data->count);
+}
+
+bool rust_percpu_ref_atomic_long_sub_and_test(struct percpu_ref_data *data,
+					      unsigned long nr)
+{
+	return atomic_long_sub_and_test(nr, &data->count);
 }
 
 void rust_percpu_ref_call_rcu_hurry(struct percpu_ref_data *data,
@@ -650,11 +672,12 @@ void rust_percpu_ref_debug_counts(struct percpu_ref_data *data,
 		 atomic_long_read(&data->count), count);
 }
 
-void rust_percpu_ref_warn_underflow(struct percpu_ref_data *data)
+void rust_percpu_ref_warn_underflow(bool underflow,
+				    struct percpu_ref_data *data)
 {
 	static atomic_t underflows;
 
-	if (WARN_ONCE(atomic_long_read(&data->count) <= 0,
+	if (WARN_ONCE(underflow,
 		      "percpu ref (%ps) <= 0 (%ld) after switching to atomic",
 		      data->release, atomic_long_read(&data->count)) &&
 	    atomic_inc_return(&underflows) < 4) {
@@ -663,21 +686,21 @@ void rust_percpu_ref_warn_underflow(struct percpu_ref_data *data)
 	}
 }
 
-bool rust_percpu_ref_warn_no_reinit(struct percpu_ref *ref)
+void rust_percpu_ref_warn_no_reinit(bool not_allowed)
 {
-	return WARN_ON_ONCE(!ref->data->allow_reinit);
+	WARN_ON_ONCE(not_allowed);
 }
 
-void rust_percpu_ref_warn_confirm_switch(struct percpu_ref *ref)
+void rust_percpu_ref_warn_confirm_switch(bool pending)
 {
-	WARN_ON_ONCE(ref->data && ref->data->confirm_switch);
+	WARN_ON_ONCE(pending);
 }
 
-void rust_percpu_ref_warn_kill_twice(struct percpu_ref *ref)
+void rust_percpu_ref_warn_kill_twice(bool already_dead,
+				     struct percpu_ref_data *data)
 {
-	WARN_ONCE(percpu_ref_is_dying(ref),
-		  "%s called more than once on %ps!",
-		  "percpu_ref_kill_and_confirm", ref->data->release);
+	WARN_ONCE(already_dead, "%s called more than once on %ps!",
+		  "percpu_ref_kill_and_confirm", data->release);
 }
 
 void rust_percpu_ref_warn_reinit_not_zero(bool not_zero)
@@ -685,21 +708,28 @@ void rust_percpu_ref_warn_reinit_not_zero(bool not_zero)
 	WARN_ON_ONCE(not_zero);
 }
 
-void rust_percpu_ref_warn_resurrect_not_dying(struct percpu_ref *ref)
+void rust_percpu_ref_warn_resurrect_not_dying(bool not_dying)
 {
-	WARN_ON_ONCE(!percpu_ref_is_dying(ref));
+	WARN_ON_ONCE(not_dying);
 }
 
-void rust_percpu_ref_warn_resurrect_percpu(struct percpu_ref *ref)
+void rust_percpu_ref_warn_resurrect_percpu(bool is_percpu)
 {
-	unsigned long __percpu *percpu;
-
-	WARN_ON_ONCE(__ref_is_percpu(ref, &percpu));
+	WARN_ON_ONCE(is_percpu);
 }
 
 void rust_percpu_ref_warn_no_percpu(void)
 {
 	WARN_ON_ONCE(true);
 }
+
+EXPORT_SYMBOL(percpu_ref_get_many);
+EXPORT_SYMBOL(percpu_ref_get);
+EXPORT_SYMBOL(percpu_ref_tryget_many);
+EXPORT_SYMBOL(percpu_ref_tryget);
+EXPORT_SYMBOL(percpu_ref_tryget_live_rcu);
+EXPORT_SYMBOL(percpu_ref_tryget_live);
+EXPORT_SYMBOL(percpu_ref_put_many);
+EXPORT_SYMBOL(percpu_ref_put);
 
 #endif /* CONFIG_RUST_PERCPU_REFCOUNT */

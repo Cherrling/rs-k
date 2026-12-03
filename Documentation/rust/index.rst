@@ -118,6 +118,7 @@ more details.
     native-wave4-stage-f
     native-wave5-roadmap
     native-wave5-refcount-fastpath-state
+    native-wave5-percpu-ref-state-ownership
     native-port-coverage
     dup-task-struct
     task-teardown

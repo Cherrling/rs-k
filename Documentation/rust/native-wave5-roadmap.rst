@@ -35,6 +35,9 @@ queues, object pools, and cgroups consume their lifetime rules.
   C retains atomic primitives and the inline fallback.
 
 ``percpu-ref-state-ownership``
+  Status: ``complete`` on 2026-12-04. Evidence:
+  :doc:`native-wave5-percpu-ref-state-ownership`.
+
   Direct entries: ``percpu_ref_get_many()``, ``percpu_ref_get()``,
   ``percpu_ref_tryget_many()``, ``percpu_ref_tryget()``,
   ``percpu_ref_tryget_live_rcu()``, ``percpu_ref_tryget_live()``,

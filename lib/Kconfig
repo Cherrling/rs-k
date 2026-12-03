@@ -715,13 +715,14 @@ config RUST_MAPLE_TREE_ROOT_STORE
 	  If unsure, say Y.
 
 config RUST_PERCPU_REFCOUNT
-	bool "Rust implementation of percpu_ref() lifecycle"
+	bool "Rust implementation of percpu_ref() state"
 	depends on RUST
 	default y
 	help
-	  Use Rust for the production lifecycle state machine of percpu_ref().
-	  This includes initialization, mode switching, kill confirmation, exit,
-	  reinitialization, and resurrection.
+	  Use Rust for the production state machine, get and put paths, mode
+	  selection, live admission, zero testing, release dispatch, initialization,
+	  mode switching, kill confirmation, exit, reinitialization, and
+	  resurrection of percpu_ref().
 
 	  Rust directly defines all nine public lifecycle entry points. C retains
 	  the per-CPU get/put fast paths, allocation, locking, RCU, atomic, and

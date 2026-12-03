@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-only
 
-//! Native lifecycle state machine for `percpu_ref()`.
+//! Native state machine and fast paths for `percpu_ref()`.
 //!
-//! The per-CPU get/put fast paths remain inline C because they depend on
-//! architecture-specific atomic and preemption primitives. This module owns
-//! initialization, mode switching, RCU-assisted kill confirmation, exit,
-//! reinitialization, and resurrection.
+//! Rust owns get, tryget, put, mode selection, live admission, zero testing,
+//! release callback selection, initialization, mode switching, RCU-assisted
+//! kill confirmation, exit, reinitialization, and resurrection. C retains the
+//! architecture-specific atomic, per-CPU, RCU, lock, and diagnostic
+//! primitives.
 
 use crate::{bindings, ffi::c_long, ffi::c_ulong};
 use core::{ffi::c_int, ffi::c_uint, ptr};
@@ -54,6 +55,17 @@ impl Drop for SwitchLock {
     }
 }
 
+/// Reads the encoded per-CPU pointer and flag word.
+///
+/// # Safety
+///
+/// `ref_` must point to an initialized `percpu_ref`.
+#[inline]
+unsafe fn read_count_ptr(ref_: *mut Ref) -> c_ulong {
+    // SAFETY: The caller guarantees that `ref_` is initialized.
+    unsafe { bindings::rust_percpu_ref_read_count_ptr(ref_) }
+}
+
 /// Returns the per-CPU allocation address after removing the flag bits.
 ///
 /// # Safety
@@ -62,7 +74,35 @@ impl Drop for SwitchLock {
 #[inline]
 unsafe fn percpu_count_ptr(ref_: *mut Ref) -> c_ulong {
     // SAFETY: The caller guarantees that `ref_` is initialized.
-    unsafe { bindings::rust_percpu_ref_read_count_ptr(ref_) & !ATOMIC_DEAD }
+    unsafe { read_count_ptr(ref_) & !ATOMIC_DEAD }
+}
+
+/// Returns the per-CPU counter address when per-CPU mode is visible.
+///
+/// # Safety
+///
+/// `ref_` must point to an initialized `percpu_ref`.
+#[inline]
+unsafe fn percpu_mode(ref_: *mut Ref) -> Option<c_ulong> {
+    // SAFETY: The caller guarantees that `ref_` is initialized.
+    let count_ptr = unsafe { read_count_ptr(ref_) };
+
+    if count_ptr & ATOMIC_DEAD == 0 {
+        Some(count_ptr)
+    } else {
+        None
+    }
+}
+
+/// Tests whether the reference is dying or dead.
+///
+/// # Safety
+///
+/// `ref_` must point to an initialized `percpu_ref`.
+#[inline]
+unsafe fn dying(ref_: *mut Ref) -> bool {
+    // SAFETY: The caller guarantees that `ref_` is initialized.
+    unsafe { read_count_ptr(ref_) & DEAD != 0 }
 }
 
 /// Writes the encoded per-CPU allocation and flag word.
@@ -137,6 +177,269 @@ unsafe fn call_callback(callback: Callback, ref_: *mut Ref) {
     unsafe { callback.unwrap_unchecked()(ref_) };
 }
 
+/// Acquires an RCU read-side critical section.
+///
+/// # Safety
+///
+/// The caller must later release this section with `rcu_read_unlock()`.
+#[inline]
+unsafe fn rcu_read_lock() {
+    // SAFETY: The RCU read lock has no pointer preconditions.
+    unsafe { bindings::rust_percpu_ref_rcu_read_lock() };
+}
+
+/// Releases an RCU read-side critical section.
+///
+/// # Safety
+///
+/// The caller must have an active RCU read-side critical section.
+#[inline]
+unsafe fn rcu_read_unlock() {
+    // SAFETY: This call matches one active RCU read-side critical section.
+    unsafe { bindings::rust_percpu_ref_rcu_read_unlock() };
+}
+
+/// Adds to the per-CPU counter selected by the encoded pointer.
+///
+/// # Safety
+///
+/// `percpu` must name a live per-CPU counter and the caller must hold RCU.
+#[inline]
+unsafe fn this_cpu_add(percpu: c_ulong, nr: c_ulong) {
+    // SAFETY: The caller guarantees that `percpu` is live under RCU.
+    unsafe { bindings::rust_percpu_ref_this_cpu_add(percpu, nr) };
+}
+
+/// Subtracts from the per-CPU counter selected by the encoded pointer.
+///
+/// # Safety
+///
+/// `percpu` must name a live per-CPU counter and the caller must hold RCU.
+#[inline]
+unsafe fn this_cpu_sub(percpu: c_ulong, nr: c_ulong) {
+    // SAFETY: The caller guarantees that `percpu` is live under RCU.
+    unsafe { bindings::rust_percpu_ref_this_cpu_sub(percpu, nr) };
+}
+
+/// Increments a reference count.
+///
+/// # Safety
+///
+/// `ref_` must be between successful initialization and exit.
+unsafe fn get_many(ref_: *mut Ref, nr: c_ulong) {
+    // SAFETY: The caller guarantees that `ref_` is live.
+    unsafe { rcu_read_lock() };
+
+    // SAFETY: The caller guarantees that `ref_` is live.
+    if let Some(percpu) = unsafe { percpu_mode(ref_) } {
+        // SAFETY: Per-CPU mode keeps the allocation live under RCU.
+        unsafe { this_cpu_add(percpu, nr) };
+    } else {
+        // SAFETY: The caller guarantees that `ref_` is live.
+        let data = unsafe { (*ref_).data };
+        // SAFETY: Atomic mode uses the initialized backing counter.
+        unsafe { bindings::rust_percpu_ref_atomic_add(data, nr as c_long) };
+    }
+
+    // SAFETY: This call matches the lock above.
+    unsafe { rcu_read_unlock() };
+}
+
+/// Increments a reference count by one.
+///
+/// # Safety
+///
+/// `ref_` must be between successful initialization and exit.
+unsafe fn get(ref_: *mut Ref) {
+    // SAFETY: This operation forwards the caller's lifetime contract.
+    unsafe { get_many(ref_, 1) };
+}
+
+/// Tries to increment a reference count unless it is zero.
+///
+/// # Safety
+///
+/// `ref_` must be between successful initialization and exit.
+unsafe fn tryget_many(ref_: *mut Ref, nr: c_ulong) -> bool {
+    // SAFETY: The caller guarantees that `ref_` is live.
+    unsafe { rcu_read_lock() };
+
+    // SAFETY: The caller guarantees that `ref_` is live.
+    let acquired = if let Some(percpu) = unsafe { percpu_mode(ref_) } {
+        // SAFETY: Per-CPU mode keeps the allocation live under RCU.
+        unsafe { this_cpu_add(percpu, nr) };
+        true
+    } else {
+        // SAFETY: The caller guarantees that `ref_` is live.
+        let data = unsafe { (*ref_).data };
+        // SAFETY: Atomic mode uses the initialized backing counter.
+        unsafe { bindings::rust_percpu_ref_atomic_long_add_unless(data, nr, 0) }
+    };
+
+    // SAFETY: This call matches the lock above.
+    unsafe { rcu_read_unlock() };
+    acquired
+}
+
+/// Tries to increment a live reference count by one while holding RCU.
+///
+/// # Safety
+///
+/// `ref_` must be between successful initialization and exit. The caller must
+/// hold an RCU read-side critical section.
+unsafe fn tryget_live_rcu(ref_: *mut Ref) -> bool {
+    // SAFETY: The warning helper only checks the current RCU state.
+    unsafe { bindings::rust_percpu_ref_warn_rcu_not_held() };
+
+    // SAFETY: The caller guarantees that `ref_` is live under RCU.
+    let count_ptr = unsafe { read_count_ptr(ref_) };
+    if count_ptr & ATOMIC_DEAD == 0 {
+        // SAFETY: Per-CPU mode keeps the allocation live under RCU.
+        unsafe { this_cpu_add(count_ptr, 1) };
+        true
+    } else if count_ptr & DEAD == 0 {
+        // SAFETY: The caller guarantees that `ref_` is live.
+        let data = unsafe { (*ref_).data };
+        // SAFETY: Atomic mode uses the initialized backing counter.
+        unsafe { bindings::rust_percpu_ref_atomic_long_inc_not_zero(data) }
+    } else {
+        false
+    }
+}
+
+/// Decrements a reference count and selects final release.
+///
+/// # Safety
+///
+/// `ref_` must be between successful initialization and exit.
+unsafe fn put_many(ref_: *mut Ref, nr: c_ulong) {
+    // SAFETY: The caller guarantees that `ref_` is live.
+    unsafe { rcu_read_lock() };
+
+    // SAFETY: The caller guarantees that `ref_` is live.
+    if let Some(percpu) = unsafe { percpu_mode(ref_) } {
+        // SAFETY: Per-CPU mode keeps the allocation live under RCU.
+        unsafe { this_cpu_sub(percpu, nr) };
+    } else {
+        // SAFETY: The caller guarantees that `ref_` is live.
+        let data = unsafe { (*ref_).data };
+        // SAFETY: Atomic mode uses the initialized backing counter.
+        if unsafe { bindings::rust_percpu_ref_atomic_long_sub_and_test(data, nr) } {
+            // SAFETY: Zero count selects the caller-provided release callback.
+            let release = unsafe { (*data).release };
+            // SAFETY: The release callback and reference satisfy their ABI.
+            unsafe { call_callback(release, ref_) };
+        }
+    }
+
+    // SAFETY: This call matches the lock above.
+    unsafe { rcu_read_unlock() };
+}
+
+/// Decrements a reference count by one.
+///
+/// # Safety
+///
+/// `ref_` must be between successful initialization and exit.
+unsafe fn put(ref_: *mut Ref) {
+    // SAFETY: This operation forwards the caller's lifetime contract.
+    unsafe { put_many(ref_, 1) };
+}
+
+/// Increments a per-CPU reference count.
+///
+/// # Safety
+///
+/// `ref_` must be between successful initialization and exit.
+#[no_mangle]
+unsafe extern "C" fn percpu_ref_get_many(ref_: *mut Ref, nr: c_ulong) {
+    // SAFETY: This operation forwards the caller's lifetime contract.
+    unsafe { get_many(ref_, nr) };
+}
+
+/// Increments a per-CPU reference count by one.
+///
+/// # Safety
+///
+/// `ref_` must be between successful initialization and exit.
+#[no_mangle]
+unsafe extern "C" fn percpu_ref_get(ref_: *mut Ref) {
+    // SAFETY: This operation forwards the caller's lifetime contract.
+    unsafe { get(ref_) };
+}
+
+/// Tries to increment a per-CPU reference count by a requested amount.
+///
+/// # Safety
+///
+/// `ref_` must be between successful initialization and exit.
+#[no_mangle]
+unsafe extern "C" fn percpu_ref_tryget_many(ref_: *mut Ref, nr: c_ulong) -> bool {
+    // SAFETY: This operation forwards the caller's lifetime contract.
+    unsafe { tryget_many(ref_, nr) }
+}
+
+/// Tries to increment a per-CPU reference count by one.
+///
+/// # Safety
+///
+/// `ref_` must be between successful initialization and exit.
+#[no_mangle]
+unsafe extern "C" fn percpu_ref_tryget(ref_: *mut Ref) -> bool {
+    // SAFETY: This operation forwards the caller's lifetime contract.
+    unsafe { tryget_many(ref_, 1) }
+}
+
+/// Tries to increment a live per-CPU reference count under caller-held RCU.
+///
+/// # Safety
+///
+/// `ref_` must be between successful initialization and exit. The caller must
+/// hold an RCU read-side critical section.
+#[no_mangle]
+unsafe extern "C" fn percpu_ref_tryget_live_rcu(ref_: *mut Ref) -> bool {
+    // SAFETY: This operation forwards the caller's lifetime and RCU contracts.
+    unsafe { tryget_live_rcu(ref_) }
+}
+
+/// Tries to increment a live per-CPU reference count.
+///
+/// # Safety
+///
+/// `ref_` must be between successful initialization and exit.
+#[no_mangle]
+unsafe extern "C" fn percpu_ref_tryget_live(ref_: *mut Ref) -> bool {
+    // SAFETY: The caller guarantees that `ref_` is live.
+    unsafe { rcu_read_lock() };
+    // SAFETY: The lock above satisfies the RCU contract.
+    let acquired = unsafe { tryget_live_rcu(ref_) };
+    // SAFETY: This call matches the lock above.
+    unsafe { rcu_read_unlock() };
+    acquired
+}
+
+/// Decrements a per-CPU reference count by a requested amount.
+///
+/// # Safety
+///
+/// `ref_` must be between successful initialization and exit.
+#[no_mangle]
+unsafe extern "C" fn percpu_ref_put_many(ref_: *mut Ref, nr: c_ulong) {
+    // SAFETY: This operation forwards the caller's lifetime contract.
+    unsafe { put_many(ref_, nr) };
+}
+
+/// Decrements a per-CPU reference count by one.
+///
+/// # Safety
+///
+/// `ref_` must be between successful initialization and exit.
+#[no_mangle]
+unsafe extern "C" fn percpu_ref_put(ref_: *mut Ref) {
+    // SAFETY: This operation forwards the caller's lifetime contract.
+    unsafe { put(ref_) };
+}
+
 /// Implements the callback used when no confirmation callback is supplied.
 ///
 /// # Safety
@@ -157,7 +460,11 @@ unsafe fn exit_inner(ref_: *mut Ref) {
     }
 
     // SAFETY: `ref_` is still initialized at this point.
-    unsafe { bindings::rust_percpu_ref_warn_confirm_switch(ref_) };
+    let data = unsafe { (*ref_).data };
+    // SAFETY: A non-null `data` owns the possible embedded RCU callback.
+    let pending = !data.is_null() && unsafe { (*data).confirm_switch.is_some() };
+    // SAFETY: The warning helper only reports the supplied condition.
+    unsafe { bindings::rust_percpu_ref_warn_confirm_switch(pending) };
     // SAFETY: `percpu` is the allocation owned by `ref_`.
     unsafe { bindings::rust_percpu_ref_free_percpu(percpu) };
     // SAFETY: `ref_` is valid and the allocation has just been released.
@@ -193,7 +500,7 @@ unsafe extern "C" fn call_confirm_rcu(rcu: *mut bindings::callback_head) {
     }
 
     // SAFETY: This drops the temporary reference acquired before scheduling.
-    unsafe { bindings::rust_percpu_ref_put(ref_) };
+    unsafe { put(ref_) };
 }
 
 /// Collects per-CPU counts and completes an atomic-mode switch.
@@ -215,8 +522,10 @@ unsafe extern "C" fn switch_to_atomic_rcu(rcu: *mut bindings::callback_head) {
     unsafe { bindings::rust_percpu_ref_debug_counts(data, count) };
     // SAFETY: `data` is live and the bias adjustment preserves the refcount.
     unsafe { bindings::rust_percpu_ref_atomic_add(data, count.wrapping_sub(COUNT_BIAS) as c_long) };
-    // SAFETY: `data` is live and remains valid when reporting an underflow.
-    unsafe { bindings::rust_percpu_ref_warn_underflow(data) };
+    // SAFETY: `data` is live for the underflow check.
+    let count_now = unsafe { bindings::rust_percpu_ref_atomic_read(data) };
+    // SAFETY: `data` remains valid while reporting an underflow.
+    unsafe { bindings::rust_percpu_ref_warn_underflow(count_now <= 0, data) };
 
     // SAFETY: `rcu` is the callback head embedded in `data`.
     unsafe { call_confirm_rcu(rcu) };
@@ -230,7 +539,7 @@ unsafe extern "C" fn switch_to_atomic_rcu(rcu: *mut bindings::callback_head) {
 /// confirmation completes.
 unsafe fn switch_to_atomic_locked(ref_: *mut Ref, confirm: Callback) {
     // SAFETY: The caller holds the global switch lock and `ref_` is live.
-    let count_ptr = unsafe { bindings::rust_percpu_ref_read_count_ptr(ref_) };
+    let count_ptr = unsafe { read_count_ptr(ref_) };
     if count_ptr & ATOMIC != 0 {
         if let Some(callback) = confirm {
             // SAFETY: The caller supplied a callable confirmation callback.
@@ -249,7 +558,7 @@ unsafe fn switch_to_atomic_locked(ref_: *mut Ref, confirm: Callback) {
     }
 
     // SAFETY: The temporary reference keeps `ref_` live until confirmation.
-    unsafe { bindings::rust_percpu_ref_get(ref_) };
+    unsafe { get(ref_) };
     // SAFETY: `data` is initialized and the callback uses its embedded head.
     unsafe {
         bindings::rust_percpu_ref_call_rcu_hurry(data, Some(switch_to_atomic_rcu));
@@ -271,17 +580,19 @@ unsafe fn switch_to_percpu_locked(ref_: *mut Ref) {
     }
 
     // SAFETY: The caller holds the global switch lock and `ref_` is live.
-    let count_ptr = unsafe { bindings::rust_percpu_ref_read_count_ptr(ref_) };
+    let count_ptr = unsafe { read_count_ptr(ref_) };
     if count_ptr & ATOMIC == 0 {
         return;
     }
 
     // SAFETY: The caller holds the global switch lock and `ref_` is live.
-    if unsafe { bindings::rust_percpu_ref_warn_no_reinit(ref_) } {
+    let data = unsafe { (*ref_).data };
+    // SAFETY: `data` is live under the switch lock.
+    if !unsafe { allow_reinit(data) } {
+        // SAFETY: The warning helper only reports the supplied condition.
+        unsafe { bindings::rust_percpu_ref_warn_no_reinit(true) };
         return;
     }
-    // SAFETY: The caller holds the global switch lock and `ref_` is live.
-    let data = unsafe { (*ref_).data };
     // SAFETY: The caller holds the global switch lock and `data` is live.
     unsafe {
         bindings::rust_percpu_ref_atomic_add(data, COUNT_BIAS as c_long);
@@ -311,7 +622,7 @@ unsafe fn switch_mode_locked(ref_: *mut Ref, confirm: Callback) {
     // SAFETY: A live initialized ref always has backing data.
     let force_atomic = unsafe { force_atomic(data) };
     // SAFETY: The caller holds the switch lock and `ref_` is live.
-    let dying = unsafe { bindings::rust_percpu_ref_is_dying_inline(ref_) };
+    let dying = unsafe { dying(ref_) };
 
     if force_atomic || dying {
         // SAFETY: The caller holds the switch lock and `ref_` is live.
@@ -412,7 +723,7 @@ unsafe extern "C" fn percpu_ref_exit(ref_: *mut Ref) {
     // SAFETY: `data` is live and serialized by the switch lock.
     let count = unsafe { bindings::rust_percpu_ref_atomic_read(data) };
     // SAFETY: The caller guarantees that `ref_` is still writable.
-    let count_ptr = unsafe { bindings::rust_percpu_ref_read_count_ptr(ref_) };
+    let count_ptr = unsafe { read_count_ptr(ref_) };
     // SAFETY: `ref_` is writable and `count_ptr` is current.
     unsafe {
         set_count_ptr(ref_, count_ptr | ((count as c_ulong) << FLAG_BITS));
@@ -482,15 +793,19 @@ unsafe extern "C" fn percpu_ref_kill_and_confirm(ref_: *mut Ref, confirm_kill: C
     // SAFETY: The public API contract guarantees a live initialized `ref_`.
     let _lock = unsafe { SwitchLock::acquire() };
     // SAFETY: `ref_` is live under the switch lock.
-    unsafe { bindings::rust_percpu_ref_warn_kill_twice(ref_) };
+    let data = unsafe { (*ref_).data };
+    // SAFETY: `ref_` is live and `data` is initialized.
+    let already_dead = unsafe { dying(ref_) };
+    // SAFETY: The warning helper only reports the supplied condition.
+    unsafe { bindings::rust_percpu_ref_warn_kill_twice(already_dead, data) };
     // SAFETY: The caller holds the switch lock and `ref_` is writable.
-    let count_ptr = unsafe { bindings::rust_percpu_ref_read_count_ptr(ref_) };
+    let count_ptr = unsafe { read_count_ptr(ref_) };
     // SAFETY: The caller holds the switch lock and `ref_` is writable.
     unsafe { set_count_ptr(ref_, count_ptr | DEAD) };
     // SAFETY: The caller holds the switch lock and `ref_` is live.
     unsafe { switch_mode_locked(ref_, confirm_kill) };
     // SAFETY: Kill drops the initial reference after arming confirmation.
-    unsafe { bindings::rust_percpu_ref_put(ref_) };
+    unsafe { put(ref_) };
 }
 
 /// Tests whether a reference reached zero.
@@ -500,9 +815,8 @@ unsafe extern "C" fn percpu_ref_kill_and_confirm(ref_: *mut Ref, confirm_kill: C
 /// `ref_` must be between successful initialization and exit.
 #[no_mangle]
 unsafe extern "C" fn percpu_ref_is_zero(ref_: *mut Ref) -> bool {
-    let mut percpu = 0;
     // SAFETY: The public API contract guarantees a live initialized `ref_`.
-    if unsafe { bindings::rust_percpu_ref_read_is_percpu(ref_, &mut percpu) } {
+    if unsafe { percpu_mode(ref_) }.is_some() {
         return false;
     }
 
@@ -513,7 +827,7 @@ unsafe extern "C" fn percpu_ref_is_zero(ref_: *mut Ref) -> bool {
     let data = unsafe { (*ref_).data };
     let count = if data.is_null() {
         // SAFETY: The encoded count is stored in the count pointer after exit.
-        unsafe { bindings::rust_percpu_ref_read_count_ptr(ref_) >> FLAG_BITS }
+        unsafe { read_count_ptr(ref_) >> FLAG_BITS }
     } else {
         // SAFETY: `data` is live under the switch lock.
         unsafe { bindings::rust_percpu_ref_atomic_read(data) as c_ulong }
@@ -546,15 +860,19 @@ unsafe extern "C" fn percpu_ref_resurrect(ref_: *mut Ref) {
     // SAFETY: The public API contract guarantees a live initialized `ref_`.
     let _lock = unsafe { SwitchLock::acquire() };
     // SAFETY: `ref_` is live under the switch lock.
-    unsafe { bindings::rust_percpu_ref_warn_resurrect_not_dying(ref_) };
+    let is_dying = unsafe { dying(ref_) };
+    // SAFETY: The warning helper only reports the supplied condition.
+    unsafe { bindings::rust_percpu_ref_warn_resurrect_not_dying(!is_dying) };
     // SAFETY: `ref_` is live under the switch lock.
-    unsafe { bindings::rust_percpu_ref_warn_resurrect_percpu(ref_) };
+    let on_percpu = unsafe { percpu_mode(ref_) }.is_some();
+    // SAFETY: The warning helper only reports the supplied condition.
+    unsafe { bindings::rust_percpu_ref_warn_resurrect_percpu(on_percpu) };
     // SAFETY: The caller holds the switch lock and `ref_` is writable.
-    let count_ptr = unsafe { bindings::rust_percpu_ref_read_count_ptr(ref_) };
+    let count_ptr = unsafe { read_count_ptr(ref_) };
     // SAFETY: The caller holds the switch lock and `ref_` is writable.
     unsafe { set_count_ptr(ref_, count_ptr & !DEAD) };
     // SAFETY: Resurrection restores the initial reference.
-    unsafe { bindings::rust_percpu_ref_get(ref_) };
+    unsafe { get(ref_) };
     // SAFETY: The caller holds the switch lock and `ref_` is live.
     unsafe { switch_mode_locked(ref_, None) };
 }
