@@ -1,0 +1,396 @@
+.. SPDX-License-Identifier: GPL-2.0
+
+Wave 5 native Rust migration roadmap
+====================================
+
+Purpose
+-------
+
+Wave 5 closes shared-state and second-layer entry boundaries left by the first
+four migration waves. It does not repeat production entries already defined
+directly in Rust.
+
+The baseline is commit ``da37dc518535144d3533231bd1beca8b874f7872``. Each
+package adds an inline entry, state accessor, callback boundary, or remaining
+out-of-line decision to an existing native Rust ownership area.
+
+The wave contains 42 production packages in six stages. Every package must
+show a real ownership increase. A package that only adds a wrapper, trait,
+rename, or documentation does not pass.
+
+Stage A: reference-bearing objects
+----------------------------------
+
+The first stage starts with counters and references because locks, work
+queues, object pools, and cgroups consume their lifetime rules.
+
+``refcount-fastpath-state``
+  Direct entries: ``refcount_set()``, ``refcount_set_release()``, and
+  ``refcount_read()``.
+
+  Rust owns the basic state store, publication store, and observation path.
+  C retains atomic primitives and the inline fallback.
+
+``percpu-ref-state-ownership``
+  Direct entries: ``percpu_ref_get_many()``, ``percpu_ref_get()``,
+  ``percpu_ref_tryget_many()``, ``percpu_ref_tryget()``,
+  ``percpu_ref_tryget_live_rcu()``, ``percpu_ref_tryget_live()``,
+  ``percpu_ref_put_many()``, and ``percpu_ref_put()``.
+
+  Rust owns per-CPU mode selection, live admission, zero-testing, and release
+  callback selection. C retains RCU, per-CPU arithmetic, atomic, and
+  preemption boundaries.
+
+``lockref-kref-state-ownership``
+  Direct entries: ``lockref_init()``, ``lockref_is_dead()``, and
+  ``lockref_is_dead_or_zero()``.
+
+  Rust owns packed-lockref construction and dead-state classification. C
+  retains architecture packed-word operations and lockdep initialization.
+  The package also audits that every kref public entry remains Rust-defined.
+
+``closure-state-ownership``
+  Direct entries: ``closure_nr_remaining()``, ``closure_set_stopped()``,
+  ``closure_get()``, ``closure_get_not_zero()``, ``closure_init()``,
+  ``closure_init_stack()``, and ``closure_init_stack_release()``.
+
+  Rust owns construction, guard counting, stopped-state removal, and
+  conditional reference acquisition. C retains atomics, debug registration,
+  and diagnostics.
+
+``task-work-state-ownership``
+  Direct entries: ``init_task_work()``, ``task_work_pending()``, and
+  ``exit_task_work()``.
+
+  Rust owns callback initialization, pending-state inspection, and exit-time
+  dispatch. C retains task layout, PI locking, and notification primitives.
+
+``object-pool-state-ownership``
+  Direct entries: ``objpool_pop()`` and ``objpool_push()``.
+
+  Rust owns ring head and tail movement, sequence checks, reserved-slot
+  publication, and queue traversal. C retains IRQ state, per-CPU identity,
+  atomics, possible-CPU iteration, and allocation.
+
+``cgroup-css-lifecycle``
+  Direct entries: ``css_get()``, ``css_get_many()``, ``css_tryget()``,
+  ``css_tryget_online()``, ``css_put()``, and ``css_put_many()``.
+
+  Rust owns ``CSS_NO_REF`` handling and reference dispatch. C retains css and
+  percpu-ref layouts and the complete inline fallback.
+
+Stage B: locks, waits, and wakeup state
+---------------------------------------
+
+Stage B follows Stage A because all blocking primitives consume reference,
+task-state, and wakeup ownership.
+
+``mutex-owner-state``
+  Direct entries: ``__mutex_init()``, ``mutex_destroy()``, and the mutex
+  device-managed initialization decision.
+
+  Rust owns construction and destruction dispatch. C retains lockdep,
+  optimistic spinning, waiter lists, scheduler proxy execution, and RT
+  representation.
+
+``ww-mutex-state``
+  Direct entries: ``ww_mutex_init()``, ``ww_mutex_destroy()``, and
+  ``ww_mutex_is_locked()``.
+
+  Rust owns initialization, destruction, and status selection. C retains
+  wound/wait ordering, waiter lists, lockdep, and scheduler primitives.
+
+``rwsem-state-ownership``
+  Direct entries: ``rwsem_is_locked()``, ``rwsem_assert_held_nolockdep()``,
+  ``rwsem_assert_held_write_nolockdep()``, ``rwsem_assert_held()``,
+  ``rwsem_assert_held_write()``, and ``rwsem_is_contended()``.
+
+  Rust owns owner and count classification. C retains atomics, lockdep
+  delivery, waiters, spinning, and scheduling.
+
+``qrwlock-state-ownership``
+  Direct entries: ``queued_read_trylock()``, ``queued_write_trylock()``,
+  ``queued_read_unlock()``, and ``queued_write_unlock()``.
+
+  Rust owns count transitions and slow-path selection. C retains architecture
+  atomics, interrupt detection, tracing, and preemption wrappers.
+
+``semaphore-state-ownership``
+  Direct entries: ``sema_init()`` and ``sem_last_holder()``.
+
+  Rust owns count and holder construction. C retains raw locks, waiter
+  storage, hung-task accounting, scheduling, and wake queues.
+
+``completion-state-ownership``
+  Direct entries: ``init_completion()``, ``reinit_completion()``,
+  ``complete_acquire()``, and ``complete_release()``.
+
+  Rust owns done-counter initialization and completion ordering hooks. C
+  retains simple wait queues, locks, task state, and scheduler timeouts.
+
+``waitqueue-swait-rcuwait-state``
+  Direct entries: ``waitqueue_active()``, ``wq_has_single_sleeper()``,
+  ``wq_has_sleeper()``, ``init_waitqueue_entry()``,
+  ``__add_wait_queue()``, ``__add_wait_queue_entry_tail()``,
+  ``swait_active()``, and ``swq_has_sleeper()``.
+
+  Rust owns queue activity, entry construction, and insertion selection. C
+  retains locks, lists, task references, callbacks, and scheduler wakeups.
+
+Stage C: time, IRQ, and asynchronous delivery
+---------------------------------------------
+
+``timer-wheel-state-hotplug``
+  Direct entries: ``timer_pending()``, ``timer_init_key_on_stack()``,
+  ``timer_destroy_on_stack()``, ``__round_jiffies_relative()``,
+  ``round_jiffies()``, ``round_jiffies_relative()``,
+  ``__round_jiffies_up_relative()``, ``round_jiffies_up()``, and
+  ``round_jiffies_up_relative()``.
+
+  Rust owns pending-state reads and jiffy rounding policy. C retains timer
+  bases, locks, debug objects, callbacks, CPU hotplug, and interrupts.
+
+``hrtimer-clockevent-state``
+  Direct entries: ``hrtimer_set_expires()``, ``hrtimer_set_expires_range()``,
+  ``hrtimer_set_expires_range_ns()``, ``hrtimer_add_expires()``,
+  ``hrtimer_add_expires_ns()``, ``hrtimer_get_expires()``,
+  ``hrtimer_get_softexpires()``, ``hrtimer_expires_remaining()``, and
+  ``hrtimer_is_queued()``.
+
+  Rust owns expiry-field transitions and queries. C retains clock bases,
+  raw locks, callback invocation, clock events, timekeeping, and hotplug.
+
+``posix-itimer-state``
+  Direct entries: ``clear_itimer()`` and ``it_real_fn()``.
+
+  Rust owns POSIX and real interval timer teardown and expiry dispatch. C
+  retains task and signal layouts, locks, user copies, hrtimer operations,
+  and signal delivery.
+
+``irq-work-delivery-state``
+  Direct entries: ``irq_work_is_pending()``, ``irq_work_is_busy()``, and
+  ``irq_work_is_hard()``.
+
+  Rust owns work-state decoding. C retains flags, per-CPU lists, IPI, IRQ
+  entry, hotplug, and RT worker plumbing.
+
+``irq-descriptor-action-state``
+  Direct entries: ``irqd_is_enabled_on_suspend()``,
+  ``irqd_is_wakeup_set()``, ``irqd_irq_disabled()``,
+  ``irqd_irq_masked()``, ``irqd_irq_inprogress()``,
+  ``irqd_is_wakeup_armed()``, ``irqd_is_forwarded_to_vcpu()``, and
+  ``irqd_can_reserve()``.
+
+  Rust owns descriptor state classification. C retains descriptor and action
+  layouts, locks, callbacks, tracing, and chip operations.
+
+``irq-resend-spurious-state``
+  Direct entries: ``irq_inject_interrupt()`` and ``noirqdebug_setup()``.
+
+  Rust owns injection admission and diagnostics configuration. C retains
+  descriptor lookup, irqchip retrigger, tasklets, timers, and reporting.
+
+``tasklet-softirq-state``
+  Direct entries: ``tasklet_trylock()``, ``tasklet_schedule()``,
+  ``tasklet_hi_schedule()``, ``tasklet_disable_nosync()``,
+  ``tasklet_disable_in_atomic()``, ``tasklet_disable()``, and
+  ``tasklet_enable()``.
+
+  Rust owns enable and disable transitions and schedule admission. C retains
+  intrusive tasklet lists, softirq vectors, atomic flags, and interrupt
+  boundaries.
+
+Stage D: scheduler internals
+----------------------------
+
+``sched-rq-lock-preemption-state``
+  Direct entries: ``task_cpu()``, ``set_task_cpu()``, ``task_is_runnable()``,
+  ``task_curr()``, ``sched_task_on_rq()``, and ``idle_cpu()``.
+
+  Rust owns task-to-CPU and runnable-state classification. C retains task and
+  runqueue layouts, locks, RCU, CPU maps, and scheduler classes.
+
+``sched-wake-proxy-queue-state``
+  Direct entries: ``set_tsk_need_resched()``, ``clear_tsk_need_resched()``,
+  ``test_tsk_need_resched()``, ``set_need_resched_current()``,
+  ``owner_on_cpu()``, and ``sched_proxy_exec()``.
+
+  Rust owns reschedule-flag and proxy-owner decisions. C retains thread flags,
+  runqueues, scheduler classes, atomics, and preemption control.
+
+``fair-entity-hierarchy-state``
+  Direct entries: ``avg_vruntime()``, ``update_zero_vruntime()``,
+  ``entity_eligible()``, and ``update_entity_lag()``.
+
+  Rust owns fair-entity virtual-time and lag calculations. C retains EEVDF
+  tree storage, load weights, clocks, cgroups, and runqueue locks.
+
+``rt-dl-runtime-state``
+  Direct entries: ``rt_prio()``, ``rt_or_dl_prio()``, ``rt_task()``,
+  ``rt_or_dl_task()``, ``rt_or_dl_task_policy()``, ``dl_prio()``,
+  ``dl_task()``, and ``dl_time_before()``.
+
+  Rust owns real-time and deadline classification and deadline ordering. C
+  retains priority and deadline storage, runqueues, timers, and bandwidth.
+
+``cpupri-topology-mask-state``
+  Direct entries: ``cpupri_init()`` and ``cpupri_cleanup()``.
+
+  Rust owns vector construction and teardown policy. C retains cpumask
+  allocation, atomics, barriers, topology access, and fallback storage.
+
+``load-idle-balance-state``
+  Direct entries: ``get_avenrun()``, ``calc_load_fold_active()``,
+  ``calc_global_load()``, and ``calc_global_load_tick()``.
+
+  Rust owns load folding and global load transitions. C retains runqueue
+  counters, nohz state, time reads, and CPU topology.
+
+``sched-hotplug-isolation-state``
+  Direct entries: ``sched_update_numa()``, ``sched_domains_numa_masks_set()``,
+  ``sched_domains_numa_masks_clear()``, ``sched_numa_find_closest()``,
+  ``sched_numa_find_nth_cpu()``, and ``sched_domains_free_llc_id()``.
+
+  Rust owns NUMA hotplug visibility and CPU search policy. C retains sched
+  domains, cpumasks, locks, RCU, topology arrays, and topology rebuild.
+
+Stage E: memory management and VFS object state
+-----------------------------------------------
+
+``mm-lifetime-state-ownership``
+  Direct entries: ``mm_flags_test()``, ``mm_flags_test_and_set()``,
+  ``mm_flags_test_and_clear()``, ``mm_flags_set()``, ``mm_flags_clear()``,
+  and ``mm_flags_clear_all()``.
+
+  Rust owns address-space flag transitions. C retains mm layout, atomics,
+  locks, and final teardown.
+
+``vma-maple-tree-state``
+  Direct entries: ``vma_init()``, ``vm_flags_init()``, ``vm_flags_reset()``,
+  ``vma_flags_reset_once()``, ``vm_flags_set()``, ``vm_flags_clear()``,
+  ``__vm_flags_mod()``, and ``vm_flags_mod()``.
+
+  Rust owns VMA construction and flag transitions. C retains VMA layout,
+  maple-tree storage, locks, page tables, and callbacks.
+
+``buddy-zone-allocator-state``
+  Direct entries: ``get_free_pages_noprof()``, ``get_zeroed_page_noprof()``,
+  and ``free_pages_exact()``.
+
+  Rust owns page allocation and exact-release policy. C retains buddy,
+  per-CPU lists, watermarks, reclaim, page tables, and address translation.
+
+``folio-page-cache-state``
+  Direct entries: ``folio_mapping()``, ``folio_flush_mapping()``,
+  ``folio_inode()``, ``mapping_large_folio_support()``,
+  ``mapping_pmd_folio_support()``, and ``mapping_max_folio_size()``.
+
+  Rust owns folio mapping and mapping-capability classification. C retains
+  folio and address-space layouts, xarray storage, and filesystem callbacks.
+
+``reclaim-migration-writeback-state``
+  Direct entries: ``remove_mapping()``, ``check_move_unevictable_folios()``,
+  and ``folio_free_swap()``.
+
+  Rust owns reclaim, unevictable, and swap-release coordination. C retains LRU
+  storage, folio flags, references, swap arrays, locks, and accounting.
+
+``slab-object-layout-state``
+  Direct entries: ``slab_is_available()``, ``kmem_cache_free_bulk()``,
+  ``kfree_nolock()``, and ``kfree_sensitive()``.
+
+  Rust owns availability and bulk/special free policy. C retains freelists,
+  sheaves, sanitizers, memory cgroups, and page classification.
+
+``dentry-inode-lock-state``
+  Direct entries: ``d_inode()``, ``d_inode_rcu()``, ``d_is_negative()``,
+  ``d_is_positive()``, ``inode_lock()``, ``inode_unlock()``,
+  ``inode_trylock()``, and ``inode_is_locked()``.
+
+  Rust owns dentry type and inode-lock wrappers. C retains dentry and inode
+  layouts, RCU, seals, rwsem implementation, and filesystem callbacks.
+
+Stage F: signals, block I/O, and networking
+-------------------------------------------
+
+``signal-queue-state-ownership``
+  Direct entries: ``sigaddset()``, ``sigdelset()``, ``sigismember()``,
+  ``sigisemptyset()``, ``sigemptyset()``, ``sigfillset()``,
+  ``init_sigpending()``, and ``valid_signal()``.
+
+  Rust owns signal-set construction, membership, and empty validation. C
+  retains bitmaps, queue layouts, locks, and delivery.
+
+``signal-task-freezer-state``
+  Direct entries: ``clear_notify_signal()``, ``__set_notify_signal()``,
+  ``set_notify_signal()``, ``task_sigpending()``, ``signal_pending()``,
+  ``__fatal_signal_pending()``, ``fatal_signal_pending()``, and
+  ``signal_pending_state()``.
+
+  Rust owns notification and pending-state classification. C retains thread
+  flags, task layout, locks, scheduler wakeups, and freezer entry.
+
+``fd-file-rcu-state``
+  Direct entries: ``files_lookup_fd_raw()``, ``files_lookup_fd_locked()``,
+  ``close_on_exec()``, ``fd_empty()``, ``BORROWED_FD()``, ``CLONED_FD()``,
+  ``fdput()``, and ``fdput_pos()``.
+
+  Rust owns descriptor lookup and borrowed-file state. C retains fdtable,
+  file layout, RCU, locks, and file references.
+
+``bio-request-state``
+  Direct entries: ``bio_flagged()``, ``bio_set_flag()``,
+  ``bio_clear_flag()``, ``bio_has_data()``, ``bio_get()``,
+  ``bio_list_add()``, ``bio_list_add_head()``, and ``bio_list_pop()``.
+
+  Rust owns BIO flags, reference acquisition, and list transitions. C retains
+  BIO and request layouts, allocation, block queues, and driver callbacks.
+
+``socket-transport-owner-state``
+  Direct entries: ``sk_peek_offset()``, ``sk_peek_offset_bwd()``,
+  ``sk_peek_offset_fwd()``, ``sock_owned_by_me()``,
+  ``sock_not_owned_by_me()``, ``sock_owned_by_user()``,
+  ``sock_owned_by_user_nocheck()``, and ``sock_release_ownership()``.
+
+  Rust owns socket ownership and peek-offset transitions. C retains sock
+  layout, locks, task layout, callbacks, and protocol state.
+
+``tcp-option-congestion-state``
+  Direct entries: ``tcp_ecn_mode_any()``, ``tcp_ecn_mode_rfc3168()``,
+  ``tcp_ecn_mode_accecn()``, ``tcp_ecn_disabled()``,
+  ``tcp_ecn_mode_pending()``, ``tcp_bound_to_half_wnd()``,
+  ``tcp_rto_max()``, and ``tcp_rto_min()``.
+
+  Rust owns TCP option-mode and timeout/window classification. C retains TCP
+  socket layout, timers, options, congestion callbacks, and packet paths.
+
+``route-neighbour-state``
+  Direct entries: ``rt_is_input_route()``, ``rt_is_output_route()``,
+  ``neigh_key_eq32()``, ``neigh_key_eq128()``, ``neigh_confirm()``,
+  ``neigh_release()``, ``neigh_clone()``, and ``neigh_event_send()``.
+
+  Rust owns route-direction and neighbour state classification. C retains
+  route and neighbour layouts, hash tables, locks, RCU, timers, and output.
+
+Completion gate
+---------------
+
+Each package must:
+
+* Record the exact entry set, C fallback, Rust module, and retained boundary
+  before production code changes.
+* Define the selected entries directly in Rust.
+* Remove the native C definition while preserving the complete C fallback.
+* Cover normal, failure, rollback, and SMP4 concurrent behavior.
+* Run Native, Fallback, C-only, KASAN, and PREEMPT_RT with lockdep on SMP1 and
+  SMP4.
+* Check symbols, export classes, external module ABI, disassembly, and helper
+  or adapter deltas.
+* Update the roadmap, coverage ledger, package document, and MAINTAINERS.
+* Pass rustfmt, Clippy, Rustdoc, focused Sphinx, W=1, strict checkpatch, and
+  ``git diff --check``.
+* Merge by fast-forward to ``master`` and ``rs`` and push all three refs
+  atomically.
+
+A stage gate remains closed until all seven packages pass. A failed gate
+blocks the next stage.

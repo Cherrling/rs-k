@@ -263,3 +263,16 @@ validation matrix passes. The three branches are pushed atomically.
 An oversized unit continues until its acceptance gate passes or an
 evidence-backed boundary decision replaces the implementation. A failed unit
 blocks later units instead of accumulating unverified migration work.
+
+Wave 5 work packages
+--------------------
+
+Wave 5 closes shared-state and second-layer entry boundaries left by Waves 1
+through 4. It starts with reference-bearing objects and moves outward through
+locking, time, scheduling, memory management, signals, block I/O, and
+networking. The exact entry set and startup audit are in
+:doc:`native-wave5-roadmap`.
+
+The wave has six stages with seven packages per stage. Wave 5 uses the same
+fallback, direct-entry, diagnostic, ABI, documentation, and atomic-push gates
+as Wave 4.
