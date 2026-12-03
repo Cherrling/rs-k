@@ -1147,6 +1147,13 @@ rust_unexported_symbols := \
 	__sys_recvmsg_sock \
 	__sys_recvmsg \
 	__sys_recvmmsg \
+	tcp_write_xmit \
+	tcp_queue_skb \
+	tcp_push \
+	tcp_send_mss \
+	tcp_remove_empty_skb \
+	__tcp_push_pending_frames \
+	tcp_push_one \
 	rust_bind_connect_test_reset \
 	rust_bind_connect_test_fail_next \
 	rust_bind_connect_test_count \
@@ -1163,6 +1170,10 @@ rust_unexported_symbols := \
 	rust_skb_clone_fragment_test_fail_next \
 	rust_skb_clone_fragment_test_count \
 	rust_skb_clone_fragment_test_failure_count \
+	rust_tcp_output_test_reset \
+	rust_tcp_output_test_fail_next \
+	rust_tcp_output_test_count \
+	rust_tcp_output_test_failure_count \
 	vfs_path_lookup \
 	vfs_path_parent_lookup \
 	rust_super_test_counter \

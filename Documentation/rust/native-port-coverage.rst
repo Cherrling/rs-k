@@ -7873,6 +7873,40 @@ missing-root-filesystem panic. PREEMPT_RT with lockdep production boots passed
 the same SMP1 and SMP4 startup gate. Native, fallback, and C-only symbol
 ownership checks passed.
 
+Native TCP output transitions
+-----------------------------
+
+Status: ``migrated``.
+
+Evidence: :doc:`native-tcp-output-transition`.
+
+Rust directly defines ``tcp_send_mss()``, ``tcp_queue_skb()``,
+``tcp_remove_empty_skb()``, ``tcp_push()``, ``__tcp_push_pending_frames()``,
+``tcp_push_one()``, and ``tcp_write_xmit()``. Rust owns MSS and size-goal
+selection, write-sequence publication, queue insertion, write-memory
+accounting order, empty-tail removal, forced and urgent push decisions,
+autocork barriers, pending and single-head dispatch, congestion admission,
+TSO and Nagle decisions, fragmentation, pacing stops, send accounting,
+congestion validation, loss-probe scheduling, and stalled results.
+
+C retains TCP, socket, skb, congestion-control, pacing, route, transport, and
+network-device layouts. C also retains queue list primitives, allocation,
+memory accounting, timers, statistics, transmit dispatch, and hardware
+boundaries. The helper ABI is in
+``include/linux/tcp-output-transition-rust.h``.
+
+Test: Native, KASAN, and PREEMPT_RT with lockdep passed SMP1 and SMP4 with six
+of six cases. Fallback and C-only passed SMP1 and SMP4 with four of four
+behavior cases. Coverage includes MSS and urgent size goals, empty-tail
+removal, corked pushes, pending frames, single-head dispatch, stalled output,
+four concurrent workers, all 64 stage counters, and 64 injected failures.
+Native, fallback, C-only, KASAN, and PREEMPT_RT production boots reached the
+expected missing-root-filesystem panic on SMP1 and SMP4. Native
+``rust/kernel.o`` defines all seven entries, while native TCP C objects define
+none. Fallback and C-only C objects retain the production implementations.
+The entries and test controls are absent from ``Module.symvers``. Focused
+rustfmt, Clippy, Rustdoc, and Rust Sphinx checks passed.
+
 Pending inventory
 -----------------
 
@@ -7924,9 +7958,9 @@ Core networking
   receive, transmit, route, neighbour, UDP, and TCP production paths. The
   page, network, route, neighbour, UDP, TCP Wave 2, Wave 3 receive-entry,
   TCP established receive, TCP state-input, socket bind and connect, and
-  socket listen and accept, socket send and receive message, and skb clone
-  and fragment boundaries are complete. A broader networking inventory
-  remains.
+  socket listen and accept, socket send and receive message, skb clone and
+  fragment, and TCP output transition boundaries are complete. A broader
+  networking inventory remains.
 
 Device drivers
   Status: ``pending``.

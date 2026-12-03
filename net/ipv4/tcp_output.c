@@ -49,16 +49,20 @@
 #include <linux/module.h>
 #include <linux/static_key.h>
 #include <linux/skbuff_ref.h>
+#include <linux/tcp-output-transition-rust.h>
 
 #include <trace/events/tcp.h>
+
+#ifndef CONFIG_RUST_TCP_OUTPUT_TRANSITION
+static bool tcp_write_xmit(struct sock *sk, unsigned int mss_now, int nonagle,
+			   int push_one, gfp_t gfp);
+static void tcp_queue_skb(struct sock *sk, struct sk_buff *skb);
+#endif
 
 void noinline tcp_mstamp_refresh(struct tcp_sock *tp)
 {
 	tcp_mstamp_refresh_inline(tp);
 }
-
-static bool tcp_write_xmit(struct sock *sk, unsigned int mss_now, int nonagle,
-			   int push_one, gfp_t gfp);
 
 /* Insert skb into rb tree, ordered by TCP_SKB_CB(skb)->seq */
 void tcp_rbtree_insert(struct rb_root *root, struct sk_buff *skb)
@@ -1740,6 +1744,7 @@ static int tcp_transmit_skb(struct sock *sk, struct sk_buff *skb, int clone_it,
  * NOTE: probe0 timer is not checked, do not forget tcp_push_pending_frames,
  * otherwise socket can stall.
  */
+#ifndef CONFIG_RUST_TCP_OUTPUT_TRANSITION
 static void tcp_queue_skb(struct sock *sk, struct sk_buff *skb)
 {
 	struct tcp_sock *tp = tcp_sk(sk);
@@ -1752,6 +1757,7 @@ static void tcp_queue_skb(struct sock *sk, struct sk_buff *skb)
 	sk_wmem_queued_add(sk, skb->truesize);
 	sk_mem_charge(sk, skb->truesize);
 }
+#endif /* !CONFIG_RUST_TCP_OUTPUT_TRANSITION */
 
 /* Initialize TSO segments for a packet. */
 static int tcp_set_skb_tso_segs(struct sk_buff *skb, unsigned int mss_now)
@@ -2961,6 +2967,7 @@ static void tcp_grow_skb(struct sock *sk, struct sk_buff *skb, int amount)
  * Returns true, if no segments are in flight and we have queued segments,
  * but cannot send anything now because of SWS or another problem.
  */
+#ifndef CONFIG_RUST_TCP_OUTPUT_TRANSITION
 static bool tcp_write_xmit(struct sock *sk, unsigned int mss_now, int nonagle,
 			   int push_one, gfp_t gfp)
 {
@@ -3095,6 +3102,7 @@ repair:
 	}
 	return !tp->packets_out && !tcp_write_queue_empty(sk);
 }
+#endif /* !CONFIG_RUST_TCP_OUTPUT_TRANSITION */
 
 bool tcp_schedule_loss_probe(struct sock *sk, bool advancing_rto)
 {
@@ -3232,6 +3240,7 @@ rearm_timer:
  * TCP_CORK or attempt at coalescing tiny packets.
  * The socket must be locked by the caller.
  */
+#ifndef CONFIG_RUST_TCP_OUTPUT_TRANSITION
 void __tcp_push_pending_frames(struct sock *sk, unsigned int cur_mss,
 			       int nonagle)
 {
@@ -3246,10 +3255,12 @@ void __tcp_push_pending_frames(struct sock *sk, unsigned int cur_mss,
 			   sk_gfp_mask(sk, GFP_ATOMIC)))
 		tcp_check_probe_timer(sk);
 }
+#endif /* !CONFIG_RUST_TCP_OUTPUT_TRANSITION */
 
 /* Send _single_ skb sitting at the send head. This function requires
  * true push pending frames to setup probe timer etc.
  */
+#ifndef CONFIG_RUST_TCP_OUTPUT_TRANSITION
 void tcp_push_one(struct sock *sk, unsigned int mss_now)
 {
 	struct sk_buff *skb = tcp_send_head(sk);
@@ -3258,6 +3269,312 @@ void tcp_push_one(struct sock *sk, unsigned int mss_now)
 
 	tcp_write_xmit(sk, mss_now, TCP_NAGLE_PUSH, 1, sk->sk_allocation);
 }
+#endif /* !CONFIG_RUST_TCP_OUTPUT_TRANSITION */
+
+#ifdef CONFIG_RUST_TCP_OUTPUT_TRANSITION
+
+unsigned int rust_helper_tcp_output_current_mss(struct sock *sk)
+{
+	return tcp_current_mss(sk);
+}
+
+struct sk_buff *rust_helper_tcp_output_write_tail(const struct sock *sk)
+{
+	return tcp_write_queue_tail(sk);
+}
+
+struct sk_buff *rust_helper_tcp_output_send_head(const struct sock *sk)
+{
+	return tcp_send_head(sk);
+}
+
+u32 rust_helper_tcp_output_skb_end_seq(const struct sk_buff *skb)
+{
+	return TCP_SKB_CB(skb)->end_seq;
+}
+
+u32 rust_helper_tcp_output_write_seq(const struct sock *sk)
+{
+	return READ_ONCE(tcp_sk(sk)->write_seq);
+}
+
+void rust_helper_tcp_output_set_write_seq(struct sock *sk, u32 seq)
+{
+	WRITE_ONCE(tcp_sk(sk)->write_seq, seq);
+}
+
+void rust_helper_tcp_output_header_release(struct sk_buff *skb)
+{
+	__skb_header_release(skb);
+}
+
+void rust_helper_tcp_output_psp_decrypted(struct sock *sk, struct sk_buff *skb)
+{
+	psp_enqueue_set_decrypted(sk, skb);
+}
+
+void rust_helper_tcp_output_enqueue(struct sock *sk, struct sk_buff *skb)
+{
+	tcp_add_write_queue_tail(sk, skb);
+}
+
+void rust_helper_tcp_output_wmem_charge(struct sock *sk, unsigned int size)
+{
+	sk_wmem_queued_add(sk, size);
+	sk_mem_charge(sk, size);
+}
+
+bool rust_helper_tcp_output_skb_seq_equal(const struct sk_buff *skb)
+{
+	return TCP_SKB_CB(skb)->seq == TCP_SKB_CB(skb)->end_seq;
+}
+
+void rust_helper_tcp_output_remove_empty(struct sock *sk, struct sk_buff *skb)
+{
+	tcp_unlink_write_queue(skb, sk);
+	if (tcp_write_queue_empty(sk))
+		tcp_chrono_stop(sk, TCP_CHRONO_BUSY);
+	tcp_wmem_free_skb(sk, skb);
+}
+
+gfp_t rust_helper_tcp_output_pending_gfp(struct sock *sk)
+{
+	return sk_gfp_mask(sk, GFP_ATOMIC);
+}
+
+gfp_t rust_helper_tcp_output_socket_gfp(const struct sock *sk)
+{
+	return sk->sk_allocation;
+}
+
+void rust_helper_tcp_output_check_probe(struct sock *sk)
+{
+	tcp_check_probe_timer(sk);
+}
+
+bool rust_helper_tcp_output_skb_is_last(const struct sock *sk,
+					const struct sk_buff *skb)
+{
+	return tcp_skb_is_last(sk, skb);
+}
+
+void rust_helper_tcp_output_refresh_mstamp(struct sock *sk)
+{
+	tcp_mstamp_refresh_inline(tcp_sk(sk));
+}
+
+bool rust_helper_tcp_output_accecn_beacon(struct sock *sk)
+{
+	struct tcp_sock *tp = tcp_sk(sk);
+
+	return tcp_ecn_mode_accecn(tp) && tcp_accecn_option_beacon_check(sk);
+}
+
+int rust_helper_tcp_output_mtu_probe(struct sock *sk)
+{
+	return tcp_mtu_probe(sk);
+}
+
+u32 rust_helper_tcp_output_tso_segs(struct sock *sk, unsigned int mss_now)
+{
+	return tcp_tso_segs(sk, mss_now);
+}
+
+bool rust_helper_tcp_output_repair_send(struct sock *sk, struct sk_buff *skb,
+					unsigned int mss_now)
+{
+	struct tcp_sock *tp = tcp_sk(sk);
+
+	if (likely(!tp->repair || tp->repair_queue != TCP_SEND_QUEUE))
+		return false;
+
+	tp->tcp_wstamp_ns = tp->tcp_clock_cache;
+	skb_set_delivery_time(skb, tp->tcp_wstamp_ns, SKB_CLOCK_MONOTONIC);
+	list_move_tail(&skb->tcp_tsorted_anchor, &tp->tsorted_sent_queue);
+	tcp_init_tso_segs(skb, mss_now);
+	return true;
+}
+
+bool rust_helper_tcp_output_pacing_check(struct sock *sk)
+{
+	return tcp_pacing_check(sk);
+}
+
+u32 rust_helper_tcp_output_cwnd_test(struct sock *sk)
+{
+	return tcp_cwnd_test(tcp_sk(sk));
+}
+
+void rust_helper_tcp_output_grow_skb(struct sock *sk, struct sk_buff *skb,
+				     unsigned int amount)
+{
+	tcp_grow_skb(sk, skb, amount);
+}
+
+unsigned int rust_helper_tcp_output_set_tso_segs(struct sk_buff *skb,
+						 unsigned int mss_now)
+{
+	return tcp_set_skb_tso_segs(skb, mss_now);
+}
+
+bool rust_helper_tcp_output_send_window_test(struct sock *sk,
+					     struct sk_buff *skb,
+					     unsigned int mss_now)
+{
+	return tcp_snd_wnd_test(tcp_sk(sk), skb, mss_now);
+}
+
+bool rust_helper_tcp_output_nagle_test(struct sock *sk, struct sk_buff *skb,
+				       unsigned int mss_now, int nonagle)
+{
+	return tcp_nagle_test(tcp_sk(sk), skb, mss_now, nonagle);
+}
+
+bool rust_helper_tcp_output_should_defer(struct sock *sk, struct sk_buff *skb,
+					 bool *is_cwnd_limited,
+					 bool *is_rwnd_limited, u32 max_segs)
+{
+	return tcp_tso_should_defer(sk, skb, is_cwnd_limited, is_rwnd_limited,
+				    max_segs);
+}
+
+bool rust_helper_tcp_output_urgent_mode(struct sock *sk)
+{
+	return tcp_urg_mode(tcp_sk(sk));
+}
+
+unsigned int rust_helper_tcp_output_mss_split_point(struct sock *sk,
+						    struct sk_buff *skb,
+						    unsigned int mss_now,
+						    u32 cwnd_quota,
+						    int nonagle)
+{
+	return tcp_mss_split_point(sk, skb, mss_now, cwnd_quota, nonagle);
+}
+
+int rust_helper_tcp_output_fragment(struct sock *sk, struct sk_buff *skb,
+				    unsigned int limit, unsigned int mss_now,
+				    gfp_t gfp)
+{
+	return tso_fragment(sk, skb, limit, mss_now, gfp);
+}
+
+bool rust_helper_tcp_output_small_queue_check(struct sock *sk,
+					      struct sk_buff *skb)
+{
+	return tcp_small_queue_check(sk, skb, 0);
+}
+
+bool rust_helper_tcp_output_skb_empty(struct sk_buff *skb)
+{
+	return TCP_SKB_CB(skb)->end_seq == TCP_SKB_CB(skb)->seq;
+}
+
+int rust_helper_tcp_output_transmit(struct sock *sk, struct sk_buff *skb,
+				    int clone_it, gfp_t gfp)
+{
+	return tcp_transmit_skb(sk, skb, clone_it, gfp);
+}
+
+void rust_helper_tcp_output_new_data_sent(struct sock *sk,
+					  struct sk_buff *skb)
+{
+	tcp_event_new_data_sent(sk, skb);
+}
+
+void rust_helper_tcp_output_minshall_update(struct sock *sk,
+					    unsigned int mss_now,
+					    struct sk_buff *skb)
+{
+	tcp_minshall_update(tcp_sk(sk), mss_now, skb);
+}
+
+int rust_helper_tcp_output_pcount(const struct sk_buff *skb)
+{
+	return tcp_skb_pcount(skb);
+}
+
+void rust_helper_tcp_output_chrono_start(struct sock *sk, int type)
+{
+	tcp_chrono_start(sk, (enum tcp_chrono)type);
+}
+
+void rust_helper_tcp_output_chrono_stop(struct sock *sk, int type)
+{
+	tcp_chrono_stop(sk, (enum tcp_chrono)type);
+}
+
+u32 rust_helper_tcp_output_in_flight(struct sock *sk)
+{
+	return tcp_packets_in_flight(tcp_sk(sk));
+}
+
+u32 rust_helper_tcp_output_snd_cwnd(struct sock *sk)
+{
+	return tcp_snd_cwnd(tcp_sk(sk));
+}
+
+void rust_helper_tcp_output_cwnd_validate(struct sock *sk,
+					  bool is_cwnd_limited)
+{
+	tcp_cwnd_validate(sk, is_cwnd_limited);
+}
+
+bool rust_helper_tcp_output_in_reduction(struct sock *sk)
+{
+	return tcp_in_cwnd_reduction(sk);
+}
+
+void rust_helper_tcp_output_reduction_out(struct sock *sk,
+					  unsigned int sent_pkts)
+{
+	tcp_sk(sk)->prr_out += sent_pkts;
+}
+
+void rust_helper_tcp_output_schedule_loss_probe(struct sock *sk)
+{
+	tcp_schedule_loss_probe(sk, false);
+}
+
+u32 rust_helper_tcp_output_packets_out(struct sock *sk)
+{
+	return READ_ONCE(tcp_sk(sk)->packets_out);
+}
+
+bool rust_helper_tcp_output_write_queue_empty(struct sock *sk)
+{
+	return tcp_write_queue_empty(sk);
+}
+
+unsigned int rust_helper_tcp_output_missing_bytes(struct sock *sk,
+						  struct sk_buff *skb,
+						  unsigned int quota,
+						  unsigned int mss_now)
+{
+	return quota * mss_now - skb->len;
+}
+
+unsigned int rust_helper_tcp_output_skb_len(const struct sk_buff *skb)
+{
+	return skb->len;
+}
+
+int rust_helper_tcp_output_skb_pcount(const struct sk_buff *skb)
+{
+	return tcp_skb_pcount(skb);
+}
+
+int rust_helper_tcp_output_tcb_flags(const struct sk_buff *skb)
+{
+	return TCP_SKB_CB(skb)->tcp_flags;
+}
+
+bool rust_helper_tcp_output_tcb_eor(const struct sk_buff *skb)
+{
+	return TCP_SKB_CB(skb)->eor;
+}
+
+#endif /* CONFIG_RUST_TCP_OUTPUT_TRANSITION */
 
 /* This function returns the amount that we can raise the
  * usable window based on the following constraints

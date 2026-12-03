@@ -63,6 +63,7 @@ more details.
     native-socket-lifecycle
     native-skb-lifecycle
     native-skb-clone-fragment
+    native-tcp-output-transition
     native-page-folio-release
     native-page-alloc-free
     native-slab-cache-lifecycle

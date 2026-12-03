@@ -3070,6 +3070,31 @@ config RUST_SKB_CLONE_FRAGMENT
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_TCP_OUTPUT_TRANSITION
+	bool "Rust implementation of TCP output transitions"
+	depends on INET && RUST && RUST_SKB_CLONE_FRAGMENT && \
+		   RUST_SOCKET_SENDMSG_RECVMSG
+	default y
+	help
+	  Use Rust to directly define TCP MSS and size-goal selection,
+	  write-queue publication, empty-tail removal, push and autocork
+	  decisions, pending-frame dispatch, single-head dispatch, and the
+	  core transmission loop.
+
+	  Rust owns queue publication order, MSS selection, cork and urgent
+	  transitions, congestion-window admission, Nagle and TSO defer
+	  decisions, fragmentation control, pacing stops, send accounting,
+	  loss-probe scheduling, and stalled-output results.
+
+	  C retains socket, TCP, skb, TSO, congestion-control, pacing, route,
+	  and network-device layouts and primitives.
+
+	  The complete C implementation remains available when this option is
+	  disabled.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_SLAB_CACHE_LIFECYCLE
 	bool "Rust implementation of slab cache lifecycle"
 	depends on RUST && SLUB

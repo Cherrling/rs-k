@@ -3497,6 +3497,22 @@ config SKB_CLONE_FRAGMENT_KUNIT_TEST
 
 	  If unsure, say N.
 
+config TCP_OUTPUT_TRANSITION_KUNIT_TEST
+	bool "KUnit test for TCP output transitions" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y && INET
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit tests for TCP MSS and size-goal
+	  selection, write-queue publication, empty-tail removal, push and
+	  autocork decisions, pending and single-head dispatch, the core
+	  transmission loop, stalled output, and concurrent send.
+
+	  The behavior cases run with either the C implementation or the
+	  native Rust implementation selected. Rust failure injection and
+	  observation counters run only with the native implementation.
+
+	  If unsure, say N.
+
 config PAGE_FOLIO_RELEASE_KUNIT_TEST
 	bool "KUnit test for page and folio release" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y && MMU

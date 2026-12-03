@@ -273,6 +273,7 @@
 #include <net/inet_ecn.h>
 #include <net/tcp.h>
 #include <net/tcp_ecn.h>
+#include <linux/tcp-output-transition-rust.h>
 #include <net/mptcp.h>
 #include <net/proto_memory.h>
 #include <net/xfrm.h>
@@ -737,6 +738,7 @@ static bool tcp_should_autocork(struct sock *sk, struct sk_buff *skb,
 	       tcp_skb_can_collapse_to(skb);
 }
 
+#ifndef CONFIG_RUST_TCP_OUTPUT_TRANSITION
 void tcp_push(struct sock *sk, int flags, int mss_now,
 	      int nonagle, int size_goal)
 {
@@ -771,6 +773,7 @@ void tcp_push(struct sock *sk, int flags, int mss_now,
 
 	__tcp_push_pending_frames(sk, mss_now, nonagle);
 }
+#endif /* !CONFIG_RUST_TCP_OUTPUT_TRANSITION */
 
 int tcp_splice_data_recv(read_descriptor_t *rd_desc, struct sk_buff *skb,
 			 unsigned int offset, size_t len)
@@ -978,6 +981,7 @@ static unsigned int tcp_xmit_size_goal(struct sock *sk, u32 mss_now,
 	return max(size_goal, mss_now);
 }
 
+#ifndef CONFIG_RUST_TCP_OUTPUT_TRANSITION
 int tcp_send_mss(struct sock *sk, int *size_goal, int flags)
 {
 	int mss_now;
@@ -987,6 +991,7 @@ int tcp_send_mss(struct sock *sk, int *size_goal, int flags)
 
 	return mss_now;
 }
+#endif /* !CONFIG_RUST_TCP_OUTPUT_TRANSITION */
 
 /* In some cases, sendmsg() could have added an skb to the write queue,
  * but failed adding payload on it. We need to remove it to consume less
@@ -994,6 +999,7 @@ int tcp_send_mss(struct sock *sk, int *size_goal, int flags)
  * epoll() users. Another reason is that tcp_write_xmit() does not like
  * finding an empty skb in the write queue.
  */
+#ifndef CONFIG_RUST_TCP_OUTPUT_TRANSITION
 void tcp_remove_empty_skb(struct sock *sk)
 {
 	struct sk_buff *skb = tcp_write_queue_tail(sk);
@@ -1005,6 +1011,74 @@ void tcp_remove_empty_skb(struct sock *sk)
 		tcp_wmem_free_skb(sk, skb);
 	}
 }
+#endif /* !CONFIG_RUST_TCP_OUTPUT_TRANSITION */
+
+#ifdef CONFIG_RUST_TCP_OUTPUT_TRANSITION
+
+unsigned int rust_helper_tcp_output_size_goal(struct sock *sk,
+					      unsigned int mss_now,
+					      bool large_allowed)
+{
+	return tcp_xmit_size_goal(sk, mss_now, large_allowed);
+}
+
+bool rust_helper_tcp_output_forced_push(const struct sock *sk)
+{
+	return forced_push(tcp_sk(sk));
+}
+
+void rust_helper_tcp_output_mark_push(struct sock *sk, struct sk_buff *skb)
+{
+	tcp_mark_push(tcp_sk(sk), skb);
+}
+
+void rust_helper_tcp_output_mark_urgent(struct sock *sk, int flags)
+{
+	tcp_mark_urg(tcp_sk(sk), flags);
+}
+
+bool rust_helper_tcp_output_should_autocork(struct sock *sk,
+					    struct sk_buff *skb,
+					    int size_goal)
+{
+	return tcp_should_autocork(sk, skb, size_goal);
+}
+
+bool rust_helper_tcp_output_throttle_autocork(struct sock *sk)
+{
+	if (test_bit(TSQ_THROTTLED, &sk->sk_tsq_flags))
+		return false;
+
+	NET_INC_STATS(sock_net(sk), LINUX_MIB_TCPAUTOCORKING);
+	set_bit(TSQ_THROTTLED, &sk->sk_tsq_flags);
+	/* Order TSQ_THROTTLED before the transmit-completion recheck. */
+	smp_mb__after_atomic();
+	return true;
+}
+
+void rust_helper_tcp_output_autocork_barrier(void)
+{
+	/* Pair with completion writes before the caller rechecks wmem. */
+	smp_mb__after_atomic();
+}
+
+bool rust_helper_tcp_output_autocork_completed(struct sock *sk,
+					       const struct sk_buff *skb)
+{
+	return refcount_read(&sk->sk_wmem_alloc) > skb->truesize;
+}
+
+int rust_helper_tcp_output_sk_state(const struct sock *sk)
+{
+	return sk->sk_state;
+}
+
+unsigned int rust_helper_tcp_output_skb_truesize(const struct sk_buff *skb)
+{
+	return skb->truesize;
+}
+
+#endif /* CONFIG_RUST_TCP_OUTPUT_TRANSITION */
 
 /* skb changing from pure zc to mixed, must charge zc */
 static int tcp_downgrade_zcopy_pure(struct sock *sk, struct sk_buff *skb)
