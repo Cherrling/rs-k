@@ -620,6 +620,12 @@ rust_non_gpl_exports := \
 	consume_skb \
 	napi_consume_skb \
 	skb_clone \
+	__pskb_copy_fclone \
+	pskb_expand_head \
+	__skb_unclone_keeptruesize \
+	skb_copy_expand \
+	skb_split \
+	skb_shift \
 	__skb_recv_udp \
 	__folio_put \
 	folios_put_refs \
@@ -1153,6 +1159,10 @@ rust_unexported_symbols := \
 	rust_socket_sendmsg_recvmsg_test_fail_next \
 	rust_socket_sendmsg_recvmsg_test_count \
 	rust_socket_sendmsg_recvmsg_test_failure_count \
+	rust_skb_clone_fragment_test_reset \
+	rust_skb_clone_fragment_test_fail_next \
+	rust_skb_clone_fragment_test_count \
+	rust_skb_clone_fragment_test_failure_count \
 	vfs_path_lookup \
 	vfs_path_parent_lookup \
 	rust_super_test_counter \

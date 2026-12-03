@@ -3046,6 +3046,30 @@ config RUST_SKB_LIFECYCLE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_SKB_CLONE_FRAGMENT
+	bool "Rust implementation of skb clone and fragment state"
+	depends on NET && RUST && RUST_SKB_LIFECYCLE
+	default y
+	help
+	  Use Rust to directly define private-head skb copies, head expansion,
+	  full-copy expansion, fragment splitting, fragment shifting, and
+	  shared-head unclone transitions.
+
+	  Rust owns linear and paged ownership transfer, fragment references,
+	  frag-list references, zero-copy sharing, allocation failure rollback,
+	  head publication, split and merge decisions, compacted fragment
+	  state, and partial-transfer rollback.
+
+	  C retains the skb and shared-info layouts, allocation and page
+	  reference primitives, zero-copy conversion, checksum state, page-pool
+	  recycling, and DMA and hardware boundaries.
+
+	  The complete C implementation remains available when this option is
+	  disabled.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_SLAB_CACHE_LIFECYCLE
 	bool "Rust implementation of slab cache lifecycle"
 	depends on RUST && SLUB

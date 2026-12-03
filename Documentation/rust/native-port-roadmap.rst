@@ -164,7 +164,7 @@ E      35     ``truncate-metadata``         complete       Truncate and metadata
 F      36     ``socket-bind-connect``       complete       Local identity and connect state.
 F      37     ``socket-listen-accept``      complete       Listener and accept transitions.
 F      38     ``socket-sendmsg-recvmsg``    complete       Message copy and ownership transfer.
-F      39     ``skb-clone-fragment``        pending        SKB clone and fragment ownership.
+F      39     ``skb-clone-fragment``        complete       SKB clone and fragment ownership.
 F      40     ``tcp-output-transition``     pending        Output queue and send transitions.
 F      41     ``tcp-retransmit-path``       pending        Retransmit selection and recovery.
 F      42     ``tcp-close-timers``          pending        Close state and timer ownership.

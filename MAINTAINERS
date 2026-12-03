@@ -19606,11 +19606,13 @@ M:	Kuniyuki Iwashima <kuniyu@google.com>
 M:	Paolo Abeni <pabeni@redhat.com>
 M:	Willem de Bruijn <willemb@google.com>
 S:	Maintained
+F:	Documentation/rust/native-skb-clone-fragment.rst
 F:	Documentation/rust/native-skb-lifecycle.rst
 F:	Documentation/rust/native-socket-bind-connect.rst
 F:	Documentation/rust/native-socket-listen-accept.rst
 F:	Documentation/rust/native-socket-lifecycle.rst
 F:	Documentation/rust/native-socket-sendmsg-recvmsg.rst
+F:	include/linux/skb-clone-fragment-rust.h
 F:	include/linux/skb-lifecycle-rust.h
 F:	include/linux/sock_diag.h
 F:	include/linux/socket-bind-connect-rust.h
@@ -19623,6 +19625,7 @@ F:	include/net/sock.h
 F:	include/net/sock_reuseport.h
 F:	include/uapi/linux/socket.h
 F:	lib/tests/skb_lifecycle_kunit.c
+F:	lib/tests/test_skb_clone_fragment.c
 F:	lib/tests/test_socket_bind_connect.c
 F:	lib/tests/test_socket_listen_accept.c
 F:	lib/tests/test_socket_sendmsg_recvmsg.c
@@ -19631,6 +19634,7 @@ F:	net/core/*sock*
 F:	net/core/scm.c
 F:	net/core/skbuff.c
 F:	net/socket.c
+F:	rust/kernel/skb_clone_fragment.rs
 F:	rust/kernel/skb_lifecycle.rs
 F:	rust/kernel/socket_bind_connect.rs
 F:	rust/kernel/socket_listen_accept.rs

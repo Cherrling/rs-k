@@ -3525,6 +3525,50 @@ Risk: A wrong cache, NUMA, fclone, reference, NAPI, trace, destructor, or
 shared-data decision can corrupt a per-CPU cache, leak a resource, free an skb
 too early, or report an incorrect release reason.
 
+Native skb clone and fragment state
+-----------------------------------
+
+Status: ``migrated``.
+
+Evidence: :doc:`native-skb-clone-fragment`.
+
+Rust directly defines ``__pskb_copy_fclone()``, ``pskb_expand_head()``,
+``__skb_unclone_keeptruesize()``, ``skb_copy_expand()``, ``skb_split()``, and
+``skb_shift()``. Rust owns allocation-size decisions, linear copy order, paged
+fragment and frag-list references, zero-copy sharing, failure unwind, head
+publication, true-size adjustment, split boundaries, fragment transfer,
+coalescing, compaction, and rollback.
+
+C retains the skb and shared-info layouts. C also retains allocation, page and
+netmem references, fragment orphan callbacks, zero-copy conversion, checksum
+state, page-pool recycling, DMA, and hardware boundaries. The narrow helper
+ABI is in ``include/linux/skb-clone-fragment-rust.h``.
+
+Test: Native, KASAN, and PREEMPT_RT with lockdep passed SMP1 and SMP4 with 11
+of 11 cases. Fallback and C-only passed SMP1 and SMP4 with 10 of 10 behavior
+cases. Coverage includes private-head copies with fragments and frag lists,
+cloned head expansion, true-size-preserving uncloning, full-copy expansion,
+inside-header and inside-fragment splits, full, partial, and coalesced
+fragment shifts, all 80 stage counters, 80 injected failures, and four
+concurrent work items. Native, fallback, and C-only production boots reached
+the expected missing-root-filesystem panic on SMP1 and SMP4.
+
+Native ``rust/kernel.o`` defines all six entries. Native
+``net/core/skbuff.o`` defines none. Fallback and C-only
+``net/core/skbuff.o`` retain all six definitions. Native
+``Module.symvers`` contains the four ordinary exports.
+``__skb_unclone_keeptruesize()`` and ``skb_shift()`` remain unexported.
+Disassembly shows complete Rust implementations without a public C tail-call
+adapter.
+
+Rustfmt, Clippy, Rustdoc, focused Sphinx, strict checkpatch, and
+``git diff --check`` pass.
+
+Risk: A wrong fragment or frag-list reference can free memory during use. A
+wrong head publication order can calculate shared-info from a transient
+offset. A wrong split or shift boundary can duplicate an extent or publish a
+length that disagrees with paged data.
+
 Page and folio release
 ----------------------
 
@@ -7880,8 +7924,9 @@ Core networking
   receive, transmit, route, neighbour, UDP, and TCP production paths. The
   page, network, route, neighbour, UDP, TCP Wave 2, Wave 3 receive-entry,
   TCP established receive, TCP state-input, socket bind and connect, and
-  socket listen and accept, and socket send and receive message boundaries
-  are complete. A broader networking inventory remains.
+  socket listen and accept, socket send and receive message, and skb clone
+  and fragment boundaries are complete. A broader networking inventory
+  remains.
 
 Device drivers
   Status: ``pending``.

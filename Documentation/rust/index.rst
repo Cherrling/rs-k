@@ -62,6 +62,7 @@ more details.
     native-socket-sendmsg-recvmsg
     native-socket-lifecycle
     native-skb-lifecycle
+    native-skb-clone-fragment
     native-page-folio-release
     native-page-alloc-free
     native-slab-cache-lifecycle

@@ -52,6 +52,7 @@
 #include <linux/string.h>
 #include <linux/skbuff.h>
 #include <linux/skbuff_ref.h>
+#include <linux/skb-clone-fragment-rust.h>
 #include <linux/skb-lifecycle-rust.h>
 #include <linux/splice.h>
 #include <linux/cache.h>
@@ -2484,6 +2485,259 @@ u32 rust_helper_skb_fclone_state(const struct sk_buff *skb)
 
 #endif /* CONFIG_RUST_SKB_LIFECYCLE */
 
+#ifdef CONFIG_RUST_SKB_CLONE_FRAGMENT
+
+const struct skb_shared_info *
+rust_helper_skb_clone_frag_shinfo(const struct sk_buff *skb)
+{
+	return skb_shinfo(skb);
+}
+
+struct skb_shared_info *
+rust_helper_skb_clone_frag_shinfo_mut(struct sk_buff *skb)
+{
+	return skb_shinfo(skb);
+}
+
+unsigned int rust_helper_skb_clone_frag_headlen(const struct sk_buff *skb)
+{
+	return skb_headlen(skb);
+}
+
+unsigned int rust_helper_skb_clone_frag_headroom(const struct sk_buff *skb)
+{
+	return skb_headroom(skb);
+}
+
+unsigned int rust_helper_skb_clone_frag_end_offset(const struct sk_buff *skb)
+{
+	return skb_end_offset(skb);
+}
+
+unsigned int rust_helper_skb_clone_frag_shinfo_prefix(unsigned int nr_frags)
+{
+	return offsetof(struct skb_shared_info, frags[nr_frags]);
+}
+
+int rust_helper_skb_clone_frag_alloc_rx_flag(const struct sk_buff *skb)
+{
+	if (skb_pfmemalloc(skb))
+		return SKB_ALLOC_RX;
+	return 0;
+}
+
+bool rust_helper_skb_clone_frag_is_readable(const struct sk_buff *skb)
+{
+	return skb_frags_readable(skb);
+}
+
+bool rust_helper_skb_clone_frag_unreadable(const struct sk_buff *skb)
+{
+	return skb->unreadable;
+}
+
+bool rust_helper_skb_clone_frag_has_frag_list(const struct sk_buff *skb)
+{
+	return skb_has_frag_list(skb);
+}
+
+bool rust_helper_skb_clone_frag_has_zcopy(struct sk_buff *skb)
+{
+	return skb_zcopy(skb);
+}
+
+bool rust_helper_skb_clone_frag_zcopy_managed(const struct sk_buff *skb)
+{
+	return skb_zcopy_managed(skb);
+}
+
+bool rust_helper_skb_clone_frag_same_pp(const struct sk_buff *first,
+					const struct sk_buff *second)
+{
+	return first->pp_recycle == second->pp_recycle;
+}
+
+bool rust_helper_skb_clone_frag_same_decrypted(const struct sk_buff *first,
+					       const struct sk_buff *second)
+{
+	return !skb_cmp_decrypted(first, second);
+}
+
+bool rust_helper_skb_clone_frag_can_coalesce(struct sk_buff *skb, int index,
+					     netmem_ref netmem, int offset)
+{
+	return skb_can_coalesce_netmem(skb, index, netmem, offset);
+}
+
+void *rust_helper_skb_clone_frag_alloc_head(unsigned int *size,
+					    gfp_t gfp_mask, int node,
+					    struct sk_buff *skb)
+{
+	return kmalloc_reserve(size, gfp_mask, node, skb);
+}
+
+unsigned int rust_helper_skb_clone_frag_with_overhead(unsigned int size)
+{
+	return SKB_WITH_OVERHEAD(size);
+}
+
+void rust_helper_skb_clone_frag_free_head(void *data)
+{
+	skb_kfree_head(data);
+}
+
+void rust_helper_skb_clone_frag_free_old_head(struct sk_buff *skb)
+{
+	skb_free_head(skb);
+}
+
+void rust_helper_skb_clone_frag_prepare_copy(struct sk_buff *skb,
+					     unsigned int headroom,
+					     unsigned int len)
+{
+	skb_reserve(skb, headroom);
+	skb_put(skb, len);
+}
+
+void rust_helper_skb_clone_frag_put(struct sk_buff *skb, unsigned int len)
+{
+	skb_put(skb, len);
+}
+
+void rust_helper_skb_clone_frag_copy_head(const struct sk_buff *source,
+					  void *destination,
+					  unsigned int offset)
+{
+	memcpy(destination + offset, source->head,
+	       skb_tail_pointer(source) - source->head);
+}
+
+void rust_helper_skb_clone_frag_copy_linear(const struct sk_buff *source,
+					    void *destination,
+					    unsigned int len)
+{
+	skb_copy_from_linear_data(source, destination, len);
+}
+
+void rust_helper_skb_clone_frag_copy_linear_offset(const struct sk_buff *source,
+						   unsigned int offset,
+						   void *destination,
+						   unsigned int len)
+{
+	skb_copy_from_linear_data_offset(source, offset, destination, len);
+}
+
+int rust_helper_skb_clone_frag_orphan(struct sk_buff *skb, gfp_t gfp_mask)
+{
+	return skb_orphan_frags(skb, gfp_mask);
+}
+
+int rust_helper_skb_clone_frag_zcopy_clone(struct sk_buff *destination,
+					   struct sk_buff *source,
+					   gfp_t gfp_mask)
+{
+	return skb_zerocopy_clone(destination, source, gfp_mask);
+}
+
+void rust_helper_skb_clone_frag_get_net_zcopy(struct sk_buff *skb)
+{
+	net_zcopy_get(skb_uarg(skb));
+}
+
+void rust_helper_skb_clone_frag_ref_index(struct sk_buff *skb, int index)
+{
+	skb_frag_ref(skb, index);
+}
+
+void rust_helper_skb_clone_frag_unref_index(struct sk_buff *skb, int index)
+{
+	skb_frag_unref(skb, index);
+}
+
+void rust_helper_skb_clone_frag_unref_pointer(skb_frag_t *frag, bool recycle)
+{
+	__skb_frag_unref(frag, recycle);
+}
+
+void rust_helper_skb_clone_frag_skb_get(struct sk_buff *skb)
+{
+	skb_get(skb);
+}
+
+bool rust_helper_skb_clone_frag_adjust_truesize(const struct sk_buff *skb)
+{
+	return !skb->sk || skb->destructor == sock_edemux;
+}
+
+void rust_helper_skb_clone_frag_add_offsets(struct sk_buff *skb,
+					    long data_offset,
+					    unsigned int tail_offset)
+{
+	skb->data += data_offset;
+#ifdef NET_SKBUFF_DATA_USES_OFFSET
+	skb->tail += tail_offset;
+#else
+	skb->tail += data_offset;
+#endif
+}
+
+void rust_helper_skb_clone_frag_set_end_offset(struct sk_buff *skb,
+					       unsigned int offset)
+{
+	skb_set_end_offset(skb, offset);
+}
+
+void rust_helper_skb_clone_frag_set_dataref(struct sk_buff *skb)
+{
+	atomic_set(&skb_shinfo(skb)->dataref, 1);
+}
+
+void rust_helper_skb_clone_frag_set_tail_pointer(struct sk_buff *skb,
+						 unsigned int offset)
+{
+	skb_set_tail_pointer(skb, offset);
+}
+
+void rust_helper_skb_clone_frag_headers_update(struct sk_buff *skb,
+					       int offset)
+{
+	skb_headers_offset_update(skb, offset);
+}
+
+void rust_helper_skb_clone_frag_set_ip_summed(struct sk_buff *skb, int value)
+{
+	skb->ip_summed = value;
+}
+
+void rust_helper_skb_clone_frag_set_unreadable(struct sk_buff *skb)
+{
+	skb->unreadable = true;
+}
+
+void rust_helper_skb_clone_frag_len_add(struct sk_buff *skb, int delta)
+{
+	skb_len_add(skb, delta);
+}
+
+void rust_helper_skb_clone_frag_downgrade_managed(struct sk_buff *skb)
+{
+	skb_zcopy_downgrade_managed(skb);
+}
+
+int rust_helper_skb_clone_frag_unclone_keep(struct sk_buff *skb)
+{
+	return skb_unclone_keeptruesize(skb, GFP_ATOMIC);
+}
+
+void rust_helper_skb_clone_frag_check_shift(const struct sk_buff *target,
+					    const struct sk_buff *source)
+{
+	DEBUG_NET_WARN_ON_ONCE(target->pp_recycle != source->pp_recycle);
+	DEBUG_NET_WARN_ON_ONCE(skb_cmp_decrypted(target, source));
+}
+
+#endif /* CONFIG_RUST_SKB_CLONE_FRAGMENT */
+
 void skb_headers_offset_update(struct sk_buff *skb, int off)
 {
 	/* Only adjust this if it actually is csum_start rather than csum */
@@ -2582,6 +2836,7 @@ EXPORT_SYMBOL(skb_copy);
  *	The returned buffer has a reference count of 1.
  */
 
+#ifndef CONFIG_RUST_SKB_CLONE_FRAGMENT
 struct sk_buff *__pskb_copy_fclone(struct sk_buff *skb, int headroom,
 				   gfp_t gfp_mask, bool fclone)
 {
@@ -2629,6 +2884,7 @@ struct sk_buff *__pskb_copy_fclone(struct sk_buff *skb, int headroom,
 out:
 	return n;
 }
+#endif /* !CONFIG_RUST_SKB_CLONE_FRAGMENT */
 EXPORT_SYMBOL(__pskb_copy_fclone);
 
 /**
@@ -2651,6 +2907,7 @@ EXPORT_SYMBOL(__pskb_copy_fclone);
  *	the way before writing to &sk_buff->data.
  */
 
+#ifndef CONFIG_RUST_SKB_CLONE_FRAGMENT
 int pskb_expand_head(struct sk_buff *skb, int nhead, int ntail,
 		     gfp_t gfp_mask)
 {
@@ -2734,6 +2991,7 @@ nofrags:
 nodata:
 	return -ENOMEM;
 }
+#endif /* !CONFIG_RUST_SKB_CLONE_FRAGMENT */
 EXPORT_SYMBOL(pskb_expand_head);
 
 /* Make private copy of skb with writable head and some headroom */
@@ -2758,6 +3016,7 @@ struct sk_buff *skb_realloc_headroom(struct sk_buff *skb, unsigned int headroom)
 EXPORT_SYMBOL(skb_realloc_headroom);
 
 /* Note: We plan to rework this in linux-6.4 */
+#ifndef CONFIG_RUST_SKB_CLONE_FRAGMENT
 int __skb_unclone_keeptruesize(struct sk_buff *skb, gfp_t pri)
 {
 	unsigned int saved_end_offset, saved_truesize;
@@ -2789,6 +3048,7 @@ int __skb_unclone_keeptruesize(struct sk_buff *skb, gfp_t pri)
 
 	return 0;
 }
+#endif /* !CONFIG_RUST_SKB_CLONE_FRAGMENT */
 
 /**
  *	skb_expand_head - reallocate header of &sk_buff
@@ -2859,6 +3119,7 @@ EXPORT_SYMBOL(skb_expand_head);
  *	You must pass %GFP_ATOMIC as the allocation priority if this function
  *	is called from an interrupt.
  */
+#ifndef CONFIG_RUST_SKB_CLONE_FRAGMENT
 struct sk_buff *skb_copy_expand(const struct sk_buff *skb,
 				int newheadroom, int newtailroom,
 				gfp_t gfp_mask)
@@ -2905,6 +3166,7 @@ struct sk_buff *skb_copy_expand(const struct sk_buff *skb,
 
 	return n;
 }
+#endif /* !CONFIG_RUST_SKB_CLONE_FRAGMENT */
 EXPORT_SYMBOL(skb_copy_expand);
 
 /**
@@ -4544,6 +4806,7 @@ void skb_append(struct sk_buff *old, struct sk_buff *newsk, struct sk_buff_head 
 }
 EXPORT_SYMBOL(skb_append);
 
+#ifndef CONFIG_RUST_SKB_CLONE_FRAGMENT
 static inline void skb_split_inside_header(struct sk_buff *skb,
 					   struct sk_buff* skb1,
 					   const u32 len, const int pos)
@@ -4615,6 +4878,9 @@ static inline void skb_split_no_header(struct sk_buff *skb,
  * @skb1: the buffer to receive the second part
  * @len: new length for skb
  */
+#endif /* !CONFIG_RUST_SKB_CLONE_FRAGMENT */
+
+#ifndef CONFIG_RUST_SKB_CLONE_FRAGMENT
 void skb_split(struct sk_buff *skb, struct sk_buff *skb1, const u32 len)
 {
 	int pos = skb_headlen(skb);
@@ -4629,16 +4895,19 @@ void skb_split(struct sk_buff *skb, struct sk_buff *skb1, const u32 len)
 	else		/* Second chunk has no header, nothing to copy. */
 		skb_split_no_header(skb, skb1, len, pos);
 }
+#endif /* !CONFIG_RUST_SKB_CLONE_FRAGMENT */
 EXPORT_SYMBOL(skb_split);
 
 /* Shifting from/to a cloned skb is a no-go.
  *
  * Caller cannot keep skb_shinfo related pointers past calling here!
  */
+#ifndef CONFIG_RUST_SKB_CLONE_FRAGMENT
 static int skb_prepare_for_shift(struct sk_buff *skb)
 {
 	return skb_unclone_keeptruesize(skb, GFP_ATOMIC);
 }
+#endif /* !CONFIG_RUST_SKB_CLONE_FRAGMENT */
 
 /**
  * skb_shift - Shifts paged data partially from skb to another
@@ -4658,6 +4927,7 @@ static int skb_prepare_for_shift(struct sk_buff *skb)
  * TODO: full sized shift could be optimized but that would need
  * specialized skb free'er to handle frags without up-to-date nr_frags.
  */
+#ifndef CONFIG_RUST_SKB_CLONE_FRAGMENT
 int skb_shift(struct sk_buff *tgt, struct sk_buff *skb, int shiftlen)
 {
 	int from, to, merge, todo;
@@ -4776,6 +5046,7 @@ onlymerged:
 
 	return shiftlen;
 }
+#endif /* !CONFIG_RUST_SKB_CLONE_FRAGMENT */
 
 /**
  * skb_prepare_seq_read - Prepare a sequential read of skb data
