@@ -7969,6 +7969,27 @@ policy, four concurrent close workers, all 97 stage counters, and 97 failure
 checkpoints. All five build variants pass the SMP1 and SMP4 production boot
 gate.
 
+Native fair-class task tick
+---------------------------
+
+Status: ``migrated``.
+
+Evidence: :doc:`native-fair-task-tick`.
+
+Rust directly defines ``task_tick_fair()``. Rust owns fair-entity hierarchy
+traversal, per-level tick and weight propagation, root reweighting, queued
+return, and NUMA, cache, misfit, overutilization, and core tick order.
+
+C retains scheduler and runqueue layouts, EEVDF operations, hierarchical
+weight calculation, scheduler callbacks, locking, capacity policy, and the
+complete fallback implementation.
+
+Test: Native, KASAN, and PREEMPT_RT with lockdep KUnit runs pass eight cases
+on SMP1 and SMP4. Fallback and C-only runs pass three behavior cases on SMP1
+and SMP4. Coverage includes real ticks, four concurrent workers, repeated
+worker lifecycles, tick-plan decisions, all 13 stage counters, and 13 failure
+checkpoints.
+
 Pending inventory
 -----------------
 

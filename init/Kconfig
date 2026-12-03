@@ -1411,6 +1411,23 @@ config RUST_SCHED_FAIR_WAKE_AFFINE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_SCHED_FAIR_TASK_TICK
+	bool "Rust implementation of fair-class task tick"
+	depends on RUST
+	default y
+	help
+	  Use Rust to directly define the production task_tick_fair() entry.
+	  Rust owns fair-entity hierarchy traversal, tick and weight propagation,
+	  root-entity reweighting, queued early return, and the Numa, cache,
+	  misfit, overutilized, and core tick order.
+
+	  Fair-entity and runqueue layouts, EEVDF tick updates, symmetric
+	  wakeup balancing, cache affinity, misfit and overutilization policy,
+	  core scheduling, and the fallback definition remain in C.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_SCHED_FAIR_IDLE_SIBLING
 	bool "Rust implementation of fair-class idle sibling selection"
 	depends on RUST && SMP

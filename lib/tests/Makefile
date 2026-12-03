@@ -32,6 +32,7 @@ obj-$(CONFIG_SCHED_FAIR_ENQUEUE_KUNIT_TEST) += test_sched_fair_enqueue.o
 obj-$(CONFIG_SCHED_FAIR_DEQUEUE_KUNIT_TEST) += test_sched_fair_dequeue.o
 obj-$(CONFIG_SCHED_FAIR_RUNTIME_KUNIT_TEST) += test_sched_fair_runtime.o
 obj-$(CONFIG_SCHED_FAIR_WAKE_KUNIT_TEST) += test_sched_fair_wake.o
+obj-$(CONFIG_SCHED_FAIR_TASK_TICK_KUNIT_TEST) += test_sched_fair_tick.o
 obj-$(CONFIG_SCHED_FAIR_IDLE_SIBLING_KUNIT_TEST) += test_sched_fair_idle.o
 obj-$(CONFIG_SCHED_RT_PLACE_PICK_KUNIT_TEST) += test_sched_rt.o
 obj-$(CONFIG_SCHED_DL_ADMIT_PICK_KUNIT_TEST) += test_sched_dl.o

@@ -1353,6 +1353,13 @@ rust_unexported_symbols := \
 	rust_sched_fair_wake_test_failure_count \
 	rust_sched_fair_wake_test_fail_next \
 	rust_sched_fair_wake_test_should_fail \
+	task_tick_fair \
+	rust_sched_fair_tick_test_plan \
+	rust_sched_fair_tick_test_observe_all \
+	rust_sched_fair_tick_test_reset \
+	rust_sched_fair_tick_test_count \
+	rust_sched_fair_tick_test_failure_count \
+	rust_sched_fair_tick_test_fail_next \
 	exchange_tids \
 	exit_creds \
 	free_pid \

@@ -16467,6 +16467,7 @@ static inline void task_tick_core(struct rq *rq, struct task_struct *curr) {}
  * and everything must be accessed through the @rq and @curr passed in
  * parameters.
  */
+#ifndef CONFIG_RUST_SCHED_FAIR_TASK_TICK
 static void task_tick_fair(struct rq *rq, struct task_struct *curr, int queued)
 {
 	struct sched_entity *se = &curr->se;
@@ -16499,6 +16500,84 @@ static void task_tick_fair(struct rq *rq, struct task_struct *curr, int queued)
 
 	task_tick_core(rq, curr);
 }
+#else
+bool rust_helper_sched_fair_tick_on_rq(const struct task_struct *p)
+{
+	return p->se.on_rq;
+}
+
+struct sched_entity *
+rust_helper_sched_fair_tick_task_entity(struct task_struct *p)
+{
+	return &p->se;
+}
+
+struct sched_entity *
+rust_helper_sched_fair_tick_parent(const struct sched_entity *se)
+{
+	return se->parent;
+}
+
+struct cfs_rq *rust_helper_sched_fair_tick_cfs_rq(struct sched_entity *se)
+{
+	return cfs_rq_of(se);
+}
+
+unsigned long rust_helper_sched_fair_tick_nice_zero_load(void)
+{
+	return NICE_0_LOAD;
+}
+
+void rust_helper_sched_fair_tick_entity(struct cfs_rq *cfs_rq,
+					struct sched_entity *se, int queued)
+{
+	entity_tick(cfs_rq, se, queued);
+}
+
+unsigned long rust_helper_sched_fair_tick_weight(struct cfs_rq *cfs_rq,
+						 struct sched_entity *se,
+						 unsigned long weight)
+{
+	return __calc_prop_weight(cfs_rq, se, weight);
+}
+
+void rust_helper_sched_fair_tick_reweight(struct cfs_rq *cfs_rq,
+					  struct sched_entity *se,
+					  unsigned long weight)
+{
+	reweight_eevdf(cfs_rq, se, weight, se->on_rq);
+}
+
+bool rust_helper_sched_fair_tick_numa_enabled(void)
+{
+	return static_branch_unlikely(&sched_numa_balancing);
+}
+
+void rust_helper_sched_fair_tick_numa(struct rq *rq, struct task_struct *p)
+{
+	task_tick_numa(rq, p);
+}
+
+void rust_helper_sched_fair_tick_cache(struct rq *rq, struct task_struct *p)
+{
+	task_tick_cache(rq, p);
+}
+
+void rust_helper_sched_fair_tick_misfit(struct task_struct *p, struct rq *rq)
+{
+	update_misfit_status(p, rq);
+}
+
+void rust_helper_sched_fair_tick_overutilized(struct rq *rq)
+{
+	check_update_overutilized_status(rq);
+}
+
+void rust_helper_sched_fair_tick_core(struct rq *rq, struct task_struct *p)
+{
+	task_tick_core(rq, p);
+}
+#endif /* CONFIG_RUST_SCHED_FAIR_TASK_TICK */
 
 /*
  * called on fork with the child task as argument from the parent's context

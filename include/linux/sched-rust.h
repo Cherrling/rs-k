@@ -11,6 +11,7 @@ struct cpumask;
 struct sched_class;
 struct sched_domain;
 struct sched_entity;
+struct cfs_rq;
 struct sched_attr;
 struct sched_dl_entity;
 struct dl_bw;
@@ -826,6 +827,59 @@ bool rust_sched_fair_wake_test_should_fail(unsigned int stage);
 #endif
 
 #endif /* CONFIG_RUST_SCHED_FAIR_WAKE_AFFINE */
+
+#ifdef CONFIG_RUST_SCHED_FAIR_TASK_TICK
+
+#define RUST_SCHED_FAIR_TICK_STAGE_ENTRY 0
+#define RUST_SCHED_FAIR_TICK_STAGE_ON_RQ 1
+#define RUST_SCHED_FAIR_TICK_STAGE_ENTITY_TICK 2
+#define RUST_SCHED_FAIR_TICK_STAGE_WEIGHT 3
+#define RUST_SCHED_FAIR_TICK_STAGE_REWEIGHT 4
+#define RUST_SCHED_FAIR_TICK_STAGE_QUEUED_RETURN 5
+#define RUST_SCHED_FAIR_TICK_STAGE_NUMA_CHECK 6
+#define RUST_SCHED_FAIR_TICK_STAGE_NUMA_TICK 7
+#define RUST_SCHED_FAIR_TICK_STAGE_CACHE_TICK 8
+#define RUST_SCHED_FAIR_TICK_STAGE_MISFIT 9
+#define RUST_SCHED_FAIR_TICK_STAGE_OVERUTILIZED 10
+#define RUST_SCHED_FAIR_TICK_STAGE_CORE_TICK 11
+#define RUST_SCHED_FAIR_TICK_STAGE_DONE 12
+#define RUST_SCHED_FAIR_TICK_STAGE_COUNT 13
+
+void task_tick_fair(struct rq *rq, struct task_struct *curr, int queued);
+
+bool rust_helper_sched_fair_tick_on_rq(const struct task_struct *p);
+struct sched_entity *
+rust_helper_sched_fair_tick_task_entity(struct task_struct *p);
+struct sched_entity *
+rust_helper_sched_fair_tick_parent(const struct sched_entity *se);
+struct cfs_rq *rust_helper_sched_fair_tick_cfs_rq(struct sched_entity *se);
+unsigned long rust_helper_sched_fair_tick_nice_zero_load(void);
+void rust_helper_sched_fair_tick_entity(struct cfs_rq *cfs_rq,
+					struct sched_entity *se, int queued);
+unsigned long rust_helper_sched_fair_tick_weight(struct cfs_rq *cfs_rq,
+						 struct sched_entity *se,
+						 unsigned long weight);
+void rust_helper_sched_fair_tick_reweight(struct cfs_rq *cfs_rq,
+					  struct sched_entity *se,
+					  unsigned long weight);
+bool rust_helper_sched_fair_tick_numa_enabled(void);
+void rust_helper_sched_fair_tick_numa(struct rq *rq, struct task_struct *p);
+void rust_helper_sched_fair_tick_cache(struct rq *rq, struct task_struct *p);
+void rust_helper_sched_fair_tick_misfit(struct task_struct *p, struct rq *rq);
+void rust_helper_sched_fair_tick_overutilized(struct rq *rq);
+void rust_helper_sched_fair_tick_core(struct rq *rq, struct task_struct *p);
+
+#ifdef CONFIG_KUNIT
+unsigned int rust_sched_fair_tick_test_plan(bool on_rq, bool queued,
+					    bool numa);
+void rust_sched_fair_tick_test_observe_all(void);
+void rust_sched_fair_tick_test_reset(void);
+unsigned int rust_sched_fair_tick_test_count(unsigned int stage);
+unsigned int rust_sched_fair_tick_test_failure_count(void);
+void rust_sched_fair_tick_test_fail_next(unsigned int stage);
+#endif
+
+#endif /* CONFIG_RUST_SCHED_FAIR_TASK_TICK */
 
 #ifdef CONFIG_RUST_SCHED_FAIR_IDLE_SIBLING
 

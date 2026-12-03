@@ -105,6 +105,7 @@ more details.
     native-fair-dequeue-state
     native-fair-runtime-accounting
     native-fair-wake-affine
+    native-fair-task-tick
     native-fair-idle-sibling
     native-rt-place-pick
     native-wave4-stage-a

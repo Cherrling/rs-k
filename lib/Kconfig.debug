@@ -2741,6 +2741,21 @@ config SCHED_FAIR_WAKE_KUNIT_TEST
 
 	  If unsure, say N.
 
+config SCHED_FAIR_TASK_TICK_KUNIT_TEST
+	bool "KUnit test for fair-class task tick" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit tests for fair-entity tick traversal,
+	  weight propagation, root reweighting, queued return, and the tail
+	  tick order.
+
+	  The native Rust implementation adds plan, counter, and failure cases.
+	  The real task, repeat, and concurrent tick cases run with either the C
+	  implementation or the native Rust implementation.
+
+	  If unsure, say N.
+
 config SCHED_FAIR_IDLE_SIBLING_KUNIT_TEST
 	bool "KUnit test for fair-class idle sibling selection" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y && SMP
