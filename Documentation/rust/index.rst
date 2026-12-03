@@ -112,6 +112,7 @@ more details.
     native-wave4-stage-c
     native-wave4-stage-d
     native-wave4-stage-e
+    native-wave4-stage-f
     native-port-coverage
     dup-task-struct
     task-teardown
