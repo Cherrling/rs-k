@@ -988,6 +988,11 @@ rust_unexported_symbols := \
 	__consume_stateless_skb \
 	__alloc_pages_noprof \
 	free_pages_nolock \
+	free_pcppages_bulk \
+	free_frozen_page_commit \
+	__rmqueue_pcplist \
+	rust_pcp_page_test_reset \
+	rust_pcp_page_test_count \
 	page_pool_inflight \
 	page_pool_set_pp_info \
 	page_pool_clear_pp_info \

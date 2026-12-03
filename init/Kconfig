@@ -3576,6 +3576,25 @@ config RUST_PAGE_FRAG_LIFECYCLE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_PCP_PAGE_LIFECYCLE
+	bool "Rust implementation of per-CPU page lifecycle"
+	depends on RUST
+	default y
+	help
+	  Use Rust to directly define per-CPU page-list free commit, bulk
+	  drain, allocation refill, and allocation pop.
+
+	  Rust owns high-watermark, reclaim, consecutive-free, batch, refill,
+	  list rotation, validation, and retry decisions.
+
+	  C retains page, zone, and per-CPU page layouts, page-list locks and
+	  pinning, buddy allocation, page preparation and checking, VM events,
+	  tracepoints, watermarks, kswapd recovery, and the complete fallback
+	  implementation.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_PAGE_POOL_LIFECYCLE
 	bool "Rust implementation of page-pool lifecycle"
 	depends on RUST && PAGE_POOL

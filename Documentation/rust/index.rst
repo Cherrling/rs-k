@@ -82,6 +82,7 @@ more details.
     native-reclaim-folio-scan
     native-folio-migration
     native-page-frag-lifecycle
+    native-pcp-page-lifecycle
     native-page-pool-lifecycle
     native-bio-block-lifecycle
     native-netdev-lifecycle

@@ -360,6 +360,8 @@ mod write_protect_fault;
 mod page_folio_release;
 #[cfg(CONFIG_RUST_PAGE_FRAG_LIFECYCLE)]
 mod page_frag_lifecycle;
+#[cfg(CONFIG_RUST_PCP_PAGE_LIFECYCLE)]
+mod pcp_page_lifecycle;
 #[cfg(CONFIG_RUST_PAGE_POOL_LIFECYCLE)]
 mod page_pool_lifecycle;
 #[cfg(CONFIG_RUST_PATH_LOOKUP)]

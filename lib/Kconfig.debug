@@ -3750,6 +3750,20 @@ config PAGE_FRAG_LIFECYCLE_KUNIT_TEST
 
 	  If unsure, say N.
 
+config PCP_PAGE_LIFECYCLE_KUNIT_TEST
+	bool "KUnit test for per-CPU page lifecycle" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit tests for per-CPU page-list free
+	  insertion, high-order policy, bulk draining, allocation refill,
+	  allocation pop, validation, and retry.
+
+	  The behavior cases run with either the C implementation or the native
+	  Rust implementation selected.
+
+	  If unsure, say N.
+
 config PAGE_POOL_LIFECYCLE_KUNIT_TEST
 	bool "KUnit test for page-pool lifecycle" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y && PAGE_POOL

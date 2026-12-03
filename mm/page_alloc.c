@@ -47,6 +47,7 @@
 #include <linux/sched/mm.h>
 #include <linux/page_owner.h>
 #include <linux/page-alloc-free-rust.h>
+#include <linux/pcp-page-lifecycle-rust.h>
 #include <linux/page_table_check.h>
 #include <linux/memcontrol.h>
 #include <linux/ftrace.h>
@@ -1472,9 +1473,9 @@ bool free_pages_prepare(struct page *page, unsigned int order)
  * Assumes all pages on list are in same zone.
  * count is the number of pages to free.
  */
+#ifndef CONFIG_RUST_PCP_PAGE_LIFECYCLE
 static void free_pcppages_bulk(struct zone *zone, int count,
-					struct per_cpu_pages *pcp,
-					int pindex)
+			       struct per_cpu_pages *pcp, int pindex)
 {
 	unsigned int order;
 	struct page *page;
@@ -1521,6 +1522,7 @@ static void free_pcppages_bulk(struct zone *zone, int count,
 		} while (count > 0 && !list_empty(list));
 	}
 }
+#endif /* !CONFIG_RUST_PCP_PAGE_LIFECYCLE */
 
 /* Split a multi-block free page into its individual pageblocks. */
 static void split_large_buddy(struct zone *zone, struct page *page,
@@ -2772,7 +2774,9 @@ void drain_all_pages(struct zone *zone)
 	__drain_all_pages(zone, false);
 }
 
-static int nr_pcp_free(struct per_cpu_pages *pcp, int batch, int high, bool free_high)
+#ifndef CONFIG_RUST_PCP_PAGE_LIFECYCLE
+static int nr_pcp_free(struct per_cpu_pages *pcp, int batch, int high,
+		       bool free_high)
 {
 	int min_nr_free, max_nr_free;
 
@@ -2844,6 +2848,7 @@ static int nr_pcp_high(struct per_cpu_pages *pcp, struct zone *zone,
 
 	return high;
 }
+#endif /* !CONFIG_RUST_PCP_PAGE_LIFECYCLE */
 
 /*
  * Tune pcp alloc factor and adjust count & free_count. Free pages to bring the
@@ -2852,6 +2857,7 @@ static int nr_pcp_high(struct per_cpu_pages *pcp, struct zone *zone,
  * May return a freed pcp, if during page freeing the pcp spinlock cannot be
  * reacquired. Return true if pcp is locked, false otherwise.
  */
+#ifndef CONFIG_RUST_PCP_PAGE_LIFECYCLE
 static bool free_frozen_page_commit(struct zone *zone,
 		struct per_cpu_pages *pcp, struct page *page, int migratetype,
 		unsigned int order, fpi_t fpi_flags)
@@ -2953,6 +2959,7 @@ static bool free_frozen_page_commit(struct zone *zone,
 	}
 	return ret;
 }
+#endif /* !CONFIG_RUST_PCP_PAGE_LIFECYCLE */
 
 /*
  * Free a pcp page
@@ -3282,6 +3289,7 @@ struct page *rmqueue_buddy(struct zone *preferred_zone, struct zone *zone,
 	return page;
 }
 
+#ifndef CONFIG_RUST_PCP_PAGE_LIFECYCLE
 static int nr_pcp_alloc(struct per_cpu_pages *pcp, struct zone *zone, int order)
 {
 	int high, base_batch, batch, max_nr_alloc;
@@ -3377,6 +3385,167 @@ struct page *__rmqueue_pcplist(struct zone *zone, unsigned int order,
 
 	return page;
 }
+#endif /* !CONFIG_RUST_PCP_PAGE_LIFECYCLE */
+
+#ifdef CONFIG_RUST_PCP_PAGE_LIFECYCLE
+unsigned long rust_helper_pcp_zone_lock(struct zone *zone)
+{
+	unsigned long flags;
+
+	spin_lock_irqsave(&zone->lock, flags);
+	return flags;
+}
+
+void rust_helper_pcp_zone_unlock(struct zone *zone, unsigned long flags)
+{
+	spin_unlock_irqrestore(&zone->lock, flags);
+}
+
+struct per_cpu_pages *rust_helper_pcp_trylock_zone(struct zone *zone)
+{
+	return pcp_spin_trylock(zone->per_cpu_pageset);
+}
+
+void rust_helper_pcp_unlock(struct per_cpu_pages *pcp)
+{
+	pcp_spin_unlock(pcp);
+}
+
+int rust_helper_pcp_cpu(void)
+{
+	return smp_processor_id();
+}
+
+int rust_helper_pcp_order_to_pindex(int migratetype, unsigned int order)
+{
+	return order_to_pindex(migratetype, order);
+}
+
+int rust_helper_pcp_pindex_to_order(unsigned int pindex)
+{
+	return pindex_to_order(pindex);
+}
+
+void rust_helper_pcp_count_free(unsigned int order)
+{
+	__count_vm_events(PGFREE, 1 << order);
+}
+
+bool rust_helper_pcp_list_empty(struct list_head *list)
+{
+	return list_empty(list);
+}
+
+void rust_helper_pcp_list_add(struct page *page, struct list_head *list)
+{
+	list_add(&page->pcp_list, list);
+}
+
+void rust_helper_pcp_list_add_tail(struct page *page, struct list_head *list)
+{
+	list_add_tail(&page->pcp_list, list);
+}
+
+void rust_helper_pcp_list_del(struct page *page)
+{
+	list_del(&page->pcp_list);
+}
+
+struct page *rust_helper_pcp_list_first(struct list_head *list)
+{
+	return list_first_entry(list, struct page, pcp_list);
+}
+
+struct page *rust_helper_pcp_list_last(struct list_head *list)
+{
+	return list_last_entry(list, struct page, pcp_list);
+}
+
+void rust_helper_pcp_page_info(struct page *page, unsigned long *pfn,
+			       int *migratetype)
+{
+	*pfn = page_to_pfn(page);
+	*migratetype = get_pfnblock_migratetype(page, *pfn);
+}
+
+void rust_helper_pcp_free_page(struct zone *zone, struct page *page,
+			       unsigned long pfn, unsigned int order,
+			       int migratetype)
+{
+	__free_one_page(page, pfn, zone, order, migratetype, FPI_NONE);
+	trace_mm_page_pcpu_drain(page, order, migratetype);
+}
+
+bool rust_helper_pcp_zone_below_high(struct zone *zone)
+{
+	return test_bit(ZONE_BELOW_HIGH, &zone->flags);
+}
+
+bool rust_helper_pcp_zone_reclaim_active(struct zone *zone)
+{
+	return test_bit(ZONE_RECLAIM_ACTIVE, &zone->flags);
+}
+
+bool rust_helper_pcp_zone_watermark_ok(struct zone *zone)
+{
+	return zone_watermark_ok(zone, 0, high_wmark_pages(zone),
+				 ZONE_MOVABLE, 0);
+}
+
+void rust_helper_pcp_clear_below_high(struct zone *zone)
+{
+	clear_bit(ZONE_BELOW_HIGH, &zone->flags);
+}
+
+void rust_helper_pcp_recover_hopeless(struct zone *zone)
+{
+	struct pglist_data *pgdat = zone->zone_pgdat;
+
+	if (kswapd_test_hopeless(pgdat) &&
+	    next_memory_node(pgdat->node_id) < MAX_NUMNODES)
+		kswapd_clear_hopeless(pgdat, KSWAPD_CLEAR_HOPELESS_PCP);
+}
+
+int rust_helper_pcp_rmqueue_bulk(struct zone *zone, unsigned int order,
+				 unsigned long count, struct list_head *list,
+				 int migratetype, unsigned int alloc_flags)
+{
+	return rmqueue_bulk(zone, order, count, list, migratetype,
+			    alloc_flags);
+}
+
+#ifdef CONFIG_PCP_PAGE_LIFECYCLE_KUNIT_TEST
+static atomic_t pcp_page_test_failure = ATOMIC_INIT(0);
+static atomic_t pcp_page_test_failure_count = ATOMIC_INIT(0);
+#endif
+
+bool rust_helper_pcp_check_new_pages(struct page *page, unsigned int order)
+{
+#ifdef CONFIG_PCP_PAGE_LIFECYCLE_KUNIT_TEST
+	if (atomic_cmpxchg(&pcp_page_test_failure,
+			   RUST_PCP_TEST_FAIL_CHECK, 0) ==
+	    RUST_PCP_TEST_FAIL_CHECK) {
+		free_one_page(page_zone(page), page, page_to_pfn(page), order,
+			      FPI_NONE);
+		atomic_inc(&pcp_page_test_failure_count);
+		return true;
+	}
+#endif
+	return check_new_pages(page, order);
+}
+
+#ifdef CONFIG_PCP_PAGE_LIFECYCLE_KUNIT_TEST
+void rust_pcp_page_test_fail_next(unsigned int stage)
+{
+	atomic_set(&pcp_page_test_failure, stage);
+}
+
+unsigned int rust_pcp_page_test_failure_count(void)
+{
+	return atomic_read(&pcp_page_test_failure_count);
+}
+#endif
+#endif /* CONFIG_RUST_PCP_PAGE_LIFECYCLE */
 
 /* Lock and remove page from the per-cpu list */
 static struct page *rmqueue_pcplist(struct zone *preferred_zone,

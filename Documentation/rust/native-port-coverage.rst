@@ -8039,6 +8039,30 @@ ten production boots reached the expected missing-root-filesystem panic.
 Native ``rust/kernel.o`` defines all ten production entries. The seven
 historical exports retain their ordinary or GPL class.
 
+Native per-CPU page lifecycle
+-----------------------------
+
+Status: ``migrated``.
+
+Evidence: :doc:`native-pcp-page-lifecycle`.
+
+Rust directly defines ``free_frozen_page_commit()``,
+``free_pcppages_bulk()``, and ``__rmqueue_pcplist()``. Rust owns high,
+reclaim, consecutive-free, batch, round-robin drain, refill, validation, and
+retry decisions.
+
+C retains page, zone, and per-CPU page layouts, page-list locks and CPU
+pinning, list primitives, buddy allocation, page preparation and checking, VM
+events, tracepoints, watermarks, kswapd recovery, and complete fallback
+implementations.
+
+Test: Native, KASAN, and PREEMPT_RT with lockdep KUnit runs pass five cases on
+SMP1 and SMP4. Fallback and C-only runs pass four behavior cases on SMP1 and
+SMP4. Coverage includes order-zero roundtrip, empty-list refill, high-order
+free policy, batch drain, reclaim-limited allocation, below-high recovery,
+bad-page retry, four concurrent workers, and all 22 stage counters. All ten
+production boots reach the expected missing-root-filesystem panic.
+
 Pending inventory
 -----------------
 
