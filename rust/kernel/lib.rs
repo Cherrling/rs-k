@@ -472,6 +472,8 @@ pub mod soc;
 mod socket_lifecycle;
 #[cfg(CONFIG_RUST_SOCKET_BIND_CONNECT)]
 mod socket_bind_connect;
+#[cfg(CONFIG_RUST_SOCKET_LISTEN_ACCEPT)]
+mod socket_listen_accept;
 #[doc(hidden)]
 pub mod std_vendor;
 pub mod str;

@@ -2979,6 +2979,28 @@ config RUST_SOCKET_BIND_CONNECT
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_SOCKET_LISTEN_ACCEPT
+	bool "Rust implementation of socket listen and accept state"
+	depends on INET && RUST && RUST_SOCKET_LIFECYCLE && \
+		   RUST_SOCKET_BIND_CONNECT && RUST_TCP_CONNECTION_CORE
+	default y
+	help
+	  Use Rust to directly define generic listen and kernel accept
+	  dispatch, IPv4 listener startup and backlog changes, request and
+	  accept queue transitions, TFO accept ownership transfer, socket
+	  graft publication, listener teardown, and SYN queue admission.
+
+	  C retains socket, request, and queue layouts, allocation and
+	  descriptor primitives, LSM and BPF hooks, locks and wait queues,
+	  protocol callbacks, reuseport and routing helpers, RCU, and
+	  statistics.
+
+	  The complete C implementation remains available when this option is
+	  disabled.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_SKB_LIFECYCLE
 	bool "Rust implementation of skb lifecycle"
 	depends on NET && RUST && TRACEPOINTS

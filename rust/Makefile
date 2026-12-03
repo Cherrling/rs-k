@@ -1122,10 +1122,22 @@ rust_unexported_symbols := \
 	connect_socket \
 	inet_bind_sk \
 	__inet_bind \
+	__sys_listen_socket \
+	__inet_listen_sk \
+	inet_csk_listen_start \
+	inet_csk_listen_stop \
+	inet_csk_accept \
+	inet_csk_reqsk_queue_add \
+	tcp_conn_request_admission \
+	tcp_get_syncookie_mss \
 	rust_bind_connect_test_reset \
 	rust_bind_connect_test_fail_next \
 	rust_bind_connect_test_count \
 	rust_bind_connect_test_failure_count \
+	rust_listen_accept_test_reset \
+	rust_listen_accept_test_fail_next \
+	rust_listen_accept_test_count \
+	rust_listen_accept_test_failure_count \
 	vfs_path_lookup \
 	vfs_path_parent_lookup \
 	rust_super_test_counter \
@@ -1586,7 +1598,8 @@ rust_c_gpl_exports := \
 	netdev_rx_handler_unregister \
 	validate_xmit_skb_list \
 	__udp4_lib_lookup \
-	udp4_lib_lookup
+	udp4_lib_lookup \
+	__inet_accept
 
 # Preserve the ordinary export class of these Rust-defined networking
 # entries.
@@ -1596,7 +1609,11 @@ rust_non_gpl_exports += \
 	inet_bind \
 	inet_dgram_connect \
 	__inet_stream_connect \
-	inet_stream_connect
+	inet_stream_connect \
+	kernel_listen \
+	kernel_accept \
+	inet_listen \
+	inet_accept
 
 rust_exports = $(NM) -p --defined-only $(1) | awk '$$2~/(T|R|D|B)/ && $$3!~/__(pfx|cfi|odr_asan)/ { printf $(2),$$3 }'
 rust_auto_export_skip := $(rust_non_gpl_exports) $(rust_c_gpl_exports) \

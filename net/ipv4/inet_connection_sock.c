@@ -13,6 +13,7 @@
 #include <linux/jhash.h>
 
 #include <net/inet_connection_sock.h>
+#include <linux/socket-listen-accept-rust.h>
 #include <net/inet_hashtables.h>
 #include <net/inet_timewait_sock.h>
 #include <net/ip.h>
@@ -647,6 +648,8 @@ static int inet_csk_wait_for_connect(struct sock *sk, long timeo)
 /*
  * This will accept the next outstanding connection.
  */
+#ifndef CONFIG_RUST_SOCKET_LISTEN_ACCEPT
+
 struct sock *inet_csk_accept(struct sock *sk, struct proto_accept_arg *arg)
 {
 	struct inet_connection_sock *icsk = inet_csk(sk);
@@ -710,6 +713,8 @@ out_err:
 	arg->err = error;
 	return NULL;
 }
+
+#endif /* !CONFIG_RUST_SOCKET_LISTEN_ACCEPT */
 
 /*
  * Using different timers for retransmit, delayed acks and probes
@@ -1338,6 +1343,267 @@ static void reqsk_queue_alloc(struct request_sock_queue *queue)
 	queue->rskq_accept_head = NULL;
 }
 
+#ifdef CONFIG_RUST_SOCKET_LISTEN_ACCEPT
+
+int rust_helper_listen_ulp_check(const struct sock *sk)
+{
+	return inet_ulp_can_listen(sk);
+}
+
+void rust_helper_listen_accept_queue_alloc(struct sock *sk)
+{
+	reqsk_queue_alloc(&inet_csk(sk)->icsk_accept_queue);
+}
+
+void rust_helper_listen_ack_backlog_reset(struct sock *sk)
+{
+	sk->sk_ack_backlog = 0;
+}
+
+void rust_helper_listen_delack_init(struct sock *sk)
+{
+	inet_csk_delack_init(sk);
+}
+
+void rust_helper_listen_state_store(struct sock *sk, u8 state)
+{
+	inet_sk_state_store(sk, state);
+}
+
+void rust_helper_listen_state_set(struct sock *sk, u8 state)
+{
+	inet_sk_set_state(sk, state);
+}
+
+int rust_helper_listen_get_port(struct sock *sk)
+{
+	return sk->sk_prot->get_port(sk, inet_sk(sk)->inet_num);
+}
+
+void rust_helper_listen_set_sport(struct sock *sk)
+{
+	inet_sk(sk)->inet_sport = htons(inet_sk(sk)->inet_num);
+}
+
+void rust_helper_listen_reset_dst(struct sock *sk)
+{
+	sk_dst_reset(sk);
+}
+
+int rust_helper_listen_hash(struct sock *sk)
+{
+	return sk->sk_prot->hash(sk);
+}
+
+bool rust_helper_accept_queue_empty(struct sock *sk)
+{
+	return reqsk_queue_empty(&inet_csk(sk)->icsk_accept_queue);
+}
+
+struct request_sock *rust_helper_accept_queue_remove(struct sock *sk)
+{
+	return reqsk_queue_remove(&inet_csk(sk)->icsk_accept_queue, sk);
+}
+
+struct sock *rust_helper_accept_request_child(const struct request_sock *req)
+{
+	return req->sk;
+}
+
+void rust_helper_accept_request_clear_child(struct request_sock *req)
+{
+	req->sk = NULL;
+}
+
+bool rust_helper_accept_request_tfo_listener(const struct request_sock *req)
+{
+	return tcp_rsk(req)->tfo_listener;
+}
+
+long rust_helper_accept_rcvtimeo(struct sock *sk, bool nonblock)
+{
+	return sock_rcvtimeo(sk, nonblock);
+}
+
+int rust_helper_accept_wait(struct sock *sk, long timeo)
+{
+	return inet_csk_wait_for_connect(sk, timeo);
+}
+
+int rust_helper_accept_socket_protocol(const struct sock *sk)
+{
+	return sk->sk_protocol;
+}
+
+void rust_helper_accept_fastopen_lock(struct sock *sk)
+{
+	spin_lock_bh(&inet_csk(sk)->icsk_accept_queue.fastopenq.lock);
+}
+
+void rust_helper_accept_fastopen_unlock(struct sock *sk)
+{
+	spin_unlock_bh(&inet_csk(sk)->icsk_accept_queue.fastopenq.lock);
+}
+
+void rust_helper_accept_reqsk_put(struct request_sock *req)
+{
+	reqsk_put(req);
+}
+
+void rust_helper_accept_init_child_locks(struct sock *sk)
+{
+	inet_init_csk_locks(sk);
+}
+
+void rust_helper_listen_accept_queue_lock(struct sock *sk)
+{
+	spin_lock(&inet_csk(sk)->icsk_accept_queue.rskq_lock);
+}
+
+void rust_helper_listen_accept_queue_unlock(struct sock *sk)
+{
+	spin_unlock(&inet_csk(sk)->icsk_accept_queue.rskq_lock);
+}
+
+void rust_helper_listen_accept_queue_append(struct sock *sk,
+					    struct request_sock *req,
+					    struct sock *child)
+{
+	struct request_sock_queue *queue = &inet_csk(sk)->icsk_accept_queue;
+
+	req->sk = child;
+	req->dl_next = NULL;
+	if (!queue->rskq_accept_head)
+		WRITE_ONCE(queue->rskq_accept_head, req);
+	else
+		queue->rskq_accept_tail->dl_next = req;
+	queue->rskq_accept_tail = req;
+	sk_acceptq_added(sk);
+}
+
+void rust_helper_listen_bh_disable(void)
+{
+	local_bh_disable();
+}
+
+void rust_helper_listen_bh_enable(void)
+{
+	local_bh_enable();
+}
+
+void rust_helper_listen_child_lock(struct sock *sk)
+{
+	bh_lock_sock(sk);
+}
+
+void rust_helper_listen_child_unlock(struct sock *sk)
+{
+	bh_unlock_sock(sk);
+}
+
+void rust_helper_listen_child_hold(struct sock *sk)
+{
+	sock_hold(sk);
+}
+
+void rust_helper_listen_child_put(struct sock *sk)
+{
+	sock_put(sk);
+}
+
+void rust_helper_listen_child_assert_unowned(struct sock *sk)
+{
+	WARN_ON(sock_owned_by_user(sk));
+}
+
+struct sock *rust_helper_listen_reuseport_migrate(struct sock *listener,
+						  struct sock *child)
+{
+	return reuseport_migrate_sock(listener, child, NULL);
+}
+
+struct request_sock *rust_helper_listen_reqsk_clone(struct request_sock *req,
+						    struct sock *sk)
+{
+	return inet_reqsk_clone(req, sk);
+}
+
+void rust_helper_listen_reqsk_ref_init(struct request_sock *req)
+{
+	refcount_set(&req->rsk_refcnt, 1);
+}
+
+void rust_helper_listen_reqsk_migrate_reset(struct request_sock *req)
+{
+	reqsk_migrate_reset(req);
+}
+
+void rust_helper_listen_rcu_lock(void)
+{
+	rcu_read_lock();
+}
+
+void rust_helper_listen_rcu_unlock(void)
+{
+	rcu_read_unlock();
+}
+
+void rust_helper_listen_stats_migrate_success(struct sock *sk)
+{
+	__NET_INC_STATS(sock_net(sk), LINUX_MIB_TCPMIGRATEREQSUCCESS);
+}
+
+void rust_helper_listen_stats_migrate_failure(struct sock *sk)
+{
+	__NET_INC_STATS(sock_net(sk), LINUX_MIB_TCPMIGRATEREQFAILURE);
+}
+
+void rust_helper_listen_data_ready(struct sock *sk)
+{
+	void (*data_ready)(struct sock *sk) = READ_ONCE(sk->sk_data_ready);
+
+	data_ready(sk);
+}
+
+bool rust_helper_listen_has_bpf_ctx(void)
+{
+	return has_current_bpf_ctx();
+}
+
+void rust_helper_listen_cond_resched(void)
+{
+	cond_resched();
+}
+
+struct request_sock *rust_helper_listen_fastopen_rst_detach(struct sock *sk)
+{
+	struct request_sock_queue *queue = &inet_csk(sk)->icsk_accept_queue;
+	struct request_sock *req;
+
+	if (!queue->fastopenq.rskq_rst_head)
+		return NULL;
+
+	spin_lock_bh(&queue->fastopenq.lock);
+	req = queue->fastopenq.rskq_rst_head;
+	queue->fastopenq.rskq_rst_head = NULL;
+	spin_unlock_bh(&queue->fastopenq.lock);
+	return req;
+}
+
+struct request_sock *rust_helper_listen_reqsk_next(struct request_sock *req)
+{
+	return req->dl_next;
+}
+
+void rust_helper_listen_warn_backlog(struct sock *sk)
+{
+	WARN_ON_ONCE(sk->sk_ack_backlog);
+}
+
+#endif /* CONFIG_RUST_SOCKET_LISTEN_ACCEPT */
+
+#ifndef CONFIG_RUST_SOCKET_LISTEN_ACCEPT
+
 int inet_csk_listen_start(struct sock *sk)
 {
 	struct inet_connection_sock *icsk = inet_csk(sk);
@@ -1374,6 +1640,8 @@ int inet_csk_listen_start(struct sock *sk)
 	return err;
 }
 
+#endif /* !CONFIG_RUST_SOCKET_LISTEN_ACCEPT */
+
 static void inet_child_forget(struct sock *sk, struct request_sock *req,
 			      struct sock *child)
 {
@@ -1398,6 +1666,19 @@ static void inet_child_forget(struct sock *sk, struct request_sock *req,
 	inet_csk_destroy_sock(child);
 }
 
+#ifdef CONFIG_RUST_SOCKET_LISTEN_ACCEPT
+
+void rust_helper_listen_child_forget(struct sock *sk,
+				     struct request_sock *req,
+				     struct sock *child)
+{
+	inet_child_forget(sk, req, child);
+}
+
+#endif /* CONFIG_RUST_SOCKET_LISTEN_ACCEPT */
+
+#ifndef CONFIG_RUST_SOCKET_LISTEN_ACCEPT
+
 struct sock *inet_csk_reqsk_queue_add(struct sock *sk,
 				      struct request_sock *req,
 				      struct sock *child)
@@ -1421,6 +1702,8 @@ struct sock *inet_csk_reqsk_queue_add(struct sock *sk,
 	spin_unlock(&queue->rskq_lock);
 	return child;
 }
+
+#endif /* !CONFIG_RUST_SOCKET_LISTEN_ACCEPT */
 
 struct sock *inet_csk_complete_hashdance(struct sock *sk, struct sock *child,
 					 struct request_sock *req, bool own_req)
@@ -1471,6 +1754,8 @@ child_put:
  *	This routine closes sockets which have been at least partially
  *	opened, but not yet accepted.
  */
+#ifndef CONFIG_RUST_SOCKET_LISTEN_ACCEPT
+
 void inet_csk_listen_stop(struct sock *sk)
 {
 	struct inet_connection_sock *icsk = inet_csk(sk);
@@ -1545,6 +1830,8 @@ skip_child_forget:
 	}
 	WARN_ON_ONCE(sk->sk_ack_backlog);
 }
+
+#endif /* !CONFIG_RUST_SOCKET_LISTEN_ACCEPT */
 
 static struct dst_entry *inet_csk_rebuild_route(struct sock *sk, struct flowi *fl)
 {

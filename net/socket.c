@@ -91,6 +91,7 @@
 #include <linux/indirect_call_wrapper.h>
 #include <linux/io_uring/net.h>
 #include <linux/socket-bind-connect-rust.h>
+#include <linux/socket-listen-accept-rust.h>
 
 #include <linux/uaccess.h>
 #include <asm/unistd.h>
@@ -2250,6 +2251,54 @@ int __sys_bind_socket(struct socket *sock, struct sockaddr_storage *address,
 
 #endif /* CONFIG_RUST_SOCKET_BIND_CONNECT */
 
+#ifdef CONFIG_RUST_SOCKET_LISTEN_ACCEPT
+
+int rust_helper_listen_somaxconn(struct socket *sock)
+{
+	return READ_ONCE(sock_net(sock->sk)->core.sysctl_somaxconn);
+}
+
+int rust_helper_listen_security(struct socket *sock, int backlog)
+{
+	return security_socket_listen(sock, backlog);
+}
+
+int rust_helper_listen_ops(struct socket *sock, int backlog)
+{
+	return READ_ONCE(sock->ops)->listen(sock, backlog);
+}
+
+void rust_helper_listen_socket_identity(const struct sock *sk, int *family,
+					int *type, int *protocol)
+{
+	*family = sk->sk_family;
+	*type = sk->sk_type;
+	*protocol = sk->sk_protocol;
+}
+
+int rust_helper_accept_security(struct socket *sock, struct socket *newsock)
+{
+	return security_socket_accept(sock, newsock);
+}
+
+int rust_helper_accept_ops(struct socket *sock, struct socket *newsock,
+			   struct proto_accept_arg *arg)
+{
+	const struct proto_ops *ops = READ_ONCE(sock->ops);
+
+	return ops->accept(sock, newsock, arg);
+}
+
+void rust_helper_accept_finish(struct socket *sock, struct socket *newsock)
+{
+	const struct proto_ops *ops = READ_ONCE(sock->ops);
+
+	newsock->ops = ops;
+	__module_get(ops->owner);
+}
+
+#endif /* CONFIG_RUST_SOCKET_LISTEN_ACCEPT */
+
 /*
  *	Bind a name to a socket. Nothing much to do here since it's
  *	the protocol's responsibility to handle the local address.
@@ -2288,6 +2337,8 @@ SYSCALL_DEFINE3(bind, int, fd, struct sockaddr __user *, umyaddr, int, addrlen)
  *	necessary for a listen, and if that works, we mark the socket as
  *	ready for listening.
  */
+#ifndef CONFIG_RUST_SOCKET_LISTEN_ACCEPT
+
 int __sys_listen_socket(struct socket *sock, int backlog)
 {
 	int somaxconn, err;
@@ -2301,6 +2352,8 @@ int __sys_listen_socket(struct socket *sock, int backlog)
 		err = READ_ONCE(sock->ops)->listen(sock, backlog);
 	return err;
 }
+
+#endif /* !CONFIG_RUST_SOCKET_LISTEN_ACCEPT */
 
 int __sys_listen(int fd, int backlog)
 {
@@ -3994,10 +4047,13 @@ EXPORT_SYMBOL(kernel_bind);
  *	Returns 0 or an error.
  */
 
+#ifndef CONFIG_RUST_SOCKET_LISTEN_ACCEPT
+
 int kernel_listen(struct socket *sock, int backlog)
 {
 	return READ_ONCE(sock->ops)->listen(sock, backlog);
 }
+#endif /* !CONFIG_RUST_SOCKET_LISTEN_ACCEPT */
 EXPORT_SYMBOL(kernel_listen);
 
 /**
@@ -4010,6 +4066,8 @@ EXPORT_SYMBOL(kernel_listen);
  *	If it fails, @newsock is guaranteed to be %NULL.
  *	Returns 0 or an error.
  */
+
+#ifndef CONFIG_RUST_SOCKET_LISTEN_ACCEPT
 
 int kernel_accept(struct socket *sock, struct socket **newsock, int flags)
 {
@@ -4039,6 +4097,7 @@ int kernel_accept(struct socket *sock, struct socket **newsock, int flags)
 done:
 	return err;
 }
+#endif /* !CONFIG_RUST_SOCKET_LISTEN_ACCEPT */
 EXPORT_SYMBOL(kernel_accept);
 
 /**

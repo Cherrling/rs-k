@@ -7765,6 +7765,38 @@ fallback, and C-only production boots reached the expected
 missing-root-filesystem panic. Native, fallback, and C-only symbol ownership
 checks passed.
 
+Native socket listen and accept
+-------------------------------
+
+Status: ``migrated``.
+
+Evidence: :doc:`native-socket-listen-accept`.
+
+Rust directly defines ``__sys_listen_socket()``, ``kernel_listen()``,
+``kernel_accept()``, ``__inet_listen_sk()``, ``inet_listen()``,
+``inet_csk_listen_start()``, ``inet_csk_accept()``, ``__inet_accept()``,
+``inet_accept()``, ``inet_csk_reqsk_queue_add()``,
+``inet_csk_listen_stop()``, ``tcp_conn_request_admission()``, and
+``tcp_get_syncookie_mss()``. Rust owns generic dispatch, listener backlog and
+TFO setup, listener publication and rollback, accept wait and dequeue, TFO
+ownership transfer, child publication, request insertion, close cleanup, and
+SYN admission.
+
+C retains socket, sock, request, and queue layouts. C also retains allocation,
+request references, locks, wait primitives, LSM and BPF hooks, protocol
+callbacks, reuseport, RCU, graft, accounting, hash and routing helpers,
+diagnostics, and the complete fallback.
+
+Test: Native, KASAN, and PREEMPT_RT with lockdep passed SMP1 and SMP4 with
+eight of eight cases. Fallback and C-only passed SMP1 and SMP4 with six of six
+behavior cases. Coverage includes generic and IPv4 listen publication,
+nonblocking accept, TCP request establishment, TFO setup, listener close,
+queue-full admission, all 44 stage counters, 44 injected failures, and four
+concurrent work items. Native, fallback, and C-only production boots reached
+the expected missing-root-filesystem panic. PREEMPT_RT with lockdep production
+boots passed the same SMP1 and SMP4 startup gate. Native, fallback, and C-only
+symbol ownership checks passed.
+
 Pending inventory
 -----------------
 
@@ -7815,8 +7847,9 @@ Core networking
   The generic skb lifecycle is complete. Continue with the page and frame,
   receive, transmit, route, neighbour, UDP, and TCP production paths. The
   page, network, route, neighbour, UDP, TCP Wave 2, Wave 3 receive-entry,
-  TCP established receive, TCP state-input, and socket bind and connect
-  boundaries are complete. A broader networking inventory remains.
+  TCP established receive, TCP state-input, socket bind and connect, and
+  socket listen and accept boundaries are complete. A broader networking
+  inventory remains.
 
 Device drivers
   Status: ``pending``.

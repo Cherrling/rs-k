@@ -79,6 +79,7 @@
 #include <linux/ipsec.h>
 #include <linux/tcp-established-input-rust.h>
 #include <linux/tcp-state-input-rust.h>
+#include <linux/socket-listen-accept-rust.h>
 #include <linux/unaligned.h>
 #include <linux/errqueue.h>
 #include <trace/events/tcp.h>
@@ -8214,9 +8215,67 @@ static void tcp_reqsk_record_syn(const struct sock *sk,
 	}
 }
 
+#ifdef CONFIG_RUST_SOCKET_LISTEN_ACCEPT
+
+u32 rust_helper_tcp_request_isn(const struct sk_buff *skb)
+{
+	return TCP_SKB_CB(skb)->tcp_tw_isn;
+}
+
+u8 rust_helper_tcp_request_syncookies(struct sock *sk)
+{
+	return READ_ONCE(sock_net(sk)->ipv4.sysctl_tcp_syncookies);
+}
+
+bool rust_helper_tcp_request_queue_full(struct sock *sk)
+{
+	return inet_csk_reqsk_queue_is_full(sk);
+}
+
+bool rust_helper_tcp_request_acceptq_full(struct sock *sk)
+{
+	return sk_acceptq_is_full(sk);
+}
+
+bool rust_helper_tcp_request_syn_flood(struct sock *sk,
+				       const char *slab_name)
+{
+	return tcp_syn_flood_action(sk, slab_name);
+}
+
+void rust_helper_tcp_request_overflow(struct sock *sk)
+{
+	NET_INC_STATS(sock_net(sk), LINUX_MIB_LISTENOVERFLOWS);
+}
+
+u16 rust_helper_tcp_request_parse_mss(const struct tcphdr *th,
+				      unsigned int user_mss)
+{
+	return tcp_parse_mss_option(th, user_mss);
+}
+
+const char *rust_helper_tcp_request_slab_name(const struct request_sock_ops *ops)
+{
+	return ops->slab_name;
+}
+
+unsigned int rust_helper_tcp_request_user_mss(const struct sock *sk)
+{
+	return READ_ONCE(tcp_sk(sk)->rx_opt.user_mss);
+}
+
+u16 rust_helper_tcp_request_mss_clamp(const struct tcp_request_sock_ops *ops)
+{
+	return ops->mss_clamp;
+}
+
+#endif /* CONFIG_RUST_SOCKET_LISTEN_ACCEPT */
+
 /* If a SYN cookie is required and supported, returns a clamped MSS value to be
  * used for SYN cookie generation.
  */
+#ifndef CONFIG_RUST_SOCKET_LISTEN_ACCEPT
+
 u16 tcp_get_syncookie_mss(struct request_sock_ops *rsk_ops,
 			  const struct tcp_request_sock_ops *af_ops,
 			  struct sock *sk, struct tcphdr *th)
@@ -8243,6 +8302,8 @@ u16 tcp_get_syncookie_mss(struct request_sock_ops *rsk_ops,
 	return mss;
 }
 
+#endif /* !CONFIG_RUST_SOCKET_LISTEN_ACCEPT */
+
 int tcp_conn_request(struct request_sock_ops *rsk_ops,
 		     const struct tcp_request_sock_ops *af_ops,
 		     struct sock *sk, struct sk_buff *skb)
@@ -8268,6 +8329,11 @@ int tcp_conn_request(struct request_sock_ops *rsk_ops,
 	 * TW sockets are converted to open requests without limitations,
 	 * we skip the queue limits and syncookie checks in the block below.
 	 */
+#ifdef CONFIG_RUST_SOCKET_LISTEN_ACCEPT
+	if (tcp_conn_request_admission(sk, skb, rsk_ops->slab_name,
+				       &want_cookie, &isn, &syncookies))
+		goto drop;
+#else
 	if (!isn) {
 		syncookies = READ_ONCE(net->ipv4.sysctl_tcp_syncookies);
 
@@ -8283,6 +8349,7 @@ int tcp_conn_request(struct request_sock_ops *rsk_ops,
 		NET_INC_STATS(sock_net(sk), LINUX_MIB_LISTENOVERFLOWS);
 		goto drop;
 	}
+#endif /* CONFIG_RUST_SOCKET_LISTEN_ACCEPT */
 
 	req = inet_reqsk_alloc(rsk_ops, sk, !want_cookie);
 	if (!req)

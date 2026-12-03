@@ -58,6 +58,7 @@ more details.
     native-truncate-metadata
     native-vfs-io
     native-socket-bind-connect
+    native-socket-listen-accept
     native-socket-lifecycle
     native-skb-lifecycle
     native-page-folio-release

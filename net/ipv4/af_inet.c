@@ -111,6 +111,7 @@
 #include <net/icmp.h>
 #include <net/inet_common.h>
 #include <linux/socket-bind-connect-rust.h>
+#include <linux/socket-listen-accept-rust.h>
 #include <net/ip_tunnels.h>
 #include <net/xfrm.h>
 #include <net/net_namespace.h>
@@ -196,6 +197,8 @@ static int inet_autobind(struct sock *sk)
 	return 0;
 }
 
+#ifndef CONFIG_RUST_SOCKET_LISTEN_ACCEPT
+
 int __inet_listen_sk(struct sock *sk, int backlog)
 {
 	unsigned char old_state = sk->sk_state;
@@ -251,6 +254,9 @@ out:
 	release_sock(sk);
 	return err;
 }
+
+#endif /* !CONFIG_RUST_SOCKET_LISTEN_ACCEPT */
+
 EXPORT_SYMBOL(inet_listen);
 
 /*
@@ -645,6 +651,105 @@ int rust_helper_inet_sock_error(struct sock *sk)
 
 #endif /* CONFIG_RUST_SOCKET_BIND_CONNECT */
 
+#ifdef CONFIG_RUST_SOCKET_LISTEN_ACCEPT
+
+u8 rust_helper_listen_sk_state(const struct sock *sk)
+{
+	return READ_ONCE(sk->sk_state);
+}
+
+void rust_helper_listen_set_max_backlog(struct sock *sk, int backlog)
+{
+	WRITE_ONCE(sk->sk_max_ack_backlog, backlog);
+}
+
+int rust_helper_listen_fastopen_policy(struct sock *sk)
+{
+	return READ_ONCE(sock_net(sk)->ipv4.sysctl_tcp_fastopen);
+}
+
+bool rust_helper_listen_fastopen_queue_set(struct sock *sk)
+{
+	return inet_csk(sk)->icsk_accept_queue.fastopenq.max_qlen != 0;
+}
+
+void rust_helper_listen_fastopen_tune(struct sock *sk, int backlog)
+{
+	fastopen_queue_tune(sk, backlog);
+}
+
+void rust_helper_listen_fastopen_key_init(struct sock *sk)
+{
+	tcp_fastopen_init_key_once(sock_net(sk));
+}
+
+void rust_helper_listen_call_bpf(struct sock *sk)
+{
+	tcp_call_bpf(sk, BPF_SOCK_OPS_TCP_LISTEN_CB, 0, NULL);
+}
+
+bool rust_helper_accept_memcg_enabled(void)
+{
+	return mem_cgroup_sockets_enabled;
+}
+
+void rust_helper_accept_memcg_charge(struct sock *sk)
+{
+	mem_cgroup_sk_alloc(sk);
+	__sk_charge(sk, GFP_KERNEL);
+}
+
+void rust_helper_accept_rps_record(struct sock *sk)
+{
+	sock_rps_record_flow(sk);
+}
+
+void rust_helper_accept_assert_state(const struct sock *sk)
+{
+	WARN_ON(!((1 << sk->sk_state) &
+		  (TCPF_ESTABLISHED | TCPF_SYN_RECV |
+		   TCPF_FIN_WAIT1 | TCPF_FIN_WAIT2 |
+		   TCPF_CLOSING | TCPF_CLOSE_WAIT |
+		   TCPF_CLOSE)));
+}
+
+void rust_helper_accept_copy_zc(struct socket *parent, struct socket *child)
+{
+	if (test_bit(SOCK_SUPPORT_ZC, &parent->flags))
+		set_bit(SOCK_SUPPORT_ZC, &child->flags);
+}
+
+void rust_helper_accept_graft(struct sock *sk, struct socket *sock)
+{
+	sock_graft(sk, sock);
+}
+
+struct sock *rust_helper_accept_protocol(struct sock *sk,
+					 struct proto_accept_arg *arg)
+{
+	return READ_ONCE(sk->sk_prot)->accept(sk, arg);
+}
+
+void rust_helper_accept_lock_child(struct sock *sk)
+{
+	lock_sock(sk);
+}
+
+void rust_helper_accept_unlock_child(struct sock *sk)
+{
+	release_sock(sk);
+}
+
+void rust_helper_accept_child_abort(struct sock *sk)
+{
+	sk->sk_prot->disconnect(sk, O_NONBLOCK);
+	sock_orphan(sk);
+	tcp_orphan_count_inc();
+	inet_csk_destroy_sock(sk);
+}
+
+#endif /* CONFIG_RUST_SOCKET_LISTEN_ACCEPT */
+
 #ifndef CONFIG_RUST_SOCKET_BIND_CONNECT
 
 int inet_bind_sk(struct sock *sk, struct sockaddr_unsized *uaddr, int addr_len)
@@ -977,6 +1082,8 @@ int inet_stream_connect(struct socket *sock, struct sockaddr_unsized *uaddr,
 EXPORT_SYMBOL(__inet_stream_connect);
 EXPORT_SYMBOL(inet_stream_connect);
 
+#ifndef CONFIG_RUST_SOCKET_LISTEN_ACCEPT
+
 void __inet_accept(struct socket *sock, struct socket *newsock, struct sock *newsk)
 {
 	if (mem_cgroup_sockets_enabled) {
@@ -997,11 +1104,16 @@ void __inet_accept(struct socket *sock, struct socket *newsock, struct sock *new
 
 	newsock->state = SS_CONNECTED;
 }
+
+#endif /* !CONFIG_RUST_SOCKET_LISTEN_ACCEPT */
+
 EXPORT_SYMBOL_GPL(__inet_accept);
 
 /*
  *	Accept a pending connection. The TCP layer now gives BSD semantics.
  */
+
+#ifndef CONFIG_RUST_SOCKET_LISTEN_ACCEPT
 
 int inet_accept(struct socket *sock, struct socket *newsock,
 		struct proto_accept_arg *arg)
@@ -1019,6 +1131,9 @@ int inet_accept(struct socket *sock, struct socket *newsock,
 	release_sock(sk2);
 	return 0;
 }
+
+#endif /* !CONFIG_RUST_SOCKET_LISTEN_ACCEPT */
+
 EXPORT_SYMBOL(inet_accept);
 
 /*
