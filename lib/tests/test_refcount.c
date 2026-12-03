@@ -51,6 +51,121 @@ static void refcount_test_basic(struct kunit *test)
 	KUNIT_EXPECT_EQ(test, refcount_read(&ref), 0);
 }
 
+static void refcount_test_fastpath_state(struct kunit *test)
+{
+	refcount_t ref = REFCOUNT_INIT(1);
+
+	refcount_set(&ref, 0);
+	KUNIT_EXPECT_EQ(test, refcount_read(&ref), 0);
+
+	refcount_set(&ref, 7);
+	KUNIT_EXPECT_EQ(test, refcount_read(&ref), 7);
+
+	refcount_set_release(&ref, REFCOUNT_MAX);
+	KUNIT_EXPECT_EQ(test, refcount_read(&ref), REFCOUNT_MAX);
+}
+
+struct refcount_publication {
+	refcount_t ref;
+	int payload;
+	atomic_t ready;
+	atomic_t done;
+	int observed[REFCOUNT_TEST_WORKERS];
+};
+
+struct refcount_publication_worker {
+	struct refcount_publication *publication;
+	int index;
+};
+
+static int refcount_publication_worker(void *data)
+{
+	struct refcount_publication_worker *worker = data;
+	struct refcount_publication *publication = worker->publication;
+
+	atomic_inc(&publication->ready);
+	while (!refcount_inc_not_zero_acquire(&publication->ref)) {
+		if (kthread_should_stop())
+			return 0;
+		cond_resched();
+	}
+
+	publication->observed[worker->index] = publication->payload;
+	refcount_dec(&publication->ref);
+	atomic_inc(&publication->done);
+
+	while (!kthread_should_stop()) {
+		set_current_state(TASK_IDLE);
+		if (!kthread_should_stop())
+			schedule();
+	}
+	__set_current_state(TASK_RUNNING);
+
+	return 0;
+}
+
+static void refcount_test_release_publication(struct kunit *test)
+{
+	struct task_struct *tasks[REFCOUNT_TEST_WORKERS] = {};
+	struct refcount_publication_worker workers[REFCOUNT_TEST_WORKERS];
+	struct refcount_publication publication = {
+		.ref = REFCOUNT_INIT(0),
+		.ready = ATOMIC_INIT(0),
+		.done = ATOMIC_INIT(0),
+	};
+	unsigned long deadline;
+	unsigned int started = 0;
+	int i;
+
+	for (i = 0; i < REFCOUNT_TEST_WORKERS; i++) {
+		publication.observed[i] = -1;
+		workers[i].publication = &publication;
+		workers[i].index = i;
+		tasks[i] = kthread_run(refcount_publication_worker, &workers[i],
+				       "refcount-publication-%d", i);
+		if (IS_ERR_OR_NULL(tasks[i])) {
+			KUNIT_FAIL(test, "failed to start publication worker");
+			goto cleanup;
+		}
+		started++;
+	}
+
+	deadline = jiffies + msecs_to_jiffies(REFCOUNT_TEST_TIMEOUT_MS);
+	while (atomic_read(&publication.ready) < REFCOUNT_TEST_WORKERS &&
+	       time_before(jiffies, deadline))
+		cond_resched();
+	if (atomic_read(&publication.ready) != REFCOUNT_TEST_WORKERS) {
+		KUNIT_FAIL(test, "publication workers did not become ready");
+		goto cleanup;
+	}
+
+	publication.payload = 0x5a5a;
+	refcount_set_release(&publication.ref, REFCOUNT_TEST_WORKERS);
+
+	while (atomic_read(&publication.done) < REFCOUNT_TEST_WORKERS &&
+	       time_before(jiffies, deadline))
+		cond_resched();
+	if (atomic_read(&publication.done) != REFCOUNT_TEST_WORKERS)
+		KUNIT_FAIL(test, "publication workers did not finish");
+cleanup:
+	for (i = 0; i < started; i++)
+		kthread_stop(tasks[i]);
+
+	if (started == REFCOUNT_TEST_WORKERS &&
+	    atomic_read(&publication.ready) == REFCOUNT_TEST_WORKERS &&
+	    atomic_read(&publication.done) == REFCOUNT_TEST_WORKERS) {
+		for (i = 0; i < REFCOUNT_TEST_WORKERS; i++)
+			KUNIT_EXPECT_EQ(test, publication.observed[i],
+					publication.payload);
+		KUNIT_EXPECT_EQ(test, refcount_read(&publication.ref),
+				REFCOUNT_TEST_WORKERS);
+		KUNIT_EXPECT_TRUE(test,
+				  refcount_sub_and_test(REFCOUNT_TEST_WORKERS,
+							&publication.ref));
+		KUNIT_EXPECT_EQ(test, refcount_read(&publication.ref), 0);
+	}
+}
+
 static void refcount_test_limited_acquire(struct kunit *test)
 {
 	refcount_t ref = REFCOUNT_INIT(5);
@@ -334,6 +449,8 @@ cleanup:
 
 static struct kunit_case refcount_test_cases[] = {
 	KUNIT_CASE(refcount_test_basic),
+	KUNIT_CASE(refcount_test_fastpath_state),
+	KUNIT_CASE(refcount_test_release_publication),
 	KUNIT_CASE(refcount_test_limited_acquire),
 	KUNIT_CASE(refcount_test_exact_zero),
 	KUNIT_CASE(refcount_test_special_decrements),

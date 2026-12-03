@@ -952,6 +952,9 @@ rust_non_gpl_exports := \
 
 # Rust-defined production symbols that must not receive automatic exports.
 rust_unexported_symbols := \
+	refcount_set \
+	refcount_set_release \
+	refcount_read \
 	pick_task_fair \
 	sched_balance_domains \
 	sched_balance_newidle \

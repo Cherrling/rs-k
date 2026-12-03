@@ -25,6 +25,9 @@ The first stage starts with counters and references because locks, work
 queues, object pools, and cgroups consume their lifetime rules.
 
 ``refcount-fastpath-state``
+  Status: ``complete`` on 2026-12-04. Evidence:
+  :doc:`native-wave5-refcount-fastpath-state`.
+
   Direct entries: ``refcount_set()``, ``refcount_set_release()``, and
   ``refcount_read()``.
 

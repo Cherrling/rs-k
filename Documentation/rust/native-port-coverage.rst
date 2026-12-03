@@ -100,15 +100,23 @@ DMA coherent pool state machine
 Reference counting
   Status: ``migrated``.
 
-  Evidence: :doc:`refcount`.
+  Evidence: :doc:`refcount`,
+  :doc:`native-wave5-refcount-fastpath-state`.
 
-  Rust directly defines the eleven public increment, decrement, saturation,
-  limited-acquire, and conditional-locking entry points. Rust owns every
-  transition, saturation, use-after-free, overflow, limit, and held-lock
-  decision. C retains the shared layout and saturation encoding, architecture
-  atomics and barriers, mutex and spinlock primitives, warning sites, and the
-  original ordinary export classes. C fallback configurations retain the
-  complete implementation.
+  Rust directly defines fourteen production entries. They cover basic state
+  stores, release publication, atomic observation, increment, decrement,
+  saturation, limited acquire, and conditional locking. Rust owns every state
+  store and transition, publication and observation ordering, saturation,
+  use-after-free, overflow, limit, and held-lock decision. C retains the
+  shared layout and saturation encoding, architecture atomics and barriers,
+  mutex and spinlock primitives, warning sites, and the original ordinary
+  export classes. C fallback configurations retain the complete
+  implementation.
+
+  Test: Native, fallback, C-only, KASAN, and PREEMPT_RT with lockdep passed
+  SMP1 and SMP4 with 9 of 9 cases. The native SMP4 image also passed 40
+  adjacent cases. Eleven entries retain ordinary exports, and the three new
+  entries remain unexported.
 
 Per-CPU reference lifecycle
   Status: ``migrated``.
@@ -5696,9 +5704,10 @@ Refcount layout and saturation encoding
   Reason: C and Rust share the embedded atomic word, signed count domain,
   saturation constants, and saturation-event enumeration.
 
-  Test: Six configurations passed SMP1 and SMP4 with seven of seven cases.
-  The cases exercise ordinary transitions, limits, exact-zero changes,
-  special decrements, and every saturation event.
+  Test: Five configurations passed SMP1 and SMP4 with 9 of 9 cases. The cases
+  exercise ordinary state stores, release publication, observation, ordinary
+  transitions, limits, exact-zero changes, special decrements, and every
+  saturation event.
 
   Risk: A layout or constant mismatch can corrupt the counter or misclassify
   a use-after-free, overflow, underflow, or leak.
@@ -5715,8 +5724,8 @@ Refcount atomic, barrier, lock, and warning helpers
   control-dependency acquire barrier, mutex and spinlock operations, IRQ
   restoration, and warning sites retain architecture and scheduler contracts.
 
-  Test: Native, KASAN, lockdep, and PREEMPT_RT passed SMP1 and SMP4 with
-  seven of seven cases. The native SMP4 image also passed 25 adjacent cases.
+  Test: Native, KASAN, and PREEMPT_RT with lockdep passed SMP1 and SMP4 with
+  9 of 9 cases. The native SMP4 image also passed 40 adjacent cases.
 
   Risk: Incorrect ordering or primitive selection can lose a final reference,
   expose release-before-acquire, or return with the wrong lock state.
@@ -5729,12 +5738,14 @@ Refcount export metadata
 
   Owner: ``lib/refcount.c`` and ``rust/Makefile``.
 
-  Reason: All eleven native Rust public symbols use ordinary non-GPL exports
-  while generated Rust exports use the GPL class.
+  Reason: The eleven increment, decrement, saturation, and lock entry points
+  use ordinary non-GPL exports. The three fast-path state entries use the
+  unexported class. Generated Rust exports use the GPL class.
 
-  Test: Native exports eleven ``EXPORT_SYMBOL`` entries. Fallback and C-only
-  retain six. Generated Rust export headers exclude all eleven names, and
-  external modules linked against every exported entry.
+  Test: Native exports eleven ``EXPORT_SYMBOL`` entries and defines three
+  unexported entries. Fallback and C-only retain six exports. Generated Rust
+  export headers exclude all fourteen names. External modules linked against
+  every exported entry.
 
   Risk: A duplicate export or class change can break non-GPL module
   compatibility.

@@ -15,6 +15,7 @@ struct mutex;
 
 int rust_refcount_atomic_read(const refcount_t *r);
 void rust_refcount_atomic_set(refcount_t *r, int value);
+void rust_refcount_atomic_set_release(refcount_t *r, int value);
 bool rust_refcount_try_cmpxchg_relaxed(refcount_t *r, int *old, int new);
 bool rust_refcount_try_cmpxchg_acquire(refcount_t *r, int *old, int new);
 bool rust_refcount_try_cmpxchg_release(refcount_t *r, int *old, int new);

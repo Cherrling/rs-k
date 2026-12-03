@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 
-//! Native saturation state machine for `refcount_t`.
+//! Native reference-count state and saturation machine for `refcount_t`.
 //!
-//! Rust owns every increment, decrement, saturation, limited-acquire, and
-//! conditional-locking decision.  C helpers retain architecture atomics,
+//! Rust owns basic state stores, release publication, atomic observation,
+//! every increment, decrement, saturation, limited-acquire, and
+//! conditional-locking decision. C helpers retain architecture atomics,
 //! memory barriers, warning sites, and kernel locking primitives.
 
 use crate::bindings;
@@ -29,7 +30,7 @@ const DEC_LEAK: Saturation = bindings::refcount_saturation_type_REFCOUNT_DEC_LEA
 ///
 /// `r` must point to a valid `refcount_t`.
 #[inline]
-unsafe fn read(r: *mut Ref) -> c_int {
+unsafe fn read(r: *const Ref) -> c_int {
     // SAFETY: The caller guarantees that `r` is valid.
     unsafe { bindings::rust_refcount_atomic_read(r) }
 }
@@ -43,6 +44,51 @@ unsafe fn read(r: *mut Ref) -> c_int {
 unsafe fn set(r: *mut Ref, value: c_int) {
     // SAFETY: The caller guarantees that `r` is valid and writable.
     unsafe { bindings::rust_refcount_atomic_set(r, value) };
+}
+
+/// Writes a refcount with release ordering.
+///
+/// # Safety
+///
+/// `r` must point to a valid, writable `refcount_t`.
+#[inline]
+unsafe fn set_release(r: *mut Ref, value: c_int) {
+    // SAFETY: The caller guarantees that `r` is valid and writable.
+    unsafe { bindings::rust_refcount_atomic_set_release(r, value) };
+}
+
+/// Sets the reference count to a new value.
+///
+/// # Safety
+///
+/// `r` must point to a valid, writable `refcount_t`.
+#[no_mangle]
+unsafe extern "C" fn refcount_set(r: *mut Ref, value: c_int) {
+    // SAFETY: The caller guarantees that `r` is valid and writable.
+    unsafe { set(r, value) };
+}
+
+/// Publishes a fully initialized object through its reference count.
+///
+/// # Safety
+///
+/// `r` must point to a valid, writable `refcount_t`. All object state that the
+/// new reference exposes must be initialized before this call.
+#[no_mangle]
+unsafe extern "C" fn refcount_set_release(r: *mut Ref, value: c_int) {
+    // SAFETY: The caller guarantees that `r` is valid and writable.
+    unsafe { set_release(r, value) };
+}
+
+/// Reads a refcount atomically.
+///
+/// # Safety
+///
+/// `r` must point to a valid `refcount_t`.
+#[no_mangle]
+unsafe extern "C" fn refcount_read(r: *const Ref) -> c_uint {
+    // SAFETY: The caller guarantees that `r` is valid.
+    unsafe { read(r) as c_uint }
 }
 
 /// Attempts a relaxed compare-exchange.

@@ -201,6 +201,11 @@ void rust_refcount_atomic_set(refcount_t *r, int value)
 	atomic_set(&r->refs, value);
 }
 
+void rust_refcount_atomic_set_release(refcount_t *r, int value)
+{
+	atomic_set_release(&r->refs, value);
+}
+
 bool rust_refcount_try_cmpxchg_relaxed(refcount_t *r, int *old, int new)
 {
 	return atomic_try_cmpxchg_relaxed(&r->refs, old, new);

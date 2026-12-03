@@ -24404,6 +24404,7 @@ F:	Documentation/rust/native-rtmutex-pi-transition.rst
 F:	Documentation/rust/native-signal-delivery-loop.rst
 F:	Documentation/rust/native-task-work.rst
 F:	Documentation/rust/native-tasklet-lifecycle.rst
+F:	Documentation/rust/native-wave5-refcount-fastpath-state.rst
 F:	Documentation/rust/native-workqueue-pool-lifecycle.rst
 F:	Documentation/rust/native-workqueue-work-lifecycle.rst
 F:	Documentation/rust/rwlock.rst
@@ -24623,6 +24624,7 @@ F:	rust/kernel/percpu_refcount.rs
 F:	rust/kernel/ptrace_stop_continue.rs
 F:	rust/kernel/rcu_callback_lifecycle.rs
 F:	rust/kernel/rcuwait.rs
+F:	rust/kernel/refcount_core.rs
 F:	rust/kernel/rwlock_core.rs
 F:	rust/kernel/rwsem_core.rs
 F:	rust/kernel/sched_core.rs

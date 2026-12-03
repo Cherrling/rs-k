@@ -133,10 +133,14 @@ void refcount_warn_saturate(refcount_t *r, enum refcount_saturation_type t);
  * @r: the refcount
  * @n: value to which the refcount will be set
  */
+#ifdef CONFIG_RUST_REFCOUNT
+void refcount_set(refcount_t *r, int n);
+#else
 static inline void refcount_set(refcount_t *r, int n)
 {
 	atomic_set(&r->refs, n);
 }
+#endif
 
 /**
  * refcount_set_release - set a refcount's value with release ordering
@@ -158,10 +162,14 @@ static inline void refcount_set(refcount_t *r, int n)
  * occupying the same memory and after memory reuse they can succeed in taking
  * refcount to the new object and start using it.
  */
+#ifdef CONFIG_RUST_REFCOUNT
+void refcount_set_release(refcount_t *r, int n);
+#else
 static inline void refcount_set_release(refcount_t *r, int n)
 {
 	atomic_set_release(&r->refs, n);
 }
+#endif
 
 /**
  * refcount_read - get a refcount's value
@@ -169,10 +177,14 @@ static inline void refcount_set_release(refcount_t *r, int n)
  *
  * Return: the refcount's value
  */
+#ifdef CONFIG_RUST_REFCOUNT
+unsigned int refcount_read(const refcount_t *r);
+#else
 static inline unsigned int refcount_read(const refcount_t *r)
 {
 	return atomic_read(&r->refs);
 }
+#endif
 
 #ifdef CONFIG_RUST_REFCOUNT
 __must_check bool __refcount_add_not_zero(int i, refcount_t *r, int *oldp);
