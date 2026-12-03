@@ -926,15 +926,17 @@ config RUST_LOCKREF
 	depends on ARCH_USE_CMPXCHG_LOCKREF
 	default y
 	help
-	  Use Rust for the production lockref increment, decrement,
-	  dead-state, and conditional-locking state machine.
+	  Use Rust for the production lockref initialization, increment,
+	  decrement, dead-state classification, and conditional-locking state
+	  machine.
 
-	  Rust owns the bounded compare-exchange loop, count transitions,
-	  dead-state rejection, and the decision to enter or return from the
-	  spinlock fallback. Architecture compare-exchange and spinlock
+	  Rust owns the initial count, bounded compare-exchange loop, count
+	  transitions, dead and zero classification, dead-state rejection, and
+	  the decision to enter or return from the spinlock fallback.
+	  Architecture compare-exchange, lockdep initialization, and spinlock
 	  primitives remain in C helpers.
 
-	  Rust directly defines the six public functions. C retains only their
+	  Rust directly defines the nine public functions. C retains only their
 	  non-GPL export metadata. The complete C implementation remains
 	  available when this option is disabled.
 

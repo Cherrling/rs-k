@@ -48,12 +48,16 @@ queues, object pools, and cgroups consume their lifetime rules.
   preemption boundaries.
 
 ``lockref-kref-state-ownership``
+  Status: ``complete`` on 2026-12-04. Evidence:
+  :doc:`native-wave5-lockref-kref-state-ownership`.
+
   Direct entries: ``lockref_init()``, ``lockref_is_dead()``, and
   ``lockref_is_dead_or_zero()``.
 
-  Rust owns packed-lockref construction and dead-state classification. C
-  retains architecture packed-word operations and lockdep initialization.
-  The package also audits that every kref public entry remains Rust-defined.
+  Rust owns packed-lockref construction, dead and zero classification,
+  count transitions, live admission, and fallback selection. C retains
+  architecture packed-word operations and lockdep initialization. The
+  package also audits that every kref public entry remains Rust-defined.
 
 ``closure-state-ownership``
   Direct entries: ``closure_nr_remaining()``, ``closure_set_stopped()``,

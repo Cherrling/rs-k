@@ -1,17 +1,19 @@
 // SPDX-License-Identifier: GPL-2.0-only
 
-//! Native `lockref` state machine.
+//! Native `lockref` state machine and state accessors.
 //!
-//! Rust owns the bounded compare-exchange loop, count transitions, dead-state
-//! checks, and conditional-locking decisions. C helpers retain the packed
-//! spinlock representation, architecture atomics, and spinlock primitives.
+//! Rust owns construction, the bounded compare-exchange loop, count
+//! transitions, dead-state classification, and conditional-locking decisions.
+//! C helpers retain the packed spinlock representation, architecture atomics,
+//! spinlock initialization, and spinlock primitives.
 
 use crate::bindings;
-use core::ffi::c_int;
+use core::{ffi::c_int, ptr};
 use macros::export;
 
 type LockRef = bindings::lockref;
 
+const INITIAL_COUNT: c_int = 1;
 const FAST_PATH_RETRIES: usize = 100;
 const DEAD_COUNT: c_int = -128;
 
@@ -25,6 +27,17 @@ enum Outcome<T> {
     Applied(T),
     Returned(T),
     Fallback,
+}
+
+/// Returns the observed signed count.
+///
+/// # Safety
+///
+/// `lockref` must point to a valid initialized lockref.
+#[inline]
+unsafe fn read_count(lockref: *const LockRef) -> c_int {
+    // SAFETY: The caller guarantees valid lockref storage.
+    unsafe { bindings::rust_lockref_read_count(lockref) }
 }
 
 /// Runs the bounded lockless update loop while the packed spinlock is free.
@@ -57,6 +70,46 @@ fn fast_path<T>(lockref: *mut LockRef, decide: impl Fn(c_int) -> Decision<T>) ->
     }
 
     Outcome::Fallback
+}
+
+/// Initializes a lockref with one reference.
+///
+/// # Safety
+///
+/// `lockref` must point to valid, writable lockref storage.
+#[no_mangle]
+unsafe extern "C" fn lockref_init(lockref: *mut LockRef) {
+    // SAFETY: The caller guarantees valid lockref storage.
+    unsafe { bindings::rust_lockref_init_lock(lockref) };
+    // SAFETY: The helper returns the address of the embedded count.
+    let count = unsafe { bindings::rust_lockref_count_ptr(lockref) };
+    // SAFETY: The caller guarantees writable storage and no concurrent access
+    // before initialization completes.
+    unsafe { ptr::write(count, INITIAL_COUNT) };
+}
+
+/// Tests whether the lockref is dead.
+///
+/// # Safety
+///
+/// `lockref` must point to a valid initialized lockref.
+#[no_mangle]
+unsafe extern "C" fn lockref_is_dead(lockref: *const LockRef) -> bool {
+    // SAFETY: The caller guarantees valid lockref storage.
+    unsafe { read_count(lockref) == DEAD_COUNT }
+}
+
+/// Tests whether the lockref is dead or has no references.
+///
+/// # Safety
+///
+/// `lockref` must point to a valid initialized lockref.
+#[no_mangle]
+unsafe extern "C" fn lockref_is_dead_or_zero(lockref: *const LockRef) -> bool {
+    // SAFETY: The caller guarantees valid lockref storage.
+    let count = unsafe { read_count(lockref) };
+
+    count == DEAD_COUNT || count == 0
 }
 
 /// Increments a live reference unconditionally.

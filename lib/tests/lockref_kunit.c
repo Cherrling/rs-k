@@ -89,6 +89,63 @@ static void lockref_test_dead(struct kunit *test)
 	KUNIT_EXPECT_TRUE(test, lockref_is_dead(&ref));
 }
 
+static void lockref_test_init_and_state(struct kunit *test)
+{
+	struct lockref ref;
+	unsigned long flags;
+
+	lockref_init(&ref);
+	KUNIT_EXPECT_EQ(test, READ_ONCE(ref.count), 1);
+	KUNIT_EXPECT_FALSE(test, lockref_is_dead(&ref));
+	KUNIT_EXPECT_FALSE(test, lockref_is_dead_or_zero(&ref));
+
+	spin_lock_irqsave(&ref.lock, flags);
+	WRITE_ONCE(ref.count, 0);
+	spin_unlock_irqrestore(&ref.lock, flags);
+	KUNIT_EXPECT_FALSE(test, lockref_is_dead(&ref));
+	KUNIT_EXPECT_TRUE(test, lockref_is_dead_or_zero(&ref));
+
+	spin_lock_irqsave(&ref.lock, flags);
+	lockref_mark_dead(&ref);
+	spin_unlock_irqrestore(&ref.lock, flags);
+	KUNIT_EXPECT_TRUE(test, lockref_is_dead(&ref));
+	KUNIT_EXPECT_TRUE(test, lockref_is_dead_or_zero(&ref));
+}
+
+static void lockref_test_failure_paths(struct kunit *test)
+{
+	struct lockref ref;
+	unsigned long flags;
+
+	lockref_init(&ref);
+
+	spin_lock_irqsave(&ref.lock, flags);
+	KUNIT_EXPECT_EQ(test, lockref_put_return(&ref), -1);
+	spin_unlock_irqrestore(&ref.lock, flags);
+	KUNIT_EXPECT_EQ(test, READ_ONCE(ref.count), 1);
+
+#if USE_CMPXCHG_LOCKREF
+	KUNIT_EXPECT_EQ(test, lockref_put_return(&ref), 0);
+	KUNIT_EXPECT_EQ(test, lockref_put_return(&ref), -1);
+	KUNIT_EXPECT_FALSE(test, lockref_get_not_zero(&ref));
+	KUNIT_EXPECT_EQ(test, READ_ONCE(ref.count), 0);
+#else
+	KUNIT_EXPECT_EQ(test, lockref_put_return(&ref), -1);
+	KUNIT_EXPECT_EQ(test, READ_ONCE(ref.count), 1);
+	spin_lock_irqsave(&ref.lock, flags);
+	WRITE_ONCE(ref.count, 0);
+	spin_unlock_irqrestore(&ref.lock, flags);
+	KUNIT_EXPECT_FALSE(test, lockref_get_not_zero(&ref));
+#endif
+
+	spin_lock_irqsave(&ref.lock, flags);
+	lockref_mark_dead(&ref);
+	spin_unlock_irqrestore(&ref.lock, flags);
+	KUNIT_EXPECT_FALSE(test, lockref_get_not_dead(&ref));
+	KUNIT_EXPECT_FALSE(test, lockref_get_not_zero(&ref));
+	KUNIT_EXPECT_EQ(test, lockref_put_return(&ref), -1);
+}
+
 struct lockref_worker {
 	struct lockref *ref;
 	atomic_t *ready;
@@ -194,6 +251,8 @@ static struct kunit_case lockref_test_cases[] = {
 	KUNIT_CASE(lockref_test_transitions),
 	KUNIT_CASE(lockref_test_put_or_lock),
 	KUNIT_CASE(lockref_test_dead),
+	KUNIT_CASE(lockref_test_init_and_state),
+	KUNIT_CASE(lockref_test_failure_paths),
 	KUNIT_CASE(lockref_test_concurrent),
 	{}
 };

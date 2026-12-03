@@ -42,11 +42,15 @@ struct lockref {
  *
  * Initializes @lockref->count to 1.
  */
+#ifdef CONFIG_RUST_LOCKREF
+void lockref_init(struct lockref *lockref);
+#else
 static inline void lockref_init(struct lockref *lockref)
 {
 	spin_lock_init(&lockref->lock);
 	lockref->count = 1;
 }
+#endif
 
 void lockref_get(struct lockref *lockref);
 int lockref_put_return(struct lockref *lockref);
@@ -57,6 +61,10 @@ void lockref_mark_dead(struct lockref *lockref);
 bool lockref_get_not_dead(struct lockref *lockref);
 
 /* Must be called under spinlock for reliable results */
+#ifdef CONFIG_RUST_LOCKREF
+bool lockref_is_dead(const struct lockref *l);
+bool lockref_is_dead_or_zero(const struct lockref *l);
+#else
 static inline bool lockref_is_dead(const struct lockref *l)
 {
 	return (READ_ONCE(l->count) == __LOCKREF_DEAD_VAL);
@@ -67,5 +75,6 @@ static inline bool lockref_is_dead_or_zero(const struct lockref *l)
 	int count = READ_ONCE(l->count);
 	return (count == __LOCKREF_DEAD_VAL || count == 0);
 }
+#endif
 
 #endif /* __LINUX_LOCKREF_H */

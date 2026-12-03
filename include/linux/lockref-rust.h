@@ -11,6 +11,9 @@
 
 #ifdef CONFIG_RUST_LOCKREF
 
+void rust_lockref_init_lock(struct lockref *lockref);
+int *rust_lockref_count_ptr(struct lockref *lockref);
+int rust_lockref_read_count(const struct lockref *lockref);
 u64 rust_lockref_read_raw(const struct lockref *lockref);
 int rust_lockref_raw_count(u64 raw);
 bool rust_lockref_raw_unlocked(u64 raw);

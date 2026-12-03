@@ -4,6 +4,9 @@
 
 #ifdef CONFIG_RUST_LOCKREF
 
+EXPORT_SYMBOL(lockref_init);
+EXPORT_SYMBOL(lockref_is_dead);
+EXPORT_SYMBOL(lockref_is_dead_or_zero);
 EXPORT_SYMBOL(lockref_get);
 EXPORT_SYMBOL(lockref_get_not_zero);
 EXPORT_SYMBOL(lockref_put_return);

@@ -4,6 +4,21 @@
 
 #ifdef CONFIG_RUST_LOCKREF
 
+void rust_lockref_init_lock(struct lockref *lockref)
+{
+	spin_lock_init(&lockref->lock);
+}
+
+int *rust_lockref_count_ptr(struct lockref *lockref)
+{
+	return &lockref->count;
+}
+
+int rust_lockref_read_count(const struct lockref *lockref)
+{
+	return READ_ONCE(lockref->count);
+}
+
 #if USE_CMPXCHG_LOCKREF
 
 static struct lockref rust_lockref_from_raw(u64 raw)

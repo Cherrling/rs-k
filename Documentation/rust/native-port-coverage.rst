@@ -140,12 +140,21 @@ Per-CPU reference lifecycle
 Lockref operations
   Status: ``migrated``.
 
-  Evidence: :doc:`native-lockref`.
+  Evidence: :doc:`native-lockref`,
+  :doc:`native-wave5-lockref-kref-state-ownership`.
 
-  Rust defines the six public ``lockref_*`` symbols. The native C object
-  retains only their non-GPL export metadata. C also retains the packed
-  layout, initialization, architecture compare-exchange, and spinlock
-  helpers.
+  Rust directly defines nine production entries. They cover initialization,
+  dead and zero classification, increment, decrement, dead transition, and
+  conditional locking. Rust owns the initial count, every state transition,
+  live admission, and fallback selection. C retains the packed layout,
+  architecture compare-exchange, spinlock initialization and operations,
+  diagnostics, and ordinary export metadata. C fallback and C-only
+  configurations retain the complete implementation.
+
+  Test: Native, fallback, C-only, KASAN, and PREEMPT_RT with lockdep passed
+  SMP1 and SMP4 with 6 of 6 lockref cases. The same ten boots also passed all
+  four audited kref cases. All nine lockref and seven kref entries use
+  ordinary exports.
 
 Kref lifecycle
   Status: ``migrated``.
@@ -5796,13 +5805,14 @@ Per-CPU reference primitives and lifecycle helpers
   Exit condition: Approved Rust abstractions cover the complete per-CPU,
   atomic, RCU, locking, and diagnostic contract.
 
-Lockref layout and initialization
+Lockref layout and lock initialization
   Status: ``boundary-retained``.
 
-  Owner: ``include/linux/lockref.h``.
+  Owner: ``include/linux/lockref.h`` and ``rust/helpers/lockref.c``.
 
   Reason: The packed spinlock and signed count share an architecture-specific
-  word. ``lockref_init()`` initializes architecture lock debugging state.
+  word. A C helper initializes architecture lock debugging state. Rust owns
+  the initial count and every later state decision.
 
   Test: Native, fallback, C-only, KASAN, lockdep, and PREEMPT_RT runs exercise
   the layout and initialization.
@@ -5818,8 +5828,9 @@ Lockref architecture helpers
 
   Owner: ``rust/helpers/lockref.c``.
 
-  Reason: Relaxed compare-exchange, packed-word decoding, and spinlock
-  operations depend on architecture and lock implementation details.
+  Reason: ``READ_ONCE()``, count-storage access, relaxed compare-exchange,
+  packed-word decoding, and spinlock operations depend on architecture and
+  lock implementation details.
 
   Test: Native SMP1/SMP4, KASAN, lockdep, and PREEMPT_RT runs execute the
   fast and serialized paths.
@@ -5838,7 +5849,7 @@ Lockref export metadata
   Reason: The existing public API is exported as non-GPL ABI, while Rust GPL
   exports are generated automatically.
 
-  Test: ``Module.symvers`` records all six public symbols as
+  Test: ``Module.symvers`` records all nine public symbols as
   ``EXPORT_SYMBOL`` and the native object defines no lockref function body.
 
   Risk: Duplicate exports or a class change can break module compatibility.
@@ -7358,9 +7369,10 @@ named C boundaries. Rust defines every public lifecycle entry and owns every
 initialization, switch, confirmation, release, reinitialization, and
 resurrection decision.
 
-The lockref boundary is valid only while initialization, the packed layout,
-architecture operations, and non-GPL export metadata remain shared C
-boundaries. Rust owns every reference transition and fallback decision.
+The lockref boundary is valid only while the packed layout, architecture
+operations, lock debugging initialization, and non-GPL export metadata remain
+named C boundaries. Rust owns initialization of the count, every reference
+transition, state classification, and fallback decision.
 
 The kref boundary is valid only while the shared layout, compile-time
 initializer, refcount and lock primitives, release callback ABI, and ordinary

@@ -841,6 +841,9 @@ rust_non_gpl_exports := \
 	kobject_del \
 	kset_register \
 	kset_unregister \
+	lockref_init \
+	lockref_is_dead \
+	lockref_is_dead_or_zero \
 	lockref_get \
 	lockref_get_not_zero \
 	lockref_put_return \
