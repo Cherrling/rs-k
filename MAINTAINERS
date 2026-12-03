@@ -24394,6 +24394,7 @@ F:	Documentation/rust/native-rt-place-pick.rst
 F:	Documentation/rust/native-rtmutex-pi-transition.rst
 F:	Documentation/rust/native-signal-delivery-loop.rst
 F:	Documentation/rust/native-task-work.rst
+F:	Documentation/rust/native-tasklet-lifecycle.rst
 F:	Documentation/rust/native-workqueue-pool-lifecycle.rst
 F:	Documentation/rust/native-workqueue-work-lifecycle.rst
 F:	Documentation/rust/rwlock.rst
@@ -24465,6 +24466,7 @@ F:	include/linux/task-group-exit-sync-rust.h
 F:	include/linux/task-release-rust.h
 F:	include/linux/task-rust.h
 F:	include/linux/task-work-rust.h
+F:	include/linux/tasklet-rust.h
 F:	include/linux/vma-merge-commit-rust.h
 F:	include/linux/vma-merge-compat-rust.h
 F:	include/linux/vma-merge-existing-rust.h
@@ -24515,6 +24517,7 @@ F:	lib/tests/list-test.c
 F:	lib/tests/plist_kunit.c
 F:	lib/tests/rcuwait_kunit.c
 F:	lib/tests/task_work_kunit.c
+F:	lib/tests/tasklet_lifecycle_kunit.c
 F:	lib/tests/xarray_rust_kunit.c
 F:	lib/tests/test_complete_signal.c
 F:	lib/tests/test_copy_mm.c
@@ -24624,6 +24627,7 @@ F:	rust/kernel/signal_delivery.rs
 F:	rust/kernel/task_exit_orchestration.rs
 F:	rust/kernel/task_fork_control.rs
 F:	rust/kernel/task_fork_publication.rs
+F:	rust/kernel/tasklet_lifecycle.rs
 F:	rust/kernel/task_work.rs
 F:	rust/kernel/wait_bit_core.rs
 F:	rust/kernel/waitqueue_core.rs

@@ -2539,6 +2539,26 @@ config RUST_IRQ_WORK
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_TASKLET_LIFECYCLE
+	bool "Rust implementation of tasklet lifecycle"
+	depends on RUST
+	default y
+	help
+	  Use Rust to directly define tasklet initialization, normal and
+	  high-priority queueing, both softirq action entries, kill, and
+	  RUN-state release and waiting.
+
+	  Rust owns state reset, per-CPU queue insertion and detachment,
+	  execution serialization, disabled-item requeueing, callback dispatch
+	  ordering, and teardown synchronization.
+
+	  C retains the tasklet layout, per-CPU queue storage, IRQ masking, bit
+	  and atomic primitives, callback ABI, tracepoints, PREEMPT_RT callback
+	  synchronization, and the complete fallback implementation.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_IRQ_EVENT
 	bool "Rust implementation of IRQ event dispatch"
 	depends on RUST

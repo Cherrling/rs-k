@@ -1450,6 +1450,18 @@ rust_unexported_symbols := \
 	irq_work_single \
 	irq_work_tick \
 	rust_irq_work_run_lazy \
+	__tasklet_schedule \
+	__tasklet_hi_schedule \
+	tasklet_action \
+	tasklet_hi_action \
+	tasklet_setup \
+	tasklet_init \
+	tasklet_kill \
+	tasklet_unlock \
+	tasklet_unlock_wait \
+	tasklet_unlock_spin_wait \
+	rust_tasklet_test_reset \
+	rust_tasklet_test_count \
 	__handle_irq_event_percpu \
 	__irq_wake_thread \
 	handle_irq_event \

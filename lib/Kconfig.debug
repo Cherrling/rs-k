@@ -3807,6 +3807,20 @@ config NAPI_LIFECYCLE_KUNIT_TEST
 
 	  If unsure, say N.
 
+config TASKLET_LIFECYCLE_KUNIT_TEST
+	bool "KUnit test for tasklet lifecycle" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit tests for callback and legacy tasklet
+	  initialization, normal and high-priority queueing, duplicate
+	  suppression, self-requeueing, concurrent scheduling, and kill.
+
+	  The behavior cases run with either the C implementation or the native
+	  Rust implementation selected.
+
+	  If unsure, say N.
+
 config NETWORK_RX_DISPATCH_KUNIT_TEST
 	bool "KUnit test for network receive dispatch" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y && NET

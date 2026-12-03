@@ -138,6 +138,7 @@ more details.
     native-irq-spurious
     native-irq-resend
     native-irq-work
+    native-tasklet-lifecycle
     native-rcuwait
     native-closure
     native-task-work

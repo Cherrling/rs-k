@@ -216,6 +216,8 @@ mod irq_resend;
 mod irq_spurious;
 #[cfg(CONFIG_RUST_IRQ_WORK)]
 mod irq_work;
+#[cfg(CONFIG_RUST_TASKLET_LIFECYCLE)]
+mod tasklet_lifecycle;
 #[cfg(CONFIG_RUST_ITIMER)]
 mod itimer_core;
 pub mod jump_label;

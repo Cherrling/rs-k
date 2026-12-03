@@ -8012,6 +8012,33 @@ and SMP4. Coverage includes native and compat no-list entries, four
 concurrent workers, traversal limits, pending de-duplication, all 16 stage
 counters, and 16 failure checkpoints.
 
+Native tasklet lifecycle
+------------------------
+
+Status: ``migrated``.
+
+Evidence: :doc:`native-tasklet-lifecycle`.
+
+Rust directly defines callback and legacy tasklet initialization, normal and
+high-priority queueing, both softirq action entries, kill, and RUN-state
+release and waiting. Rust owns state reset, per-CPU queue insertion and
+detachment, execution serialization, disabled-item requeueing, callback
+dispatch ordering, and teardown synchronization.
+
+C retains the tasklet layout, per-CPU queue storage, IRQ masking, bit and
+atomic primitives, callback ABI, tracepoints, wait-bit primitives,
+PREEMPT_RT callback synchronization, and complete fallback implementations.
+
+Test: Native, KASAN, and PREEMPT_RT with lockdep KUnit runs pass seven cases
+on SMP1 and SMP4. Fallback and C-only runs pass the same seven behavior cases
+on SMP1 and SMP4. Coverage includes callback and legacy modes, duplicate
+schedule suppression, callback self-requeueing, concurrent scheduling from
+all online CPUs, high-priority execution, and kill and restart. Native runs
+also verify all 32 stage counters used by the production state machine. All
+ten production boots reached the expected missing-root-filesystem panic.
+Native ``rust/kernel.o`` defines all ten production entries. The seven
+historical exports retain their ordinary or GPL class.
+
 Pending inventory
 -----------------
 

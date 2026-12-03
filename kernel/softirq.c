@@ -13,6 +13,7 @@
 #include <linux/export.h>
 #include <linux/kernel_stat.h>
 #include <linux/interrupt.h>
+#include <linux/tasklet-rust.h>
 #include <linux/init.h>
 #include <linux/local_lock.h>
 #include <linux/mm.h>
@@ -834,14 +835,10 @@ void open_softirq(int nr, void (*action)(void))
 /*
  * Tasklets
  */
-struct tasklet_head {
-	struct tasklet_struct *head;
-	struct tasklet_struct **tail;
-};
-
 static DEFINE_PER_CPU(struct tasklet_head, tasklet_vec);
 static DEFINE_PER_CPU(struct tasklet_head, tasklet_hi_vec);
 
+#ifndef CONFIG_RUST_TASKLET_LIFECYCLE
 static void __tasklet_schedule_common(struct tasklet_struct *t,
 				      struct tasklet_head __percpu *headp,
 				      unsigned int softirq_nr)
@@ -871,6 +868,7 @@ void __tasklet_hi_schedule(struct tasklet_struct *t)
 				  HI_SOFTIRQ);
 }
 EXPORT_SYMBOL(__tasklet_hi_schedule);
+#endif /* !CONFIG_RUST_TASKLET_LIFECYCLE */
 
 static bool tasklet_clear_sched(struct tasklet_struct *t)
 {
@@ -936,6 +934,133 @@ static void tasklet_callback_cancel_wait_running(void) { }
 #endif
 #endif /* !CONFIG_PREEMPT_RT */
 
+#ifdef CONFIG_RUST_TASKLET_LIFECYCLE
+unsigned long rust_helper_tasklet_irq_save(void)
+{
+	unsigned long flags;
+
+	local_irq_save(flags);
+	return flags;
+}
+
+void rust_helper_tasklet_irq_restore(unsigned long flags)
+{
+	local_irq_restore(flags);
+}
+
+struct tasklet_head *rust_helper_tasklet_head(bool high)
+{
+	if (high)
+		return this_cpu_ptr(&tasklet_hi_vec);
+	return this_cpu_ptr(&tasklet_vec);
+}
+
+void rust_helper_tasklet_action_begin(bool high)
+{
+	workqueue_softirq_action(high);
+}
+
+void rust_helper_tasklet_raise(unsigned int softirq_nr)
+{
+	__raise_softirq_irqoff(softirq_nr);
+}
+
+void rust_helper_tasklet_atomic_set(struct tasklet_struct *t, int value)
+{
+	atomic_set(&t->count, value);
+}
+
+int rust_helper_tasklet_atomic_read(struct tasklet_struct *t)
+{
+	return atomic_read(&t->count);
+}
+
+bool rust_helper_tasklet_trylock(struct tasklet_struct *t)
+{
+	return tasklet_trylock(t);
+}
+
+bool rust_helper_tasklet_clear_sched(struct tasklet_struct *t)
+{
+	return tasklet_clear_sched(t);
+}
+
+void rust_helper_tasklet_invoke(struct tasklet_struct *t)
+{
+	if (t->use_callback) {
+		trace_tasklet_entry(t, t->callback);
+		t->callback(t);
+		trace_tasklet_exit(t, t->callback);
+	} else {
+		trace_tasklet_entry(t, t->func);
+		t->func(t->data);
+		trace_tasklet_exit(t, t->func);
+	}
+}
+
+void rust_helper_tasklet_callback_lock(void)
+{
+	tasklet_lock_callback();
+}
+
+void rust_helper_tasklet_callback_unlock(void)
+{
+	tasklet_unlock_callback();
+}
+
+void rust_helper_tasklet_callback_sync_wait_running(void)
+{
+	tasklet_callback_sync_wait_running();
+}
+
+void rust_helper_tasklet_callback_cancel_wait_running(void)
+{
+#if defined(CONFIG_PREEMPT_RT) || defined(CONFIG_SMP)
+	tasklet_callback_cancel_wait_running();
+#endif
+}
+
+bool rust_helper_tasklet_in_interrupt(void)
+{
+	return in_interrupt();
+}
+
+void rust_helper_tasklet_warn_kill_interrupt(void)
+{
+	pr_notice("Attempt to kill tasklet from interrupt\n");
+}
+
+void rust_helper_tasklet_wait_sched_lock(struct tasklet_struct *t)
+{
+	wait_on_bit_lock(&t->state, TASKLET_STATE_SCHED, TASK_UNINTERRUPTIBLE);
+}
+
+void rust_helper_tasklet_wait_run(struct tasklet_struct *t)
+{
+	wait_on_bit(&t->state, TASKLET_STATE_RUN, TASK_UNINTERRUPTIBLE);
+}
+
+void rust_helper_tasklet_clear_run(struct tasklet_struct *t)
+{
+#if defined(CONFIG_SMP) || defined(CONFIG_PREEMPT_RT)
+	clear_and_wake_up_bit(TASKLET_STATE_RUN, &t->state);
+#else
+	(void)t;
+#endif
+}
+
+bool rust_helper_tasklet_test_run(struct tasklet_struct *t)
+{
+	return test_bit(TASKLET_STATE_RUN, &t->state);
+}
+
+void rust_helper_tasklet_spin_relax(void)
+{
+	cpu_relax();
+}
+#endif /* CONFIG_RUST_TASKLET_LIFECYCLE */
+
+#ifndef CONFIG_RUST_TASKLET_LIFECYCLE
 static void tasklet_action_common(struct tasklet_head *tl_head,
 				  unsigned int softirq_nr)
 {
@@ -994,7 +1119,9 @@ static __latent_entropy void tasklet_hi_action(void)
 	workqueue_softirq_action(true);
 	tasklet_action_common(this_cpu_ptr(&tasklet_hi_vec), HI_SOFTIRQ);
 }
+#endif /* !CONFIG_RUST_TASKLET_LIFECYCLE */
 
+#ifndef CONFIG_RUST_TASKLET_LIFECYCLE
 void tasklet_setup(struct tasklet_struct *t,
 		   void (*callback)(struct tasklet_struct *))
 {
@@ -1067,6 +1194,7 @@ void tasklet_unlock_wait(struct tasklet_struct *t)
 }
 EXPORT_SYMBOL_GPL(tasklet_unlock_wait);
 #endif
+#endif /* !CONFIG_RUST_TASKLET_LIFECYCLE */
 
 void __init softirq_init(void)
 {
