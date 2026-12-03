@@ -50,6 +50,7 @@
 #include <linux/static_key.h>
 #include <linux/skbuff_ref.h>
 #include <linux/tcp-output-transition-rust.h>
+#include <linux/tcp-retransmit-path-rust.h>
 
 #include <trace/events/tcp.h>
 
@@ -3860,10 +3861,403 @@ static void tcp_retrans_try_collapse(struct sock *sk, struct sk_buff *to,
 	}
 }
 
+#ifdef CONFIG_RUST_TCP_RETRANSMIT_PATH
+
+bool rust_helper_tcp_retransmit_probe_pending(struct sock *sk)
+{
+	return inet_csk(sk)->icsk_mtup.probe_size != 0;
+}
+
+void rust_helper_tcp_retransmit_clear_probe(struct sock *sk)
+{
+	inet_csk(sk)->icsk_mtup.probe_size = 0;
+}
+
+bool rust_helper_tcp_retransmit_in_host_queue(struct sock *sk,
+					      struct sk_buff *skb)
+{
+	return skb_still_in_host_queue(sk, skb);
+}
+
+u32 rust_helper_tcp_retransmit_skb_seq(const struct sk_buff *skb)
+{
+	return TCP_SKB_CB(skb)->seq;
+}
+
+u32 rust_helper_tcp_retransmit_skb_end_seq(const struct sk_buff *skb)
+{
+	return TCP_SKB_CB(skb)->end_seq;
+}
+
+u32 rust_helper_tcp_retransmit_snd_una(const struct sock *sk)
+{
+	return tcp_sk(sk)->snd_una;
+}
+
+bool rust_helper_tcp_retransmit_has_syn(const struct sk_buff *skb)
+{
+	return TCP_SKB_CB(skb)->tcp_flags & TCPHDR_SYN;
+}
+
+void rust_helper_tcp_retransmit_strip_syn(struct sk_buff *skb)
+{
+	TCP_SKB_CB(skb)->tcp_flags &= ~TCPHDR_SYN;
+	TCP_SKB_CB(skb)->seq++;
+}
+
+void rust_helper_tcp_retransmit_warn_bad_ack(void)
+{
+#ifndef CONFIG_TCP_RETRANSMIT_PATH_KUNIT_TEST
+	WARN_ON_ONCE(1);
+#endif
+}
+
+int rust_helper_tcp_retransmit_trim_head(struct sock *sk,
+					 struct sk_buff *skb, u32 delta)
+{
+	return tcp_trim_head(sk, skb, delta);
+}
+
+int rust_helper_tcp_retransmit_rebuild_header(struct sock *sk)
+{
+	return inet_csk(sk)->icsk_af_ops->rebuild_header(sk);
+}
+
+unsigned int rust_helper_tcp_retransmit_current_mss(struct sock *sk)
+{
+	return tcp_current_mss(sk);
+}
+
+u32 rust_helper_tcp_retransmit_window_end(struct sock *sk)
+{
+	return tcp_wnd_end(tcp_sk(sk));
+}
+
+bool rust_helper_tcp_retransmit_urgent_mode(struct sock *sk)
+{
+	return tcp_urg_mode(tcp_sk(sk));
+}
+
+unsigned int rust_helper_tcp_retransmit_skb_len(const struct sk_buff *skb)
+{
+	return skb->len;
+}
+
+int rust_helper_tcp_retransmit_fragment(struct sock *sk, struct sk_buff *skb,
+					unsigned int len,
+					unsigned int mss_now)
+{
+	return tcp_fragment(sk, TCP_FRAG_IN_RTX_QUEUE, skb, len, mss_now,
+			    GFP_ATOMIC);
+}
+
+int rust_helper_tcp_retransmit_unclone(struct sk_buff *skb)
+{
+	return skb_unclone_keeptruesize(skb, GFP_ATOMIC);
+}
+
+unsigned int rust_helper_tcp_retransmit_resegment(struct sock *sk,
+						  struct sk_buff *skb,
+						  unsigned int mss_now)
+{
+	int diff = tcp_skb_pcount(skb);
+
+	tcp_set_skb_tso_segs(skb, mss_now);
+	diff -= tcp_skb_pcount(skb);
+	if (diff)
+		tcp_adjust_pcount(sk, skb, diff);
+	return tcp_skb_pcount(skb);
+}
+
+void rust_helper_tcp_retransmit_try_collapse(struct sock *sk,
+					     struct sk_buff *skb,
+					     unsigned int space)
+{
+	tcp_retrans_try_collapse(sk, skb, space);
+}
+
+bool rust_helper_tcp_retransmit_ecn_pending(struct sock *sk)
+{
+	return tcp_ecn_mode_pending(tcp_sk(sk));
+}
+
+bool rust_helper_tcp_retransmit_ecn_should_clear(struct sock *sk)
+{
+	return inet_csk(sk)->icsk_retransmits > 1;
+}
+
+bool rust_helper_tcp_retransmit_syn_ecn(const struct sk_buff *skb)
+{
+	return (TCP_SKB_CB(skb)->tcp_flags & TCPHDR_SYN_ECN) ==
+	       TCPHDR_SYN_ECN;
+}
+
+void rust_helper_tcp_retransmit_clear_syn_ecn(struct sock *sk,
+					      struct sk_buff *skb)
+{
+	tcp_ecn_clear_syn(sk, skb);
+}
+
+void rust_helper_tcp_retransmit_account(struct sock *sk,
+					struct sk_buff *skb,
+					unsigned int segs)
+{
+	struct tcp_sock *tp = tcp_sk(sk);
+
+	TCP_ADD_STATS(sock_net(sk), TCP_MIB_RETRANSSEGS, segs);
+	if (TCP_SKB_CB(skb)->tcp_flags & TCPHDR_SYN)
+		__NET_INC_STATS(sock_net(sk), LINUX_MIB_TCPSYNRETRANS);
+	WRITE_ONCE(tp->total_retrans, tp->total_retrans + segs);
+	WRITE_ONCE(tp->bytes_retrans, tp->bytes_retrans + skb->len);
+}
+
+bool rust_helper_tcp_retransmit_needs_copy(const struct sk_buff *skb)
+{
+	return (NET_IP_ALIGN && ((unsigned long)skb->data & 3)) ||
+	       skb_headroom(skb) >= 0xFFFF;
+}
+
+int rust_helper_tcp_retransmit_copy_transmit(struct sock *sk,
+					     struct sk_buff *skb)
+{
+	struct tcp_sock *tp = tcp_sk(sk);
+	struct sk_buff *nskb;
+	int err;
+
+	tcp_skb_tsorted_save(skb) {
+		nskb = __pskb_copy(skb, MAX_TCP_HEADER, GFP_ATOMIC);
+		if (nskb) {
+			nskb->dev = NULL;
+			err = tcp_transmit_skb(sk, nskb, 0, GFP_ATOMIC);
+		} else {
+			err = -ENOBUFS;
+		}
+	} tcp_skb_tsorted_restore(skb);
+
+	if (!err) {
+		tcp_update_skb_after_send(sk, skb, tp->tcp_wstamp_ns);
+		tcp_rate_skb_sent(sk, skb);
+	}
+	return err;
+}
+
+int rust_helper_tcp_retransmit_transmit(struct sock *sk,
+					struct sk_buff *skb)
+{
+	return tcp_transmit_skb(sk, skb, 1, GFP_ATOMIC);
+}
+
+bool rust_helper_tcp_retransmit_bpf_enabled(const struct sock *sk)
+{
+	return BPF_SOCK_OPS_TEST_FLAG(tcp_sk(sk),
+				      BPF_SOCK_OPS_RETRANS_CB_FLAG);
+}
+
+void rust_helper_tcp_retransmit_bpf(struct sock *sk, struct sk_buff *skb,
+				    unsigned int segs, int err)
+{
+	tcp_call_bpf_3arg(sk, BPF_SOCK_OPS_RETRANS_CB,
+			  TCP_SKB_CB(skb)->seq, segs, err);
+}
+
+void rust_helper_tcp_retransmit_fail_account(struct sock *sk,
+					     unsigned int segs)
+{
+	NET_ADD_STATS(sock_net(sk), LINUX_MIB_TCPRETRANSFAIL, segs);
+}
+
+void rust_helper_tcp_retransmit_ever(struct sk_buff *skb)
+{
+	TCP_SKB_CB(skb)->sacked |= TCPCB_EVER_RETRANS;
+}
+
+void rust_helper_tcp_retransmit_trace(struct sock *sk, struct sk_buff *skb,
+				      int err)
+{
+	trace_tcp_retransmit_skb(sk, skb, err);
+}
+
+unsigned int rust_helper_tcp_retransmit_pcount(const struct sk_buff *skb)
+{
+	return tcp_skb_pcount(skb);
+}
+
+void rust_helper_tcp_retransmit_debug_leak(const struct sk_buff *skb)
+{
+	if (TCP_SKB_CB(skb)->sacked & TCPCB_SACKED_RETRANS)
+		net_dbg_ratelimited("retrans_out leaked\n");
+}
+
+void rust_helper_tcp_retransmit_mark_retrans(struct sk_buff *skb)
+{
+	TCP_SKB_CB(skb)->sacked |= TCPCB_RETRANS;
+}
+
+void rust_helper_tcp_retransmit_add_out(struct sock *sk, unsigned int segs)
+{
+	tcp_sk(sk)->retrans_out += segs;
+}
+
+u32 rust_helper_tcp_retransmit_stamp(const struct sock *sk,
+				     const struct sk_buff *skb)
+{
+	const struct tcp_sock *tp = tcp_sk(sk);
+
+	return tcp_skb_timestamp_ts(tp->tcp_usec_ts, skb);
+}
+
+u32 rust_helper_tcp_retransmit_retrans_stamp(const struct sock *sk)
+{
+	return tcp_sk(sk)->retrans_stamp;
+}
+
+void rust_helper_tcp_retransmit_set_retrans_stamp(struct sock *sk, u32 stamp)
+{
+	tcp_sk(sk)->retrans_stamp = stamp;
+}
+
+int rust_helper_tcp_retransmit_undo(const struct sock *sk)
+{
+	return tcp_sk(sk)->undo_retrans;
+}
+
+void rust_helper_tcp_retransmit_set_undo(struct sock *sk, int undo)
+{
+	tcp_sk(sk)->undo_retrans = undo;
+}
+
+void rust_helper_tcp_retransmit_add_undo(struct sock *sk, unsigned int segs)
+{
+	tcp_sk(sk)->undo_retrans += segs;
+}
+
+u32 rust_helper_tcp_retransmit_queue_packets_out(const struct sock *sk)
+{
+	return tcp_sk(sk)->packets_out;
+}
+
+struct sk_buff *rust_helper_tcp_retransmit_queue_head(const struct sock *sk)
+{
+	return tcp_rtx_queue_head(sk);
+}
+
+struct sk_buff *rust_helper_tcp_retransmit_queue_initial(const struct sock *sk)
+{
+	const struct tcp_sock *tp = tcp_sk(sk);
+
+	return tp->retransmit_skb_hint ?: tcp_rtx_queue_head(sk);
+}
+
+struct sk_buff *rust_helper_tcp_retransmit_queue_next(const struct sk_buff *skb)
+{
+	return skb_rb_next(skb);
+}
+
+u32 rust_helper_tcp_retransmit_queue_max_segs(struct sock *sk)
+{
+	return tcp_tso_segs(sk, tcp_current_mss(sk));
+}
+
+bool rust_helper_tcp_retransmit_queue_pacing(struct sock *sk)
+{
+	return tcp_pacing_check(sk);
+}
+
+void rust_helper_tcp_retransmit_queue_set_hint(struct sock *sk,
+					       struct sk_buff *skb)
+{
+	tcp_sk(sk)->retransmit_skb_hint = skb;
+}
+
+int rust_helper_tcp_retransmit_queue_cwnd_quota(struct sock *sk)
+{
+	const struct tcp_sock *tp = tcp_sk(sk);
+
+	return tcp_snd_cwnd(tp) - tcp_packets_in_flight(tp);
+}
+
+bool rust_helper_tcp_retransmit_queue_lost_limit(const struct sock *sk)
+{
+	const struct tcp_sock *tp = tcp_sk(sk);
+
+	return tp->retrans_out >= tp->lost_out;
+}
+
+bool rust_helper_tcp_retransmit_queue_is_lost(const struct sk_buff *skb)
+{
+	return TCP_SKB_CB(skb)->sacked & TCPCB_LOST;
+}
+
+bool rust_helper_tcp_retransmit_queue_sacked_retrans(const struct sk_buff *skb)
+{
+	return TCP_SKB_CB(skb)->sacked & TCPCB_SACKED_RETRANS;
+}
+
+bool rust_helper_tcp_retransmit_queue_sacked_acked(const struct sk_buff *skb)
+{
+	return TCP_SKB_CB(skb)->sacked & TCPCB_SACKED_ACKED;
+}
+
+bool rust_helper_tcp_retransmit_queue_ca_loss(const struct sock *sk)
+{
+	return inet_csk(sk)->icsk_ca_state == TCP_CA_Loss;
+}
+
+bool rust_helper_tcp_retransmit_queue_small(struct sock *sk,
+					    struct sk_buff *skb)
+{
+	return tcp_small_queue_check(sk, skb, 1);
+}
+
+void rust_helper_tcp_retransmit_queue_add_stat(struct sock *sk,
+					       struct sk_buff *skb,
+					       bool loss)
+{
+	int mib_idx;
+
+	if (loss)
+		mib_idx = LINUX_MIB_TCPSLOWSTARTRETRANS;
+	else
+		mib_idx = LINUX_MIB_TCPFASTRETRANS;
+	NET_ADD_STATS(sock_net(sk), mib_idx, tcp_skb_pcount(skb));
+}
+
+bool rust_helper_tcp_retransmit_queue_in_reduction(struct sock *sk)
+{
+	return tcp_in_cwnd_reduction(sk);
+}
+
+void rust_helper_tcp_retransmit_queue_add_prr(struct sock *sk,
+					      unsigned int segs)
+{
+	tcp_sk(sk)->prr_out += segs;
+}
+
+bool rust_helper_tcp_retransmit_queue_head_match(const struct sock *sk,
+						 const struct sk_buff *head,
+						 const struct sk_buff *skb)
+{
+	return skb == head;
+}
+
+bool rust_helper_tcp_retransmit_queue_reo_pending(const struct sock *sk)
+{
+	return inet_csk(sk)->icsk_pending == ICSK_TIME_REO_TIMEOUT;
+}
+
+void rust_helper_tcp_retransmit_queue_rearm(struct sock *sk)
+{
+	tcp_reset_xmit_timer(sk, ICSK_TIME_RETRANS,
+			     inet_csk(sk)->icsk_rto, true);
+}
+
+#endif /* CONFIG_RUST_TCP_RETRANSMIT_PATH */
+
 /* This retransmits one SKB.  Policy decisions and retransmit queue
  * state updates are done by the caller.  Returns non-zero if an
  * error occurred which prevented the send.
  */
+#ifndef CONFIG_RUST_TCP_RETRANSMIT_PATH
 int __tcp_retransmit_skb(struct sock *sk, struct sk_buff *skb, int segs)
 {
 	struct inet_connection_sock *icsk = inet_csk(sk);
@@ -4111,6 +4505,7 @@ void tcp_xmit_retransmit_queue(struct sock *sk)
 		tcp_reset_xmit_timer(sk, ICSK_TIME_RETRANS,
 				     inet_csk(sk)->icsk_rto, true);
 }
+#endif /* !CONFIG_RUST_TCP_RETRANSMIT_PATH */
 
 /* Send a FIN. The caller locks the socket for us.
  * We should try to send a FIN packet really hard, but eventually give up.

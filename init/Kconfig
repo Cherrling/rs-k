@@ -3095,6 +3095,29 @@ config RUST_TCP_OUTPUT_TRANSITION
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_TCP_RETRANSMIT_PATH
+	bool "Rust implementation of TCP retransmission transitions"
+	depends on INET && RUST && RUST_TCP_OUTPUT_TRANSITION
+	default y
+	help
+	  Use Rust to directly define single-skb TCP retransmission, public
+	  retransmit accounting, and retransmit-queue selection.
+
+	  Rust owns validation and trimming, receive-window admission,
+	  MSS and segment selection, fragmentation and collapse decisions,
+	  ECN fallback, transmit ordering, retransmit accounting, queue
+	  traversal, congestion filters, and timer rearm decisions.
+
+	  C retains TCP and skb layouts, retransmit-tree primitives,
+	  congestion-control state, route rebuild, packet transmission,
+	  statistics, BPF callbacks, and timers.
+
+	  The complete C implementation remains available when this option is
+	  disabled.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_SLAB_CACHE_LIFECYCLE
 	bool "Rust implementation of slab cache lifecycle"
 	depends on RUST && SLUB

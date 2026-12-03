@@ -221,6 +221,7 @@
 #include <linux/skb-clone-fragment-rust.h>
 #include <linux/skb-lifecycle-rust.h>
 #include <linux/tcp-output-transition-rust.h>
+#include <linux/tcp-retransmit-path-rust.h>
 #include <linux/prepare-signal-rust.h>
 #include <linux/binfmts.h>
 #include <linux/execve-transition-rust.h>

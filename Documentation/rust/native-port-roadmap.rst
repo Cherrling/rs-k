@@ -166,7 +166,7 @@ F      37     ``socket-listen-accept``      complete       Listener and accept t
 F      38     ``socket-sendmsg-recvmsg``    complete       Message copy and ownership transfer.
 F      39     ``skb-clone-fragment``        complete       SKB clone and fragment ownership.
 F      40     ``tcp-output-transition``     complete       Output queue and send transitions.
-F      41     ``tcp-retransmit-path``       pending        Retransmit selection and recovery.
+F      41     ``tcp-retransmit-path``       complete       Retransmit selection and recovery.
 F      42     ``tcp-close-timers``          pending        Close state and timer ownership.
 =====  =====  ============================  =============  =============================
 

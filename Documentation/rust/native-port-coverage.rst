@@ -7907,6 +7907,37 @@ none. Fallback and C-only C objects retain the production implementations.
 The entries and test controls are absent from ``Module.symvers``. Focused
 rustfmt, Clippy, Rustdoc, and Rust Sphinx checks passed.
 
+Native TCP retransmission transitions
+-------------------------------------
+
+Status: ``migrated``.
+
+Evidence: :doc:`native-tcp-retransmit-path`.
+
+Rust directly defines ``__tcp_retransmit_skb()``, ``tcp_retransmit_skb()``,
+and ``tcp_xmit_retransmit_queue()``. Rust owns MTU probe clearing, host-queue
+rejection, partial-ACK trimming and SYN rollback, route rebuild results,
+receive-window admission, MSS and segment sizing, zero-window probes,
+fragmentation and unclone decisions, TSO resegmentation, collapse, ECN
+fallback, retransmit statistics, private-head copy selection, transmit order,
+BPF callback selection, retransmit stamps, undo accounting, queue traversal,
+loss and SACK filters, recovery statistics, PRR accounting, and timer rearm.
+
+C retains TCP, socket, skb, route, and congestion-control layouts. C also
+retains retransmit-tree primitives, fragmentation mechanics, private-head
+copy allocation, route rebuild, packet transmission, statistics, BPF ABI,
+timers, and hardware boundaries. The helper ABI is in
+``include/linux/tcp-retransmit-path-rust.h``.
+
+Test: Native, KASAN, and PREEMPT_RT with lockdep KUnit runs passed all six
+cases on SMP1 and SMP4. Fallback and C-only runs passed all four behavior
+cases on SMP1 and SMP4. Coverage includes single-skb retransmission,
+zero-window probes, receive-window limits, fragmentation selection, multi-skb
+queue traversal, recovery accounting, four concurrent workers, all 71 stage
+counters, and 71 injected checkpoints. All five build variants passed the
+SMP1 and SMP4 production boot gate. Native, fallback, and C-only symbol
+ownership checks passed.
+
 Pending inventory
 -----------------
 
@@ -7959,8 +7990,8 @@ Core networking
   page, network, route, neighbour, UDP, TCP Wave 2, Wave 3 receive-entry,
   TCP established receive, TCP state-input, socket bind and connect, and
   socket listen and accept, socket send and receive message, skb clone and
-  fragment, and TCP output transition boundaries are complete. A broader
-  networking inventory remains.
+  fragment, TCP output transition, and TCP retransmission boundaries are
+  complete. A broader networking inventory remains.
 
 Device drivers
   Status: ``pending``.

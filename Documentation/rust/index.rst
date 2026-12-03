@@ -64,6 +64,7 @@ more details.
     native-skb-lifecycle
     native-skb-clone-fragment
     native-tcp-output-transition
+    native-tcp-retransmit-path
     native-page-folio-release
     native-page-alloc-free
     native-slab-cache-lifecycle

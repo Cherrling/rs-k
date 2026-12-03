@@ -1154,6 +1154,16 @@ rust_unexported_symbols := \
 	tcp_remove_empty_skb \
 	__tcp_push_pending_frames \
 	tcp_push_one \
+	__tcp_retransmit_skb \
+	tcp_retransmit_skb \
+	tcp_xmit_retransmit_queue \
+	rust_tcp_retransmit_test_reset \
+	rust_tcp_retransmit_test_fail_next \
+	rust_tcp_retransmit_test_set_copy \
+	rust_tcp_retransmit_test_set_host_busy \
+	rust_tcp_retransmit_test_set_transport \
+	rust_tcp_retransmit_test_count \
+	rust_tcp_retransmit_test_failure_count \
 	rust_bind_connect_test_reset \
 	rust_bind_connect_test_fail_next \
 	rust_bind_connect_test_count \

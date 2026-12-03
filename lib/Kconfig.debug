@@ -3513,6 +3513,22 @@ config TCP_OUTPUT_TRANSITION_KUNIT_TEST
 
 	  If unsure, say N.
 
+config TCP_RETRANSMIT_PATH_KUNIT_TEST
+	bool "KUnit test for TCP retransmission transitions" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y && INET
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit tests for single-skb TCP
+	  retransmission, window and fragmentation decisions, public
+	  retransmit accounting, retransmit-queue traversal, congestion
+	  filters, failure injection, and concurrent retransmission.
+
+	  The behavior cases run with either the C implementation or the
+	  native Rust implementation selected. Rust failure injection and
+	  observation counters run only with the native implementation.
+
+	  If unsure, say N.
+
 config PAGE_FOLIO_RELEASE_KUNIT_TEST
 	bool "KUnit test for page and folio release" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y && MMU

@@ -19613,6 +19613,7 @@ F:	Documentation/rust/native-socket-listen-accept.rst
 F:	Documentation/rust/native-socket-lifecycle.rst
 F:	Documentation/rust/native-socket-sendmsg-recvmsg.rst
 F:	Documentation/rust/native-tcp-output-transition.rst
+F:	Documentation/rust/native-tcp-retransmit-path.rst
 F:	include/linux/skb-clone-fragment-rust.h
 F:	include/linux/skb-lifecycle-rust.h
 F:	include/linux/sock_diag.h
@@ -19621,6 +19622,7 @@ F:	include/linux/socket-listen-accept-rust.h
 F:	include/linux/socket-lifecycle-rust.h
 F:	include/linux/socket-sendmsg-recvmsg-rust.h
 F:	include/linux/tcp-output-transition-rust.h
+F:	include/linux/tcp-retransmit-path-rust.h
 F:	include/linux/socket.h
 F:	include/linux/sockptr.h
 F:	include/net/sock.h
@@ -19629,6 +19631,7 @@ F:	include/uapi/linux/socket.h
 F:	lib/tests/skb_lifecycle_kunit.c
 F:	lib/tests/test_skb_clone_fragment.c
 F:	lib/tests/test_tcp_output_transition.c
+F:	lib/tests/test_tcp_retransmit_path.c
 F:	lib/tests/test_socket_bind_connect.c
 F:	lib/tests/test_socket_listen_accept.c
 F:	lib/tests/test_socket_sendmsg_recvmsg.c
