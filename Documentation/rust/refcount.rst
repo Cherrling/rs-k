@@ -40,11 +40,10 @@ The production entry points are:
 * ``refcount_dec_and_lock_irqsave()``
 
 The caller-facing API remains in ``include/linux/refcount.h``. In the native
-Rust configuration, the eleven increment, decrement, saturation, and lock
-entries use ordinary exports. The five ``__refcount_*()`` functions in that
-set were inline-only before their migration. The new state, publication, and
-observation entries remain unexported. Modules resolve the same public names
-and do not refer to internal Rust symbols.
+Rust configuration, all fourteen entries use ordinary exports. The five
+``__refcount_*()`` functions and three state entries were inline-only before
+their migration. Modules resolve the same public names and do not refer to
+internal Rust symbols.
 
 In fallback and C-only configurations, the five ``__refcount_*()`` functions
 and the three fast-path state functions remain static inline. The six original
@@ -118,7 +117,7 @@ The migration unit must pass these checks before integration:
 * Concurrent increments and decrements from four workers.
 * Native SMP4 regressions for kref, lockref, dec-and-lock, and kobject.
 * Symbol ownership checks for all fourteen production entry points.
-* Export checks for the eleven ordinary exports and three unexported entries.
+* Export checks for all fourteen ordinary exports.
 * Module builds and an external module ABI test for the ordinary exports.
 * Rustfmt, Clippy, Rustdoc, focused Sphinx generation, strict checkpatch, and
   ``git diff --check``.
@@ -159,9 +158,9 @@ lock class key for lockdep.
 
 In native, ``rust/kernel.o`` defines all fourteen entry points. The native
 ``lib/refcount.o`` contains only the retained primitive helpers, warning
-sites, and eleven export records. ``vmlinux.symvers`` and ``Module.symvers``
-record exactly eleven ordinary ``EXPORT_SYMBOL`` entries. Generated Rust
-export headers omit all fourteen names.
+sites, and fourteen export records. ``vmlinux.symvers`` and ``Module.symvers``
+record all fourteen ordinary ``EXPORT_SYMBOL`` entries. Generated Rust export
+headers omit all fourteen names.
 
 The fallback and C-only images define the six original out-of-line functions
 in ``lib/refcount.o``. The header retains the five ``__refcount_*()`` and
@@ -169,10 +168,9 @@ three fast-path state static inline functions. Neither image contains a Rust
 refcount production symbol.
 
 Native, fallback, and C-only module builds passed modpost. A temporary
-external module referenced all eleven ordinary exports against native. A
-second temporary module referenced the six original exports against fallback
-and C-only. All three modules linked successfully. The unexported state
-entries are absent from ``Module.symvers`` and ``vmlinux.symvers``.
+external non-GPL module referenced all fourteen ordinary exports against
+native. A second temporary module referenced the six original exports against
+fallback and C-only. All three modules linked successfully.
 
 Rustfmt, Clippy, Rustdoc, focused Sphinx generation, and
 ``git diff --check`` passed. Sphinx emitted only the existing

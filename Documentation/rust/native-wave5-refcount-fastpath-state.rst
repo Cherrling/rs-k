@@ -37,9 +37,10 @@ under ``SLAB_TYPESAFE_BY_RCU``.
 transfer ownership. The caller must hold a reference or use the read under
 the object lifetime rules that protect the object.
 
-The three entries are unexported. They do not appear in ``Module.symvers`` or
-``vmlinux.symvers``. The existing eleven increment, decrement, saturation, and
-lock entries retain their ordinary exports.
+The three entries use ordinary exports. The existing eleven increment,
+decrement, saturation, and lock entries retain their ordinary exports.
+Modules can call the formerly inline state API without new symbol resolution
+failures or a GPL-only dependency.
 
 Retained boundary
 -----------------
@@ -100,9 +101,9 @@ Native ``rust/kernel.o`` defines all three new entries and all eleven existing
 entries. Native ``lib/refcount.o`` does not define any of the fourteen entries.
 Fallback and C-only objects contain no Rust refcount entry.
 
-Native, fallback, and C-only module builds passed modpost. External modules
-linked all eleven ordinary exports in native and all six original ordinary
-exports in fallback and C-only.
+Native, fallback, and C-only module builds passed modpost. A non-GPL external
+module linked all fourteen ordinary exports in native. A second module linked
+all six original ordinary exports in fallback and C-only.
 
 All five targeted ``W=1`` builds passed. Rustfmt, Clippy, Rustdoc, focused
 Sphinx, clang-format, strict checkpatch, and ``git diff --check`` passed.
@@ -123,5 +124,5 @@ Reopen the retained boundary decision if any of these conditions changes:
 * A C store helper starts to select ordering or a count value.
 * Rust gains reviewed abstractions for the same atomics and barriers.
 * A supported architecture cannot provide the retained store helpers.
-* A state entry becomes exported or changes its export class.
+* A state entry changes its export class or module resolution rule.
 * Memory reuse requires a different publication protocol.

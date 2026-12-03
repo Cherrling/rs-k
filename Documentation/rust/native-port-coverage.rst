@@ -115,8 +115,7 @@ Reference counting
 
   Test: Native, fallback, C-only, KASAN, and PREEMPT_RT with lockdep passed
   SMP1 and SMP4 with 9 of 9 cases. The native SMP4 image also passed 40
-  adjacent cases. Eleven entries retain ordinary exports, and the three new
-  entries remain unexported.
+  adjacent cases. All fourteen entries use ordinary exports.
 
 Per-CPU reference lifecycle
   Status: ``migrated``.
@@ -5738,14 +5737,13 @@ Refcount export metadata
 
   Owner: ``lib/refcount.c`` and ``rust/Makefile``.
 
-  Reason: The eleven increment, decrement, saturation, and lock entry points
-  use ordinary non-GPL exports. The three fast-path state entries use the
-  unexported class. Generated Rust exports use the GPL class.
+  Reason: The fourteen native Rust state, increment, decrement, saturation,
+  and lock entry points use ordinary non-GPL exports. Generated Rust exports
+  use the GPL class.
 
-  Test: Native exports eleven ``EXPORT_SYMBOL`` entries and defines three
-  unexported entries. Fallback and C-only retain six exports. Generated Rust
-  export headers exclude all fourteen names. External modules linked against
-  every exported entry.
+  Test: Native exports fourteen ``EXPORT_SYMBOL`` entries. Fallback and
+  C-only retain six exports. Generated Rust export headers exclude all
+  fourteen names. External modules linked against every exported entry.
 
   Risk: A duplicate export or class change can break non-GPL module
   compatibility.

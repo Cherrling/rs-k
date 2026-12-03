@@ -297,6 +297,9 @@ void rust_refcount_warn_dec_not_one(void)
 	WARN_ONCE(true, "refcount_t: underflow; use-after-free.\n");
 }
 
+EXPORT_SYMBOL(refcount_set);
+EXPORT_SYMBOL(refcount_set_release);
+EXPORT_SYMBOL(refcount_read);
 EXPORT_SYMBOL(__refcount_add_not_zero);
 EXPORT_SYMBOL(__refcount_add_not_zero_limited_acquire);
 EXPORT_SYMBOL(__refcount_add);
