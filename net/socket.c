@@ -92,6 +92,7 @@
 #include <linux/io_uring/net.h>
 #include <linux/socket-bind-connect-rust.h>
 #include <linux/socket-listen-accept-rust.h>
+#include <linux/socket-sendmsg-recvmsg-rust.h>
 
 #include <linux/uaccess.h>
 #include <asm/unistd.h>
@@ -812,6 +813,8 @@ static noinline void call_trace_sock_send_length(struct sock *sk, int ret,
 	trace_sock_send_length(sk, ret, 0);
 }
 
+#ifndef CONFIG_RUST_SOCKET_SENDMSG_RECVMSG
+
 static inline int sock_sendmsg_nosec(struct socket *sock, struct msghdr *msg)
 {
 	int ret = INDIRECT_CALL_INET(READ_ONCE(sock->ops)->sendmsg, inet6_sendmsg,
@@ -858,6 +861,8 @@ int sock_sendmsg(struct socket *sock, struct msghdr *msg)
 
 	return ret;
 }
+
+#endif /* !CONFIG_RUST_SOCKET_SENDMSG_RECVMSG */
 EXPORT_SYMBOL(sock_sendmsg);
 
 /**
@@ -872,12 +877,16 @@ EXPORT_SYMBOL(sock_sendmsg);
  *	Returns the number of bytes sent, or an error code.
  */
 
+#ifndef CONFIG_RUST_SOCKET_SENDMSG_RECVMSG
+
 int kernel_sendmsg(struct socket *sock, struct msghdr *msg,
 		   struct kvec *vec, size_t num, size_t size)
 {
 	iov_iter_kvec(&msg->msg_iter, ITER_SOURCE, vec, num, size);
 	return sock_sendmsg(sock, msg);
 }
+
+#endif /* !CONFIG_RUST_SOCKET_SENDMSG_RECVMSG */
 EXPORT_SYMBOL(kernel_sendmsg);
 
 static bool skb_is_err_queue(const struct sk_buff *skb)
@@ -1162,6 +1171,8 @@ static noinline void call_trace_sock_recv_length(struct sock *sk, int ret, int f
 	trace_sock_recv_length(sk, ret, flags);
 }
 
+#ifndef CONFIG_RUST_SOCKET_SENDMSG_RECVMSG
+
 static inline int sock_recvmsg_nosec(struct socket *sock, struct msghdr *msg,
 				     int flags)
 {
@@ -1189,6 +1200,8 @@ int sock_recvmsg(struct socket *sock, struct msghdr *msg, int flags)
 
 	return err ?: sock_recvmsg_nosec(sock, msg, flags);
 }
+
+#endif /* !CONFIG_RUST_SOCKET_SENDMSG_RECVMSG */
 EXPORT_SYMBOL(sock_recvmsg);
 
 /**
@@ -1207,6 +1220,8 @@ EXPORT_SYMBOL(sock_recvmsg);
  *	The returned value is the total number of bytes received, or an error.
  */
 
+#ifndef CONFIG_RUST_SOCKET_SENDMSG_RECVMSG
+
 int kernel_recvmsg(struct socket *sock, struct msghdr *msg,
 		   struct kvec *vec, size_t num, size_t size, int flags)
 {
@@ -1214,6 +1229,8 @@ int kernel_recvmsg(struct socket *sock, struct msghdr *msg,
 	iov_iter_kvec(&msg->msg_iter, ITER_DEST, vec, num, size);
 	return sock_recvmsg(sock, msg, flags);
 }
+
+#endif /* !CONFIG_RUST_SOCKET_SENDMSG_RECVMSG */
 EXPORT_SYMBOL(kernel_recvmsg);
 
 static ssize_t sock_splice_read(struct file *file, loff_t *ppos,
@@ -2299,6 +2316,149 @@ void rust_helper_accept_finish(struct socket *sock, struct socket *newsock)
 
 #endif /* CONFIG_RUST_SOCKET_LISTEN_ACCEPT */
 
+#ifdef CONFIG_RUST_SOCKET_SENDMSG_RECVMSG
+
+struct file *rust_helper_socket_fdget(unsigned int fd, bool *needs_fput)
+{
+	struct fd file = fdget(fd);
+
+	if (fd_empty(file)) {
+		*needs_fput = false;
+		return NULL;
+	}
+
+	*needs_fput = file.word & FDPUT_FPUT;
+	return fd_file(file);
+}
+
+void rust_helper_socket_fdput(struct file *file, bool needs_fput)
+{
+	if (needs_fput)
+		fput(file);
+}
+
+struct socket *rust_helper_socket_from_file(struct file *file)
+{
+	return sock_from_file(file);
+}
+
+bool rust_helper_socket_file_nonblock(struct file *file)
+{
+	return file->f_flags & O_NONBLOCK;
+}
+
+void rust_helper_socket_copy_address(void *destination, const void *source,
+				     unsigned int length)
+{
+	memcpy(destination, source, length);
+}
+
+size_t rust_helper_socket_msg_data_left(const struct msghdr *msg)
+{
+	return msg_data_left(msg);
+}
+
+int rust_helper_socket_sendmsg_dispatch(struct socket *sock, struct msghdr *msg)
+{
+	int ret = INDIRECT_CALL_INET(READ_ONCE(sock->ops)->sendmsg,
+				     inet6_sendmsg, inet_sendmsg, sock, msg,
+				     msg_data_left(msg));
+
+	BUG_ON(ret == -EIOCBQUEUED);
+	if (trace_sock_send_length_enabled())
+		call_trace_sock_send_length(sock->sk, ret, 0);
+	return ret;
+}
+
+int rust_helper_socket_recvmsg_dispatch(struct socket *sock, struct msghdr *msg,
+					int flags)
+{
+	int ret = INDIRECT_CALL_INET(READ_ONCE(sock->ops)->recvmsg,
+				     inet6_recvmsg, inet_recvmsg, sock, msg,
+				     msg_data_left(msg), flags);
+
+	if (trace_sock_recv_length_enabled())
+		call_trace_sock_recv_length(sock->sk, ret, flags);
+	return ret;
+}
+
+size_t rust_helper_socket_copy_from_user(void *destination, const void *source,
+					 size_t length)
+{
+	return copy_from_user(destination, source, length);
+}
+
+int rust_helper_socket_move_addr_to_user(
+	struct __kernel_sockaddr_storage *address, int length,
+	void *user_address, void *user_length)
+{
+	return move_addr_to_user(address, length, user_address, user_length);
+}
+
+int rust_helper_socket_recvmsg_move_addr_to_user(
+	struct __kernel_sockaddr_storage *address, int length,
+	void *user_address, struct user_msghdr *msg, bool compat)
+{
+	if (compat)
+		return move_addr_to_user(
+			address, length, user_address,
+			&((struct compat_msghdr *)msg)->msg_namelen);
+	return move_addr_to_user(address, length, user_address,
+				 &msg->msg_namelen);
+}
+
+int rust_helper_socket_sendmmsg_put_length(struct mmsghdr *entry, bool compat,
+					   unsigned int length)
+{
+	if (compat)
+		return put_user(length,
+				&((struct compat_mmsghdr *)entry)->msg_len);
+	return put_user(length, &entry->msg_len);
+}
+
+int rust_helper_socket_recvmsg_put_flags(struct user_msghdr *msg, bool compat,
+					 unsigned int flags)
+{
+	if (compat)
+		return put_user(flags,
+				&((struct compat_msghdr *)msg)->msg_flags);
+	return put_user(flags, &msg->msg_flags);
+}
+
+int rust_helper_socket_recvmsg_put_controllen(struct user_msghdr *msg,
+					      bool compat,
+					      __kernel_size_t length)
+{
+	if (compat)
+		return put_user((compat_size_t)length,
+				&((struct compat_msghdr *)msg)->msg_controllen);
+	return put_user(length, &msg->msg_controllen);
+}
+
+int rust_helper_socket_error(struct sock *sk)
+{
+	return sock_error(sk);
+}
+
+void rust_helper_socket_set_error(struct sock *sk, int error)
+{
+	WRITE_ONCE(sk->sk_err, -error);
+}
+
+void rust_helper_socket_cond_resched(void)
+{
+	cond_resched();
+}
+
+void rust_helper_socket_timespec_sub(struct timespec64 *result,
+				     const struct timespec64 *left,
+				     const struct timespec64 *right)
+{
+	*result = timespec64_sub(*left, *right);
+}
+
+#endif /* CONFIG_RUST_SOCKET_SENDMSG_RECVMSG */
+
 /*
  *	Bind a name to a socket. Nothing much to do here since it's
  *	the protocol's responsibility to handle the local address.
@@ -2602,6 +2762,8 @@ SYSCALL_DEFINE3(getpeername, int, fd, struct sockaddr __user *, usockaddr,
  *	space and check the user space data area is readable before invoking
  *	the protocol.
  */
+#ifndef CONFIG_RUST_SOCKET_SENDMSG_RECVMSG
+
 int __sys_sendto(int fd, void __user *buff, size_t len, unsigned int flags,
 		 struct sockaddr __user *addr,  int addr_len)
 {
@@ -2640,6 +2802,8 @@ int __sys_sendto(int fd, void __user *buff, size_t len, unsigned int flags,
 	return __sock_sendmsg(sock, &msg);
 }
 
+#endif /* !CONFIG_RUST_SOCKET_SENDMSG_RECVMSG */
+
 SYSCALL_DEFINE6(sendto, int, fd, void __user *, buff, size_t, len,
 		unsigned int, flags, struct sockaddr __user *, addr,
 		int, addr_len)
@@ -2662,6 +2826,8 @@ SYSCALL_DEFINE4(send, int, fd, void __user *, buff, size_t, len,
  *	sender. We verify the buffers are writable and if needed move the
  *	sender address from kernel to user space.
  */
+#ifndef CONFIG_RUST_SOCKET_SENDMSG_RECVMSG
+
 int __sys_recvfrom(int fd, void __user *ubuf, size_t size, unsigned int flags,
 		   struct sockaddr __user *addr, int __user *addr_len)
 {
@@ -2697,6 +2863,8 @@ int __sys_recvfrom(int fd, void __user *ubuf, size_t size, unsigned int flags,
 	}
 	return err;
 }
+
+#endif /* !CONFIG_RUST_SOCKET_SENDMSG_RECVMSG */
 
 SYSCALL_DEFINE6(recvfrom, int, fd, void __user *, ubuf, size_t, size,
 		unsigned int, flags, struct sockaddr __user *, addr,
@@ -2991,6 +3159,8 @@ int __copy_msghdr(struct msghdr *kmsg,
 	return 0;
 }
 
+#ifndef CONFIG_RUST_SOCKET_SENDMSG_RECVMSG
+
 static int copy_msghdr_from_user(struct msghdr *kmsg,
 				 struct user_msghdr __user *umsg,
 				 struct sockaddr __user **save_addr,
@@ -3158,6 +3328,8 @@ long __sys_sendmsg(int fd, struct user_msghdr __user *msg, unsigned int flags,
 	return ___sys_sendmsg(sock, msg, &msg_sys, flags, NULL, 0);
 }
 
+#endif /* !CONFIG_RUST_SOCKET_SENDMSG_RECVMSG */
+
 SYSCALL_DEFINE3(sendmsg, int, fd, struct user_msghdr __user *, msg, unsigned int, flags)
 {
 	return __sys_sendmsg(fd, msg, flags, true);
@@ -3166,6 +3338,8 @@ SYSCALL_DEFINE3(sendmsg, int, fd, struct user_msghdr __user *, msg, unsigned int
 /*
  *	Linux sendmmsg interface
  */
+
+#ifndef CONFIG_RUST_SOCKET_SENDMSG_RECVMSG
 
 int __sys_sendmmsg(int fd, struct mmsghdr __user *mmsg, unsigned int vlen,
 		   unsigned int flags, bool forbid_cmsg_compat)
@@ -3236,11 +3410,15 @@ int __sys_sendmmsg(int fd, struct mmsghdr __user *mmsg, unsigned int vlen,
 	return err;
 }
 
+#endif /* !CONFIG_RUST_SOCKET_SENDMSG_RECVMSG */
+
 SYSCALL_DEFINE4(sendmmsg, int, fd, struct mmsghdr __user *, mmsg,
 		unsigned int, vlen, unsigned int, flags)
 {
 	return __sys_sendmmsg(fd, mmsg, vlen, flags, true);
 }
+
+#ifndef CONFIG_RUST_SOCKET_SENDMSG_RECVMSG
 
 static int recvmsg_copy_msghdr(struct msghdr *msg,
 			       struct user_msghdr __user *umsg, unsigned flags,
@@ -3367,6 +3545,8 @@ long __sys_recvmsg(int fd, struct user_msghdr __user *msg, unsigned int flags,
 	return ___sys_recvmsg(sock, msg, &msg_sys, flags, 0);
 }
 
+#endif /* !CONFIG_RUST_SOCKET_SENDMSG_RECVMSG */
+
 SYSCALL_DEFINE3(recvmsg, int, fd, struct user_msghdr __user *, msg,
 		unsigned int, flags)
 {
@@ -3376,6 +3556,8 @@ SYSCALL_DEFINE3(recvmsg, int, fd, struct user_msghdr __user *, msg,
 /*
  *     Linux recvmmsg interface
  */
+
+#ifndef CONFIG_RUST_SOCKET_SENDMSG_RECVMSG
 
 static int do_recvmmsg(int fd, struct mmsghdr __user *mmsg,
 			  unsigned int vlen, unsigned int flags,
@@ -3515,6 +3697,8 @@ int __sys_recvmmsg(int fd, struct mmsghdr __user *mmsg,
 
 	return datagrams;
 }
+
+#endif /* !CONFIG_RUST_SOCKET_SENDMSG_RECVMSG */
 
 SYSCALL_DEFINE5(recvmmsg, int, fd, struct mmsghdr __user *, mmsg,
 		unsigned int, vlen, unsigned int, flags,

@@ -217,6 +217,7 @@
 #include <linux/socket-lifecycle-rust.h>
 #include <linux/socket-bind-connect-rust.h>
 #include <linux/socket-listen-accept-rust.h>
+#include <linux/socket-sendmsg-recvmsg-rust.h>
 #include <linux/skb-lifecycle-rust.h>
 #include <linux/prepare-signal-rust.h>
 #include <linux/binfmts.h>

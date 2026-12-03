@@ -3001,6 +3001,33 @@ config RUST_SOCKET_LISTEN_ACCEPT
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_SOCKET_SENDMSG_RECVMSG
+	bool "Rust implementation of socket send and receive message state"
+	depends on INET && RUST && RUST_SOCKET_LIFECYCLE && \
+		   RUST_SOCKET_BIND_CONNECT && RUST_SOCKET_LISTEN_ACCEPT
+	default y
+	help
+	  Use Rust to directly define generic socket send and receive
+	  dispatch, kernel message helpers, sendto and recvfrom, sendmsg
+	  and recvmsg, and sendmmsg and recvmmsg.
+
+	  Rust owns LSM and protocol callback ordering, message length
+	  transitions, ancillary-data storage selection and release,
+	  sendmmsg destination reuse and partial results, recvmsg result
+	  publication, recvmmsg timeout and out-of-band stopping, and all
+	  rollback paths.
+
+	  C retains message, ancillary-data, iovec, and iterator layouts.
+	  C also retains user copies, descriptor and file lookup, socket
+	  and protocol callbacks, allocation, scheduling, and time
+	  primitives.
+
+	  The complete C implementation remains available when this option is
+	  disabled.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_SKB_LIFECYCLE
 	bool "Rust implementation of skb lifecycle"
 	depends on NET && RUST && TRACEPOINTS

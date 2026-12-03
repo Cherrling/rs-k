@@ -1130,6 +1130,17 @@ rust_unexported_symbols := \
 	inet_csk_reqsk_queue_add \
 	tcp_conn_request_admission \
 	tcp_get_syncookie_mss \
+	sock_sendmsg_nosec \
+	__sock_sendmsg \
+	sock_recvmsg_nosec \
+	__sys_sendto \
+	__sys_recvfrom \
+	__sys_sendmsg_sock \
+	__sys_sendmsg \
+	__sys_sendmmsg \
+	__sys_recvmsg_sock \
+	__sys_recvmsg \
+	__sys_recvmmsg \
 	rust_bind_connect_test_reset \
 	rust_bind_connect_test_fail_next \
 	rust_bind_connect_test_count \
@@ -1138,6 +1149,10 @@ rust_unexported_symbols := \
 	rust_listen_accept_test_fail_next \
 	rust_listen_accept_test_count \
 	rust_listen_accept_test_failure_count \
+	rust_socket_sendmsg_recvmsg_test_reset \
+	rust_socket_sendmsg_recvmsg_test_fail_next \
+	rust_socket_sendmsg_recvmsg_test_count \
+	rust_socket_sendmsg_recvmsg_test_failure_count \
 	vfs_path_lookup \
 	vfs_path_parent_lookup \
 	rust_super_test_counter \
@@ -1613,7 +1628,11 @@ rust_non_gpl_exports += \
 	kernel_listen \
 	kernel_accept \
 	inet_listen \
-	inet_accept
+	inet_accept \
+	sock_sendmsg \
+	kernel_sendmsg \
+	sock_recvmsg \
+	kernel_recvmsg
 
 rust_exports = $(NM) -p --defined-only $(1) | awk '$$2~/(T|R|D|B)/ && $$3!~/__(pfx|cfi|odr_asan)/ { printf $(2),$$3 }'
 rust_auto_export_skip := $(rust_non_gpl_exports) $(rust_c_gpl_exports) \

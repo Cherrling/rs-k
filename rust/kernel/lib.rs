@@ -474,6 +474,8 @@ mod socket_lifecycle;
 mod socket_bind_connect;
 #[cfg(CONFIG_RUST_SOCKET_LISTEN_ACCEPT)]
 mod socket_listen_accept;
+#[cfg(CONFIG_RUST_SOCKET_SENDMSG_RECVMSG)]
+mod socket_sendmsg_recvmsg;
 #[doc(hidden)]
 pub mod std_vendor;
 pub mod str;

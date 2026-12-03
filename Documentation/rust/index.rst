@@ -59,6 +59,7 @@ more details.
     native-vfs-io
     native-socket-bind-connect
     native-socket-listen-accept
+    native-socket-sendmsg-recvmsg
     native-socket-lifecycle
     native-skb-lifecycle
     native-page-folio-release

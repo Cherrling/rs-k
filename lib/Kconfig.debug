@@ -3451,6 +3451,22 @@ config SOCKET_LISTEN_ACCEPT_KUNIT_TEST
 
 	  If unsure, say N.
 
+config SOCKET_SENDMSG_RECVMSG_KUNIT_TEST
+	bool "KUnit test for socket send and receive message state" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y && INET && UNIX
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit tests for generic socket send and
+	  receive dispatch, kernel message helpers, sendto and recvfrom,
+	  ancillary-data ownership, sendmmsg partial results, recvmsg
+	  result publication, and recvmmsg timeout and out-of-band stopping.
+
+	  The behavior cases run with either the C implementation or the
+	  native Rust implementation selected. Rust failure injection and
+	  observation counters run only with the native implementation.
+
+	  If unsure, say N.
+
 config SKB_LIFECYCLE_KUNIT_TEST
 	bool "KUnit test for skb lifecycle" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y && NET
