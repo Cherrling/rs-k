@@ -24368,6 +24368,7 @@ F:	Documentation/rust/native-futex-wait-wake.rst
 F:	Documentation/rust/native-robust-list-exit-cleanup.rst
 F:	Documentation/rust/native-device.rst
 F:	Documentation/rust/native-driver.rst
+F:	Documentation/rust/native-eventpoll-ready-list.rst
 F:	Documentation/rust/native-execve-transition.rst
 F:	Documentation/rust/native-fair-dequeue-state.rst
 F:	Documentation/rust/native-fair-enqueue-state.rst
@@ -24421,6 +24422,7 @@ F:	include/linux/device-rust.h
 F:	include/linux/driver-rust.h
 F:	include/linux/dup-mmap-rust.h
 F:	include/linux/dup-task-struct-rust.h
+F:	include/linux/eventpoll-ready-list-rust.h
 F:	include/linux/execve-transition-rust.h
 F:	include/linux/futex-rust.h
 F:	include/linux/exit-mmap-rust.h
@@ -24513,6 +24515,7 @@ F:	lib/tests/btree_traversal_kunit.c
 F:	lib/tests/btree_visitor_kunit.c
 F:	lib/tests/test_cgroup_exit_sequence.c
 F:	lib/tests/dec_and_lock_kunit.c
+F:	lib/tests/eventpoll_ready_list_kunit.c
 F:	lib/tests/genradix_kunit.c
 F:	lib/tests/interval_tree_kunit.c
 F:	lib/tests/irq_work_kunit.c
@@ -24595,6 +24598,7 @@ F:	rust/kernel/class.rs
 F:	rust/kernel/dec_and_lock.rs
 F:	rust/kernel/device_core.rs
 F:	rust/kernel/driver_core.rs
+F:	rust/kernel/eventpoll_ready_list.rs
 F:	rust/kernel/execve_transition.rs
 F:	rust/kernel/futex_wait_wake.rs
 F:	rust/kernel/exit_signals.rs

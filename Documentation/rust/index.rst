@@ -140,6 +140,7 @@ more details.
     native-irq-resend
     native-irq-work
     native-tasklet-lifecycle
+    native-eventpoll-ready-list
     native-rcuwait
     native-closure
     native-task-work

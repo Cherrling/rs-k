@@ -8063,6 +8063,32 @@ free policy, batch drain, reclaim-limited allocation, below-high recovery,
 bad-page retry, four concurrent workers, and all 22 stage counters. All ten
 production boots reach the expected missing-root-filesystem panic.
 
+Native eventpoll ready-list state
+---------------------------------
+
+Status: ``migrated``.
+
+Evidence: :doc:`native-eventpoll-ready-list`.
+
+Rust directly defines ``ep_events_available()``, ``ep_start_scan()``,
+``ep_done_scan()``, ``ep_poll_callback()``, ``ep_deliver_event()``, and
+``ep_send_events()``. Rust owns scan and overflow transitions, duplicate
+suppression, callback filtering and results, wake selection, user-copy failure
+recovery, oneshot masking, and level-triggered requeue.
+
+C retains eventpoll and epitem layouts, lock and sequence primitives, list and
+waitqueue operations, RCU and wakeup-source primitives, poll callback
+registration, file pinning, user-copy helpers, and complete fallback
+implementations. All six production entries remain unexported.
+
+Test: Native, KASAN, and PREEMPT_RT with lockdep KUnit runs pass five cases on
+SMP1 and SMP4. Fallback and C-only runs pass the same five behavior cases on
+SMP1 and SMP4. Coverage includes scan completion, callback filtering,
+``POLLFREE`` on the common exit path, overflow ordering, oneshot, level and
+edge delivery, user-copy failure recovery, and four concurrent callback
+workers. All ten production boots reach the expected missing-root-filesystem
+panic.
+
 Pending inventory
 -----------------
 

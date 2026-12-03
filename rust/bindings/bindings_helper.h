@@ -163,6 +163,7 @@
 #include <linux/pcp-page-lifecycle-rust.h>
 #include <linux/page-pool-lifecycle-rust.h>
 #include <linux/page-folio-release-rust.h>
+#include <linux/eventpoll-ready-list-rust.h>
 #include <linux/rmap-rust.h>
 #include <linux/anon-page-fault-rust.h>
 #include <linux/file-page-fault-rust.h>

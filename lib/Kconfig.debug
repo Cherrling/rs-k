@@ -3835,6 +3835,21 @@ config TASKLET_LIFECYCLE_KUNIT_TEST
 
 	  If unsure, say N.
 
+config EVENTPOLL_READY_LIST_KUNIT_TEST
+	bool "KUnit test for eventpoll ready-list state" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y && EPOLL
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit tests for eventpoll availability,
+	  scan entry and exit, callback filtering and duplicate suppression,
+	  overflow ordering, event delivery, user-copy failure recovery,
+	  oneshot and level-triggered policy, and concurrent callbacks.
+
+	  The behavior cases run with either the C implementation or the native
+	  Rust implementation selected.
+
+	  If unsure, say N.
+
 config NETWORK_RX_DISPATCH_KUNIT_TEST
 	bool "KUnit test for network receive dispatch" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y && NET

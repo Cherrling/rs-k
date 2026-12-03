@@ -24,6 +24,7 @@
 #include <linux/rbtree.h>
 #include <linux/wait.h>
 #include <linux/eventpoll.h>
+#include <linux/eventpoll-ready-list-rust.h>
 #include <linux/mount.h>
 #include <linux/bitops.h>
 #include <linux/mutex.h>
@@ -221,145 +222,7 @@
 
 #define EP_MAX_EVENTS (INT_MAX / sizeof(struct epoll_event))
 
-#define EP_UNACTIVE_PTR ((void *) -1L)
-
 #define EP_ITEM_COST (sizeof(struct epitem) + sizeof(struct eppoll_entry))
-
-/* Wait structure used by the poll hooks */
-struct eppoll_entry {
-	/* List header used to link this structure to the "struct epitem" */
-	struct eppoll_entry *next;
-
-	/* The "base" pointer is set to the container "struct epitem" */
-	struct epitem *base;
-
-	/*
-	 * Wait queue item that will be linked to the target file wait
-	 * queue head.
-	 */
-	wait_queue_entry_t wait;
-
-	/* The wait queue head that linked the "wait" wait queue item */
-	wait_queue_head_t *whead;
-};
-
-/*
- * Each file descriptor added to the eventpoll interface will
- * have an entry of this type linked to the "rbr" RB tree.
- * Avoid increasing the size of this struct, there can be many thousands
- * of these on a server and we do not want this to take another cache line.
- */
-struct epitem {
-	union {
-		/* RB tree node links this structure to the eventpoll RB tree */
-		struct rb_node rbn;
-		/* Used to free the struct epitem */
-		struct rcu_head rcu;
-	};
-
-	/* Link on the owning eventpoll's ready list (ep->rdllist). */
-	struct list_head rdllink;
-
-	/*
-	 * Link on the owning eventpoll's scan-overflow list (ep->ovflist),
-	 * EP_UNACTIVE_PTR when not linked. See epi_on_ovflist() /
-	 * epi_clear_ovflist() and the "Ready-list state machine" section
-	 * in the top-of-file banner.
-	 */
-	struct epitem *ovflist_next;
-
-	/* The file descriptor information this item refers to */
-	struct epoll_key ffd;
-
-	/* List containing poll wait queues */
-	struct eppoll_entry *pwqlist;
-
-	/* The "container" of this item */
-	struct eventpoll *ep;
-
-	/* List header used to link this item to the "struct file" items list */
-	struct hlist_node fllink;
-
-	/* wakeup_source used when EPOLLWAKEUP is set */
-	struct wakeup_source __rcu *ws;
-
-	/* The structure that describe the interested events and the source fd */
-	struct epoll_event event;
-};
-
-/*
- * This structure is stored inside the "private_data" member of the file
- * structure and represents the main data structure for the eventpoll
- * interface.
- */
-struct eventpoll {
-	/*
-	 * This mutex is used to ensure that files are not removed
-	 * while epoll is using them. This is held during the event
-	 * collection loop, the file cleanup path, the epoll file exit
-	 * code and the ctl operations.
-	 */
-	struct mutex mtx;
-
-	/* Wait queue used by sys_epoll_wait() */
-	wait_queue_head_t wq;
-
-	/* Wait queue used by file->poll() */
-	wait_queue_head_t poll_wait;
-
-	/* List of ready file descriptors */
-	struct list_head rdllist;
-
-	/* Lock which protects rdllist and ovflist */
-	spinlock_t lock;
-
-	/* Protect switching between rdllist and ovflist */
-	seqcount_spinlock_t seq;
-
-	/* RB tree root used to store monitored fd structs */
-	struct rb_root_cached rbr;
-
-	/*
-	 * This is a single linked list that chains all the "struct epitem" that
-	 * happened while transferring ready events to userspace w/out
-	 * holding ->lock.
-	 */
-	struct epitem *ovflist;
-
-	/* wakeup_source used when ep_send_events or __ep_eventpoll_poll is running */
-	struct wakeup_source *ws;
-
-	/* The user that created the eventpoll descriptor */
-	struct user_struct *user;
-
-	struct file *file;
-
-	/* used to optimize loop detection check */
-	u64 gen;
-	struct hlist_head refs;
-	u8 loop_check_depth;
-
-	/* usage count, orchestrates "struct eventpoll" disposal */
-	refcount_t refcount;
-
-	/* used to defer freeing past ep_get_upwards_depth_proc() RCU walk */
-	struct rcu_head rcu;
-
-#ifdef CONFIG_NET_RX_BUSY_POLL
-	/* used to track busy poll napi_id */
-	unsigned int napi_id;
-	/* busy poll timeout */
-	u32 busy_poll_usecs;
-	/* busy poll packet budget */
-	u16 busy_poll_budget;
-	bool prefer_busy_poll;
-#endif
-
-#ifdef CONFIG_DEBUG_LOCK_ALLOC
-	/* tracks wakeup nests for lockdep validation */
-	u8 nests;
-#endif
-};
 
 /* Wrapper struct used by poll queueing */
 struct ep_pqueue {
@@ -612,6 +475,7 @@ static inline void epi_clear_ovflist(struct epitem *epi)
 }
 
 /* True iff @ep has ready events that epoll_wait() might harvest. */
+#ifndef CONFIG_RUST_EVENTPOLL_READY_LIST
 static inline bool ep_events_available(struct eventpoll *ep)
 {
 	unsigned int seq = read_seqcount_begin(&ep->seq);
@@ -619,6 +483,7 @@ static inline bool ep_events_available(struct eventpoll *ep)
 	return !list_empty_careful(&ep->rdllist) || ep_is_scanning(ep) ||
 		read_seqcount_retry(&ep->seq, seq);
 }
+#endif
 
 #ifdef CONFIG_NET_RX_BUSY_POLL
 /**
@@ -962,7 +827,16 @@ static inline void ep_pm_stay_awake_rcu(struct epitem *epi)
  * ep->mutex needs to be held because we could be hit by
  * eventpoll_release_file() and epoll_ctl().
  */
-static void ep_start_scan(struct eventpoll *ep, struct list_head *scan_batch)
+#if defined(CONFIG_RUST_EVENTPOLL_READY_LIST) || \
+	defined(CONFIG_EVENTPOLL_READY_LIST_KUNIT_TEST)
+#define EP_READY_LIST_API
+#else
+#define EP_READY_LIST_API static
+#endif
+
+#ifndef CONFIG_RUST_EVENTPOLL_READY_LIST
+EP_READY_LIST_API void ep_start_scan(struct eventpoll *ep,
+				     struct list_head *scan_batch)
 {
 	/*
 	 * Steal the ready list, and re-init the original one to the
@@ -983,8 +857,8 @@ static void ep_start_scan(struct eventpoll *ep, struct list_head *scan_batch)
 	spin_unlock_irq(&ep->lock);
 }
 
-static void ep_done_scan(struct eventpoll *ep,
-			 struct list_head *scan_batch)
+EP_READY_LIST_API void ep_done_scan(struct eventpoll *ep,
+				    struct list_head *scan_batch)
 {
 	struct epitem *epi, *nepi;
 
@@ -1032,6 +906,7 @@ static void ep_done_scan(struct eventpoll *ep,
 
 	spin_unlock_irq(&ep->lock);
 }
+#endif /* !CONFIG_RUST_EVENTPOLL_READY_LIST */
 
 static void ep_get(struct eventpoll *ep)
 {
@@ -1488,7 +1363,9 @@ static struct epitem *ep_find(struct eventpoll *ep, struct epoll_key *tf)
  * mechanism. It is called by the stored file descriptors when they
  * have events to report.
  */
-static int ep_poll_callback(wait_queue_entry_t *wait, unsigned mode, int sync, void *key)
+#ifndef CONFIG_RUST_EVENTPOLL_READY_LIST
+EP_READY_LIST_API int ep_poll_callback(wait_queue_entry_t *wait,
+				       unsigned int mode, int sync, void *key)
 {
 	int pwake = 0;
 	struct epitem *epi = ep_item_from_wait(wait);
@@ -1601,6 +1478,7 @@ out_unlock:
 
 	return ewake;
 }
+#endif /* !CONFIG_RUST_EVENTPOLL_READY_LIST */
 
 /*
  * This is the callback that is used to add our wait queue to the
@@ -2062,10 +1940,11 @@ static int ep_modify(struct eventpoll *ep, struct epitem *epi,
  * PM bookkeeping and level-triggered re-queue are handled here.
  * Caller holds ep->mtx and the scan is active.
  */
-static int ep_deliver_event(struct eventpoll *ep, struct epitem *epi,
-			    poll_table *pt,
-			    struct epoll_event __user **uevents,
-			    struct list_head *scan_batch)
+#ifndef CONFIG_RUST_EVENTPOLL_READY_LIST
+EP_READY_LIST_API int ep_deliver_event(struct eventpoll *ep,
+				       struct epitem *epi, poll_table *pt,
+				       struct epoll_event __user **uevents,
+				       struct list_head *scan_batch)
 {
 	struct epoll_event __user *next;
 	struct wakeup_source *ws;
@@ -2125,8 +2004,9 @@ static int ep_deliver_event(struct eventpoll *ep, struct epitem *epi,
 	return 1;
 }
 
-static int ep_send_events(struct eventpoll *ep,
-			  struct epoll_event __user *events, int maxevents)
+EP_READY_LIST_API int ep_send_events(struct eventpoll *ep,
+				     struct epoll_event __user *events,
+				     int maxevents)
 {
 	struct epitem *epi, *tmp;
 	LIST_HEAD(scan_batch);
@@ -2170,6 +2050,223 @@ static int ep_send_events(struct eventpoll *ep,
 
 	return res;
 }
+#endif /* !CONFIG_RUST_EVENTPOLL_READY_LIST */
+
+#ifdef CONFIG_RUST_EVENTPOLL_READY_LIST
+unsigned long rust_helper_eventpoll_lock_irqsave(struct eventpoll *ep)
+{
+	unsigned long flags;
+
+	spin_lock_irqsave(&ep->lock, flags);
+	return flags;
+}
+
+void rust_helper_eventpoll_unlock_irqrestore(struct eventpoll *ep,
+					     unsigned long flags)
+{
+	spin_unlock_irqrestore(&ep->lock, flags);
+}
+
+void rust_helper_eventpoll_lock_irq(struct eventpoll *ep)
+{
+	spin_lock_irq(&ep->lock);
+}
+
+void rust_helper_eventpoll_unlock_irq(struct eventpoll *ep)
+{
+	spin_unlock_irq(&ep->lock);
+}
+
+void rust_helper_eventpoll_write_seqcount_begin(struct eventpoll *ep)
+{
+	write_seqcount_begin(&ep->seq);
+}
+
+void rust_helper_eventpoll_write_seqcount_end(struct eventpoll *ep)
+{
+	write_seqcount_end(&ep->seq);
+}
+
+unsigned int rust_helper_eventpoll_read_seqcount_begin(struct eventpoll *ep)
+{
+	return read_seqcount_begin(&ep->seq);
+}
+
+bool rust_helper_eventpoll_read_seqcount_retry(struct eventpoll *ep,
+					       unsigned int seq)
+{
+	return read_seqcount_retry(&ep->seq, seq);
+}
+
+bool rust_helper_eventpoll_list_empty(const struct list_head *head)
+{
+	return list_empty(head);
+}
+
+bool rust_helper_eventpoll_list_empty_careful(const struct list_head *head)
+{
+	return list_empty_careful(head);
+}
+
+void rust_helper_eventpoll_list_head_init(struct list_head *head)
+{
+	INIT_LIST_HEAD(head);
+}
+
+void rust_helper_eventpoll_list_splice_init(struct list_head *list,
+					    struct list_head *head)
+{
+	list_splice_init(list, head);
+}
+
+void rust_helper_eventpoll_list_splice(struct list_head *list,
+				       struct list_head *head)
+{
+	list_splice(list, head);
+}
+
+void rust_helper_eventpoll_list_add(struct list_head *entry,
+				    struct list_head *head)
+{
+	list_add(entry, head);
+}
+
+void rust_helper_eventpoll_list_add_tail(struct list_head *entry,
+					 struct list_head *head)
+{
+	list_add_tail(entry, head);
+}
+
+void rust_helper_eventpoll_list_del_init(struct list_head *entry)
+{
+	list_del_init(entry);
+}
+
+struct epitem *rust_helper_eventpoll_epi_from_wait(wait_queue_entry_t *wait)
+{
+	return ep_item_from_wait(wait);
+}
+
+struct epitem *rust_helper_eventpoll_epi_from_rdllink(struct list_head *link)
+{
+	return container_of(link, struct epitem, rdllink);
+}
+
+struct eppoll_entry *
+rust_helper_eventpoll_pwq_from_wait(wait_queue_entry_t *wait)
+{
+	return ep_pwq_from_wait(wait);
+}
+
+void rust_helper_eventpoll_set_busy_poll_napi_id(struct epitem *epi)
+{
+	ep_set_busy_poll_napi_id(epi);
+}
+
+struct wakeup_source *
+rust_helper_eventpoll_wakeup_source(const struct epitem *epi)
+{
+	return ep_wakeup_source((struct epitem *)epi);
+}
+
+bool rust_helper_eventpoll_wakeup_source_active(const struct wakeup_source *ws)
+{
+	return ws && ws->active;
+}
+
+void rust_helper_eventpoll_pm_stay_awake(struct wakeup_source *ws)
+{
+	if (ws)
+		__pm_stay_awake(ws);
+}
+
+void rust_helper_eventpoll_pm_relax(struct wakeup_source *ws)
+{
+	if (ws)
+		__pm_relax(ws);
+}
+
+void rust_helper_eventpoll_pm_stay_awake_epi(struct epitem *epi)
+{
+	ep_pm_stay_awake(epi);
+}
+
+void rust_helper_eventpoll_pm_stay_awake_rcu(struct epitem *epi)
+{
+	ep_pm_stay_awake_rcu(epi);
+}
+
+void rust_helper_eventpoll_pollfree_clear(struct eppoll_entry *pwq)
+{
+	/* Publish the teardown after the wait entry has been removed. */
+	smp_store_release(&pwq->whead, NULL);
+}
+
+bool rust_helper_eventpoll_waitqueue_active(wait_queue_head_t *wq)
+{
+	/* The caller serializes the waitqueue lifetime. */
+	return waitqueue_active(wq);
+}
+
+void rust_helper_eventpoll_wake_up(wait_queue_head_t *wq)
+{
+	wake_up(wq);
+}
+
+void rust_helper_eventpoll_wake_up_sync(wait_queue_head_t *wq)
+{
+	wake_up_sync(wq);
+}
+
+void rust_helper_eventpoll_safewake(struct eventpoll *ep, struct epitem *epi,
+				    __poll_t pollflags)
+{
+	ep_poll_safewake(ep, epi, pollflags);
+}
+
+__poll_t rust_helper_eventpoll_key_to_poll(void *key)
+{
+	return key_to_poll(key);
+}
+
+void rust_helper_eventpoll_init_poll_table(poll_table *pt)
+{
+	init_poll_funcptr(pt, NULL);
+}
+
+__poll_t rust_helper_eventpoll_item_poll(const struct epitem *epi,
+					 poll_table *pt, int depth)
+{
+	return ep_item_poll(epi, pt, depth);
+}
+
+struct epoll_event __user *
+rust_helper_eventpoll_put_uevent(__poll_t revents, __u64 data,
+				 struct epoll_event __user *uevent)
+{
+	return epoll_put_uevent(revents, data, uevent);
+}
+
+bool rust_helper_eventpoll_fatal_signal_pending(void)
+{
+	return fatal_signal_pending(current);
+}
+
+void rust_helper_eventpoll_assert_irqs_enabled(void)
+{
+	lockdep_assert_irqs_enabled();
+}
+
+void rust_helper_eventpoll_mutex_lock(struct eventpoll *ep)
+{
+	mutex_lock(&ep->mtx);
+}
+
+void rust_helper_eventpoll_mutex_unlock(struct eventpoll *ep)
+{
+	mutex_unlock(&ep->mtx);
+}
+#endif /* CONFIG_RUST_EVENTPOLL_READY_LIST */
 
 static struct timespec64 *ep_timeout_to_timespec(struct timespec64 *to, long ms)
 {

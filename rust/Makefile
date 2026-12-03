@@ -1467,6 +1467,14 @@ rust_unexported_symbols := \
 	tasklet_unlock_spin_wait \
 	rust_tasklet_test_reset \
 	rust_tasklet_test_count \
+	ep_events_available \
+	ep_start_scan \
+	ep_done_scan \
+	ep_poll_callback \
+	ep_deliver_event \
+	ep_send_events \
+	rust_eventpoll_ready_list_test_reset \
+	rust_eventpoll_ready_list_test_count \
 	__handle_irq_event_percpu \
 	__irq_wake_thread \
 	handle_irq_event \

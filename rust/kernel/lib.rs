@@ -218,6 +218,8 @@ mod irq_spurious;
 mod irq_work;
 #[cfg(CONFIG_RUST_TASKLET_LIFECYCLE)]
 mod tasklet_lifecycle;
+#[cfg(CONFIG_RUST_EVENTPOLL_READY_LIST)]
+mod eventpoll_ready_list;
 #[cfg(CONFIG_RUST_ITIMER)]
 mod itimer_core;
 pub mod jump_label;

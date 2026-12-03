@@ -2559,6 +2559,28 @@ config RUST_TASKLET_LIFECYCLE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_EVENTPOLL_READY_LIST
+	bool "Rust implementation of eventpoll ready-list state"
+	depends on RUST && EPOLL
+	default y
+	help
+	  Use Rust to directly define eventpoll availability checks, scan entry
+	  and exit, poll callback queueing, overflow handling, event delivery,
+	  and the event-send loop.
+
+	  Rust owns ready-list and overflow-list transitions, duplicate
+	  suppression, scan completion order, wakeup selection, user-copy
+	  failure recovery, oneshot masking, and level-triggered requeue
+	  policy.
+
+	  C retains eventpoll and epitem layouts, spinlock and seqcount
+	  primitives, list operations, wait queues, RCU and PM wakeup-source
+	  primitives, poll callback registration, file pinning, user-copy
+	  helpers, and the complete fallback implementation.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_IRQ_EVENT
 	bool "Rust implementation of IRQ event dispatch"
 	depends on RUST
