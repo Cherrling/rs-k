@@ -464,6 +464,8 @@ mod skb_lifecycle;
 mod skb_clone_fragment;
 #[cfg(CONFIG_RUST_TCP_OUTPUT_TRANSITION)]
 mod tcp_output_transition;
+#[cfg(CONFIG_RUST_TCP_CLOSE_TIMERS)]
+mod tcp_close_timers;
 #[cfg(CONFIG_RUST_TCP_RETRANSMIT_PATH)]
 mod tcp_retransmit_path;
 #[cfg(CONFIG_RUST_SLAB_CACHE_LIFECYCLE)]

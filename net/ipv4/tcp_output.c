@@ -49,6 +49,7 @@
 #include <linux/module.h>
 #include <linux/static_key.h>
 #include <linux/skbuff_ref.h>
+#include <linux/tcp-close-timers-rust.h>
 #include <linux/tcp-output-transition-rust.h>
 #include <linux/tcp-retransmit-path-rust.h>
 
@@ -4510,6 +4511,61 @@ void tcp_xmit_retransmit_queue(struct sock *sk)
 /* Send a FIN. The caller locks the socket for us.
  * We should try to send a FIN packet really hard, but eventually give up.
  */
+#ifdef CONFIG_RUST_TCP_CLOSE_TIMERS
+struct sk_buff *rust_helper_tcp_send_fin_tail(const struct sock *sk)
+{
+	return tcp_write_queue_tail(sk);
+}
+
+struct sk_buff *rust_helper_tcp_send_fin_rtx_tail(const struct sock *sk)
+{
+	return skb_rb_last(&sk->tcp_rtx_queue);
+}
+
+bool rust_helper_tcp_send_fin_memory_pressure(struct sock *sk)
+{
+	return tcp_under_memory_pressure(sk);
+}
+
+void rust_helper_tcp_send_fin_mark(struct sock *sk, struct sk_buff *skb)
+{
+	TCP_SKB_CB(skb)->tcp_flags |= TCPHDR_FIN;
+	TCP_SKB_CB(skb)->end_seq++;
+	tcp_sk(sk)->write_seq++;
+}
+
+void rust_helper_tcp_send_fin_advance_rtx(struct sock *sk)
+{
+	WRITE_ONCE(tcp_sk(sk)->snd_nxt, tcp_sk(sk)->snd_nxt + 1);
+}
+
+struct sk_buff *rust_helper_tcp_send_fin_alloc(struct sock *sk)
+{
+	struct tcp_sock *tp = tcp_sk(sk);
+	struct sk_buff *skb;
+
+	skb = alloc_skb_fclone(MAX_TCP_HEADER,
+			       sk_gfp_mask(sk, GFP_ATOMIC | __GFP_NOWARN));
+	if (skb) {
+		INIT_LIST_HEAD(&skb->tcp_tsorted_anchor);
+		skb_reserve(skb, MAX_TCP_HEADER);
+		sk_forced_mem_schedule(sk, skb->truesize);
+		tcp_init_nondata_skb(skb, sk, tp->write_seq,
+				     TCPHDR_ACK | TCPHDR_FIN);
+	}
+	return skb;
+}
+
+void rust_helper_tcp_send_fin_queue(struct sock *sk, struct sk_buff *skb)
+{
+	tcp_queue_skb(sk, skb);
+}
+
+void rust_helper_tcp_send_fin_push(struct sock *sk)
+{
+	__tcp_push_pending_frames(sk, tcp_current_mss(sk), TCP_NAGLE_OFF);
+}
+#else
 void tcp_send_fin(struct sock *sk)
 {
 	struct sk_buff *skb, *tskb, *tail = tcp_write_queue_tail(sk);
@@ -4555,6 +4611,7 @@ void tcp_send_fin(struct sock *sk)
 	}
 	__tcp_push_pending_frames(sk, tcp_current_mss(sk), TCP_NAGLE_OFF);
 }
+#endif
 
 /* We get here when a process closes a file descriptor (either due to
  * an explicit close() or as a byproduct of exit()'ing) and there

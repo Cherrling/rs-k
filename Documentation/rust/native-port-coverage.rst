@@ -7938,6 +7938,37 @@ counters, and 71 injected checkpoints. All five build variants passed the
 SMP1 and SMP4 production boot gate. Native, fallback, and C-only symbol
 ownership checks passed.
 
+Native TCP close and timer policy
+---------------------------------
+
+Status: ``migrated``.
+
+Evidence: :doc:`native-tcp-close-timers`.
+
+Rust directly defines ``tcp_close_state()``, ``tcp_send_fin()``,
+``__tcp_close()``, ``tcp_orphan_retries()``, ``tcp_write_timeout()``,
+``tcp_probe_timer()``, and ``tcp_keepalive_state()``. Rust owns close-state
+selection, FIN placement and ordering, receive-drain and reset branches,
+lingering and orphan finalization, close destruction selection, orphan retry
+limits, write-timeout policy, zero-window probe policy, and keepalive state
+selection.
+
+C retains socket and timer layouts, BH and socket locking, waitqueues, socket
+memory accounting, reset and FIN allocation, timer queues and callbacks,
+packet transmission, statistics, and BPF callbacks. The helper ABI is in
+``include/linux/tcp-close-timers-rust.h``.
+
+The seven entries retain their historical unexported class. A production
+symbol audit finds no test control, ``Module.symvers`` entry, or ``ksymtab``
+entry for this package.
+
+Test: Native, KASAN, and PREEMPT_RT with lockdep KUnit runs pass eight cases
+on SMP1 and SMP4. Fallback and C-only runs pass four behavior cases on SMP1
+and SMP4. Coverage includes FIN append, normal and zero-linger close, timer
+policy, four concurrent close workers, all 97 stage counters, and 97 failure
+checkpoints. All five build variants pass the SMP1 and SMP4 production boot
+gate.
+
 Pending inventory
 -----------------
 

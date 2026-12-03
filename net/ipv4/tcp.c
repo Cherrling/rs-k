@@ -273,6 +273,7 @@
 #include <net/inet_ecn.h>
 #include <net/tcp.h>
 #include <net/tcp_ecn.h>
+#include <linux/tcp-close-timers-rust.h>
 #include <linux/tcp-output-transition-rust.h>
 #include <net/mptcp.h>
 #include <net/proto_memory.h>
@@ -3110,6 +3111,7 @@ void tcp_set_state(struct sock *sk, int state)
  *	closed.
  */
 
+#ifndef CONFIG_RUST_TCP_CLOSE_TIMERS
 static const unsigned char new_state[16] = {
   /* current state:        new state:      action:	*/
   [0 /* (Invalid) */]	= TCP_CLOSE,
@@ -3136,6 +3138,166 @@ static int tcp_close_state(struct sock *sk)
 
 	return next & TCP_ACTION_FIN;
 }
+#else
+int rust_helper_tcp_close_sk_state(const struct sock *sk)
+{
+	return READ_ONCE(sk->sk_state);
+}
+
+void rust_helper_tcp_close_set_state(struct sock *sk, int state)
+{
+	tcp_set_state(sk, state);
+}
+
+void rust_helper_tcp_close_set_shutdown(struct sock *sk)
+{
+	WRITE_ONCE(sk->sk_shutdown, SHUTDOWN_MASK);
+}
+
+void rust_helper_tcp_close_listen_stop(struct sock *sk)
+{
+	inet_csk_listen_stop(sk);
+}
+
+bool rust_helper_tcp_close_drain_receive(struct sock *sk)
+{
+	struct sk_buff *skb;
+	bool unread = false;
+
+	while ((skb = skb_peek(&sk->sk_receive_queue)) != NULL) {
+		u32 end_seq = TCP_SKB_CB(skb)->end_seq;
+
+		if (TCP_SKB_CB(skb)->tcp_flags & TCPHDR_FIN)
+			end_seq--;
+		if (after(end_seq, tcp_sk(sk)->copied_seq))
+			unread = true;
+		tcp_eat_recv_skb(sk, skb);
+	}
+
+	return unread;
+}
+
+bool rust_helper_tcp_close_is_repair(const struct sock *sk)
+{
+	return tcp_sk(sk)->repair;
+}
+
+bool rust_helper_tcp_close_zero_linger(const struct sock *sk)
+{
+	return sock_flag(sk, SOCK_LINGER) && !sk->sk_lingertime;
+}
+
+void rust_helper_tcp_close_disconnect(struct sock *sk)
+{
+	sk->sk_prot->disconnect(sk, 0);
+}
+
+void rust_helper_tcp_close_abort_unread(struct sock *sk)
+{
+	NET_INC_STATS(sock_net(sk), LINUX_MIB_TCPABORTONCLOSE);
+	tcp_set_state(sk, TCP_CLOSE);
+	tcp_send_active_reset(sk, SK_RST_REASON_TCP_ABORT_ON_CLOSE);
+}
+
+void rust_helper_tcp_close_abort_zero_linger(struct sock *sk)
+{
+	sk->sk_prot->disconnect(sk, 0);
+	NET_INC_STATS(sock_net(sk), LINUX_MIB_TCPABORTONDATA);
+}
+
+void rust_helper_tcp_close_wait(struct sock *sk, long timeout)
+{
+	sk_stream_wait_close(sk, timeout);
+}
+
+void rust_helper_tcp_close_orphan_prepare(struct sock *sk)
+{
+	sock_hold(sk);
+	sock_orphan(sk);
+}
+
+void rust_helper_tcp_close_bh_lock(struct sock *sk)
+{
+	local_bh_disable();
+	bh_lock_sock(sk);
+}
+
+void rust_helper_tcp_close_bh_unlock(struct sock *sk)
+{
+	bh_unlock_sock(sk);
+	local_bh_enable();
+}
+
+void rust_helper_tcp_close_release_backlog(struct sock *sk)
+{
+	__release_sock(sk);
+}
+
+void rust_helper_tcp_close_orphan_count_inc(void)
+{
+	tcp_orphan_count_inc();
+}
+
+int rust_helper_tcp_close_linger2(const struct sock *sk)
+{
+	return READ_ONCE(tcp_sk(sk)->linger2);
+}
+
+int rust_helper_tcp_close_fin_time(const struct sock *sk)
+{
+	return tcp_fin_time(sk);
+}
+
+void rust_helper_tcp_close_reset_keepalive(struct sock *sk, unsigned long len)
+{
+	tcp_reset_keepalive_timer(sk, len);
+}
+
+void rust_helper_tcp_close_time_wait(struct sock *sk, int state, int timeo)
+{
+	tcp_time_wait(sk, state, timeo);
+}
+
+void rust_helper_tcp_close_abort_linger(struct sock *sk)
+{
+	tcp_set_state(sk, TCP_CLOSE);
+	tcp_send_active_reset(sk, SK_RST_REASON_TCP_ABORT_ON_LINGER);
+	__NET_INC_STATS(sock_net(sk), LINUX_MIB_TCPABORTONLINGER);
+}
+
+bool rust_helper_tcp_close_oom(const struct sock *sk)
+{
+	return tcp_check_oom(sk, 0);
+}
+
+void rust_helper_tcp_close_abort_memory(struct sock *sk)
+{
+	tcp_set_state(sk, TCP_CLOSE);
+	tcp_send_active_reset(sk, SK_RST_REASON_TCP_ABORT_ON_MEMORY);
+	__NET_INC_STATS(sock_net(sk), LINUX_MIB_TCPABORTONMEMORY);
+}
+
+bool rust_helper_tcp_close_net_alive(struct sock *sk)
+{
+	return check_net(sock_net(sk));
+}
+
+void rust_helper_tcp_close_no_net(struct sock *sk)
+{
+	tcp_set_state(sk, TCP_CLOSE);
+}
+
+void rust_helper_tcp_close_destroy(struct sock *sk)
+{
+	struct request_sock *req;
+
+	req = rcu_dereference_protected(tcp_sk(sk)->fastopen_rsk,
+					lockdep_sock_is_held(sk));
+	if (req)
+		reqsk_fastopen_remove(sk, req, false);
+	inet_csk_destroy_sock(sk);
+}
+#endif
 
 /*
  *	Shutdown the sending side of a connection. Much like close except
@@ -3209,6 +3371,7 @@ bool tcp_check_oom(const struct sock *sk, int shift)
 	return too_many_orphans || out_of_socket_memory;
 }
 
+#ifndef CONFIG_RUST_TCP_CLOSE_TIMERS
 void __tcp_close(struct sock *sk, long timeout)
 {
 	bool data_was_unread = false;
@@ -3379,6 +3542,7 @@ out:
 	bh_unlock_sock(sk);
 	local_bh_enable();
 }
+#endif
 
 void tcp_close(struct sock *sk, long timeout)
 {

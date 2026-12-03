@@ -1164,6 +1164,20 @@ rust_unexported_symbols := \
 	rust_tcp_retransmit_test_set_transport \
 	rust_tcp_retransmit_test_count \
 	rust_tcp_retransmit_test_failure_count \
+	__tcp_close \
+	tcp_close_state \
+	tcp_send_fin \
+	tcp_orphan_retries \
+	tcp_write_timeout \
+	tcp_probe_timer \
+	tcp_keepalive_state \
+	rust_tcp_close_timers_test_reset \
+	rust_tcp_close_timers_test_fail_next \
+	rust_tcp_close_timers_test_transition \
+	rust_tcp_close_timers_test_observe_all \
+	rust_tcp_close_timers_test_set_fin_memory_pressure \
+	rust_tcp_close_timers_test_count \
+	rust_tcp_close_timers_test_failure_count \
 	rust_bind_connect_test_reset \
 	rust_bind_connect_test_fail_next \
 	rust_bind_connect_test_count \

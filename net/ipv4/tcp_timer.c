@@ -21,9 +21,14 @@
 
 #include <linux/module.h>
 #include <linux/gfp.h>
+#include <linux/tcp-close-timers-rust.h>
 #include <net/tcp.h>
 #include <net/tcp_ecn.h>
 #include <net/rstreason.h>
+
+static void tcp_mtu_probing(struct inet_connection_sock *icsk, struct sock *sk);
+static bool retransmits_timed_out(struct sock *sk, unsigned int boundary,
+				  unsigned int timeout);
 
 static u32 tcp_clamp_rto_to_user_timeout(const struct sock *sk)
 {
@@ -147,6 +152,7 @@ static int tcp_out_of_resources(struct sock *sk, bool do_reset)
  *  @sk:    Pointer to the current socket.
  *  @alive: bool, socket alive state
  */
+#ifndef CONFIG_RUST_TCP_CLOSE_TIMERS
 static int tcp_orphan_retries(struct sock *sk, bool alive)
 {
 	int retries = READ_ONCE(sock_net(sk)->ipv4.sysctl_tcp_orphan_retries); /* May be zero. */
@@ -162,6 +168,131 @@ static int tcp_orphan_retries(struct sock *sk, bool alive)
 		retries = 8;
 	return retries;
 }
+#else
+int rust_helper_tcp_timer_orphan_sysctl(const struct sock *sk)
+{
+	return READ_ONCE(sock_net(sk)->ipv4.sysctl_tcp_orphan_retries);
+}
+
+bool rust_helper_tcp_timer_soft_error(const struct sock *sk)
+{
+	return READ_ONCE(sk->sk_err_soft);
+}
+
+unsigned int rust_helper_tcp_timer_retransmits(const struct sock *sk)
+{
+	return inet_csk(sk)->icsk_retransmits;
+}
+
+bool rust_helper_tcp_timer_syn_state(const struct sock *sk)
+{
+	return (1 << sk->sk_state) & (TCPF_SYN_SENT | TCPF_SYN_RECV);
+}
+
+bool rust_helper_tcp_timer_syn_sent(const struct sock *sk)
+{
+	return sk->sk_state == TCP_SYN_SENT;
+}
+
+int rust_helper_tcp_timer_syn_retries(const struct sock *sk)
+{
+	const struct inet_connection_sock *icsk = inet_csk(sk);
+	const struct net *net = sock_net(sk);
+
+	return READ_ONCE(icsk->icsk_syn_retries) ? :
+		READ_ONCE(net->ipv4.sysctl_tcp_syn_retries);
+}
+
+int rust_helper_tcp_timer_syn_linear(const struct sock *sk)
+{
+	return READ_ONCE(sock_net(sk)->ipv4.sysctl_tcp_syn_linear_timeouts);
+}
+
+int rust_helper_tcp_timer_retries1(const struct sock *sk)
+{
+	return READ_ONCE(sock_net(sk)->ipv4.sysctl_tcp_retries1);
+}
+
+int rust_helper_tcp_timer_retries2(const struct sock *sk)
+{
+	return READ_ONCE(sock_net(sk)->ipv4.sysctl_tcp_retries2);
+}
+
+bool rust_helper_tcp_timer_timed_out(struct sock *sk, unsigned int boundary,
+				     unsigned int timeout)
+{
+	return retransmits_timed_out(sk, boundary, timeout);
+}
+
+void rust_helper_tcp_timer_negative_advice(struct sock *sk)
+{
+	__dst_negative_advice(sk);
+}
+
+void rust_helper_tcp_timer_mtu_probing(struct sock *sk)
+{
+	tcp_mtu_probing(inet_csk(sk), sk);
+}
+
+bool rust_helper_tcp_timer_dead(const struct sock *sk)
+{
+	return sock_flag(sk, SOCK_DEAD);
+}
+
+bool rust_helper_tcp_timer_orphan_alive(const struct sock *sk)
+{
+	return inet_csk(sk)->icsk_rto < tcp_rto_max(sk);
+}
+
+bool rust_helper_tcp_timer_out_of_resources(struct sock *sk, bool reset)
+{
+	return tcp_out_of_resources(sk, reset);
+}
+
+unsigned int rust_helper_tcp_timer_user_timeout(const struct sock *sk)
+{
+	return READ_ONCE(inet_csk(sk)->icsk_user_timeout);
+}
+
+void rust_helper_tcp_timer_fastopen_blackhole(struct sock *sk, bool expired)
+{
+	tcp_fastopen_active_detect_blackhole(sk, expired);
+}
+
+void rust_helper_tcp_timer_mptcp_blackhole(struct sock *sk, bool expired)
+{
+	mptcp_active_detect_blackhole(sk, expired);
+}
+
+void rust_helper_tcp_timer_bpf(struct sock *sk, bool expired)
+{
+	struct tcp_sock *tp = tcp_sk(sk);
+	struct inet_connection_sock *icsk = inet_csk(sk);
+
+	if (BPF_SOCK_OPS_TEST_FLAG(tp, BPF_SOCK_OPS_RTO_CB_FLAG))
+		tcp_call_bpf_3arg(sk, BPF_SOCK_OPS_RTO_CB,
+				  icsk->icsk_retransmits,
+				  icsk->icsk_rto, (int)expired);
+}
+
+void rust_helper_tcp_timer_write_err(struct sock *sk)
+{
+	tcp_write_err(sk);
+}
+
+bool rust_helper_tcp_timer_rethink_txhash(struct sock *sk)
+{
+	return __sk_rethink_txhash_reset_dst(sk);
+}
+
+void rust_helper_tcp_timer_rehash_stat(struct sock *sk)
+{
+	struct tcp_sock *tp = tcp_sk(sk);
+
+	WRITE_ONCE(tp->timeout_rehash, tp->timeout_rehash + 1);
+	__NET_INC_STATS(sock_net(sk), LINUX_MIB_TCPTIMEOUTREHASH);
+}
+#endif
 
 static void tcp_mtu_probing(struct inet_connection_sock *icsk, struct sock *sk)
 {
@@ -239,6 +370,7 @@ static bool retransmits_timed_out(struct sock *sk,
 	return (s32)(tcp_time_stamp_ts(tp) - start_ts - timeout) >= 0;
 }
 
+#ifndef CONFIG_RUST_TCP_CLOSE_TIMERS
 /* A write timeout has occurred. Process the after effects. */
 static int tcp_write_timeout(struct sock *sk)
 {
@@ -304,6 +436,7 @@ static int tcp_write_timeout(struct sock *sk)
 
 	return 0;
 }
+#endif
 
 /* Called with BH disabled */
 void tcp_delack_timer_handler(struct sock *sk)
@@ -388,6 +521,7 @@ out:
 	sock_put(sk);
 }
 
+#ifndef CONFIG_RUST_TCP_CLOSE_TIMERS
 static void tcp_probe_timer(struct sock *sk)
 {
 	struct inet_connection_sock *icsk = inet_csk(sk);
@@ -438,6 +572,73 @@ abort:		tcp_write_err(sk);
 		tcp_send_probe0(sk);
 	}
 }
+#else
+struct sk_buff *rust_helper_tcp_probe_head(const struct sock *sk)
+{
+	return tcp_send_head(sk);
+}
+
+unsigned int rust_helper_tcp_probe_packets_out(const struct sock *sk)
+{
+	return tcp_sk(sk)->packets_out;
+}
+
+unsigned int rust_helper_tcp_probe_count(const struct sock *sk)
+{
+	return READ_ONCE(inet_csk(sk)->icsk_probes_out);
+}
+
+unsigned int rust_helper_tcp_probe_stamp(const struct sock *sk)
+{
+	return inet_csk(sk)->icsk_probes_tstamp;
+}
+
+unsigned int rust_helper_tcp_probe_now(void)
+{
+	return tcp_jiffies32;
+}
+
+void rust_helper_tcp_probe_set_stamp(struct sock *sk, unsigned int stamp)
+{
+	inet_csk(sk)->icsk_probes_tstamp = stamp;
+}
+
+void rust_helper_tcp_probe_reset(struct sock *sk)
+{
+	WRITE_ONCE(inet_csk(sk)->icsk_probes_out, 0);
+	inet_csk(sk)->icsk_probes_tstamp = 0;
+}
+
+bool rust_helper_tcp_probe_user_expired(struct sock *sk)
+{
+	struct inet_connection_sock *icsk = inet_csk(sk);
+	u32 user_timeout = READ_ONCE(icsk->icsk_user_timeout);
+
+	return user_timeout &&
+	       (s32)(tcp_jiffies32 - icsk->icsk_probes_tstamp) >=
+	       msecs_to_jiffies(user_timeout);
+}
+
+int rust_helper_tcp_probe_limit(const struct sock *sk)
+{
+	return READ_ONCE(sock_net(sk)->ipv4.sysctl_tcp_retries2);
+}
+
+int rust_helper_tcp_probe_backoff(const struct sock *sk)
+{
+	return inet_csk(sk)->icsk_backoff;
+}
+
+unsigned int rust_helper_tcp_probe_rto_max(const struct sock *sk)
+{
+	return tcp_rto_max(sk);
+}
+
+void rust_helper_tcp_probe_send(struct sock *sk)
+{
+	tcp_send_probe0(sk);
+}
+#endif
 
 static void tcp_update_rto_stats(struct sock *sk)
 {
@@ -778,25 +979,148 @@ void tcp_set_keepalive(struct sock *sk, int val)
 		tcp_delete_keepalive_timer(sk);
 }
 
-static void tcp_keepalive_timer(struct timer_list *t)
+#ifdef CONFIG_RUST_TCP_CLOSE_TIMERS
+void rust_helper_tcp_keepalive_refresh(struct sock *sk)
 {
-	struct inet_connection_sock *icsk =
-		timer_container_of(icsk, t, icsk_keepalive_timer);
-	struct sock *sk = &icsk->icsk_inet.sk;
+	tcp_mstamp_refresh(tcp_sk(sk));
+}
+
+void rust_helper_tcp_keepalive_listen_warn(void)
+{
+	pr_err("Hmm... keepalive on a LISTEN ???\n");
+}
+
+bool rust_helper_tcp_keepalive_dead(const struct sock *sk)
+{
+	return sock_flag(sk, SOCK_DEAD);
+}
+
+int rust_helper_tcp_keepalive_linger2(const struct sock *sk)
+{
+	return READ_ONCE(tcp_sk(sk)->linger2);
+}
+
+int rust_helper_tcp_keepalive_fin_time(const struct sock *sk)
+{
+	return tcp_fin_time(sk);
+}
+
+void rust_helper_tcp_keepalive_time_wait(struct sock *sk, int timeo)
+{
+	tcp_time_wait(sk, TCP_FIN_WAIT2, timeo);
+}
+
+void rust_helper_tcp_keepalive_reset(struct sock *sk, unsigned long len)
+{
+	tcp_reset_keepalive_timer(sk, len);
+}
+
+void rust_helper_tcp_keepalive_reset_short(struct sock *sk)
+{
+	tcp_reset_keepalive_timer(sk, HZ / 20);
+}
+
+void rust_helper_tcp_keepalive_reset_state(struct sock *sk)
+{
+	tcp_send_active_reset(sk, SK_RST_REASON_TCP_STATE);
+}
+
+void rust_helper_tcp_keepalive_reset_timeout(struct sock *sk)
+{
+	tcp_send_active_reset(sk, SK_RST_REASON_TCP_KEEPALIVE_TIMEOUT);
+}
+
+void rust_helper_tcp_keepalive_done(struct sock *sk)
+{
+	tcp_done(sk);
+}
+
+bool rust_helper_tcp_keepalive_open(const struct sock *sk)
+{
+	return sock_flag(sk, SOCK_KEEPOPEN) &&
+	       !((1 << sk->sk_state) & (TCPF_CLOSE | TCPF_SYN_SENT));
+}
+
+bool rust_helper_tcp_keepalive_packets(const struct sock *sk)
+{
+	return tcp_sk(sk)->packets_out || !tcp_write_queue_empty(sk);
+}
+
+unsigned int rust_helper_tcp_keepalive_time_when(const struct sock *sk)
+{
+	return keepalive_time_when(tcp_sk(sk));
+}
+
+unsigned int rust_helper_tcp_keepalive_elapsed(const struct sock *sk)
+{
+	return keepalive_time_elapsed(tcp_sk(sk));
+}
+
+unsigned int rust_helper_tcp_keepalive_user_timeout(const struct sock *sk)
+{
+	return READ_ONCE(inet_csk(sk)->icsk_user_timeout);
+}
+
+bool rust_helper_tcp_keepalive_user_expired(const struct sock *sk,
+					    unsigned int elapsed)
+{
+	unsigned int user_timeout =
+		READ_ONCE(inet_csk(sk)->icsk_user_timeout);
+
+	return user_timeout &&
+	       elapsed >= msecs_to_jiffies(user_timeout);
+}
+
+int rust_helper_tcp_keepalive_probe_count(const struct sock *sk)
+{
+	return READ_ONCE(inet_csk(sk)->icsk_probes_out);
+}
+
+unsigned int rust_helper_tcp_keepalive_probe_count_value(const struct sock *sk)
+{
+	return keepalive_probes(tcp_sk(sk));
+}
+
+int rust_helper_tcp_keepalive_wakeup(struct sock *sk)
+{
+	return tcp_write_wakeup(sk, LINUX_MIB_TCPKEEPALIVE);
+}
+
+void rust_helper_tcp_keepalive_probe_inc(struct sock *sk)
+{
+	struct inet_connection_sock *icsk = inet_csk(sk);
+
+	WRITE_ONCE(icsk->icsk_probes_out, icsk->icsk_probes_out + 1);
+}
+
+unsigned int rust_helper_tcp_keepalive_interval(const struct sock *sk)
+{
+	return keepalive_intvl_when(tcp_sk(sk));
+}
+
+unsigned int rust_helper_tcp_keepalive_resource_interval(void)
+{
+	return TCP_RESOURCE_PROBE_INTERVAL;
+}
+
+unsigned int rust_helper_tcp_keepalive_remaining(const struct sock *sk)
+{
+	const struct tcp_sock *tp = tcp_sk(sk);
+
+	return keepalive_time_when(tp) - keepalive_time_elapsed(tp);
+}
+#endif
+
+#ifndef CONFIG_RUST_TCP_CLOSE_TIMERS
+static void tcp_keepalive_state(struct sock *sk)
+{
+	struct inet_connection_sock *icsk = inet_csk(sk);
 	struct tcp_sock *tp = tcp_sk(sk);
 	u32 elapsed;
 
-	/* Only process if socket is not in use. */
-	bh_lock_sock(sk);
-	if (sock_owned_by_user(sk)) {
-		/* Try again later. */
-		tcp_reset_keepalive_timer(sk, HZ/20);
-		goto out;
-	}
-
 	if (sk->sk_state == TCP_LISTEN) {
 		pr_err("Hmm... keepalive on a LISTEN ???\n");
-		goto out;
+		return;
 	}
 
 	tcp_mstamp_refresh(tp);
@@ -806,31 +1130,26 @@ static void tcp_keepalive_timer(struct timer_list *t)
 
 			if (tmo > 0) {
 				tcp_time_wait(sk, TCP_FIN_WAIT2, tmo);
-				goto out;
+				return;
 			}
 		}
 		tcp_send_active_reset(sk, SK_RST_REASON_TCP_STATE);
-		goto death;
+		tcp_done(sk);
+		return;
 	}
 
 	if (!sock_flag(sk, SOCK_KEEPOPEN) ||
 	    ((1 << sk->sk_state) & (TCPF_CLOSE | TCPF_SYN_SENT)))
-		goto out;
+		return;
 
 	elapsed = keepalive_time_when(tp);
-
-	/* It is alive without keepalive 8) */
 	if (tp->packets_out || !tcp_write_queue_empty(sk))
 		goto resched;
 
 	elapsed = keepalive_time_elapsed(tp);
-
 	if (elapsed >= keepalive_time_when(tp)) {
 		u32 user_timeout = READ_ONCE(icsk->icsk_user_timeout);
 
-		/* If the TCP_USER_TIMEOUT option is enabled, use that
-		 * to determine when to timeout instead.
-		 */
 		if ((user_timeout != 0 &&
 		    elapsed >= msecs_to_jiffies(user_timeout) &&
 		    icsk->icsk_probes_out > 0) ||
@@ -839,28 +1158,39 @@ static void tcp_keepalive_timer(struct timer_list *t)
 			tcp_send_active_reset(sk,
 					      SK_RST_REASON_TCP_KEEPALIVE_TIMEOUT);
 			tcp_write_err(sk);
-			goto out;
+			return;
 		}
 		if (tcp_write_wakeup(sk, LINUX_MIB_TCPKEEPALIVE) <= 0) {
-			WRITE_ONCE(icsk->icsk_probes_out, icsk->icsk_probes_out + 1);
+			WRITE_ONCE(icsk->icsk_probes_out,
+				   icsk->icsk_probes_out + 1);
 			elapsed = keepalive_intvl_when(tp);
 		} else {
-			/* If keepalive was lost due to local congestion,
-			 * try harder.
-			 */
 			elapsed = TCP_RESOURCE_PROBE_INTERVAL;
 		}
 	} else {
-		/* It is tp->rcv_tstamp + keepalive_time_when(tp) */
 		elapsed = keepalive_time_when(tp) - elapsed;
 	}
 
 resched:
 	tcp_reset_keepalive_timer(sk, elapsed);
-	goto out;
+}
+#endif
 
-death:
-	tcp_done(sk);
+static void tcp_keepalive_timer(struct timer_list *t)
+{
+	struct inet_connection_sock *icsk =
+		timer_container_of(icsk, t, icsk_keepalive_timer);
+	struct sock *sk = &icsk->icsk_inet.sk;
+
+	/* Only process if socket is not in use. */
+	bh_lock_sock(sk);
+	if (sock_owned_by_user(sk)) {
+		/* Try again later. */
+		tcp_reset_keepalive_timer(sk, HZ / 20);
+		goto out;
+	}
+
+	tcp_keepalive_state(sk);
 
 out:
 	bh_unlock_sock(sk);

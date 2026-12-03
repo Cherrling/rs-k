@@ -82,6 +82,7 @@ obj-$(CONFIG_SKB_LIFECYCLE_KUNIT_TEST) += skb_lifecycle_kunit.o
 obj-$(CONFIG_SKB_CLONE_FRAGMENT_KUNIT_TEST) += test_skb_clone_fragment.o
 obj-$(CONFIG_TCP_OUTPUT_TRANSITION_KUNIT_TEST) += test_tcp_output_transition.o
 obj-$(CONFIG_TCP_RETRANSMIT_PATH_KUNIT_TEST) += test_tcp_retransmit_path.o
+obj-$(CONFIG_TCP_CLOSE_TIMERS_KUNIT_TEST) += test_tcp_close_timers.o
 obj-$(CONFIG_PAGE_FOLIO_RELEASE_KUNIT_TEST) += page_folio_release_kunit.o
 obj-$(CONFIG_PAGE_ALLOC_FREE_KUNIT_TEST) += page_alloc_free_kunit.o
 obj-$(CONFIG_SLAB_CACHE_LIFECYCLE_KUNIT_TEST) += slab_cache_lifecycle_kunit.o

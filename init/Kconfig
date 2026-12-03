@@ -3118,6 +3118,29 @@ config RUST_TCP_RETRANSMIT_PATH
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_TCP_CLOSE_TIMERS
+	bool "Rust implementation of TCP close and timer policy"
+	depends on INET && RUST && RUST_TCP_RETRANSMIT_PATH
+	default y
+	help
+	  Use Rust to directly define TCP close-state selection, FIN queuing,
+	  close finalization, orphan retry limits, write timeout policy,
+	  zero-window probe policy, and keepalive state selection.
+
+	  Rust owns FIN placement and ordering, close transition and rollback
+	  branches, lingering decisions, orphan resource policy, retry limits,
+	  timer event selection, and close completion.
+
+	  C retains socket and timer layouts, locking, memory accounting,
+	  packet delivery, waitqueues, reset and FIN allocation primitives,
+	  timer queues, statistics, and BPF callbacks.
+
+	  The complete C implementation remains available when this option is
+	  disabled.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_SLAB_CACHE_LIFECYCLE
 	bool "Rust implementation of slab cache lifecycle"
 	depends on RUST && SLUB

@@ -3529,6 +3529,22 @@ config TCP_RETRANSMIT_PATH_KUNIT_TEST
 
 	  If unsure, say N.
 
+config TCP_CLOSE_TIMERS_KUNIT_TEST
+	bool "KUnit test for TCP close and timer policy" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y && INET
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit tests for TCP close-state selection,
+	  FIN queueing, lingering and orphan finalization, write timeout
+	  retry policy, zero-window probes, keepalive decisions, failure
+	  injection, and concurrent close.
+
+	  The behavior cases run with either the C implementation or the
+	  native Rust implementation selected. Rust failure injection and
+	  observation counters run only with the native implementation.
+
+	  If unsure, say N.
+
 config PAGE_FOLIO_RELEASE_KUNIT_TEST
 	bool "KUnit test for page and folio release" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y && MMU
