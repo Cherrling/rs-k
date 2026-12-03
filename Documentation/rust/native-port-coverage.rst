@@ -7990,6 +7990,28 @@ and SMP4. Coverage includes real ticks, four concurrent workers, repeated
 worker lifecycles, tick-plan decisions, all 13 stage counters, and 13 failure
 checkpoints.
 
+Native robust-list exit cleanup
+-------------------------------
+
+Status: ``migrated``.
+
+Evidence: :doc:`native-robust-list-exit-cleanup`.
+
+Rust directly defines ``exit_robust_list()`` and
+``compat_exit_robust_list()``. Rust owns head and offset acquisition order,
+pending-entry selection, native and compat traversal, duplicate suppression,
+circular-list limits, rescheduling, futex-death calls, and return policy.
+
+C retains user-copy primitives, compat pointer conversion, futex death
+processing, task and futex layouts, rescheduling, and complete fallback
+implementations.
+
+Test: Native, KASAN, and PREEMPT_RT with lockdep KUnit runs pass eight cases
+on SMP1 and SMP4. Fallback and C-only runs pass three behavior cases on SMP1
+and SMP4. Coverage includes native and compat no-list entries, four
+concurrent workers, traversal limits, pending de-duplication, all 16 stage
+counters, and 16 failure checkpoints.
+
 Pending inventory
 -----------------
 

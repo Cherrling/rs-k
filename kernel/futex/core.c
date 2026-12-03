@@ -34,6 +34,7 @@
 #include <linux/compat.h>
 #include <linux/debugfs.h>
 #include <linux/fault-inject.h>
+#include <linux/futex-rust.h>
 #include <linux/gfp.h>
 #include <linux/jhash.h>
 #include <linux/memblock.h>
@@ -1148,6 +1149,7 @@ static inline int fetch_robust_entry(struct robust_list __user **entry,
  *
  * We silently return on any sign of list-walking problem.
  */
+#ifndef CONFIG_RUST_FUTEX_ROBUST_LIST_EXIT
 static void exit_robust_list(struct task_struct *curr)
 {
 	struct robust_list_head __user *head = curr->futex.robust_list;
@@ -1155,6 +1157,9 @@ static void exit_robust_list(struct task_struct *curr)
 	struct robust_list __user *entry, *next_entry, *pending;
 	unsigned long futex_offset;
 	int rc;
+
+	if (!head)
+		return;
 
 	/*
 	 * Fetch the list head (which was registered earlier, via
@@ -1208,6 +1213,85 @@ static void exit_robust_list(struct task_struct *curr)
 				   curr, pend_mod, HANDLE_DEATH_PENDING);
 	}
 }
+#else
+void *rust_helper_futex_robust_native_head(struct task_struct *curr)
+{
+	return curr->futex.robust_list;
+}
+
+void *rust_helper_futex_robust_native_head_list(void *head)
+{
+	return &((struct robust_list_head __user *)head)->list;
+}
+
+unsigned long __user *
+rust_helper_futex_robust_native_head_next(void *head)
+{
+	return (unsigned long __user *)
+		&((struct robust_list_head __user *)head)->list.next;
+}
+
+unsigned long __user *
+rust_helper_futex_robust_native_head_pending(void *head)
+{
+	return (unsigned long __user *)
+		&((struct robust_list_head __user *)head)->list_op_pending;
+}
+
+unsigned long __user *
+rust_helper_futex_robust_native_entry_next(void *entry)
+{
+	return (unsigned long __user *)
+		&((struct robust_list __user *)entry)->next;
+}
+
+bool rust_helper_futex_robust_native_fetch(unsigned long __user *link,
+					   struct rust_futex_robust_fetch *out)
+{
+	struct robust_list __user *entry;
+	int ret;
+
+	ret = fetch_robust_entry(&entry,
+				 (struct robust_list __user * __user *)link,
+				 &out->mod);
+	out->entry = entry;
+	out->ok = !ret;
+	return !ret;
+}
+
+bool rust_helper_futex_robust_native_offset(void *opaque,
+					    struct rust_futex_robust_offset *out)
+{
+	struct robust_list_head __user *head = opaque;
+	unsigned long value;
+
+	out->ok = !get_user(value, &head->futex_offset);
+	out->value = value;
+	return out->ok;
+}
+
+void *rust_helper_futex_robust_native_uaddr(void *entry, long offset)
+{
+	return (void __user *)entry + offset;
+}
+
+unsigned int rust_helper_futex_robust_limit(void)
+{
+	return ROBUST_LIST_LIMIT;
+}
+
+void rust_helper_futex_robust_resched(void)
+{
+	cond_resched();
+}
+
+int rust_helper_futex_robust_death(void __user *uaddr,
+				   struct task_struct *curr, unsigned int mod,
+				   bool pending)
+{
+	return handle_futex_death(uaddr, curr, mod, pending);
+}
+#endif /* CONFIG_RUST_FUTEX_ROBUST_LIST_EXIT */
 
 static bool robust_list_clear_pending(unsigned long __user *pop)
 {
@@ -1262,6 +1346,7 @@ compat_fetch_robust_entry(compat_uptr_t *uentry, struct robust_list __user **ent
  *
  * We silently return on any sign of list-walking problem.
  */
+#ifndef CONFIG_RUST_FUTEX_ROBUST_LIST_EXIT
 static void compat_exit_robust_list(struct task_struct *curr)
 {
 	struct compat_robust_list_head __user *head = current->futex.compat_robust_list;
@@ -1270,6 +1355,9 @@ static void compat_exit_robust_list(struct task_struct *curr)
 	compat_uptr_t uentry, next_uentry, upending;
 	compat_long_t futex_offset;
 	int rc;
+
+	if (!head)
+		return;
 
 	/*
 	 * Fetch the list head (which was registered earlier, via
@@ -1326,6 +1414,67 @@ static void compat_exit_robust_list(struct task_struct *curr)
 		handle_futex_death(uaddr, curr, pend_mod, HANDLE_DEATH_PENDING);
 	}
 }
+#else
+void *rust_helper_futex_robust_compat_head(struct task_struct *curr)
+{
+	return curr->futex.compat_robust_list;
+}
+
+void *rust_helper_futex_robust_compat_head_list(void *head)
+{
+	return &((struct compat_robust_list_head __user *)head)->list;
+}
+
+unsigned int __user *
+rust_helper_futex_robust_compat_head_next(void *head)
+{
+	return (unsigned int __user *)
+		&((struct compat_robust_list_head __user *)head)->list.next;
+}
+
+unsigned int __user *
+rust_helper_futex_robust_compat_head_pending(void *head)
+{
+	return (unsigned int __user *)
+		&((struct compat_robust_list_head __user *)head)->list_op_pending;
+}
+
+unsigned int __user *
+rust_helper_futex_robust_compat_entry_next(void *entry)
+{
+	return (unsigned int __user *)
+		&((struct robust_list __user *)entry)->next;
+}
+
+bool rust_helper_futex_robust_compat_fetch(unsigned int __user *link,
+					   struct rust_futex_robust_fetch *out)
+{
+	compat_uptr_t uentry;
+	struct robust_list __user *entry;
+	int ret;
+
+	ret = compat_fetch_robust_entry(&uentry, &entry, link, &out->mod);
+	out->entry = entry;
+	out->ok = !ret;
+	return !ret;
+}
+
+bool rust_helper_futex_robust_compat_offset(void *opaque,
+					    struct rust_futex_robust_offset *out)
+{
+	struct compat_robust_list_head __user *head = opaque;
+	compat_long_t value;
+
+	out->ok = !get_user(value, &head->futex_offset);
+	out->value = value;
+	return out->ok;
+}
+
+void *rust_helper_futex_robust_compat_uaddr(void *entry, long offset)
+{
+	return futex_uaddr(entry, offset);
+}
+#endif /* CONFIG_RUST_FUTEX_ROBUST_LIST_EXIT */
 
 static bool compat_robust_list_clear_pending(u32 __user *pop)
 {
@@ -1341,6 +1490,20 @@ static bool compat_robust_list_clear_pending(u32 __user *pop)
 }
 #else
 static bool compat_robust_list_clear_pending(u32 __user *pop_addr) { return false; }
+#endif
+
+#ifdef CONFIG_FUTEX_ROBUST_LIST_EXIT_KUNIT_TEST
+void rust_futex_robust_test_exit_native(struct task_struct *task)
+{
+	exit_robust_list(task);
+}
+
+#ifdef CONFIG_COMPAT
+void rust_futex_robust_test_exit_compat(struct task_struct *task)
+{
+	compat_exit_robust_list(task);
+}
+#endif
 #endif
 
 #ifdef CONFIG_FUTEX_PI

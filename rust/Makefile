@@ -1585,6 +1585,14 @@ rust_unexported_symbols := \
 	rust_futex_pi_owner_test_count \
 	rust_futex_pi_owner_test_failure_count \
 	rust_futex_pi_owner_test_fail_next \
+	exit_robust_list \
+	compat_exit_robust_list \
+	rust_futex_robust_test_plan \
+	rust_futex_robust_test_observe_all \
+	rust_futex_robust_test_reset \
+	rust_futex_robust_test_count \
+	rust_futex_robust_test_failure_count \
+	rust_futex_robust_test_fail_next \
 	rust_rtmutex_pi_transition_test_steal_action \
 	rust_rtmutex_pi_transition_test_reset \
 	rust_rtmutex_pi_transition_test_count \

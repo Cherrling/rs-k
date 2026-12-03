@@ -24361,6 +24361,7 @@ F:	Documentation/rust/native-dl-admit-pick.rst
 F:	Documentation/rust/native-futex-pi-owner.rst
 F:	Documentation/rust/native-futex-requeue.rst
 F:	Documentation/rust/native-futex-wait-wake.rst
+F:	Documentation/rust/native-robust-list-exit-cleanup.rst
 F:	Documentation/rust/native-device.rst
 F:	Documentation/rust/native-driver.rst
 F:	Documentation/rust/native-execve-transition.rst
@@ -24521,6 +24522,7 @@ F:	lib/tests/test_cpupri.c
 F:	lib/tests/test_dup_mmap.c
 F:	lib/tests/test_dup_task_struct.c
 F:	lib/tests/test_execve_transition.c
+F:	lib/tests/test_futex_robust_list_exit.c
 F:	lib/tests/test_futex_wait_wake.c
 F:	lib/tests/test_exit_mmap.c
 F:	lib/tests/test_hrtimer_core.c

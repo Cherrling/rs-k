@@ -2844,6 +2844,21 @@ config FUTEX_PI_OWNER_KUNIT_TEST
 
 	  If unsure, say N.
 
+config FUTEX_ROBUST_LIST_EXIT_KUNIT_TEST
+	bool "KUnit test for robust-list exit cleanup" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y && FUTEX && MMU
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit tests for robust-list exit traversal,
+	  pending-entry de-duplication, circular-list limits, death-call
+	  failures, and real task cleanup entry.
+
+	  The native Rust implementation adds plan, counter, and failure
+	  cases. The no-list task cases run with either the C implementation
+	  or the native Rust implementation.
+
+	  If unsure, say N.
+
 config RTMUTEX_PI_TRANSITION_KUNIT_TEST
 	bool "KUnit test for RT-mutex PI transition" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y && RT_MUTEXES

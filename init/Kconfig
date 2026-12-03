@@ -1533,6 +1533,24 @@ config RUST_FUTEX_PI_OWNER
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_FUTEX_ROBUST_LIST_EXIT
+	bool "Rust implementation of robust-list exit cleanup"
+	depends on RUST && FUTEX && MMU
+	default y
+	help
+	  Use Rust to directly define the production exit_robust_list()
+	  and compat_exit_robust_list() entries. Rust owns list head and
+	  offset acquisition, pending-entry selection, entry traversal,
+	  duplicate suppression, circular-list limits, rescheduling,
+	  futex-death calls, and early-return policy.
+
+	  User-pointer reads, compat pointer conversion, futex death
+	  processing, rescheduling, task layouts, and the complete fallback
+	  definitions remain in C.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_RTMUTEX_PI_TRANSITION
 	bool "Rust implementation of RT-mutex PI transition"
 	depends on RUST && RT_MUTEXES

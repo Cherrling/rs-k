@@ -187,6 +187,7 @@ more details.
     native-futex-wait-wake
     native-futex-requeue
     native-futex-pi-owner
+    native-robust-list-exit-cleanup
     native-rtmutex-pi-transition
     native-workqueue-pool-lifecycle
     native-workqueue-work-lifecycle

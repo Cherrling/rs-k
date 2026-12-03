@@ -305,4 +305,99 @@ void rust_futex_pi_owner_test_fail_next(unsigned int stage);
 
 #endif /* CONFIG_RUST_FUTEX_PI_OWNER */
 
+#ifdef CONFIG_RUST_FUTEX_ROBUST_LIST_EXIT
+
+#define RUST_FUTEX_ROBUST_STAGE_ENTRY 0
+#define RUST_FUTEX_ROBUST_STAGE_HEAD 1
+#define RUST_FUTEX_ROBUST_STAGE_HEAD_NULL 2
+#define RUST_FUTEX_ROBUST_STAGE_ENTRY_FETCH 3
+#define RUST_FUTEX_ROBUST_STAGE_OFFSET_FETCH 4
+#define RUST_FUTEX_ROBUST_STAGE_PENDING_FETCH 5
+#define RUST_FUTEX_ROBUST_STAGE_LOOP 6
+#define RUST_FUTEX_ROBUST_STAGE_NEXT_FETCH 7
+#define RUST_FUTEX_ROBUST_STAGE_PENDING_SKIP 8
+#define RUST_FUTEX_ROBUST_STAGE_DEATH 9
+#define RUST_FUTEX_ROBUST_STAGE_DEATH_RETURN 10
+#define RUST_FUTEX_ROBUST_STAGE_ADVANCE 11
+#define RUST_FUTEX_ROBUST_STAGE_LIMIT 12
+#define RUST_FUTEX_ROBUST_STAGE_RESCHED 13
+#define RUST_FUTEX_ROBUST_STAGE_PENDING_DEATH 14
+#define RUST_FUTEX_ROBUST_STAGE_DONE 15
+#define RUST_FUTEX_ROBUST_STAGE_COUNT 16
+
+struct rust_futex_robust_fetch {
+	void *entry;
+	unsigned int mod;
+	bool ok;
+};
+
+struct rust_futex_robust_offset {
+	long value;
+	bool ok;
+};
+
+void exit_robust_list(struct task_struct *curr);
+#ifdef CONFIG_COMPAT
+void compat_exit_robust_list(struct task_struct *curr);
+#endif
+
+void *rust_helper_futex_robust_native_head(struct task_struct *curr);
+void *rust_helper_futex_robust_native_head_list(void *head);
+unsigned long __user *
+rust_helper_futex_robust_native_head_next(void *head);
+unsigned long __user *
+rust_helper_futex_robust_native_head_pending(void *head);
+unsigned long __user *
+rust_helper_futex_robust_native_entry_next(void *entry);
+bool rust_helper_futex_robust_native_fetch(unsigned long __user *link,
+					   struct rust_futex_robust_fetch *out);
+bool rust_helper_futex_robust_native_offset(void *head,
+					    struct rust_futex_robust_offset *out);
+void *rust_helper_futex_robust_native_uaddr(void *entry, long offset);
+unsigned int rust_helper_futex_robust_limit(void);
+void rust_helper_futex_robust_resched(void);
+int rust_helper_futex_robust_death(void __user *uaddr,
+				   struct task_struct *curr, unsigned int mod,
+				   bool pending);
+
+#ifdef CONFIG_COMPAT
+void *rust_helper_futex_robust_compat_head(struct task_struct *curr);
+void *rust_helper_futex_robust_compat_head_list(void *head);
+unsigned int __user *
+rust_helper_futex_robust_compat_head_next(void *head);
+unsigned int __user *
+rust_helper_futex_robust_compat_head_pending(void *head);
+unsigned int __user *
+rust_helper_futex_robust_compat_entry_next(void *entry);
+bool rust_helper_futex_robust_compat_fetch(unsigned int __user *link,
+					   struct rust_futex_robust_fetch *out);
+bool rust_helper_futex_robust_compat_offset(void *head,
+					    struct rust_futex_robust_offset *out);
+void *rust_helper_futex_robust_compat_uaddr(void *entry, long offset);
+#endif
+
+#ifdef CONFIG_KUNIT
+unsigned int rust_futex_robust_test_plan(unsigned int limit,
+					 unsigned int entries,
+					 bool pending_on_list,
+					 unsigned int next_fault,
+					 unsigned int death_fault,
+					 unsigned int *list_calls,
+					 unsigned int *pending_calls);
+void rust_futex_robust_test_observe_all(void);
+void rust_futex_robust_test_reset(void);
+unsigned int rust_futex_robust_test_count(unsigned int stage);
+unsigned int rust_futex_robust_test_failure_count(void);
+void rust_futex_robust_test_fail_next(unsigned int stage);
+#endif
+
+#endif /* CONFIG_RUST_FUTEX_ROBUST_LIST_EXIT */
+
+#ifdef CONFIG_FUTEX_ROBUST_LIST_EXIT_KUNIT_TEST
+void rust_futex_robust_test_exit_native(struct task_struct *task);
+#ifdef CONFIG_COMPAT
+void rust_futex_robust_test_exit_compat(struct task_struct *task);
+#endif
+#endif
+
 #endif /* _LINUX_FUTEX_RUST_H */
