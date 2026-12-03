@@ -25,10 +25,12 @@ struct scan_control;
 #define RUST_RECLAIM_SCAN_TEST_UPDATE		10
 #define RUST_RECLAIM_SCAN_TEST_STAGE_COUNT	11
 
+#ifdef CONFIG_RUST_RECLAIM_FOLIO_SCAN
 unsigned long isolate_lru_folios(unsigned long nr_to_scan,
 		struct lruvec *lruvec, struct list_head *dst,
 		unsigned long *nr_scanned, struct scan_control *sc,
 		enum lru_list lru);
+#endif
 
 #ifdef CONFIG_RUST_RECLAIM_FOLIO_SCAN
 
