@@ -328,6 +328,17 @@ static inline bool irqd_is_handle_enforce_irqctx(struct irq_data *d)
 	return __irqd_to_state(d) & IRQD_HANDLE_ENFORCE_IRQCTX;
 }
 
+#ifdef CONFIG_RUST_IRQ_DESCRIPTOR_ACTION_STATE
+unsigned int rust_irq_data_state(struct irq_data *d);
+
+bool irqd_is_enabled_on_suspend(struct irq_data *d);
+bool irqd_is_wakeup_set(struct irq_data *d);
+bool irqd_irq_disabled(struct irq_data *d);
+bool irqd_irq_masked(struct irq_data *d);
+bool irqd_irq_inprogress(struct irq_data *d);
+bool irqd_is_wakeup_armed(struct irq_data *d);
+bool irqd_is_forwarded_to_vcpu(struct irq_data *d);
+#else
 static inline bool irqd_is_enabled_on_suspend(struct irq_data *d)
 {
 	return __irqd_to_state(d) & IRQD_IRQ_ENABLED_ON_SUSPEND;
@@ -362,6 +373,7 @@ static inline bool irqd_is_forwarded_to_vcpu(struct irq_data *d)
 {
 	return __irqd_to_state(d) & IRQD_FORWARDED_TO_VCPU;
 }
+#endif /* CONFIG_RUST_IRQ_DESCRIPTOR_ACTION_STATE */
 
 static inline void irqd_set_forwarded_to_vcpu(struct irq_data *d)
 {
@@ -413,10 +425,14 @@ static inline void irqd_clr_can_reserve(struct irq_data *d)
 	__irqd_to_state(d) &= ~IRQD_CAN_RESERVE;
 }
 
+#ifdef CONFIG_RUST_IRQ_DESCRIPTOR_ACTION_STATE
+bool irqd_can_reserve(struct irq_data *d);
+#else
 static inline bool irqd_can_reserve(struct irq_data *d)
 {
 	return __irqd_to_state(d) & IRQD_CAN_RESERVE;
 }
+#endif /* CONFIG_RUST_IRQ_DESCRIPTOR_ACTION_STATE */
 
 static inline void irqd_set_affinity_on_activate(struct irq_data *d)
 {

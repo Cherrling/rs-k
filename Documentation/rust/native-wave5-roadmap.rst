@@ -264,14 +264,18 @@ Stage C: time, IRQ, and asynchronous delivery
   plumbing.
 
 ``irq-descriptor-action-state``
+  Status: ``complete`` on 2026-12-05. Evidence:
+  :doc:`native-wave5-irq-descriptor-action-state`.
+
   Direct entries: ``irqd_is_enabled_on_suspend()``,
   ``irqd_is_wakeup_set()``, ``irqd_irq_disabled()``,
   ``irqd_irq_masked()``, ``irqd_irq_inprogress()``,
   ``irqd_is_wakeup_armed()``, ``irqd_is_forwarded_to_vcpu()``, and
   ``irqd_can_reserve()``.
 
-  Rust owns descriptor state classification. C retains descriptor and action
-  layouts, locks, callbacks, tracing, and chip operations.
+  Rust owns descriptor state classification and the ordinary-export
+  compatibility class. C retains descriptor and action layouts, state-word
+  access, locks, callbacks, tracing, chip operations, and inline fallback.
 
 ``irq-resend-spurious-state``
   Direct entries: ``irq_inject_interrupt()`` and ``noirqdebug_setup()``.

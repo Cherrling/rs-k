@@ -732,6 +732,63 @@ static void irq_spurious_misroute_test(struct kunit *test)
 	irq_free_desc(virq);
 }
 
+struct irq_descriptor_state_query {
+	unsigned int mask;
+	bool (*query)(struct irq_data *data);
+	const char *name;
+};
+
+static void irq_descriptor_action_state_test(struct kunit *test)
+{
+	struct irq_common_data common = {};
+	struct irq_data data = {
+		.common = &common,
+	};
+	const unsigned int all_states =
+		IRQD_IRQ_ENABLED_ON_SUSPEND | IRQD_WAKEUP_STATE |
+		IRQD_IRQ_DISABLED | IRQD_IRQ_MASKED | IRQD_IRQ_INPROGRESS |
+		IRQD_WAKEUP_ARMED | IRQD_FORWARDED_TO_VCPU | IRQD_CAN_RESERVE;
+	const struct irq_descriptor_state_query queries[] = {
+		{ IRQD_IRQ_ENABLED_ON_SUSPEND, irqd_is_enabled_on_suspend,
+		  "enabled on suspend" },
+		{ IRQD_WAKEUP_STATE, irqd_is_wakeup_set, "wakeup set" },
+		{ IRQD_IRQ_DISABLED, irqd_irq_disabled, "disabled" },
+		{ IRQD_IRQ_MASKED, irqd_irq_masked, "masked" },
+		{ IRQD_IRQ_INPROGRESS, irqd_irq_inprogress, "in progress" },
+		{ IRQD_WAKEUP_ARMED, irqd_is_wakeup_armed, "wakeup armed" },
+		{ IRQD_FORWARDED_TO_VCPU, irqd_is_forwarded_to_vcpu,
+		  "VCPU forwarded" },
+		{ IRQD_CAN_RESERVE, irqd_can_reserve, "can reserve" },
+	};
+	unsigned int bit;
+
+	for (bit = 0; bit < BITS_PER_TYPE(unsigned int); bit++) {
+		unsigned int state = BIT(bit);
+		unsigned int i;
+
+		irqd_clear(&data, ~0U);
+		irqd_set(&data, state);
+		for (i = 0; i < ARRAY_SIZE(queries); i++)
+			KUNIT_EXPECT_EQ_MSG(test, state == queries[i].mask,
+					    queries[i].query(&data),
+					    "bit %u query %s", bit,
+					    queries[i].name);
+	}
+
+	irqd_clear(&data, ~0U);
+	irqd_set(&data, all_states | IRQD_TRIGGER_MASK | IRQD_LEVEL);
+	for (bit = 0; bit < ARRAY_SIZE(queries); bit++)
+		KUNIT_EXPECT_TRUE_MSG(test, queries[bit].query(&data),
+				      "combined query %s", queries[bit].name);
+
+	irqd_clear(&data, ~0U);
+	irqd_set(&data, IRQD_SETAFFINITY_PENDING | IRQD_ACTIVATED |
+				IRQD_AFFINITY_MANAGED | IRQD_IRQ_STARTED);
+	for (bit = 0; bit < ARRAY_SIZE(queries); bit++)
+		KUNIT_EXPECT_FALSE_MSG(test, queries[bit].query(&data),
+				       "unrelated query %s", queries[bit].name);
+}
+
 #ifdef CONFIG_HARDIRQS_SW_RESEND
 
 static void irq_resend_level_test(struct kunit *test)
@@ -1057,6 +1114,7 @@ static struct kunit_case irq_test_cases[] = {
 	KUNIT_CASE(irq_spurious_unhandled_window_test),
 	KUNIT_CASE(irq_spurious_stuck_test),
 	KUNIT_CASE(irq_spurious_misroute_test),
+	KUNIT_CASE(irq_descriptor_action_state_test),
 #ifdef CONFIG_HARDIRQS_SW_RESEND
 	KUNIT_CASE(irq_resend_level_test),
 	KUNIT_CASE(irq_resend_replay_test),

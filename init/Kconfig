@@ -2574,6 +2574,25 @@ config RUST_IRQ_WORK_DELIVERY_STATE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_IRQ_DESCRIPTOR_ACTION_STATE
+	bool "Rust implementation of IRQ descriptor action state"
+	depends on RUST
+	default y
+	help
+	  Use Rust for the production IRQ descriptor state queries used by
+	  delivery, migration, suspend, diagnostics, and virtualization.
+
+	  Rust owns independent classification of suspend enablement, wakeup
+	  configuration, disabled, masked, in-progress, wakeup-armed, VCPU
+	  forwarding, and reservation state.
+
+	  C retains the descriptor and action layouts, state-word access,
+	  locks, callbacks, tracing, irqchip operations, and the complete
+	  inline query fallback.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_TASKLET_LIFECYCLE
 	bool "Rust implementation of tasklet lifecycle"
 	depends on RUST

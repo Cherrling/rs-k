@@ -567,6 +567,14 @@ rust_non_gpl_exports := \
 	irq_work_is_pending \
 	irq_work_is_busy \
 	irq_work_is_hard \
+	irqd_is_enabled_on_suspend \
+	irqd_is_wakeup_set \
+	irqd_irq_disabled \
+	irqd_irq_masked \
+	irqd_irq_inprogress \
+	irqd_is_wakeup_armed \
+	irqd_is_forwarded_to_vcpu \
+	irqd_can_reserve \
 	__mutex_init \
 	__kmalloc_cache_noprof \
 	__kmalloc_cache_node_noprof \

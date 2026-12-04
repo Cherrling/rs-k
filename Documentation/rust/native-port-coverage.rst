@@ -1789,6 +1789,21 @@ IRQ work execution
   public entries and the PREEMPT_RT lazy-worker bridge remain unexported. C
   fallback configurations retain the complete implementations.
 
+IRQ descriptor action state
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-wave5-irq-descriptor-action-state`.
+
+  Rust directly defines the eight production suspend, wakeup, disabled,
+  masked, in-progress, wakeup-armed, VCPU-forwarding, and reservation queries
+  when ``CONFIG_RUST_IRQ_DESCRIPTOR_ACTION_STATE`` is enabled. Rust owns
+  independent state-bit classification through one shared state-word helper.
+  C retains descriptor and action layouts, state-word access, locks,
+  callbacks, tracing, irqchip operations, and the complete inline fallback.
+  Native, fallback, C-only, KASAN, and PREEMPT_RT with lockdep passed SMP1 and
+  SMP4 focused runs. The eight queries retain their former inline users
+  through ordinary module exports.
+
 IRQ event dispatch
   Status: ``migrated``.
 
@@ -6652,6 +6667,28 @@ IRQ descriptor, action, and handler ABI
 
   Exit condition: Rust-owned descriptor and action types replace the shared
   IRQ subsystem representation and callback interface.
+
+IRQ descriptor state helper and export policy
+  Status: ``boundary-retained``.
+
+  Owner: ``include/linux/irq.h``, ``kernel/irq/chip.c``,
+  ``rust/kernel/irq_descriptor.rs``, and ``rust/Makefile``.
+
+  Reason: C owns the private state-word layout and its ordinary read. Native
+  builds replace eight former inline symbols with ordinary module exports. The
+  Rust export allowlist prevents duplicate automatic GPL metadata. Fallback
+  and C-only builds retain inline access and emit no state symbols.
+
+  Test: Five SMP1 and five SMP4 KUnit runs enumerate every state bit on Native,
+  fallback, C-only, KASAN, and PREEMPT_RT with lockdep. Proprietary and GPL
+  external modules in Native, KASAN, and lockdep import all eight ordinary
+  symbols. Fallback and C-only modules import none.
+
+  Risk: A helper layout change can read the wrong state, and an export-class
+  change can load a proprietary module against GPL metadata.
+
+  Exit condition: Rust can own the private layout access and preserve the
+  ordinary module ABI without C export metadata.
 
 IRQ event primitive helpers
   Status: ``boundary-retained``.

@@ -143,6 +143,22 @@ struct irq_data *irq_get_irq_data(unsigned int irq)
 }
 EXPORT_SYMBOL_GPL(irq_get_irq_data);
 
+#ifdef CONFIG_RUST_IRQ_DESCRIPTOR_ACTION_STATE
+EXPORT_SYMBOL(irqd_is_enabled_on_suspend);
+EXPORT_SYMBOL(irqd_is_wakeup_set);
+EXPORT_SYMBOL(irqd_irq_disabled);
+EXPORT_SYMBOL(irqd_irq_masked);
+EXPORT_SYMBOL(irqd_irq_inprogress);
+EXPORT_SYMBOL(irqd_is_wakeup_armed);
+EXPORT_SYMBOL(irqd_is_forwarded_to_vcpu);
+EXPORT_SYMBOL(irqd_can_reserve);
+
+unsigned int rust_irq_data_state(struct irq_data *d)
+{
+	return irqd_get(d);
+}
+#endif
+
 static void irq_state_clr_disabled(struct irq_desc *desc)
 {
 	irqd_clear(&desc->irq_data, IRQD_IRQ_DISABLED);

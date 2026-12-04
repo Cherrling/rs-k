@@ -210,6 +210,8 @@ pub mod ioctl;
 pub mod iommu;
 pub mod iov;
 pub mod irq;
+#[cfg(CONFIG_RUST_IRQ_DESCRIPTOR_ACTION_STATE)]
+mod irq_descriptor;
 #[cfg(CONFIG_RUST_IRQ_EVENT)]
 mod irq_event;
 #[cfg(CONFIG_RUST_IRQ_RESEND)]
