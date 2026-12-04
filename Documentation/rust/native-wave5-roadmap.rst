@@ -302,6 +302,18 @@ Stage C: time, IRQ, and asynchronous delivery
   layout, atomic and bit primitives, wait operations, intrusive tasklet
   queues, softirq vectors, and interrupt boundaries.
 
+Stage C gate
+~~~~~~~~~~~~
+
+Status: ``passed`` on 2026-12-05. Evidence:
+:doc:`native-wave5-stage-c`.
+
+All seven packages are complete. The final ten-boot matrix executed 950
+selected cases, passed 912, and skipped 38 expected topology or context
+cases. The suite matrix covers timer wheel, timer queue, hrtimer, POSIX
+itimer, IRQ work, IRQ descriptor and resend state, tasklet state, and signal
+delivery.
+
 Stage D: scheduler internals
 ----------------------------
 
