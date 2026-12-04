@@ -129,6 +129,7 @@ more details.
     native-wave5-mutex-owner-state
     native-wave5-ww-mutex-state
     native-wave5-rwsem-state-ownership
+    native-wave5-qrwlock-state-ownership
     native-port-coverage
     dup-task-struct
     task-teardown

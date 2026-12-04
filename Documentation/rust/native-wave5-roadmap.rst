@@ -155,6 +155,9 @@ task-state, and wakeup ownership.
   delivery, waiters, spinning, and scheduling.
 
 ``qrwlock-state-ownership``
+  Status: ``complete`` on 2026-12-04. Evidence:
+  :doc:`native-wave5-qrwlock-state-ownership`.
+
   Direct entries: ``queued_read_trylock()``, ``queued_write_trylock()``,
   ``queued_read_unlock()``, and ``queued_write_unlock()``.
 

@@ -172,9 +172,9 @@ unsafe fn read_trylock_fast(lock: *mut Rwlock) -> bool {
 ///
 /// `lock` must point to a valid queued read-write lock.
 #[export]
-unsafe extern "C" fn rust_qrwlock_read_trylock(lock: *mut Rwlock) -> bool {
+unsafe extern "C" fn queued_read_trylock(lock: *mut Rwlock) -> c_int {
     // SAFETY: The caller guarantees that `lock` is valid.
-    unsafe { read_trylock_fast(lock) }
+    c_int::from(unsafe { read_trylock_fast(lock) })
 }
 
 /// Attempts the writer fast path.
@@ -225,9 +225,9 @@ unsafe fn write_trylock_fast(lock: *mut Rwlock) -> bool {
 ///
 /// `lock` must point to a valid queued read-write lock.
 #[export]
-unsafe extern "C" fn rust_qrwlock_write_trylock(lock: *mut Rwlock) -> bool {
+unsafe extern "C" fn queued_write_trylock(lock: *mut Rwlock) -> c_int {
     // SAFETY: The caller guarantees that `lock` is valid.
-    unsafe { write_trylock_fast(lock) }
+    c_int::from(unsafe { write_trylock_fast(lock) })
 }
 
 /// Releases one reader.
@@ -246,7 +246,7 @@ unsafe fn read_unlock_fast(lock: *mut Rwlock) {
 ///
 /// `lock` must be valid and reader-held.
 #[export]
-unsafe extern "C" fn rust_qrwlock_read_unlock(lock: *mut Rwlock) {
+unsafe extern "C" fn queued_read_unlock(lock: *mut Rwlock) {
     // SAFETY: The caller guarantees that `lock` is reader-held.
     unsafe { read_unlock_fast(lock) };
 }
@@ -267,7 +267,7 @@ unsafe fn write_unlock_fast(lock: *mut Rwlock) {
 ///
 /// `lock` must be valid and writer-held.
 #[export]
-unsafe extern "C" fn rust_qrwlock_write_unlock(lock: *mut Rwlock) {
+unsafe extern "C" fn queued_write_unlock(lock: *mut Rwlock) {
     // SAFETY: The caller guarantees that `lock` is writer-held.
     unsafe { write_unlock_fast(lock) };
 }

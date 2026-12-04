@@ -99,15 +99,16 @@ void rust_qrwlock_trace_end(struct qrwlock *lock)
 }
 
 /*
- * The queued read-write lock API remains inline in modules. Rust defines its
- * production entries. Preserve the non-GPL export class here.
+ * The lock acquisition API remains inline in modules. Rust defines the
+ * non-blocking acquisition and unlock entries. Preserve the non-GPL export
+ * class here.
  */
 EXPORT_SYMBOL(rust_qrwlock_read_lock);
-EXPORT_SYMBOL(rust_qrwlock_read_trylock);
-EXPORT_SYMBOL(rust_qrwlock_read_unlock);
 EXPORT_SYMBOL(rust_qrwlock_write_lock);
-EXPORT_SYMBOL(rust_qrwlock_write_trylock);
-EXPORT_SYMBOL(rust_qrwlock_write_unlock);
+EXPORT_SYMBOL(queued_read_trylock);
+EXPORT_SYMBOL(queued_write_trylock);
+EXPORT_SYMBOL(queued_read_unlock);
+EXPORT_SYMBOL(queued_write_unlock);
 
 /*
  * Rust defines queued_read_lock_slowpath() and

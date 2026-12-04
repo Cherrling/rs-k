@@ -172,6 +172,33 @@ static void rwlock_test_trylocks(struct kunit *test)
 	KUNIT_EXPECT_EQ(test, atomic_read(&lock.raw_lock.cnts), 0);
 }
 
+static void rwlock_test_state_ownership(struct kunit *test)
+{
+	rwlock_t lock;
+
+	rwlock_init(&lock);
+	atomic_set(&lock.raw_lock.cnts, QRW_WAITING);
+	KUNIT_EXPECT_EQ(test, queued_read_trylock(&lock.raw_lock), 0);
+	KUNIT_EXPECT_EQ(test, queued_write_trylock(&lock.raw_lock), 0);
+	KUNIT_EXPECT_EQ(test, atomic_read(&lock.raw_lock.cnts), QRW_WAITING);
+
+	atomic_set(&lock.raw_lock.cnts, 0);
+	KUNIT_EXPECT_EQ(test, queued_read_trylock(&lock.raw_lock), 1);
+	KUNIT_EXPECT_EQ(test, atomic_read(&lock.raw_lock.cnts), QRW_BIAS);
+	KUNIT_EXPECT_EQ(test, queued_write_trylock(&lock.raw_lock), 0);
+	queued_read_unlock(&lock.raw_lock);
+	KUNIT_EXPECT_EQ(test, atomic_read(&lock.raw_lock.cnts), 0);
+
+	KUNIT_EXPECT_EQ(test, queued_write_trylock(&lock.raw_lock), 1);
+	KUNIT_EXPECT_EQ(test, atomic_read(&lock.raw_lock.cnts), QRW_LOCKED);
+	KUNIT_EXPECT_EQ(test, lock.raw_lock.wlocked, QRW_LOCKED);
+	KUNIT_EXPECT_EQ(test, queued_read_trylock(&lock.raw_lock), 0);
+	KUNIT_EXPECT_EQ(test, queued_write_trylock(&lock.raw_lock), 0);
+	queued_write_unlock(&lock.raw_lock);
+	KUNIT_EXPECT_EQ(test, atomic_read(&lock.raw_lock.cnts), 0);
+	KUNIT_EXPECT_EQ(test, lock.raw_lock.wlocked, 0);
+}
+
 static void rwlock_test_reader_slow_path(struct kunit *test)
 {
 	rwlock_t lock;
@@ -382,6 +409,7 @@ cleanup:
 static struct kunit_case rwlock_test_cases[] = {
 	KUNIT_CASE(rwlock_test_fast_paths),
 	KUNIT_CASE(rwlock_test_trylocks),
+	KUNIT_CASE(rwlock_test_state_ownership),
 	KUNIT_CASE(rwlock_test_reader_slow_path),
 	KUNIT_CASE(rwlock_test_writer_waiting_blocks_readers),
 	KUNIT_CASE(rwlock_test_concurrent_access),

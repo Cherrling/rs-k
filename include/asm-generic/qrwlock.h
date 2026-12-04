@@ -27,15 +27,16 @@
  */
 #ifdef CONFIG_RUST_RWLOCK
 bool rust_qrwlock_read_lock(struct qrwlock *lock);
-bool rust_qrwlock_read_trylock(struct qrwlock *lock);
 bool rust_qrwlock_write_lock(struct qrwlock *lock);
-bool rust_qrwlock_write_trylock(struct qrwlock *lock);
-void rust_qrwlock_read_unlock(struct qrwlock *lock);
-void rust_qrwlock_write_unlock(struct qrwlock *lock);
+int queued_read_trylock(struct qrwlock *lock);
+int queued_write_trylock(struct qrwlock *lock);
+void queued_read_unlock(struct qrwlock *lock);
+void queued_write_unlock(struct qrwlock *lock);
 #endif
 extern void queued_read_lock_slowpath(struct qrwlock *lock);
 extern void queued_write_lock_slowpath(struct qrwlock *lock);
 
+#ifndef CONFIG_RUST_RWLOCK
 /**
  * queued_read_trylock - try to acquire read lock of a queued rwlock
  * @lock : Pointer to queued rwlock structure
@@ -43,9 +44,6 @@ extern void queued_write_lock_slowpath(struct qrwlock *lock);
  */
 static inline int queued_read_trylock(struct qrwlock *lock)
 {
-#ifdef CONFIG_RUST_RWLOCK
-	return rust_qrwlock_read_trylock(lock);
-#else
 	int cnts;
 
 	cnts = atomic_read(&lock->cnts);
@@ -56,7 +54,6 @@ static inline int queued_read_trylock(struct qrwlock *lock)
 		atomic_sub(QRW_BIAS, &lock->cnts);
 	}
 	return 0;
-#endif
 }
 
 /**
@@ -66,9 +63,6 @@ static inline int queued_read_trylock(struct qrwlock *lock)
  */
 static inline int queued_write_trylock(struct qrwlock *lock)
 {
-#ifdef CONFIG_RUST_RWLOCK
-	return rust_qrwlock_write_trylock(lock);
-#else
 	int cnts;
 
 	cnts = atomic_read(&lock->cnts);
@@ -77,8 +71,9 @@ static inline int queued_write_trylock(struct qrwlock *lock)
 
 	return likely(atomic_try_cmpxchg_acquire(&lock->cnts, &cnts,
 				QRW_LOCKED));
-#endif
 }
+#endif
+
 /**
  * queued_read_lock - acquire read lock of a queued rwlock
  * @lock: Pointer to queued rwlock structure
@@ -119,20 +114,17 @@ static inline void queued_write_lock(struct qrwlock *lock)
 #endif
 }
 
+#ifndef CONFIG_RUST_RWLOCK
 /**
  * queued_read_unlock - release read lock of a queued rwlock
  * @lock : Pointer to queued rwlock structure
  */
 static inline void queued_read_unlock(struct qrwlock *lock)
 {
-#ifdef CONFIG_RUST_RWLOCK
-	rust_qrwlock_read_unlock(lock);
-#else
 	/*
 	 * Atomically decrement the reader count
 	 */
 	(void)atomic_sub_return_release(QRW_BIAS, &lock->cnts);
-#endif
 }
 
 /**
@@ -141,12 +133,9 @@ static inline void queued_read_unlock(struct qrwlock *lock)
  */
 static inline void queued_write_unlock(struct qrwlock *lock)
 {
-#ifdef CONFIG_RUST_RWLOCK
-	rust_qrwlock_write_unlock(lock);
-#else
 	smp_store_release(&lock->wlocked, 0);
-#endif
 }
+#endif
 
 /**
  * queued_rwlock_is_contended - check if the lock is contended

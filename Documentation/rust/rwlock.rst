@@ -33,11 +33,14 @@ and annotations. The state machine is in ``rust/kernel/rwlock_core.rs``.
 ``kernel/locking/qrwlock.c`` provides narrow atomic, architecture, and trace
 helpers.
 
-The inline queued-lock API calls these Rust entries:
+The blocking inline queued-lock API calls these Rust fast-path entries:
 
-* ``rust_qrwlock_read_lock()`` and ``rust_qrwlock_read_trylock()``.
-* ``rust_qrwlock_write_lock()`` and ``rust_qrwlock_write_trylock()``.
-* ``rust_qrwlock_read_unlock()`` and ``rust_qrwlock_write_unlock()``.
+* ``rust_qrwlock_read_lock()`` and ``rust_qrwlock_write_lock()``.
+
+Rust directly defines these public non-blocking and unlock entries:
+
+* ``queued_read_trylock()`` and ``queued_write_trylock()``.
+* ``queued_read_unlock()`` and ``queued_write_unlock()``.
 
 The reader and writer contention entries are also defined in Rust:
 
@@ -57,9 +60,10 @@ The Rust-to-C helper calls are:
 * Acquire and relaxed conditional count reads.
 * Contention tracepoint adapters.
 
-The public ``queued_*_lock()``, trylock, and unlock functions remain inline.
-They provide the original preemption-disabled locking semantics and lockdep
-annotations, then call the Rust state machine.
+The public ``queued_*_lock()`` functions remain inline. They provide the
+original preemption-disabled locking semantics and lockdep annotations, then
+call the Rust state machine. The trylock and unlock functions are out-of-line
+Rust entries.
 
 Retained C boundary
 -------------------
@@ -72,8 +76,8 @@ interrupt, tracing, or inline locking interfaces:
 * Interrupt-context detection.
 * Conditional atomic read loops.
 * Contention tracepoints.
-* The public inline API, preemption and lockdep wrappers, and ordinary export
-  metadata.
+* The blocking public inline API, preemption and lockdep wrappers, and
+  ordinary export metadata.
 
 These helpers do not select fast or slow paths, request writer handoff,
 perform count transitions, or decide when to release the wait queue.
@@ -121,50 +125,51 @@ Validation evidence
 The final source tree was validated on 2026-11-24 with x86_64
 ``LLVM=1`` builds and QEMU 11.1.3:
 
-* Native Rust, Rust fallback, C-only, generic inline KASAN, and lockdep
-  configurations each passed the five queued-lock cases on one and four
-  vCPUs.
+* Native Rust, Rust fallback, C-only, and KASAN configurations each passed the
+  six queued-lock cases on one and four vCPUs.
 
-* The ten direct-entry boots passed 80 of 80 cases. One-vCPU boots reported
-  three passes and two contended-test skips. Four-vCPU boots reported five
+* The eight focused boots passed 40 cases and skipped 8 cases. One-vCPU boots
+  skipped the two contended tests as expected. Four-vCPU boots reported six
   passes with no failures or skips.
 
-* The native four-vCPU image passed three consecutive runs, 15 of 15 cases.
+* The native four-vCPU image passed three consecutive runs, 18 of 18 cases.
   Every run reported no kernel warning, bug, sanitizer report, lock dependency
   report, or panic.
 
-* The generic KASAN configuration initialized
-  ``KernelAddressSanitizer`` before both test runs. The lockdep configuration
-  enabled ``PROVE_LOCKING``, ``LOCK_STAT``, ``DEBUG_LOCK_ALLOC``, and
-  ``DEBUG_SPINLOCK``.
+* The generic KASAN configuration initialized ``KernelAddressSanitizer``
+  before both test runs. It also enabled ``LOCKDEP``, ``DEBUG_LOCK_ALLOC``,
+  and ``DEBUG_SPINLOCK``.
 
-* The native four-vCPU adjacent suites passed 76 of 76 cases: mutex 8, rwsem
-  9, rwlock 5, completion 6, wait queue 18, wait bit 7, simple wait queue 5,
-  semaphore 6, lockref 4, and RCU wait 8.
+* Native SMP4 adjacent runs passed 72 of 72 selected cases. KASAN SMP4
+  adjacent runs passed 80 of 80 cases. PREEMPT_RT with lockdep SMP4 passed
+  64 of 64 adjacent cases.
 
 * The PREEMPT_RT image compiled with ``CONFIG_QUEUED_RWLOCKS`` and
-  ``CONFIG_RUST_RWLOCK`` absent. Its vmlinux and Rust object contain no
-  queued-lock entry. Its semaphore, completion, wait queue, and simple wait
-  queue tests passed 35 of 35 cases.
+  ``CONFIG_RUST_RWLOCK`` absent. The ``rw*`` filter produced an empty KTAP set
+  because the queued-lock KUnit suite depends on non-RT locking.
 
-The native, KASAN, and lockdep Rust objects define the eight public entries.
-Their C queued-lock objects define none of the entries and retain only the
-helpers. The two Rust slow paths are in ``.spinlock.text``. The fallback and
-C-only C objects define the two slow paths, and their active Rust objects
-define no queued-lock entry.
+The native and KASAN Rust objects define the four public state entries, the
+two internal fast-path entries, and the two public slow paths. Their C
+queued-lock objects define none of the eight entries and retain only helpers.
+The two Rust slow paths are in ``.spinlock.text``. Fallback and C-only C
+objects define the two slow paths and retain the inline public entries.
 
-Every native-family ``Module.symvers`` contains one non-GPL export for each of
-the eight public entries. It contains no duplicate export and no internal
-helper export. Every kernel image has no unresolved queued-lock symbol.
+Native and KASAN ``Module.symvers`` files contain one non-GPL export for each
+of the eight entries. They contain no duplicate export, no internal helper
+export, and none of the removed ``rust_qrwlock_*`` trylock or unlock names.
+Fallback and C-only retain the two slow-path exports. Every kernel image has
+no unresolved queued-lock symbol.
 
-Ten external module builds covered ordinary and GPL modules across the five
-non-RT configurations. Native-family modules linked all eight entries.
-Fallback and C-only modules linked the two slow-path entries. Every build
-passed modpost without an unresolved queued-lock symbol.
+Five proprietary external module builds covered all production
+configurations. Native and KASAN imported the four public state entries.
+Fallback and C-only compiled the inline definitions. PREEMPT_RT compiled a
+neutral module with no queued-lock reference. Every build passed modpost
+without an unresolved queued-lock symbol.
 
-Rustfmt, Clippy, Rustdoc, strict checkpatch, and ``git diff --check`` pass.
-Focused Sphinx completes with an existing cross-document warning outside this
-patch. ``MAINTAINERS`` lists the documentation, C implementation, and Rust
+Rustfmt, Clippy, Rustdoc, five targeted ``W=1`` builds, changed-line
+clang-format, strict checkpatch, and ``git diff --check`` pass. Focused Sphinx
+completes with existing cross-document warnings outside this patch.
+``MAINTAINERS`` lists the documentation, C implementation, and Rust
 state-machine files.
 
 Review conditions

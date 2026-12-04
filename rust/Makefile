@@ -847,11 +847,11 @@ rust_non_gpl_exports := \
 	ww_mutex_trylock \
 	ww_mutex_unlock \
 	rust_qrwlock_read_lock \
-	rust_qrwlock_read_trylock \
-	rust_qrwlock_read_unlock \
 	rust_qrwlock_write_lock \
-	rust_qrwlock_write_trylock \
-	rust_qrwlock_write_unlock \
+	queued_read_trylock \
+	queued_write_trylock \
+	queued_read_unlock \
+	queued_write_unlock \
 	queued_read_lock_slowpath \
 	queued_write_lock_slowpath \
 	kobject_init \

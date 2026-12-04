@@ -261,15 +261,16 @@ Queued read-write spinlock state machine and public entries
 
   Evidence: :doc:`rwlock`.
 
-  Rust directly defines the six entry points used by the inline queued-lock
-  API and the two public slow-path entries. Rust owns reader and writer fast
-  acquisition, non-blocking acquisition, provisional count handling, writer
-  waiting and handoff, slow-path count transitions, and unlock transitions.
-  C retains the shared layout, atomics and memory ordering, architecture wait
-  queue lock, interrupt-context detection, tracing, preemption and lockdep
-  wrappers, and ordinary non-GPL export metadata. The Rust slow paths remain
-  in ``.spinlock.text``. C fallback and C-only configurations retain the
-  complete slow-path implementations.
+  Rust directly defines the four public trylock and unlock entries, the two
+  internal fast-path entries used by the inline lock API, and the two public
+  slow-path entries. Rust owns reader and writer fast acquisition,
+  non-blocking acquisition, provisional count handling, writer waiting and
+  handoff, slow-path count transitions, and unlock transitions. C retains the
+  shared layout, atomics and memory ordering, architecture wait queue lock,
+  interrupt-context detection, tracing, preemption and lockdep wrappers, and
+  ordinary non-GPL export metadata. The Rust slow paths remain in
+  ``.spinlock.text``. C fallback and C-only configurations retain the
+  complete implementations.
 
 Simple wait queue state machine
   Status: ``migrated``.
