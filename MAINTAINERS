@@ -24407,6 +24407,7 @@ F:	Documentation/rust/native-task-work.rst
 F:	Documentation/rust/native-tasklet-lifecycle.rst
 F:	Documentation/rust/native-wave5-cgroup-css-lifecycle.rst
 F:	Documentation/rust/native-wave5-closure-state-ownership.rst
+F:	Documentation/rust/native-wave5-completion-state-ownership.rst
 F:	Documentation/rust/native-wave5-lockref-kref-state-ownership.rst
 F:	Documentation/rust/native-wave5-mutex-owner-state.rst
 F:	Documentation/rust/native-wave5-object-pool-state-ownership.rst

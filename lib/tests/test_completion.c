@@ -133,6 +133,26 @@ static void completion_test_stop_workers(struct task_struct **tasks,
 	}
 }
 
+static void completion_test_state_construction(struct kunit *test)
+{
+	struct completion completion;
+
+	init_completion(&completion);
+	KUNIT_EXPECT_EQ(test, READ_ONCE(completion.done), 0U);
+	KUNIT_EXPECT_FALSE(test, raw_spin_is_locked(&completion.wait.lock));
+	KUNIT_EXPECT_FALSE(test, swait_active(&completion.wait));
+	KUNIT_EXPECT_TRUE(test, list_empty(&completion.wait.task_list));
+
+	complete_acquire(&completion);
+	complete_release(&completion);
+	complete(&completion);
+	KUNIT_EXPECT_EQ(test, READ_ONCE(completion.done), 1U);
+
+	reinit_completion(&completion);
+	KUNIT_EXPECT_EQ(test, READ_ONCE(completion.done), 0U);
+	KUNIT_EXPECT_FALSE(test, swait_active(&completion.wait));
+}
+
 static void completion_test_count_and_timeout(struct kunit *test)
 {
 	DECLARE_COMPLETION_ONSTACK(completion);
@@ -359,6 +379,7 @@ cleanup:
 }
 
 static struct kunit_case completion_test_cases[] = {
+	KUNIT_CASE(completion_test_state_construction),
 	KUNIT_CASE(completion_test_count_and_timeout),
 	KUNIT_CASE(completion_test_api_variants),
 	KUNIT_CASE(completion_test_interruptible_signal),

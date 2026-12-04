@@ -29,8 +29,14 @@ struct completion {
 };
 
 #define init_completion_map(x, m) init_completion(x)
+
+#ifdef CONFIG_RUST_COMPLETION
+void complete_acquire(struct completion *x);
+void complete_release(struct completion *x);
+#else
 static inline void complete_acquire(struct completion *x) {}
 static inline void complete_release(struct completion *x) {}
+#endif
 
 #define COMPLETION_INITIALIZER(work) \
 	{ 0, __SWAIT_QUEUE_HEAD_INITIALIZER((work).wait) }
@@ -78,9 +84,12 @@ static inline void complete_release(struct completion *x) {}
  * init_completion - Initialize a dynamically allocated completion
  * @x:  pointer to completion structure that is to be initialized
  *
- * This inline function will initialize a dynamically created completion
- * structure.
+ * This function will initialize a dynamically created completion structure.
  */
+#ifdef CONFIG_RUST_COMPLETION
+void init_completion(struct completion *x);
+void reinit_completion(struct completion *x);
+#else
 static inline void init_completion(struct completion *x)
 {
 	x->done = 0;
@@ -91,13 +100,14 @@ static inline void init_completion(struct completion *x)
  * reinit_completion - reinitialize a completion structure
  * @x:  pointer to completion structure that is to be reinitialized
  *
- * This inline function should be used to reinitialize a completion structure so it can
- * be reused. This is especially important after complete_all() is used.
+ * This function should be used to reinitialize a completion structure so it
+ * can be reused. This is especially important after complete_all() is used.
  */
 static inline void reinit_completion(struct completion *x)
 {
 	x->done = 0;
 }
+#endif
 
 extern void wait_for_completion(struct completion *);
 extern void wait_for_completion_io(struct completion *);

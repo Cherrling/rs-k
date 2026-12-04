@@ -12,6 +12,9 @@ implementation of completions.  The migration keeps the existing
 
 The Rust code owns these production decisions:
 
+* The initial completion count and wait queue construction order.
+* The count reset used when a completion is reused.
+* The acquire and release ordering hook selected by the wait protocol.
 * Completion count increments and decrements.
 * Saturation at ``UINT_MAX`` after broadcast completion.
 * Waiter queue loops for finite and infinite waits.
@@ -24,18 +27,19 @@ The original C state machine remains the fallback when the option is disabled.
 Entry points and ownership
 --------------------------
 
-Rust directly defines the fourteen public entry points and retains their names
-and signatures. Thirteen entry points keep their ordinary ``EXPORT_SYMBOL``
+Rust directly defines the eighteen public entry points and retains their names
+and signatures. Seventeen entry points use the ordinary ``EXPORT_SYMBOL``
 class, and ``complete_on_current_cpu()`` remains unexported.
-``init_completion()``, ``reinit_completion()``, and the static initializer
-remain inline construction boundaries. They initialize the embedded swait
-queue and reset the count to zero.
+``init_completion()``, ``reinit_completion()``, ``complete_acquire()``, and
+``complete_release()`` are no longer inline functions in the native build.
+The static initializer remains an inline C construction boundary.
 
 The production state machine is in ``rust/kernel/completion_core.rs``.
 The native ``kernel/sched/build_utility.o`` provides the narrow primitive
 boundary and the ordinary export records. It defines no public completion
-entry body. The complete C implementations remain available when the option
-is disabled.
+entry body. Rust owns initial done-counter construction, reuse, and ordering
+hook selection. The complete inline construction and C implementations remain
+available when the option is disabled.
 
 Retained C boundary
 -------------------
@@ -48,6 +52,7 @@ architecture, or locking internals:
 * Sleepability checks and completion memory-ordering hooks.
 * Normal and I/O scheduler timeout calls.
 * Simple wait queue preparation, finish, single wake, and broadcast wake.
+* Simple wait queue, raw spinlock, and lockdep construction.
 * The scheduler flag for current-CPU wakeup preference.
 * The realtime threaded-context lock assertion.
 
@@ -60,6 +65,11 @@ Important invariants
 The embedded swait lock protects completion counts and waiter membership.
 The wait loop drops that lock only while the current task sleeps.  It restores
 the task state and removes the stack wait entry before returning.
+
+``init_completion()`` stores zero and then constructs the embedded wait queue.
+``reinit_completion()`` stores zero without reconstructing the wait queue.
+The caller must finish all previous waiters before reuse. The wait loop calls
+the Rust ordering entries around its locked count consumption.
 
 ``complete()`` increments a nonzero-bounded count and wakes one FIFO waiter.
 ``complete_all()`` stores ``UINT_MAX`` and wakes every queued waiter.
@@ -80,13 +90,14 @@ The migration unit must pass these checks before integration:
 * Rust-enabled KASAN, lockdep, prove-locking, debug spinlocks, and
   PREEMPT_RT builds.
 * Count consumption, finite timeout, and all public wait variants.
+* State construction, ordering entry dispatch, single completion, and reset.
 * FIFO single completion with queued kernel threads.
 * Broadcast completion, saturation, reset, and future-waiter behavior.
 * Interruptible signal rejection.
 * Concurrent completion producers.
-* Symbol checks showing Rust defines all fourteen public entry points and the
+* Symbol checks showing Rust defines all eighteen public entry points and the
   native C object defines no public completion body.
-* Export checks showing thirteen ordinary exports remain and
+* Export checks showing seventeen ordinary exports remain and
   ``complete_on_current_cpu`` remains unexported.
 * The nine sleeping wait entry points remain in ``.sched.text``.
 * Rustfmt, Clippy, Rustdoc, focused Sphinx, strict checkpatch, and
@@ -95,41 +106,36 @@ The migration unit must pass these checks before integration:
 Validation record
 -----------------
 
-The final tree passed the following x86_64 checks with ``LLVM=1``:
+The final tree passed these x86_64 checks with ``LLVM=1``:
 
-* Native Rust, one vCPU: six tests passed, once.
-* Native Rust, four vCPUs: six tests passed, three consecutive runs.
-* Rust fallback, one vCPU: six tests passed, once.
-* Rust fallback, four vCPUs: six tests passed, three consecutive runs.
-* C-only, one and four vCPUs: six tests passed in both runs.
-* Generic inline KASAN, one vCPU: six tests passed, once.
-* Generic inline KASAN, four vCPUs: six tests passed, three consecutive runs.
-* ``PROVE_LOCKING``, ``DEBUG_LOCK_ALLOC``, ``LOCKDEP``,
-  ``DEBUG_SPINLOCK``, and ``DEBUG_LIST`` enabled, four vCPUs: six tests
-  passed.
-* ``PREEMPT_RT``, four vCPUs: six tests passed.
-* Adjacent ``swait``, ``semaphore``, ``rcuwait``, and ``dec_and_lock``
-  suites: 5, 6, 8, and 6 tests passed, respectively.
+* Native Rust, fallback, C-only, KASAN, and PREEMPT_RT with lockdep each
+  passed seven tests at SMP1 and SMP4.
+* Native SMP4 passed two additional runs, for three consecutive runs.
+* The twelve focused runs passed 84 of 84 cases.
+* Native SMP4 adjacent suites passed 51 selected cases.
+* KASAN and PREEMPT_RT with lockdep SMP4 adjacent suites each passed 59
+  selected cases.
 
-The six cases cover count consumption and timeout, public wait variants,
-signal interruption, FIFO single completion, broadcast completion, and
-concurrent producers.  The logs contain no unexpected ``WARNING``, ``BUG``,
-``Oops``, KASAN report, failed test, lock dependency diagnosis, or kernel
-panic.
+The seven cases cover state construction, count consumption and timeout,
+public wait variants, signal interruption, FIFO single completion, broadcast
+completion, and concurrent producers. The logs contain no unexpected
+``WARNING``, ``BUG``, ``Oops``, KASAN report, failed test, lock dependency
+diagnosis, or kernel panic.
 
-The object-level ABI checks covered all six configurations. The four native
-Rust configurations define all fourteen public entry points in
-``rust/kernel.o``, and ``kernel/sched/build_utility.o`` defines none. The Rust
-fallback and C-only configurations define all fourteen in
-``kernel/sched/build_utility.o``, and the Rust object defines none.
+The object-level ABI checks covered five configurations. Native, KASAN, and
+PREEMPT_RT define all four state entries in ``rust/kernel.o``. Their
+``kernel/sched/build_utility.o`` objects reference those entries and define
+none. The Rust fallback and C-only configurations retain the inline state
+entries and have no native state reference.
 
-All six ``Module.symvers`` files contain exactly the original thirteen
-``EXPORT_SYMBOL`` entries. They contain no GPL export or duplicate for these
-names, and no export for ``complete_on_current_cpu``. The generated Rust GPL
-export headers, where present, exclude all fourteen names. The nine sleeping
-wait entry points remain in ``.sched.text`` in every native Rust object.
+Native, KASAN, and PREEMPT_RT ``Module.symvers`` files contain the seventeen
+ordinary ``EXPORT_SYMBOL`` entries. They contain no GPL export or duplicate for
+these names and no export for ``complete_on_current_cpu``. The generated Rust
+GPL export headers exclude all eighteen names. Five proprietary modules built,
+and the three native build classes imported all four state entries.
 
-Clippy, Rustfmt, Rustdoc, focused Sphinx, checkpatch with strict mode, and
+Rustfmt, Clippy, Rustdoc, five targeted ``W=1`` builds, focused Sphinx,
+changed-line clang-format, checkpatch with strict mode, and
 ``git diff --check`` passed.
 
 Review conditions
@@ -139,8 +145,10 @@ Reopen the C boundary decision if any of these conditions changes:
 
 * Kernel Rust gains safe abstractions for task state, scheduling, signals, raw
   locks, or swait membership.
-* Completion initialization moves out of the inline construction boundary.
+* Compile-time completion initialization starts to depend on Rust state.
 * The completion count type or saturation value changes.
+* A generic or architecture-specific completion ordering hook becomes
+  non-empty.
 * A scheduler action other than normal or I/O timeout is introduced.
 * Completion wakeup ordering or signal behavior changes.
 * Benchmarks show that the out-of-line ABI and helper transitions are too

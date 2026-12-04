@@ -190,14 +190,23 @@ Decrement-and-lock protocols
 Completion state machine
   Status: ``migrated``.
 
-  Evidence: :doc:`completion`.
+  Evidence: :doc:`completion`,
+  :doc:`native-wave5-completion-state-ownership`.
 
-  Rust directly defines the fourteen public completion, timeout,
-  signal-aware, and non-blocking entry points. Rust owns count transitions,
-  waiter loops, timeout and signal results, broadcast saturation, and
-  non-blocking consumption. C retains task, scheduler, signal, raw-lock,
-  simple-wait, and ordinary export boundaries. C fallback configurations
-  retain the complete implementations.
+  Rust directly defines the eighteen public completion construction, reset,
+  ordering, wait, timeout, signal-aware, and non-blocking entry points. Rust
+  owns initial and reset count stores, construction order, ordering hook
+  selection, count transitions, waiter loops, timeout and signal results,
+  broadcast saturation, and non-blocking consumption. C retains task,
+  scheduler, signal, raw-lock, simple-wait, ordering primitive, and ordinary
+  export boundaries. C fallback and C-only configurations retain the complete
+  implementations.
+
+  Test: Twelve focused boots passed 7 of 7 cases. Native SMP4 passed three
+  consecutive runs. Native adjacent suites passed 51 cases. KASAN and
+  PREEMPT_RT with lockdep each passed 59 adjacent cases. A proprietary module
+  imported all four newly out-of-line state entries in the three native build
+  classes.
 
 Counting semaphore state machine
   Status: ``migrated``.
@@ -6228,16 +6237,17 @@ Completion layout and initialization
   ``rust/kernel/completion_core.rs``.
 
   Reason: C and Rust access the same completion count, embedded simple wait
-  queue, wait entry, and inline construction interface.
+  queue, wait entry, compile-time initializer, and static construction path.
 
-  Test: Native, fallback, and C-only KUnit runs exercise initialization,
-  reinitialization, stack wait entries, and queued waiter membership.
+  Test: Native, fallback, C-only, KASAN, and PREEMPT_RT KUnit runs exercise
+  direct initialization, reset, stack wait entries, and queued waiter
+  membership.
 
   Risk: A layout or initialization mismatch can corrupt the count, wait list,
   or lock state shared by both languages.
 
   Exit condition: Rust-owned completion and simple wait types replace the
-  shared C layouts and inline construction interface.
+  shared C layouts and compile-time construction interface.
 
 Completion primitive helpers
   Status: ``boundary-retained``.
@@ -6245,12 +6255,14 @@ Completion primitive helpers
   Owner: ``kernel/sched/completion.c`` and the Rust bindings.
 
   Reason: Raw spinlock operations, task state, signal queries, scheduler
-  timeout calls, completion memory-order hooks, simple-wait queue operations,
-  and the PREEMPT_RT lock assertion retain scheduler and architecture
-  contracts.
+  timeout calls, generic completion ordering primitives, simple-wait queue
+  operations, and the PREEMPT_RT lock assertion retain scheduler and
+  architecture contracts.
 
-  Test: Native SMP1/SMP4, KASAN, lockdep, and PREEMPT_RT runs exercise every
-  wait result, FIFO wake, broadcast wake, and concurrent producer path.
+  Test: Twelve focused boots exercise construction and reset. Native, KASAN,
+  and PREEMPT_RT adjacent runs exercise wait, semaphore, and
+  decrement-and-lock behavior. The focused cases cover every wait result,
+  FIFO wake, broadcast wake, and concurrent producer path.
 
   Risk: A primitive mismatch can lose a wakeup, select the wrong timeout or
   signal result, or leave task state or locks inconsistent.
@@ -6263,13 +6275,13 @@ Completion export metadata
 
   Owner: ``kernel/sched/completion.c`` and ``rust/Makefile``.
 
-  Reason: Thirteen public symbols retain ordinary non-GPL exports, while
+  Reason: Seventeen public symbols retain ordinary non-GPL exports, while
   ``complete_on_current_cpu()`` remains unexported and generated Rust exports
   use the GPL class.
 
-  Test: ``Module.symvers`` records thirteen ``EXPORT_SYMBOL`` entries, no
+  Test: ``Module.symvers`` records seventeen ``EXPORT_SYMBOL`` entries, no
   entry for ``complete_on_current_cpu``, and the generated Rust GPL export
-  header excludes all fourteen names.
+  header excludes all eighteen names.
 
   Risk: A duplicate export or class change can expose an internal interface
   or break module compatibility.

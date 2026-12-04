@@ -235,7 +235,7 @@ unsafe fn wait_common(x: *mut Completion, timeout: c_long, state: c_uint, io_wai
     // SAFETY: The caller guarantees that this is a sleepable context.
     unsafe { bindings::rust_completion_might_sleep() };
     // SAFETY: The caller guarantees that `x` is valid.
-    unsafe { bindings::rust_completion_complete_acquire(x) };
+    unsafe { complete_acquire(x) };
     // SAFETY: The caller guarantees that `x` is valid.
     unsafe { lock_irq(x) };
     // SAFETY: The completion lock is held.
@@ -243,8 +243,56 @@ unsafe fn wait_common(x: *mut Completion, timeout: c_long, state: c_uint, io_wai
     // SAFETY: This function acquired the completion lock.
     unsafe { unlock_irq(x) };
     // SAFETY: The caller guarantees that `x` is valid.
-    unsafe { bindings::rust_completion_complete_release(x) };
+    unsafe { complete_release(x) };
     ret
+}
+
+/// Initializes completion state and the embedded simple wait queue.
+///
+/// # Safety
+///
+/// `x` must point to writable completion storage.
+#[export]
+unsafe extern "C" fn init_completion(x: *mut Completion) {
+    // SAFETY: The caller guarantees that `x` is writable.
+    unsafe { (*x).done = 0 };
+    // SAFETY: The caller guarantees that `x` is writable. The helper retains
+    // simple wait queue and lockdep construction.
+    unsafe { bindings::rust_completion_init_swait_queue_head(x) };
+}
+
+/// Reinitializes the completion count while retaining waiter state.
+///
+/// # Safety
+///
+/// `x` must point to writable completion storage and all previous waiters must
+/// have finished.
+#[export]
+unsafe extern "C" fn reinit_completion(x: *mut Completion) {
+    // SAFETY: The caller guarantees that `x` is writable and idle.
+    unsafe { (*x).done = 0 };
+}
+
+/// Applies the completion acquire ordering hook.
+///
+/// # Safety
+///
+/// `x` must point to a valid completion.
+#[export]
+unsafe extern "C" fn complete_acquire(x: *mut Completion) {
+    // SAFETY: The caller guarantees that `x` is valid.
+    unsafe { bindings::rust_completion_acquire_ordering(x) };
+}
+
+/// Applies the completion release ordering hook.
+///
+/// # Safety
+///
+/// `x` must point to a valid completion.
+#[export]
+unsafe extern "C" fn complete_release(x: *mut Completion) {
+    // SAFETY: The caller guarantees that `x` is valid.
+    unsafe { bindings::rust_completion_release_ordering(x) };
 }
 
 /// Completes one waiter or increments the completion count.

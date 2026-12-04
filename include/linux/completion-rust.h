@@ -18,6 +18,7 @@ void rust_completion_unlock_irqrestore(struct completion *x,
 				       unsigned long flags);
 void rust_completion_lock_irq(struct completion *x);
 void rust_completion_unlock_irq(struct completion *x);
+void rust_completion_init_swait_queue_head(struct completion *x);
 void rust_completion_init_swait_queue(struct swait_queue *wait);
 void rust_completion_set_current_state(unsigned int state);
 int rust_completion_signal_pending_state(unsigned int state);
@@ -27,8 +28,8 @@ void rust_completion_write_done(struct completion *x, unsigned int done);
 int rust_completion_current_cpu_wake_flags(void);
 
 void rust_completion_might_sleep(void);
-void rust_completion_complete_acquire(struct completion *x);
-void rust_completion_complete_release(struct completion *x);
+void rust_completion_acquire_ordering(struct completion *x);
+void rust_completion_release_ordering(struct completion *x);
 long rust_completion_schedule_timeout(long timeout);
 long rust_completion_io_schedule_timeout(long timeout);
 void rust_completion_assert_rt_threaded_ctx(void);

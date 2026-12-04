@@ -383,6 +383,11 @@ void rust_completion_unlock_irq(struct completion *x)
 	raw_spin_unlock_irq(&x->wait.lock);
 }
 
+void rust_completion_init_swait_queue_head(struct completion *x)
+{
+	init_swait_queue_head(&x->wait);
+}
+
 void rust_completion_init_swait_queue(struct swait_queue *wait)
 {
 	wait->task = current;
@@ -419,14 +424,14 @@ void rust_completion_might_sleep(void)
 	might_sleep();
 }
 
-void rust_completion_complete_acquire(struct completion *x)
+void rust_completion_acquire_ordering(struct completion *x)
 {
-	complete_acquire(x);
+	/* The generic completion acquire ordering hook is currently empty. */
 }
 
-void rust_completion_complete_release(struct completion *x)
+void rust_completion_release_ordering(struct completion *x)
 {
-	complete_release(x);
+	/* The generic completion release ordering hook is currently empty. */
 }
 
 long rust_completion_schedule_timeout(long timeout)
@@ -448,6 +453,10 @@ void rust_completion_assert_rt_threaded_ctx(void)
  * Rust defines the public completion entry points. Keep the historical
  * non-GPL export records in this object.
  */
+EXPORT_SYMBOL(init_completion);
+EXPORT_SYMBOL(reinit_completion);
+EXPORT_SYMBOL(complete_acquire);
+EXPORT_SYMBOL(complete_release);
 EXPORT_SYMBOL(complete);
 EXPORT_SYMBOL(complete_all);
 EXPORT_SYMBOL(wait_for_completion);

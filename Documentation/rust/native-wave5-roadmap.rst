@@ -174,11 +174,15 @@ task-state, and wakeup ownership.
   storage, hung-task accounting, scheduling, and wake queues.
 
 ``completion-state-ownership``
+  Status: ``complete`` on 2026-12-04. Evidence:
+  :doc:`native-wave5-completion-state-ownership`.
+
   Direct entries: ``init_completion()``, ``reinit_completion()``,
   ``complete_acquire()``, and ``complete_release()``.
 
-  Rust owns done-counter initialization and completion ordering hooks. C
-  retains simple wait queues, locks, task state, and scheduler timeouts.
+  Rust owns done-counter initialization, reuse, and completion ordering hook
+  selection. C retains simple wait queues, locks, task state, scheduler
+  timeouts, and the generic ordering primitives.
 
 ``waitqueue-swait-rcuwait-state``
   Direct entries: ``waitqueue_active()``, ``wq_has_single_sleeper()``,

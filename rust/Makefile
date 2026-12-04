@@ -893,6 +893,10 @@ rust_non_gpl_exports := \
 	atomic_dec_and_raw_lock \
 	_atomic_dec_and_raw_lock_irqsave \
 	atomic_dec_and_mutex_lock \
+	init_completion \
+	reinit_completion \
+	complete_acquire \
+	complete_release \
 	complete \
 	complete_all \
 	wait_for_completion \
