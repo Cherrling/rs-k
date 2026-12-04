@@ -102,7 +102,7 @@ void rust_rwsem_lockdep_downgrade(struct rw_semaphore *sem);
 void rust_rwsem_lock_contended(struct rw_semaphore *sem);
 void rust_rwsem_lock_acquired(struct rw_semaphore *sem);
 #endif
-long rust_rwsem_read_count(struct rw_semaphore *sem);
+long rust_rwsem_read_count(const struct rw_semaphore *sem);
 long rust_rwsem_add_return_acquire(struct rw_semaphore *sem, long value);
 long rust_rwsem_add_return_release(struct rw_semaphore *sem, long value);
 long rust_rwsem_fetch_add_release(struct rw_semaphore *sem, long value);
@@ -122,6 +122,11 @@ void rust_rwsem_warn_bad_lock(struct rw_semaphore *sem);
 void rust_rwsem_warn_read_unlock(struct rw_semaphore *sem);
 void rust_rwsem_warn_write_unlock(struct rw_semaphore *sem);
 void rust_rwsem_warn_downgrade(struct rw_semaphore *sem);
+void rust_rwsem_warn_not_held(bool held);
+void rust_rwsem_lockdep_assert_held(const struct rw_semaphore *sem);
+void rust_rwsem_lockdep_assert_held_write(const struct rw_semaphore *sem);
+const struct rwsem_waiter *
+rust_rwsem_first_waiter(const struct rw_semaphore *sem);
 void rust_rwsem_trace_release(struct rw_semaphore *sem);
 bool rust_rwsem_down_read_slowpath(struct rw_semaphore *sem, long count,
 				   unsigned int state);

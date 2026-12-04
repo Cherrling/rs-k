@@ -826,6 +826,12 @@ rust_non_gpl_exports := \
 	down_write_nested \
 	down_write_killable_nested \
 	up_read_non_owner \
+	rwsem_is_locked \
+	rwsem_assert_held_nolockdep \
+	rwsem_assert_held_write_nolockdep \
+	rwsem_assert_held \
+	rwsem_assert_held_write \
+	rwsem_is_contended \
 	mutex_init_generic \
 	mutex_init_lockdep \
 	mutex_is_locked \

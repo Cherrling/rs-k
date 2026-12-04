@@ -22,6 +22,9 @@ The Rust code owns these production decisions:
 * Reader and writer owner encoding and decoding.
 * ``up_read()``, ``up_write()``, and downgrade count transitions.
 * Whether a release or waiter insertion must wake waiters.
+* Whether the count reports a held lock or a writer.
+* Whether lockdep or count-based assertion delivery is selected.
+* Whether the first waiter reports contention.
 * Initialization and failure cleanup around the public entry points.
 
 The original C implementations remain available when the option is disabled.
@@ -29,8 +32,8 @@ The original C implementations remain available when the option is disabled.
 Entry points and ownership
 --------------------------
 
-When the option is enabled, Rust directly defines these eleven public entry
-points:
+When the option is enabled, Rust directly defines these seventeen ordinary
+public entry points:
 
 * ``__init_rwsem()``.
 * ``down_read()``, ``down_read_interruptible()``, and
@@ -40,6 +43,11 @@ points:
 * ``down_write_trylock()``.
 * ``up_read()`` and ``up_write()``.
 * ``downgrade_write()``.
+* ``rwsem_is_locked()``.
+* ``rwsem_assert_held_nolockdep()`` and
+  ``rwsem_assert_held_write_nolockdep()``.
+* ``rwsem_assert_held()`` and ``rwsem_assert_held_write()``.
+* ``rwsem_is_contended()``.
 
 With ``CONFIG_DEBUG_LOCK_ALLOC``, Rust also defines these seven entry points:
 
@@ -49,7 +57,7 @@ With ``CONFIG_DEBUG_LOCK_ALLOC``, Rust also defines these seven entry points:
 * ``down_write_nested()`` and ``down_write_killable_nested()``.
 * ``up_read_non_owner()``.
 
-Thus the debug-lock configuration has eighteen Rust-defined public entry
+Thus the debug-lock configuration has twenty-four Rust-defined public entry
 points. Without that option, the public header maps the nested and anonymous
 owner names to ordinary Rust entries.
 
@@ -73,6 +81,8 @@ The Rust-to-C helper calls are:
 * Current task lookup.
 * Reader owner clearing and nonspinnable flag operations.
 * Count warnings, ownership warnings, and contended-release tracing.
+* Warning delivery, lockdep held assertions, and ``data_race()`` access to
+  the first waiter.
 * Reader and writer slow-path entry.
 * Ordinary and downgrade wake delivery.
 
@@ -165,41 +175,44 @@ The migration unit must pass these checks before integration:
 Validation evidence
 -------------------
 
-The final source tree was validated on 2026-11-24 with x86_64 ``LLVM=1``
+The current source tree was validated on 2026-12-04 with x86_64 ``LLVM=1``
 builds and KVM QEMU:
 
-* Native Rust, Rust fallback, C-only, generic inline KASAN, and lockdep plus
-  lock-stat configurations each passed the nine rwsem cases on one and four
-  vCPUs.
+* Native Rust, Rust fallback, C-only, and KASAN configurations each passed the
+  ten rwsem cases on one and four vCPUs.
 
-* The ten rwsem boots passed 90 of 90 cases. Every boot reported no failure,
+* The eight focused boots passed 80 of 80 cases. Every boot reported no failure,
   skip, kernel warning, bug, sanitizer report, lock dependency report, or
   panic.
 
-* The PREEMPT_RT image compiled with ``CONFIG_RUST_RWSEM`` disabled. One and
-  four-vCPU adjacent semaphore boots passed 12 of 12 cases.
+* The PREEMPT_RT with lockdep image compiled with ``CONFIG_RUST_RWSEM``
+  disabled.
 
-* The native four-vCPU adjacent suites passed 56 of 56 cases: mutex 7, rwsem
-  9, rwlock 5, completion 6, simple wait queue 5, wait queue 18, and
-  semaphore 6.
+* Native SMP4 adjacent runs passed 71 of 71 selected cases. KASAN SMP4
+  adjacent runs passed 79 of 79 cases. PREEMPT_RT with lockdep SMP4 passed
+  64 of 64 adjacent cases.
 
-The native and KASAN Rust objects define the eleven ordinary public entries.
-The lockdep plus lock-stat Rust object defines all eighteen public entries.
-Their C rwsem objects define none of those entries. The fallback, C-only, and
-RT C rwsem objects define the eleven ordinary entries, and their Rust objects
-define none. The five ordinary Rust configurations keep the five expected
-blocking entries in ``.sched.text``. The lockdep plus lock-stat object also
-keeps ``down_write_killable_nested()`` there.
+The native Rust object defines the seventeen ordinary public entries. The
+KASAN debug-lock Rust object defines all twenty-four public entries. Their C
+rwsem objects define none of those entries. The fallback, C-only, and RT C
+rwsem objects define the original public entries, and their Rust objects
+define none. Native and KASAN keep the five expected blocking entries in
+``.sched.text``. KASAN also keeps ``down_write_killable_nested()`` there.
 
-All six ``Module.symvers`` files contain exactly the expected eleven or
-eighteen ordinary exports. They contain no GPL export, duplicate, or internal
-``rust_rwsem_*`` export. The generated Rust GPL export headers exclude every
-public and internal rwsem name. Every kernel image has no unresolved symbol.
+Native and KASAN ``Module.symvers`` files contain seventeen and twenty-four
+ordinary exports. Fallback, C-only, and RT retain the original export set.
+The files contain no GPL export, duplicate, or internal ``rust_rwsem_*``
+export. The generated Rust GPL export headers exclude every public and
+internal rwsem name. Every kernel image has no unresolved symbol.
 
 Native, fallback, C-only, KASAN, lockdep, and RT module builds passed modpost.
-A proprietary external module linked all eleven ordinary exports against the
-native, fallback, and C-only configurations. A lockdep build of that module
-linked all eighteen ordinary exports.
+A proprietary external module imported all six new state entries from native
+and KASAN. The C-only module compiled the inline set. Fallback and RT debug
+builds selected their GPL-only lockdep helpers.
+
+The state extension adds the unlocked and writer-bit tests, count-based
+warnings, contention selection, and lockdep selection. Native and KASAN
+disassembly checks every decision and helper boundary.
 
 Clippy, Rustfmt, Rustdoc, focused Sphinx generation, strict checkpatch, and
 ``git diff --check`` passed. Focused Sphinx generation emitted only the known

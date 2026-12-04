@@ -50,7 +50,7 @@ const WAKE_CLASS_READERS: c_uint = bindings::RWSEM_RUST_WAKE_CLASS_READERS;
 ///
 /// `sem` must point to a valid read-write semaphore.
 #[inline]
-unsafe fn read_count(sem: *mut Rwsem) -> c_long {
+unsafe fn read_count(sem: *const Rwsem) -> c_long {
     // SAFETY: The caller guarantees that `sem` is valid.
     unsafe { bindings::rust_rwsem_read_count(sem) }
 }
@@ -156,6 +156,28 @@ unsafe fn set_reader_owner(sem: *mut Rwsem) {
     let owner = unsafe { current() } | READER_OWNED | (old_owner & NONSPINNABLE);
     // SAFETY: The caller guarantees that `sem` is valid.
     unsafe { set_owner(sem, owner) };
+}
+
+/// Returns whether the semaphore has any reader or writer owner.
+///
+/// # Safety
+///
+/// `sem` must point to a valid read-write semaphore.
+#[inline]
+unsafe fn is_locked(sem: *const Rwsem) -> bool {
+    // SAFETY: The caller guarantees that `sem` is valid.
+    unsafe { read_count(sem) != 0 }
+}
+
+/// Returns whether the semaphore has a writer owner.
+///
+/// # Safety
+///
+/// `sem` must point to a valid read-write semaphore.
+#[inline]
+unsafe fn is_write_locked(sem: *const Rwsem) -> bool {
+    // SAFETY: The caller guarantees that `sem` is valid.
+    unsafe { read_count(sem) & WRITER_LOCKED != 0 }
 }
 
 /// Attempts the reader add-return fast path.
@@ -459,6 +481,99 @@ unsafe extern "C" fn rust_rwsem_downgrade_write(sem: *mut Rwsem) -> bool {
     // SAFETY: The caller guarantees that `sem` is valid.
     unsafe { bindings::rust_rwsem_trace_release(sem) };
     true
+}
+
+/// Returns whether a read-write semaphore is locked.
+///
+/// # Safety
+///
+/// `sem` must point to a valid read-write semaphore.
+#[export]
+unsafe extern "C" fn rwsem_is_locked(sem: *mut Rwsem) -> c_int {
+    // SAFETY: The caller guarantees that `sem` is valid.
+    c_int::from(unsafe { is_locked(sem) })
+}
+
+/// Asserts that a read-write semaphore is held without using lockdep.
+///
+/// # Safety
+///
+/// `sem` must point to a valid read-write semaphore.
+#[export]
+unsafe extern "C" fn rwsem_assert_held_nolockdep(sem: *const Rwsem) {
+    // SAFETY: The caller guarantees that `sem` is valid.
+    let held = unsafe { is_locked(sem) };
+    if !held {
+        // SAFETY: The caller guarantees that `sem` is valid.
+        unsafe { bindings::rust_rwsem_warn_not_held(held) };
+    }
+}
+
+/// Asserts that a read-write semaphore has a writer without using lockdep.
+///
+/// # Safety
+///
+/// `sem` must point to a valid read-write semaphore.
+#[export]
+unsafe extern "C" fn rwsem_assert_held_write_nolockdep(sem: *const Rwsem) {
+    // SAFETY: The caller guarantees that `sem` is valid.
+    let held = unsafe { is_write_locked(sem) };
+    if !held {
+        // SAFETY: The caller guarantees that `sem` is valid.
+        unsafe { bindings::rust_rwsem_warn_not_held(held) };
+    }
+}
+
+/// Asserts that a read-write semaphore is held.
+///
+/// # Safety
+///
+/// `sem` must point to a valid read-write semaphore.
+#[export]
+unsafe extern "C" fn rwsem_assert_held(sem: *const Rwsem) {
+    #[cfg(CONFIG_LOCKDEP)]
+    // SAFETY: The caller guarantees that `sem` is valid.
+    unsafe {
+        bindings::rust_rwsem_lockdep_assert_held(sem)
+    };
+
+    #[cfg(not(CONFIG_LOCKDEP))]
+    // SAFETY: The caller guarantees that `sem` is valid.
+    unsafe {
+        rwsem_assert_held_nolockdep(sem)
+    };
+}
+
+/// Asserts that a read-write semaphore has a writer.
+///
+/// # Safety
+///
+/// `sem` must point to a valid read-write semaphore.
+#[export]
+unsafe extern "C" fn rwsem_assert_held_write(sem: *const Rwsem) {
+    #[cfg(CONFIG_LOCKDEP)]
+    // SAFETY: The caller guarantees that `sem` is valid.
+    unsafe {
+        bindings::rust_rwsem_lockdep_assert_held_write(sem)
+    };
+
+    #[cfg(not(CONFIG_LOCKDEP))]
+    // SAFETY: The caller guarantees that `sem` is valid.
+    unsafe {
+        rwsem_assert_held_write_nolockdep(sem)
+    };
+}
+
+/// Returns whether the semaphore has any waiter.
+///
+/// # Safety
+///
+/// `sem` must point to a valid read-write semaphore.
+#[export]
+unsafe extern "C" fn rwsem_is_contended(sem: *mut Rwsem) -> bool {
+    // SAFETY: The caller guarantees that `sem` is valid.
+    let first_waiter = unsafe { bindings::rust_rwsem_first_waiter(sem) };
+    !first_waiter.is_null()
 }
 
 /// Acquires a read lock and returns zero or an interrupted wait result.

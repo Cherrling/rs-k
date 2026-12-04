@@ -70,11 +70,21 @@ context_lock_struct(rw_semaphore) {
 #define RWSEM_WRITER_LOCKED		(1UL << 0)
 #define __RWSEM_COUNT_INIT(name)	.count = ATOMIC_LONG_INIT(RWSEM_UNLOCKED_VALUE)
 
+#ifdef CONFIG_RUST_RWSEM
+int rwsem_is_locked(struct rw_semaphore *sem);
+#else
 static inline int rwsem_is_locked(struct rw_semaphore *sem)
 {
 	return atomic_long_read(&sem->count) != RWSEM_UNLOCKED_VALUE;
 }
+#endif
 
+#ifdef CONFIG_RUST_RWSEM
+void rwsem_assert_held_nolockdep(const struct rw_semaphore *sem)
+	__assumes_ctx_lock(sem);
+void rwsem_assert_held_write_nolockdep(const struct rw_semaphore *sem)
+	__assumes_ctx_lock(sem);
+#else
 static inline void rwsem_assert_held_nolockdep(const struct rw_semaphore *sem)
 	__assumes_ctx_lock(sem)
 {
@@ -86,6 +96,7 @@ static inline void rwsem_assert_held_write_nolockdep(const struct rw_semaphore *
 {
 	WARN_ON(!(atomic_long_read(&sem->count) & RWSEM_WRITER_LOCKED));
 }
+#endif
 
 /* Common initializer macros and functions */
 
@@ -129,10 +140,14 @@ do {								\
  * rwsem to see if somebody from an incompatible type is wanting access to the
  * lock.
  */
+#ifdef CONFIG_RUST_RWSEM
+bool rwsem_is_contended(struct rw_semaphore *sem);
+#else
 static inline bool rwsem_is_contended(struct rw_semaphore *sem)
 {
 	return data_race(sem->first_waiter != NULL);
 }
+#endif
 
 #if defined(CONFIG_DEBUG_RWSEMS) || defined(CONFIG_DETECT_HUNG_TASK_BLOCKER)
 /*
@@ -205,6 +220,11 @@ static __always_inline int rwsem_is_contended(struct rw_semaphore *sem)
  * the RT specific variant.
  */
 
+#ifdef CONFIG_RUST_RWSEM
+void rwsem_assert_held(const struct rw_semaphore *sem) __assumes_ctx_lock(sem);
+void rwsem_assert_held_write(const struct rw_semaphore *sem)
+	__assumes_ctx_lock(sem);
+#else
 static inline void rwsem_assert_held(const struct rw_semaphore *sem)
 	__assumes_ctx_lock(sem)
 {
@@ -222,6 +242,7 @@ static inline void rwsem_assert_held_write(const struct rw_semaphore *sem)
 	else
 		rwsem_assert_held_write_nolockdep(sem);
 }
+#endif
 
 /*
  * lock for reading

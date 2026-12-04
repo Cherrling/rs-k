@@ -239,7 +239,7 @@ static inline void rwsem_set_nonspinnable(struct rw_semaphore *sem)
 }
 
 #ifdef CONFIG_RUST_RWSEM
-long rust_rwsem_read_count(struct rw_semaphore *sem)
+long rust_rwsem_read_count(const struct rw_semaphore *sem)
 {
 	return atomic_long_read(&sem->count);
 }
@@ -410,6 +410,35 @@ void rust_rwsem_warn_downgrade(struct rw_semaphore *sem)
 {
 	DEBUG_RWSEMS_WARN_ON(rwsem_owner(sem) != current, sem);
 }
+
+void rust_rwsem_warn_not_held(bool held)
+{
+	WARN_ON(!held);
+}
+
+void rust_rwsem_lockdep_assert_held(const struct rw_semaphore *sem)
+{
+	lockdep_assert_held(sem);
+}
+
+void rust_rwsem_lockdep_assert_held_write(const struct rw_semaphore *sem)
+{
+	lockdep_assert_held_write(sem);
+}
+
+const struct rwsem_waiter *
+rust_rwsem_first_waiter(const struct rw_semaphore *sem)
+{
+	/* The status query races with waiter-list changes. The result is advisory. */
+	return data_race(sem->first_waiter);
+}
+
+EXPORT_SYMBOL(rwsem_is_locked);
+EXPORT_SYMBOL(rwsem_assert_held_nolockdep);
+EXPORT_SYMBOL(rwsem_assert_held_write_nolockdep);
+EXPORT_SYMBOL(rwsem_assert_held);
+EXPORT_SYMBOL(rwsem_assert_held_write);
+EXPORT_SYMBOL(rwsem_is_contended);
 #endif /* CONFIG_RUST_RWSEM */
 
 static inline bool rwsem_read_trylock(struct rw_semaphore *sem, long *cntp)

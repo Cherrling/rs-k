@@ -214,6 +214,67 @@ static void rwsem_test_fast_paths(struct kunit *test)
 	KUNIT_EXPECT_EQ(test, atomic_long_read(&sem.owner), 0L);
 }
 
+static void rwsem_test_state_assertions(struct kunit *test)
+{
+	struct rwsem_test_worker worker = {};
+	struct task_struct *task = NULL;
+	atomic_t ready = ATOMIC_INIT(0);
+	atomic_t done = ATOMIC_INIT(0);
+	struct rw_semaphore sem;
+	bool unlocked = false;
+
+	init_rwsem(&sem);
+	KUNIT_EXPECT_FALSE(test, rwsem_is_locked(&sem));
+	KUNIT_EXPECT_FALSE(test, rwsem_is_contended(&sem));
+
+	down_read(&sem);
+	KUNIT_EXPECT_TRUE(test, rwsem_is_locked(&sem));
+	rwsem_assert_held_nolockdep(&sem);
+	rwsem_assert_held(&sem);
+	up_read(&sem);
+
+	down_write(&sem);
+	KUNIT_EXPECT_TRUE(test, rwsem_is_locked(&sem));
+	KUNIT_EXPECT_NE(test,
+			atomic_long_read(&sem.count) & RWSEM_WRITER_LOCKED, 0L);
+	rwsem_assert_held_nolockdep(&sem);
+	rwsem_assert_held_write_nolockdep(&sem);
+	rwsem_assert_held(&sem);
+	rwsem_assert_held_write(&sem);
+
+	worker.sem = &sem;
+	worker.ready = &ready;
+	worker.done = &done;
+	worker.kind = RWSEM_TEST_READ;
+	task = kthread_run(rwsem_test_worker_thread, &worker,
+			   "rwsem-state-reader");
+	if (IS_ERR_OR_NULL(task)) {
+		KUNIT_FAIL(test, "failed to start state reader");
+		task = NULL;
+		goto cleanup;
+	}
+	if (!rwsem_test_wait_for(&ready, 1) ||
+	    !rwsem_test_wait_for_waiters(&sem, 1)) {
+		KUNIT_FAIL(test, "state reader did not queue");
+		goto cleanup;
+	}
+
+	KUNIT_EXPECT_TRUE(test, rwsem_is_contended(&sem));
+	up_write(&sem);
+	unlocked = true;
+	if (!rwsem_test_wait_for(&done, 1)) {
+		KUNIT_FAIL(test, "state reader did not finish");
+		goto cleanup;
+	}
+	KUNIT_EXPECT_FALSE(test, rwsem_is_locked(&sem));
+	KUNIT_EXPECT_FALSE(test, rwsem_is_contended(&sem));
+
+cleanup:
+	if (!unlocked)
+		up_write(&sem);
+	rwsem_test_stop_workers(&task, 1);
+}
+
 static void rwsem_test_contention_trylocks(struct kunit *test)
 {
 	struct rw_semaphore sem;
@@ -633,6 +694,7 @@ cleanup:
 
 static struct kunit_case rwsem_test_cases[] = {
 	KUNIT_CASE(rwsem_test_fast_paths),
+	KUNIT_CASE(rwsem_test_state_assertions),
 	KUNIT_CASE(rwsem_test_contention_trylocks),
 	KUNIT_CASE(rwsem_test_reader_slow_steal),
 	KUNIT_CASE(rwsem_test_blocking_readers),

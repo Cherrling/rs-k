@@ -144,6 +144,9 @@ task-state, and wakeup ownership.
   wound/wait ordering, waiter lists, lockdep, and scheduler primitives.
 
 ``rwsem-state-ownership``
+  Status: ``complete`` on 2026-12-04. Evidence:
+  :doc:`native-wave5-rwsem-state-ownership`.
+
   Direct entries: ``rwsem_is_locked()``, ``rwsem_assert_held_nolockdep()``,
   ``rwsem_assert_held_write_nolockdep()``, ``rwsem_assert_held()``,
   ``rwsem_assert_held_write()``, and ``rwsem_is_contended()``.

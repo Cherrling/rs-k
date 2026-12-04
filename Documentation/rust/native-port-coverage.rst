@@ -244,16 +244,17 @@ Read-write semaphore state machine and public entries
 
   Evidence: :doc:`rwsem`.
 
-  Rust directly defines the eleven ordinary initialization, lock, trylock,
-  unlock, and downgrade entry points. With ``CONFIG_DEBUG_LOCK_ALLOC`` it also
-  defines the seven nested and anonymous-owner entries. Rust owns fast and
-  slow path selection, reader and writer count transitions, reader stealing,
-  writer handoff requests, owner encoding, error results, and release wake
-  decisions. C retains the shared layout, atomics and memory ordering,
-  preemption control, intrusive waiters, optimistic spinning, scheduling,
-  wake queues, lockdep and lock-stat delivery, diagnostics, and ordinary
-  export metadata. C fallback configurations retain the complete entry
-  implementations.
+  Rust directly defines the seventeen ordinary initialization, state query,
+  assertion, lock, trylock, unlock, and downgrade entry points. With
+  ``CONFIG_DEBUG_LOCK_ALLOC`` it also defines the seven nested and
+  anonymous-owner entries. Rust owns fast and slow path selection, reader and
+  writer count transitions, reader stealing, writer handoff requests, owner
+  encoding, held and writer state selection, assertion mode selection,
+  contention selection, error results, and release wake decisions. C retains
+  the shared layout, atomics and memory ordering, preemption control,
+  intrusive waiters, optimistic spinning, scheduling, wake queues, lockdep
+  and lock-stat delivery, diagnostics, and ordinary export metadata. C
+  fallback configurations retain the complete entry implementations.
 
 Queued read-write spinlock state machine and public entries
   Status: ``migrated``.
