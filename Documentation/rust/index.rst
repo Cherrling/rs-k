@@ -139,6 +139,7 @@ more details.
     native-wave5-posix-itimer-state
     native-wave5-irq-work-delivery-state
     native-wave5-irq-descriptor-action-state
+    native-wave5-irq-resend-spurious-state
     native-port-coverage
     dup-task-struct
     task-teardown

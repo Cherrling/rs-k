@@ -14,6 +14,11 @@ Rust owns level, replay, and pending decisions, hardware retrigger fallback,
 nested parent selection, software queue insertion policy, tasklet drain
 ordering, and final replay-state transitions.
 
+When ``CONFIG_RUST_IRQ_RESEND_SPURIOUS_STATE`` is enabled, Rust also directly
+defines the public ``irq_inject_interrupt()`` admission entry. The
+``native-wave5-irq-resend-spurious-state`` page owns that entry's detailed
+boundary and validation record.
+
 The complete C implementation remains available when the option is disabled.
 
 Ownership

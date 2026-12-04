@@ -35,4 +35,12 @@ void rust_irq_spurious_schedule_poll(void);
 
 #endif /* CONFIG_RUST_IRQ_SPURIOUS */
 
+#ifdef CONFIG_RUST_IRQ_RESEND_SPURIOUS_STATE
+
+/* C helpers for noirqdebug parameter storage and diagnostics. */
+void rust_irq_spurious_set_noirqdebug(bool value);
+void rust_irq_spurious_report_noirqdebug_disabled(void);
+
+#endif /* CONFIG_RUST_IRQ_RESEND_SPURIOUS_STATE */
+
 #endif /* _LINUX_IRQ_SPURIOUS_RUST_H */

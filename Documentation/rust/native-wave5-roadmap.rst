@@ -278,10 +278,15 @@ Stage C: time, IRQ, and asynchronous delivery
   access, locks, callbacks, tracing, chip operations, and inline fallback.
 
 ``irq-resend-spurious-state``
+  Status: ``complete`` on 2026-12-05. Evidence:
+  :doc:`native-wave5-irq-resend-spurious-state`.
+
   Direct entries: ``irq_inject_interrupt()`` and ``noirqdebug_setup()``.
 
-  Rust owns injection admission and diagnostics configuration. C retains
-  descriptor lookup, irqchip retrigger, tasklets, timers, and reporting.
+  Rust owns hardware-first injection ordering, NMI and activation admission,
+  descriptor-lock release, resend invocation, and diagnostics configuration.
+  C retains descriptor lookup, descriptor and bus locks, irqchip retrigger,
+  tasklets, timers, parameter storage, and reporting.
 
 ``tasklet-softirq-state``
   Direct entries: ``tasklet_trylock()``, ``tasklet_schedule()``,

@@ -357,6 +357,18 @@ void rust_irq_spurious_schedule_poll(void)
 }
 #endif /* CONFIG_RUST_IRQ_SPURIOUS */
 
+#ifdef CONFIG_RUST_IRQ_RESEND_SPURIOUS_STATE
+void rust_irq_spurious_set_noirqdebug(bool value)
+{
+	noirqdebug = value;
+}
+
+void rust_irq_spurious_report_noirqdebug_disabled(void)
+{
+	pr_info("IRQ lockup detection disabled\n");
+}
+#endif /* CONFIG_RUST_IRQ_RESEND_SPURIOUS_STATE */
+
 #ifndef CONFIG_RUST_IRQ_SPURIOUS
 void note_interrupt(struct irq_desc *desc, irqreturn_t action_ret)
 {
@@ -521,12 +533,14 @@ void note_interrupt(struct irq_desc *desc, irqreturn_t action_ret)
 
 bool noirqdebug __read_mostly;
 
+#ifndef CONFIG_RUST_IRQ_RESEND_SPURIOUS_STATE
 int noirqdebug_setup(char *str)
 {
 	noirqdebug = 1;
 	pr_info("IRQ lockup detection disabled\n");
 	return 1;
 }
+#endif /* !CONFIG_RUST_IRQ_RESEND_SPURIOUS_STATE */
 __setup("noirqdebug", noirqdebug_setup);
 module_param(noirqdebug, bool, 0644);
 MODULE_PARM_DESC(noirqdebug, "Disable irq lockup detection when true");

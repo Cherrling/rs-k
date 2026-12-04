@@ -42,4 +42,16 @@ void rust_irq_resend_init_node(struct irq_desc *desc);
 
 #endif /* CONFIG_RUST_IRQ_RESEND */
 
+#ifdef CONFIG_RUST_IRQ_RESEND_SPURIOUS_STATE
+
+/* C helpers for IRQ injection hardware and descriptor-lock boundaries. */
+int rust_irq_resend_inject_hw_pending(unsigned int irq);
+struct irq_desc *rust_irq_resend_inject_lock(unsigned int irq,
+					     unsigned long *flags);
+void rust_irq_resend_inject_unlock(struct irq_desc *desc, unsigned long flags);
+bool rust_irq_resend_is_nmi(struct irq_desc *desc);
+bool rust_irq_resend_is_activated(struct irq_desc *desc);
+
+#endif /* CONFIG_RUST_IRQ_RESEND_SPURIOUS_STATE */
+
 #endif /* _LINUX_IRQ_RESEND_RUST_H */

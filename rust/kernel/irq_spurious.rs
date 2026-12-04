@@ -9,7 +9,11 @@
 //! C helpers retain descriptor fields, jiffies arithmetic, diagnostics,
 //! descriptor scans, descriptor disabling, and timer rearming.
 
+#[cfg(CONFIG_RUST_IRQ_RESEND_SPURIOUS_STATE)]
+use crate::ffi::{c_char, c_int};
 use crate::{bindings, ffi::c_uint};
+#[cfg(CONFIG_RUST_IRQ_RESEND_SPURIOUS_STATE)]
+use macros::export;
 
 type Desc = bindings::irq_desc;
 
@@ -182,4 +186,19 @@ unsafe fn note(desc: *mut Desc, mut action_ret: c_uint) {
 unsafe extern "C" fn note_interrupt(desc: *mut Desc, action_ret: c_uint) {
     // SAFETY: The caller provides the note contract.
     unsafe { note(desc, action_ret) };
+}
+
+/// Disables IRQ lockup detection when selected by the boot command line.
+///
+/// # Safety
+///
+/// The boot-option parser supplies a valid or unused string pointer.
+#[cfg(CONFIG_RUST_IRQ_RESEND_SPURIOUS_STATE)]
+#[export]
+unsafe extern "C" fn noirqdebug_setup(_str: *mut c_char) -> c_int {
+    // SAFETY: The helper updates the shared module parameter.
+    unsafe { bindings::rust_irq_spurious_set_noirqdebug(true) };
+    // SAFETY: The helper performs the retained diagnostic.
+    unsafe { bindings::rust_irq_spurious_report_noirqdebug_disabled() };
+    1
 }

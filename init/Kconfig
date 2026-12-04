@@ -2694,6 +2694,25 @@ config RUST_IRQ_SPURIOUS
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_IRQ_RESEND_SPURIOUS_STATE
+	bool "Rust implementation of IRQ resend and spurious debug state"
+	depends on RUST_IRQ_RESEND && RUST_IRQ_SPURIOUS && GENERIC_IRQ_INJECTION
+	default y
+	help
+	  Use Rust for IRQ injection admission and spurious diagnostics
+	  configuration.
+
+	  Rust owns hardware and resend injection ordering, NMI and activation
+	  admission, descriptor-lock release, noirqdebug state updates, and the
+	  boot-option diagnostic order.
+
+	  C retains descriptor lookup, descriptor and bus locks, irqchip
+	  state calls, resend state transitions, global parameter storage,
+	  diagnostics, and the complete fallback implementations.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_CRED_LIFECYCLE
 	bool "Rust implementation of credential lifecycle"
 	depends on RUST

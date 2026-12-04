@@ -1554,6 +1554,7 @@ rust_unexported_symbols := \
 	handle_irq_event \
 	handle_irq_event_percpu \
 	note_interrupt \
+	noirqdebug_setup \
 	check_irq_resend \
 	clear_irq_resend \
 	irq_resend_init \

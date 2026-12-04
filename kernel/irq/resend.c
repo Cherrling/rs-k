@@ -216,6 +216,34 @@ void rust_irq_resend_init_node(struct irq_desc *desc)
 }
 #endif /* CONFIG_RUST_IRQ_RESEND */
 
+#ifdef CONFIG_RUST_IRQ_RESEND_SPURIOUS_STATE
+int rust_irq_resend_inject_hw_pending(unsigned int irq)
+{
+	return irq_set_irqchip_state(irq, IRQCHIP_STATE_PENDING, true);
+}
+
+struct irq_desc *rust_irq_resend_inject_lock(unsigned int irq,
+					     unsigned long *flags)
+{
+	return __irq_get_desc_lock(irq, flags, true, 0);
+}
+
+void rust_irq_resend_inject_unlock(struct irq_desc *desc, unsigned long flags)
+{
+	__irq_put_desc_unlock(desc, flags, true);
+}
+
+bool rust_irq_resend_is_nmi(struct irq_desc *desc)
+{
+	return irq_is_nmi(desc);
+}
+
+bool rust_irq_resend_is_activated(struct irq_desc *desc)
+{
+	return irqd_is_activated(&desc->irq_data);
+}
+#endif /* CONFIG_RUST_IRQ_RESEND_SPURIOUS_STATE */
+
 #if defined(CONFIG_IRQ_KUNIT_TEST) && defined(CONFIG_HARDIRQS_SW_RESEND)
 void irq_resend_test_pause(void)
 {
@@ -314,6 +342,7 @@ int check_irq_resend(struct irq_desc *desc, bool inject)
 #endif /* !CONFIG_RUST_IRQ_RESEND */
 
 #ifdef CONFIG_GENERIC_IRQ_INJECTION
+#ifndef CONFIG_RUST_IRQ_RESEND_SPURIOUS_STATE
 /**
  * irq_inject_interrupt - Inject an interrupt for testing/error injection
  * @irq:	The interrupt number
@@ -354,4 +383,5 @@ int irq_inject_interrupt(unsigned int irq)
 	return err;
 }
 EXPORT_SYMBOL_GPL(irq_inject_interrupt);
+#endif /* !CONFIG_RUST_IRQ_RESEND_SPURIOUS_STATE */
 #endif

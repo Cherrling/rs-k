@@ -789,6 +789,16 @@ static void irq_descriptor_action_state_test(struct kunit *test)
 				       "unrelated query %s", queries[bit].name);
 }
 
+static void irq_noirqdebug_setup_test(struct kunit *test)
+{
+	bool old_noirqdebug = noirqdebug;
+
+	noirqdebug = false;
+	KUNIT_EXPECT_EQ(test, noirqdebug_setup(NULL), 1);
+	KUNIT_EXPECT_TRUE(test, noirqdebug);
+	noirqdebug = old_noirqdebug;
+}
+
 #ifdef CONFIG_HARDIRQS_SW_RESEND
 
 static void irq_resend_level_test(struct kunit *test)
@@ -1076,6 +1086,10 @@ static void irq_resend_injection_test(struct kunit *test)
 	KUNIT_ASSERT_PTR_NE(test, desc, NULL);
 
 	irq_resend_test_begin();
+	ret = irq_inject_interrupt(virq);
+	KUNIT_EXPECT_EQ(test, ret, -EINVAL);
+	KUNIT_EXPECT_FALSE(test, desc->istate & IRQS_REPLAY);
+
 	irqd_set_activated(&desc->irq_data);
 
 	ret = irq_inject_interrupt(virq);
@@ -1115,6 +1129,7 @@ static struct kunit_case irq_test_cases[] = {
 	KUNIT_CASE(irq_spurious_stuck_test),
 	KUNIT_CASE(irq_spurious_misroute_test),
 	KUNIT_CASE(irq_descriptor_action_state_test),
+	KUNIT_CASE(irq_noirqdebug_setup_test),
 #ifdef CONFIG_HARDIRQS_SW_RESEND
 	KUNIT_CASE(irq_resend_level_test),
 	KUNIT_CASE(irq_resend_replay_test),

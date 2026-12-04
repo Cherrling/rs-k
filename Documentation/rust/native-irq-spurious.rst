@@ -15,6 +15,11 @@ polling exclusions, invalid handler-result classification, deferred
 threaded-result accounting, unhandled time windows, misroute policy,
 stuck-interrupt thresholds, and final state transitions.
 
+When ``CONFIG_RUST_IRQ_RESEND_SPURIOUS_STATE`` is enabled, Rust also directly
+defines ``noirqdebug_setup()`` and owns its diagnostics configuration order.
+The ``native-wave5-irq-resend-spurious-state`` page owns that entry's detailed
+boundary and validation record.
+
 The native C object contains no ``note_interrupt()`` implementation. The
 complete C implementation remains available when the option is disabled.
 

@@ -9,10 +9,14 @@
 //! C helpers retain descriptor field access, the raw resend lock, hlist
 //! operations, tasklet scheduling, irqchip callbacks, and flow-handler calls.
 
+#[cfg(CONFIG_RUST_IRQ_RESEND_SPURIOUS_STATE)]
+use crate::ffi::c_ulong;
 use crate::{
     bindings,
     ffi::{c_int, c_uint},
 };
+#[cfg(CONFIG_RUST_IRQ_RESEND_SPURIOUS_STATE)]
+use macros::export;
 
 type Desc = bindings::irq_desc;
 
@@ -183,4 +187,45 @@ unsafe extern "C" fn resend_irqs(_unused: *mut bindings::tasklet_struct) {
     }
     // SAFETY: This function acquired the resend lock with IRQs disabled.
     unsafe { bindings::rust_irq_resend_unlock_irq() };
+}
+
+/// Injects an interrupt through the irqchip or software resend path.
+///
+/// # Safety
+///
+/// `irq` must identify an IRQ descriptor or be an invalid descriptor number.
+/// The function follows the normal descriptor lookup and locking rules.
+#[cfg(CONFIG_RUST_IRQ_RESEND_SPURIOUS_STATE)]
+#[export]
+unsafe extern "C" fn irq_inject_interrupt(irq: c_uint) -> c_int {
+    let mut err = -(bindings::EINVAL as c_int);
+
+    // Prefer the irqchip pending-state interface. Its success does not acquire
+    // the descriptor lock.
+    // SAFETY: The helper performs the normal IRQ-number validation.
+    if unsafe { bindings::rust_irq_resend_inject_hw_pending(irq) } == 0 {
+        return 0;
+    }
+
+    let mut flags: c_ulong = 0;
+    // SAFETY: The helper performs the normal IRQ-number lookup and acquires
+    // both the descriptor lock and irqchip bus lock on success.
+    let desc = unsafe { bindings::rust_irq_resend_inject_lock(irq, &mut flags) };
+    if desc.is_null() {
+        return err;
+    }
+
+    // SAFETY: The helper holds the descriptor lock acquired above.
+    let is_nmi = unsafe { bindings::rust_irq_resend_is_nmi(desc) };
+    // SAFETY: The helper reads state from the locked live descriptor.
+    let is_activated = unsafe { bindings::rust_irq_resend_is_activated(desc) };
+    if !is_nmi && is_activated {
+        // SAFETY: The descriptor is live, activated, and locked.
+        err = unsafe { check_irq_resend(desc, true) };
+    }
+
+    // SAFETY: This releases the descriptor and irqchip bus locks acquired
+    // above with the matching flag state.
+    unsafe { bindings::rust_irq_resend_inject_unlock(desc, flags) };
+    err
 }

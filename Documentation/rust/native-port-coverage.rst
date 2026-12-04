@@ -1804,6 +1804,21 @@ IRQ descriptor action state
   SMP4 focused runs. The eight queries retain their former inline users
   through ordinary module exports.
 
+IRQ resend and spurious debug state
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-wave5-irq-resend-spurious-state`.
+
+  Rust directly defines ``irq_inject_interrupt()`` and
+  ``noirqdebug_setup()`` when
+  ``CONFIG_RUST_IRQ_RESEND_SPURIOUS_STATE`` is enabled. Rust owns
+  hardware-first injection ordering, descriptor and bus lock release, NMI and
+  activation admission, resend invocation, noirqdebug state updates, and the
+  boot-option diagnostic order. C retains descriptor lookup, shared locks,
+  irqchip calls, resend and tasklet primitives, parameter storage,
+  diagnostics, and the complete fallbacks. The injection entry retains its
+  GPL-only export. The noirqdebug entry remains unexported.
+
 IRQ event dispatch
   Status: ``migrated``.
 
@@ -6784,6 +6799,44 @@ IRQ resend unexported entry policy
 
   Exit condition: Rust export generation supports internal unexported entry
   points without the skip list.
+
+IRQ injection hardware and descriptor-lock boundary
+  Status: ``boundary-retained``.
+
+  Owner: ``include/linux/irq-resend-rust.h``, ``kernel/irq/resend.c``, and
+  ``rust/kernel/irq_resend.rs``.
+
+  Reason: IRQ-number lookup, descriptor and irqchip bus locks, irqchip
+  pending-state calls, NMI classification, and activated-state access retain
+  architecture and interrupt contracts. Rust owns the ordering and admission
+  decisions around these primitives.
+
+  Test: Native, fallback, C-only, KASAN, and lockdep passed SMP1 and SMP4
+  injection admission, failure, software resend, and handler-context tests.
+
+  Risk: A lock-order or unlock mismatch can leave descriptor state locked or
+  duplicate an injected interrupt.
+
+  Exit condition: Rust can own IRQ descriptor locking, irqchip state calls,
+  and interrupt context without C helper sequencing.
+
+noirqdebug storage and diagnostic boundary
+  Status: ``boundary-retained``.
+
+  Owner: ``include/linux/irq-spurious-rust.h``,
+  ``kernel/irq/spurious.c``, and ``rust/kernel/irq_spurious.rs``.
+
+  Reason: The module parameter storage and printk diagnostic are shared C
+  interfaces. Rust owns the state update and diagnostic order.
+
+  Test: Five SMP1 and five SMP4 runs save, clear, set, check, and restore the
+  parameter through the production setup entry.
+
+  Risk: A storage or diagnostic mismatch can report a state different from
+  the runtime module parameter.
+
+  Exit condition: Rust can own the module parameter storage and retained
+  diagnostic without ABI changes.
 
 Kobject layout and state
   Status: ``boundary-retained``.
