@@ -23,6 +23,10 @@ static DEFINE_PER_CPU(struct irq_work, irq_work_NMI_resume) =
 
 #ifdef CONFIG_RUST_TASK_WORK
 
+EXPORT_SYMBOL(init_task_work);
+EXPORT_SYMBOL(task_work_pending);
+EXPORT_SYMBOL(exit_task_work);
+
 struct task_struct *rust_task_work_current(void)
 {
 	return current;

@@ -2504,11 +2504,12 @@ config RUST_TASK_WORK
 	depends on RUST
 	default y
 	help
-	  Use Rust for the production task_work enqueue, cancellation,
+	  Use Rust for the production task_work callback initialization,
+	  pending-state inspection, enqueue, cancellation, exit dispatch,
 	  exit-sentinel, queue-detachment, callback-dispatch, and reentrant
 	  draining state machine.
 
-	  Rust directly defines the public entry points.
+	  Rust directly defines all eight public entry points.
 
 	  C helpers retain task field access, the task PI lock, notification
 	  flags, diagnostics, IRQ work, and callback ABI.

@@ -6,30 +6,37 @@ Native Rust task work queues
 Status and scope
 ----------------
 
-Rust directly defines the public task_work entry points when
-``CONFIG_RUST_TASK_WORK`` is enabled. The native implementation owns enqueue,
-cancellation, exit sealing, queue detachment, callback dispatch, and reentrant
+Rust directly defines all eight public task_work entry points when
+``CONFIG_RUST_TASK_WORK`` is enabled. The native implementation owns callback
+initialization, pending-state inspection, enqueue, cancellation, exit
+dispatch, exit sealing, queue detachment, callback dispatch, and reentrant
 draining.
 
-This unit covers the core task-work queue state machine. It does not migrate
-task structure layout, the task PI lock, notification thread flags, IRQ work,
-or the kernel callback ABI.
+This unit covers the complete public task-work queue and state interface. It
+does not migrate task structure layout, the task PI lock, notification thread
+flags, IRQ work, or the kernel callback ABI.
 
 The existing C implementation remains available when the option is disabled.
 
 Entry points and ownership
 --------------------------
 
-Rust directly defines all five public ``task_work_*()`` functions. They retain
-their names, signatures, and unexported status. The native
-``kernel/task_work.o`` object defines no public task_work entry body and
+Rust directly defines all eight public functions. They retain their names and
+signatures. The five queue, cancellation, and drain entries remain unexported.
+The three entries that replace inline functions use ordinary exports. The
+native ``kernel/task_work.o`` object defines no public task_work entry body and
 retains the narrow helper boundary.
 
 Rust owns:
 
+* Callback initialization and pending-state inspection.
+
 * The lockless compare-exchange enqueue loop and list ordering.
 
 * Cancellation traversal, matching, and conditional list unlinking.
+
+* Exit-time dispatch and preservation of the current-task behavior of
+  ``exit_task_work()``.
 
 * Exit-sentinel publication and rejection of later additions.
 
@@ -83,6 +90,8 @@ The unit must pass these checks before integration:
 
 * Reentrant callback addition and draining.
 
+* Callback initialization, pending-state transitions, and exit-time draining.
+
 * Exit-sentinel rejection of later additions.
 
 * Concurrent additions and cancellations across multiple CPUs.
@@ -97,9 +106,9 @@ The unit must pass these checks before integration:
 
 * Native Rust with lockdep, prove-locking, and debug spinlocks.
 
-* Symbol checks showing Rust defines all five public entry points and the
-  native C object defines no public task_work body. The five entries remain
-  unexported.
+* Symbol checks showing Rust defines all eight public entry points and the
+  native C object defines no public task_work body. The five queue entries
+  remain unexported and the three state entries use ordinary exports.
 
 * Rustfmt, Clippy, Rustdoc, focused Sphinx generation, strict checkpatch, and
   ``git diff --check``.
@@ -107,28 +116,8 @@ The unit must pass these checks before integration:
 Validation results
 ------------------
 
-Seventeen final SMP boot tests passed with no failures. The native
-configuration passed six cases on one CPU and in three consecutive four-CPU
-runs. KASAN passed the same matrix. Lockdep passed six cases on one and four
-CPUs, and PREEMPT_RT passed six cases on four CPUs. The fallback configuration
-passed five cases on one CPU and in three consecutive four-CPU runs. C-only
-passed five cases on one and four CPUs. The adjacent completion KUnit test
-also passed six cases on four CPUs.
-
-A scan of all boot logs found no BUG, warning, KASAN report, lock inversion,
-panic, or RCU stall. KASAN initialized its generic mode for all four KASAN
-boots, and lockdep initialized for both lockdep boots.
-
-The native, KASAN, lockdep, and RT ``rust/kernel.o`` objects define all five
-public entry points, while their ``kernel/task_work.o`` objects define none.
-The fallback and C-only ``kernel/task_work.o`` objects define all five, while
-the fallback Rust object defines none. All six ``Module.symvers`` files and
-generated Rust export headers exclude the five public names and the old
-``rust_task_work_*`` adapters. The KUnit-only synthetic-task drain bridge
-exists in Rust test builds and remains unexported.
-
-Rustfmt, Clippy, Rustdoc, focused Sphinx generation, strict checkpatch, and
-``git diff --check`` passed.
+The Wave 5 completion record and case counts are in
+:doc:`native-wave5-task-work-state-ownership`.
 
 Review conditions
 -----------------
@@ -141,6 +130,10 @@ Reopen the C boundary decision if any of these conditions changes:
   contract.
 
 * The IRQ work notification path moves out of architecture-independent code.
+
+* The ``exit_task_work()`` contract starts to consume its task argument.
+
+* The export class of a queue or state entry changes.
 
 * Measurements show that the retained helper boundary causes an unacceptable
   enqueue or drain hot-path regression.

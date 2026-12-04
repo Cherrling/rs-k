@@ -73,6 +73,9 @@ queues, object pools, and cgroups consume their lifetime rules.
   debug registration, and diagnostics.
 
 ``task-work-state-ownership``
+  Status: ``complete`` on 2026-12-04. Evidence:
+  :doc:`native-wave5-task-work-state-ownership`.
+
   Direct entries: ``init_task_work()``, ``task_work_pending()``, and
   ``exit_task_work()``.
 

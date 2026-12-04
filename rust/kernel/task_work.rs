@@ -2,9 +2,10 @@
 
 //! Native `task_work` queue and lifecycle state machine.
 //!
-//! Rust owns enqueue, cancellation traversal, exit sentinel handling, queue
-//! detachment, callback dispatch, and reentrant draining. C helpers retain
-//! task field access, locking, notification flags, diagnostics, and IRQ work.
+//! Rust owns callback initialization, pending-state inspection, enqueue,
+//! cancellation traversal, exit dispatch, exit sentinel handling, queue
+//! detachment, callback dispatch, and reentrant draining. C helpers retain task
+//! field access, locking, notification flags, diagnostics, and IRQ work.
 
 use crate::bindings;
 use core::{ffi::c_int, ptr};
@@ -67,6 +68,31 @@ unsafe fn try_cmpxchg(
 ) -> bool {
     // SAFETY: The caller guarantees that `ptr` and `old` are valid.
     unsafe { bindings::rust_task_work_try_cmpxchg(ptr, old, new) }
+}
+
+/// Initializes a callback with its function.
+///
+/// # Safety
+///
+/// `work` must point to valid, writable callback storage with no concurrent
+/// users.
+#[export]
+unsafe extern "C" fn init_task_work(work: *mut Callback, func: TaskWorkFunc) {
+    // SAFETY: The caller grants exclusive access to the callback storage.
+    unsafe { (*work).func = func };
+}
+
+/// Reports whether a task has pending callback work.
+///
+/// # Safety
+///
+/// `task` must point to valid task storage.
+#[export]
+unsafe extern "C" fn task_work_pending(task: *mut Task) -> bool {
+    // SAFETY: The caller guarantees that `task` is valid.
+    let head = unsafe { task_head(task) };
+    // SAFETY: `head` points to the task's valid work-list head.
+    !unsafe { read_ptr(head) }.is_null()
 }
 
 /// Matches a callback by function pointer.
@@ -332,6 +358,23 @@ unsafe fn run_task(task: *mut Task) {
 /// It must permit callback execution and scheduler progress.
 #[export]
 unsafe extern "C" fn task_work_run() {
+    // SAFETY: This helper only reads the current task pointer.
+    let current = unsafe { bindings::rust_task_work_current() };
+    // SAFETY: The current task remains valid for the duration of the drain.
+    unsafe { run_task(current) };
+}
+
+/// Executes pending work at task exit.
+///
+/// The original interface ignores `task` and drains the current task. This
+/// implementation preserves that behavior.
+///
+/// # Safety
+///
+/// The caller must execute in the context of the task whose work is drained.
+/// It must permit callback execution and scheduler progress.
+#[export]
+unsafe extern "C" fn exit_task_work(_task: *mut Task) {
     // SAFETY: This helper only reads the current task pointer.
     let current = unsafe { bindings::rust_task_work_current() };
     // SAFETY: The current task remains valid for the duration of the drain.

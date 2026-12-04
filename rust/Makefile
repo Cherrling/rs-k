@@ -761,6 +761,9 @@ rust_non_gpl_exports := \
 	closure_init \
 	closure_init_stack \
 	closure_init_stack_release \
+	init_task_work \
+	task_work_pending \
+	exit_task_work \
 	__init_swait_queue_head \
 	swake_up_locked \
 	swake_up_one \

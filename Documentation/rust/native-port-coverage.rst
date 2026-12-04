@@ -346,15 +346,21 @@ Closure reference and wait lifecycle
 Task work queues
   Status: ``migrated``.
 
-  Evidence: :doc:`native-task-work`.
+  Evidence: :doc:`native-task-work`,
+  :doc:`native-wave5-task-work-state-ownership`.
 
-  Rust directly defines the five public enqueue, cancellation, and drain
-  entries. Rust owns LIFO publication, cancellation matching, exit-sentinel
-  sealing, queue detachment, callback dispatch, and reentrant draining. C
-  retains task fields, the task PI lock, compare-exchange primitives,
-  notification flags, diagnostics, IRQ work, and scheduler progress. All five
-  entries remain unexported. C fallback configurations retain the complete
-  implementations.
+  Rust directly defines all eight public callback initialization, pending,
+  enqueue, cancellation, exit dispatch, and drain entries. Rust owns LIFO
+  publication, cancellation matching, exit-sentinel sealing, queue
+  detachment, callback dispatch, and reentrant draining. C retains task
+  fields, the task PI lock, compare-exchange primitives, notification flags,
+  diagnostics, IRQ work, and scheduler progress. The five queue entries remain
+  unexported and the three inline replacements use ordinary exports. C
+  fallback and C-only configurations retain the complete implementations.
+
+  Test: Native, fallback, C-only, KASAN, and PREEMPT_RT with lockdep passed
+  SMP1 and SMP4 with 62 focused cases. Native SMP4 adjacent suites passed 54
+  cases.
 
 Native PID allocation
   Status: ``migrated``.
@@ -7444,9 +7450,10 @@ every mask, validation, queue, reference, and wake-order decision.
 
 The task work boundary is valid only while the shared task work-list and
 callback layout, task PI lock, atomic primitives, notification flags,
-diagnostics, IRQ work, scheduler progress, and unexported symbol policy remain
-named C boundaries. Rust defines every public entry and owns every enqueue,
-cancellation, detachment, dispatch, exit, and reentrant-drain decision.
+diagnostics, IRQ work, scheduler progress, and export-class policy remain
+named C boundaries. Rust defines every public entry and owns every callback
+initialization, pending observation, enqueue, cancellation, detachment,
+dispatch, exit, and reentrant-drain decision.
 
 The pending signal dequeue boundary is valid only while the intrusive signal
 queue layouts, static queue collection and removal, pending recalculation,

@@ -180,6 +180,30 @@ static void task_work_test_notifications(struct kunit *test)
 }
 
 #ifdef CONFIG_RUST_TASK_WORK
+static void task_work_test_state_entrypoints(struct kunit *test)
+{
+	struct task_work_test_context context = {};
+	struct task_work_test_item item;
+	struct task_struct *task;
+
+	task = kunit_kzalloc(test, sizeof(*task), GFP_KERNEL);
+	KUNIT_ASSERT_NOT_NULL(test, task);
+	task_work_test_init_item(&context, &item, 1);
+	KUNIT_EXPECT_PTR_EQ(test, (void *)item.head.func,
+			    (void *)task_work_test_callback);
+
+	KUNIT_EXPECT_FALSE(test, task_work_pending(task));
+	task->task_works = &item.head;
+	KUNIT_EXPECT_TRUE(test, task_work_pending(task));
+	task->task_works = NULL;
+
+	KUNIT_ASSERT_EQ(test, task_work_add(current, &item.head, TWA_NONE), 0);
+	KUNIT_EXPECT_TRUE(test, task_work_pending(current));
+	exit_task_work(current);
+	KUNIT_EXPECT_FALSE(test, task_work_pending(current));
+	KUNIT_EXPECT_EQ(test, atomic_read(&context.hits), 1);
+}
+
 static void task_work_test_exiting(struct kunit *test)
 {
 	struct task_work_test_context context = {};
@@ -381,6 +405,7 @@ static struct kunit_case task_work_test_cases[] = {
 	KUNIT_CASE(task_work_test_reentrant),
 	KUNIT_CASE(task_work_test_notifications),
 #ifdef CONFIG_RUST_TASK_WORK
+	KUNIT_CASE(task_work_test_state_entrypoints),
 	KUNIT_CASE(task_work_test_exiting),
 #endif
 	KUNIT_CASE(task_work_test_concurrent),
