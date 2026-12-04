@@ -122,6 +122,13 @@ int objpool_init(struct objpool_head *pool, int nr_objs, int object_size,
 		 gfp_t gfp, void *context, objpool_init_obj_cb objinit,
 		 objpool_fini_cb release);
 
+#ifdef CONFIG_RUST_OBJPOOL
+
+void *objpool_pop(struct objpool_head *pool);
+int objpool_push(void *obj, struct objpool_head *pool);
+
+#else
+
 /* try to retrieve object from slot */
 static inline void *__objpool_try_get_slot(struct objpool_head *pool, int cpu)
 {
@@ -231,6 +238,7 @@ static inline int objpool_push(void *obj, struct objpool_head *pool)
 	return rc;
 }
 
+#endif /* !CONFIG_RUST_OBJPOOL */
 
 /**
  * objpool_drop() - discard the object and deref objpool

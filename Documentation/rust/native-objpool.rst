@@ -7,19 +7,23 @@ Status and scope
 ----------------
 
 The ``CONFIG_RUST_OBJPOOL`` option selects native Rust implementations of
-the object-pool initialization, forced release, outstanding-object drop, and
-normal finalization entry points.
+all object-pool public entry points. They cover pop, push, initialization,
+forced release, outstanding-object drop, and normal finalization.
 
 The option depends on ``CONFIG_RUST``. The complete C implementation remains
 available when the Rust option is disabled or ``CONFIG_RUST`` is disabled.
 
-The lock-free pop and push paths remain inline C code. This unit covers the
-slower lifecycle operations around those paths.
+Rust owns the lock-free pop and push paths and the lifecycle operations around
+them.
 
 Entry points and ownership
 --------------------------
 
 Rust directly defines these public GPL interfaces:
+
+* ``objpool_pop()``
+
+* ``objpool_push()``
 
 * ``objpool_init()``
 
@@ -51,9 +55,16 @@ Rust owns:
 
 * Final cleanup callback selection.
 
-The native C object retains no definition of these four entry points. The
-``#[export]`` attributes preserve their historical ``EXPORT_SYMBOL_GPL``
-class.
+* Ring head and tail movement.
+
+* Short-sequence checks and retries.
+
+* Reserved-entry publication and queue traversal.
+
+The native C object retains no definition of these six entry points. The
+four lifecycle entries retain their historical ``EXPORT_SYMBOL_GPL`` class.
+The two former inline entries become ``EXPORT_SYMBOL_GPL`` exports in native
+builds.
 
 Retained C boundaries
 ---------------------
@@ -66,6 +77,10 @@ C helpers in ``lib/objpool.c`` retain:
 
 * CPU count and possible-CPU queries.
 
+* Current raw CPU identity.
+
+* IRQ-state save and restore.
+
 * CPU-local slot allocation and release.
 
 * ``vmalloc`` and ``kmalloc`` selection.
@@ -74,11 +89,11 @@ C helpers in ``lib/objpool.c`` retain:
 
 * ``refcount_t`` transitions.
 
-* The inline ``objpool_pop()`` implementation used during draining.
+* The one-time overrun warning site.
 
 Their declarations are in ``include/linux/objpool-rust.h``. These helpers do
-not select lifecycle policy, object distribution, callback order, or the
-release decision.
+not select lifecycle policy, object distribution, callback order, ring
+position, entry publication, or the release decision.
 
 Important invariants
 --------------------
@@ -106,6 +121,15 @@ The initial reference count is the number of allocated objects plus one
 reference for the pool itself. Each ``objpool_drop()`` consumes one
 outstanding-object reference. The final drop releases the pool.
 
+Pop visits possible CPUs in wrap order from the current raw CPU. A slot head
+load uses acquire ordering. The original empty check and gap check observe
+``last`` separately. Rust preserves both observations.
+
+The selected entry is loaded before a release compare-exchange advances the
+head. Push reserves the tail with an acquire compare-exchange, stores the
+reserved entry, and publishes ``last`` with release ordering. Sequence
+arithmetic is unsigned and can wrap.
+
 ``objpool_fini()`` counts the pool reference, pops every free object, and
 subtracts the complete count. The pool is released only when no outstanding
 objects remain. ``objpool_free()`` releases the slots directly and then runs
@@ -126,16 +150,18 @@ The unit must pass these checks before integration:
 
 * C-only builds with ``CONFIG_RUST=n``.
 
-* Native Rust builds with KASAN, lockdep, and PREEMPT_RT.
+* Native Rust builds with KASAN and PREEMPT_RT with lockdep.
 
 * Parameter, layout, callback, drain, drop, forced-release, partial-failure,
-  and atomic-allocation tests.
+  atomic-allocation, and four-worker concurrent tests.
 
 * Pop and push integration through a real objpool consumer.
 
+* Native, fallback, and C-only object-pool stress modules.
+
 * Symbol placement and GPL export checks in every build class.
 
-* External module linkage for all four public symbols.
+* External module linkage for all six public entries.
 
 * Rustfmt, Clippy, Rustdoc, focused Sphinx generation, strict checkpatch, and
   ``git diff --check``.
@@ -143,29 +169,30 @@ The unit must pass these checks before integration:
 Validation results
 ------------------
 
-Validation on 2026-11-26 used base commit
-``2e9b63201e842238df3b30f127c5f8be7c75b585``. All runs used x86_64 QEMU,
+Validation on 2026-12-04 used base commit
+``de6fdacfb58d``. All runs used x86_64 QEMU,
 ``CONFIG_SMP=y``, ``CONFIG_KUNIT=y``, and
 ``CONFIG_OBJPOOL_KUNIT_TEST=y``.
 
 ================  ============================================================
 Build             Result
 ================  ============================================================
-Native SMP1       KUnit 7 of 7, stress module passed 10 cases
-Native SMP4       KUnit 7 of 7, stress module passed 10 cases
-Fallback SMP1     KUnit 7 of 7, stress module passed 10 cases
-Fallback SMP4     KUnit 7 of 7, stress module passed 10 cases
-C-only SMP1       KUnit 7 of 7, stress module passed 10 cases
-C-only SMP4       KUnit 7 of 7, stress module passed 10 cases
-KASAN SMP4        KUnit 7 of 7
-Lockdep SMP4      KUnit 7 of 7
-PREEMPT_RT SMP4   KUnit 7 of 7
+Native SMP1       KUnit 8 of 8
+Native SMP4       KUnit 8 of 8 and stress module passed 10 cases
+Fallback SMP1     KUnit 8 of 8
+Fallback SMP4     KUnit 8 of 8 and stress module passed 10 cases
+C-only SMP1       KUnit 8 of 8
+C-only SMP4       KUnit 8 of 8 and stress module passed 10 cases
+KASAN SMP1        KUnit 8 of 8
+KASAN SMP4        KUnit 8 of 8
+PREEMPT_RT SMP1   KUnit 8 of 8
+PREEMPT_RT SMP4   KUnit 8 of 8
 ================  ============================================================
 
 The KUnit suite covered invalid parameters, aligned object size, capacity and
 reference count, initialization callbacks, pop and push, synchronous drain,
-outstanding-object drop, forced release, partial-initialization failure, and
-atomic allocation.
+outstanding-object drop, forced release, partial-initialization failure,
+atomic allocation, and four-worker concurrent pop and push.
 
 The existing ``test_objpool.ko`` stress module covered ten synchronous,
 interrupt, asynchronous, overrun, slab, and ``vmalloc`` cases. The overrun
@@ -176,19 +203,21 @@ no BUG, warning, Oops, KASAN report, kernel panic, or RCU stall.
 The stress module returns ``-EAGAIN`` after it completes. Initramfs
 ``insmod`` therefore reports status 11 by design.
 
-The native SMP1 and SMP4 runs with ``CONFIG_KRETPROBE_ON_RETHOOK=y`` passed
-the adjacent ``kprobes_test`` suite with 7 of 7 cases. This exercised the
-rethook objpool consumer.
+The native SMP4 run with ``CONFIG_KRETPROBE_ON_RETHOOK=y`` passed the
+adjacent ``kprobes_test`` suite with 7 of 7 cases. This exercised the rethook
+objpool consumer.
 
-The native ``rust/kernel.o`` defined all four public entry points. The native
-``lib/objpool.o`` defined only the ten ``rust_objpool_*`` helpers. The fallback
-and C-only ``lib/objpool.o`` objects defined the four public entry points.
+The native ``rust/kernel.o`` defined all six public entry points. The native
+``lib/objpool.o`` defined only the retained helpers. The fallback and C-only
+``lib/objpool.o`` objects defined the four out-of-line public entry points and
+compiled pop and push inline.
 
-Every Native, Fallback, and C-only ``Module.symvers`` file recorded all four
-symbols with ``EXPORT_SYMBOL_GPL``. An external GPL module built against each
-configuration and referenced exactly ``objpool_init``, ``objpool_free``,
-``objpool_drop``, and ``objpool_fini``. Module post-processing resolved all
-four symbols without a warning.
+Native ``Module.symvers`` recorded all six symbols with
+``EXPORT_SYMBOL_GPL``. Fallback and C-only files recorded the four
+out-of-line symbols because pop and push compiled inline. An external GPL
+module built against each configuration and referenced all six symbols. It
+imported all six in native and the four out-of-line symbols in fallback and
+C-only. Module post-processing reported no warning.
 
 The KASAN run used LLVM. Its build reported an existing Maple Tree objtool
 ``NORETURN`` warning that does not reference objpool. No objpool report
@@ -204,7 +233,8 @@ Reopen the retained C boundary decision if any of these conditions changes:
 
 * The ``objpool_head`` or ``objpool_slot`` layout changes.
 
-* The packed ring encoding or inline pop and push contract changes.
+* The packed ring encoding, sequence arithmetic, or publication order
+  changes.
 
 * The allocation fallback, CPU topology, or callback ABI changes.
 
@@ -212,5 +242,5 @@ Reopen the retained C boundary decision if any of these conditions changes:
 
 * Kernel Rust gains safe direct interfaces for the retained primitives.
 
-* Measurements show that the helper calls cause an unacceptable lifecycle
+* Measurements show that the helper calls cause an unacceptable pop or push
   regression.

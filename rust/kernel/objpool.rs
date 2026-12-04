@@ -4,13 +4,15 @@
 //!
 //! Rust owns parameter validation, capacity calculation, per-CPU slot
 //! initialization, partial-failure cleanup, reference accounting, forced
-//! release, and final cleanup callback selection. C retains the packed ring
-//! layouts, allocation primitives, CPU topology helpers, refcount atomics,
-//! and the inline pop and push fast paths.
+//! release, ring queue traversal, pop and push publication order, and final
+//! cleanup callback selection. C retains the packed ring layouts, allocation
+//! primitives, CPU topology helpers, IRQ state, atomic primitives, and
+//! diagnostics.
 
 use crate::{
     bindings,
     ffi::{c_int, c_ulong, c_void},
+    sync::atomic::{atomic_load, atomic_store, cmpxchg, Acquire, Relaxed, Release},
 };
 use core::{mem, ptr};
 use macros::export;
@@ -33,6 +35,174 @@ const NO_MEMORY: c_int = -(bindings::ENOMEM as c_int);
 unsafe fn entries(slot: *mut Slot) -> *mut *mut c_void {
     // SAFETY: The caller guarantees valid slot storage.
     unsafe { ptr::addr_of_mut!((*slot).entries).cast::<*mut c_void>() }
+}
+
+/// Returns one per-CPU slot from a live pool.
+///
+/// # Safety
+///
+/// `pool` must be live and `cpu` must identify a possible CPU.
+#[inline]
+unsafe fn slot_for_cpu(pool: *mut Pool, cpu: c_int) -> *mut Slot {
+    // SAFETY: The caller guarantees a live pool with an initialized slot array.
+    unsafe { (*pool).cpu_slots.add(cpu as usize).read() }
+}
+
+/// Attempts to retrieve one object from a local slot.
+///
+/// # Safety
+///
+/// `pool` and its selected slot must remain live for the duration of the call.
+unsafe fn try_get_slot(pool: *mut Pool, cpu: c_int) -> *mut c_void {
+    // SAFETY: The caller guarantees that `cpu` selects an initialized slot.
+    let slot = unsafe { slot_for_cpu(pool, cpu) };
+    // SAFETY: The caller guarantees a live pool.
+    let limit = unsafe { (*pool).nr_objs } as u32;
+    // SAFETY: The slot head is a valid, aligned atomic word.
+    let mut head = unsafe { atomic_load(&raw mut (*slot).head, Acquire) };
+
+    loop {
+        // SAFETY: The slot last value is a valid, aligned atomic word.
+        let observed_last = unsafe { atomic_load(&raw mut (*slot).last, Relaxed) };
+        if head == observed_last {
+            return ptr::null_mut();
+        }
+
+        // The original fast path observes last again after the empty check.
+        // Preserve that tolerance for updates that race with the first load.
+        // SAFETY: The slot last value is a valid, aligned atomic word.
+        let last = unsafe { atomic_load(&raw mut (*slot).last, Relaxed) };
+        // Preserve the original unsigned sequence arithmetic. A sequence gap
+        // can make the last value appear stale or ahead of the head.
+        if last.wrapping_sub(head).wrapping_sub(1) >= limit {
+            // SAFETY: The slot head is a valid, aligned atomic word.
+            head = unsafe { atomic_load(&raw mut (*slot).head, Relaxed) };
+            continue;
+        }
+
+        // SAFETY: The caller guarantees a live slot and initialized entries.
+        let mask = unsafe { (*slot).mask };
+        let index = head & mask;
+        // SAFETY: The masked index selects one entry in the local ring.
+        let entry = unsafe { entries(slot).add(index as usize) };
+        // SAFETY: The selected pointer entry is valid and aligned.
+        let obj = unsafe { atomic_load(entry, Relaxed) };
+
+        // SAFETY: The slot head is a valid, aligned atomic word.
+        match unsafe { cmpxchg(&raw mut (*slot).head, head, head.wrapping_add(1), Release) } {
+            Ok(_) => return obj,
+            Err(actual) => head = actual,
+        }
+    }
+}
+
+/// Attempts to add one object to a local slot.
+///
+/// # Safety
+///
+/// `obj` must be an outstanding object from `pool`, and the selected slot must
+/// remain live for the duration of the call.
+unsafe fn try_add_slot(obj: *mut c_void, pool: *mut Pool, cpu: c_int) -> c_int {
+    // SAFETY: The caller guarantees that `cpu` selects an initialized slot.
+    let slot = unsafe { slot_for_cpu(pool, cpu) };
+    // SAFETY: The caller guarantees a live pool.
+    let limit = unsafe { (*pool).nr_objs } as u32;
+    // SAFETY: The slot tail is a valid, aligned atomic word.
+    let mut tail = unsafe { atomic_load(&raw mut (*slot).tail, Relaxed) };
+
+    loop {
+        // SAFETY: The slot head is a valid, aligned atomic word.
+        let head = unsafe { atomic_load(&raw mut (*slot).head, Relaxed) };
+        if tail.wrapping_sub(head) > limit {
+            // SAFETY: This helper preserves the original one-time diagnostic.
+            unsafe { bindings::rust_objpool_warn_overrun() };
+        }
+
+        // SAFETY: The slot tail is a valid, aligned atomic word.
+        match unsafe { cmpxchg(&raw mut (*slot).tail, tail, tail.wrapping_add(1), Acquire) } {
+            Ok(_) => break,
+            Err(actual) => tail = actual,
+        }
+    }
+
+    // SAFETY: The caller guarantees a live slot and initialized entries.
+    let mask = unsafe { (*slot).mask };
+    let index = tail & mask;
+    // SAFETY: The masked index selects one entry in the local ring.
+    let entry = unsafe { entries(slot).add(index as usize) };
+    // SAFETY: The reserved entry is valid and aligned for an atomic store.
+    unsafe { atomic_store(entry, obj, Relaxed) };
+    // SAFETY: The slot last value is a valid, aligned atomic word.
+    unsafe { atomic_store(&raw mut (*slot).last, tail.wrapping_add(1), Release) };
+
+    0
+}
+
+/// Retrieves an object from the first slot that has one available.
+///
+/// # Safety
+///
+/// `pool` must remain live for the duration of the call.
+unsafe fn pop_pool(pool: *mut Pool) -> *mut c_void {
+    let mut flags: c_ulong = 0;
+    // SAFETY: The caller guarantees that calling context may save IRQ state.
+    unsafe { bindings::rust_objpool_irq_save(&mut flags) };
+
+    // SAFETY: This helper exposes the current raw CPU identity.
+    let start = unsafe { bindings::rust_objpool_current_cpu() };
+    // SAFETY: This helper exposes the kernel CPU-count boundary.
+    let nr_cpu_ids = unsafe { bindings::rust_objpool_nr_cpu_ids() };
+    let mut obj = ptr::null_mut();
+
+    if start >= 0 && nr_cpu_ids > 0 {
+        for offset in 0..nr_cpu_ids {
+            let cpu = (start + offset) % nr_cpu_ids;
+            // SAFETY: This helper validates the kernel CPU topology query.
+            if !unsafe { bindings::rust_objpool_cpu_possible(cpu) } {
+                continue;
+            }
+            // SAFETY: The caller guarantees a live initialized pool.
+            obj = unsafe { try_get_slot(pool, cpu) };
+            if !obj.is_null() {
+                break;
+            }
+        }
+    }
+
+    // SAFETY: `flags` was produced by the matching save helper.
+    unsafe { bindings::rust_objpool_irq_restore(flags) };
+    obj
+}
+
+/// Retrieves an object from the object pool.
+///
+/// # Safety
+///
+/// `pool` must point to a live initialized object pool.
+#[export]
+unsafe extern "C" fn objpool_pop(pool: *mut Pool) -> *mut c_void {
+    // SAFETY: The caller provides the public objpool pop contract.
+    unsafe { pop_pool(pool) }
+}
+
+/// Reclaims an outstanding object into the object pool.
+///
+/// # Safety
+///
+/// `obj` must be an outstanding object from `pool`, and `pool` must remain live
+/// for the duration of the call.
+#[export]
+unsafe extern "C" fn objpool_push(obj: *mut c_void, pool: *mut Pool) -> c_int {
+    let mut flags: c_ulong = 0;
+    // SAFETY: The caller guarantees that calling context may save IRQ state.
+    unsafe { bindings::rust_objpool_irq_save(&mut flags) };
+    // SAFETY: This helper exposes the current raw CPU identity.
+    let cpu = unsafe { bindings::rust_objpool_current_cpu() };
+    // SAFETY: The current CPU owns a live local slot for this pool.
+    let result = unsafe { try_add_slot(obj, pool, cpu) };
+    // SAFETY: `flags` was produced by the matching save helper.
+    unsafe { bindings::rust_objpool_irq_restore(flags) };
+    result
 }
 
 /// Returns the byte size of the fixed slot header.
@@ -375,7 +545,7 @@ unsafe extern "C" fn objpool_fini(pool: *mut Pool) {
 
     loop {
         // SAFETY: The caller guarantees a live initialized pool.
-        if unsafe { bindings::rust_objpool_pop(pool) }.is_null() {
+        if unsafe { pop_pool(pool) }.is_null() {
             break;
         }
         references += 1;

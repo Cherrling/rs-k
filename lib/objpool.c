@@ -71,9 +71,24 @@ bool rust_objpool_refcount_sub_and_test(struct objpool_head *pool, int value)
 	return refcount_sub_and_test(value, &pool->ref);
 }
 
-void *rust_objpool_pop(struct objpool_head *pool)
+void rust_objpool_irq_save(unsigned long *flags)
 {
-	return objpool_pop(pool);
+	raw_local_irq_save(*flags);
+}
+
+void rust_objpool_irq_restore(unsigned long flags)
+{
+	raw_local_irq_restore(flags);
+}
+
+int rust_objpool_current_cpu(void)
+{
+	return raw_smp_processor_id();
+}
+
+void rust_objpool_warn_overrun(void)
+{
+	WARN_ON_ONCE(1);
 }
 
 #else /* !CONFIG_RUST_OBJPOOL */

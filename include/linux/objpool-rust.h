@@ -18,7 +18,10 @@ void rust_objpool_refcount_set(struct objpool_head *pool, int value);
 bool rust_objpool_refcount_dec_and_test(struct objpool_head *pool);
 bool rust_objpool_refcount_sub_and_test(struct objpool_head *pool, int value);
 
-void *rust_objpool_pop(struct objpool_head *pool);
+void rust_objpool_irq_save(unsigned long *flags);
+void rust_objpool_irq_restore(unsigned long flags);
+int rust_objpool_current_cpu(void);
+void rust_objpool_warn_overrun(void);
 
 #endif /* CONFIG_RUST_OBJPOOL */
 

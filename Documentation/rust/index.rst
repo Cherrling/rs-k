@@ -122,6 +122,7 @@ more details.
     native-wave5-lockref-kref-state-ownership
     native-wave5-closure-state-ownership
     native-wave5-task-work-state-ownership
+    native-wave5-object-pool-state-ownership
     native-port-coverage
     dup-task-struct
     task-teardown

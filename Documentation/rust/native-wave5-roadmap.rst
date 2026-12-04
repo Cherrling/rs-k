@@ -83,11 +83,15 @@ queues, object pools, and cgroups consume their lifetime rules.
   dispatch. C retains task layout, PI locking, and notification primitives.
 
 ``object-pool-state-ownership``
-  Direct entries: ``objpool_pop()`` and ``objpool_push()``.
+  Status: ``complete`` on 2026-12-04. Evidence:
+  :doc:`native-wave5-object-pool-state-ownership`.
+
+  Direct entries: ``objpool_pop()`` and ``objpool_push()``. These entries
+  complete Rust ownership of all six public native object-pool entries.
 
   Rust owns ring head and tail movement, sequence checks, reserved-slot
   publication, and queue traversal. C retains IRQ state, per-CPU identity,
-  atomics, possible-CPU iteration, and allocation.
+  atomics, possible-CPU queries, diagnostics, and allocation.
 
 ``cgroup-css-lifecycle``
   Direct entries: ``css_get()``, ``css_get_many()``, ``css_tryget()``,

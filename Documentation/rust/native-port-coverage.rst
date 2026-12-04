@@ -53,27 +53,31 @@ Klist entry operations
   attachment state, and iteration. The native C file retains list
   initialization, blocking removal, and the shared wakeup callback.
 
-Object pool lifecycle
+Object pool ring and lifecycle
   Status: ``migrated``.
 
-  Evidence: :doc:`native-objpool`.
+  Evidence: :doc:`native-objpool`,
+  :doc:`native-wave5-object-pool-state-ownership`.
 
-  Rust directly defines ``objpool_init()``, ``objpool_free()``,
-  ``objpool_drop()``, and ``objpool_fini()``. Rust owns validation, alignment,
-  capacity, CPU object distribution, slot initialization callbacks,
-  partial-failure cleanup, reference-count conversion, forced release,
-  drain-and-release selection, and final cleanup callback selection. C
-  retains the packed layouts, inline pop and push paths, CPU topology and
-  allocation primitives, and refcount atomics. The native C object retains
-  only the helper boundary. C fallback and C-only configurations retain the
-  complete implementation.
+  Rust directly defines all six public GPL entries. They are
+  ``objpool_pop()``, ``objpool_push()``, ``objpool_init()``,
+  ``objpool_free()``, ``objpool_drop()``, and ``objpool_fini()``. Rust owns
+  validation, alignment, capacity, CPU object distribution, slot
+  initialization callbacks, partial-failure cleanup, reference-count
+  conversion, forced release, ring traversal, sequence transitions,
+  reserved-entry publication, drain-and-release selection, and final cleanup
+  callback selection. C retains the packed layouts, IRQ state, current CPU
+  identity, CPU topology and allocation primitives, diagnostics, and
+  refcount atomics. The native C object retains only the helper boundary. C
+  fallback and C-only configurations retain the complete implementation.
 
-  Test: All nine Native, fallback, C-only, KASAN, lockdep, and PREEMPT_RT
-  KUnit boots passed 7 of 7 cases. Native, fallback, and C-only each ran the
-  existing stress module at one and four CPUs. All six runs completed ten
-  cases with zero allocation differences. The adjacent rethook and kprobes
-  suite passed 7 of 7 cases. Native, fallback, and C-only external modules
-  linked all four GPL symbols.
+  Test: Ten Native, fallback, C-only, KASAN, and PREEMPT_RT with lockdep
+  KUnit boots passed 8 of 8 cases at SMP1 and SMP4. Native, fallback, and
+  C-only SMP4 stress runs completed ten cases with zero allocation
+  differences. The adjacent rethook and kprobes suite passed 7 of 7 cases.
+  External modules referenced all six entries in the three build classes.
+  Native imported all six GPL symbols. Fallback and C-only imported the four
+  out-of-line symbols and compiled pop and push inline.
 
 DMA coherent pool state machine
   Status: ``migrated``.
