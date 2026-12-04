@@ -3063,6 +3063,21 @@ config CGROUP_EXIT_SEQUENCE_KUNIT_TEST
 
 	  If unsure, say N.
 
+config CGROUP_CSS_KUNIT_TEST
+	bool "KUnit test for cgroup CSS references" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y
+	depends on CGROUPS
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit coverage for CSS reference dispatch,
+	  CSS_NO_REF handling, online and offline tryget behavior, release
+	  notification, and concurrent reference operations.
+
+	  The same tests run with either the inline C implementation or the
+	  native Rust implementation selected.
+
+	  If unsure, say N.
+
 config PTRACE_STOP_CONTINUE_KUNIT_TEST
 	bool "KUnit test for native ptrace stop and continue state" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y

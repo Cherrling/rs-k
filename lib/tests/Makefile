@@ -55,6 +55,7 @@ obj-$(CONFIG_TASK_FORK_CONTROL_KUNIT_TEST) += test_task_fork_control.o
 obj-$(CONFIG_TASK_FORK_PUBLICATION_KUNIT_TEST) += test_task_fork_publication.o
 obj-$(CONFIG_TASK_EXIT_ORCHESTRATION_KUNIT_TEST) += test_task_exit_orchestration.o
 obj-$(CONFIG_CGROUP_EXIT_SEQUENCE_KUNIT_TEST) += test_cgroup_exit_sequence.o
+obj-$(CONFIG_CGROUP_CSS_KUNIT_TEST) += cgroup_css_kunit.o
 obj-$(CONFIG_PTRACE_STOP_CONTINUE_KUNIT_TEST) += test_ptrace_stop_continue.o
 obj-$(CONFIG_SIGNAL_DELIVERY_KUNIT_TEST) += test_signal_delivery.o
 obj-$(CONFIG_EXECVE_TRANSITION_KUNIT_TEST) += test_execve_transition.o

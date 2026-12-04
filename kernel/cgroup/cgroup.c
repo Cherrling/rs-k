@@ -285,7 +285,7 @@ static int cgroup_addrm_files(struct cgroup_subsys_state *css,
 			      bool is_add);
 static void cgroup_rt_init(void);
 
-#ifdef CONFIG_DEBUG_CGROUP_REF
+#if defined(CONFIG_DEBUG_CGROUP_REF) && !defined(CONFIG_RUST_CGROUP_CSS)
 #define CGROUP_REF_FN_ATTRS	noinline
 #define CGROUP_REF_EXPORT(fn)	EXPORT_SYMBOL_GPL(fn);
 #include <linux/cgroup_refcnt.h>

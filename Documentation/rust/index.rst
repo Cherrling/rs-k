@@ -99,6 +99,7 @@ more details.
     native-task-fork-control
     native-task-fork-publication
     native-task-exit-orchestration
+    native-cgroup-css
     native-cgroup-exit-sequence
     native-ptrace-stop-continue
     native-signal-delivery-loop
@@ -123,6 +124,7 @@ more details.
     native-wave5-closure-state-ownership
     native-wave5-task-work-state-ownership
     native-wave5-object-pool-state-ownership
+    native-wave5-cgroup-css-lifecycle
     native-port-coverage
     dup-task-struct
     task-teardown

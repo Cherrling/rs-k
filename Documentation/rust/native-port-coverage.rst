@@ -779,6 +779,36 @@ Cgroup exit sequence
   every configuration class, a clean focused and diagnostic matrix, and
   matching callback, list, signal-group, scheduler, and reference order.
 
+Cgroup CSS references
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-cgroup-css`.
+
+  Rust directly defines ``css_get()``, ``css_get_many()``, ``css_tryget()``,
+  ``css_tryget_online()``, ``css_put()``, and ``css_put_many()``. Rust owns
+  the ``CSS_NO_REF`` decision and dispatch to the native Rust ``percpu_ref``
+  operations. C retains the CSS and reference layouts, atomic, per-CPU, and
+  RCU primitives, and the complete inline and debug-mode implementations.
+
+  Test: Native, fallback, C-only, KASAN, and PREEMPT_RT with lockdep passed
+  three focused cases at SMP1 and SMP4. Native and fallback also passed the
+  same cases with ``CONFIG_DEBUG_CGROUP_REF=y``. The concurrent case requires
+  exactly 4000 successful operations from four workers. Native, KASAN, and
+  PREEMPT_RT passed the cgroup task-exit adjacent suites. Native passed the
+  seven-case kprobes suite with debug CSS functions enabled.
+
+  Native ``rust/kernel.o`` defines all six entries and native
+  ``kernel/cgroup/cgroup.o`` defines none. Debug-enabled fallback defines all
+  six in C. Non-debug fallback and C-only keep the entries inline. Native and
+  debug-enabled fallback export all six as ``EXPORT_SYMBOL_GPL``. External
+  modules resolve all six in those configurations.
+
+  Risk: A wrong no-reference decision can touch an invalid reference count,
+  and a wrong online decision can return a dying CSS. The exit condition is
+  one production definition per mode, exact no-reference behavior, matched
+  reference accounting, correct release callbacks, clean concurrency, and
+  matching debug and fallback behavior.
+
 Ptrace stop and continue state
   Status: ``migrated``.
 

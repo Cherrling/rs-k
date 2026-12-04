@@ -2440,6 +2440,22 @@ config RUST_CGROUP_EXIT_SEQUENCE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_CGROUP_CSS
+	bool "Rust implementation of cgroup CSS references"
+	depends on RUST && CGROUPS && RUST_PERCPU_REFCOUNT
+	default y
+	help
+	  Use Rust to directly define the production css_get(), css_get_many(),
+	  css_tryget(), css_tryget_online(), css_put(), and css_put_many()
+	  entries. Rust owns CSS_NO_REF handling and dispatches references to the
+	  native per-CPU reference implementation.
+
+	  The CSS and per-CPU reference layouts, reference primitives, and the
+	  complete C inline fallback remain in C.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_PTRACE_STOP_CONTINUE
 	bool "Rust implementation of ptrace stop and continue state"
 	depends on RUST

@@ -60,6 +60,7 @@
 #include <linux/bus-rust.h>
 #include <linux/btree.h>
 #include <linux/btree-rust.h>
+#include <linux/cgroup.h>
 #include <linux/cgroup-exit-sequence-rust.h>
 #include <linux/class-rust.h>
 #include <linux/clk.h>

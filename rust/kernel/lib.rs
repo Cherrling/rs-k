@@ -136,6 +136,8 @@ mod task_fork_control;
 mod task_fork_publication;
 #[cfg(CONFIG_RUST_TASK_EXIT_ORCHESTRATION)]
 mod task_exit_orchestration;
+#[cfg(CONFIG_RUST_CGROUP_CSS)]
+mod cgroup_css;
 #[cfg(CONFIG_RUST_CGROUP_EXIT_SEQUENCE)]
 mod cgroup_exit_sequence;
 #[cfg(CONFIG_RUST_PTRACE_STOP_CONTINUE)]

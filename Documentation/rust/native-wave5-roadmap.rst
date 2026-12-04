@@ -94,11 +94,15 @@ queues, object pools, and cgroups consume their lifetime rules.
   atomics, possible-CPU queries, diagnostics, and allocation.
 
 ``cgroup-css-lifecycle``
+  Status: ``complete`` on 2026-12-04. Evidence:
+  :doc:`native-wave5-cgroup-css-lifecycle`.
+
   Direct entries: ``css_get()``, ``css_get_many()``, ``css_tryget()``,
   ``css_tryget_online()``, ``css_put()``, and ``css_put_many()``.
 
-  Rust owns ``CSS_NO_REF`` handling and reference dispatch. C retains css and
-  percpu-ref layouts and the complete inline fallback.
+  Rust owns ``CSS_NO_REF`` handling and reference dispatch. C retains CSS and
+  per-CPU reference layouts, the reference primitives, and the complete
+  inline fallback.
 
 Stage B: locks, waits, and wakeup state
 ---------------------------------------

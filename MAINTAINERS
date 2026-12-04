@@ -24362,6 +24362,7 @@ F:	Documentation/rust/native-btree-structural.rst
 F:	Documentation/rust/native-btree-traversal.rst
 F:	Documentation/rust/native-btree-visitors.rst
 F:	Documentation/rust/native-bus.rst
+F:	Documentation/rust/native-cgroup-css.rst
 F:	Documentation/rust/native-cgroup-exit-sequence.rst
 F:	Documentation/rust/native-class.rst
 F:	Documentation/rust/native-dec-and-lock.rst
@@ -24404,6 +24405,7 @@ F:	Documentation/rust/native-rtmutex-pi-transition.rst
 F:	Documentation/rust/native-signal-delivery-loop.rst
 F:	Documentation/rust/native-task-work.rst
 F:	Documentation/rust/native-tasklet-lifecycle.rst
+F:	Documentation/rust/native-wave5-cgroup-css-lifecycle.rst
 F:	Documentation/rust/native-wave5-closure-state-ownership.rst
 F:	Documentation/rust/native-wave5-lockref-kref-state-ownership.rst
 F:	Documentation/rust/native-wave5-object-pool-state-ownership.rst
@@ -24523,6 +24525,7 @@ F:	lib/tests/lockref_kunit.c
 F:	lib/tests/bitmap_ops_kunit.c
 F:	lib/tests/btree_traversal_kunit.c
 F:	lib/tests/btree_visitor_kunit.c
+F:	lib/tests/cgroup_css_kunit.c
 F:	lib/tests/test_cgroup_exit_sequence.c
 F:	lib/tests/dec_and_lock_kunit.c
 F:	lib/tests/eventpoll_ready_list_kunit.c
@@ -24603,6 +24606,7 @@ F:	rust/helpers/signal_exit.c
 F:	rust/helpers/task_fork.c
 F:	rust/kernel/btree.rs
 F:	rust/kernel/bus.rs
+F:	rust/kernel/cgroup_css.rs
 F:	rust/kernel/cgroup_exit_sequence.rs
 F:	rust/kernel/class.rs
 F:	rust/kernel/dec_and_lock.rs
