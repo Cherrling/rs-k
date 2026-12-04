@@ -185,13 +185,20 @@ task-state, and wakeup ownership.
   timeouts, and the generic ordering primitives.
 
 ``waitqueue-swait-rcuwait-state``
+  Status: ``complete`` on 2026-12-05. Evidence:
+  :doc:`native-wave5-waitqueue-swait-rcuwait-state`.
+
   Direct entries: ``waitqueue_active()``, ``wq_has_single_sleeper()``,
   ``wq_has_sleeper()``, ``init_waitqueue_entry()``,
   ``__add_wait_queue()``, ``__add_wait_queue_entry_tail()``,
   ``swait_active()``, and ``swq_has_sleeper()``.
 
-  Rust owns queue activity, entry construction, and insertion selection. C
-  retains locks, lists, task references, callbacks, and scheduler wakeups.
+  Rust owns queue activity, single-entry classification,
+  barrier-synchronized observation, default wait entry construction, and
+  insertion selection. The package also audits that all five production
+  ``rcuwait`` entries remain directly defined in Rust. C retains locks,
+  lists, task references, callbacks, scheduler wakeups, and the original
+  inline fallback.
 
 Stage C: time, IRQ, and asynchronous delivery
 ---------------------------------------------

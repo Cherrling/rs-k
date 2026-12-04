@@ -10,8 +10,10 @@ The ``CONFIG_RUST_SWAIT`` option selects an experimental native Rust
 implementation of simple wait queues. The migration keeps the existing
 ``swait_queue_head`` and ``swait_queue`` layouts and caller-facing API.
 
-Rust directly defines all ten production entry points:
+Rust directly defines all twelve production entry points:
 
+* ``swait_active()``
+* ``swq_has_sleeper()``
 * ``__init_swait_queue_head()``
 * ``swake_up_locked()``
 * ``swake_up_all_locked()``
@@ -23,9 +25,9 @@ Rust directly defines all ten production entry points:
 * ``__finish_swait()``
 * ``finish_swait()``
 
-Seven public entry points retain ordinary exports. The three internal locked
+Nine public entry points retain ordinary exports. The three internal locked
 wake, preparation, and completion entry points remain unexported. Rust
-automatic export generation omits all ten names.
+automatic export generation omits all twelve names.
 
 The original C state machine remains complete under ``#ifndef
 CONFIG_RUST_SWAIT``.
@@ -36,6 +38,7 @@ Ownership
 Rust owns:
 
 * Queue initialization and membership.
+* Lockless activity and barrier-synchronized sleeper observation.
 * FIFO selection for a single wakeup.
 * Wake-all traversal and bounded lock release.
 * Exclusive and event wait preparation and task-state ordering.
@@ -52,8 +55,8 @@ C helpers retain:
 * Task wakeup calls with scheduler flags.
 * Intrusive list insertion, deletion, splice, and empty checks.
 
-The native ``kernel/sched/swait.c`` object retains the seven ordinary export
-records and the helper bodies. It contains none of the ten production
+The native ``kernel/sched/swait.c`` object retains the nine ordinary export
+records and the helper bodies. It contains none of the twelve production
 function bodies. The helpers do not select a waiter, decide whether to wake,
 or control the wait and wake privacy protocol.
 
@@ -84,6 +87,11 @@ A single wakeup selects the first queued entry and preserves FIFO order.
 Wakeup occurs before the entry is removed, matching the original locking and
 memory-ordering protocol.
 
+``swait_active()`` tests the task list without a lock and ``swq_has_sleeper()``
+executes a full memory barrier before the same observation. These entries
+preserve the original optimization that trades the queue lock for an SMP
+barrier on the sleeper-observation path.
+
 Validation gate
 ---------------
 
@@ -105,21 +113,19 @@ The migration unit must pass these checks before integration:
 Validation record
 -----------------
 
-Validation on 2026-11-24 used base commit ``b490e17c3874``. Six x86_64
-configurations were built: native Rust, Rust fallback, C-only, generic inline
-KASAN, lockdep, and PREEMPT_RT. Each configuration passed one SMP1 boot and
-one SMP4 boot with five of five cases. Native also passed three earlier SMP4
-runs.
+Validation on 2026-12-05 used five x86_64 configurations: native Rust, Rust
+fallback, C-only, generic inline KASAN, and PREEMPT_RT with lockdep. Each
+configuration passed one SMP1 boot and one SMP4 boot with six of six cases.
 
 KASAN used Clang and LLD and initialized generic
 KernelAddressSanitizer. The lockdep image enabled ``PROVE_LOCKING``,
 ``DEBUG_LOCK_ALLOC``, ``LOCKDEP``, ``DEBUG_SPINLOCK``, and ``DEBUG_LIST``.
 The PREEMPT_RT image reported ``PREEMPT_RT`` in its kernel banner.
 
-The five cases cover queue lifecycle, signal rejection, FIFO single wakeup,
-public wake-all, and internal locked wake-all. The logs contain no
-``WARNING``, ``BUG``, Oops, failed test, kernel panic, KASAN report, lockdep
-complaint, or RCU stall.
+The six cases cover state queries, queue lifecycle, signal rejection, FIFO
+single wakeup, public wake-all, and internal locked wake-all. The logs
+contain no ``WARNING``, ``BUG``, Oops, failed test, kernel panic, KASAN report,
+lockdep complaint, or RCU stall.
 
 The native SMP4 image also passed three adjacent suites: ``completion`` with
 six cases, ``rcuwait`` with eight, and ``task_work`` with six. All 20 cases
@@ -127,16 +133,16 @@ passed. The native configuration was rebuilt with
 ``CONFIG_RCUWAIT_KUNIT_TEST=y`` before these final adjacent runs.
 
 In native, KASAN, lockdep, and PREEMPT_RT configurations, ``rust/kernel.o``
-defined all ten entry points. The native ``kernel/sched/swait.c`` object
+defined all twelve entry points. The native ``kernel/sched/swait.c`` object
 contained only the ``rust_swait_*`` primitive helpers. The fallback and C-only
-images defined the ten production entry points in C and none in Rust.
+images defined the twelve production entry points in C and none in Rust.
 
-Every configuration recorded exactly seven ordinary ``EXPORT_SYMBOL`` entries
+Every configuration recorded exactly nine ordinary ``EXPORT_SYMBOL`` entries
 and no entry for the three internal names. Rust automatic export generation
-omitted all ten production names.
+omitted all twelve production names.
 
 The native, fallback, and C-only module builds passed modpost. A temporary
-external module referenced all seven ordinary exports and linked successfully
+external module referenced all nine ordinary exports and linked successfully
 against each of those three configurations.
 
 Rustfmt, Clippy, Rustdoc, focused Sphinx generation, and
@@ -158,6 +164,7 @@ Reopen the C boundary decision if any of these conditions changes:
 
 * Kernel Rust gains safe abstractions for task state, wakeup, raw locks, or
   intrusive list membership.
+* The activity query changes its lockless or barrier-synchronized contract.
 * A supported architecture cannot use the retained raw locking helpers.
 * A helper starts to select waiters or control queue transitions.
 * The swait protocol changes FIFO order, signal handling, or lock-release

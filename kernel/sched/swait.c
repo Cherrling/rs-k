@@ -248,5 +248,7 @@ EXPORT_SYMBOL(swake_up_all);
 EXPORT_SYMBOL(prepare_to_swait_exclusive);
 EXPORT_SYMBOL(prepare_to_swait_event);
 EXPORT_SYMBOL(finish_swait);
+EXPORT_SYMBOL(swait_active);
+EXPORT_SYMBOL(swq_has_sleeper);
 
 #endif /* CONFIG_RUST_SWAIT */

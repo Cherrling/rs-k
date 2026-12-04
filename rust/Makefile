@@ -910,6 +910,14 @@ rust_non_gpl_exports := \
 	wait_for_completion_killable_timeout \
 	try_wait_for_completion \
 	completion_done \
+	init_waitqueue_entry \
+	waitqueue_active \
+	wq_has_single_sleeper \
+	wq_has_sleeper \
+	__add_wait_queue \
+	__add_wait_queue_entry_tail \
+	swait_active \
+	swq_has_sleeper \
 	recalc_sigpending \
 	__kfifo_in \
 	__kfifo_out_peek \

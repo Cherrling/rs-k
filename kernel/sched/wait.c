@@ -278,6 +278,11 @@ bool rust_waitqueue_head_is_empty(struct wait_queue_head *wq_head)
 	return list_empty(&wq_head->head);
 }
 
+bool rust_waitqueue_head_is_singular(struct wait_queue_head *wq_head)
+{
+	return list_is_singular(&wq_head->head);
+}
+
 bool rust_waitqueue_entry_is_empty(struct wait_queue_entry *wq_entry)
 {
 	return list_empty(&wq_entry->entry);
@@ -403,6 +408,12 @@ EXPORT_SYMBOL(add_wait_queue);
 EXPORT_SYMBOL(add_wait_queue_exclusive);
 EXPORT_SYMBOL(remove_wait_queue);
 EXPORT_SYMBOL(__wake_up);
+EXPORT_SYMBOL(init_waitqueue_entry);
+EXPORT_SYMBOL(waitqueue_active);
+EXPORT_SYMBOL(wq_has_single_sleeper);
+EXPORT_SYMBOL(wq_has_sleeper);
+EXPORT_SYMBOL(__add_wait_queue);
+EXPORT_SYMBOL(__add_wait_queue_entry_tail);
 
 #endif /* CONFIG_RUST_WAITQUEUE */
 

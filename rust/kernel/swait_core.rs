@@ -9,6 +9,7 @@
 use crate::{
     bindings,
     ffi::{c_char, c_int, c_long, c_uint},
+    sync::barrier::{smp_mb, Full},
 };
 use core::{mem::MaybeUninit, ptr};
 
@@ -71,6 +72,32 @@ unsafe fn list_empty(list: *mut ListHead) -> bool {
 unsafe fn list_empty_careful(list: *mut ListHead) -> bool {
     // SAFETY: The caller guarantees that `list` is a valid list head.
     unsafe { bindings::rust_swait_list_empty_careful(list) }
+}
+
+/// Tests locklessly whether a simple wait queue has entries.
+///
+/// # Safety
+///
+/// `wq` must point to an initialized simple wait queue.
+#[no_mangle]
+unsafe extern "C" fn swait_active(wq: *mut Head) -> c_int {
+    // SAFETY: The caller guarantees that `wq` is initialized.
+    let list = unsafe { queue_list(wq) };
+    // SAFETY: `list` is the task list of an initialized queue.
+    c_int::from(unsafe { !list_empty(list) })
+}
+
+/// Tests whether a simple wait queue has entries after a full memory barrier.
+///
+/// # Safety
+///
+/// `wq` must point to an initialized simple wait queue.
+#[no_mangle]
+unsafe extern "C" fn swq_has_sleeper(wq: *mut Head) -> bool {
+    // Order wait queue insertion before this lockless observation.
+    smp_mb(Full);
+    // SAFETY: The caller guarantees that `wq` is initialized.
+    unsafe { swait_active(wq) != 0 }
 }
 
 /// Returns the first wait entry in a non-empty list.

@@ -202,6 +202,50 @@ static void waitqueue_test_remove(struct wait_queue_head *wq_head,
 		remove_wait_queue(wq_head, &record->entry);
 }
 
+static void waitqueue_test_state_queries(struct kunit *test)
+{
+	struct wait_queue_entry front;
+	struct wait_queue_entry back;
+	DECLARE_WAIT_QUEUE_HEAD_ONSTACK(wq_head);
+	unsigned long flags;
+
+	init_waitqueue_entry(&front, current);
+	init_waitqueue_entry(&back, current);
+	INIT_LIST_HEAD(&front.entry);
+	INIT_LIST_HEAD(&back.entry);
+
+	KUNIT_EXPECT_EQ(test, front.flags, 0);
+	KUNIT_EXPECT_PTR_EQ(test, front.private, current);
+	KUNIT_EXPECT_TRUE(test, front.func == default_wake_function);
+	KUNIT_EXPECT_FALSE(test, waitqueue_active(&wq_head));
+	KUNIT_EXPECT_FALSE(test, wq_has_single_sleeper(&wq_head));
+	KUNIT_EXPECT_FALSE(test, wq_has_sleeper(&wq_head));
+
+	spin_lock_irqsave(&wq_head.lock, flags);
+	__add_wait_queue_entry_tail(&wq_head, &back);
+	spin_unlock_irqrestore(&wq_head.lock, flags);
+
+	KUNIT_EXPECT_TRUE(test, waitqueue_active(&wq_head));
+	KUNIT_EXPECT_TRUE(test, wq_has_single_sleeper(&wq_head));
+	KUNIT_EXPECT_TRUE(test, wq_has_sleeper(&wq_head));
+
+	spin_lock_irqsave(&wq_head.lock, flags);
+	__add_wait_queue(&wq_head, &front);
+	spin_unlock_irqrestore(&wq_head.lock, flags);
+
+	KUNIT_EXPECT_TRUE(test, waitqueue_active(&wq_head));
+	KUNIT_EXPECT_FALSE(test, wq_has_single_sleeper(&wq_head));
+	KUNIT_EXPECT_TRUE(test, wq_has_sleeper(&wq_head));
+
+	spin_lock_irqsave(&wq_head.lock, flags);
+	KUNIT_EXPECT_PTR_EQ(test, wq_head.head.next, &front.entry);
+	KUNIT_EXPECT_PTR_EQ(test, front.entry.next, &back.entry);
+	__remove_wait_queue(&wq_head, &front);
+	__remove_wait_queue(&wq_head, &back);
+	spin_unlock_irqrestore(&wq_head.lock, flags);
+	KUNIT_EXPECT_FALSE(test, waitqueue_active(&wq_head));
+}
+
 static void waitqueue_test_entry_order(struct kunit *test)
 {
 	struct waitqueue_test_record normal1;
@@ -833,6 +877,7 @@ cleanup:
 }
 
 static struct kunit_case waitqueue_test_cases[] = {
+	KUNIT_CASE(waitqueue_test_state_queries),
 	KUNIT_CASE(waitqueue_test_entry_order),
 	KUNIT_CASE(waitqueue_test_priority_exclusive),
 	KUNIT_CASE(waitqueue_test_init_wait_entry),

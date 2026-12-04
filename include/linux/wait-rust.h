@@ -26,6 +26,7 @@ void rust_waitqueue_list_del_init(struct list_head *entry);
 void rust_waitqueue_list_del_init_careful(struct list_head *entry);
 void rust_waitqueue_list_init(struct list_head *entry);
 bool rust_waitqueue_head_is_empty(struct wait_queue_head *wq_head);
+bool rust_waitqueue_head_is_singular(struct wait_queue_head *wq_head);
 bool rust_waitqueue_entry_is_empty(struct wait_queue_entry *wq_entry);
 bool rust_waitqueue_entry_is_empty_careful(struct wait_queue_entry *wq_entry);
 void rust_waitqueue_set_current_state(unsigned int state);

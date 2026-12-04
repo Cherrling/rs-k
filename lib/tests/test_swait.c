@@ -85,6 +85,36 @@ static void swait_test_stop_workers(struct task_struct **tasks,
 	}
 }
 
+static void swait_test_state_queries(struct kunit *test)
+{
+	struct swait_queue_head queue;
+	struct swait_queue wait;
+	unsigned long flags;
+
+	init_swait_queue_head(&queue);
+	INIT_LIST_HEAD(&wait.task_list);
+
+	KUNIT_EXPECT_FALSE(test, swait_active(&queue));
+	KUNIT_EXPECT_FALSE(test, swq_has_sleeper(&queue));
+
+	raw_spin_lock_irqsave(&queue.lock, flags);
+	__prepare_to_swait(&queue, &wait);
+	raw_spin_unlock_irqrestore(&queue.lock, flags);
+
+	KUNIT_EXPECT_TRUE(test, swait_active(&queue));
+	KUNIT_EXPECT_TRUE(test, swq_has_sleeper(&queue));
+	KUNIT_EXPECT_PTR_EQ(test, wait.task, current);
+	KUNIT_EXPECT_FALSE(test, list_empty(&wait.task_list));
+
+	raw_spin_lock_irqsave(&queue.lock, flags);
+	__finish_swait(&queue, &wait);
+	raw_spin_unlock_irqrestore(&queue.lock, flags);
+
+	KUNIT_EXPECT_FALSE(test, swait_active(&queue));
+	KUNIT_EXPECT_FALSE(test, swq_has_sleeper(&queue));
+	KUNIT_EXPECT_TRUE(test, list_empty(&wait.task_list));
+}
+
 static void swait_test_queue_lifecycle(struct kunit *test)
 {
 	struct swait_queue_head queue;
@@ -298,6 +328,7 @@ cleanup:
 }
 
 static struct kunit_case swait_test_cases[] = {
+	KUNIT_CASE(swait_test_state_queries),
 	KUNIT_CASE(swait_test_queue_lifecycle),
 	KUNIT_CASE(swait_test_event_signal),
 	KUNIT_CASE(swait_test_fifo_wake_one),

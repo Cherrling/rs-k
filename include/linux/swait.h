@@ -118,10 +118,14 @@ extern void __init_swait_queue_head(struct swait_queue_head *q, const char *name
  * Also note that this 'optimization' trades a spin_lock() for an smp_mb(),
  * which (when the lock is uncontended) are of roughly equal cost.
  */
+#ifdef CONFIG_RUST_SWAIT
+int swait_active(struct swait_queue_head *wq);
+#else
 static inline int swait_active(struct swait_queue_head *wq)
 {
 	return !list_empty(&wq->task_list);
 }
+#endif
 
 /**
  * swq_has_sleeper - check if there are any waiting processes
@@ -131,6 +135,9 @@ static inline int swait_active(struct swait_queue_head *wq)
  *
  * Please refer to the comment for swait_active.
  */
+#ifdef CONFIG_RUST_SWAIT
+bool swq_has_sleeper(struct swait_queue_head *wq);
+#else
 static inline bool swq_has_sleeper(struct swait_queue_head *wq)
 {
 	/*
@@ -143,6 +150,7 @@ static inline bool swq_has_sleeper(struct swait_queue_head *wq)
 	smp_mb();
 	return swait_active(wq);
 }
+#endif
 
 extern void swake_up_one(struct swait_queue_head *q);
 extern void swake_up_all(struct swait_queue_head *q);

@@ -17,6 +17,11 @@ ordering.
 
 The complete C implementation remains available when the option is disabled.
 
+Wave 5 re-audited all five production entry points as part of the
+`waitqueue-swait-rcuwait-state` package. Native images define every body
+directly in ``rust/kernel/rcuwait.rs``. The retained C objects contain export
+metadata only. No C wrapper forwards a production entry into Rust.
+
 Ownership
 ---------
 

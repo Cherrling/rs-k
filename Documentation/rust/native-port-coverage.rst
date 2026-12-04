@@ -286,33 +286,37 @@ Queued read-write spinlock state machine and public entries
 Simple wait queue state machine
   Status: ``migrated``.
 
-  Evidence: :doc:`swait`.
+  Evidence: :doc:`swait`,
+  :doc:`native-wave5-waitqueue-swait-rcuwait-state`.
 
-  Rust directly defines the ten public initialization, wake, preparation,
-  signal, and completion entry points. Rust owns queue membership, FIFO wake
-  selection, bounded wake-all traversal, task-state ordering, signal
-  rejection, cleanup, and internal locked wake-all decisions. C retains the
-  shared layouts and construction macros, raw lock and list helpers, task,
-  signal, and scheduler primitives, and the original export classes. C
-  fallback configurations retain the complete implementations. All 12 KUnit
-  boots passed 5 of 5 cases, the adjacent SMP4 suites passed 20 of 20 cases,
-  and the module ABI test linked all seven ordinary exports.
+  Rust directly defines twelve production initialization, wake, preparation,
+  active-query, signal, and completion entry points. Rust owns queue
+  membership, lockless activity, barrier-synchronized sleeper observation,
+  FIFO wake selection, bounded wake-all traversal, task-state ordering,
+  signal rejection, cleanup, and internal locked wake-all decisions. C
+  retains the shared layouts and construction macros, raw lock and list
+  helpers, task, signal, and scheduler primitives, and the original export
+  classes. C fallback configurations retain the complete implementations.
+  Five configurations passed SMP1 and SMP4 with 6 of 6 cases. The module ABI
+  test imported all nine ordinary exports.
 
 Wait queue state machine
   Status: ``migrated``.
 
-  Evidence: :doc:`waitqueue`.
+  Evidence: :doc:`waitqueue`,
+  :doc:`native-wave5-waitqueue-swait-rcuwait-state`.
 
-  Rust directly defines all 24 public and internal wake, entry-operation,
-  preparation, signal, completion, woken, and locked-wait entry points. Rust
-  owns entry ordering, callback selection, autoremove and woken transitions,
-  signal rejection, task-state ordering, finish cleanup, callback traversal,
-  exclusive accounting, wake variants, and POLLFREE traversal. C retains the
-  shared layouts, locking, intrusive list, scheduler, signal, barrier, poll,
-  task, and timeout primitives, plus ordinary export metadata. C fallback
-  configurations retain the complete implementation. All 12 focused KUnit
-  boots passed 18 of 18 cases, the native SMP4 adjacent suites passed 69 of
-  69 cases, and the module ABI test linked all 22 exports.
+  Rust directly defines all 30 public and internal wake, state-query,
+  entry-construction, insertion, preparation, signal, completion, woken, and
+  locked-wait entry points. Rust owns entry ordering, single-entry
+  classification, barrier-synchronized observation, callback selection,
+  autoremove and woken transitions, signal rejection, task-state ordering,
+  finish cleanup, callback traversal, exclusive accounting, wake variants,
+  and POLLFREE traversal. C retains the shared layouts, locking, intrusive
+  list, scheduler, signal, barrier, poll, task, and timeout primitives, plus
+  ordinary export metadata. C fallback configurations retain the complete
+  implementation. Five configurations passed SMP1 and SMP4 with 19 of 19
+  cases. The module ABI test imported all 21 ordinary exports.
 
 Bit and variable wait state machine
   Status: ``migrated``.
@@ -341,7 +345,9 @@ RCU wait lifecycle
   and the original export classes. C fallback configurations retain the
   complete inline and out-of-line implementations. All 20 final KUnit boots
   passed 8 of 8 cases, the adjacent SMP4 suites passed 23 of 23 cases, and
-  the module ABI test linked all eight symbols.
+  the module ABI test linked all eight symbols. The Wave 5 state package
+  audited all five production entries and confirmed that Rust defines each
+  body directly. Native builds contain no C forwarding wrapper.
 
 Closure reference and wait lifecycle
   Status: ``migrated``.
@@ -6012,13 +6018,13 @@ Simple wait export metadata
 
   Owner: ``kernel/sched/swait.c`` and ``rust/Makefile``.
 
-  Reason: Seven public symbols retain ordinary non-GPL exports, while
+  Reason: Nine public symbols retain ordinary non-GPL exports, while
   ``swake_up_all_locked()``, ``__prepare_to_swait()``, and ``__finish_swait()``
   remain unexported and generated Rust exports use the GPL class.
 
-  Test: ``vmlinux.symvers`` records seven ``EXPORT_SYMBOL`` entries, no entry
+  Test: ``vmlinux.symvers`` records nine ``EXPORT_SYMBOL`` entries, no entry
   for the three internal names, and the generated Rust export lists exclude
-  all ten names.
+  all twelve names.
 
   Risk: A duplicate export or class change can expose an internal interface
   or break module compatibility.
@@ -6071,11 +6077,11 @@ Wait queue export metadata
 
   Owner: ``kernel/sched/wait.c`` and ``rust/Makefile``.
 
-  Reason: Fifteen production symbols retain ordinary non-GPL exports, seven
-  retain GPL exports, and two remain unexported. C emits the ordinary records
-  while Rust automatic generation emits only the GPL class.
+  Reason: Twenty-one production symbols retain ordinary non-GPL exports,
+  seven retain GPL exports, and two remain unexported. C emits the ordinary
+  records while Rust automatic generation emits only the GPL class.
 
-  Test: ``vmlinux.symvers`` records exactly 15 ordinary entries, seven GPL
+  Test: ``vmlinux.symvers`` records exactly 21 ordinary entries, seven GPL
   entries, and no entry for the two internal names. Generated Rust export
   lists omit every ordinary and unexported name.
 

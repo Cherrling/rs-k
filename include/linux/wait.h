@@ -77,12 +77,18 @@ extern void __init_waitqueue_head(struct wait_queue_head *wq_head, const char *n
 # define DECLARE_WAIT_QUEUE_HEAD_ONSTACK(name) DECLARE_WAIT_QUEUE_HEAD(name)
 #endif
 
-static inline void init_waitqueue_entry(struct wait_queue_entry *wq_entry, struct task_struct *p)
+#ifdef CONFIG_RUST_WAITQUEUE
+void init_waitqueue_entry(struct wait_queue_entry *wq_entry,
+			  struct task_struct *p);
+#else
+static inline void init_waitqueue_entry(struct wait_queue_entry *wq_entry,
+					struct task_struct *p)
 {
 	wq_entry->flags		= 0;
 	wq_entry->private	= p;
 	wq_entry->func		= default_wake_function;
 }
+#endif
 
 static inline void
 init_waitqueue_func_entry(struct wait_queue_entry *wq_entry, wait_queue_func_t func)
@@ -122,10 +128,14 @@ init_waitqueue_func_entry(struct wait_queue_entry *wq_entry, wait_queue_func_t f
  * Also note that this 'optimization' trades a spin_lock() for an smp_mb(),
  * which (when the lock is uncontended) are of roughly equal cost.
  */
+#ifdef CONFIG_RUST_WAITQUEUE
+int waitqueue_active(struct wait_queue_head *wq_head);
+#else
 static inline int waitqueue_active(struct wait_queue_head *wq_head)
 {
 	return !list_empty(&wq_head->head);
 }
+#endif
 
 /**
  * wq_has_single_sleeper - check if there is only one sleeper
@@ -135,10 +145,14 @@ static inline int waitqueue_active(struct wait_queue_head *wq_head)
  *
  * Please refer to the comment for waitqueue_active.
  */
+#ifdef CONFIG_RUST_WAITQUEUE
+bool wq_has_single_sleeper(struct wait_queue_head *wq_head);
+#else
 static inline bool wq_has_single_sleeper(struct wait_queue_head *wq_head)
 {
 	return list_is_singular(&wq_head->head);
 }
+#endif
 
 /**
  * wq_has_sleeper - check if there are any waiting processes
@@ -148,6 +162,9 @@ static inline bool wq_has_single_sleeper(struct wait_queue_head *wq_head)
  *
  * Please refer to the comment for waitqueue_active.
  */
+#ifdef CONFIG_RUST_WAITQUEUE
+bool wq_has_sleeper(struct wait_queue_head *wq_head);
+#else
 static inline bool wq_has_sleeper(struct wait_queue_head *wq_head)
 {
 	/*
@@ -160,6 +177,7 @@ static inline bool wq_has_sleeper(struct wait_queue_head *wq_head)
 	smp_mb();
 	return waitqueue_active(wq_head);
 }
+#endif
 
 extern void add_wait_queue(struct wait_queue_head *wq_head, struct wait_queue_entry *wq_entry);
 extern void add_wait_queue_exclusive(struct wait_queue_head *wq_head, struct wait_queue_entry *wq_entry);
@@ -168,7 +186,12 @@ extern int add_wait_queue_priority_exclusive(struct wait_queue_head *wq_head,
 					     struct wait_queue_entry *wq_entry);
 extern void remove_wait_queue(struct wait_queue_head *wq_head, struct wait_queue_entry *wq_entry);
 
-static inline void __add_wait_queue(struct wait_queue_head *wq_head, struct wait_queue_entry *wq_entry)
+#ifdef CONFIG_RUST_WAITQUEUE
+void __add_wait_queue(struct wait_queue_head *wq_head,
+		      struct wait_queue_entry *wq_entry);
+#else
+static inline void __add_wait_queue(struct wait_queue_head *wq_head,
+				    struct wait_queue_entry *wq_entry)
 {
 	struct list_head *head = &wq_head->head;
 	struct wait_queue_entry *wq;
@@ -180,6 +203,7 @@ static inline void __add_wait_queue(struct wait_queue_head *wq_head, struct wait
 	}
 	list_add(&wq_entry->entry, head);
 }
+#endif
 
 /*
  * Used for wake-one threads:
@@ -191,10 +215,17 @@ __add_wait_queue_exclusive(struct wait_queue_head *wq_head, struct wait_queue_en
 	__add_wait_queue(wq_head, wq_entry);
 }
 
-static inline void __add_wait_queue_entry_tail(struct wait_queue_head *wq_head, struct wait_queue_entry *wq_entry)
+#ifdef CONFIG_RUST_WAITQUEUE
+void __add_wait_queue_entry_tail(struct wait_queue_head *wq_head,
+				 struct wait_queue_entry *wq_entry);
+#else
+static inline void
+__add_wait_queue_entry_tail(struct wait_queue_head *wq_head,
+			    struct wait_queue_entry *wq_entry)
 {
 	list_add_tail(&wq_entry->entry, &wq_head->head);
 }
+#endif
 
 static inline void
 __add_wait_queue_entry_tail_exclusive(struct wait_queue_head *wq_head, struct wait_queue_entry *wq_entry)

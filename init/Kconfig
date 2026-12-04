@@ -896,8 +896,9 @@ config RUST_SWAIT
 	default y
 	help
 	  Use Rust for the production simple wait queue state machine.  This
-	  includes queue membership, wake selection, signal handling, and
-	  completion of a wait.
+	  includes lockless active and barrier-synchronized sleeper queries,
+	  queue membership, wake selection, signal handling, and completion of a
+	  wait.
 
 	  Rust directly defines every production entry point. Raw locking, task
 	  state changes, wakeups, intrusive list primitives, and the original
@@ -4710,12 +4711,14 @@ config RUST_WAITQUEUE
 	default y
 	help
 	  Use Rust for the production wait queue state machine, and define its
-	  public entry points directly in Rust.  This includes entry flags and
-	  ordering, wait entry initialization and autoremove, woken wait flag
-	  transitions and bit-key filtering, wait preparation, interruptible
-	  locked waits, task state transitions, signal rejection, finish cleanup,
-	  callback traversal, negative callback termination, normal and
-	  synchronized wake flags, current-CPU wakeup, exclusive wake accounting,
+	  public entry points directly in Rust.  This includes lockless active,
+	  single-sleeper, and barrier-synchronized sleeper queries; default wait
+	  entry construction; priority-aware and tail insertion; entry flags and
+	  ordering; wait entry initialization and autoremove; woken wait flag
+	  transitions and bit-key filtering; wait preparation; interruptible
+	  locked waits; task state transitions; signal rejection; finish cleanup;
+	  callback traversal; negative callback termination; normal and
+	  synchronized wake flags; current-CPU wakeup; exclusive wake accounting;
 	  and POLLFREE handling.
 
 	  Raw locking, intrusive list primitives, scheduler state stores, SMP

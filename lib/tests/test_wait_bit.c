@@ -74,6 +74,16 @@ static int wait_bit_test_scheduler_action(struct wait_bit_key *key, int mode)
 	return 0;
 }
 
+static void wait_bit_test_wait_for_stop(void)
+{
+	while (!kthread_should_stop()) {
+		set_current_state(TASK_IDLE);
+		if (!kthread_should_stop())
+			schedule();
+	}
+	__set_current_state(TASK_RUNNING);
+}
+
 static int wait_bit_test_worker_thread(void *data)
 {
 	struct wait_bit_test_worker *worker = data;
@@ -97,6 +107,7 @@ static int wait_bit_test_worker_thread(void *data)
 		clear_bit(0, &worker->word);
 
 	atomic_inc(&worker->done);
+	wait_bit_test_wait_for_stop();
 	return 0;
 }
 

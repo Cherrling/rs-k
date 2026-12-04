@@ -106,6 +106,79 @@ unsafe fn add_tail_locked(wq_head: *mut Head, entry: *mut Entry) {
     };
 }
 
+/// Initializes a default wait queue entry for a task.
+///
+/// # Safety
+///
+/// `wq_entry` must point to writable entry storage. `task` must remain valid
+/// for the lifetime of the entry.
+#[no_mangle]
+unsafe extern "C" fn init_waitqueue_entry(wq_entry: *mut Entry, task: *mut bindings::task_struct) {
+    // SAFETY: The caller guarantees that `wq_entry` is writable.
+    unsafe {
+        (*wq_entry).flags = 0;
+        (*wq_entry).private = task.cast();
+        (*wq_entry).func = Some(bindings::default_wake_function);
+    }
+}
+
+/// Tests locklessly whether a wait queue has entries.
+///
+/// # Safety
+///
+/// `wq_head` must point to an initialized wait queue.
+#[no_mangle]
+unsafe extern "C" fn waitqueue_active(wq_head: *mut Head) -> c_int {
+    // SAFETY: The caller guarantees that `wq_head` is initialized.
+    c_int::from(unsafe { !bindings::rust_waitqueue_head_is_empty(wq_head) })
+}
+
+/// Tests whether a wait queue has exactly one entry.
+///
+/// # Safety
+///
+/// `wq_head` must point to an initialized wait queue.
+#[no_mangle]
+unsafe extern "C" fn wq_has_single_sleeper(wq_head: *mut Head) -> bool {
+    // SAFETY: The caller guarantees that `wq_head` is initialized.
+    unsafe { bindings::rust_waitqueue_head_is_singular(wq_head) }
+}
+
+/// Tests whether a wait queue has entries after a full memory barrier.
+///
+/// # Safety
+///
+/// `wq_head` must point to an initialized wait queue.
+#[no_mangle]
+unsafe extern "C" fn wq_has_sleeper(wq_head: *mut Head) -> bool {
+    // Order wait queue insertion before this lockless observation.
+    smp_mb(Full);
+    // SAFETY: The caller guarantees that `wq_head` is initialized.
+    unsafe { waitqueue_active(wq_head) != 0 }
+}
+
+/// Adds an entry after the priority prefix while the queue lock is held.
+///
+/// # Safety
+///
+/// `wq_head` and `wq_entry` must be valid, and the queue lock must be held.
+#[no_mangle]
+unsafe extern "C" fn __add_wait_queue(wq_head: *mut Head, wq_entry: *mut Entry) {
+    // SAFETY: The caller satisfies the locked insertion contract.
+    unsafe { add_locked(wq_head, wq_entry) };
+}
+
+/// Adds an entry to the queue tail while the queue lock is held.
+///
+/// # Safety
+///
+/// `wq_head` and `wq_entry` must be valid, and the queue lock must be held.
+#[no_mangle]
+unsafe extern "C" fn __add_wait_queue_entry_tail(wq_head: *mut Head, wq_entry: *mut Entry) {
+    // SAFETY: The caller satisfies the locked insertion contract.
+    unsafe { add_tail_locked(wq_head, wq_entry) };
+}
+
 /// Removes an entry while the queue lock is held.
 ///
 /// # Safety

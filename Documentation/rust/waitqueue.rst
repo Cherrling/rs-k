@@ -10,11 +10,15 @@ The ``CONFIG_RUST_WAITQUEUE`` option selects a native Rust implementation of
 the wait queue state machine. The migration keeps the existing
 ``wait_queue_head`` and ``wait_queue_entry`` layouts and caller-facing API.
 
-Rust directly defines all 24 production entry points. The complete original C
+Rust directly defines all 30 production entry points. The complete original C
 implementation remains available under ``#ifndef CONFIG_RUST_WAITQUEUE``.
 
 Rust owns these production decisions:
 
+* Lockless queue activity and single-entry classification.
+* Full-barrier ordering before sleeper observation.
+* Default wait entry flag, task, and callback construction.
+* Priority-prefix and tail insertion selection.
 * Wait entry flags and insertion order.
 * Wait entry initialization and callback selection.
 * Autoremove decisions after scheduler wake results.
@@ -41,6 +45,12 @@ Entry points and ownership
 
 Rust directly defines these ordinary-export entry points:
 
+* ``init_waitqueue_entry()``
+* ``waitqueue_active()``
+* ``wq_has_single_sleeper()``
+* ``wq_has_sleeper()``
+* ``__add_wait_queue()``
+* ``__add_wait_queue_entry_tail()``
 * ``add_wait_queue()``
 * ``add_wait_queue_exclusive()``
 * ``remove_wait_queue()``
@@ -73,12 +83,20 @@ Rust directly defines these unexported entry points:
 * ``__wake_up_pollfree()``
 
 The ordinary symbols retain their ``EXPORT_SYMBOL`` class through metadata in
-``kernel/sched/wait.c``. Rust automatic export generation omits all 15
+``kernel/sched/wait.c``. Rust automatic export generation omits all 21
 ordinary names and both unexported names. It emits the seven GPL exports.
 
 ``init_wait_entry()`` reads the current task in Rust and installs the
 Rust-defined ``autoremove_wake_function()`` callback. The C boundary has no
 initialization adapter.
+
+``init_waitqueue_entry()`` writes the zero flag state, caller-supplied task,
+and ``default_wake_function()`` callback directly in Rust. The state queries
+call narrow C list predicates, and ``wq_has_sleeper()`` executes the kernel
+full barrier before it observes the queue. The locked insertion entries call
+the existing Rust insertion helpers. Priority entries are placed after the
+existing priority prefix, and tail entries are appended without a flag
+change.
 
 The production state machine is in ``rust/kernel/waitqueue_core.rs``. The
 native scheduler utility object contains only the narrow primitive helpers and
@@ -200,12 +218,11 @@ The migration unit must pass these checks before integration:
 Validation results
 ------------------
 
-Validation on 2026-11-24 used base commit ``dd322f0ac6f5``. Six x86_64
-configurations were built: native Rust, Rust fallback, C-only, generic inline
-KASAN, lockdep, and PREEMPT_RT. Native, fallback, C-only, lockdep, and
-PREEMPT_RT used GCC 16.2. KASAN used Clang 21.1.8 and LLD. Each configuration
-passed one SMP1 boot and one SMP4 boot with eighteen of eighteen cases. The 12
-boots executed 216 cases without a failure or skip.
+Validation on 2026-12-05 used five x86_64 configurations: native Rust, Rust
+fallback, C-only, generic inline KASAN, and PREEMPT_RT with lockdep. All five
+builds used Clang and LLD. Each configuration passed one SMP1 boot and one
+SMP4 boot with nineteen of nineteen cases. The ten boots executed 190 cases
+without a failure or skip.
 
 KASAN initialized generic KernelAddressSanitizer. The lockdep image enabled
 ``PROVE_LOCKING``, ``DEBUG_LOCK_ALLOC``, ``LOCKDEP``, ``DEBUG_SPINLOCK``, and
@@ -213,19 +230,19 @@ KASAN initialized generic KernelAddressSanitizer. The lockdep image enabled
 banner. The logs contain no ``WARNING``, ``BUG``, Oops, failed test, kernel
 panic, KASAN report, lockdep complaint, or RCU stall.
 
-The native SMP4 image also passed six adjacent suites: ``completion`` with six
-cases, ``rcuwait`` with eight, ``sched_wake`` with 37, ``swait`` with five,
-``task_work`` with six, and ``wait_bit`` with seven. All 69 cases passed.
+Native, KASAN, and PREEMPT_RT SMP4 runs also passed adjacent suites for
+``completion``, ``semaphore``, and ``dec_and_lock``. All 60 selected cases
+passed.
 
-In native, KASAN, lockdep, and PREEMPT_RT, ``rust/kernel.o`` defined all 24
+In native, KASAN, lockdep, and PREEMPT_RT, ``rust/kernel.o`` defined all 30
 entry points. The native C scheduler object, built from ``wait.c``, contained
-none of those definitions and retained 27 primitive helpers. The fallback and
-C-only images defined all 24 entry points in the C scheduler object and none
+none of those definitions and retained 28 primitive helpers. The fallback and
+C-only images defined all 30 entry points in the C scheduler object and none
 in Rust.
 
-Every configuration recorded exactly 15 ordinary ``EXPORT_SYMBOL`` entries,
+Every configuration recorded exactly 21 ordinary ``EXPORT_SYMBOL`` entries,
 seven GPL entries, no entry for either unexported entry point, and no duplicate
-wait queue export. Rust automatic export generation omitted all 17 ordinary
+wait queue export. Rust automatic export generation omitted all 23 ordinary
 and unexported names and emitted the seven GPL names.
 
 Native, fallback, and C-only module builds passed modpost. A temporary
@@ -245,6 +262,8 @@ Reopen the C boundary decision if any of these conditions changes:
 
 * Kernel Rust gains safe abstractions for raw spinlocks, lockdep assertions,
   scheduler flags, poll keys, or intrusive list traversal.
+* The lockless state query requires a stronger ordering contract.
+* Default wait entry construction gains another field or callback.
 * The exclusive wake accounting or callback return protocol changes.
 * The wait entry flag or priority ordering contract changes.
 * Scheduler state barriers, signal eligibility, or finish ordering changes.
