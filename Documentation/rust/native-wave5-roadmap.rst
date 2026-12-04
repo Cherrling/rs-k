@@ -104,6 +104,16 @@ queues, object pools, and cgroups consume their lifetime rules.
   per-CPU reference layouts, the reference primitives, and the complete
   inline fallback.
 
+Stage A gate
+~~~~~~~~~~~~
+
+Status: ``passed`` on 2026-12-04. Evidence:
+:doc:`native-wave5-stage-a`.
+
+All seven packages are complete. The final Native image passed all 57 Stage A
+cases at SMP1 and SMP4, and the final five-configuration diagnostic matrix
+passed 30 of 30 cases.
+
 Stage B: locks, waits, and wakeup state
 ---------------------------------------
 
