@@ -126,6 +126,7 @@ more details.
     native-wave5-object-pool-state-ownership
     native-wave5-cgroup-css-lifecycle
     native-wave5-stage-a
+    native-wave5-mutex-owner-state
     native-port-coverage
     dup-task-struct
     task-teardown

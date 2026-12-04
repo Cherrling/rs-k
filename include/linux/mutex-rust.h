@@ -41,9 +41,23 @@ struct mutex_waiter {
 
 #ifdef CONFIG_RUST_MUTEX
 
-void rust_mutex_init_generic(struct mutex *lock);
-void rust_mutex_init_lockdep(struct mutex *lock, const char *name,
-			     struct lock_class_key *key);
+void rust_mutex_init_owner(struct mutex *lock);
+void rust_mutex_init_wait_lock(struct mutex *lock);
+#ifdef CONFIG_MUTEX_SPIN_ON_OWNER
+void rust_mutex_init_osq(struct mutex *lock);
+#endif
+void rust_mutex_debug_init(struct mutex *lock);
+#ifdef CONFIG_DEBUG_LOCK_ALLOC
+void rust_mutex_init_lockdep_map(struct mutex *lock, const char *name,
+				 struct lock_class_key *key);
+#endif
+#ifdef CONFIG_DEBUG_MUTEXES
+void rust_mutex_warn_locked_on_destroy(struct mutex *lock);
+#endif
+#if defined(CONFIG_DEBUG_MUTEXES) && defined(CONFIG_MUTEX_KUNIT_TEST)
+void rust_mutex_test_fail_devm_add(void);
+bool rust_mutex_test_should_fail_devm_add(void);
+#endif
 void rust_mutex_might_sleep(void);
 void rust_mutex_preempt_disable(void);
 void rust_mutex_preempt_enable(void);

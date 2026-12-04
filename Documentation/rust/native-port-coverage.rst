@@ -219,12 +219,16 @@ Counting semaphore state machine
 Mutex protocol and public entries
   Status: ``migrated``.
 
-  Evidence: :doc:`mutex`.
+  Evidence: :doc:`mutex`,
+  :doc:`native-wave5-mutex-owner-state`.
 
-  Rust directly defines thirteen non-debug initialization, query, lock,
+  Rust directly defines fourteen non-debug initialization, query, lock,
   trylock, I/O wait, unlock, and wait/wound entry points. With
-  ``CONFIG_DEBUG_LOCK_ALLOC`` it defines fourteen nested and nest-lock
-  entries. Rust owns owner encoding, fast acquisition and release,
+  ``CONFIG_DEBUG_LOCK_ALLOC`` it defines fifteen nested and nest-lock
+  entries. With ``CONFIG_DEBUG_MUTEXES`` it also defines
+  ``mutex_destroy()`` and ``__devm_mutex_init()``. Rust owns owner encoding,
+  initial state order, lockdep selection, debug destruction, managed-device
+  callback selection, registration rollback, fast acquisition and release,
   contention trylock, wait/wound context checks, handoff requests, direct
   pickup, slow-path selection, and slow-unlock state preparation. C retains
   the shared layouts, atomics and memory ordering, lockdep and lock-stat

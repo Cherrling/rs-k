@@ -80,6 +80,7 @@ void debug_mutex_init(struct mutex *lock)
 	lock->magic = lock;
 }
 
+#ifndef CONFIG_RUST_MUTEX
 static void devm_mutex_release(void *res)
 {
 	mutex_destroy(res);
@@ -104,5 +105,15 @@ void mutex_destroy(struct mutex *lock)
 	DEBUG_LOCKS_WARN_ON(mutex_is_locked(lock));
 	lock->magic = NULL;
 }
-
 EXPORT_SYMBOL_GPL(mutex_destroy);
+
+#else
+EXPORT_SYMBOL_GPL(__devm_mutex_init);
+EXPORT_SYMBOL_GPL(mutex_destroy);
+
+void rust_mutex_warn_locked_on_destroy(struct mutex *lock)
+{
+	DEBUG_LOCKS_WARN_ON(mutex_is_locked(lock));
+}
+
+#endif /* !CONFIG_RUST_MUTEX */

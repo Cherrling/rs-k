@@ -86,22 +86,31 @@ do {									\
 #define DEFINE_MUTEX(mutexname) \
 	struct mutex mutexname = __MUTEX_INITIALIZER(mutexname)
 
+#ifdef CONFIG_RUST_MUTEX
+void __mutex_init(struct mutex *lock, const char *name,
+		  struct lock_class_key *key);
+#endif
+
 #ifdef CONFIG_DEBUG_LOCK_ALLOC
 void mutex_init_lockdep(struct mutex *lock, const char *name, struct lock_class_key *key);
 
+#ifndef CONFIG_RUST_MUTEX
 static inline void __mutex_init(struct mutex *lock, const char *name,
 				struct lock_class_key *key)
 {
 	mutex_init_lockdep(lock, name, key);
 }
+#endif
 #else
 extern void mutex_init_generic(struct mutex *lock);
 
+#ifndef CONFIG_RUST_MUTEX
 static inline void __mutex_init(struct mutex *lock, const char *name,
 				struct lock_class_key *key)
 {
 	mutex_init_generic(lock);
 }
+#endif
 #endif /* !CONFIG_DEBUG_LOCK_ALLOC */
 
 /**

@@ -44,6 +44,7 @@
 # define MUTEX_WARN_ON(cond)
 #endif
 
+#ifndef CONFIG_RUST_MUTEX
 static void __mutex_init_generic(struct mutex *lock)
 {
 	atomic_long_set(&lock->owner, 0);
@@ -55,6 +56,7 @@ static void __mutex_init_generic(struct mutex *lock)
 #endif
 	debug_mutex_init(lock);
 }
+#endif
 
 static inline struct task_struct *__owner_task(unsigned long owner)
 {
@@ -85,6 +87,42 @@ unsigned long mutex_get_owner(struct mutex *lock)
 #endif
 
 #ifdef CONFIG_RUST_MUTEX
+EXPORT_SYMBOL(__mutex_init);
+
+void rust_mutex_init_owner(struct mutex *lock)
+{
+	atomic_long_set(&lock->owner, 0);
+}
+
+void rust_mutex_init_wait_lock(struct mutex *lock)
+{
+	raw_spin_lock_init(&lock->wait_lock);
+}
+
+#ifdef CONFIG_MUTEX_SPIN_ON_OWNER
+void rust_mutex_init_osq(struct mutex *lock)
+{
+	osq_lock_init(&lock->osq);
+}
+#endif
+
+void rust_mutex_debug_init(struct mutex *lock)
+{
+	debug_mutex_init(lock);
+}
+
+#ifdef CONFIG_DEBUG_LOCK_ALLOC
+void rust_mutex_init_lockdep_map(struct mutex *lock, const char *name,
+				 struct lock_class_key *key)
+{
+	/*
+	 * Make sure we are not reinitializing a held lock:
+	 */
+	debug_check_no_locks_freed((void *)lock, sizeof(*lock));
+	lockdep_init_map_wait(&lock->dep_map, name, key, 0, LD_WAIT_SLEEP);
+}
+#endif
+
 void rust_mutex_might_sleep(void)
 {
 	might_sleep();
@@ -240,14 +278,12 @@ static inline bool __mutex_trylock(struct mutex *lock)
  * There is nothing that would stop spreading the lockdep annotations outwards
  * except more code.
  */
-#ifdef CONFIG_RUST_MUTEX
-void rust_mutex_init_generic(struct mutex *lock)
-#else
+#ifndef CONFIG_RUST_MUTEX
 void mutex_init_generic(struct mutex *lock)
-#endif
 {
 	__mutex_init_generic(lock);
 }
+#endif /* !CONFIG_RUST_MUTEX */
 EXPORT_SYMBOL(mutex_init_generic);
 
 /*
@@ -286,12 +322,9 @@ static __always_inline bool __mutex_unlock_fast(struct mutex *lock)
 
 #else /* !CONFIG_DEBUG_LOCK_ALLOC */
 
-#ifdef CONFIG_RUST_MUTEX
-void rust_mutex_init_lockdep(struct mutex *lock, const char *name,
-			     struct lock_class_key *key)
-#else
-void mutex_init_lockdep(struct mutex *lock, const char *name, struct lock_class_key *key)
-#endif
+#ifndef CONFIG_RUST_MUTEX
+void mutex_init_lockdep(struct mutex *lock, const char *name,
+			struct lock_class_key *key)
 {
 	__mutex_init_generic(lock);
 
@@ -301,6 +334,7 @@ void mutex_init_lockdep(struct mutex *lock, const char *name, struct lock_class_
 	debug_check_no_locks_freed((void *)lock, sizeof(*lock));
 	lockdep_init_map_wait(&lock->dep_map, name, key, 0, LD_WAIT_SLEEP);
 }
+#endif /* !CONFIG_RUST_MUTEX */
 EXPORT_SYMBOL(mutex_init_lockdep);
 #endif /* !CONFIG_DEBUG_LOCK_ALLOC */
 

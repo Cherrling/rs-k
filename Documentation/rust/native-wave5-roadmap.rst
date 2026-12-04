@@ -121,12 +121,16 @@ Stage B follows Stage A because all blocking primitives consume reference,
 task-state, and wakeup ownership.
 
 ``mutex-owner-state``
+  Status: ``complete`` on 2026-12-04. Evidence:
+  :doc:`native-wave5-mutex-owner-state`.
+
   Direct entries: ``__mutex_init()``, ``mutex_destroy()``, and the mutex
   device-managed initialization decision.
 
-  Rust owns construction and destruction dispatch. C retains lockdep,
-  optimistic spinning, waiter lists, scheduler proxy execution, and RT
-  representation.
+  Rust owns construction order, lockdep selection, debug destruction,
+  managed-device callback selection, and registration rollback. C retains
+  layout primitives, lockdep map initialization, optimistic spinning, waiter
+  lists, scheduler proxy execution, and RT representation.
 
 ``ww-mutex-state``
   Direct entries: ``ww_mutex_init()``, ``ww_mutex_destroy()``, and

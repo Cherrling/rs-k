@@ -7,19 +7,24 @@
 //! operations, scheduler proxy state, intrusive wait lists, optimistic
 //! spinning, task wakeups, lockdep, debugging, and public ABI adapters.
 
+#[cfg(CONFIG_DEBUG_MUTEXES)]
+use crate::str::CStrExt as _;
 use crate::{
     bindings,
     ffi::{c_int, c_uint, c_ulong},
 };
 use core::ptr;
+#[cfg(all(CONFIG_MUTEX_KUNIT_TEST, CONFIG_DEBUG_MUTEXES))]
+use core::sync::atomic::{AtomicBool, Ordering};
 use macros::export;
 
 type Mutex = bindings::mutex;
 type Task = bindings::task_struct;
 type WwMutex = bindings::ww_mutex;
 type WwAcquireCtx = bindings::ww_acquire_ctx;
-#[cfg(CONFIG_DEBUG_LOCK_ALLOC)]
 type LockClassKey = bindings::lock_class_key;
+#[cfg(CONFIG_DEBUG_MUTEXES)]
+type Device = bindings::device;
 #[cfg(CONFIG_DEBUG_LOCK_ALLOC)]
 type LockdepMap = bindings::lockdep_map;
 
@@ -27,6 +32,19 @@ const FLAG_WAITERS: c_ulong = bindings::MUTEX_FLAG_WAITERS as c_ulong;
 const FLAG_HANDOFF: c_ulong = bindings::MUTEX_FLAG_HANDOFF as c_ulong;
 const FLAG_PICKUP: c_ulong = bindings::MUTEX_FLAG_PICKUP as c_ulong;
 const FLAGS: c_ulong = bindings::MUTEX_FLAGS as c_ulong;
+
+#[cfg(all(CONFIG_MUTEX_KUNIT_TEST, CONFIG_DEBUG_MUTEXES))]
+static FAIL_DEVM_ADD: AtomicBool = AtomicBool::new(false);
+
+#[cfg(all(CONFIG_MUTEX_KUNIT_TEST, CONFIG_DEBUG_MUTEXES))]
+fn injected_devm_add_failure() -> bool {
+    FAIL_DEVM_ADD.swap(false, Ordering::AcqRel)
+}
+
+#[cfg(all(CONFIG_DEBUG_MUTEXES, not(CONFIG_MUTEX_KUNIT_TEST)))]
+fn injected_devm_add_failure() -> bool {
+    false
+}
 
 #[inline]
 fn owner_task(owner: c_ulong) -> c_ulong {
@@ -398,6 +416,51 @@ unsafe fn ww_lock_common(lock: *mut WwMutex, ctx: *mut WwAcquireCtx, state: c_ui
     ret
 }
 
+/// Initializes the non-lockdep portion of a mutex.
+///
+/// # Safety
+///
+/// `lock` must point to writable mutex storage.
+unsafe fn init_generic(lock: *mut Mutex) {
+    // SAFETY: The caller guarantees writable mutex storage.
+    unsafe { bindings::rust_mutex_init_owner(lock) };
+    // SAFETY: The caller guarantees writable mutex storage.
+    unsafe { bindings::rust_mutex_init_wait_lock(lock) };
+    // SAFETY: The caller guarantees writable mutex storage.
+    unsafe { (*lock).first_waiter = ptr::null_mut() };
+
+    #[cfg(CONFIG_MUTEX_SPIN_ON_OWNER)]
+    // SAFETY: The caller guarantees writable mutex storage.
+    unsafe {
+        bindings::rust_mutex_init_osq(lock)
+    };
+
+    // SAFETY: The caller guarantees writable mutex storage.
+    unsafe { bindings::rust_mutex_debug_init(lock) };
+}
+
+/// Initializes a mutex and its optional lockdep state.
+///
+/// # Safety
+///
+/// `lock` must point to writable mutex storage. `name` and `key` must remain
+/// valid for the lifetime required by lockdep.
+#[export]
+unsafe extern "C" fn __mutex_init(
+    lock: *mut Mutex,
+    _name: *const crate::ffi::c_char,
+    _key: *mut LockClassKey,
+) {
+    // SAFETY: The caller guarantees writable mutex storage.
+    unsafe { init_generic(lock) };
+
+    #[cfg(CONFIG_DEBUG_LOCK_ALLOC)]
+    // SAFETY: The caller supplies a valid lock and lockdep metadata.
+    unsafe {
+        bindings::rust_mutex_init_lockdep_map(lock, _name, _key)
+    };
+}
+
 /// Initializes a mutex without lockdep state.
 ///
 /// # Safety
@@ -407,7 +470,7 @@ unsafe fn ww_lock_common(lock: *mut WwMutex, ctx: *mut WwAcquireCtx, state: c_ui
 #[export]
 unsafe extern "C" fn mutex_init_generic(lock: *mut Mutex) {
     // SAFETY: The caller guarantees writable mutex storage.
-    unsafe { bindings::rust_mutex_init_generic(lock) };
+    unsafe { init_generic(lock) };
 }
 
 /// Initializes a mutex and its lockdep state.
@@ -423,7 +486,77 @@ unsafe extern "C" fn mutex_init_lockdep(
     key: *mut LockClassKey,
 ) {
     // SAFETY: The caller guarantees writable mutex storage.
-    unsafe { bindings::rust_mutex_init_lockdep(lock, name, key) };
+    unsafe { __mutex_init(lock, name, key) };
+}
+
+/// Releases a device-managed mutex during driver teardown.
+///
+/// # Safety
+///
+/// `resource` must point to a live mutex initialized by `__devm_mutex_init`.
+#[cfg(CONFIG_DEBUG_MUTEXES)]
+unsafe extern "C" fn devm_mutex_release(resource: *mut core::ffi::c_void) {
+    // SAFETY: The caller guarantees a live initialized mutex.
+    unsafe { mutex_destroy(resource.cast()) };
+}
+
+/// Marks a mutex unusable after its final owner is gone.
+///
+/// # Safety
+///
+/// `lock` must point to writable mutex storage that is not locked.
+#[cfg(CONFIG_DEBUG_MUTEXES)]
+#[export]
+unsafe extern "C" fn mutex_destroy(lock: *mut Mutex) {
+    // SAFETY: The caller guarantees valid writable mutex storage.
+    unsafe { bindings::rust_mutex_warn_locked_on_destroy(lock) };
+    // SAFETY: The caller guarantees writable mutex storage.
+    unsafe { (*lock).magic = ptr::null_mut() };
+}
+
+/// Initializes a mutex and registers its debug destruction.
+///
+/// # Safety
+///
+/// `dev` must be a live device and `lock` must point to writable mutex
+/// storage.
+#[cfg(CONFIG_DEBUG_MUTEXES)]
+#[export]
+unsafe extern "C" fn __devm_mutex_init(dev: *mut Device, lock: *mut Mutex) -> c_int {
+    let ret = if injected_devm_add_failure() {
+        -(bindings::ENOMEM as c_int)
+    } else {
+        // SAFETY: The caller supplies a live device and writable mutex storage.
+        unsafe {
+            bindings::__devm_add_action(
+                dev,
+                Some(devm_mutex_release),
+                lock.cast::<core::ffi::c_void>(),
+                c"devm_mutex_release".as_char_ptr(),
+            )
+        }
+    };
+
+    if ret != 0 {
+        // SAFETY: The mutex was initialized before this function was called.
+        unsafe { devm_mutex_release(lock.cast()) };
+    }
+
+    ret
+}
+
+/// Injects one failure into the next device-managed mutex registration.
+#[cfg(all(CONFIG_MUTEX_KUNIT_TEST, CONFIG_DEBUG_MUTEXES))]
+#[export]
+extern "C" fn rust_mutex_test_fail_devm_add() {
+    FAIL_DEVM_ADD.store(true, Ordering::Release);
+}
+
+/// Reports and consumes a pending device-managed mutex registration failure.
+#[cfg(all(CONFIG_MUTEX_KUNIT_TEST, CONFIG_DEBUG_MUTEXES))]
+#[export]
+extern "C" fn rust_mutex_test_should_fail_devm_add() -> bool {
+    injected_devm_add_failure()
 }
 
 /// Reports whether a mutex is locked.

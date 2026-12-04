@@ -564,6 +564,7 @@ $(obj)/helpers/helpers.bc $(obj)/helpers/helpers_module.bc: $(src)/helpers/helpe
 # their EXPORT_SYMBOL() metadata, so the automatic Rust exporter must skip
 # them to avoid duplicate GPL exports.
 rust_non_gpl_exports := \
+	__mutex_init \
 	__kmalloc_cache_noprof \
 	__kmalloc_cache_node_noprof \
 	__kmalloc_noprof \
@@ -965,6 +966,9 @@ rust_non_gpl_exports := \
 
 # Rust-defined production symbols that must not receive automatic exports.
 rust_unexported_symbols := \
+	devm_mutex_release \
+	rust_mutex_test_fail_devm_add \
+	rust_mutex_test_should_fail_devm_add \
 	refcount_set \
 	refcount_set_release \
 	refcount_read \
@@ -1722,6 +1726,8 @@ rust_unexported_symbols := \
 # Rust-defined public symbols whose metadata remains in C because the
 # non-GPL list above only covers ordinary exports.
 rust_c_gpl_exports := \
+	mutex_destroy \
+	__devm_mutex_init \
 	free_vm_area \
 	netdev_is_rx_handler_busy \
 	netdev_rx_handler_register \

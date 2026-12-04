@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 
+#include <kunit/device.h>
 #include <kunit/test.h>
 
 #include <linux/atomic.h>
+#include <linux/device.h>
 #include <linux/jiffies.h>
 #include <linux/kthread.h>
 #include <linux/mutex.h>
@@ -469,6 +471,65 @@ static void mutex_test_atomic_dec_and_lock(struct kunit *test)
 	mutex_destroy(&lock);
 }
 
+static void mutex_test_init_and_destroy(struct kunit *test)
+{
+	static struct lock_class_key key;
+	struct mutex lock; /* Mutex under test. */
+
+	__mutex_init(&lock, "mutex-init-test", &key);
+	KUNIT_EXPECT_FALSE(test, mutex_is_locked(&lock));
+	KUNIT_EXPECT_EQ(test, mutex_get_owner(&lock), 0UL);
+
+#ifdef CONFIG_DEBUG_MUTEXES
+	KUNIT_EXPECT_PTR_EQ(test, lock.magic, &lock);
+#endif
+	mutex_destroy(&lock);
+#ifdef CONFIG_DEBUG_MUTEXES
+	KUNIT_EXPECT_NULL(test, lock.magic);
+#endif
+}
+
+static void mutex_test_devm_init(struct kunit *test)
+{
+	struct device *dev;
+	struct mutex lock; /* Mutex under test. */
+
+	dev = kunit_device_register(test, "mutex-devm-test");
+	KUNIT_ASSERT_NOT_ERR_OR_NULL(test, dev);
+
+	KUNIT_EXPECT_EQ(test, devm_mutex_init(dev, &lock), 0);
+	KUNIT_EXPECT_FALSE(test, mutex_is_locked(&lock));
+#ifdef CONFIG_DEBUG_MUTEXES
+	KUNIT_EXPECT_PTR_EQ(test, lock.magic, &lock);
+#endif
+
+	kunit_device_unregister(test, dev);
+#ifdef CONFIG_DEBUG_MUTEXES
+	KUNIT_EXPECT_NULL(test, lock.magic);
+#endif
+}
+
+#if defined(CONFIG_RUST_MUTEX) && defined(CONFIG_DEBUG_MUTEXES)
+static void mutex_test_devm_init_failure(struct kunit *test)
+{
+	struct device *dev;
+	struct mutex lock; /* Mutex under test. */
+
+	dev = kunit_device_register(test, "mutex-devm-failure-test");
+	KUNIT_ASSERT_NOT_ERR_OR_NULL(test, dev);
+
+	rust_mutex_test_fail_devm_add();
+	KUNIT_EXPECT_EQ(test, devm_mutex_init(dev, &lock), -ENOMEM);
+	KUNIT_EXPECT_FALSE(test, mutex_is_locked(&lock));
+	KUNIT_EXPECT_FALSE(test, rust_mutex_test_should_fail_devm_add());
+#ifdef CONFIG_DEBUG_MUTEXES
+	KUNIT_EXPECT_NULL(test, lock.magic);
+#endif
+
+	kunit_device_unregister(test, dev);
+}
+#endif
+
 static void mutex_test_concurrent_ownership(struct kunit *test)
 {
 	struct mutex_test_contender contenders[MUTEX_TEST_CONTENDERS] = {};
@@ -533,6 +594,11 @@ static struct kunit_case mutex_test_cases[] = {
 	KUNIT_CASE(mutex_test_ww_integration),
 	KUNIT_CASE(mutex_test_nested_and_io),
 	KUNIT_CASE(mutex_test_atomic_dec_and_lock),
+	KUNIT_CASE(mutex_test_init_and_destroy),
+	KUNIT_CASE(mutex_test_devm_init),
+#if defined(CONFIG_RUST_MUTEX) && defined(CONFIG_DEBUG_MUTEXES)
+	KUNIT_CASE(mutex_test_devm_init_failure),
+#endif
 	KUNIT_CASE(mutex_test_concurrent_ownership),
 	{}
 };

@@ -14,8 +14,13 @@ remain unchanged. The PREEMPT_RT rtmutex representation remains unchanged.
 
 The Rust code owns these production decisions:
 
+* Owner, wait-lock, first-waiter, optimistic-spin, and debug initialization
+  order.
+* Optional lockdep map initialization.
 * Decoding the task pointer and owner flags.
 * Sleep-context validation and debug lock validation entry selection.
+* Debug destruction, managed-device callback selection, and registration
+  rollback.
 * Uncontended mutex acquisition and release.
 * Contention trylock success and failure.
 * Wait/wound acquire-context checks and wounded-state reset.
@@ -30,10 +35,10 @@ The original C implementations remain available when the option is disabled.
 Entry points and ownership
 --------------------------
 
-Without ``CONFIG_DEBUG_LOCK_ALLOC``, Rust directly defines these thirteen
+Without ``CONFIG_DEBUG_LOCK_ALLOC``, Rust directly defines these fourteen
 entry names:
 
-* ``mutex_init_generic()``, ``mutex_is_locked()``, and
+* ``__mutex_init()``, ``mutex_init_generic()``, ``mutex_is_locked()``, and
   ``mutex_get_owner()``.
 * ``mutex_lock()``, ``mutex_lock_interruptible()``,
   ``mutex_lock_killable()``, ``mutex_lock_io()``, and
@@ -42,10 +47,10 @@ entry names:
 * ``ww_mutex_trylock()``, ``ww_mutex_unlock()``, ``ww_mutex_lock()``, and
   ``ww_mutex_lock_interruptible()``.
 
-With ``CONFIG_DEBUG_LOCK_ALLOC``, Rust directly defines these fourteen entry
+With ``CONFIG_DEBUG_LOCK_ALLOC``, Rust directly defines these fifteen entry
 names:
 
-* ``mutex_init_lockdep()``, ``mutex_is_locked()``, and
+* ``__mutex_init()``, ``mutex_init_lockdep()``, ``mutex_is_locked()``, and
   ``mutex_get_owner()``.
 * ``mutex_lock_nested()``, ``_mutex_lock_nest_lock()``,
   ``_mutex_lock_killable()``, ``mutex_lock_interruptible_nested()``,
@@ -58,9 +63,17 @@ Without the debug-lock option, the public header maps nested lock names to the
 ordinary Rust entries. ``mutex_get_owner()`` remains an internal, unexported
 helper in both configurations.
 
+With ``CONFIG_DEBUG_MUTEXES``, Rust also defines ``mutex_destroy()`` and
+``__devm_mutex_init()``. The internal ``devm_mutex_release()`` callback
+selects the same destruction path. If devres registration fails, Rust calls
+that callback before it returns the error.
+
 The public symbols retain their existing ordinary or GPL export classes
-through metadata in ``kernel/locking/mutex.c``. The enabled native C object
-defines no public mutex entry body. In non-debug configurations,
+through metadata in ``kernel/locking/mutex.c`` and
+``kernel/locking/mutex-debug.c``. The enabled native C objects define no
+public mutex entry body. ``__mutex_init()`` remains an ordinary export.
+``mutex_destroy()`` and ``__devm_mutex_init()`` remain GPL exports. In
+non-debug configurations,
 ``ww_mutex_lock()`` and ``ww_mutex_lock_interruptible()`` are ordinary
 exports, while ``mutex_lock_io()`` is a GPL export. In debug-lock
 configurations, the nested entries and the wait/wound blocking entries are GPL
@@ -73,7 +86,10 @@ the nested and nest-lock entries.
 
 The Rust-to-C helper calls are:
 
-* Initialization, sleep-context assertion, and preemption control.
+* Owner, wait-lock, optimistic-spin, and debug initialization primitives.
+* Freed-lock validation and lockdep map initialization.
+* Sleep-context assertion and preemption control.
+* Devres action registration and locked-state warning delivery.
 * Lockdep acquire and acquisition delivery.
 * Contention tracepoint delivery.
 * Wait/wound context and unlock delivery.
@@ -89,6 +105,10 @@ The following operations stay in C because they directly use architecture,
 scheduler, tracing, debug, or lockdep internals:
 
 * Atomic owner reads and acquire/release compare-exchange operations.
+* Atomic owner stores, raw-spinlock initialization, optimistic-spin
+  initialization, and debug-magic initialization.
+* Lockdep freed-lock validation and map initialization.
+* Devres allocation, registration, teardown, and device lifetime.
 * Current task lookup.
 * Scheduler proxy-execution donor inspection.
 * Intrusive mutex waiter insertion, removal, and waiter selection.
@@ -98,13 +118,15 @@ scheduler, tracing, debug, or lockdep internals:
 * Lockdep, lock-stat, and contention tracepoint delivery.
 * MUTEX and wait/wound debug validation.
 * Wait/wound wound/wait ordering and debug deadlock injection.
-* Public ABI declarations, caller-facing annotations, and ordinary export
-  metadata.
+* Public ABI declarations, caller-facing annotations, GPL export metadata, and
+  ordinary export metadata.
 * The complete PREEMPT_RT rtmutex implementation.
 
-These helpers do not choose the fast or contended path, encode or decode the
-owner, request or consume handoff flags, choose trylock success, select direct
-ownership transfer, or decide whether slow unlock has completed.
+These helpers do not choose initialization order, select the managed-device
+callback, decide registration rollback, choose the fast or contended path,
+encode or decode the owner, request or consume handoff flags, choose trylock
+success, select direct ownership transfer, or decide whether slow unlock has
+completed.
 
 Context analysis boundary
 -------------------------
@@ -145,11 +167,16 @@ Validation gate
 
 The migration unit must pass these checks before integration:
 
-* Native Rust, Rust fallback, and C-only x86_64 builds.
-* Native Rust, Rust fallback, and C-only KUnit runs on one and four vCPUs.
-* Rust-enabled generic inline KASAN and lockdep plus lock-stat runs.
-* PREEMPT_RT compilation with ``CONFIG_RUST_MUTEX`` disabled.
+* Native Rust, Rust fallback, C-only, KASAN, and PREEMPT_RT with lockdep
+  x86_64 builds.
+* Native Rust, Rust fallback, C-only, and KASAN KUnit runs on one and four
+  vCPUs.
+* Adjacent lock, wait, and device-resource suites for the enabled
+  configurations.
 * Owner decoding, fast lock, fast unlock, and non-blocking trylock.
+* Owner, wait-lock, optimistic-spin, debug, and optional lockdep
+  initialization order.
+* Debug destruction and managed-device registration rollback.
 * Interruptible and killable waiter cancellation.
 * Blocking wakeup, direct handoff, and pickup by the selected task.
 * FIFO ownership order across multiple waiters.
@@ -166,51 +193,51 @@ The migration unit must pass these checks before integration:
 Validation evidence
 -------------------
 
-The final source tree was validated on 2026-11-24 with x86_64 ``LLVM=1``
+The final source tree was validated on 2026-12-04 with x86_64 ``LLVM=1``
 builds and KVM QEMU:
 
-* Native Rust, Rust fallback, C-only, generic inline KASAN, and lockdep plus
-  lock-stat configurations each passed the eight mutex cases on one and four
-  vCPUs.
+* Native Rust, Rust fallback, and C-only passed ten mutex cases at SMP1 and
+  SMP4. KASAN with ``CONFIG_DEBUG_MUTEXES`` and
+  ``CONFIG_DEBUG_LOCK_ALLOC`` passed eleven cases at SMP1 and SMP4.
 
-* The ten direct-entry boots passed 80 of 80 cases. Every boot reported no
-  failure, skip, kernel warning, bug, sanitizer report, lock dependency
-  report, or panic.
+* The eight focused boots passed 82 of 82 cases. The KASAN case
+  ``mutex_test_devm_init_failure`` injected ``-ENOMEM`` and verified debug
+  destruction during rollback.
 
-* The lockdep configuration enabled ``PROVE_LOCKING``, ``LOCK_STAT``,
-  ``DEBUG_MUTEXES``, and ``DEBUG_LOCK_ALLOC``. Both KASAN boots initialized
-  generic KASAN before the tests.
+* Native SMP4 adjacent suites passed 70 of 70 cases: rwsem 9, rwlock 5,
+  completion 6, semaphore 6, lockref 6, wait queue 18, wait bit 7, simple wait
+  queue 5, and RCU wait 8.
 
-* The native four-vCPU adjacent suites passed 76 of 76 cases: mutex 8, rwsem
-  9, rwlock 5, completion 6, wait queue 18, wait bit 7, simple wait queue 5,
-  semaphore 6, lockref 4, and RCU wait 8.
+* KASAN SMP4 adjacent suites passed 78 of 78 cases. They add eight futex wait
+  and wake cases to the native set.
 
-* The PREEMPT_RT image compiled with ``CONFIG_RUST_MUTEX`` absent. Its
-  ``rtmutex_api`` object retains the public implementation, and its Rust
-  object defines no mutex entry. One-vCPU semaphore, completion, wait queue,
-  and simple wait queue tests passed 35 of 35 cases.
+* PREEMPT_RT with lockdep SMP4 passed 64 of 64 adjacent cases. The
+  configuration uses ``CONFIG_RUST_MUTEX`` disabled and its complete C
+  implementation.
 
-The native and KASAN Rust objects define the thirteen non-debug entry names.
-The lockdep Rust object defines the fourteen debug-lock entry names. Their C
-mutex objects define none of those entries. The fallback, C-only, and RT C
-objects define the public entries, and their Rust objects define none. The
-expected blocking entries remain in ``.sched.text``.
+The native Rust object defines the fourteen non-debug entry names. The KASAN
+Rust object defines the fifteen debug-lock entry names. With
+``CONFIG_DEBUG_MUTEXES`` they also define ``mutex_destroy()`` and
+``__devm_mutex_init()``. The native C mutex objects define none of those
+public bodies. Fallback and C-only C objects retain the complete entry
+implementations. The expected blocking entries remain in ``.sched.text``.
 
-All six ``Module.symvers`` files contain the expected ordinary and GPL export
+The ``Module.symvers`` files contain the expected ordinary and GPL export
 sets. They contain no duplicate mutex-family export and no internal
-``rust_mutex_*`` export. ``mutex_get_owner()`` remains unexported. Every
-kernel image has no unresolved symbol, and every built module passed modpost
-without an unresolved internal Rust mutex symbol.
+``devm_mutex_release()`` or ``rust_mutex_*`` export. ``mutex_get_owner()``
+remains unexported. Every built module passed modpost.
 
-Native, fallback, C-only, KASAN, lockdep, and RT module builds passed modpost.
-An external proprietary module linked the ordinary mutex and wait/wound
-exports. A separate GPL module linked the GPL-only lock, I/O, nested, and
-wait/wound exports. Both modules linked against the native, fallback, C-only,
-KASAN, and lockdep configurations.
+External module probes linked against native, fallback, C-only, and KASAN.
+The ordinary probe resolves ``__mutex_init()`` in native and KASAN. The GPL
+probe resolves ``__devm_mutex_init()``, ``__mutex_init()``, and
+``mutex_destroy()`` in KASAN.
 
-Rustfmt, Clippy, Rustdoc, strict checkpatch, and ``git diff --check`` pass.
-Focused Sphinx completes with an existing cross-document warning outside this
-patch. ``MAINTAINERS`` lists the files introduced by this migration.
+The KASAN build emits one existing objtool noreturn warning for
+``rust_maple_tree_store_complex()``. It is outside this migration.
+
+Rustfmt, Clippy, Rustdoc, five targeted ``W=1`` builds, changed-line
+clang-format, strict checkpatch, focused Sphinx, and ``git diff --check``
+pass. ``MAINTAINERS`` lists the files introduced by this migration.
 
 Review conditions
 -----------------
