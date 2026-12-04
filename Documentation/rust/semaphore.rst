@@ -8,8 +8,9 @@ Status and scope
 
 The ``CONFIG_RUST_SEMAPHORE`` option selects a native Rust implementation of
 the counting semaphore APIs in ``kernel/locking/semaphore.c``. Rust directly
-defines the public acquisition, trylock, timeout, and release symbols. The
-migration keeps the existing ``struct semaphore`` layout and public API.
+defines the public acquisition, trylock, timeout, release, and initialization
+symbols, and the internal last-holder accessor. The migration keeps the
+existing ``struct semaphore`` layout and public API.
 
 The Rust code owns these production decisions:
 
@@ -21,26 +22,32 @@ The Rust code owns these production decisions:
 * Direct count transfer to the first waiter on release.
 * Current holder updates and contended acquisition loops.
 * Wake queue population and release handoff decisions.
+* Initial count, first-waiter, and conditional last-holder construction.
+* Whether the last-holder query reads the optional holder field or returns
+  zero.
 
 Raw locking, task state stores, signal predicates, scheduling, intrusive list
 primitives, wake queue initialization, hung-task accounting, tracepoint
-delivery, the ``might_sleep()`` assertion, and ordinary export metadata remain
-in C.
+delivery, the ``might_sleep()`` assertion, raw-spinlock and lockdep map
+construction, atomic holder reads, and ordinary export metadata remain in C.
 
 Entry points and ownership
 --------------------------
 
 Rust directly defines ``down()``, ``down_interruptible()``,
 ``down_killable()``, ``down_trylock()``, ``down_timeout()``, and ``up()``.
-The signatures remain in ``include/linux/semaphore.h``. The public symbols
-retain their ordinary ``EXPORT_SYMBOL`` class through metadata in
-``kernel/locking/semaphore.c``. The native C file provides only the narrow
-primitive boundary.
+Rust also defines ``sema_init()`` and ``sem_last_holder()``. The signatures
+remain in ``include/linux/semaphore.h``. The seven public symbols retain their
+ordinary ``EXPORT_SYMBOL`` class through metadata in
+``kernel/locking/semaphore.c``. ``sem_last_holder()`` remains unexported. The
+native C file provides only narrow primitive bodies and export metadata.
 
 Scheduler-backed entries retain the ``.sched.text`` placement. The sleepable
 acquisition entries call the C ``might_sleep()`` assertion before entering the
 Rust state machine. ``up()`` allocates and initializes the wake queue through
 the C wake queue boundary before Rust selects an increment or direct handoff.
+The Rust initializer sets the count, clears the first waiter, clears the
+optional last holder, and calls the C raw-spinlock and lockdep helper.
 
 Retained C boundary
 -------------------
@@ -58,6 +65,8 @@ scheduler, tracing, or wait queue internals:
 * Hung-task blocker and last-holder accounting.
 * Contention tracepoint begin, end, and contended-release delivery.
 * Sleep-context assertions and ordinary export metadata.
+* Raw-spinlock and lockdep map construction for initialization.
+* Atomic last-holder reads.
 
 These helpers do not select the fast or contended path, update the semaphore
 count, choose a waiter, decide timeout or signal results, mark a direct
@@ -111,41 +120,45 @@ The migration unit must pass these checks before integration:
 Validation evidence
 -------------------
 
-The final source tree passed twelve x86_64 KUnit boots on 2026-11-24:
+The state ownership follow-up passed ten x86_64 focused KUnit boots on
+2026-12-04:
 
 * Native Rust, Rust fallback, and C-only configurations on one and four
   vCPUs.
-* Generic inline KASAN, lockdep, and PREEMPT_RT configurations on one and
-  four vCPUs.
+* KASAN with hung-task blocker accounting and PREEMPT_RT with lockdep on one
+  and four vCPUs.
 
-Every boot reported six passed tests and no failures, skips, kernel warnings,
-sanitizer reports, lockdep reports, or panic. The twelve boots passed 72 of
-72 cases.
+Every boot reported seven passed tests and no failures, skips, kernel
+warnings, sanitizer reports, lockdep reports, or panic. The ten boots passed
+70 of 70 cases. Native SMP4 passed three consecutive runs.
 
-The native four-vCPU adjacent suites passed 49 of 49 cases: mutex 7, rwsem 8,
-rwlock 5, completion 6, simple wait queue 5, and wait queue 18.
+The native four-vCPU adjacent suites passed 73 of 73 cases. KASAN passed 81
+of 81 cases. PREEMPT_RT with lockdep passed 65 of 65 applicable cases. The RT
+``rw*`` filter produced an empty KTAP set because queued-lock KUnit depends
+on non-RT locking.
 
-The native Rust object defines all six public symbols, while the native C
-semaphore object defines none. The fallback Rust object defines none, and the
-C-only image has no Rust symbol, while their C semaphore objects define all
-six. The same ownership split holds for the KASAN, lockdep, and PREEMPT_RT
-configurations. All six symbols are in the Rust ``.sched.text`` section.
+Native, KASAN, and PREEMPT_RT Rust objects define ``sema_init()`` and
+``sem_last_holder()``. Their C semaphore objects define neither entry.
+Fallback and C-only C objects define ``sem_last_holder()`` and retain the
+inline initializer. The six acquisition entries remain in Rust
+``.sched.text``.
 
-All six ``Module.symvers`` files contain exactly six ordinary exports, no GPL
-exports, no duplicate record, and no historical ``rust_semaphore_*`` wrapper.
-Every kernel image has no unresolved symbols.
+Native, KASAN, and PREEMPT_RT ``Module.symvers`` files contain exactly seven
+ordinary state exports and no ``sem_last_holder()`` record. Fallback and
+C-only files contain neither Rust state export. Every kernel image has no
+unresolved semaphore entry.
 
-Native, fallback, and C-only module builds passed modpost, and their twelve
-loadable modules contain no unresolved Rust semaphore helper. A non-GPL
-external module that references all six exports linked against all three
-configurations.
+Five proprietary external modules built. Native, KASAN, and PREEMPT_RT
+imported ``sema_init()``. Fallback and C-only compiled without a native state
+entry and retained their inline paths in the focused KUnit runs.
 
 The KASAN run initialized generic KASAN. The lockdep run initialized the lock
 dependency validator. The RT kernel reported ``SMP PREEMPT_RT``.
 
-Clippy, Rustdoc, rustfmt, strict checkpatch, and ``git diff --check`` passed
-without errors or warnings. Focused Sphinx generation rendered this page with
-only an unrelated cross-reference warning in ``rust/index.rst``.
+Rustfmt, Clippy, Rustdoc, ``W=1``, changed-line clang-format, strict
+checkpatch, focused Sphinx, and ``git diff --check`` pass. The KASAN build
+emits one existing unrelated objtool warning for
+``rust_maple_tree_store_complex()``.
 
 Review conditions
 -----------------

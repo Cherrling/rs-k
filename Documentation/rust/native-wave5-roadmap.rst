@@ -165,6 +165,9 @@ task-state, and wakeup ownership.
   atomics, interrupt detection, tracing, and preemption wrappers.
 
 ``semaphore-state-ownership``
+  Status: ``complete`` on 2026-12-04. Evidence:
+  :doc:`native-wave5-semaphore-state-ownership`.
+
   Direct entries: ``sema_init()`` and ``sem_last_holder()``.
 
   Rust owns count and holder construction. C retains raw locks, waiter

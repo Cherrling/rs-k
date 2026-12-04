@@ -58,10 +58,12 @@ static inline void hung_task_sem_clear_if_holder(struct semaphore *sem)
 		WRITE_ONCE((sem)->last_holder, 0UL);
 }
 
+#ifndef CONFIG_RUST_SEMAPHORE
 unsigned long sem_last_holder(struct semaphore *sem)
 {
 	return READ_ONCE(sem->last_holder);
 }
+#endif
 #else
 static inline void hung_task_sem_set_holder(struct semaphore *sem)
 {
@@ -69,13 +71,31 @@ static inline void hung_task_sem_set_holder(struct semaphore *sem)
 static inline void hung_task_sem_clear_if_holder(struct semaphore *sem)
 {
 }
+
+#ifndef CONFIG_RUST_SEMAPHORE
 unsigned long sem_last_holder(struct semaphore *sem)
 {
 	return 0UL;
 }
 #endif
+#endif
 
 #ifdef CONFIG_RUST_SEMAPHORE
+void rust_semaphore_init_lock(struct semaphore *sem)
+{
+	static struct lock_class_key key;
+
+	sem->lock = (raw_spinlock_t)__RAW_SPIN_LOCK_UNLOCKED(sem->lock);
+	lockdep_init_map(&sem->lock.dep_map, "semaphore->lock", &key, 0);
+}
+
+#ifdef CONFIG_DETECT_HUNG_TASK_BLOCKER
+unsigned long rust_semaphore_read_last_holder(const struct semaphore *sem)
+{
+	return READ_ONCE(sem->last_holder);
+}
+#endif
+
 void rust_semaphore_lock_irqsave(struct semaphore *sem, unsigned long *flags)
 {
 	raw_spin_lock_irqsave(&sem->lock, *flags);
@@ -191,6 +211,8 @@ void rust_semaphore_trace_release(struct semaphore *sem,
 	if (trace_contended_release_enabled() && !wake_q_empty(wake_q))
 		trace_call__contended_release(sem);
 }
+
+EXPORT_SYMBOL(sema_init);
 #endif /* CONFIG_RUST_SEMAPHORE */
 
 #ifndef CONFIG_RUST_SEMAPHORE

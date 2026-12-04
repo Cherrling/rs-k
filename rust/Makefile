@@ -802,6 +802,7 @@ rust_non_gpl_exports := \
 	wake_up_var \
 	bit_wait \
 	bit_wait_io \
+	sema_init \
 	down \
 	down_interruptible \
 	down_killable \
@@ -975,6 +976,7 @@ rust_non_gpl_exports := \
 
 # Rust-defined production symbols that must not receive automatic exports.
 rust_unexported_symbols := \
+	sem_last_holder \
 	devm_mutex_release \
 	rust_mutex_test_fail_devm_add \
 	rust_mutex_test_should_fail_devm_add \

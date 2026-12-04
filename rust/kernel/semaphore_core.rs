@@ -88,6 +88,49 @@ unsafe fn list_empty(list: *mut ListHead) -> bool {
     unsafe { bindings::rust_semaphore_list_empty(list) }
 }
 
+/// Initializes a semaphore count and wait state.
+///
+/// # Safety
+///
+/// `sem` must point to writable semaphore storage.
+#[no_mangle]
+unsafe extern "C" fn sema_init(sem: *mut Semaphore, val: c_int) {
+    // SAFETY: The caller guarantees that `sem` is writable.
+    unsafe {
+        (*sem).count = val as c_uint;
+        (*sem).first_waiter = ptr::null_mut();
+        #[cfg(CONFIG_DETECT_HUNG_TASK_BLOCKER)]
+        {
+            (*sem).last_holder = 0;
+        }
+    }
+
+    // SAFETY: The caller guarantees that `sem` is writable. The helper owns
+    // raw spinlock construction and lockdep map initialization.
+    unsafe { bindings::rust_semaphore_init_lock(sem) };
+}
+
+/// Returns the task recorded as the last semaphore holder.
+///
+/// # Safety
+///
+/// `sem` must point to a valid semaphore.
+#[no_mangle]
+unsafe extern "C" fn sem_last_holder(sem: *mut Semaphore) -> c_ulong {
+    #[cfg(CONFIG_DETECT_HUNG_TASK_BLOCKER)]
+    {
+        // SAFETY: The caller guarantees that `sem` is valid. The helper
+        // performs the atomic read required for concurrent updates.
+        unsafe { bindings::rust_semaphore_read_last_holder(sem) }
+    }
+
+    #[cfg(not(CONFIG_DETECT_HUNG_TASK_BLOCKER))]
+    {
+        let _ = sem;
+        0
+    }
+}
+
 /// Acquires one available count and records the current holder.
 ///
 /// # Safety

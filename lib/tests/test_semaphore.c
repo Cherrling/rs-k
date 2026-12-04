@@ -224,6 +224,22 @@ static void semaphore_test_fast_paths(struct kunit *test)
 	KUNIT_EXPECT_EQ(test, semaphore_test_count(&sem), 1U);
 }
 
+static void semaphore_test_state_construction(struct kunit *test)
+{
+	struct semaphore sem;
+
+	sema_init(&sem, 3);
+	KUNIT_EXPECT_EQ(test, semaphore_test_count(&sem), 3U);
+	KUNIT_EXPECT_PTR_EQ(test, sem.first_waiter, NULL);
+	KUNIT_EXPECT_EQ(test, sem_last_holder(&sem), 0UL);
+
+	KUNIT_EXPECT_EQ(test, down_trylock(&sem), 0);
+	KUNIT_EXPECT_EQ(test, semaphore_test_count(&sem), 2U);
+	up(&sem);
+	KUNIT_EXPECT_EQ(test, semaphore_test_count(&sem), 3U);
+	KUNIT_EXPECT_EQ(test, sem_last_holder(&sem), 0UL);
+}
+
 static void semaphore_test_timeout_and_signals(struct kunit *test)
 {
 	struct semaphore sem;
@@ -441,6 +457,7 @@ cleanup:
 
 static struct kunit_case semaphore_test_cases[] = {
 	KUNIT_CASE(semaphore_test_fast_paths),
+	KUNIT_CASE(semaphore_test_state_construction),
 	KUNIT_CASE(semaphore_test_timeout_and_signals),
 	KUNIT_CASE(semaphore_test_blocking_handoff),
 	KUNIT_CASE(semaphore_test_timeout_handoff),

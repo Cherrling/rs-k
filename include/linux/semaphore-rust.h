@@ -47,6 +47,11 @@ void rust_semaphore_wake_q_add(struct wake_q_head *wake_q,
 void rust_semaphore_trace_release(struct semaphore *sem,
 				  struct wake_q_head *wake_q);
 
+void rust_semaphore_init_lock(struct semaphore *sem);
+#ifdef CONFIG_DETECT_HUNG_TASK_BLOCKER
+unsigned long rust_semaphore_read_last_holder(const struct semaphore *sem);
+#endif
+
 #endif /* CONFIG_RUST_SEMAPHORE */
 
 #endif /* _LINUX_SEMAPHORE_RUST_H */

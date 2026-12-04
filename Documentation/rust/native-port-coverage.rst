@@ -205,16 +205,18 @@ Counting semaphore state machine
   Evidence: :doc:`semaphore`.
 
   Rust directly defines the six public semaphore acquisition, trylock,
-  timeout, and release entry points. Rust owns every count transition,
-  positive-count fast path, FIFO waiter insertion and removal, signal and
-  timeout result, direct handoff, and wake selection decision. C retains the
-  shared layout and initialization, raw locks, task state, signal predicates,
-  scheduling, intrusive list and wake queue primitives, hung-task and trace
-  accounting, sleep-context assertion, and ordinary export metadata. C
-  fallback configurations retain the complete implementation. All twelve
-  KUnit boots passed 6 of 6 cases, the adjacent lock and wait suites passed
-  49 of 49 cases, and the non-GPL module ABI test linked all six ordinary
-  exports.
+  timeout, and release entry points. It also defines ``sema_init()`` and the
+  internal ``sem_last_holder()`` accessor. Rust owns count and holder
+  construction, contract selection for the holder read, every count
+  transition, positive-count fast path, FIFO waiter insertion and removal,
+  signal and timeout result, direct handoff, and wake selection decision. C
+  retains the shared layout, raw-spinlock and lockdep construction, atomic
+  holder reads, task state, signal predicates, scheduling, intrusive list and
+  wake queue primitives, hung-task and trace accounting, sleep-context
+  assertion, and export metadata. C fallback and C-only configurations retain
+  the complete implementations. Ten KUnit boots passed 7 of 7 cases, the
+  native and KASAN adjacent lock and wait suites passed 73 and 81 cases, and
+  the non-GPL module ABI test imported the Rust initializer.
 
 Mutex protocol and public entries
   Status: ``migrated``.
@@ -6278,13 +6280,17 @@ Completion export metadata
 Semaphore layout and initialization
   Status: ``boundary-retained``.
 
-  Owner: ``include/linux/semaphore.h``.
+  Owner: ``include/linux/semaphore.h``, ``include/linux/semaphore-rust.h``,
+  ``kernel/locking/semaphore.c``, and ``rust/kernel/semaphore_core.rs``.
 
   Reason: C callers and Rust share the raw lock, count, first-waiter pointer,
-  optional last-holder field, and lockdep initialization interface.
+  and optional last-holder field. Rust owns count, first-waiter, and holder
+  construction. C retains raw-spinlock initialization, lockdep map delivery,
+  and atomic holder reads.
 
-  Test: Native, fallback, and C-only KUnit runs initialize semaphores on the
-  stack and exercise count, waiter, and holder fields directly.
+  Test: Ten Native, fallback, C-only, KASAN, and PREEMPT_RT KUnit boots
+  initialize semaphores on the stack and exercise count, waiter, and holder
+  fields directly.
 
   Risk: A layout or initialization mismatch can corrupt the waiter list or
   leave the raw lock without its lockdep state.
@@ -6317,11 +6323,13 @@ Semaphore export metadata
 
   Owner: ``kernel/locking/semaphore.c`` and ``rust/Makefile``.
 
-  Reason: All six public symbols retain ordinary non-GPL exports while
-  generated Rust exports use the GPL class.
+  Reason: Seven public symbols retain ordinary non-GPL exports.
+  ``sem_last_holder()`` remains unexported. Generated Rust exports use the
+  GPL class.
 
-  Test: ``Module.symvers`` records six ``EXPORT_SYMBOL`` entries, and the
-  generated Rust GPL export header excludes all six names.
+  Test: ``Module.symvers`` records seven ``EXPORT_SYMBOL`` entries, no
+  ``sem_last_holder()`` entry, and the generated Rust GPL export header
+  excludes all eight names.
 
   Risk: A duplicate export or class change can break module compatibility.
 
