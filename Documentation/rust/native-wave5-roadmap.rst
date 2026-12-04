@@ -200,6 +200,16 @@ task-state, and wakeup ownership.
   lists, task references, callbacks, scheduler wakeups, and the original
   inline fallback.
 
+Stage B gate
+~~~~~~~~~~~~
+
+Status: ``passed`` on 2026-12-05. Evidence:
+:doc:`native-wave5-stage-b`.
+
+All seven packages are complete. The final ten-boot diagnostic matrix passed
+750 Stage B cases with eight expected SMP1 qrwlock skips. Native SMP4 and the
+final ``[mrscw]*`` integration run passed every selected suite.
+
 Stage C: time, IRQ, and asynchronous delivery
 ---------------------------------------------
 

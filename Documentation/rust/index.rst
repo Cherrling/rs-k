@@ -133,6 +133,7 @@ more details.
     native-wave5-qrwlock-state-ownership
     native-wave5-semaphore-state-ownership
     native-wave5-waitqueue-swait-rcuwait-state
+    native-wave5-stage-b
     native-port-coverage
     dup-task-struct
     task-teardown
