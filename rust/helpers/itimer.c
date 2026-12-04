@@ -69,3 +69,15 @@ rust_helper_itimer_trace_state(unsigned int which,
 {
 	trace_itimer_state(which, value, new_value);
 }
+
+#ifdef CONFIG_RUST_POSIX_ITIMER_STATE
+__rust_helper void rust_helper_itimer_expire_trace(struct pid *leader_pid)
+{
+	trace_itimer_expire(ITIMER_REAL, leader_pid, 0);
+}
+
+__rust_helper void rust_helper_itimer_send_sigalrm(struct pid *leader_pid)
+{
+	kill_pid_info(SIGALRM, SEND_SIG_PRIV, leader_pid);
+}
+#endif

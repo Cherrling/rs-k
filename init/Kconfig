@@ -4282,6 +4282,24 @@ config RUST_ITIMER
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_POSIX_ITIMER_STATE
+	bool "Rust implementation of POSIX interval timer state"
+	depends on RUST_ITIMER
+	default y
+	help
+	  Use Rust for process interval timer teardown and SIGALRM expiry
+	  dispatch. Rust owns the all-timer clear sequence, the real timer
+	  container lookup, thread-group PID selection, callback dispatch
+	  ordering, and the no-restart result.
+
+	  Task and signal layouts, the signal lock, hrtimer operations,
+	  tracepoint delivery, SIGALRM delivery, and user copies remain in C.
+	  The complete C callback and SELinux teardown fallback remains
+	  available.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_HRTIMER
 	bool "Rust implementation of hrtimer queue state"
 	depends on RUST

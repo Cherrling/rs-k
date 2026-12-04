@@ -3,11 +3,17 @@
 #include <kunit/test.h>
 
 #include <linux/errno.h>
+#include <linux/err.h>
 #include <linux/hrtimer.h>
 #include <linux/itimer-rust.h>
+#include <linux/pid.h>
+#include <linux/pid_namespace.h>
 #include <linux/posix-timers.h>
+#include <linux/rcupdate.h>
 #include <linux/sched/signal.h>
+#include <linux/time.h>
 #include <linux/time64.h>
+#include <linux/timer.h>
 
 #define ITIMER_TEST_LONG_SEC	3600
 #define ITIMER_TEST_PERIOD_SEC	3
@@ -210,6 +216,48 @@ static void itimer_test_alarm_rounding(struct kunit *test)
 	KUNIT_ASSERT_EQ(test, itimer_test_set(ITIMER_REAL, &state->saved[ITIMER_REAL], NULL), 0);
 }
 
+#ifdef CONFIG_SECURITY_SELINUX
+static void itimer_test_clear_all(struct kunit *test)
+{
+	struct itimerspec64 value = {};
+	struct itimerspec64 got;
+	int which;
+
+	itimer_test_prepare(test);
+	value.it_value.tv_sec = ITIMER_TEST_LONG_SEC;
+	value.it_interval.tv_sec = ITIMER_TEST_PERIOD_SEC;
+
+	for (which = 0; which < 3; which++)
+		KUNIT_ASSERT_EQ(test, itimer_test_set(which, &value, NULL), 0);
+
+	clear_itimer();
+
+	for (which = 0; which < 3; which++) {
+		KUNIT_ASSERT_EQ(test, itimer_test_get(which, &got), 0);
+		KUNIT_EXPECT_TRUE(test, itimer_test_spec_zero(&got));
+	}
+}
+#endif
+
+static void itimer_test_real_callback(struct kunit *test)
+{
+	struct signal_struct *signal;
+	struct pid *leader_pid;
+
+	signal = kunit_kzalloc(test, sizeof(*signal), GFP_KERNEL);
+	KUNIT_ASSERT_NOT_NULL(test, signal);
+	leader_pid = alloc_pid(&init_pid_ns, NULL, 0);
+	KUNIT_ASSERT_FALSE(test, IS_ERR(leader_pid));
+	signal->pids[PIDTYPE_TGID] = leader_pid;
+
+	KUNIT_EXPECT_EQ(test, it_real_fn(&signal->real_timer),
+			HRTIMER_NORESTART);
+
+	signal->pids[PIDTYPE_TGID] = NULL;
+	free_pid(leader_pid);
+	rcu_barrier();
+}
+
 static struct kunit_case itimer_test_cases[] = {
 	KUNIT_CASE(itimer_test_invalid_clock),
 	KUNIT_CASE(itimer_test_real_lifecycle),
@@ -217,6 +265,10 @@ static struct kunit_case itimer_test_cases[] = {
 	KUNIT_CASE(itimer_test_repeated_replacement),
 	KUNIT_CASE(itimer_test_periodic_rearm),
 	KUNIT_CASE(itimer_test_alarm_rounding),
+#ifdef CONFIG_SECURITY_SELINUX
+	KUNIT_CASE(itimer_test_clear_all),
+#endif
+	KUNIT_CASE(itimer_test_real_callback),
 	{}
 };
 

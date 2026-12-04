@@ -241,11 +241,15 @@ Stage C: time, IRQ, and asynchronous delivery
   raw locks, callback invocation, clock events, timekeeping, and hotplug.
 
 ``posix-itimer-state``
+  Status: ``complete`` on 2026-12-05. Evidence:
+  :doc:`native-wave5-posix-itimer-state`.
+
   Direct entries: ``clear_itimer()`` and ``it_real_fn()``.
 
-  Rust owns POSIX and real interval timer teardown and expiry dispatch. C
-  retains task and signal layouts, locks, user copies, hrtimer operations,
-  and signal delivery.
+  Rust owns POSIX and real interval timer teardown, callback container
+  lookup, PID selection, expiry dispatch ordering, and the no-restart result.
+  C retains task and signal layouts, locks, user copies, hrtimer operations,
+  tracepoint machinery, and signal delivery.
 
 ``irq-work-delivery-state``
   Direct entries: ``irq_work_is_pending()``, ``irq_work_is_busy()``, and

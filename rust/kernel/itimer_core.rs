@@ -400,6 +400,46 @@ unsafe extern "C" fn posixtimer_rearm_itimer(task: *mut Task) {
     }
 }
 
+/// Dispatches SIGALRM after the process real-time interval timer expires.
+///
+/// # Safety
+///
+/// `timer` must be the `real_timer` field of a live `signal_struct`.
+#[cfg(CONFIG_RUST_POSIX_ITIMER_STATE)]
+#[export]
+unsafe extern "C" fn it_real_fn(timer: *mut Hrtimer) -> bindings::hrtimer_restart {
+    // SAFETY: The caller guarantees that timer embeds in a live signal state.
+    let sig = unsafe { crate::container_of!(timer, Signal, real_timer) };
+    // SAFETY: The signal state owns a thread-group PID while it is live.
+    let leader_pid = unsafe { (*sig).pids[bindings::pid_type_PIDTYPE_TGID as usize] };
+
+    // SAFETY: The PID belongs to the live thread group.
+    unsafe { bindings::rust_helper_itimer_expire_trace(leader_pid) };
+    // SAFETY: Signal delivery remains a C primitive and accepts process PIDs.
+    unsafe { bindings::rust_helper_itimer_send_sigalrm(leader_pid) };
+
+    bindings::hrtimer_restart::HRTIMER_NORESTART
+}
+
+/// Clears all process interval timers for the SELinux exec transition.
+///
+/// # Safety
+///
+/// The caller must be in process context with a live current task.
+#[cfg(CONFIG_RUST_POSIX_ITIMER_STATE)]
+#[cfg(CONFIG_SECURITY_SELINUX)]
+#[export]
+unsafe extern "C" fn clear_itimer() {
+    let value = ItimerSpec::default();
+    // SAFETY: This helper only reads the current task pointer.
+    let task = unsafe { bindings::get_current() };
+
+    for which in 0..3 {
+        // SAFETY: The task is current and the zero specification is valid.
+        unsafe { itimer_set(task, which, &value, ptr::null_mut()) };
+    }
+}
+
 /// Implements the legacy alarm system call and its remaining-seconds rounding.
 ///
 /// # Safety

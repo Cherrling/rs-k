@@ -2289,18 +2289,21 @@ High-resolution timer state machine and public entries
 Interval timer state machine and entry points
   Status: ``migrated``.
 
-  Evidence: :doc:`itimer`.
+  Evidence: :doc:`itimer`,
+  :doc:`native-wave5-posix-itimer-state`.
 
   Rust directly defines ``itimer_get()``, ``itimer_set()``,
-  ``posixtimer_rearm_itimer()``, and ``alarm_setitimer()``. Rust owns interval
-  validation, real and CPU timer replacement, real timer cancellation retry,
-  remaining-time normalization, period updates, periodic rearm selection,
-  and alarm rounding. The native C object compiles out its complete get, set,
-  rearm, and alarm implementations. C retains user copies, the signal lock,
-  hrtimer operations, CPU-time sampling, tracepoints, and SIGALRM delivery.
-  C fallback and C-only configurations retain the complete C state machine.
-  Seven native, fallback, C-only, KASAN, lockdep, PREEMPT_RT, and debug-object
-  configurations passed ten boot runs at 6 of 6 cases.
+  ``posixtimer_rearm_itimer()``, ``alarm_setitimer()``, ``it_real_fn()``, and
+  ``clear_itimer()``. Rust owns interval validation, real and CPU timer
+  replacement, cancellation retry, remaining-time normalization, period
+  updates, periodic rearm selection, alarm rounding, callback container
+  lookup, thread-group PID selection, expiry dispatch ordering, and all-timer
+  teardown. The native C object compiles out its complete implementations.
+  C retains user copies, the signal lock, hrtimer operations, CPU-time
+  sampling, tracepoint machinery, and signal delivery. C fallback and C-only
+  configurations retain the complete C state machine. Native, fallback,
+  C-only, KASAN, and PREEMPT_RT with lockdep passed SMP1 and SMP4 at 8 of 8
+  cases.
 
 CPU-priority scheduler state machine and entry points
   Status: ``migrated``.

@@ -1025,6 +1025,8 @@ rust_unexported_symbols := \
 	__run_timer_base \
 	timers_prepare_cpu \
 	timers_dead_cpu \
+	clear_itimer \
+	it_real_fn \
 	__folio_mark_dirty \
 	__folio_end_writeback \
 	rust_folio_mark_dirty_core \

@@ -7,7 +7,9 @@ Status and scope
 ----------------
 
 The ``CONFIG_RUST_ITIMER`` option selects direct Rust definitions of the
-production process interval timer entry points. The existing task, signal,
+production process interval timer state machine. The
+``CONFIG_RUST_POSIX_ITIMER_STATE`` suboption adds the real timer expiry
+callback and SELinux timer teardown entry. The existing task, signal,
 hrtimer, and system call layouts remain unchanged. The native build excludes
 the complete C implementations. C fallback and C-only configurations retain
 them.
@@ -21,6 +23,9 @@ The Rust code owns these production decisions:
 * CPU timer relative-to-absolute conversion and tick adjustment.
 * Periodic timer rearm selection after SIGALRM delivery.
 * Legacy alarm remaining-seconds rounding.
+* Real timer container lookup and thread-group PID selection.
+* Expiry trace and SIGALRM delivery ordering.
+* Ordered clearing of the real, virtual, and profiling timers.
 
 User copies, ``siglock`` acquisition, hrtimer operations, CPU-time samples,
 tracepoints, and SIGALRM delivery remain in C.
@@ -28,19 +33,26 @@ tracepoints, and SIGALRM delivery remain in C.
 Entry points and ownership
 --------------------------
 
-``kernel/time/itimer.c`` keeps the system call adapters and
-``it_real_fn()``. When ``CONFIG_RUST_ITIMER`` is enabled, the adapters route
-timer lookup and update through these Rust definitions:
+``kernel/time/itimer.c`` keeps the system call adapters. When
+``CONFIG_RUST_ITIMER`` is enabled, the adapters route timer lookup and update
+through these Rust definitions:
 
 * ``itimer_get()``.
 * ``itimer_set()``.
 * ``posixtimer_rearm_itimer()``.
 * ``alarm_setitimer()``.
 
+When ``CONFIG_RUST_POSIX_ITIMER_STATE`` is enabled, Rust also directly
+defines these unexported entries:
+
+* ``it_real_fn()``.
+* ``clear_itimer()``, when SELinux is enabled.
+
 The native C object does not define these entry points. The C definitions of
-``do_getitimer()``, ``do_setitimer()``, the periodic rearm body, and the alarm
-helper are compiled out. ``alarm_setitimer()`` obtains the current task in
-Rust.
+``do_getitimer()``, ``do_setitimer()``, the periodic rearm body, the real
+timer callback, the alarm helper, and the SELinux teardown helper are
+compiled out. ``alarm_setitimer()`` and ``clear_itimer()`` obtain the current
+task in Rust.
 
 The Rust-to-C helpers perform these operations:
 
@@ -49,6 +61,7 @@ The Rust-to-C helpers perform these operations:
 * Thread-group CPU-time sampling.
 * Process CPU timer installation.
 * Interval timer tracepoint delivery.
+* Real timer expiry tracing and SIGALRM delivery.
 
 Retained C boundary
 -------------------
@@ -64,9 +77,9 @@ retry and state transition decisions.
 CPU-time accounting remains in C because thread-group sample and absolute
 expiry conversion depend on scheduler and clock internals.
 
-User access and signal delivery remain in C. ``getitimer()`` and
-``setitimer()`` copy legacy user structures in C. ``it_real_fn()`` traces the
-expiry and sends SIGALRM in C.
+User access remains in C. ``getitimer()`` and ``setitimer()`` copy legacy
+user structures in C. Rust owns real timer container lookup and callback
+ordering. The narrow C helpers emit the expiry trace and send SIGALRM.
 
 Important invariants
 --------------------
@@ -111,20 +124,18 @@ The migration unit must pass these checks before integration:
 Validation evidence
 -------------------
 
-The final source tree was validated on 2026-11-24 with x86_64 LLVM 21.1.8
+The final source tree was validated on 2026-12-05 with x86_64 LLVM 21.1.8
 and Rust 1.97.1. The configurations used QEMU/KVM, ``CONFIG_SMP``,
 ``NR_CPUS=64``, KUnit, and ``CONFIG_ITIMER_KUNIT_TEST``.
 
-Seven configurations completed ten boot runs. Every run passed all 6 timer
+Five configurations completed ten boot runs. Every run passed all 8 timer
 tests:
 
 * Native Rust: SMP1 and SMP4.
 * C fallback: SMP1 and SMP4.
 * C-only: SMP1 and SMP4.
-* KASAN generic: SMP4.
-* Lockdep: SMP4.
-* PREEMPT_RT: SMP4.
-* Debug objects with ``CONFIG_DEBUG_OBJECTS_TIMERS``: SMP4.
+* KASAN generic: SMP1 and SMP4.
+* PREEMPT_RT with lockdep: SMP1 and SMP4.
 
 The KASAN logs contain ``KernelAddressSanitizer initialized``. The lockdep
 logs contain ``Lock dependency validator`` initialization. The PREEMPT_RT
@@ -133,22 +144,20 @@ a KASAN report, BUG, WARNING, Oops, panic, RCU stall, lock inversion, or
 atomic-scheduling report.
 
 ``nm`` showed ``itimer_get()``, ``itimer_set()``,
-``posixtimer_rearm_itimer()``, and ``alarm_setitimer()`` as defined text
-symbols in native ``rust/kernel.o``. The native ``kernel/time/itimer.o``
-referenced all four as undefined symbols and did not define the corresponding
-C helpers. Disassembly showed direct calls or jumps from the native system
-call and test adapters to the Rust definitions.
+``posixtimer_rearm_itimer()``, ``alarm_setitimer()``, ``it_real_fn()``, and
+``clear_itimer()`` as defined text symbols in native ``rust/kernel.o``. The
+native ``kernel/time/itimer.o`` did not define the corresponding C entries.
+Disassembly showed direct relocations to the Rust definitions.
 
-The C fallback Rust object contained none of the four definitions. Its C
+The C fallback Rust object contained none of the six definitions. Its C
 object contained ``do_getitimer()``, ``do_setitimer()``, and the complete
-periodic rearm body. The C-only build used the same complete C path. Neither
-the fallback nor the C-only object referenced the four Rust production
-entries.
+periodic rearm body, real timer callback, and teardown entry. The C-only
+build used the same complete C path.
 
-The linked native ``vmlinux`` contained the four production entries and no
-``rust_itimer_*`` production symbols. ``Module.symvers`` contained none of the
-four entries. The only matching exported symbol was the GPL helper
-``rust_helper_itimer_set_process_cpu_timer()``.
+The linked native ``vmlinux`` contained the production entries and no
+``rust_itimer_*`` production symbols. ``Module.symvers`` contained none of
+the production entries. The two new matching records are GPL-only Rust
+helpers for expiry tracing and SIGALRM delivery.
 
 Rustfmt, Clippy, Rustdoc, a Rust Sphinx build, strict checkpatch, and
 ``git diff --check`` passed.

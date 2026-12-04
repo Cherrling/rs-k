@@ -11,6 +11,7 @@
 
 struct hrtimer;
 struct itimerspec64;
+struct pid;
 struct task_struct;
 
 #ifdef CONFIG_RUST_ITIMER
@@ -36,6 +37,11 @@ void rust_helper_itimer_set_process_cpu_timer(struct task_struct *task,
 					      u64 *old_value);
 void rust_helper_itimer_trace_state(unsigned int which,
 				    const struct itimerspec64 *value, u64 new_value);
+
+#ifdef CONFIG_RUST_POSIX_ITIMER_STATE
+void rust_helper_itimer_expire_trace(struct pid *leader_pid);
+void rust_helper_itimer_send_sigalrm(struct pid *leader_pid);
+#endif
 
 #endif /* CONFIG_RUST_ITIMER */
 

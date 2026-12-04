@@ -198,6 +198,7 @@ void posixtimer_rearm_itimer(struct task_struct *tsk)
  * Interval timers are restarted in the signal delivery path.  See
  * posixtimer_rearm_itimer().
  */
+#ifndef CONFIG_RUST_POSIX_ITIMER_STATE
 enum hrtimer_restart it_real_fn(struct hrtimer *timer)
 {
 	struct signal_struct *sig =
@@ -209,6 +210,7 @@ enum hrtimer_restart it_real_fn(struct hrtimer *timer)
 
 	return HRTIMER_NORESTART;
 }
+#endif
 
 #ifndef CONFIG_RUST_ITIMER
 
@@ -293,6 +295,7 @@ again:
 #endif /* !CONFIG_RUST_ITIMER */
 
 #ifdef CONFIG_SECURITY_SELINUX
+#ifndef CONFIG_RUST_POSIX_ITIMER_STATE
 void clear_itimer(void)
 {
 	struct itimerspec64 v = {};
@@ -306,6 +309,7 @@ void clear_itimer(void)
 #endif
 	}
 }
+#endif
 #endif
 
 /**
