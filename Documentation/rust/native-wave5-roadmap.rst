@@ -252,11 +252,16 @@ Stage C: time, IRQ, and asynchronous delivery
   tracepoint machinery, and signal delivery.
 
 ``irq-work-delivery-state``
+  Status: ``complete`` on 2026-12-05. Evidence:
+  :doc:`native-wave5-irq-work-delivery-state`.
+
   Direct entries: ``irq_work_is_pending()``, ``irq_work_is_busy()``, and
   ``irq_work_is_hard()``.
 
-  Rust owns work-state decoding. C retains flags, per-CPU lists, IPI, IRQ
-  entry, hotplug, and RT worker plumbing.
+  Rust owns independent PENDING, BUSY, and HARD state decoding and the
+  ordinary-export compatibility class. C retains flags and layouts, atomic
+  loads, per-CPU lists, IPI, IRQ entry, hotplug, callbacks, and RT worker
+  plumbing.
 
 ``irq-descriptor-action-state``
   Direct entries: ``irqd_is_enabled_on_suspend()``,

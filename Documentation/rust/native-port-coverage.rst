@@ -6559,6 +6559,22 @@ Aligned range-unmapping state and callback boundary
   contained private layout without changing gather, rollback, lock, or
   completion contracts.
 
+IRQ work state queries
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-irq-work`,
+  :doc:`native-wave5-irq-work-delivery-state`.
+
+  Rust directly defines ``irq_work_is_pending()``,
+  ``irq_work_is_busy()``, and ``irq_work_is_hard()`` when
+  ``CONFIG_RUST_IRQ_WORK_DELIVERY_STATE`` is enabled. Rust owns independent
+  PENDING, BUSY, and HARD decoding through one relaxed flags load. C retains
+  the work layout, flag encoding, atomic load, per-CPU queues, IPI delivery,
+  callback execution, hotplug, PREEMPT_RT worker, and the complete inline
+  fallback. Native, fallback, C-only, KASAN, and PREEMPT_RT with lockdep
+  passed SMP1 and SMP4 focused runs. The three queries retain their former
+  inline users through ordinary module exports.
+
 IRQ work layout and callback ABI
   Status: ``boundary-retained``.
 
@@ -6570,8 +6586,8 @@ IRQ work layout and callback ABI
   convention.
 
   Test: Native, fallback, and C-only KUnit runs exercise claim, duplicate
-  suppression, reentrant callbacks, and state transitions on the shared
-  layout.
+  suppression, reentrant callbacks, state queries, and state transitions on
+  the shared layout.
 
   Risk: A layout or callback mismatch can corrupt queue links, lose a
   callback, or clear the wrong state bit.

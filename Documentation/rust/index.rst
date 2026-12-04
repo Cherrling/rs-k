@@ -137,6 +137,7 @@ more details.
     native-wave5-timer-wheel-state-hotplug
     native-wave5-hrtimer-clockevent-state
     native-wave5-posix-itimer-state
+    native-wave5-irq-work-delivery-state
     native-port-coverage
     dup-task-struct
     task-teardown

@@ -69,6 +69,12 @@ static __always_inline void irq_work_raise(struct irq_work *work)
 
 #ifdef CONFIG_RUST_IRQ_WORK
 
+#ifdef CONFIG_RUST_IRQ_WORK_DELIVERY_STATE
+EXPORT_SYMBOL(irq_work_is_pending);
+EXPORT_SYMBOL(irq_work_is_busy);
+EXPORT_SYMBOL(irq_work_is_hard);
+#endif
+
 atomic_t *rust_irq_work_flags(struct irq_work *work)
 {
 	return &work->node.a_flags;

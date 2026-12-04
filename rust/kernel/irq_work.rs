@@ -159,6 +159,55 @@ unsafe fn load_flags(work: *mut Work) -> i32 {
     unsafe { Atomic::from_ptr(flags_ptr(work)) }.load(Relaxed)
 }
 
+/// Tests one IRQ work state bit.
+///
+/// # Safety
+///
+/// `work` must point to valid IRQ work storage.
+#[inline]
+#[cfg(CONFIG_RUST_IRQ_WORK_DELIVERY_STATE)]
+unsafe fn has_flag(work: *mut Work, flag: i32) -> bool {
+    // SAFETY: The caller guarantees that `work` is valid.
+    let flags = unsafe { load_flags(work) };
+    flags & flag != 0
+}
+
+/// Returns whether an IRQ work item is queued and awaiting its callback.
+///
+/// # Safety
+///
+/// `work` must point to valid IRQ work storage.
+#[cfg(CONFIG_RUST_IRQ_WORK_DELIVERY_STATE)]
+#[export]
+unsafe extern "C" fn irq_work_is_pending(work: *mut Work) -> bool {
+    // SAFETY: The caller guarantees that `work` is valid.
+    unsafe { has_flag(work, PENDING) }
+}
+
+/// Returns whether an IRQ work callback is active or claimed.
+///
+/// # Safety
+///
+/// `work` must point to valid IRQ work storage.
+#[cfg(CONFIG_RUST_IRQ_WORK_DELIVERY_STATE)]
+#[export]
+unsafe extern "C" fn irq_work_is_busy(work: *mut Work) -> bool {
+    // SAFETY: The caller guarantees that `work` is valid.
+    unsafe { has_flag(work, BUSY) }
+}
+
+/// Returns whether an IRQ work item requires hard IRQ context.
+///
+/// # Safety
+///
+/// `work` must point to valid IRQ work storage.
+#[cfg(CONFIG_RUST_IRQ_WORK_DELIVERY_STATE)]
+#[export]
+unsafe extern "C" fn irq_work_is_hard(work: *mut Work) -> bool {
+    // SAFETY: The caller guarantees that `work` is valid.
+    unsafe { has_flag(work, HARD_IRQ) }
+}
+
 /// Raises the architecture IRQ work interrupt.
 ///
 /// # Safety

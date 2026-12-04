@@ -2559,6 +2559,21 @@ config RUST_IRQ_WORK
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_IRQ_WORK_DELIVERY_STATE
+	bool "Rust implementation of IRQ work delivery state"
+	depends on RUST_IRQ_WORK
+	default y
+	help
+	  Use Rust for the production PENDING, BUSY, and HARD IRQ state
+	  queries used by IRQ work delivery.
+
+	  The IRQ work flag layout, atomic access, queue storage, IPI delivery,
+	  callback execution, hotplug, PREEMPT_RT worker, KASAN, and lockdep
+	  remain in C. The complete inline query fallback remains available.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_TASKLET_LIFECYCLE
 	bool "Rust implementation of tasklet lifecycle"
 	depends on RUST

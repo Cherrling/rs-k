@@ -6,8 +6,10 @@ Native Rust IRQ work execution
 Status and scope
 ----------------
 
-Rust directly defines the public ``irq_work`` entry points when
-``CONFIG_RUST_IRQ_WORK`` is enabled. The native implementation owns the
+Rust directly defines the event-path ``irq_work`` entry points when
+``CONFIG_RUST_IRQ_WORK`` is enabled. The
+``CONFIG_RUST_IRQ_WORK_DELIVERY_STATE`` suboption also moves the PENDING,
+BUSY, and HARD state queries into Rust. The native implementation owns the
 production state machine.
 
 This unit owns IRQ work claim, duplicate suppression, queue selection,
@@ -20,9 +22,12 @@ The complete C implementation remains available when the option is disabled.
 Ownership
 ---------
 
-Rust directly defines all seven public ``irq_work_*()`` functions. The three
-historical GPL exports retain their export class. The other four entries and
-the PREEMPT_RT lazy-worker bridge remain unexported.
+Rust directly defines all seven event-path public ``irq_work_*()`` functions.
+It also defines ``irq_work_is_pending()``, ``irq_work_is_busy()``, and
+``irq_work_is_hard()`` when the delivery-state suboption is enabled. The
+three historical GPL exports retain their export class. The state queries
+retain the ordinary-export compatibility class. The other four event-path
+entries and the PREEMPT_RT lazy-worker bridge remain unexported.
 
 Rust owns:
 
@@ -33,6 +38,8 @@ Rust owns:
 * PENDING and BUSY transitions across callback dispatch.
 
 * Reentrant claim handling during a callback.
+
+* PENDING, BUSY, and HARD query decoding.
 
 * Detached lockless-list traversal and callback dispatch.
 
@@ -57,6 +64,9 @@ C helpers retain:
 * Low-level memory barriers, RCU, ``rcuwait``, and CPU relax operations.
 
 * Interrupt-context and sleepability checks for synchronization.
+
+The state queries use the shared flags address and relaxed atomic load. C
+does not maintain a second query policy.
 
 The C helpers do not retain a second claim, queue-selection, callback-state,
 list-draining, or synchronization state machine.
@@ -147,13 +157,24 @@ The task-work suite passed all six cases on SMP4.
 
 The native, KASAN, lockdep, and PREEMPT_RT ``rust/kernel.o`` objects define all
 seven public entry points, while their ``kernel/irq_work.o`` objects define
-none of those public entries. The PREEMPT_RT run exercises the internal
+none of those public entries. Native, KASAN, and lockdep also define the
+three ordinary state-query entries when the delivery-state suboption is
+enabled. The PREEMPT_RT run exercises the internal
 ``rust_irq_work_run_lazy()`` bridge. The fallback and C-only
 ``kernel/irq_work.o`` objects define all seven public entries, while the
 fallback Rust object defines none. All six ``Module.symvers`` files contain
-only the three historical GPL exports. The generated Rust export headers
-include those three names and exclude the four unexported public entries, the
-lazy-worker bridge, and the old public ``rust_irq_work_*()`` adapters.
+the three historical GPL exports. Native, KASAN, and lockdep additionally
+contain ordinary exports for the three state queries. The generated Rust
+export headers include the three GPL names and exclude the four unexported
+event-path entries, the lazy-worker bridge, and the old public
+``rust_irq_work_*()`` adapters.
+
+The Wave 5 state-query subpackage passed Native, fallback, C-only, KASAN, and
+PREEMPT_RT with lockdep on SMP1 and SMP4. Native SMP4 adjacent runs passed
+``irq_test_cases`` at 27 of 27, ``task_work`` at 7 of 7, and ``llist`` at
+4 of 4. Required state-decode masks, external-module ABI, disassembly,
+``W=1``, Clippy, Rustdoc, rustfmt, Sphinx, clang-format, and checkpatch
+checks pass.
 
 Rustfmt, Clippy, Rustdoc, focused Sphinx generation, strict checkpatch, and
 ``git diff --check`` passed. The focused Sphinx build reported only two

@@ -144,6 +144,37 @@ static void irq_work_test_duplicate(struct kunit *test)
 	KUNIT_EXPECT_FALSE(test, irq_work_is_busy(&context.work));
 }
 
+static void irq_work_test_state_decode(struct kunit *test)
+{
+	struct irq_work work = IRQ_WORK_INIT_HARD(irq_work_test_state_callback);
+
+	atomic_set(&work.node.a_flags, 0);
+	KUNIT_EXPECT_FALSE(test, irq_work_is_pending(&work));
+	KUNIT_EXPECT_FALSE(test, irq_work_is_busy(&work));
+	KUNIT_EXPECT_FALSE(test, irq_work_is_hard(&work));
+
+	atomic_set(&work.node.a_flags, IRQ_WORK_PENDING);
+	KUNIT_EXPECT_TRUE(test, irq_work_is_pending(&work));
+	KUNIT_EXPECT_FALSE(test, irq_work_is_busy(&work));
+	KUNIT_EXPECT_FALSE(test, irq_work_is_hard(&work));
+
+	atomic_set(&work.node.a_flags, IRQ_WORK_BUSY);
+	KUNIT_EXPECT_FALSE(test, irq_work_is_pending(&work));
+	KUNIT_EXPECT_TRUE(test, irq_work_is_busy(&work));
+	KUNIT_EXPECT_FALSE(test, irq_work_is_hard(&work));
+
+	atomic_set(&work.node.a_flags, IRQ_WORK_HARD_IRQ);
+	KUNIT_EXPECT_FALSE(test, irq_work_is_pending(&work));
+	KUNIT_EXPECT_FALSE(test, irq_work_is_busy(&work));
+	KUNIT_EXPECT_TRUE(test, irq_work_is_hard(&work));
+
+	atomic_set(&work.node.a_flags,
+		   IRQ_WORK_PENDING | IRQ_WORK_BUSY | IRQ_WORK_HARD_IRQ);
+	KUNIT_EXPECT_TRUE(test, irq_work_is_pending(&work));
+	KUNIT_EXPECT_TRUE(test, irq_work_is_busy(&work));
+	KUNIT_EXPECT_TRUE(test, irq_work_is_hard(&work));
+}
+
 static void irq_work_test_lifo(struct kunit *test)
 {
 	struct irq_work_test_context context = {};
@@ -602,6 +633,7 @@ cleanup:
 
 static struct kunit_case irq_work_test_cases[] = {
 	KUNIT_CASE(irq_work_test_duplicate),
+	KUNIT_CASE(irq_work_test_state_decode),
 	KUNIT_CASE(irq_work_test_lifo),
 	KUNIT_CASE(irq_work_test_reentrant),
 	KUNIT_CASE(irq_work_test_lazy),

@@ -564,6 +564,9 @@ $(obj)/helpers/helpers.bc $(obj)/helpers/helpers_module.bc: $(src)/helpers/helpe
 # their EXPORT_SYMBOL() metadata, so the automatic Rust exporter must skip
 # them to avoid duplicate GPL exports.
 rust_non_gpl_exports := \
+	irq_work_is_pending \
+	irq_work_is_busy \
+	irq_work_is_hard \
 	__mutex_init \
 	__kmalloc_cache_noprof \
 	__kmalloc_cache_node_noprof \

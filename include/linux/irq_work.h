@@ -34,6 +34,11 @@ void init_irq_work(struct irq_work *work, void (*func)(struct irq_work *))
 	*work = IRQ_WORK_INIT(func);
 }
 
+#ifdef CONFIG_RUST_IRQ_WORK_DELIVERY_STATE
+bool irq_work_is_pending(struct irq_work *work);
+bool irq_work_is_busy(struct irq_work *work);
+bool irq_work_is_hard(struct irq_work *work);
+#else
 static inline bool irq_work_is_pending(struct irq_work *work)
 {
 	return atomic_read(&work->node.a_flags) & IRQ_WORK_PENDING;
@@ -48,6 +53,7 @@ static inline bool irq_work_is_hard(struct irq_work *work)
 {
 	return atomic_read(&work->node.a_flags) & IRQ_WORK_HARD_IRQ;
 }
+#endif /* CONFIG_RUST_IRQ_WORK_DELIVERY_STATE */
 
 bool irq_work_queue(struct irq_work *work);
 bool irq_work_queue_on(struct irq_work *work, int cpu);
