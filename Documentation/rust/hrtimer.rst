@@ -11,6 +11,9 @@ high-resolution timers.  The ``CONFIG_RUST_HRTIMER_START`` option selects
 Rust for the production startup state machine.  That state machine converts
 the expiry, updates or moves the timer, inserts it, handles deferred rearm,
 and selects the clock event action.
+``CONFIG_RUST_HRTIMER_STATE`` selects Rust for timer expiry-field
+transitions, range construction, additive updates, remaining-time queries,
+and lockless queued-state queries.
 ``CONFIG_RUST_HRTIMER_USER_EXPIRY`` selects Rust for validating and removing
 an already expired user-controlled timer.
 ``CONFIG_RUST_HRTIMER_SETUP`` selects Rust for timer initialization, clock
@@ -127,12 +130,31 @@ Rust owns these production decisions:
   before unlocking after queued removal.
 * Waiting and retrying cancellation until the timer is inactive.
 * Calculating overruns and advancing inactive timer expiries.
+* Setting both expiry fields, constructing saturated range expiries, adding
+  delta values, returning expiry snapshots, and computing remaining time.
+* Applying wrapping nanosecond arithmetic to additive expiry updates.
 
 The existing timer queue and red-black tree operations perform ordered linked
 tree insertion and erasure.
 
 Direct entry points and state ownership
 ---------------------------------------
+
+``CONFIG_RUST_HRTIMER_STATE`` directly defines nine public ordinary exports:
+
+* ``hrtimer_set_expires()`` and ``hrtimer_set_expires_range()``.
+* ``hrtimer_set_expires_range_ns()`` and ``hrtimer_add_expires()``.
+* ``hrtimer_add_expires_ns()`` and ``hrtimer_get_expires()``.
+* ``hrtimer_get_softexpires()``, ``hrtimer_expires_remaining()``, and
+  ``hrtimer_is_queued()``.
+
+Rust owns the paired soft and hard expiry updates, saturating delta
+arithmetic, wrapping nanosecond arithmetic, direct expiry reads,
+remaining-time subtraction, and the queued snapshot. C retains the shared
+layout, ``ktime_add_safe()`` primitive, clock sampling through
+``hrtimer_cb_get_time()``, and the ``READ_ONCE()`` helper for
+``timer->is_queued``. The complete original inline definitions remain when
+``CONFIG_RUST_HRTIMER_STATE`` is disabled.
 
 ``CONFIG_RUST_HRTIMER_ENTRY`` requires every hrtimer state-machine option.
 When it is enabled, Rust directly defines these public GPL entry points:
@@ -234,8 +256,9 @@ The following operations remain in C:
 * The timer base lock acquisition and release helpers, tracepoint delivery,
   and PREEMPT_RT callback wait primitive with its expiry-lock
   synchronization.
-* Checked ktime division, saturated expiry arithmetic, and range
-  initialization.
+* Checked ktime division and the shared saturated ktime addition primitive.
+* The original complete inline expiry state implementation used when
+  ``CONFIG_RUST_HRTIMER_STATE`` is disabled.
 * The trivial local-base retention decision in non-SMP and non-NOHZ
   configurations.
 * Narrow fallbacks for startup when insertion, cancellation, local-base
@@ -377,6 +400,13 @@ Removal can retain the queued state for immediate requeue.  Cancellation
 publishes the inactive state.  The queued-state write still pairs with the
 lockless snapshot in ``hrtimer_is_queued()``.
 
+Setting a plain expiry publishes the same value in both fields. A range
+update publishes the supplied soft expiry and a hard expiry produced by
+``ktime_add_safe()``. Adding a ktime delta applies saturation to both fields.
+Adding a nanosecond delta uses wrapping modular arithmetic on each field.
+Reading an expiry returns the stored field without normalization. Remaining
+time subtracts one clock sample for the timer's base from the hard expiry.
+
 Forwarding a timer that is already past ``now`` returns 0 without changing
 the expiry.  The interval is clamped to the timer resolution.  Exact interval
 alignment advances one additional interval so that the result is strictly in
@@ -418,10 +448,15 @@ The migration unit must pass these checks before integration:
 * KASAN, lockdep, debug-object, and PREEMPT_RT x86_64 builds.
 * Native, fallback, and C-only GPL module builds that reference all thirteen
   ordinary exported hrtimer entry points.
+* Proprietary and GPL module builds that reference the nine ordinary expiry
+  state entries. Native builds must import them, while fallback and C-only
+  builds must inline them.
 * Object and final-image symbol ownership proves that Rust defines the direct
   entries and the native C object does not.
 * ``Module.symvers`` contains the expected thirteen GPL exports and no
   ``rust_hrtimer_*`` adapter or unexported entry.
+* ``Module.symvers`` contains the nine expected ordinary expiry state exports
+  in native builds and no new state export in fallback or C-only builds.
 * The final image has no unresolved hrtimer migration symbol.
 * A production configuration without KUnit builds completely with Clippy and
   the kernel ``-D warnings`` policy.
@@ -463,6 +498,20 @@ An external GPL module linked separately against the native, fallback, and
 C-only builds. Each module had exactly the thirteen ordinary public hrtimer
 symbols as undefined references. The modules were not loaded.
 
+The expiry state boundary was validated again on 2026-12-05. Native, C
+fallback, KASAN, and PREEMPT_RT with lockdep each passed 26 of 26 cases on
+SMP1 and SMP4. C-only passed 6 of 6 configured cases on both boot shapes.
+Native SMP4 adjacent runs passed ``timer_wheel`` at 8 of 8,
+``timerqueue`` at 4 of 4, and ``itimer`` at 6 of 6.
+
+Native, KASAN, and lockdep defined all nine expiry state entries in
+``rust/kernel.o`` and none in ``kernel/time/hrtimer.o``. Their
+``Module.symvers`` and the C export metadata each contain nine ordinary
+exports. A proprietary module imported five ordinary entries, and a GPL
+module imported all nine. Fallback and C-only builds inlined every reference.
+The three removed setter and forwarding helpers are absent from the source
+and native Rust object.
+
 The production configuration without KUnit built a complete image with
 ``CLIPPY=1`` under the kernel ``-D warnings`` policy. Rustdoc generation also
 passed. ``make rustfmtcheck``, strict checkpatch, ``git diff --check``, and the
@@ -475,6 +524,8 @@ Review conditions
 Reopen the C boundary decision if any of these conditions changes:
 
 * CPU base locking or the lockless queued-state protocol changes.
+* Expiry field representation, range saturation, wrapping nanosecond
+  arithmetic, or remaining-time sampling changes.
 * Public startup mode validation, relative clock sampling, low-resolution
   granularity, or deferred-rearm ownership changes.
 * Remove and requeue ordering, first-timer snapshots, lazy-event retention,

@@ -2261,20 +2261,30 @@ Writeback dirty-inode selection
 High-resolution timer state machine and public entries
   Status: ``migrated``.
 
-  Evidence: :doc:`hrtimer`.
+  Evidence: :doc:`hrtimer`,
+  :doc:`native-wave5-hrtimer-clockevent-state`.
 
-  Rust directly defines thirteen ordinary GPL entry points for setup, callback
-  update, active and remaining queries, clock sampling, startup, sleeper
-  lifecycle, cancellation, and forwarding. It also defines the unexported
-  next-event, interrupt, queue-run, and deferred-rearm entries. With debug
-  objects Rust defines ``destroy_hrtimer_on_stack()``, and on PREEMPT_RT it
-  defines ``hrtimer_cancel_wait_running()``. Rust owns every startup, enqueue,
-  expiry, interrupt, rearm, migration, cancellation, forwarding, and sleeper
-  decision. The native C object does not define these entry points. C retains
-  the shared timer layouts, raw locks, debug objects, tracepoints, time
-  sampling, opaque clock event fields, task state, callback invocation, and
-  timekeeping bridges. C fallback configurations retain the complete
-  implementation.
+  Rust directly defines thirteen GPL entry points for setup, callback update,
+  active and remaining queries, clock sampling, startup, sleeper lifecycle,
+  cancellation, and forwarding. It also directly defines nine ordinary
+  exports for setting, adding, and reading timer expiries, calculating
+  remaining time, and querying the lockless queued state. Rust defines the
+  unexported next-event, interrupt, queue-run, and deferred-rearm entries.
+  With debug objects Rust defines ``destroy_hrtimer_on_stack()``, and on
+  PREEMPT_RT it defines ``hrtimer_cancel_wait_running()``. Rust owns every
+  expiry-field transition, startup, enqueue, expiry, interrupt, rearm,
+  migration, cancellation, forwarding, and sleeper decision. The native C
+  object does not define these entry points. C retains the shared timer
+  layouts, safe ktime addition, raw locks, debug objects, tracepoints, time
+  sampling, opaque clock event fields, task state, callback invocation,
+  ``READ_ONCE()`` access, and timekeeping bridges. C fallback configurations
+  retain the complete implementation.
+
+  Test: Native, C fallback, KASAN, and lockdep runs each pass 26 of 26 cases
+  on SMP4 and SMP1. C-only passes 6 of 6 configured cases. Native SMP4
+  adjacent suites pass ``timer_wheel`` at 8 of 8, ``timerqueue`` at 4 of 4,
+  and ``itimer`` at 6 of 6. Native, KASAN, and lockdep emit nine ordinary
+  export records consumed by proprietary and GPL external modules.
 
 Interval timer state machine and entry points
   Status: ``migrated``.

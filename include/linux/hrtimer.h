@@ -75,6 +75,20 @@ struct hrtimer_sleeper {
 	struct task_struct *task;
 };
 
+ktime_t hrtimer_cb_get_time(const struct hrtimer *timer);
+
+#ifdef CONFIG_RUST_HRTIMER_STATE
+void hrtimer_set_expires(struct hrtimer *timer, ktime_t time);
+void hrtimer_set_expires_range(struct hrtimer *timer, ktime_t time,
+			       ktime_t delta);
+void hrtimer_set_expires_range_ns(struct hrtimer *timer, ktime_t time,
+				  u64 delta);
+void hrtimer_add_expires(struct hrtimer *timer, ktime_t time);
+void hrtimer_add_expires_ns(struct hrtimer *timer, u64 ns);
+ktime_t hrtimer_get_expires(const struct hrtimer *timer);
+ktime_t hrtimer_get_softexpires(const struct hrtimer *timer);
+ktime_t hrtimer_expires_remaining(const struct hrtimer *timer);
+#else
 static inline void hrtimer_set_expires(struct hrtimer *timer, ktime_t time)
 {
 	timer->node.expires = time;
@@ -115,12 +129,11 @@ static inline ktime_t hrtimer_get_softexpires(const struct hrtimer *timer)
 	return timer->_softexpires;
 }
 
-ktime_t hrtimer_cb_get_time(const struct hrtimer *timer);
-
 static inline ktime_t hrtimer_expires_remaining(const struct hrtimer *timer)
 {
 	return ktime_sub(timer->node.expires, hrtimer_cb_get_time(timer));
 }
+#endif /* CONFIG_RUST_HRTIMER_STATE */
 
 #ifdef CONFIG_HIGH_RES_TIMERS
 extern unsigned int hrtimer_resolution;
@@ -280,11 +293,15 @@ extern bool hrtimer_active(const struct hrtimer *timer);
  *
  * The function can be used lockless, but it gives only a current snapshot.
  */
+#ifdef CONFIG_RUST_HRTIMER_STATE
+bool hrtimer_is_queued(struct hrtimer *timer);
+#else
 static inline bool hrtimer_is_queued(struct hrtimer *timer)
 {
 	/* The READ_ONCE pairs with the update functions of timer->is_queued */
 	return READ_ONCE(timer->is_queued);
 }
+#endif /* CONFIG_RUST_HRTIMER_STATE */
 
 void hrtimer_update_function(struct hrtimer *timer,
 			     enum hrtimer_restart (*function)(struct hrtimer *));

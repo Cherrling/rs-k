@@ -228,6 +228,9 @@ Stage C: time, IRQ, and asynchronous delivery
   primitives, locks, debug objects, callbacks, CPU hotplug, and interrupts.
 
 ``hrtimer-clockevent-state``
+  Status: ``complete`` on 2026-12-05. Evidence:
+  :doc:`native-wave5-hrtimer-clockevent-state`.
+
   Direct entries: ``hrtimer_set_expires()``, ``hrtimer_set_expires_range()``,
   ``hrtimer_set_expires_range_ns()``, ``hrtimer_add_expires()``,
   ``hrtimer_add_expires_ns()``, ``hrtimer_get_expires()``,

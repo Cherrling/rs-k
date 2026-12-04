@@ -135,6 +135,7 @@ more details.
     native-wave5-waitqueue-swait-rcuwait-state
     native-wave5-stage-b
     native-wave5-timer-wheel-state-hotplug
+    native-wave5-hrtimer-clockevent-state
     native-port-coverage
     dup-task-struct
     task-teardown

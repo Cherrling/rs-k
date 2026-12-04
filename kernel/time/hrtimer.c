@@ -638,12 +638,6 @@ void rust_helper_hrtimer_debug_activate(struct hrtimer *timer,
 	debug_activate(timer, (enum hrtimer_mode)mode, was_armed);
 }
 
-void rust_helper_hrtimer_set_expires_range_ns(struct hrtimer *timer,
-					      ktime_t expires, u64 delta_ns)
-{
-	hrtimer_set_expires_range_ns(timer, expires, delta_ns);
-}
-
 bool rust_helper_hrtimer_is_queued(struct hrtimer *timer)
 {
 	return READ_ONCE(timer->is_queued);
@@ -653,6 +647,18 @@ void rust_helper_hrtimer_set_queued(struct hrtimer *timer, bool queued)
 {
 	WRITE_ONCE(timer->is_queued, queued);
 }
+#endif
+
+#ifdef CONFIG_RUST_HRTIMER_STATE
+EXPORT_SYMBOL(hrtimer_set_expires);
+EXPORT_SYMBOL(hrtimer_set_expires_range);
+EXPORT_SYMBOL(hrtimer_set_expires_range_ns);
+EXPORT_SYMBOL(hrtimer_add_expires);
+EXPORT_SYMBOL(hrtimer_add_expires_ns);
+EXPORT_SYMBOL(hrtimer_get_expires);
+EXPORT_SYMBOL(hrtimer_get_softexpires);
+EXPORT_SYMBOL(hrtimer_expires_remaining);
+EXPORT_SYMBOL(hrtimer_is_queued);
 #endif
 
 #ifdef CONFIG_RUST_HRTIMER_ENQUEUE
@@ -889,16 +895,6 @@ bool rust_helper_hrtimer_forward_warn_queued(struct hrtimer *timer)
 s64 rust_helper_hrtimer_forward_divns(ktime_t delta, s64 interval)
 {
 	return ktime_divns(delta, interval);
-}
-
-void rust_helper_hrtimer_forward_add_ns(struct hrtimer *timer, u64 delta_ns)
-{
-	hrtimer_add_expires_ns(timer, delta_ns);
-}
-
-void rust_helper_hrtimer_forward_add(struct hrtimer *timer, ktime_t delta)
-{
-	hrtimer_add_expires(timer, delta);
 }
 #endif
 

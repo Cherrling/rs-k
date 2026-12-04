@@ -898,6 +898,15 @@ rust_non_gpl_exports := \
 	complete_acquire \
 	complete_release \
 	timer_pending \
+	hrtimer_set_expires \
+	hrtimer_set_expires_range \
+	hrtimer_set_expires_range_ns \
+	hrtimer_add_expires \
+	hrtimer_add_expires_ns \
+	hrtimer_get_expires \
+	hrtimer_get_softexpires \
+	hrtimer_expires_remaining \
+	hrtimer_is_queued \
 	complete \
 	complete_all \
 	wait_for_completion \

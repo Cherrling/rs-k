@@ -19,6 +19,8 @@
 //! It also owns force-reprogram and clock event reprogramming state.
 //! It also owns the first-timer startup state machine.
 //! It also validates and removes already expired user timers.
+//! It also owns expiry-field transitions, range updates, remaining-time
+//! queries, and the lockless queued-state query.
 //! Locking, clock event reprogramming, ktime arithmetic, callback completion
 //! waits, debug objects, and tracepoint delivery remain outside this module.
 
@@ -51,6 +53,201 @@ type RbNodeLinked = bindings::rb_node_linked;
 type BaseLock = bindings::hrtimer_base_lock;
 #[cfg(CONFIG_RUST_HRTIMER_ENTRY)]
 type CpuBaseLock = bindings::hrtimer_cpu_base_lock;
+
+/// Adds two ktime values with the hrtimer saturation policy.
+fn add_ktime_safe(lhs: bindings::ktime_t, rhs: bindings::ktime_t) -> bindings::ktime_t {
+    // SAFETY: The helper is the shared saturation primitive.
+    unsafe { bindings::ktime_add_safe(lhs, rhs) }
+}
+
+/// Sets both timer expiry fields.
+///
+/// # Safety
+///
+/// `timer` must identify writable, live timer storage.
+#[cfg(CONFIG_RUST_HRTIMER_STATE)]
+unsafe fn set_timer_expires_state(timer: *mut Hrtimer, time: bindings::ktime_t) {
+    // SAFETY: The caller guarantees writable timer storage.
+    unsafe {
+        (*timer).node.expires = time;
+        (*timer)._softexpires = time;
+    }
+}
+
+/// Sets a timer soft expiry and a saturated hard expiry.
+///
+/// # Safety
+///
+/// `timer` must identify writable, live timer storage.
+unsafe fn set_timer_expires_range_state(
+    timer: *mut Hrtimer,
+    time: bindings::ktime_t,
+    delta: bindings::ktime_t,
+) {
+    // SAFETY: The caller guarantees writable timer storage.
+    unsafe {
+        (*timer)._softexpires = time;
+        (*timer).node.expires = add_ktime_safe(time, delta);
+    }
+}
+
+/// Sets a timer soft expiry and a saturated nanosecond hard expiry.
+///
+/// # Safety
+///
+/// `timer` must identify writable, live timer storage.
+unsafe fn set_timer_expires_range_ns_state(
+    timer: *mut Hrtimer,
+    time: bindings::ktime_t,
+    delta_ns: u64,
+) {
+    // SAFETY: The caller guarantees writable timer storage.
+    unsafe { set_timer_expires_range_state(timer, time, delta_ns as bindings::ktime_t) };
+}
+
+/// Adds a saturated ktime delta to both expiry fields.
+///
+/// # Safety
+///
+/// `timer` must identify writable, live timer storage.
+unsafe fn add_timer_expires_state(timer: *mut Hrtimer, delta: bindings::ktime_t) {
+    // SAFETY: The caller guarantees writable timer storage.
+    unsafe {
+        (*timer).node.expires = add_ktime_safe((*timer).node.expires, delta);
+        (*timer)._softexpires = add_ktime_safe((*timer)._softexpires, delta);
+    }
+}
+
+/// Adds a wrapping nanosecond delta to both expiry fields.
+///
+/// # Safety
+///
+/// `timer` must identify writable, live timer storage.
+unsafe fn add_timer_expires_ns_state(timer: *mut Hrtimer, delta_ns: u64) {
+    // SAFETY: The caller guarantees writable timer storage.
+    unsafe {
+        (*timer).node.expires = (*timer).node.expires.wrapping_add(delta_ns as i64);
+        (*timer)._softexpires = (*timer)._softexpires.wrapping_add(delta_ns as i64);
+    }
+}
+
+/// Sets both timer expiry fields.
+///
+/// # Safety
+///
+/// `timer` must identify writable, live timer storage.
+#[cfg(CONFIG_RUST_HRTIMER_STATE)]
+#[export]
+unsafe extern "C" fn hrtimer_set_expires(timer: *mut Hrtimer, time: bindings::ktime_t) {
+    // SAFETY: The caller guarantees writable timer storage.
+    unsafe { set_timer_expires_state(timer, time) };
+}
+
+/// Sets a timer soft expiry and a saturated hard expiry.
+///
+/// # Safety
+///
+/// `timer` must identify writable, live timer storage.
+#[cfg(CONFIG_RUST_HRTIMER_STATE)]
+#[export]
+unsafe extern "C" fn hrtimer_set_expires_range(
+    timer: *mut Hrtimer,
+    time: bindings::ktime_t,
+    delta: bindings::ktime_t,
+) {
+    // SAFETY: The caller guarantees writable timer storage.
+    unsafe { set_timer_expires_range_state(timer, time, delta) };
+}
+
+/// Sets a timer soft expiry and a saturated nanosecond hard expiry.
+///
+/// # Safety
+///
+/// `timer` must identify writable, live timer storage.
+#[cfg(CONFIG_RUST_HRTIMER_STATE)]
+#[export]
+unsafe extern "C" fn hrtimer_set_expires_range_ns(
+    timer: *mut Hrtimer,
+    time: bindings::ktime_t,
+    delta_ns: u64,
+) {
+    // SAFETY: The caller guarantees writable timer storage.
+    unsafe { set_timer_expires_range_ns_state(timer, time, delta_ns) };
+}
+
+/// Adds a saturated ktime delta to both timer expiry fields.
+///
+/// # Safety
+///
+/// `timer` must identify writable, live timer storage.
+#[cfg(CONFIG_RUST_HRTIMER_STATE)]
+#[export]
+unsafe extern "C" fn hrtimer_add_expires(timer: *mut Hrtimer, delta: bindings::ktime_t) {
+    // SAFETY: The caller guarantees writable timer storage.
+    unsafe { add_timer_expires_state(timer, delta) };
+}
+
+/// Adds a wrapping nanosecond delta to both timer expiry fields.
+///
+/// # Safety
+///
+/// `timer` must identify writable, live timer storage.
+#[cfg(CONFIG_RUST_HRTIMER_STATE)]
+#[export]
+unsafe extern "C" fn hrtimer_add_expires_ns(timer: *mut Hrtimer, delta_ns: u64) {
+    // SAFETY: The caller guarantees writable timer storage.
+    unsafe { add_timer_expires_ns_state(timer, delta_ns) };
+}
+
+/// Returns the timer hard expiry.
+///
+/// # Safety
+///
+/// `timer` must remain live for the duration of the call.
+#[cfg(CONFIG_RUST_HRTIMER_STATE)]
+#[export]
+unsafe extern "C" fn hrtimer_get_expires(timer: *const Hrtimer) -> bindings::ktime_t {
+    // SAFETY: The caller guarantees that the timer remains live.
+    unsafe { (*timer).node.expires }
+}
+
+/// Returns the timer soft expiry.
+///
+/// # Safety
+///
+/// `timer` must remain live for the duration of the call.
+#[cfg(CONFIG_RUST_HRTIMER_STATE)]
+#[export]
+unsafe extern "C" fn hrtimer_get_softexpires(timer: *const Hrtimer) -> bindings::ktime_t {
+    // SAFETY: The caller guarantees that the timer remains live.
+    unsafe { (*timer)._softexpires }
+}
+
+/// Returns the timer expiry relative to its clock base.
+///
+/// # Safety
+///
+/// `timer` must remain live for the duration of the call.
+#[cfg(CONFIG_RUST_HRTIMER_STATE)]
+#[export]
+unsafe extern "C" fn hrtimer_expires_remaining(timer: *const Hrtimer) -> bindings::ktime_t {
+    // SAFETY: The caller guarantees that the timer and its clock base remain live.
+    let now = unsafe { bindings::hrtimer_cb_get_time(timer) };
+    // SAFETY: The caller guarantees that the timer remains live.
+    unsafe { (*timer).node.expires.wrapping_sub(now) }
+}
+
+/// Returns a lockless snapshot of the timer queued state.
+///
+/// # Safety
+///
+/// `timer` must remain live for the duration of the call.
+#[cfg(CONFIG_RUST_HRTIMER_STATE)]
+#[export]
+unsafe extern "C" fn hrtimer_is_queued(timer: *mut Hrtimer) -> bool {
+    // SAFETY: The helper preserves the shared READ_ONCE contract.
+    unsafe { bindings::rust_helper_hrtimer_is_queued(timer) }
+}
 
 #[cfg(any(CONFIG_RUST_HRTIMER_NEXT_EVENT, CONFIG_RUST_HRTIMER_RUN_QUEUES))]
 const HRTIMER_ACTIVE_MASK_SHIFT: u32 = bindings::hrtimer_base_type_HRTIMER_BASE_MONOTONIC_SOFT;
@@ -992,7 +1189,7 @@ unsafe extern "C" fn rust_hrtimer_start_range_ns(
         // SAFETY: The timer is locked while it is removed from its base.
         let was_armed = unsafe { start_remove_timer(timer, base, this_cpu_base) };
         // SAFETY: The caller guarantees that the timer is live.
-        unsafe { bindings::rust_helper_hrtimer_set_expires_range_ns(timer, tim, delta_ns) };
+        unsafe { set_timer_expires_range_ns_state(timer, tim, delta_ns) };
         // SAFETY: The caller remains responsible for the returned base lock.
         base = unsafe { start_switch_base(timer, base, pinned) };
         // SAFETY: The selected clock base is live.
@@ -2524,7 +2721,7 @@ unsafe extern "C" fn rust_hrtimer_requeue_same_base(
     delta_ns: u64,
 ) -> bool {
     // SAFETY: The caller guarantees that the timer and base are live.
-    unsafe { bindings::rust_helper_hrtimer_set_expires_range_ns(timer, expires, delta_ns) };
+    unsafe { set_timer_expires_range_ns_state(timer, expires, delta_ns) };
     // SAFETY: The helper initialized the timer expiry.
     let expires = unsafe { (*timer).node.expires };
     // SAFETY: The caller guarantees that the timer is live.
@@ -2813,12 +3010,7 @@ unsafe extern "C" fn rust_hrtimer_forward(
         // SAFETY: The interval is positive and fits a signed ktime.
         overruns = unsafe { bindings::rust_helper_hrtimer_forward_divns(delta, increment) } as u64;
         // SAFETY: The quotient times the interval does not exceed delta.
-        unsafe {
-            bindings::rust_helper_hrtimer_forward_add_ns(
-                timer,
-                overruns.wrapping_mul(increment as u64),
-            )
-        };
+        unsafe { add_timer_expires_ns_state(timer, overruns.wrapping_mul(increment as u64)) };
 
         // SAFETY: The caller guarantees that the timer is live.
         if unsafe { (*timer).node.expires } > now {
@@ -2829,7 +3021,7 @@ unsafe extern "C" fn rust_hrtimer_forward(
     }
 
     // SAFETY: The caller guarantees that the timer is live.
-    unsafe { bindings::rust_helper_hrtimer_forward_add(timer, interval) };
+    unsafe { add_timer_expires_state(timer, interval) };
     overruns
 }
 

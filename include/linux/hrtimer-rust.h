@@ -73,8 +73,6 @@ void rust_helper_hrtimer_trace_start(struct hrtimer *timer, unsigned int mode,
 				     bool was_armed);
 void rust_helper_hrtimer_debug_activate(struct hrtimer *timer,
 					unsigned int mode, bool was_armed);
-void rust_helper_hrtimer_set_expires_range_ns(struct hrtimer *timer,
-					      ktime_t expires, u64 delta_ns);
 bool rust_helper_hrtimer_is_queued(struct hrtimer *timer);
 void rust_helper_hrtimer_set_queued(struct hrtimer *timer, bool queued);
 
@@ -478,8 +476,6 @@ int rust_hrtimer_cancel(struct hrtimer *timer);
 
 bool rust_helper_hrtimer_forward_warn_queued(struct hrtimer *timer);
 s64 rust_helper_hrtimer_forward_divns(ktime_t delta, s64 interval);
-void rust_helper_hrtimer_forward_add_ns(struct hrtimer *timer, u64 delta_ns);
-void rust_helper_hrtimer_forward_add(struct hrtimer *timer, ktime_t delta);
 
 u64 rust_hrtimer_forward(struct hrtimer *timer, ktime_t now,
 			 ktime_t interval);

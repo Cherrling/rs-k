@@ -1728,6 +1728,82 @@ static void hrtimer_core_test_forward(struct kunit *test)
 	destroy_hrtimer_on_stack(&timer.timer);
 }
 
+static void hrtimer_core_test_expiry_state(struct kunit *test)
+{
+	struct hrtimer_core_test timer;
+	ktime_t time = ns_to_ktime(1000000000);
+	ktime_t delta = ns_to_ktime(25);
+	ktime_t expected;
+	ktime_t now;
+	ktime_t remaining;
+
+	hrtimer_setup_on_stack(&timer.timer, hrtimer_core_test_callback,
+			       CLOCK_MONOTONIC, HRTIMER_MODE_ABS_PINNED);
+
+	hrtimer_set_expires(&timer.timer, time);
+	KUNIT_EXPECT_EQ(test, time, hrtimer_get_expires(&timer.timer));
+	KUNIT_EXPECT_EQ(test, time, hrtimer_get_softexpires(&timer.timer));
+
+	hrtimer_set_expires_range(&timer.timer, time, delta);
+	KUNIT_EXPECT_EQ(test, ktime_add_safe(time, delta),
+			hrtimer_get_expires(&timer.timer));
+	KUNIT_EXPECT_EQ(test, time, hrtimer_get_softexpires(&timer.timer));
+
+	hrtimer_set_expires_range_ns(&timer.timer, time, 50);
+	KUNIT_EXPECT_EQ(test, ktime_add_ns(time, 50),
+			hrtimer_get_expires(&timer.timer));
+	KUNIT_EXPECT_EQ(test, time, hrtimer_get_softexpires(&timer.timer));
+
+	hrtimer_add_expires(&timer.timer, delta);
+	KUNIT_EXPECT_EQ(test, ktime_add_safe(ktime_add_ns(time, 50), delta),
+			hrtimer_get_expires(&timer.timer));
+	KUNIT_EXPECT_EQ(test, ktime_add_safe(time, delta),
+			hrtimer_get_softexpires(&timer.timer));
+
+	hrtimer_add_expires_ns(&timer.timer, 75);
+	expected =
+		ktime_add_ns(ktime_add_safe(ktime_add_ns(time, 50), delta), 75);
+	KUNIT_EXPECT_EQ(test, expected, hrtimer_get_expires(&timer.timer));
+	expected = ktime_add_ns(ktime_add_safe(time, delta), 75);
+	KUNIT_EXPECT_EQ(test, expected, hrtimer_get_softexpires(&timer.timer));
+
+	hrtimer_set_expires_range(&timer.timer, time, KTIME_MAX);
+	expected = ktime_add_safe(time, KTIME_MAX);
+	KUNIT_ASSERT_EQ(test, KTIME_MAX, expected);
+	KUNIT_EXPECT_EQ(test, expected, hrtimer_get_expires(&timer.timer));
+
+	hrtimer_set_expires_range_ns(&timer.timer, time, U64_MAX);
+	KUNIT_EXPECT_EQ(test, ktime_add_safe(time, ns_to_ktime(U64_MAX)),
+			hrtimer_get_expires(&timer.timer));
+
+	hrtimer_set_expires(&timer.timer, KTIME_MAX);
+	hrtimer_add_expires(&timer.timer, ns_to_ktime(1));
+	expected = ktime_add_safe(KTIME_MAX, ns_to_ktime(1));
+	KUNIT_EXPECT_EQ(test, expected, hrtimer_get_expires(&timer.timer));
+	KUNIT_EXPECT_EQ(test, expected, hrtimer_get_softexpires(&timer.timer));
+
+	hrtimer_set_expires(&timer.timer, KTIME_MAX);
+	hrtimer_add_expires_ns(&timer.timer, 2);
+	expected = ktime_add_ns(KTIME_MAX, 2ULL);
+	KUNIT_EXPECT_EQ(test, expected, hrtimer_get_expires(&timer.timer));
+	KUNIT_EXPECT_EQ(test, expected, hrtimer_get_softexpires(&timer.timer));
+
+	KUNIT_EXPECT_FALSE(test, hrtimer_is_queued(&timer.timer));
+	WRITE_ONCE(timer.timer.is_queued, true);
+	KUNIT_EXPECT_TRUE(test, hrtimer_is_queued(&timer.timer));
+	WRITE_ONCE(timer.timer.is_queued, false);
+	KUNIT_EXPECT_FALSE(test, hrtimer_is_queued(&timer.timer));
+
+	now = hrtimer_cb_get_time(&timer.timer);
+	expected = ktime_add_ms(now, 100000);
+	hrtimer_set_expires(&timer.timer, expected);
+	remaining = hrtimer_expires_remaining(&timer.timer);
+	KUNIT_EXPECT_GT(test, remaining, 0);
+	KUNIT_EXPECT_LE(test, remaining, ms_to_ktime(100000));
+
+	destroy_hrtimer_on_stack(&timer.timer);
+}
+
 static struct kunit_case hrtimer_core_test_cases[] = {
 #ifdef CONFIG_RUST_HRTIMER_SETUP
 	KUNIT_CASE(hrtimer_core_test_setup),
@@ -1792,6 +1868,7 @@ static struct kunit_case hrtimer_core_test_cases[] = {
 #endif
 	KUNIT_CASE(hrtimer_core_test_cancel_wait),
 	KUNIT_CASE(hrtimer_core_test_forward),
+	KUNIT_CASE(hrtimer_core_test_expiry_state),
 	{}
 };
 
