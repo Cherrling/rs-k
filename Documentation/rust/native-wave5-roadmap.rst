@@ -133,10 +133,14 @@ task-state, and wakeup ownership.
   lists, scheduler proxy execution, and RT representation.
 
 ``ww-mutex-state``
+  Status: ``complete`` on 2026-12-04. Evidence:
+  :doc:`native-wave5-ww-mutex-state`.
+
   Direct entries: ``ww_mutex_init()``, ``ww_mutex_destroy()``, and
   ``ww_mutex_is_locked()``.
 
-  Rust owns initialization, destruction, and status selection. C retains
+  Rust owns base mutex initialization, class association, context reset,
+  debug destruction, and status selection. C retains shared layouts,
   wound/wait ordering, waiter lists, lockdep, and scheduler primitives.
 
 ``rwsem-state-ownership``

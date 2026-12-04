@@ -402,6 +402,24 @@ static void mutex_test_ww_integration(struct kunit *test)
 	ww_mutex_destroy(&lock);
 }
 
+static void mutex_test_ww_state(struct kunit *test)
+{
+	struct ww_mutex lock; /* Wound/wait mutex under test. */
+
+	ww_mutex_init(&lock, &mutex_test_ww_class);
+	KUNIT_EXPECT_NULL(test, lock.ctx);
+	KUNIT_EXPECT_FALSE(test, ww_mutex_is_locked(&lock));
+#ifdef CONFIG_DEBUG_MUTEXES
+	KUNIT_EXPECT_PTR_EQ(test, lock.ww_class, &mutex_test_ww_class);
+	KUNIT_EXPECT_PTR_EQ(test, lock.base.magic, &lock.base);
+#endif
+
+	ww_mutex_destroy(&lock);
+#ifdef CONFIG_DEBUG_MUTEXES
+	KUNIT_EXPECT_NULL(test, lock.base.magic);
+#endif
+}
+
 static void mutex_test_nested_and_io(struct kunit *test)
 {
 	struct mutex lock; /* Mutex under test. */
@@ -592,6 +610,7 @@ static struct kunit_case mutex_test_cases[] = {
 	KUNIT_CASE(mutex_test_handoff),
 	KUNIT_CASE(mutex_test_fifo_order),
 	KUNIT_CASE(mutex_test_ww_integration),
+	KUNIT_CASE(mutex_test_ww_state),
 	KUNIT_CASE(mutex_test_nested_and_io),
 	KUNIT_CASE(mutex_test_atomic_dec_and_lock),
 	KUNIT_CASE(mutex_test_init_and_destroy),

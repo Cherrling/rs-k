@@ -88,6 +88,9 @@ unsigned long mutex_get_owner(struct mutex *lock)
 
 #ifdef CONFIG_RUST_MUTEX
 EXPORT_SYMBOL(__mutex_init);
+EXPORT_SYMBOL(ww_mutex_init);
+EXPORT_SYMBOL(ww_mutex_destroy);
+EXPORT_SYMBOL(ww_mutex_is_locked);
 
 void rust_mutex_init_owner(struct mutex *lock)
 {

@@ -35,7 +35,7 @@ The original C implementations remain available when the option is disabled.
 Entry points and ownership
 --------------------------
 
-Without ``CONFIG_DEBUG_LOCK_ALLOC``, Rust directly defines these fourteen
+Without ``CONFIG_DEBUG_LOCK_ALLOC``, Rust directly defines these seventeen
 entry names:
 
 * ``__mutex_init()``, ``mutex_init_generic()``, ``mutex_is_locked()``, and
@@ -44,10 +44,12 @@ entry names:
   ``mutex_lock_killable()``, ``mutex_lock_io()``, and
   ``mutex_trylock()``.
 * ``mutex_unlock()``.
+* ``ww_mutex_init()``, ``ww_mutex_destroy()``, and
+  ``ww_mutex_is_locked()``.
 * ``ww_mutex_trylock()``, ``ww_mutex_unlock()``, ``ww_mutex_lock()``, and
   ``ww_mutex_lock_interruptible()``.
 
-With ``CONFIG_DEBUG_LOCK_ALLOC``, Rust directly defines these fifteen entry
+With ``CONFIG_DEBUG_LOCK_ALLOC``, Rust directly defines these eighteen entry
 names:
 
 * ``__mutex_init()``, ``mutex_init_lockdep()``, ``mutex_is_locked()``, and
@@ -56,6 +58,8 @@ names:
   ``_mutex_lock_killable()``, ``mutex_lock_interruptible_nested()``,
   ``mutex_lock_io_nested()``, and ``_mutex_trylock_nest_lock()``.
 * ``mutex_unlock()``.
+* ``ww_mutex_init()``, ``ww_mutex_destroy()``, and
+  ``ww_mutex_is_locked()``.
 * ``ww_mutex_trylock()``, ``ww_mutex_unlock()``, ``ww_mutex_lock()``, and
   ``ww_mutex_lock_interruptible()``.
 
@@ -68,6 +72,11 @@ With ``CONFIG_DEBUG_MUTEXES``, Rust also defines ``mutex_destroy()`` and
 selects the same destruction path. If devres registration fails, Rust calls
 that callback before it returns the error.
 
+The wound/wait state entries preserve the class mutex name and key during base
+initialization. They reset ``ww->ctx`` and, in debug builds, associate the
+lock with its ``ww_class``. Destruction selects the debug mutex destruction
+path and the status query reads the base mutex state.
+
 The public symbols retain their existing ordinary or GPL export classes
 through metadata in ``kernel/locking/mutex.c`` and
 ``kernel/locking/mutex-debug.c``. The enabled native C objects define no
@@ -78,6 +87,9 @@ non-debug configurations,
 exports, while ``mutex_lock_io()`` is a GPL export. In debug-lock
 configurations, the nested entries and the wait/wound blocking entries are GPL
 exports.
+
+The new out-of-line ``ww_mutex_init()``, ``ww_mutex_destroy()``, and
+``ww_mutex_is_locked()`` entries use ordinary exports.
 
 Scheduler-backed entries retain their ``.sched.text`` placement. In non-debug
 configurations, this applies to the lock, trylock, I/O wait, unlock, and
@@ -196,13 +208,15 @@ Validation evidence
 The final source tree was validated on 2026-12-04 with x86_64 ``LLVM=1``
 builds and KVM QEMU:
 
-* Native Rust, Rust fallback, and C-only passed ten mutex cases at SMP1 and
+* Native Rust, Rust fallback, and C-only passed eleven mutex cases at SMP1 and
   SMP4. KASAN with ``CONFIG_DEBUG_MUTEXES`` and
-  ``CONFIG_DEBUG_LOCK_ALLOC`` passed eleven cases at SMP1 and SMP4.
+  ``CONFIG_DEBUG_LOCK_ALLOC`` passed twelve cases at SMP1 and SMP4.
 
-* The eight focused boots passed 82 of 82 cases. The KASAN case
+* The eight focused boots passed 90 of 90 cases. The KASAN case
   ``mutex_test_devm_init_failure`` injected ``-ENOMEM`` and verified debug
-  destruction during rollback.
+  destruction during rollback. ``mutex_test_ww_state`` verified wound/wait
+  context reset, debug class and magic state, unlocked status, and debug magic
+  clear after destruction.
 
 * Native SMP4 adjacent suites passed 70 of 70 cases: rwsem 9, rwlock 5,
   completion 6, semaphore 6, lockref 6, wait queue 18, wait bit 7, simple wait
@@ -215,8 +229,8 @@ builds and KVM QEMU:
   configuration uses ``CONFIG_RUST_MUTEX`` disabled and its complete C
   implementation.
 
-The native Rust object defines the fourteen non-debug entry names. The KASAN
-Rust object defines the fifteen debug-lock entry names. With
+The native Rust object defines the seventeen non-debug entry names. The KASAN
+Rust object defines the eighteen debug-lock entry names. With
 ``CONFIG_DEBUG_MUTEXES`` they also define ``mutex_destroy()`` and
 ``__devm_mutex_init()``. The native C mutex objects define none of those
 public bodies. Fallback and C-only C objects retain the complete entry
@@ -230,7 +244,10 @@ remains unexported. Every built module passed modpost.
 External module probes linked against native, fallback, C-only, and KASAN.
 The ordinary probe resolves ``__mutex_init()`` in native and KASAN. The GPL
 probe resolves ``__devm_mutex_init()``, ``__mutex_init()``, and
-``mutex_destroy()`` in KASAN.
+``mutex_destroy()`` in KASAN. The wound/wait state probe imports
+``ww_mutex_init()``, ``ww_mutex_destroy()``, and ``ww_mutex_is_locked()``
+from native and KASAN. A GPL-licensed build compiles the inline fallback
+entries in fallback and C-only.
 
 The KASAN build emits one existing objtool noreturn warning for
 ``rust_maple_tree_store_complex()``. It is outside this migration.

@@ -106,6 +106,9 @@ context_lock_struct(ww_acquire_ctx) {
  *
  * It is not allowed to initialize an already locked mutex.
  */
+#ifdef CONFIG_RUST_MUTEX
+void ww_mutex_init(struct ww_mutex *lock, struct ww_class *ww_class);
+#else
 static inline void ww_mutex_init(struct ww_mutex *lock,
 				 struct ww_class *ww_class)
 {
@@ -115,6 +118,7 @@ static inline void ww_mutex_init(struct ww_mutex *lock,
 	lock->ww_class = ww_class;
 #endif
 }
+#endif
 
 /**
  * ww_acquire_init - initialize a w/w acquire context
@@ -371,6 +375,9 @@ extern int __must_check ww_mutex_trylock(struct ww_mutex *lock,
  * use of the mutex is forbidden. The mutex must not be locked when
  * this function is called.
  */
+#ifdef CONFIG_RUST_MUTEX
+void ww_mutex_destroy(struct ww_mutex *lock) __must_not_hold(lock);
+#else
 static inline void ww_mutex_destroy(struct ww_mutex *lock)
 	__must_not_hold(lock)
 {
@@ -378,6 +385,7 @@ static inline void ww_mutex_destroy(struct ww_mutex *lock)
 	mutex_destroy(&lock->base);
 #endif
 }
+#endif
 
 /**
  * ww_mutex_is_locked - is the w/w mutex locked
@@ -385,9 +393,13 @@ static inline void ww_mutex_destroy(struct ww_mutex *lock)
  *
  * Returns 1 if the mutex is locked, 0 if unlocked.
  */
+#ifdef CONFIG_RUST_MUTEX
+bool ww_mutex_is_locked(struct ww_mutex *lock);
+#else
 static inline bool ww_mutex_is_locked(struct ww_mutex *lock)
 {
 	return ww_mutex_base_is_locked(&lock->base);
 }
+#endif
 
 #endif

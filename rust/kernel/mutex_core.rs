@@ -22,6 +22,7 @@ type Mutex = bindings::mutex;
 type Task = bindings::task_struct;
 type WwMutex = bindings::ww_mutex;
 type WwAcquireCtx = bindings::ww_acquire_ctx;
+type WwClass = bindings::ww_class;
 type LockClassKey = bindings::lock_class_key;
 #[cfg(CONFIG_DEBUG_MUTEXES)]
 type Device = bindings::device;
@@ -487,6 +488,64 @@ unsafe extern "C" fn mutex_init_lockdep(
 ) {
     // SAFETY: The caller guarantees writable mutex storage.
     unsafe { __mutex_init(lock, name, key) };
+}
+
+/// Initializes a wound/wait mutex and associates it with `ww_class`.
+///
+/// # Safety
+///
+/// `lock` must point to writable mutex storage. `ww_class` must remain valid
+/// for the lifetime required by lockdep and debug validation.
+#[export]
+unsafe extern "C" fn ww_mutex_init(lock: *mut WwMutex, ww_class: *mut WwClass) {
+    // SAFETY: `base` is the first field of `ww_mutex`.
+    let base = unsafe { ptr::addr_of_mut!((*lock).base) };
+    // SAFETY: The caller supplies a valid lock and class.
+    unsafe {
+        __mutex_init(
+            base,
+            (*ww_class).mutex_name,
+            ptr::addr_of_mut!((*ww_class).mutex_key),
+        )
+    };
+    // SAFETY: The caller guarantees writable lock storage.
+    unsafe { (*lock).ctx = ptr::null_mut() };
+
+    #[cfg(CONFIG_DEBUG_MUTEXES)]
+    // SAFETY: The caller guarantees writable lock storage.
+    unsafe {
+        (*lock).ww_class = ww_class
+    };
+}
+
+/// Marks a wound/wait mutex unusable after its final owner is gone.
+///
+/// # Safety
+///
+/// `lock` must point to writable storage that is not locked.
+#[export]
+unsafe extern "C" fn ww_mutex_destroy(lock: *mut WwMutex) {
+    #[cfg(CONFIG_DEBUG_MUTEXES)]
+    // SAFETY: `base` is the first field of `ww_mutex`.
+    unsafe {
+        mutex_destroy(ptr::addr_of_mut!((*lock).base))
+    };
+
+    #[cfg(not(CONFIG_DEBUG_MUTEXES))]
+    let _ = lock;
+}
+
+/// Reports whether a wound/wait mutex is locked.
+///
+/// # Safety
+///
+/// `lock` must point to a valid wound/wait mutex.
+#[export]
+unsafe extern "C" fn ww_mutex_is_locked(lock: *mut WwMutex) -> bool {
+    // SAFETY: `base` is the first field of `ww_mutex`.
+    let base = unsafe { ptr::addr_of_mut!((*lock).base) };
+    // SAFETY: The caller guarantees that `lock` is valid.
+    unsafe { mutex_is_locked(base) }
 }
 
 /// Releases a device-managed mutex during driver teardown.

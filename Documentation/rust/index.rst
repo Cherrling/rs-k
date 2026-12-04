@@ -127,6 +127,7 @@ more details.
     native-wave5-cgroup-css-lifecycle
     native-wave5-stage-a
     native-wave5-mutex-owner-state
+    native-wave5-ww-mutex-state
     native-port-coverage
     dup-task-struct
     task-teardown

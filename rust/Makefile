@@ -835,6 +835,9 @@ rust_non_gpl_exports := \
 	mutex_trylock \
 	mutex_unlock \
 	_mutex_trylock_nest_lock \
+	ww_mutex_init \
+	ww_mutex_destroy \
+	ww_mutex_is_locked \
 	ww_mutex_trylock \
 	ww_mutex_unlock \
 	rust_qrwlock_read_lock \

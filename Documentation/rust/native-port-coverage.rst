@@ -220,22 +220,24 @@ Mutex protocol and public entries
   Status: ``migrated``.
 
   Evidence: :doc:`mutex`,
-  :doc:`native-wave5-mutex-owner-state`.
+  :doc:`native-wave5-mutex-owner-state`,
+  :doc:`native-wave5-ww-mutex-state`.
 
-  Rust directly defines fourteen non-debug initialization, query, lock,
+  Rust directly defines seventeen non-debug initialization, query, lock,
   trylock, I/O wait, unlock, and wait/wound entry points. With
-  ``CONFIG_DEBUG_LOCK_ALLOC`` it defines fifteen nested and nest-lock
+  ``CONFIG_DEBUG_LOCK_ALLOC`` it defines eighteen nested and nest-lock
   entries. With ``CONFIG_DEBUG_MUTEXES`` it also defines
   ``mutex_destroy()`` and ``__devm_mutex_init()``. Rust owns owner encoding,
-  initial state order, lockdep selection, debug destruction, managed-device
-  callback selection, registration rollback, fast acquisition and release,
-  contention trylock, wait/wound context checks, handoff requests, direct
-  pickup, slow-path selection, and slow-unlock state preparation. C retains
-  the shared layouts, atomics and memory ordering, lockdep and lock-stat
-  delivery, tracing, debug validation, optimistic spinning, intrusive
-  waiters, task state, scheduling, wakeups, scheduler proxy policy,
-  wait/wound ordering, and ordinary export metadata. C fallback
-  configurations retain the complete entry implementations.
+  wound/wait base and context construction, initial state order, lockdep
+  selection, debug destruction, managed-device callback selection,
+  registration rollback, fast acquisition and release, contention trylock,
+  wait/wound context checks, handoff requests, direct pickup, slow-path
+  selection, and slow-unlock state preparation. C retains the shared layouts,
+  atomics and memory ordering, lockdep and lock-stat delivery, tracing, debug
+  validation, optimistic spinning, intrusive waiters, task state, scheduling,
+  wakeups, scheduler proxy policy, wait/wound ordering, and ordinary export
+  metadata. C fallback configurations retain the complete entry
+  implementations. The final eight focused boots passed 90 of 90 cases.
 
 Read-write semaphore state machine and public entries
   Status: ``migrated``.
