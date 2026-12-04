@@ -29,6 +29,14 @@ static inline void closure_put_after_sub_checks(int flags)
 
 #ifdef CONFIG_RUST_CLOSURE
 
+EXPORT_SYMBOL(closure_nr_remaining);
+EXPORT_SYMBOL(closure_set_stopped);
+EXPORT_SYMBOL(closure_get);
+EXPORT_SYMBOL(closure_get_not_zero);
+EXPORT_SYMBOL(closure_init);
+EXPORT_SYMBOL(closure_init_stack);
+EXPORT_SYMBOL(closure_init_stack_release);
+
 int rust_closure_atomic_read(struct closure *cl)
 {
 	return atomic_read(&cl->remaining);
@@ -39,9 +47,24 @@ void rust_closure_atomic_set(struct closure *cl, int value)
 	atomic_set(&cl->remaining, value);
 }
 
+void rust_closure_atomic_set_release(struct closure *cl, int value)
+{
+	atomic_set_release(&cl->remaining, value);
+}
+
 void rust_closure_atomic_add(struct closure *cl, int value)
 {
 	atomic_add(value, &cl->remaining);
+}
+
+void rust_closure_atomic_sub(struct closure *cl, int value)
+{
+	atomic_sub(value, &cl->remaining);
+}
+
+int rust_closure_atomic_inc_return(struct closure *cl)
+{
+	return atomic_inc_return(&cl->remaining);
 }
 
 int rust_closure_atomic_sub_return_release(struct closure *cl, int value)
@@ -57,6 +80,22 @@ int rust_closure_atomic_dec_return_release(struct closure *cl)
 int rust_closure_atomic_cmpxchg(struct closure *cl, int old, int new)
 {
 	return atomic_cmpxchg(&cl->remaining, old, new);
+}
+
+bool rust_closure_atomic_try_cmpxchg_acquire(struct closure *cl, int *old,
+					     int new)
+{
+	return atomic_try_cmpxchg_acquire(&cl->remaining, old, new);
+}
+
+void rust_closure_zero(struct closure *cl)
+{
+	memset(cl, 0, sizeof(*cl));
+}
+
+void rust_closure_bug_on(bool condition)
+{
+	BUG_ON(condition);
 }
 
 void rust_closure_acquire_after_ctrl_dep(void)

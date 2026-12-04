@@ -60,13 +60,17 @@ queues, object pools, and cgroups consume their lifetime rules.
   package also audits that every kref public entry remains Rust-defined.
 
 ``closure-state-ownership``
+  Status: ``complete`` on 2026-12-04. Evidence:
+  :doc:`native-wave5-closure-state-ownership`.
+
   Direct entries: ``closure_nr_remaining()``, ``closure_set_stopped()``,
   ``closure_get()``, ``closure_get_not_zero()``, ``closure_init()``,
   ``closure_init_stack()``, and ``closure_init_stack_release()``.
 
-  Rust owns construction, guard counting, stopped-state removal, and
-  conditional reference acquisition. C retains atomics, debug registration,
-  and diagnostics.
+  Rust owns construction, initial count and release publication, parent
+  acquisition, guard counting, stopped-state removal, conditional reference
+  acquisition, and stack debug state. C retains atomics, layout clearing,
+  debug registration, and diagnostics.
 
 ``task-work-state-ownership``
   Direct entries: ``init_task_work()``, ``task_work_pending()``, and

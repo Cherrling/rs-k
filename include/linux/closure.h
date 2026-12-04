@@ -174,10 +174,14 @@ void __closure_wake_up(struct closure_waitlist *list);
 bool closure_wait(struct closure_waitlist *list, struct closure *cl);
 void __closure_sync(struct closure *cl);
 
-static inline unsigned closure_nr_remaining(struct closure *cl)
+#ifdef CONFIG_RUST_CLOSURE
+unsigned int closure_nr_remaining(struct closure *cl);
+#else
+static inline unsigned int closure_nr_remaining(struct closure *cl)
 {
 	return atomic_read(&cl->remaining) & CLOSURE_REMAINING_MASK;
 }
+#endif
 
 /**
  * closure_sync - sleep until a closure a closure has nothing left to wait on
@@ -240,10 +244,14 @@ static inline void closure_set_waiting(struct closure *cl, unsigned long f)
 #endif
 }
 
+#ifdef CONFIG_RUST_CLOSURE
+void closure_set_stopped(struct closure *cl);
+#else
 static inline void closure_set_stopped(struct closure *cl)
 {
 	atomic_sub(CLOSURE_RUNNING, &cl->remaining);
 }
+#endif
 
 static inline void set_closure_fn(struct closure *cl, closure_fn *fn,
 				  struct workqueue_struct *wq)
@@ -273,6 +281,9 @@ static inline void closure_queue(struct closure *cl)
 /**
  * closure_get - increment a closure's refcount
  */
+#ifdef CONFIG_RUST_CLOSURE
+void closure_get(struct closure *cl);
+#else
 static inline void closure_get(struct closure *cl)
 {
 	cl->closure_get_happened = true;
@@ -284,10 +295,14 @@ static inline void closure_get(struct closure *cl)
 	atomic_inc(&cl->remaining);
 #endif
 }
+#endif
 
 /**
  * closure_get_not_zero
  */
+#ifdef CONFIG_RUST_CLOSURE
+bool closure_get_not_zero(struct closure *cl);
+#else
 static inline bool closure_get_not_zero(struct closure *cl)
 {
 	unsigned old = atomic_read(&cl->remaining);
@@ -299,6 +314,7 @@ static inline bool closure_get_not_zero(struct closure *cl)
 
 	return true;
 }
+#endif
 
 /**
  * closure_init - Initialize a closure, setting the refcount to 1
@@ -306,6 +322,9 @@ static inline bool closure_get_not_zero(struct closure *cl)
  * @parent:	parent of the new closure. cl will take a refcount on it for its
  *		lifetime; may be NULL.
  */
+#ifdef CONFIG_RUST_CLOSURE
+void closure_init(struct closure *cl, struct closure *parent);
+#else
 static inline void closure_init(struct closure *cl, struct closure *parent)
 {
 	cl->fn = NULL;
@@ -319,7 +338,11 @@ static inline void closure_init(struct closure *cl, struct closure *parent)
 	closure_debug_create(cl);
 	closure_set_ip(cl);
 }
+#endif
 
+#ifdef CONFIG_RUST_CLOSURE
+void closure_init_stack(struct closure *cl);
+#else
 static inline void closure_init_stack(struct closure *cl)
 {
 	memset(cl, 0, sizeof(struct closure));
@@ -328,7 +351,11 @@ static inline void closure_init_stack(struct closure *cl)
 	cl->magic = CLOSURE_MAGIC_STACK;
 #endif
 }
+#endif
 
+#ifdef CONFIG_RUST_CLOSURE
+void closure_init_stack_release(struct closure *cl);
+#else
 static inline void closure_init_stack_release(struct closure *cl)
 {
 	memset(cl, 0, sizeof(struct closure));
@@ -337,6 +364,7 @@ static inline void closure_init_stack_release(struct closure *cl)
 	cl->magic = CLOSURE_MAGIC_STACK;
 #endif
 }
+#endif
 
 /**
  * closure_wake_up - wake up all closures on a wait list,

@@ -13,11 +13,18 @@ struct closure_syncer {
 
 int rust_closure_atomic_read(struct closure *cl);
 void rust_closure_atomic_set(struct closure *cl, int value);
+void rust_closure_atomic_set_release(struct closure *cl, int value);
 void rust_closure_atomic_add(struct closure *cl, int value);
+void rust_closure_atomic_sub(struct closure *cl, int value);
+int rust_closure_atomic_inc_return(struct closure *cl);
 int rust_closure_atomic_sub_return_release(struct closure *cl, int value);
 int rust_closure_atomic_dec_return_release(struct closure *cl);
 int rust_closure_atomic_cmpxchg(struct closure *cl, int old, int new);
+bool rust_closure_atomic_try_cmpxchg_acquire(struct closure *cl, int *old,
+					     int new);
 
+void rust_closure_zero(struct closure *cl);
+void rust_closure_bug_on(bool condition);
 void rust_closure_acquire_after_ctrl_dep(void);
 void rust_closure_put_after_sub_checks(int flags);
 void rust_closure_queue(struct closure *cl);

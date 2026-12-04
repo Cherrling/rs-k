@@ -8,6 +8,7 @@
 #include <linux/kthread.h>
 #include <linux/llist.h>
 #include <linux/sched.h>
+#include <linux/string.h>
 #include <linux/workqueue.h>
 
 #define CLOSURE_TEST_WORKERS 4
@@ -101,6 +102,9 @@ static int closure_test_concurrent_worker(void *data)
 
 	for (i = 0; i < CLOSURE_TEST_ITERATIONS; i++) {
 		closure_get(worker->cl);
+		if (!closure_get_not_zero(worker->cl))
+			atomic_inc(worker->errors);
+		closure_put(worker->cl);
 		closure_put(worker->cl);
 		if (closure_nr_remaining(worker->cl) == 0)
 			atomic_inc(worker->errors);
@@ -337,6 +341,60 @@ static void closure_test_parent_destructor(struct kunit *test)
 	closure_return(&parent.cl);
 }
 
+static void closure_test_state_entrypoints(struct kunit *test)
+{
+	struct closure_test_object parent = {};
+	struct closure_test_object child = {};
+
+	closure_init_stack(&parent.cl);
+	closure_init(&child.cl, &parent.cl);
+	KUNIT_EXPECT_EQ(test, closure_nr_remaining(&parent.cl), 2U);
+	KUNIT_EXPECT_EQ(test, closure_nr_remaining(&child.cl), 1U);
+
+	KUNIT_EXPECT_TRUE(test, closure_get_not_zero(&child.cl));
+	KUNIT_EXPECT_EQ(test, closure_nr_remaining(&child.cl), 2U);
+	closure_set_stopped(&child.cl);
+	KUNIT_EXPECT_FALSE(test,
+			   atomic_read(&child.cl.remaining) & CLOSURE_RUNNING);
+
+	closure_put(&child.cl);
+	KUNIT_EXPECT_EQ(test, closure_nr_remaining(&child.cl), 1U);
+	closure_put(&child.cl);
+	KUNIT_EXPECT_EQ(test, atomic_read(&child.cl.remaining), 0);
+	KUNIT_EXPECT_EQ(test, closure_nr_remaining(&parent.cl), 1U);
+
+	closure_return(&parent.cl);
+}
+
+static void closure_test_stack_state(struct kunit *test)
+{
+	struct closure_test_object object;
+
+	memset(&object.cl, 0xa5, sizeof(object.cl));
+	object.cl.parent = (struct closure *)1;
+	closure_init_stack(&object.cl);
+	KUNIT_EXPECT_EQ(test, closure_nr_remaining(&object.cl), 1U);
+	KUNIT_EXPECT_EQ(test, atomic_read(&object.cl.remaining),
+			CLOSURE_REMAINING_INITIALIZER);
+	KUNIT_EXPECT_PTR_EQ(test, (struct closure *)NULL, object.cl.parent);
+#ifdef CONFIG_DEBUG_CLOSURES
+	KUNIT_EXPECT_EQ(test, object.cl.magic, CLOSURE_MAGIC_STACK);
+#endif
+	closure_return(&object.cl);
+
+	memset(&object.cl, 0xa5, sizeof(object.cl));
+	object.cl.parent = (struct closure *)1;
+	closure_init_stack_release(&object.cl);
+	KUNIT_EXPECT_EQ(test, closure_nr_remaining(&object.cl), 1U);
+	KUNIT_EXPECT_EQ(test, atomic_read(&object.cl.remaining),
+			CLOSURE_REMAINING_INITIALIZER);
+	KUNIT_EXPECT_PTR_EQ(test, (struct closure *)NULL, object.cl.parent);
+#ifdef CONFIG_DEBUG_CLOSURES
+	KUNIT_EXPECT_EQ(test, object.cl.magic, CLOSURE_MAGIC_STACK);
+#endif
+	closure_return(&object.cl);
+}
+
 static void closure_test_concurrent(struct kunit *test)
 {
 	struct closure_test_object object = {};
@@ -397,6 +455,8 @@ static struct kunit_case closure_test_cases[] = {
 	KUNIT_CASE(closure_test_return_sync),
 	KUNIT_CASE(closure_test_workqueue),
 	KUNIT_CASE(closure_test_parent_destructor),
+	KUNIT_CASE(closure_test_state_entrypoints),
+	KUNIT_CASE(closure_test_stack_state),
 	KUNIT_CASE(closure_test_concurrent),
 	{}
 };

@@ -11,7 +11,7 @@
 
 use crate::{
     bindings, container_of,
-    ffi::{c_int, c_long, c_ulong},
+    ffi::{c_int, c_long, c_uint, c_ulong},
 };
 use core::{mem::MaybeUninit, ptr};
 use macros::export;
@@ -27,6 +27,8 @@ const DESTRUCTOR: c_int = bindings::closure_state_CLOSURE_DESTRUCTOR as c_int;
 const WAITING: c_int = bindings::closure_state_CLOSURE_WAITING as c_int;
 const RUNNING: c_int = bindings::closure_state_CLOSURE_RUNNING as c_int;
 const REMAINING_INITIALIZER: c_int = 1 | RUNNING;
+#[cfg(CONFIG_DEBUG_CLOSURES)]
+const STACK_MAGIC: u32 = 0xc054_51cc;
 
 /// Reads the closure remaining count.
 ///
@@ -50,6 +52,17 @@ unsafe fn set_remaining(cl: *mut Closure, value: c_int) {
     unsafe { bindings::rust_closure_atomic_set(cl, value) };
 }
 
+/// Writes the closure remaining count with release ordering.
+///
+/// # Safety
+///
+/// `cl` must point to a valid closure and the caller must own the transition.
+#[inline]
+unsafe fn set_remaining_release(cl: *mut Closure, value: c_int) {
+    // SAFETY: The caller guarantees a valid closure and transition ownership.
+    unsafe { bindings::rust_closure_atomic_set_release(cl, value) };
+}
+
 /// Adds to the closure remaining count.
 ///
 /// # Safety
@@ -59,6 +72,29 @@ unsafe fn set_remaining(cl: *mut Closure, value: c_int) {
 unsafe fn add_remaining(cl: *mut Closure, value: c_int) {
     // SAFETY: The caller guarantees a valid closure and transition ownership.
     unsafe { bindings::rust_closure_atomic_add(cl, value) };
+}
+
+/// Subtracts from the closure remaining count.
+///
+/// # Safety
+///
+/// `cl` must point to a valid closure and the caller must own the transition.
+#[inline]
+unsafe fn sub_remaining(cl: *mut Closure, value: c_int) {
+    // SAFETY: The caller guarantees a valid closure and transition ownership.
+    unsafe { bindings::rust_closure_atomic_sub(cl, value) };
+}
+
+/// Increments the closure remaining count and returns the result.
+///
+/// # Safety
+///
+/// `cl` must point to a valid closure and the caller must own the transition.
+#[inline]
+#[cfg(CONFIG_DEBUG_CLOSURES)]
+unsafe fn inc_remaining_return(cl: *mut Closure) -> c_int {
+    // SAFETY: The caller guarantees a valid closure and transition ownership.
+    unsafe { bindings::rust_closure_atomic_inc_return(cl) }
 }
 
 /// Subtracts from the closure remaining count with release ordering.
@@ -92,6 +128,28 @@ unsafe fn dec_remaining_release(cl: *mut Closure) -> c_int {
 unsafe fn cmpxchg_remaining(cl: *mut Closure, old: c_int, new: c_int) -> c_int {
     // SAFETY: The caller guarantees a valid closure and transition ownership.
     unsafe { bindings::rust_closure_atomic_cmpxchg(cl, old, new) }
+}
+
+/// Attempts one acquire-ordered closure count compare-exchange.
+///
+/// # Safety
+///
+/// `cl` must point to a valid closure and the caller must own the transition.
+#[inline]
+unsafe fn try_cmpxchg_remaining_acquire(cl: *mut Closure, old: &mut c_int, new: c_int) -> bool {
+    // SAFETY: The caller guarantees valid closure and expected-value storage.
+    unsafe { bindings::rust_closure_atomic_try_cmpxchg_acquire(cl, old, new) }
+}
+
+/// Clears all closure storage.
+///
+/// # Safety
+///
+/// `cl` must point to valid, writable closure storage with no concurrent users.
+#[inline]
+unsafe fn zero_closure(cl: *mut Closure) {
+    // SAFETY: The caller guarantees exclusive writable closure storage.
+    unsafe { bindings::rust_closure_zero(cl) };
 }
 
 /// Returns the callback stored in the closure work union.
@@ -268,6 +326,156 @@ unsafe fn wait_for_syncer(syncer: *mut Syncer) {
 
     // SAFETY: The wait completed and the current task is runnable again.
     unsafe { bindings::rust_closure_set_current_running() };
+}
+
+/// Returns the closure remaining count without guard bits.
+///
+/// # Safety
+///
+/// `cl` must point to a valid closure.
+#[export]
+unsafe extern "C" fn closure_nr_remaining(cl: *mut Closure) -> c_uint {
+    // SAFETY: The caller provides the public `closure_nr_remaining()` contract.
+    unsafe { remaining(cl) as c_uint & REMAINING_MASK as c_uint }
+}
+
+/// Clears the running state from a closure.
+///
+/// # Safety
+///
+/// `cl` must point to a valid closure whose running state is owned by the
+/// caller.
+#[export]
+unsafe extern "C" fn closure_set_stopped(cl: *mut Closure) {
+    // SAFETY: The caller owns the running-state transition.
+    unsafe { sub_remaining(cl, RUNNING) };
+}
+
+/// Increments a closure reference.
+///
+/// # Safety
+///
+/// `cl` must point to a valid live closure.
+#[export]
+unsafe extern "C" fn closure_get(cl: *mut Closure) {
+    // SAFETY: The caller provides the public `closure_get()` contract.
+    unsafe { (*cl).closure_get_happened = true };
+
+    #[cfg(CONFIG_DEBUG_CLOSURES)]
+    {
+        // SAFETY: The caller provides the public `closure_get()` contract.
+        let count = unsafe { inc_remaining_return(cl) };
+        if count & REMAINING_MASK <= 1 {
+            // SAFETY: This preserves the original invalid-increment diagnostic.
+            unsafe { bindings::rust_closure_bug_on(true) };
+        }
+    }
+
+    #[cfg(not(CONFIG_DEBUG_CLOSURES))]
+    // SAFETY: The caller provides the public `closure_get()` contract.
+    unsafe {
+        add_remaining(cl, 1)
+    };
+}
+
+/// Increments a live closure reference unless the remaining count is zero.
+///
+/// # Safety
+///
+/// `cl` must point to a valid closure.
+#[export]
+unsafe extern "C" fn closure_get_not_zero(cl: *mut Closure) -> bool {
+    // SAFETY: The caller provides the public `closure_get_not_zero()` contract.
+    let mut old = unsafe { remaining(cl) };
+
+    loop {
+        if old & REMAINING_MASK == 0 {
+            return false;
+        }
+
+        // The C implementation performs unsigned arithmetic before the
+        // compare-exchange, so preserve its wrap behavior for malformed state.
+        let new = old.wrapping_add(1);
+        // SAFETY: The caller holds no reference unless the exchange succeeds.
+        if unsafe { try_cmpxchg_remaining_acquire(cl, &mut old, new) } {
+            return true;
+        }
+    }
+}
+
+/// Initializes a closure with one running reference.
+///
+/// # Safety
+///
+/// `cl` must point to valid, writable closure storage with no concurrent users.
+/// `parent`, when non-null, must point to a valid live closure.
+#[export]
+unsafe extern "C" fn closure_init(cl: *mut Closure, parent: *mut Closure) {
+    // SAFETY: The caller grants exclusive access to the new closure.
+    unsafe {
+        (*cl).__bindgen_anon_1.__bindgen_anon_1.fn_ = None;
+        (*cl).parent = parent;
+    }
+
+    if !parent.is_null() {
+        // SAFETY: The caller provides a valid live parent.
+        unsafe { closure_get(parent) };
+    }
+
+    // SAFETY: The caller grants exclusive access to the new closure.
+    unsafe {
+        set_remaining(cl, REMAINING_INITIALIZER);
+        (*cl).closure_get_happened = false;
+    }
+
+    #[cfg(CONFIG_DEBUG_CLOSURES)]
+    // SAFETY: The new closure can enter the debug registry.
+    unsafe {
+        bindings::rust_closure_debug_register(cl)
+    };
+
+    // SAFETY: The new closure is initialized.
+    unsafe { bindings::rust_closure_set_ip(cl) };
+}
+
+/// Marks a closure as a stack closure and initializes one running reference.
+///
+/// # Safety
+///
+/// `cl` must point to valid, writable closure storage with no concurrent users.
+#[export]
+unsafe extern "C" fn closure_init_stack(cl: *mut Closure) {
+    // SAFETY: The caller grants exclusive access to the stack closure.
+    unsafe {
+        zero_closure(cl);
+        set_remaining(cl, REMAINING_INITIALIZER);
+    }
+
+    #[cfg(CONFIG_DEBUG_CLOSURES)]
+    // SAFETY: The caller grants exclusive access to the stack closure.
+    unsafe {
+        (*cl).magic = STACK_MAGIC
+    };
+}
+
+/// Marks a closure as a stack closure and releases its initial count.
+///
+/// # Safety
+///
+/// `cl` must point to valid, writable closure storage with no concurrent users.
+#[export]
+unsafe extern "C" fn closure_init_stack_release(cl: *mut Closure) {
+    // SAFETY: The caller grants exclusive access to the stack closure.
+    unsafe {
+        zero_closure(cl);
+        set_remaining_release(cl, REMAINING_INITIALIZER);
+    }
+
+    #[cfg(CONFIG_DEBUG_CLOSURES)]
+    // SAFETY: The caller grants exclusive access to the stack closure.
+    unsafe {
+        (*cl).magic = STACK_MAGIC
+    };
 }
 
 /// Subtracts closure state and dispatches the resulting lifecycle transition.

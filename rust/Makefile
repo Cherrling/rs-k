@@ -754,6 +754,13 @@ rust_non_gpl_exports := \
 	__closure_sync_timeout \
 	closure_debug_create \
 	closure_debug_destroy \
+	closure_nr_remaining \
+	closure_set_stopped \
+	closure_get \
+	closure_get_not_zero \
+	closure_init \
+	closure_init_stack \
+	closure_init_stack_release \
 	__init_swait_queue_head \
 	swake_up_locked \
 	swake_up_one \

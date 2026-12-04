@@ -120,6 +120,7 @@ more details.
     native-wave5-refcount-fastpath-state
     native-wave5-percpu-ref-state-ownership
     native-wave5-lockref-kref-state-ownership
+    native-wave5-closure-state-ownership
     native-port-coverage
     dup-task-struct
     task-teardown

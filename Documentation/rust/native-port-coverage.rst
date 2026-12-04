@@ -323,21 +323,25 @@ RCU wait lifecycle
 Closure reference and wait lifecycle
   Status: ``migrated``.
 
-  Evidence: :doc:`native-closure`.
+  Evidence: :doc:`native-closure`,
+  :doc:`native-wave5-closure-state-ownership`.
 
-  Rust directly defines the seven public reference, wait, wake, synchronous
-  retirement, and timeout entries. With ``CONFIG_DEBUG_CLOSURES`` it also
-  defines the two public debug entries. Rust owns remaining-count transitions,
-  guard validation, wait-list membership and FIFO ordering, callback
-  rescheduling, destructor and parent release, synchronous handoff, and
-  timeout rollback. C retains the shared layout, atomics and barriers,
-  lock-less list primitives, workqueue queuing, task-state and scheduler
-  primitives, debug-list storage, and ordinary export metadata. C fallback
-  configurations retain the complete implementation. Native debug and
-  non-debug, fallback, and C-only configurations passed 10 of 10 focused
-  cases on one and four CPUs. KASAN, lockdep, and PREEMPT_RT boots passed,
-  adjacent suites passed 124 of 124 cases, and external modules linked all
-  nine ordinary exports.
+  Rust directly defines sixteen production entries. They cover state
+  observation, stopped-state removal, unconditional and conditional
+  acquisition, normal and stack construction, reference release and wait,
+  wake, synchronous retirement, timeout, and debug registration. Rust owns
+  initial and release-ordered stack counts, parent acquisition, running-state
+  removal, guard validation, wait-list ordering, callback rescheduling,
+  destructor and parent release, synchronous handoff, and timeout rollback.
+  C retains the shared layout, atomic and barrier primitives, whole-layout
+  clearing, lock-less lists, workqueue queuing, task-state and scheduler
+  operations, debug storage, diagnostics, and ordinary export metadata. C
+  fallback and C-only configurations retain the complete implementation.
+
+  Test: Native debug, fallback debug, C-only debug, KASAN debug, and
+  PREEMPT_RT with lockdep passed SMP1 and SMP4 with 12 of 12 cases. The ten
+  boots passed 120 focused cases. Native SMP4 adjacent suites passed 126
+  cases. All sixteen entries use ordinary exports.
 
 Task work queues
   Status: ``migrated``.
@@ -7423,6 +7427,14 @@ condition expansion, RCU and task-state primitives, signal queries, scheduler
 selection, wakeup, and ordinary and GPL export metadata remain named C
 boundaries. Rust defines every public entry and owns every publication,
 condition, timeout, signal, scheduling, cleanup, and wake-order decision.
+
+The closure boundary is valid only while the shared closure and wait-list
+layouts, atomic and barrier primitives, whole-layout clearing, lock-less list
+operations, workqueue and scheduler primitives, debug storage, diagnostics,
+and ordinary export metadata remain named C boundaries. Rust defines every
+public entry and owns every initial count, parent acquisition, running-state,
+reference admission, wait, callback, release, timeout, and debug-state
+decision.
 
 The scheduler wake boundary is valid only while the wake-queue head, node, and
 task layouts, normal-state and wake-flag constants, wait-queue layout, warning

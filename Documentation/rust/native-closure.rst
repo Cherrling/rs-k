@@ -10,11 +10,12 @@ The ``CONFIG_RUST_CLOSURE`` option selects native Rust for the production
 closure reference-count and wait lifecycle. The public API, object layout,
 ordinary export class, and debug interfaces remain unchanged.
 
-Rust directly defines every public closure, wake, synchronization, timeout,
-and debug entry point. Rust owns the remaining-count state machine, guard-bit
-validation, wait-list membership, FIFO wake ordering, asynchronous callback
-rescheduling, destructor and parent release ordering, synchronous handoff,
-and timeout rollback.
+Rust directly defines all sixteen public state, construction, reference, wait,
+synchronization, timeout, and debug entry points. Rust owns initial and
+release-ordered stack counts, parent acquisition, the remaining-count state
+machine, guard-bit validation, wait-list membership, FIFO wake ordering,
+asynchronous callback rescheduling, destructor and parent release ordering,
+synchronous handoff, and timeout rollback.
 
 The complete C implementation remains available when the option is disabled.
 
@@ -22,6 +23,12 @@ Ownership
 ---------
 
 Rust owns:
+
+* ``closure_nr_remaining()``, ``closure_set_stopped()``, ``closure_get()``,
+  and ``closure_get_not_zero()``.
+
+* ``closure_init()``, ``closure_init_stack()``, and
+  ``closure_init_stack_release()``.
 
 * ``closure_sub()`` and ``closure_put()`` count transitions.
 * Final-reference detection and the acquire barrier after the zero check.
@@ -44,9 +51,10 @@ Rust owns:
 C boundaries retain:
 
 * The shared ``struct closure``, ``struct closure_waitlist``, state encoding,
-  and initialization macros.
+  and construction macros.
 * Architecture atomic reads, stores, additions, subtractions,
   compare-exchanges, and the acquire barrier after the zero check.
+* Whole-layout clearing for stack closures.
 * Lock-less list insertion and detached-chain deletion.
 * Workqueue initialization and submission.
 * Current task state, scheduling, timeout scheduling, RCU read locking, and
@@ -56,8 +64,9 @@ C boundaries retain:
 * The exact historical ordinary ``EXPORT_SYMBOL()`` metadata.
 
 The C helpers in ``include/linux/closure-rust.h`` are narrow primitives.
-They do not choose a reference transition, reorder a wait list, select a
-callback, decide timeout success, roll back a timed wait, or release a parent.
+They do not choose a reference transition, install an initial count, acquire a
+parent, reorder a wait list, select a callback, decide timeout success, roll
+back a timed wait, or release a parent.
 
 Native ``lib/closure.o`` contains no public closure function body. It contains
 only the primitive helpers and export metadata. Rust defines the public
@@ -89,7 +98,8 @@ without a rollback.
 Export metadata
 ---------------
 
-The nine public lifecycle and debug names retain ordinary non-GPL exports.
+The sixteen public state, lifecycle, and debug names retain ordinary non-GPL
+exports.
 The Rust automatic exporter skips these names so that the C metadata remains
 the only export record. Rust uses the ``#[export]`` macro for signature
 checking and direct C ABI entry-point definition.
@@ -98,8 +108,11 @@ Testing
 -------
 
 ``CONFIG_CLOSURE_KUNIT_TEST`` selects the focused suite in
-``lib/tests/closure_kunit.c``. The suite has ten cases:
+``lib/tests/closure_kunit.c``. The suite has twelve cases:
 
+* State projection, stopped-state removal, conditional acquisition, parent
+  acquisition, and final release.
+* Normal and release-ordered stack initialization over nonzero storage.
 * Reference acquisition, release, callback rescheduling, and debug retirement.
 * Wait-list membership, debug caller-address recording, and duplicate-wait
   rejection.
@@ -138,39 +151,43 @@ The unit must pass these checks before integration:
 Validation results
 ------------------
 
-Validation used base commit ``f407ed437e11``. Each QEMU boot selected the
-ten focused cases with ``kunit.filter_glob=closure`` and passed all of them:
+Validation used parent commit ``8b107f0db7a2``. Each QEMU boot selected the
+twelve focused cases with ``kunit.filter_glob=closure`` and passed all of them:
 
 * Native Rust with ``CONFIG_DEBUG_CLOSURES=y`` on one and four CPUs.
-* Native Rust with ``CONFIG_DEBUG_CLOSURES=n`` on one and four CPUs.
-* Rust fallback with ``CONFIG_RUST_CLOSURE=n`` on one and four CPUs.
-* C-only with ``CONFIG_RUST=n`` on one and four CPUs.
-* Native Rust with KASAN under Clang on four CPUs.
-* Native Rust with lockdep and ``CONFIG_PROVE_LOCKING`` on four CPUs.
-* Native Rust with PREEMPT_RT on four CPUs.
+* Rust fallback with ``CONFIG_RUST_CLOSURE=n`` and
+  ``CONFIG_DEBUG_CLOSURES=y`` on one and four CPUs.
+* C-only with ``CONFIG_RUST=n`` and ``CONFIG_DEBUG_CLOSURES=y`` on one and
+  four CPUs.
+* Native Rust with KASAN and ``CONFIG_DEBUG_CLOSURES=y`` on one and four CPUs.
+* Native Rust with PREEMPT_RT, lockdep, and
+  ``CONFIG_DEBUG_CLOSURES=n`` on one and four CPUs.
 
-No focused boot reported a BUG, warning, Oops, KASAN report, lockdep
-complaint, PREEMPT_RT warning, or RCU stall.
+The ten focused boots passed 120 cases. No focused boot reported a BUG,
+warning, Oops, KASAN report, lockdep complaint, PREEMPT_RT warning, or RCU
+stall.
 
-The native SMP4 adjacent regression boot passed 124 of 124 cases: kref 4,
-lockref 4, llist 4, swait 5, rcuwait 8, completion 6, waitqueue 18, wait bit
-7, list 39, hlist 18, and klist 11.
+The native SMP4 adjacent regression passed 126 of 126 cases: kref 4, lockref
+6, llist 4, swait 5, rcuwait 8, completion 6, waitqueue 18, wait bit 7, list
+39, hlist 18, and klist 11.
 
-Native ``rust/kernel.o`` defines all nine public closure entries and native
+Native ``rust/kernel.o`` defines all sixteen public closure entries and native
 ``lib/closure.o`` defines none of them. The fallback C object defines all
-nine entries. The C-only build defines the seven non-debug entries because
-``CONFIG_DEBUG_CLOSURES`` is disabled.
+nine out-of-line entries and compiles the seven state entries inline. The
+C-only build has the same ownership split.
 
 Native, fallback, and vmlinux export records retain ordinary
-``EXPORT_SYMBOL`` metadata rather than GPL-only metadata. An external module
-linked against native and fallback kernels resolved all nine entries. Against
-the C-only kernel it resolved the seven non-debug entries.
+``EXPORT_SYMBOL`` metadata rather than GPL-only metadata. A non-GPL external
+module linked against native resolved all sixteen entries. GPL modules linked
+against fallback and C-only kernels imported the nine out-of-line entries and
+compiled the seven state entries inline.
 
-Rustfmt, Clippy under the kernel warning policy, Rustdoc, focused Sphinx
-generation, and ``git diff --check`` passed. Strict checkpatch reported no
-findings after excluding the generic new-file path notice, because
-``MAINTAINERS`` was updated, and ``AVOID_BUG`` for the two legacy fatal
-debug-list checks that this change preserves.
+Rustfmt, Clippy, Rustdoc, five targeted ``W=1`` builds, changed-line
+clang-format, and ``git diff --check`` passed. Strict checkpatch reported no
+defects after excluding its export-placement warning for Rust-defined
+functions and ``AVOID_BUG`` for the retained fatal reference diagnostic.
+Focused Sphinx generation emitted one existing ``../process/kernel-docs``
+cross-reference warning.
 
 Review conditions
 -----------------
