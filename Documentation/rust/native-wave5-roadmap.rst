@@ -289,14 +289,18 @@ Stage C: time, IRQ, and asynchronous delivery
   tasklets, timers, parameter storage, and reporting.
 
 ``tasklet-softirq-state``
+  Status: ``complete`` on 2026-12-05. Evidence:
+  :doc:`native-wave5-tasklet-softirq-state`.
+
   Direct entries: ``tasklet_trylock()``, ``tasklet_schedule()``,
   ``tasklet_hi_schedule()``, ``tasklet_disable_nosync()``,
   ``tasklet_disable_in_atomic()``, ``tasklet_disable()``, and
   ``tasklet_enable()``.
 
-  Rust owns enable and disable transitions and schedule admission. C retains
-  intrusive tasklet lists, softirq vectors, atomic flags, and interrupt
-  boundaries.
+  Rust owns SCHED and RUN admission, enable and disable transitions, count
+  ordering, barrier selection, and wait selection. C retains the tasklet
+  layout, atomic and bit primitives, wait operations, intrusive tasklet
+  queues, softirq vectors, and interrupt boundaries.
 
 Stage D: scheduler internals
 ----------------------------

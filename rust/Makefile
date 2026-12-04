@@ -575,6 +575,13 @@ rust_non_gpl_exports := \
 	irqd_is_wakeup_armed \
 	irqd_is_forwarded_to_vcpu \
 	irqd_can_reserve \
+	tasklet_trylock \
+	tasklet_schedule \
+	tasklet_hi_schedule \
+	tasklet_disable_nosync \
+	tasklet_disable_in_atomic \
+	tasklet_disable \
+	tasklet_enable \
 	__mutex_init \
 	__kmalloc_cache_noprof \
 	__kmalloc_cache_node_noprof \

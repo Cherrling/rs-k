@@ -2613,6 +2613,25 @@ config RUST_TASKLET_LIFECYCLE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_TASKLET_SOFTIRQ_STATE
+	bool "Rust implementation of tasklet softirq state"
+	depends on RUST_TASKLET_LIFECYCLE
+	default y
+	help
+	  Use Rust for tasklet scheduling admission, RUN serialization, and
+	  disable and enable state transitions.
+
+	  Rust owns SCHED claim ordering, normal and high-priority queue
+	  admission, RUN test-and-set policy, count transitions, memory barrier
+	  order, and wait selection during disable.
+
+	  C retains the tasklet layout, atomic and bit primitives, memory
+	  barriers, wait operations, per-CPU queues, and the complete inline
+	  fallback.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_EVENTPOLL_READY_LIST
 	bool "Rust implementation of eventpoll ready-list state"
 	depends on RUST && EPOLL

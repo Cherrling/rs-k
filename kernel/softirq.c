@@ -977,8 +977,48 @@ int rust_helper_tasklet_atomic_read(struct tasklet_struct *t)
 
 bool rust_helper_tasklet_trylock(struct tasklet_struct *t)
 {
-	return tasklet_trylock(t);
+#if defined(CONFIG_SMP) || defined(CONFIG_PREEMPT_RT)
+	return !test_and_set_bit(TASKLET_STATE_RUN, &t->state);
+#else
+	(void)t;
+	return true;
+#endif
 }
+
+#ifdef CONFIG_RUST_TASKLET_SOFTIRQ_STATE
+bool rust_helper_tasklet_claim_sched(struct tasklet_struct *t)
+{
+	return !test_and_set_bit(TASKLET_STATE_SCHED, &t->state);
+}
+
+void rust_helper_tasklet_count_inc(struct tasklet_struct *t)
+{
+	atomic_inc(&t->count);
+}
+
+void rust_helper_tasklet_count_dec(struct tasklet_struct *t)
+{
+	atomic_dec(&t->count);
+}
+
+void rust_helper_tasklet_mb_before_atomic(void)
+{
+	/* Order tasklet state before the disable-count decrement. */
+	smp_mb__before_atomic();
+}
+
+void rust_helper_tasklet_mb_after_atomic(void)
+{
+	/* Publish the disable-count increment before disable returns. */
+	smp_mb__after_atomic();
+}
+
+void rust_helper_tasklet_mb(void)
+{
+	/* Order the wait result before the disable path returns. */
+	smp_mb();
+}
+#endif /* CONFIG_RUST_TASKLET_SOFTIRQ_STATE */
 
 bool rust_helper_tasklet_clear_sched(struct tasklet_struct *t)
 {
@@ -1059,6 +1099,16 @@ void rust_helper_tasklet_spin_relax(void)
 	cpu_relax();
 }
 #endif /* CONFIG_RUST_TASKLET_LIFECYCLE */
+
+#ifdef CONFIG_RUST_TASKLET_SOFTIRQ_STATE
+EXPORT_SYMBOL(tasklet_trylock);
+EXPORT_SYMBOL(tasklet_schedule);
+EXPORT_SYMBOL(tasklet_hi_schedule);
+EXPORT_SYMBOL(tasklet_disable_nosync);
+EXPORT_SYMBOL(tasklet_disable_in_atomic);
+EXPORT_SYMBOL(tasklet_disable);
+EXPORT_SYMBOL(tasklet_enable);
+#endif /* CONFIG_RUST_TASKLET_SOFTIRQ_STATE */
 
 #ifndef CONFIG_RUST_TASKLET_LIFECYCLE
 static void tasklet_action_common(struct tasklet_head *tl_head,

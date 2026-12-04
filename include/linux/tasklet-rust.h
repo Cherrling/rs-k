@@ -57,6 +57,14 @@ void rust_helper_tasklet_raise(unsigned int softirq_nr);
 void rust_helper_tasklet_atomic_set(struct tasklet_struct *t, int value);
 int rust_helper_tasklet_atomic_read(struct tasklet_struct *t);
 bool rust_helper_tasklet_trylock(struct tasklet_struct *t);
+#ifdef CONFIG_RUST_TASKLET_SOFTIRQ_STATE
+bool rust_helper_tasklet_claim_sched(struct tasklet_struct *t);
+void rust_helper_tasklet_count_inc(struct tasklet_struct *t);
+void rust_helper_tasklet_count_dec(struct tasklet_struct *t);
+void rust_helper_tasklet_mb_before_atomic(void);
+void rust_helper_tasklet_mb_after_atomic(void);
+void rust_helper_tasklet_mb(void);
+#endif
 bool rust_helper_tasklet_clear_sched(struct tasklet_struct *t);
 void rust_helper_tasklet_invoke(struct tasklet_struct *t);
 void rust_helper_tasklet_callback_lock(void);

@@ -38,6 +38,11 @@ static void tasklet_lifecycle_test_legacy(unsigned long data)
 	complete(&item->done);
 }
 
+static void tasklet_lifecycle_test_noop(struct tasklet_struct *tasklet)
+{
+	(void)tasklet;
+}
+
 static void
 tasklet_lifecycle_test_init(struct tasklet_lifecycle_test_item *item)
 {
@@ -157,6 +162,60 @@ static void tasklet_lifecycle_test_duplicate(struct kunit *test)
 	KUNIT_EXPECT_EQ(test, 1, atomic_read(&item.runs));
 }
 
+static void tasklet_softirq_state_schedule_test(struct kunit *test)
+{
+	struct tasklet_lifecycle_test_item item;
+	unsigned long flags;
+
+	tasklet_lifecycle_test_init(&item);
+	local_irq_save(flags);
+	tasklet_schedule(&item.tasklet);
+	KUNIT_EXPECT_TRUE(test,
+			  test_bit(TASKLET_STATE_SCHED, &item.tasklet.state));
+	tasklet_schedule(&item.tasklet);
+	KUNIT_EXPECT_TRUE(test,
+			  test_bit(TASKLET_STATE_SCHED, &item.tasklet.state));
+	local_irq_restore(flags);
+
+	tasklet_lifecycle_test_wait(test, &item);
+	KUNIT_EXPECT_EQ(test, 1, atomic_read(&item.runs));
+}
+
+static void tasklet_softirq_state_trylock_test(struct kunit *test)
+{
+	struct tasklet_struct tasklet = {};
+
+	tasklet_setup(&tasklet, tasklet_lifecycle_test_noop);
+	KUNIT_EXPECT_EQ(test, tasklet_trylock(&tasklet), 1);
+#if defined(CONFIG_SMP) || defined(CONFIG_PREEMPT_RT)
+	KUNIT_EXPECT_EQ(test, tasklet_trylock(&tasklet), 0);
+	tasklet_unlock(&tasklet);
+#endif
+	KUNIT_EXPECT_EQ(test, tasklet_trylock(&tasklet), 1);
+	tasklet_unlock(&tasklet);
+}
+
+static void tasklet_softirq_state_disable_enable_test(struct kunit *test)
+{
+	struct tasklet_struct tasklet = {};
+
+	tasklet_setup(&tasklet, tasklet_lifecycle_test_noop);
+	tasklet_disable_nosync(&tasklet);
+	KUNIT_EXPECT_EQ(test, atomic_read(&tasklet.count), 1);
+	tasklet_enable(&tasklet);
+	KUNIT_EXPECT_EQ(test, atomic_read(&tasklet.count), 0);
+
+	tasklet_disable(&tasklet);
+	KUNIT_EXPECT_EQ(test, atomic_read(&tasklet.count), 1);
+	tasklet_enable(&tasklet);
+	KUNIT_EXPECT_EQ(test, atomic_read(&tasklet.count), 0);
+
+	tasklet_disable_in_atomic(&tasklet);
+	KUNIT_EXPECT_EQ(test, atomic_read(&tasklet.count), 1);
+	tasklet_enable(&tasklet);
+	KUNIT_EXPECT_EQ(test, atomic_read(&tasklet.count), 0);
+}
+
 static void tasklet_lifecycle_test_self_requeue(struct kunit *test)
 {
 	struct tasklet_lifecycle_test_item item;
@@ -251,6 +310,9 @@ static struct kunit_case tasklet_lifecycle_test_cases[] = {
 	KUNIT_CASE(tasklet_lifecycle_test_callback_mode),
 	KUNIT_CASE(tasklet_lifecycle_test_legacy_mode),
 	KUNIT_CASE(tasklet_lifecycle_test_duplicate),
+	KUNIT_CASE(tasklet_softirq_state_schedule_test),
+	KUNIT_CASE(tasklet_softirq_state_trylock_test),
+	KUNIT_CASE(tasklet_softirq_state_disable_enable_test),
 	KUNIT_CASE(tasklet_lifecycle_test_self_requeue),
 	KUNIT_CASE(tasklet_lifecycle_test_concurrent),
 	KUNIT_CASE(tasklet_lifecycle_test_high_priority),

@@ -738,18 +738,26 @@ enum
 	TASKLET_STATE_RUN	/* Tasklet is running (SMP only) */
 };
 
-#if defined(CONFIG_SMP) || defined(CONFIG_PREEMPT_RT)
+#ifdef CONFIG_RUST_TASKLET_SOFTIRQ_STATE
+int tasklet_trylock(struct tasklet_struct *t);
+#elif defined(CONFIG_SMP) || defined(CONFIG_PREEMPT_RT)
 static inline int tasklet_trylock(struct tasklet_struct *t)
 {
 	return !test_and_set_bit(TASKLET_STATE_RUN, &(t)->state);
 }
+#else
+static inline int tasklet_trylock(struct tasklet_struct *t)
+{
+	return 1;
+}
+#endif
 
+#if defined(CONFIG_SMP) || defined(CONFIG_PREEMPT_RT)
 void tasklet_unlock(struct tasklet_struct *t);
 void tasklet_unlock_wait(struct tasklet_struct *t);
 void tasklet_unlock_spin_wait(struct tasklet_struct *t);
 
 #else
-static inline int tasklet_trylock(struct tasklet_struct *t) { return 1; }
 static inline void tasklet_unlock(struct tasklet_struct *t) { }
 static inline void tasklet_unlock_wait(struct tasklet_struct *t) { }
 static inline void tasklet_unlock_spin_wait(struct tasklet_struct *t) { }
@@ -757,20 +765,34 @@ static inline void tasklet_unlock_spin_wait(struct tasklet_struct *t) { }
 
 extern void __tasklet_schedule(struct tasklet_struct *t);
 
+#ifdef CONFIG_RUST_TASKLET_SOFTIRQ_STATE
+void tasklet_schedule(struct tasklet_struct *t);
+#else
 static inline void tasklet_schedule(struct tasklet_struct *t)
 {
 	if (!test_and_set_bit(TASKLET_STATE_SCHED, &t->state))
 		__tasklet_schedule(t);
 }
+#endif
 
 extern void __tasklet_hi_schedule(struct tasklet_struct *t);
 
+#ifdef CONFIG_RUST_TASKLET_SOFTIRQ_STATE
+void tasklet_hi_schedule(struct tasklet_struct *t);
+#else
 static inline void tasklet_hi_schedule(struct tasklet_struct *t)
 {
 	if (!test_and_set_bit(TASKLET_STATE_SCHED, &t->state))
 		__tasklet_hi_schedule(t);
 }
+#endif
 
+#ifdef CONFIG_RUST_TASKLET_SOFTIRQ_STATE
+void tasklet_disable_nosync(struct tasklet_struct *t);
+void tasklet_disable_in_atomic(struct tasklet_struct *t);
+void tasklet_disable(struct tasklet_struct *t);
+void tasklet_enable(struct tasklet_struct *t);
+#else
 static inline void tasklet_disable_nosync(struct tasklet_struct *t)
 {
 	atomic_inc(&t->count);
@@ -800,6 +822,7 @@ static inline void tasklet_enable(struct tasklet_struct *t)
 	smp_mb__before_atomic();
 	atomic_dec(&t->count);
 }
+#endif /* CONFIG_RUST_TASKLET_SOFTIRQ_STATE */
 
 extern void tasklet_kill(struct tasklet_struct *t);
 extern void tasklet_init(struct tasklet_struct *t,

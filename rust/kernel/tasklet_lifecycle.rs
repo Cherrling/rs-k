@@ -13,6 +13,8 @@
 //! synchronization, and the complete fallback implementation.
 
 use crate::bindings;
+#[cfg(CONFIG_RUST_TASKLET_SOFTIRQ_STATE)]
+use core::ffi::c_int;
 use core::ffi::c_uint;
 use core::ptr;
 use macros::export;
@@ -184,6 +186,122 @@ unsafe extern "C" fn __tasklet_schedule(t: *mut Tasklet) {
 unsafe extern "C" fn __tasklet_hi_schedule(t: *mut Tasklet) {
     // SAFETY: The caller supplies a live tasklet with a claimed SCHED bit.
     unsafe { schedule_common(t, true, bindings::HI_SOFTIRQ) };
+}
+
+/// Attempts to claim the tasklet RUN serialization bit.
+///
+/// # Safety
+///
+/// `t` must point to a live tasklet.
+#[cfg(CONFIG_RUST_TASKLET_SOFTIRQ_STATE)]
+#[export]
+unsafe extern "C" fn tasklet_trylock(t: *mut Tasklet) -> c_int {
+    #[cfg(any(CONFIG_SMP, CONFIG_PREEMPT_RT))]
+    {
+        // SAFETY: The helper performs the historical test-and-set operation.
+        unsafe { c_int::from(bindings::rust_helper_tasklet_trylock(t)) }
+    }
+    #[cfg(not(any(CONFIG_SMP, CONFIG_PREEMPT_RT)))]
+    {
+        let _ = t;
+        1
+    }
+}
+
+/// Schedules a normal tasklet if another caller does not already own SCHED.
+///
+/// # Safety
+///
+/// `t` must point to a live tasklet.
+#[cfg(CONFIG_RUST_TASKLET_SOFTIRQ_STATE)]
+#[export]
+unsafe extern "C" fn tasklet_schedule(t: *mut Tasklet) {
+    // SAFETY: The helper atomically claims the SCHED bit.
+    if unsafe { bindings::rust_helper_tasklet_claim_sched(t) } {
+        // SAFETY: This function owns SCHED and queues the live tasklet.
+        unsafe { __tasklet_schedule(t) };
+    }
+}
+
+/// Schedules a high-priority tasklet unless another caller owns SCHED.
+///
+/// # Safety
+///
+/// `t` must point to a live tasklet.
+#[cfg(CONFIG_RUST_TASKLET_SOFTIRQ_STATE)]
+#[export]
+unsafe extern "C" fn tasklet_hi_schedule(t: *mut Tasklet) {
+    // SAFETY: The helper atomically claims the SCHED bit.
+    if unsafe { bindings::rust_helper_tasklet_claim_sched(t) } {
+        // SAFETY: This function owns SCHED and queues the live tasklet.
+        unsafe { __tasklet_hi_schedule(t) };
+    }
+}
+
+/// Disables a tasklet without waiting for an active execution.
+///
+/// # Safety
+///
+/// `t` must point to a live tasklet.
+#[cfg(CONFIG_RUST_TASKLET_SOFTIRQ_STATE)]
+#[export]
+unsafe extern "C" fn tasklet_disable_nosync(t: *mut Tasklet) {
+    // SAFETY: The helper increments the live tasklet's disable count.
+    unsafe { bindings::rust_helper_tasklet_count_inc(t) };
+    // SAFETY: This preserves the historical post-increment ordering.
+    unsafe { bindings::rust_helper_tasklet_mb_after_atomic() };
+}
+
+/// Disables a tasklet and spins until an active execution completes.
+///
+/// # Safety
+///
+/// `t` must point to a live tasklet and the caller must use atomic context.
+#[cfg(CONFIG_RUST_TASKLET_SOFTIRQ_STATE)]
+#[export]
+unsafe extern "C" fn tasklet_disable_in_atomic(t: *mut Tasklet) {
+    // SAFETY: The caller guarantees a live tasklet.
+    unsafe { tasklet_disable_nosync(t) };
+    #[cfg(any(CONFIG_SMP, CONFIG_PREEMPT_RT))]
+    {
+        // SAFETY: The caller permits spinning until RUN is released.
+        unsafe { tasklet_unlock_spin_wait(t) };
+    }
+    // SAFETY: This preserves the historical full memory barrier.
+    unsafe { bindings::rust_helper_tasklet_mb() };
+}
+
+/// Disables a tasklet and waits until an active execution completes.
+///
+/// # Safety
+///
+/// `t` must point to a live tasklet and the caller must use process context.
+#[cfg(CONFIG_RUST_TASKLET_SOFTIRQ_STATE)]
+#[export]
+unsafe extern "C" fn tasklet_disable(t: *mut Tasklet) {
+    // SAFETY: The caller guarantees a live tasklet.
+    unsafe { tasklet_disable_nosync(t) };
+    #[cfg(any(CONFIG_SMP, CONFIG_PREEMPT_RT))]
+    {
+        // SAFETY: The caller permits waiting until RUN is released.
+        unsafe { tasklet_unlock_wait(t) };
+    }
+    // SAFETY: This preserves the historical full memory barrier.
+    unsafe { bindings::rust_helper_tasklet_mb() };
+}
+
+/// Enables one previously disabled tasklet.
+///
+/// # Safety
+///
+/// `t` must point to a live tasklet with a positive disable count.
+#[cfg(CONFIG_RUST_TASKLET_SOFTIRQ_STATE)]
+#[export]
+unsafe extern "C" fn tasklet_enable(t: *mut Tasklet) {
+    // SAFETY: This preserves the historical pre-decrement ordering.
+    unsafe { bindings::rust_helper_tasklet_mb_before_atomic() };
+    // SAFETY: The helper decrements the live tasklet's disable count.
+    unsafe { bindings::rust_helper_tasklet_count_dec(t) };
 }
 
 /// Detaches the current CPU's tasklet queue while masking hard IRQs.

@@ -6820,6 +6820,25 @@ IRQ injection hardware and descriptor-lock boundary
   Exit condition: Rust can own IRQ descriptor locking, irqchip state calls,
   and interrupt context without C helper sequencing.
 
+Tasklet SCHED, RUN, and count boundary
+  Status: ``boundary-retained``.
+
+  Owner: ``include/linux/interrupt.h``, ``include/linux/tasklet-rust.h``,
+  ``kernel/softirq.c``, and ``rust/kernel/tasklet_lifecycle.rs``.
+
+  Reason: C owns the shared tasklet layout, SCHED and RUN bits, atomics,
+  barriers, wait primitives, per-CPU queues, and softirq vectors. Rust owns
+  queue admission, count ordering, barrier order, and wait selection.
+
+  Test: Native, fallback, C-only, KASAN, and lockdep passed SMP1 and SMP4
+  schedule admission, occupied RUN, all disable paths, and enable tests.
+
+  Risk: A claim, count, barrier, or wait mismatch can duplicate queue work,
+  run one callback concurrently, delay an enabled tasklet, or deadlock.
+
+  Exit condition: Rust can own the tasklet layout, queue storage, bit and
+  atomic operations, wait delivery, and interrupt boundary.
+
 noirqdebug storage and diagnostic boundary
   Status: ``boundary-retained``.
 
@@ -7755,6 +7774,12 @@ rearming, and unexported entry policy remain named C boundaries. Rust defines
 the production entry and owns every polling, result, threaded-accounting,
 window, misroute, threshold, and terminal-state decision.
 
+The tasklet softirq state boundary is valid only while the shared tasklet
+layout, SCHED and RUN bits, atomic count, memory barriers, wait primitives,
+per-CPU queues, softirq vectors, and interrupt boundary remain named C
+boundaries. Rust defines all seven production entries and owns every
+admission, claim, count, barrier, wait, and ordering decision.
+
 The timer queue boundary is valid only while intrusive timer queue layouts,
 inline accessors, red-black tree primitives, and caller serialization remain
 named C boundaries. Rust defines every out-of-line public entry and owns every
@@ -8287,6 +8312,32 @@ also verify all 32 stage counters used by the production state machine. All
 ten production boots reached the expected missing-root-filesystem panic.
 Native ``rust/kernel.o`` defines all ten production entries. The seven
 historical exports retain their ordinary or GPL class.
+
+Tasklet softirq state
+---------------------
+
+Status: ``migrated``.
+
+Evidence: :doc:`native-wave5-tasklet-softirq-state`.
+
+Rust directly defines ``tasklet_trylock()``, ``tasklet_schedule()``,
+``tasklet_hi_schedule()``, ``tasklet_disable_nosync()``,
+``tasklet_disable_in_atomic()``, ``tasklet_disable()``, and
+``tasklet_enable()``. Rust owns SCHED and RUN admission, disable-count
+ordering, memory-barrier order, and process or atomic wait selection.
+
+C retains the tasklet layout, SCHED and RUN bits, atomic and bit primitives,
+memory barriers, wait operations, per-CPU queues, softirq vectors, interrupt
+boundaries, and the complete inline fallback.
+
+Test: Native, fallback, C-only, KASAN, and PREEMPT_RT with lockdep KUnit runs
+pass ten cases on SMP1 and SMP4. Coverage includes duplicate SCHED admission,
+occupied RUN, normal and high-priority scheduling, all three disable paths,
+enable transitions, callback execution, concurrency, and kill and restart.
+
+Native, KASAN, and lockdep define seven ordinary exports. Fallback and C-only
+emit no new symbol. GPL and proprietary external modules resolve all seven
+entries against the Native, KASAN, and lockdep builds.
 
 Native per-CPU page lifecycle
 -----------------------------
