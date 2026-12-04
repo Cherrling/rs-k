@@ -11759,6 +11759,7 @@ L:	linux-kernel@vger.kernel.org
 S:	Maintained
 T:	git git://git.kernel.org/pub/scm/linux/kernel/git/tip/tip.git timers/core
 F:	Documentation/rust/native-timer-wheel.rst
+F:	Documentation/rust/native-wave5-timer-wheel-state-hotplug.rst
 F:	Documentation/timers/
 F:	include/linux/clockchips.h
 F:	include/linux/delay.h
@@ -24419,6 +24420,7 @@ F:	Documentation/rust/native-wave5-semaphore-state-ownership.rst
 F:	Documentation/rust/native-wave5-stage-a.rst
 F:	Documentation/rust/native-wave5-stage-b.rst
 F:	Documentation/rust/native-wave5-task-work-state-ownership.rst
+F:	Documentation/rust/native-wave5-timer-wheel-state-hotplug.rst
 F:	Documentation/rust/native-wave5-waitqueue-swait-rcuwait-state.rst
 F:	Documentation/rust/native-wave5-ww-mutex-state.rst
 F:	Documentation/rust/native-workqueue-pool-lifecycle.rst

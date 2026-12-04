@@ -2114,48 +2114,58 @@ Timer queue operations
   linked-chain insertion. C retains the intrusive timer queue layout, inline
   accessors, red-black tree primitives, and the complete fallback.
 
-Timer wheel core and CPU migration
+Timer wheel core, state, and CPU migration
   Status: ``migrated``.
 
-  Evidence: :doc:`native-timer-wheel`.
+  Evidence: :doc:`native-timer-wheel`,
+  :doc:`native-wave5-timer-wheel-state-hotplug`.
 
-  Rust directly defines ``__mod_timer()``, ``add_timer_on()``,
-  ``__timer_delete()``, ``timer_shutdown()``,
+  Rust directly defines nineteen production entries. They cover wheel
+  insertion, update, cancellation, expiry, CPU migration, pending state,
+  stack timer debug lifetime, and jiffy rounding. The ten core entries are
+  ``__mod_timer()``, ``add_timer_on()``, ``__timer_delete()``,
+  ``timer_shutdown()``,
   ``__try_to_del_timer_sync()``, ``__timer_delete_sync()``,
   ``timer_shutdown_sync()``, ``__run_timer_base()``,
   ``timers_prepare_cpu()``, and ``timers_dead_cpu()``. Rust owns wheel level
   and bucket selection, update shortcuts, timer-base migration, pending
   removal, synchronous cancellation retry, next-expiry recalculation,
-  expired-bucket collection, timer callback ordering, CPU reset, and
-  CPU-offline migration.
+  expired-bucket collection, timer callback ordering, CPU reset, CPU-offline
+  migration, pending observation, stack timer debug lifetime order, and
+  jiffy rounding policy.
 
   C retains timer and private base layouts, raw base and expiry locks,
-  interrupt state, hlist and bitmap operations, debug objects, tracepoints,
-  dynamic-tick wakeup, callback invocation, timer migration hierarchy,
-  next-interrupt integration, public regular-export wrappers, and the
-  complete C fallback.
+  interrupt state, the pending-link read, common stack timer initialization,
+  hlist and bitmap operations, debug objects, tracepoints, jiffies and CPU
+  primitives, dynamic-tick wakeup, callback invocation, timer migration
+  hierarchy, next-interrupt integration, public regular-export wrappers, and
+  the complete C fallback.
 
-  Test: Native PREEMPT_RT, lockdep, and KASAN runs passed 7 of 7 four-vCPU
-  cases and 5 one-vCPU cases with 2 topology skips. The C fallback and C-only
-  runs passed 6 four-vCPU cases with 1 plan-helper skip and 4 one-vCPU cases
-  with 3 skips. The seven focused cases cover wheel index selection,
+  Test: Native PREEMPT_RT, lockdep, and KASAN runs passed 8 of 8 four-vCPU
+  cases and 6 one-vCPU cases with 2 topology skips. The C fallback and C-only
+  runs passed 6 four-vCPU cases with 2 plan-helper skips and 4 one-vCPU cases
+  with 4 skips. The eight focused cases cover wheel index selection,
   same-bucket updates, cancellation and shutdown, real expiry, repeated
-  rearm, remote insertion, four concurrent modifiers, and an actual CPU
-  offline/online migration. Adjacent ``timerqueue`` passed 4 of 4 cases and
+  rearm, remote insertion, four concurrent modifiers, stack timer state,
+  rounding, and an actual CPU offline/online migration. Native adjacent
+  ``timerqueue`` passed 4 of 4 cases, ``itimer`` passed 6 of 6 cases, and
   ``hrtimer_core`` passed 25 of 25 cases.
 
-  Native ``rust/kernel.o`` defines all ten production entries. Native
-  ``kernel/time/timer.o`` defines none of the five direct entries and has
-  undefined references to the five internal entries. The final image has one
-  definition of each. ``add_timer_on``, ``timer_shutdown``, and
-  ``timer_shutdown_sync`` retain one GPL export each. The internal entries
-  have no module export. The C fallback and C-only objects retain the
-  original definitions and none of the Rust plan helpers.
+  Native ``rust/kernel.o`` defines all nineteen production entries. Native
+  ``kernel/time/timer.o`` defines none of those entries and keeps only the
+  original wrappers and export records. The final image has one definition
+  of each. ``timer_pending`` uses an ordinary export. The six rounding
+  entries, both stack timer entries, ``add_timer_on``, ``timer_shutdown``,
+  and ``timer_shutdown_sync`` use GPL exports. The five internal entries have
+  no module export. The C fallback and C-only objects retain the original
+  definitions and none of the Rust plan helpers.
 
   Risk: A wrong wheel level can expire a timer early. A missed pending bit
   can lose a bucket. A wrong base clock can delay all timers on a CPU. A
   wrong lock transfer can corrupt base ownership. A wrong CPU-offline scan
-  can lose a future timer.
+  can lose a future timer. A wrong rounding result can expire a timer early
+  or suppress a valid timeout. A wrong stack debug order can leave stale
+  debug-object state.
 
 Folio dirty and writeback state
   Status: ``migrated``.
@@ -5079,17 +5089,20 @@ Timer wheel shared entry boundary
   ``include/linux/timer-wheel-rust.h``, ``kernel/time/timer.c``, and
   ``rust/kernel/timer_wheel.rs``.
 
-  Reason: C and Rust share the timer and private per-CPU base layouts, raw
-  base and expiry locks, interrupt state, hlist and bitmap operations, debug
-  objects, tracepoints, callback invocation, timer migration hierarchy,
-  next-interrupt integration, and public regular-export wrappers.
+  Reason: C and Rust share the timer and private per-CPU base layouts, the
+  intrusive pending-link read, stack timer common initialization, raw base
+  and expiry locks, interrupt state, hlist and bitmap operations, debug
+  objects, tracepoints, jiffies and CPU primitives, callback invocation,
+  timer migration hierarchy, next-interrupt integration, and public
+  regular-export wrappers.
 
   Test: Native, fallback, C-only, KASAN, lockdep, and PREEMPT_RT runs cover
-  insertion, expiry, cancellation, rearm, remote placement, and actual CPU
-  offline migration.
+  insertion, expiry, cancellation, rearm, remote placement, stack timer
+  lifetime, rounding, and actual CPU offline migration.
 
-  Risk: A layout, lock, bucket, tracepoint, or hotplug ordering mismatch can
-  lose timers, expire them early, or deadlock a timer or softirq path.
+  Risk: A layout, initializer, pending-link, rounding, lock, bucket,
+  tracepoint, or hotplug ordering mismatch can lose timers, expire them
+  early, or deadlock a timer or softirq path.
 
   Exit condition: Rust owns compatible timer types, per-CPU bases, locks,
   diagnostics, callback delivery, and hotplug integration without shared C

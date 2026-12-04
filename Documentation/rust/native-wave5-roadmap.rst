@@ -214,14 +214,18 @@ Stage C: time, IRQ, and asynchronous delivery
 ---------------------------------------------
 
 ``timer-wheel-state-hotplug``
+  Status: ``complete`` on 2026-12-05. Evidence:
+  :doc:`native-wave5-timer-wheel-state-hotplug`.
+
   Direct entries: ``timer_pending()``, ``timer_init_key_on_stack()``,
   ``timer_destroy_on_stack()``, ``__round_jiffies_relative()``,
   ``round_jiffies()``, ``round_jiffies_relative()``,
   ``__round_jiffies_up_relative()``, ``round_jiffies_up()``, and
   ``round_jiffies_up_relative()``.
 
-  Rust owns pending-state reads and jiffy rounding policy. C retains timer
-  bases, locks, debug objects, callbacks, CPU hotplug, and interrupts.
+  Rust owns pending-state reads, stack timer debug lifetime order, and jiffy
+  rounding policy. C retains timer bases, layout reads and initialization
+  primitives, locks, debug objects, callbacks, CPU hotplug, and interrupts.
 
 ``hrtimer-clockevent-state``
   Direct entries: ``hrtimer_set_expires()``, ``hrtimer_set_expires_range()``,

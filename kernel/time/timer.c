@@ -346,6 +346,7 @@ static inline bool is_timers_nohz_active(void)
 static inline bool is_timers_nohz_active(void) { return false; }
 #endif /* NO_HZ_COMMON */
 
+#ifndef CONFIG_RUST_TIMER_WHEEL
 static unsigned long round_jiffies_common(unsigned long j, int cpu,
 		bool force_up)
 {
@@ -505,7 +506,7 @@ unsigned long round_jiffies_up_relative(unsigned long j)
 	return __round_jiffies_up_relative(j, raw_smp_processor_id());
 }
 EXPORT_SYMBOL_GPL(round_jiffies_up_relative);
-
+#endif /* !CONFIG_RUST_TIMER_WHEEL */
 
 static inline unsigned int timer_get_idx(struct timer_list *timer)
 {
@@ -809,6 +810,7 @@ static void do_init_timer(struct timer_list *timer,
 			  unsigned int flags,
 			  const char *name, struct lock_class_key *key);
 
+#ifndef CONFIG_RUST_TIMER_WHEEL
 void timer_init_key_on_stack(struct timer_list *timer,
 			     void (*func)(struct timer_list *),
 			     unsigned int flags,
@@ -824,12 +826,45 @@ void timer_destroy_on_stack(struct timer_list *timer)
 	debug_object_free(timer, &timer_debug_descr);
 }
 EXPORT_SYMBOL_GPL(timer_destroy_on_stack);
+#endif /* !CONFIG_RUST_TIMER_WHEEL */
 
 #else
 static inline void debug_timer_init(struct timer_list *timer) { }
 static inline void debug_timer_activate(struct timer_list *timer) { }
 static inline void debug_timer_deactivate(struct timer_list *timer) { }
 static inline void debug_timer_assert_init(struct timer_list *timer) { }
+#endif
+
+#ifdef CONFIG_RUST_TIMER_WHEEL
+static void do_init_timer(struct timer_list *timer,
+			  void (*func)(struct timer_list *), unsigned int flags,
+			  const char *name, struct lock_class_key *key);
+
+void rust_helper_timer_wheel_debug_init_on_stack(struct timer_list *timer)
+{
+#ifdef CONFIG_DEBUG_OBJECTS_TIMERS
+	debug_object_init_on_stack(timer, &timer_debug_descr);
+#else
+	(void)timer;
+#endif
+}
+
+void rust_helper_timer_wheel_init_common(struct timer_list *timer,
+					 void (*func)(struct timer_list *),
+					 unsigned int flags, const char *name,
+					 struct lock_class_key *key)
+{
+	do_init_timer(timer, func, flags, name, key);
+}
+
+void rust_helper_timer_wheel_debug_destroy_on_stack(struct timer_list *timer)
+{
+#ifdef CONFIG_DEBUG_OBJECTS_TIMERS
+	debug_object_free(timer, &timer_debug_descr);
+#else
+	(void)timer;
+#endif
+}
 #endif
 
 static inline void debug_init(struct timer_list *timer)
@@ -1019,10 +1054,13 @@ void rust_helper_timer_wheel_debug_assert_init(struct timer_list *timer)
 	debug_assert_init(timer);
 }
 
-bool rust_helper_timer_wheel_pending(const struct timer_list *timer)
+struct hlist_node **
+rust_helper_timer_wheel_entry_pprev(const struct timer_list *timer)
 {
-	return timer_pending(timer);
+	return READ_ONCE(timer->entry.pprev);
 }
+
+EXPORT_SYMBOL(timer_pending);
 
 bool rust_helper_timer_wheel_warn_pending(void)
 {

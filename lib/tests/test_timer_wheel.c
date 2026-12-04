@@ -135,6 +135,75 @@ static void timer_wheel_test_index(struct kunit *test)
 #endif
 }
 
+#ifdef CONFIG_RUST_TIMER_WHEEL
+static unsigned long round_ref(unsigned long j, int cpu, bool force_up,
+			       unsigned long now)
+{
+	unsigned long original = j;
+	int rem;
+
+	j += cpu * 3;
+	rem = j % HZ;
+	if (rem < HZ / 4 && !force_up)
+		j -= rem;
+	else
+		j = j - rem + HZ;
+	j -= cpu * 3;
+
+	return time_after(j, now) ? j : original;
+}
+
+static unsigned long round_rust(unsigned long j, int cpu, bool force_up,
+				unsigned long now)
+{
+	return rust_timer_wheel_round_jiffies(j, cpu, force_up, now);
+}
+#endif
+
+static void timer_wheel_test_state_rounding(struct kunit *test)
+{
+	struct timer_list timer = {};
+#ifdef CONFIG_RUST_TIMER_WHEEL
+	unsigned long now = jiffies;
+	unsigned long values[] = {
+		now + 10 * HZ + HZ / 8,
+		now + 10 * HZ + HZ / 2,
+		now - 1,
+		~0UL - HZ / 8,
+	};
+	int cpus[] = { 0, 1, 7 };
+	int cpu;
+	int i;
+	int force_up;
+#endif
+
+	timer_setup_on_stack(&timer, timer_wheel_test_concurrent_callback, 0);
+	KUNIT_EXPECT_FALSE(test, timer_pending(&timer));
+	KUNIT_EXPECT_TRUE(test, timer.function);
+	KUNIT_EXPECT_EQ(test, raw_smp_processor_id(),
+			timer.flags & TIMER_CPUMASK);
+	timer_destroy_on_stack(&timer);
+
+#ifdef CONFIG_RUST_TIMER_WHEEL
+	for (i = 0; i < ARRAY_SIZE(values); i++) {
+		for (cpu = 0; cpu < (int)ARRAY_SIZE(cpus); cpu++) {
+			for (force_up = 0; force_up <= 1; force_up++) {
+				unsigned long expected;
+				unsigned long result;
+
+				expected = round_ref(values[i], cpus[cpu],
+						     force_up, now);
+				result = round_rust(values[i], cpus[cpu],
+						    force_up, now);
+				KUNIT_EXPECT_EQ(test, expected, result);
+			}
+		}
+	}
+#else
+	kunit_skip(test, "jiffy rounding checks require native Rust");
+#endif
+}
+
 static void timer_wheel_test_delete_shutdown(struct kunit *test)
 {
 	struct timer_wheel_test_expiry state = {};
@@ -332,6 +401,7 @@ static void timer_wheel_test_hotplug_migration(struct kunit *test)
 
 static struct kunit_case timer_wheel_test_cases[] = {
 	KUNIT_CASE(timer_wheel_test_index),
+	KUNIT_CASE(timer_wheel_test_state_rounding),
 	KUNIT_CASE(timer_wheel_test_delete_shutdown),
 	KUNIT_CASE(timer_wheel_test_expire),
 	KUNIT_CASE(timer_wheel_test_rearm),

@@ -1670,13 +1670,15 @@ config RUST_TIMER_WHEEL
 	  cancellation state, expiry collection and callback sequencing, and
 	  CPU hotplug migration. Rust owns wheel bucket selection, timer-base
 	  migration, pending removal, cancellation retry, next-expiry
-	  recalculation, and timer callback ordering.
+	  recalculation, timer callback ordering, pending observation, stack
+	  timer debug lifetime order, and jiffy rounding policy.
 
-	  Timer and per-CPU base layouts, raw locks, debug objects, tracepoints,
-	  hlist operations, callback execution, timer migration hierarchy,
-	  next-interrupt integration, and public regular-export wrappers remain
-	  in C. The complete C implementation remains available when this
-	  option is disabled.
+	  Timer and per-CPU base layouts, pending-link reads, common stack timer
+	  initialization, raw locks, debug objects, tracepoints, hlist operations,
+	  callback execution, timer migration hierarchy, next-interrupt
+	  integration, and public regular-export wrappers remain in C. The
+	  complete C implementation remains available when this option is
+	  disabled.
 
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.

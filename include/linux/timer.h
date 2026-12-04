@@ -71,7 +71,7 @@ void timer_init_key(struct timer_list *timer,
 		    void (*func)(struct timer_list *), unsigned int flags,
 		    const char *name, struct lock_class_key *key);
 
-#ifdef CONFIG_DEBUG_OBJECTS_TIMERS
+#if defined(CONFIG_RUST_TIMER_WHEEL) || defined(CONFIG_DEBUG_OBJECTS_TIMERS)
 extern void timer_init_key_on_stack(struct timer_list *timer,
 				    void (*func)(struct timer_list *),
 				    unsigned int flags, const char *name,
@@ -123,7 +123,7 @@ static inline void timer_init_key_on_stack(struct timer_list *timer,
 #define timer_setup_on_stack(timer, callback, flags)		\
 	__timer_init_on_stack((timer), (callback), (flags))
 
-#ifdef CONFIG_DEBUG_OBJECTS_TIMERS
+#if defined(CONFIG_RUST_TIMER_WHEEL) || defined(CONFIG_DEBUG_OBJECTS_TIMERS)
 extern void timer_destroy_on_stack(struct timer_list *timer);
 #else
 static inline void timer_destroy_on_stack(struct timer_list *timer) { }
@@ -142,10 +142,14 @@ static inline void timer_destroy_on_stack(struct timer_list *timer) { }
  *
  * Returns: 1 if the timer is pending, 0 if not.
  */
-static inline int timer_pending(const struct timer_list * timer)
+#ifdef CONFIG_RUST_TIMER_WHEEL
+int timer_pending(const struct timer_list *timer);
+#else
+static inline int timer_pending(const struct timer_list *timer)
 {
 	return !hlist_unhashed_lockless(&timer->entry);
 }
+#endif
 
 extern void add_timer_on(struct timer_list *timer, int cpu);
 extern int mod_timer(struct timer_list *timer, unsigned long expires);

@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0
 
-//! Native timer wheel insertion, cancellation, expiry, and migration.
+//! Native timer wheel state, insertion, cancellation, expiry, and migration.
 //!
 //! Rust owns wheel bucket selection, update shortcuts, timer-base migration,
 //! pending removal, cancellation retry, next-expiry recalculation, expiry
-//! collection, callback sequencing, and CPU-hotplug migration.
+//! collection, callback sequencing, CPU-hotplug migration, pending state,
+//! stack timer lifetime order, and jiffy rounding.
 
-use crate::bindings;
+use crate::{bindings, ffi::c_char};
 use core::{
     ffi::{c_int, c_uint},
     mem::MaybeUninit,
@@ -73,6 +74,118 @@ fn time_after_eq(left: usize, right: usize) -> bool {
     time_before_eq(right, left)
 }
 
+const JIFFY_SKEW_PER_CPU: usize = 3;
+
+/// Rounds an absolute jiffies value using one supplied observation time.
+fn round_jiffies_at(j: usize, cpu: c_int, force_up: bool, now: usize) -> usize {
+    let original = j;
+    let skew = (cpu as isize).wrapping_mul(JIFFY_SKEW_PER_CPU as isize) as usize;
+    let skewed = j.wrapping_add(skew);
+    let hz = bindings::CONFIG_HZ as usize;
+    let rem = skewed % hz;
+    let rounded = if rem < hz / 4 && !force_up {
+        skewed.wrapping_sub(rem)
+    } else {
+        skewed.wrapping_sub(rem).wrapping_add(hz)
+    };
+    let result = rounded.wrapping_sub(skew);
+
+    if time_after(result, now) {
+        result
+    } else {
+        original
+    }
+}
+
+/// Rounds an absolute jiffies value against the current observation time.
+fn round_jiffies_common(j: usize, cpu: c_int, force_up: bool) -> usize {
+    round_jiffies_at(j, cpu, force_up, current_jiffies())
+}
+
+#[inline]
+fn current_jiffies() -> usize {
+    // SAFETY: The helper returns the current global jiffies value.
+    unsafe { bindings::rust_helper_timer_wheel_jiffies() }
+}
+
+#[inline]
+fn current_cpu() -> c_int {
+    // SAFETY: The helper returns the current preemption-safe CPU number.
+    unsafe { bindings::raw_smp_processor_id() as c_int }
+}
+
+/// Rounds a relative jiffy delay for an explicit CPU.
+#[export]
+extern "C" fn __round_jiffies_relative(j: usize, cpu: c_int) -> usize {
+    let now = current_jiffies();
+    round_jiffies_at(j.wrapping_add(now), cpu, false, current_jiffies()).wrapping_sub(now)
+}
+
+/// Rounds an absolute jiffies value for the current CPU.
+#[export]
+extern "C" fn round_jiffies(j: usize) -> usize {
+    round_jiffies_common(j, current_cpu(), false)
+}
+
+/// Rounds a relative jiffy delay for the current CPU.
+#[export]
+extern "C" fn round_jiffies_relative(j: usize) -> usize {
+    __round_jiffies_relative(j, current_cpu())
+}
+
+/// Rounds a relative jiffy delay up for an explicit CPU.
+#[export]
+extern "C" fn __round_jiffies_up_relative(j: usize, cpu: c_int) -> usize {
+    let now = current_jiffies();
+    round_jiffies_at(j.wrapping_add(now), cpu, true, current_jiffies()).wrapping_sub(now)
+}
+
+/// Rounds an absolute jiffies value up for the current CPU.
+#[export]
+extern "C" fn round_jiffies_up(j: usize) -> usize {
+    round_jiffies_common(j, current_cpu(), true)
+}
+
+/// Rounds a relative jiffy delay up for the current CPU.
+#[export]
+extern "C" fn round_jiffies_up_relative(j: usize) -> usize {
+    __round_jiffies_up_relative(j, current_cpu())
+}
+
+/// Initializes a debug-object-tracked timer stored on the stack.
+///
+/// # Safety
+///
+/// `timer` must identify writable timer storage that remains live until the
+/// matching `timer_destroy_on_stack()` call.
+#[export]
+unsafe extern "C" fn timer_init_key_on_stack(
+    timer: *mut TimerList,
+    function: Option<unsafe extern "C" fn(*mut TimerList)>,
+    flags: c_uint,
+    name: *const c_char,
+    key: *mut bindings::lock_class_key,
+) {
+    // SAFETY: The caller supplies writable timer storage and matching key
+    // storage for the initializer contract.
+    unsafe {
+        bindings::rust_helper_timer_wheel_debug_init_on_stack(timer);
+        bindings::rust_helper_timer_wheel_init_common(timer, function, flags, name, key);
+    }
+}
+
+/// Releases the debug-object state of a stack timer.
+///
+/// # Safety
+///
+/// `timer` must identify a live timer initialized by
+/// `timer_init_key_on_stack()`.
+#[export]
+unsafe extern "C" fn timer_destroy_on_stack(timer: *mut TimerList) {
+    // SAFETY: The caller keeps the initialized timer live for this call.
+    unsafe { bindings::rust_helper_timer_wheel_debug_destroy_on_stack(timer) };
+}
+
 /// Converts an absolute expiry and level into a wheel index and bucket expiry.
 fn calc_index(expires: usize, level: c_uint) -> (c_uint, usize) {
     let shifted = (expires >> lvl_shift(level)).wrapping_add(1);
@@ -113,9 +226,20 @@ fn calc_wheel_index(expires: usize, clk: usize) -> (c_uint, usize) {
 }
 
 #[inline]
-fn timer_pending(timer: *const TimerList) -> bool {
+fn timer_is_pending(timer: *const TimerList) -> bool {
     // SAFETY: The caller supplies a live timer.
-    unsafe { bindings::rust_helper_timer_wheel_pending(timer) }
+    unsafe { !bindings::rust_helper_timer_wheel_entry_pprev(timer).is_null() }
+}
+
+/// Tests whether a timer is currently queued.
+///
+/// # Safety
+///
+/// `timer` must identify a live timer. The caller must serialize the query
+/// with other operations on the timer.
+#[export]
+unsafe extern "C" fn timer_pending(timer: *const TimerList) -> c_int {
+    c_int::from(timer_is_pending(timer))
 }
 
 #[inline]
@@ -199,7 +323,7 @@ fn internal_add_timer(base: *mut TimerBase, timer: *mut TimerList) {
 
 /// Removes a timer from its current bucket.
 fn detach_if_pending(timer: *mut TimerList, base: *mut TimerBase, clear_pending: bool) -> c_int {
-    if !timer_pending(timer) {
+    if !timer_is_pending(timer) {
         return 0;
     }
 
@@ -231,7 +355,7 @@ unsafe extern "C" fn __mod_timer(timer: *mut TimerList, expires: usize, options:
     // SAFETY: The caller supplied an initialized timer.
     unsafe { bindings::rust_helper_timer_wheel_debug_assert_init(timer) };
 
-    let mut lock = if options & MOD_TIMER_NOTPENDING == 0 && timer_pending(timer) {
+    let mut lock = if options & MOD_TIMER_NOTPENDING == 0 && timer_is_pending(timer) {
         // SAFETY: The timer is live.
         let diff = unsafe { (*timer).expires.wrapping_sub(expires) } as isize;
         if diff == 0 || options & MOD_TIMER_REDUCE != 0 && diff <= 0 {
@@ -249,7 +373,7 @@ unsafe extern "C" fn __mod_timer(timer: *mut TimerList, expires: usize, options:
         }
         forward_timer_base(base);
 
-        if timer_pending(timer)
+        if timer_is_pending(timer)
             && options & MOD_TIMER_REDUCE != 0
             // SAFETY: The base lock is held.
             && time_before_eq(unsafe { (*timer).expires }, expires)
@@ -342,7 +466,7 @@ unsafe extern "C" fn __mod_timer(timer: *mut TimerList, expires: usize, options:
 unsafe extern "C" fn add_timer_on(timer: *mut TimerList, cpu: c_int) {
     // SAFETY: The caller supplied an initialized timer.
     unsafe { bindings::rust_helper_timer_wheel_debug_assert_init(timer) };
-    if timer_pending(timer) {
+    if timer_is_pending(timer) {
         // SAFETY: This preserves the timer API's warning behavior.
         unsafe { bindings::rust_helper_timer_wheel_warn_pending() };
         return;
@@ -393,7 +517,7 @@ unsafe extern "C" fn add_timer_on(timer: *mut TimerList, cpu: c_int) {
 unsafe fn timer_delete_inner(timer: *mut TimerList, shutdown: bool) -> c_int {
     // SAFETY: The caller supplied an initialized timer.
     unsafe { bindings::rust_helper_timer_wheel_debug_assert_init(timer) };
-    if !timer_pending(timer) && !shutdown {
+    if !timer_is_pending(timer) && !shutdown {
         return 0;
     }
 
@@ -750,6 +874,18 @@ extern "C" fn rust_timer_wheel_index(
     // SAFETY: The KUnit caller supplies writable storage.
     unsafe { *bucket_expiry = expiry };
     index
+}
+
+/// Returns the jiffy rounding result for a supplied observation time.
+#[cfg(CONFIG_KUNIT)]
+#[export]
+extern "C" fn rust_timer_wheel_round_jiffies(
+    j: usize,
+    cpu: c_int,
+    force_up: bool,
+    now: usize,
+) -> usize {
+    round_jiffies_at(j, cpu, force_up, now)
 }
 
 /// Returns whether a pending modification can keep its current timer node.

@@ -897,6 +897,7 @@ rust_non_gpl_exports := \
 	reinit_completion \
 	complete_acquire \
 	complete_release \
+	timer_pending \
 	complete \
 	complete_all \
 	wait_for_completion \

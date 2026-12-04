@@ -10,6 +10,7 @@
 #include <linux/timer_types.h>
 
 struct hlist_head;
+struct hlist_node;
 struct timer_base;
 
 #ifdef CONFIG_RUST_TIMER_WHEEL
@@ -32,8 +33,15 @@ int __timer_delete_sync(struct timer_list *timer, bool shutdown);
 void __run_timer_base(struct timer_base *base);
 
 void rust_helper_timer_wheel_debug_assert_init(struct timer_list *timer);
-bool rust_helper_timer_wheel_pending(const struct timer_list *timer);
+struct hlist_node **
+rust_helper_timer_wheel_entry_pprev(const struct timer_list *timer);
 bool rust_helper_timer_wheel_warn_pending(void);
+void rust_helper_timer_wheel_debug_init_on_stack(struct timer_list *timer);
+void rust_helper_timer_wheel_init_common(struct timer_list *timer,
+					 void (*func)(struct timer_list *),
+					 unsigned int flags, const char *name,
+					 struct lock_class_key *key);
+void rust_helper_timer_wheel_debug_destroy_on_stack(struct timer_list *timer);
 
 void rust_helper_timer_wheel_lock(struct timer_list *timer,
 				  struct timer_wheel_lock *lock);
@@ -112,6 +120,8 @@ void rust_helper_timer_wheel_migrate_bucket(struct timer_base *old_base,
 #ifdef CONFIG_KUNIT
 unsigned int rust_timer_wheel_index(unsigned long expires, unsigned long clk,
 				    unsigned long *bucket_expiry);
+unsigned long rust_timer_wheel_round_jiffies(unsigned long j, int cpu,
+					     bool force_up, unsigned long now);
 bool rust_timer_wheel_same_bucket_select(unsigned long timer_expires,
 					 unsigned long expires,
 					 unsigned int options,

@@ -2578,7 +2578,8 @@ config TIMER_WHEEL_KUNIT_TEST
 	  This option enables KUnit tests for timer wheel bucket selection,
 	  same-bucket updates, next-expiry recalculation, insertion, removal,
 	  shutdown, synchronous cancellation, expiry callbacks, remote-CPU
-	  insertion, rearm, and concurrent modification.
+	  insertion, rearm, concurrent modification, pending state, stack timer
+	  initialization, and jiffy rounding.
 
 	  The same tests run with either the C implementation or the native
 	  Rust implementation selected.
