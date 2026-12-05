@@ -584,6 +584,8 @@ rust_non_gpl_exports := \
 	dl_prio \
 	dl_task \
 	dl_time_before \
+	cpupri_init \
+	cpupri_cleanup \
 	irq_work_is_pending \
 	irq_work_is_busy \
 	irq_work_is_hard \
@@ -1542,6 +1544,10 @@ rust_unexported_symbols := \
 	rust_sched_rt_dl_test_failure_count \
 	rust_sched_rt_dl_test_fail_next \
 	rust_sched_rt_dl_test_should_fail \
+	rust_cpupri_topology_test_reset \
+	rust_cpupri_topology_test_count \
+	rust_cpupri_topology_test_failure_count \
+	rust_cpupri_topology_test_fail_next \
 	select_task_rq \
 	wake_up_if_idle \
 	wake_q_add \

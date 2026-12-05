@@ -7,10 +7,12 @@ Status and scope
 ----------------
 
 The ``CONFIG_RUST_CPUPRI`` option selects direct Rust definitions of the
-production scheduler CPU-priority entry points. The existing ``struct cpupri``
-layout and calling contracts remain unchanged. The native build compiles out
-the C priority conversion, vector search, fitness selection, and transition
-implementations. C fallback and C-only configurations retain them.
+production scheduler CPU-priority search and transition entries.
+``CONFIG_RUST_CPUPRI_TOPOLOGY_MASK_STATE`` independently selects direct Rust
+definitions of CPU-priority initialization and cleanup. The existing
+``struct cpupri`` layout and calling contracts remain unchanged. Native builds
+compile out the selected C bodies. C fallback and C-only configurations retain
+them.
 
 The Rust code owns these production decisions:
 
@@ -19,9 +21,12 @@ The Rust code owns these production decisions:
 * Task-affinity and active-CPU mask intersection.
 * Capacity fitness filtering and the priority-first fallback search.
 * Ordered CPU transitions between priority vectors.
+* Priority-vector construction and teardown.
+* Possible-CPU map initialization and partial-allocation rollback.
 
-Cpumask storage allocation, cpumask primitives, atomics and memory barriers,
-run-queue locking, and invalid-priority diagnostics remain in C.
+Cpumask storage allocation, cpumask primitives, atomic count resets, memory
+barriers, possible-CPU topology, run-queue locking, and invalid-priority
+diagnostics remain in C.
 
 Entry points and ownership
 --------------------------
@@ -33,6 +38,12 @@ defines these production scheduler entry points:
 * ``cpupri_find_fitness()``.
 * ``cpupri_set()``.
 
+When ``CONFIG_RUST_CPUPRI_TOPOLOGY_MASK_STATE`` is enabled,
+``rust/kernel/cpupri_topology.rs`` directly defines these production entries:
+
+* ``cpupri_init()``.
+* ``cpupri_cleanup()``.
+
 The native C object does not define these entries or the shared priority
 conversion and search implementation.
 
@@ -43,10 +54,13 @@ The Rust-to-C helper calls are:
 * Cpumask intersection, empty, any-CPU, set, clear, and iteration operations.
 * Read, before-atomic, and after-atomic memory barriers.
 * Invalid task-priority warning and invalid CPU-priority bug checks.
+* Cpumask allocation and release for each priority vector.
+* Atomic priority-vector count reset.
 
-``cpupri_init()`` and ``cpupri_cleanup()`` remain in C because they allocate and
-free the vector cpumasks and the ``cpu_to_pri`` array. They do not select CPUs,
-convert task priorities, search vectors, or execute transition policy.
+The topology option owns the 101-vector construction loop, possible-CPU map
+population, partial-allocation rollback, and teardown order. C helpers expose
+individual cpumask and atomic primitives only. They do not run the
+construction or cleanup loops.
 
 Retained C boundary
 -------------------
@@ -105,6 +119,9 @@ The migration unit must pass these checks before integration:
 * Production symbol ownership and exported-symbol inspection.
 * Rustfmt, Clippy, checkpatch, and ``git diff --check``.
 
+The topology and mask lifecycle validation is recorded in
+:doc:`native-wave5-cpupri-topology-mask-state`.
+
 Validation evidence
 -------------------
 
@@ -129,9 +146,10 @@ The CPU-priority entry points were validated on 2026-11-24 with x86_64
 * No run reported a BUG, warning, KASAN report, lockdep complaint, kernel
   panic, or atomic-scheduling violation.
 * Native ``rust/kernel.o`` defines ``cpupri_find()``,
-  ``cpupri_find_fitness()``, and ``cpupri_set()``. Native
-  ``kernel/sched/build_utility.o`` retains only initialization, cleanup, and
-  the Rust helper boundary.
+  ``cpupri_find_fitness()``, and ``cpupri_set()``. With the topology option,
+  it also defines ``cpupri_init()`` and ``cpupri_cleanup()``. Native
+  ``kernel/sched/build_utility.o`` retains only C primitive helpers and export
+  metadata.
 * Fallback and C-only integrated objects define the complete C state machine.
   The PREEMPT_RT ``vmlinux`` has one definition of each production entry.
   No old ``rust_cpupri_*`` production symbol remains, and

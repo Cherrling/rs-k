@@ -4414,6 +4414,22 @@ config RUST_CPUPRI
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_CPUPRI_TOPOLOGY_MASK_STATE
+	bool "Rust implementation of CPU-priority topology mask state"
+	depends on RUST && SMP
+	default y
+	help
+	  Use Rust to directly define the production cpupri_init() and
+	  cpupri_cleanup() entries. Rust owns priority-vector construction,
+	  CPU-map initialization, partial-allocation rollback, and teardown
+	  order.
+
+	  Cpumask allocation and primitives, atomic count resets, possible-CPU
+	  topology, scheduler locks, and the complete C fallback remain in C.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_ITIMER
 	bool "Rust implementation of interval timers"
 	depends on RUST && POSIX_TIMERS

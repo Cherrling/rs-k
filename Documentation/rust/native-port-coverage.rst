@@ -5325,8 +5325,8 @@ CPU-priority scheduler shared entry boundary
   Status: ``boundary-retained``.
 
   Owner: ``include/linux/cpupri.h``, ``include/linux/cpupri-rust.h``,
-  ``kernel/sched/cpupri.c``, ``rust/kernel/cpupri_core.rs``, and
-  ``rust/helpers``.
+  ``kernel/sched/cpupri.c``, ``rust/kernel/cpupri_core.rs``,
+  ``rust/kernel/cpupri_topology.rs``, and ``rust/helpers``.
 
   Reason: C and Rust share the CPU-priority vector layout, task affinity and
   active-CPU masks, atomic counts, memory barriers, run-queue locking,
@@ -5343,6 +5343,31 @@ CPU-priority scheduler shared entry boundary
   Exit condition: Rust owns compatible cpumasks, atomic and barrier
   primitives, scheduler locking, initialization, diagnostics, and lifecycle
   operations without shared C helper entries.
+
+CPU-priority topology mask state boundary
+  Status: ``boundary-retained``.
+
+  Owner: ``include/linux/cpupri.h``, ``include/linux/cpupri-rust.h``,
+  ``kernel/sched/cpupri.c``, ``lib/tests/test_cpupri.c``, and
+  ``rust/kernel/cpupri_topology.rs``.
+
+  Reason: Rust owns priority-vector construction, possible-CPU map
+  population, partial-allocation rollback, and teardown order. Cpumask
+  storage allocation, cpumask primitives, atomic count reset, possible-CPU
+  topology, scheduler locks, and complete C fallback storage remain shared.
+
+  Test: Native, fallback, C-only, KASAN, lockdep, SMP1, and SMP4 boots cover
+  initialized vectors, possible-CPU entries, stage counters, mask-allocation
+  failure, CPU-array failure, rollback, reinitialization, cleanup, and
+  concurrent CPU-priority transitions.
+
+  Risk: Wrong allocation order can leak cpumasks. Wrong rollback can free an
+  unallocated mask or retain a stale vector. Wrong CPU-map initialization can
+  route work to an impossible CPU.
+
+  Exit condition: Rust owns compatible cpumask storage, atomic vectors,
+  possible-CPU topology, scheduler locking, and allocator primitives without
+  a C lifecycle body.
 
 Scheduler deferred wake queue primitive boundary
   Status: ``boundary-retained``.
@@ -8456,6 +8481,31 @@ Native, KASAN, and lockdep define eight Rust entries and eight ordinary
 exports. Test controls remain unexported. Fallback and C-only retain inline
 definitions and add no new export record. GPL and proprietary external
 modules resolve all eight ordinary entries.
+
+Native CPU-priority topology and mask state
+-------------------------------------------
+
+Status: ``migrated``.
+
+Evidence: :doc:`native-wave5-cpupri-topology-mask-state`.
+
+Rust directly defines ``cpupri_init()`` and ``cpupri_cleanup()``. Rust owns
+priority-vector construction, possible-CPU map population, partial-allocation
+rollback, and teardown order.
+
+C retains cpumask allocation and primitives, atomic count resets,
+possible-CPU topology, scheduler locks, and the complete fallback. The C
+helpers expose individual primitives and do not run lifecycle loops.
+
+Test: Native, KASAN, and lockdep configurations pass eight cases on SMP4.
+Fallback and C-only configurations pass six cases on SMP4. SMP1 runs pass
+every executable case and skip three tests that require two active CPUs.
+Coverage includes possible-CPU sentinels, empty masks, exact stage counts,
+mask-allocation failure, CPU-map failure, rollback, reinitialization,
+cleanup, and concurrent CPU-priority transitions.
+
+Native, KASAN, and lockdep define both Rust entries and two ordinary exports.
+Test controls remain unexported. Fallback and C-only add no new export record.
 
 Native fair-class task tick
 ---------------------------

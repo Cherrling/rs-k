@@ -2550,10 +2550,12 @@ config CPUPRI_KUNIT_TEST
 	help
 	  This option enables KUnit tests for CPU-priority conversion,
 	  lowest-priority search, affinity and active-CPU filtering, capacity
-	  fitness fallback, vector transitions, and concurrent lookups.
+	  fitness fallback, vector transitions, topology-mask lifecycle,
+	  allocation rollback, and concurrent lookups.
 
 	  The same tests run with either the C implementation or the native
-	  Rust implementation selected.
+	  Rust implementation selected. Native Rust builds add lifecycle,
+	  stage-counter, and failure-injection cases.
 
 	  If unsure, say N.
 

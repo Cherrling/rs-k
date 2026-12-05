@@ -373,10 +373,15 @@ Stage D: scheduler internals
   complete fallback.
 
 ``cpupri-topology-mask-state``
+  Status: ``complete`` on 2026-12-05. Evidence:
+  :doc:`native-wave5-cpupri-topology-mask-state`.
+
   Direct entries: ``cpupri_init()`` and ``cpupri_cleanup()``.
 
-  Rust owns vector construction and teardown policy. C retains cpumask
-  allocation, atomics, barriers, topology access, and fallback storage.
+  Rust owns priority-vector construction, possible-CPU map initialization,
+  partial-allocation rollback, and teardown order. C retains cpumask
+  allocation and primitives, atomic count resets, possible-CPU topology,
+  scheduler locks, and the complete fallback.
 
 ``load-idle-balance-state``
   Direct entries: ``get_avenrun()``, ``calc_load_fold_active()``,

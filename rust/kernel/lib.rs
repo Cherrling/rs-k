@@ -100,6 +100,8 @@ pub mod cpufreq;
 pub mod cpumask;
 #[cfg(CONFIG_RUST_CPUPRI)]
 mod cpupri_core;
+#[cfg(CONFIG_RUST_CPUPRI_TOPOLOGY_MASK_STATE)]
+mod cpupri_topology;
 pub mod cred;
 #[cfg(CONFIG_RUST_CRED_LIFECYCLE)]
 mod cred_lifecycle;

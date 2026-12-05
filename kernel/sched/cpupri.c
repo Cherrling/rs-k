@@ -291,6 +291,28 @@ void rust_cpupri_bug_bad_priority(int priority)
 
 #endif /* CONFIG_RUST_CPUPRI */
 
+#ifdef CONFIG_RUST_CPUPRI_TOPOLOGY_MASK_STATE
+
+EXPORT_SYMBOL(cpupri_init);
+EXPORT_SYMBOL(cpupri_cleanup);
+
+bool rust_cpupri_alloc_mask(struct cpupri_vec *vec)
+{
+	return zalloc_cpumask_var(&vec->mask, GFP_KERNEL);
+}
+
+void rust_cpupri_free_mask(struct cpupri_vec *vec)
+{
+	free_cpumask_var(vec->mask);
+}
+
+void rust_cpupri_reset_count(struct cpupri_vec *vec)
+{
+	atomic_set(&vec->count, 0);
+}
+
+#else /* CONFIG_RUST_CPUPRI_TOPOLOGY_MASK_STATE */
+
 /**
  * cpupri_init - initialize the cpupri structure
  * @cp: The cpupri context
@@ -336,3 +358,5 @@ void cpupri_cleanup(struct cpupri *cp)
 	for (i = 0; i < CPUPRI_NR_PRIORITIES; i++)
 		free_cpumask_var(cp->pri_to_cpu[i].mask);
 }
+
+#endif /* CONFIG_RUST_CPUPRI_TOPOLOGY_MASK_STATE */

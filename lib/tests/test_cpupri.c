@@ -4,6 +4,7 @@
 
 #include <linux/atomic.h>
 #include <linux/cpupri.h>
+#include <linux/cpupri-rust.h>
 #include <linux/cpumask.h>
 #include <linux/jiffies.h>
 #include <linux/kthread.h>
@@ -405,6 +406,115 @@ cleanup:
 	free_cpumask_var(lowest_mask);
 }
 
+#ifdef CONFIG_RUST_CPUPRI_TOPOLOGY_MASK_STATE
+static void cpupri_test_rust_vector_lifecycle(struct kunit *test)
+{
+	struct cpupri cp = {};
+	unsigned int cpu;
+	int i;
+
+	rust_cpupri_topology_test_reset();
+	KUNIT_ASSERT_EQ(test, cpupri_init(&cp), 0);
+
+	for_each_possible_cpu(cpu)
+		KUNIT_EXPECT_EQ(test, cp.cpu_to_pri[cpu], CPUPRI_INVALID);
+	for (i = 0; i < CPUPRI_NR_PRIORITIES; i++) {
+		KUNIT_EXPECT_EQ(test, atomic_read(&cp.pri_to_cpu[i].count), 0);
+		KUNIT_EXPECT_TRUE(test, cpumask_empty(cp.pri_to_cpu[i].mask));
+	}
+
+	cpupri_cleanup(&cp);
+	KUNIT_EXPECT_NULL(test, cp.cpu_to_pri);
+
+	KUNIT_EXPECT_EQ(test,
+			rust_cpupri_topology_test_count(
+				RUST_CPUPRI_TOPOLOGY_STAGE_INIT_ENTRY),
+			1);
+	KUNIT_EXPECT_EQ(test,
+			rust_cpupri_topology_test_count(
+				RUST_CPUPRI_TOPOLOGY_STAGE_VECTOR_RESET),
+			CPUPRI_NR_PRIORITIES);
+	KUNIT_EXPECT_EQ(test,
+			rust_cpupri_topology_test_count(
+				RUST_CPUPRI_TOPOLOGY_STAGE_MASK_ALLOC),
+			CPUPRI_NR_PRIORITIES);
+	KUNIT_EXPECT_EQ(test,
+			rust_cpupri_topology_test_count(
+				RUST_CPUPRI_TOPOLOGY_STAGE_CPU_ARRAY),
+			1);
+	KUNIT_EXPECT_EQ(test,
+			rust_cpupri_topology_test_count(
+				RUST_CPUPRI_TOPOLOGY_STAGE_CPU_POPULATE),
+			1);
+	KUNIT_EXPECT_EQ(test,
+			rust_cpupri_topology_test_count(
+				RUST_CPUPRI_TOPOLOGY_STAGE_INIT_RETURN),
+			1);
+	KUNIT_EXPECT_EQ(test,
+			rust_cpupri_topology_test_count(
+				RUST_CPUPRI_TOPOLOGY_STAGE_CLEANUP_ENTRY),
+			1);
+	KUNIT_EXPECT_EQ(test,
+			rust_cpupri_topology_test_count(
+				RUST_CPUPRI_TOPOLOGY_STAGE_MASK_FREE),
+			CPUPRI_NR_PRIORITIES);
+	KUNIT_EXPECT_EQ(test,
+			rust_cpupri_topology_test_count(
+				RUST_CPUPRI_TOPOLOGY_STAGE_CPU_ARRAY_FREE),
+			1);
+	KUNIT_EXPECT_EQ(test,
+			rust_cpupri_topology_test_count(
+				RUST_CPUPRI_TOPOLOGY_STAGE_CLEANUP_RETURN),
+			1);
+	KUNIT_EXPECT_EQ(test, rust_cpupri_topology_test_failure_count(), 0);
+}
+
+static void cpupri_test_rust_failure_rollback(struct kunit *test)
+{
+	struct cpupri cp = {};
+
+	rust_cpupri_topology_test_reset();
+	rust_cpupri_topology_test_fail_next(
+		RUST_CPUPRI_TOPOLOGY_STAGE_MASK_ALLOC);
+	KUNIT_ASSERT_EQ(test, cpupri_init(&cp), -ENOMEM);
+	KUNIT_EXPECT_EQ(test, rust_cpupri_topology_test_failure_count(), 1);
+	KUNIT_EXPECT_EQ(test,
+			rust_cpupri_topology_test_count(
+				RUST_CPUPRI_TOPOLOGY_STAGE_MASK_ALLOC),
+			0);
+	KUNIT_EXPECT_EQ(test,
+			rust_cpupri_topology_test_count(
+				RUST_CPUPRI_TOPOLOGY_STAGE_MASK_FREE),
+			0);
+	KUNIT_EXPECT_NULL(test, cp.cpu_to_pri);
+
+	rust_cpupri_topology_test_reset();
+	rust_cpupri_topology_test_fail_next(
+		RUST_CPUPRI_TOPOLOGY_STAGE_CPU_ARRAY);
+	KUNIT_ASSERT_EQ(test, cpupri_init(&cp), -ENOMEM);
+	KUNIT_EXPECT_EQ(test, rust_cpupri_topology_test_failure_count(), 1);
+	KUNIT_EXPECT_EQ(test,
+			rust_cpupri_topology_test_count(
+				RUST_CPUPRI_TOPOLOGY_STAGE_MASK_ALLOC),
+			CPUPRI_NR_PRIORITIES);
+	KUNIT_EXPECT_EQ(test,
+			rust_cpupri_topology_test_count(
+				RUST_CPUPRI_TOPOLOGY_STAGE_MASK_FREE),
+			CPUPRI_NR_PRIORITIES);
+	KUNIT_EXPECT_EQ(test,
+			rust_cpupri_topology_test_count(
+				RUST_CPUPRI_TOPOLOGY_STAGE_CPU_ARRAY_FREE),
+			0);
+	KUNIT_EXPECT_NULL(test, cp.cpu_to_pri);
+
+	rust_cpupri_topology_test_reset();
+	KUNIT_ASSERT_EQ(test, cpupri_init(&cp), 0);
+	cpupri_cleanup(&cp);
+	KUNIT_EXPECT_NULL(test, cp.cpu_to_pri);
+	KUNIT_EXPECT_EQ(test, rust_cpupri_topology_test_failure_count(), 0);
+}
+#endif
+
 static struct kunit_case cpupri_test_cases[] = {
 	KUNIT_CASE(cpupri_test_priority_mapping),
 	KUNIT_CASE(cpupri_test_exhaustive_search_order),
@@ -412,6 +522,10 @@ static struct kunit_case cpupri_test_cases[] = {
 	KUNIT_CASE(cpupri_test_lowest_priority_and_affinity),
 	KUNIT_CASE(cpupri_test_fitness_filter_and_fallback),
 	KUNIT_CASE(cpupri_test_concurrent_transitions),
+#ifdef CONFIG_RUST_CPUPRI_TOPOLOGY_MASK_STATE
+	KUNIT_CASE(cpupri_test_rust_vector_lifecycle),
+	KUNIT_CASE(cpupri_test_rust_failure_rollback),
+#endif
 	{}
 };
 
