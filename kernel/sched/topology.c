@@ -5,6 +5,7 @@
 
 #include <linux/sched/isolation.h>
 #include <linux/sched/clock.h>
+#include <linux/sched/topology-rust.h>
 #include <linux/bsearch.h>
 #include "sched.h"
 
@@ -2473,6 +2474,114 @@ static void sched_reset_numa(void)
 	}
 }
 
+#ifdef CONFIG_RUST_SCHED_HOTPLUG_ISOLATION_STATE
+
+int rust_helper_sched_hotplug_cpu_node(unsigned int cpu)
+{
+	return cpu_to_node(cpu);
+}
+
+unsigned int rust_helper_sched_hotplug_node_cpu_weight(int node)
+{
+	return cpumask_weight(cpumask_of_node(node));
+}
+
+int rust_helper_sched_hotplug_numa_levels(void)
+{
+	return sched_domains_numa_levels;
+}
+
+bool rust_helper_sched_hotplug_node_has_cpu(int node)
+{
+	return node_state(node, N_CPU);
+}
+
+int rust_helper_sched_hotplug_numa_distance(unsigned int level)
+{
+	return sched_domains_numa_distance[level];
+}
+
+void rust_helper_sched_hotplug_topology_reset(void)
+{
+	sched_reset_numa();
+}
+
+void rust_helper_sched_hotplug_topology_init(int offline_node)
+{
+	sched_init_numa(offline_node);
+}
+
+bool rust_helper_sched_hotplug_mask_exists(unsigned int level, int node)
+{
+	return sched_domains_numa_masks[level][node];
+}
+
+void rust_helper_sched_hotplug_mask_set(unsigned int cpu, unsigned int level,
+					int node)
+{
+	cpumask_set_cpu(cpu, sched_domains_numa_masks[level][node]);
+}
+
+void rust_helper_sched_hotplug_mask_clear(unsigned int cpu,
+					  unsigned int level, int node)
+{
+	cpumask_clear_cpu(cpu, sched_domains_numa_masks[level][node]);
+}
+
+bool rust_helper_sched_hotplug_masks_present(void)
+{
+	return rcu_dereference(sched_domains_numa_masks);
+}
+
+const struct cpumask *rust_helper_sched_hotplug_mask(unsigned int level, int node)
+{
+	struct cpumask ***masks = rcu_dereference(sched_domains_numa_masks);
+
+	return masks ? masks[level][node] : NULL;
+}
+
+unsigned int rust_helper_sched_hotplug_nth_and(unsigned int cpu,
+					       const struct cpumask *first,
+					       const struct cpumask *second)
+{
+	return cpumask_nth_and(cpu, first, second);
+}
+
+unsigned int
+rust_helper_sched_hotplug_nth_and_andnot(unsigned int cpu,
+					 const struct cpumask *first,
+					 const struct cpumask *second,
+					 const struct cpumask *third)
+{
+	return cpumask_nth_and_andnot(cpu, first, second, third);
+}
+
+unsigned int rust_helper_sched_hotplug_nth_online(unsigned int cpu,
+						  const struct cpumask *cpus)
+{
+	return cpumask_nth_and(cpu, cpus, cpu_online_mask);
+}
+
+unsigned int rust_helper_sched_hotplug_weight_and(const struct cpumask *first,
+						  const struct cpumask *second)
+{
+	return cpumask_weight_and(first, second);
+}
+
+unsigned int
+rust_helper_sched_hotplug_any_and_distribute(const struct cpumask *first,
+					     const struct cpumask *second)
+{
+	return cpumask_any_and_distribute(first, second);
+}
+
+int rust_helper_sched_hotplug_nearest_cpu_node(int node)
+{
+	return numa_nearest_node(node, N_CPU);
+}
+
+#else /* CONFIG_RUST_SCHED_HOTPLUG_ISOLATION_STATE */
+
 /*
  * Call with hotplug lock held
  */
@@ -2624,6 +2733,29 @@ unlock:
 	rcu_read_unlock();
 	return ret;
 }
+
+#endif /* CONFIG_RUST_SCHED_HOTPLUG_ISOLATION_STATE */
+
+#ifdef CONFIG_SCHED_NUMA_HOTPLUG_KUNIT_TEST
+int sched_numa_hotplug_test_levels(void)
+{
+	return sched_domains_numa_levels;
+}
+
+bool sched_numa_hotplug_test_mask_test(unsigned int level, int node,
+				       unsigned int cpu)
+{
+	struct cpumask ***masks;
+
+	lockdep_assert_held(&sched_domains_mutex);
+	masks = rcu_dereference_protected(sched_domains_numa_masks,
+					  lockdep_is_held(&sched_domains_mutex));
+
+	return masks && masks[level][node] &&
+	       cpumask_test_cpu(cpu, masks[level][node]);
+}
+#endif
+
 EXPORT_SYMBOL_GPL(sched_numa_find_nth_cpu);
 
 /**
@@ -3040,6 +3172,45 @@ static int __sched_domains_alloc_llc_id(void)
 	return lid;
 }
 
+#ifdef CONFIG_RUST_SCHED_HOTPLUG_ISOLATION_STATE
+
+int rust_helper_sched_hotplug_llc_id(unsigned int cpu)
+{
+	return per_cpu(sd_llc_id, cpu);
+}
+
+void rust_helper_sched_hotplug_set_llc_id(unsigned int cpu, int id)
+{
+	per_cpu(sd_llc_id, cpu) = id;
+}
+
+const struct cpumask *rust_helper_sched_hotplug_llc_mask(unsigned int cpu)
+{
+	return llc_mask(cpu);
+}
+
+void rust_helper_sched_hotplug_clear_llc_slot(unsigned int id)
+{
+	__cpumask_clear_cpu(id, sched_domains_llc_id_allocmask);
+}
+
+int rust_helper_sched_hotplug_last_llc_slot(void)
+{
+	return cpumask_last(sched_domains_llc_id_allocmask);
+}
+
+int rust_helper_sched_hotplug_max_lid(void)
+{
+	return max_lid;
+}
+
+void rust_helper_sched_hotplug_set_max_lid(int max)
+{
+	max_lid = max;
+}
+
+#else /* CONFIG_RUST_SCHED_HOTPLUG_ISOLATION_STATE */
+
 static void __sched_domains_free_llc_id(int cpu)
 {
 	int i, lid, max;
@@ -3072,6 +3243,36 @@ void sched_domains_free_llc_id(int cpu)
 	__sched_domains_free_llc_id(cpu);
 	sched_domains_mutex_unlock();
 }
+
+#endif /* CONFIG_RUST_SCHED_HOTPLUG_ISOLATION_STATE */
+
+#ifdef CONFIG_SCHED_NUMA_HOTPLUG_KUNIT_TEST
+int sched_numa_hotplug_test_llc_id(unsigned int cpu)
+{
+	return per_cpu(sd_llc_id, cpu);
+}
+
+void sched_numa_hotplug_test_set_llc_id(unsigned int cpu, int id)
+{
+	per_cpu(sd_llc_id, cpu) = id;
+}
+
+bool sched_numa_hotplug_test_llc_shared(unsigned int cpu)
+{
+	int lid = per_cpu(sd_llc_id, cpu);
+	unsigned int sibling;
+
+	if (lid == -1 || lid >= nr_cpu_ids)
+		return false;
+
+	for_each_cpu(sibling, llc_mask(cpu)) {
+		if (sibling != cpu && per_cpu(sd_llc_id, sibling) == lid)
+			return true;
+	}
+
+	return false;
+}
+#endif
 
 /*
  * Build sched domains for a given set of CPUs and attach the sched domains

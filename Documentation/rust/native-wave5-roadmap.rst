@@ -396,12 +396,17 @@ Stage D: scheduler internals
   complete fallback.
 
 ``sched-hotplug-isolation-state``
+  Status: ``complete`` on 2026-12-05. Evidence:
+  :doc:`native-wave5-sched-hotplug-isolation-state`.
+
   Direct entries: ``sched_update_numa()``, ``sched_domains_numa_masks_set()``,
   ``sched_domains_numa_masks_clear()``, ``sched_numa_find_closest()``,
   ``sched_numa_find_nth_cpu()``, and ``sched_domains_free_llc_id()``.
 
-  Rust owns NUMA hotplug visibility and CPU search policy. C retains sched
-  domains, cpumasks, locks, RCU, topology arrays, and topology rebuild.
+  Rust owns first- and last-CPU refresh admission, NUMA mask visibility,
+  closest-hop search, nth-CPU ordering, and LLC identifier release. C
+  retains scheduler domains, cpumasks, locks, RCU, topology arrays,
+  per-CPU LLC state, and topology rebuild.
 
 Stage E: memory management and VFS object state
 -----------------------------------------------

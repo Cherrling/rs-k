@@ -2575,6 +2575,22 @@ config SCHED_LOADAVG_KUNIT_TEST
 
 	  If unsure, say N.
 
+config SCHED_NUMA_HOTPLUG_KUNIT_TEST
+	bool "KUnit test for scheduler NUMA hotplug and isolation" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y && NUMA
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit tests for NUMA first- and last-CPU
+	  decisions, hop-mask visibility, closest and nth-CPU search, LLC
+	  identifier release, failure injection, and concurrent hotplug-like
+	  mask updates with CPU queries.
+
+	  The same tests run with either the C implementation or the native
+	  Rust implementation selected. Native Rust builds add decision,
+	  stage-counter, and failure-injection cases.
+
+	  If unsure, say N.
+
 config TIMERQUEUE_KUNIT_TEST
 	bool "KUnit test for timer queues" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y

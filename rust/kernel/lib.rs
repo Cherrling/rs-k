@@ -457,6 +457,8 @@ mod sched_rt_dl;
 mod sched_rq_lock;
 #[cfg(CONFIG_RUST_SCHED_LOAD_IDLE_BALANCE_STATE)]
 mod sched_load;
+#[cfg(CONFIG_RUST_SCHED_HOTPLUG_ISOLATION_STATE)]
+mod sched_hotplug;
 #[cfg(CONFIG_RUST_SCHED_LOAD_BALANCE)]
 mod sched_load_balance;
 #[cfg(CONFIG_RUST_SCHED_WAKE_PROXY_QUEUE_STATE)]

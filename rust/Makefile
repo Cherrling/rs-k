@@ -1062,6 +1062,11 @@ rust_unexported_symbols := \
 	calc_load_fold_active \
 	calc_global_load \
 	calc_global_load_tick \
+	sched_update_numa \
+	sched_domains_numa_masks_set \
+	sched_domains_numa_masks_clear \
+	sched_numa_find_closest \
+	sched_domains_free_llc_id \
 	__mod_timer \
 	__timer_delete \
 	__try_to_del_timer_sync \
@@ -1552,6 +1557,16 @@ rust_unexported_symbols := \
 	rust_cpupri_topology_test_count \
 	rust_cpupri_topology_test_failure_count \
 	rust_cpupri_topology_test_fail_next \
+	rust_sched_hotplug_test_edge \
+	rust_sched_hotplug_test_find_hop \
+	rust_sched_hotplug_test_llc_decision \
+	rust_sched_hotplug_test_adjust_max_lid \
+	rust_sched_hotplug_test_observe_stage \
+	rust_sched_hotplug_test_reset \
+	rust_sched_hotplug_test_count \
+	rust_sched_hotplug_test_failure_count \
+	rust_sched_hotplug_test_fail_next \
+	rust_sched_hotplug_test_should_fail \
 	rust_sched_load_test_calc_load \
 	rust_sched_load_test_calc_load_n \
 	rust_sched_load_test_time_before \
@@ -1873,6 +1888,9 @@ rust_c_gpl_exports := \
 	udp4_lib_lookup \
 	__inet_accept \
 	skb_append_pagefrags
+
+rust_c_gpl_exports += \
+	sched_numa_find_nth_cpu
 
 # Preserve the ordinary export class of these Rust-defined networking
 # entries.

@@ -21,6 +21,7 @@ obj-$(CONFIG_WAITQUEUE_KUNIT_TEST) += test_waitqueue.o
 obj-$(CONFIG_WAIT_BIT_KUNIT_TEST) += test_wait_bit.o
 obj-$(CONFIG_CPUPRI_KUNIT_TEST) += test_cpupri.o
 obj-$(CONFIG_SCHED_LOADAVG_KUNIT_TEST) += test_sched_loadavg.o
+obj-$(CONFIG_SCHED_NUMA_HOTPLUG_KUNIT_TEST) += test_sched_numa_hotplug.o
 obj-$(CONFIG_TIMERQUEUE_KUNIT_TEST) += test_timerqueue.o
 obj-$(CONFIG_TIMER_WHEEL_KUNIT_TEST) += test_timer_wheel.o
 obj-$(CONFIG_FOLIO_WRITEBACK_KUNIT_TEST) += test_folio_writeback.o

@@ -8561,6 +8561,40 @@ C-only define the original C entries and also add no export record. GPL and
 proprietary module probes are rejected by modpost because the entries are
 unexported.
 
+Native scheduler NUMA hotplug and isolation state
+-------------------------------------------------
+
+Status: ``migrated``.
+
+Evidence: :doc:`native-wave5-sched-hotplug-isolation-state`.
+
+Rust directly defines ``sched_update_numa()``,
+``sched_domains_numa_masks_set()``, ``sched_domains_numa_masks_clear()``,
+``sched_numa_find_closest()``, ``sched_numa_find_nth_cpu()``, and
+``sched_domains_free_llc_id()``. Rust owns first- and last-CPU refresh
+admission, online and offline topology selection, hop-mask visibility,
+closest and nth-CPU search order, and LLC identifier release and high-water
+decisions.
+
+C retains NUMA topology construction, distance and mask arrays, cpumask
+primitives, RCU, the scheduler-domain mutex, per-CPU LLC storage, the LLC
+allocation bitmap, and the complete fallback. This package adds 25 narrow
+C helper primitives.
+
+Test: Native, fallback, C-only, KASAN, and PREEMPT_RT with lockdep
+configurations pass all focused cases on SMP1 and SMP4. The ten boots pass
+63 cases and skip 15 expected SMP1 topology cases. Coverage includes direct
+topology queries, mask clear and restore, shared LLC release, four
+concurrent hotplug-like mask workers with topology queries, repeated worker
+lifecycles, multi-hop search plans, 42 stage counters, and failure
+injection.
+
+Native, KASAN, and lockdep define six Rust entries. C emits the historical
+GPL export for ``sched_numa_find_nth_cpu()``. The other five entries remain
+unexported. GPL modules resolve the GPL-only search entry. Proprietary
+modules are rejected for that entry. Both license classes are rejected for
+the five unexported entries.
+
 Native fair-class task tick
 ---------------------------
 

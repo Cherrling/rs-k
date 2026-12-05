@@ -24431,6 +24431,7 @@ F:	Documentation/rust/native-wave5-qrwlock-state-ownership.rst
 F:	Documentation/rust/native-wave5-refcount-fastpath-state.rst
 F:	Documentation/rust/native-wave5-rt-dl-runtime-state.rst
 F:	Documentation/rust/native-wave5-rwsem-state-ownership.rst
+F:	Documentation/rust/native-wave5-sched-hotplug-isolation-state.rst
 F:	Documentation/rust/native-wave5-sched-rq-lock-preemption-state.rst
 F:	Documentation/rust/native-wave5-sched-wake-proxy-queue-state.rst
 F:	Documentation/rust/native-wave5-semaphore-state-ownership.rst
@@ -24604,6 +24605,7 @@ F:	lib/tests/test_sched_fair_idle.c
 F:	lib/tests/test_sched_fair_runtime.c
 F:	lib/tests/test_sched_fair_tick.c
 F:	lib/tests/test_sched_fair_wake.c
+F:	lib/tests/test_sched_numa_hotplug.c
 F:	lib/tests/test_sched_rq_lock.c
 F:	lib/tests/test_sched_rt_dl_runtime.c
 F:	lib/tests/test_sched_wake_proxy.c
@@ -25250,17 +25252,20 @@ F:	Documentation/rust/native-wave5-cpupri-topology-mask-state.rst
 F:	Documentation/rust/native-wave5-fair-entity-hierarchy-state.rst
 F:	Documentation/rust/native-wave5-load-idle-balance-state.rst
 F:	Documentation/rust/native-wave5-rt-dl-runtime-state.rst
+F:	Documentation/rust/native-wave5-sched-hotplug-isolation-state.rst
 F:	Documentation/rust/native-wave5-sched-rq-lock-preemption-state.rst
 F:	Documentation/rust/native-wave5-sched-wake-proxy-queue-state.rst
 F:	include/linux/preempt.h
 F:	include/linux/sched-load-balance-rust.h
 F:	include/linux/sched-task-migration-rust.h
 F:	include/linux/sched.h
+F:	include/linux/sched/topology-rust.h
 F:	include/linux/wait.h
 F:	include/uapi/linux/sched.h
 F:	kernel/fork.c
 F:	kernel/sched/
 F:	rust/kernel/sched_fair_pick.rs
+F:	rust/kernel/sched_hotplug.rs
 F:	rust/kernel/sched_load_balance.rs
 F:	rust/kernel/sched_task_migration.rs
 F:	tools/sched/
