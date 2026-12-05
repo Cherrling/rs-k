@@ -318,11 +318,17 @@ Stage D: scheduler internals
 ----------------------------
 
 ``sched-rq-lock-preemption-state``
+  Status: ``complete`` on 2026-12-05. Evidence:
+  :doc:`native-wave5-sched-rq-lock-preemption-state`.
+
   Direct entries: ``task_cpu()``, ``set_task_cpu()``, ``task_is_runnable()``,
   ``task_curr()``, ``sched_task_on_rq()``, and ``idle_cpu()``.
 
-  Rust owns task-to-CPU and runnable-state classification. C retains task and
-  runqueue layouts, locks, RCU, CPU maps, and scheduler classes.
+  Rust owns task CPU and runnable-state classification, migration warning and
+  callback order, migration accounting, current-task visibility, and the
+  final idle decision. C retains task and runqueue layouts, raw locks,
+  lockdep checks, RCU, CPU maps, scheduler classes, tracepoints, migration
+  counters, task CPU storage, and the complete fallback.
 
 ``sched-wake-proxy-queue-state``
   Direct entries: ``set_tsk_need_resched()``, ``clear_tsk_need_resched()``,

@@ -2461,10 +2461,12 @@ static inline void uclamp_post_fork(struct task_struct *p) { }
 static inline void init_uclamp(void) { }
 #endif /* !CONFIG_UCLAMP_TASK */
 
+#ifndef CONFIG_RUST_SCHED_RQ_LOCK_PREEMPTION_STATE
 bool sched_task_on_rq(struct task_struct *p)
 {
 	return task_on_rq_queued(p);
 }
+#endif
 
 unsigned long get_wchan(struct task_struct *p)
 {
@@ -2729,10 +2731,12 @@ static void block_task(struct rq *rq, struct task_struct *p, unsigned long task_
  *
  * Return: 1 if the task is currently executing. 0 otherwise.
  */
+#ifndef CONFIG_RUST_SCHED_RQ_LOCK_PREEMPTION_STATE
 inline int task_curr(const struct task_struct *p)
 {
 	return cpu_curr(task_cpu(p)) == p;
 }
+#endif
 
 #ifndef CONFIG_RUST_SCHED_WAKE_PREEMPT
 void wakeup_preempt(struct rq *rq, struct task_struct *p, int flags)
@@ -3908,7 +3912,7 @@ void relax_compatible_cpus_allowed_ptr(struct task_struct *p)
 	WARN_ON_ONCE(ret);
 }
 
-#ifdef CONFIG_SMP
+#if defined(CONFIG_SMP) && !defined(CONFIG_RUST_SCHED_RQ_LOCK_PREEMPTION_STATE)
 
 void set_task_cpu(struct task_struct *p, unsigned int new_cpu)
 {
@@ -4284,6 +4288,128 @@ void rust_helper_sched_select_task_rq_assert_locked(struct task_struct *task)
 }
 #endif
 #endif
+
+#ifdef CONFIG_RUST_SCHED_RQ_LOCK_PREEMPTION_STATE
+
+unsigned int rust_helper_sched_rq_lock_task_cpu(const struct task_struct *task)
+{
+#ifdef CONFIG_SMP
+	return READ_ONCE(task_thread_info(task)->cpu);
+#else
+	return 0;
+#endif
+}
+
+unsigned int
+rust_helper_sched_rq_lock_task_state(const struct task_struct *task)
+{
+	return (READ_ONCE(task->on_rq) & RUST_SCHED_RQ_LOCK_ON_RQ_MASK) |
+	       (task->se.sched_delayed ? RUST_SCHED_RQ_LOCK_DELAYED_FLAG : 0);
+}
+
+struct task_struct *rust_helper_sched_rq_lock_cpu_curr(int cpu)
+{
+	return cpu_curr(cpu);
+}
+
+void rust_helper_sched_rq_lock_idle_snapshot(
+	int cpu, struct sched_rq_lock_idle_state *state)
+{
+	struct rq *rq = cpu_rq(cpu);
+
+	state->curr = rq->curr;
+	state->idle = rq->idle;
+	state->nr_running = rq->nr_running;
+	state->ttwu_pending = rq->ttwu_pending;
+}
+
+void rust_helper_sched_rq_lock_snapshot(const struct task_struct *task,
+					unsigned int new_cpu,
+					struct sched_rq_lock_state *state)
+{
+	struct rq *rq = cpu_rq(READ_ONCE(task_thread_info(task)->cpu));
+
+	state->state = READ_ONCE(task->__state);
+	state->task_cpu = READ_ONCE(task_thread_info(task)->cpu);
+	state->wake_cpu = READ_ONCE(task->wake_cpu);
+	state->on_rq = READ_ONCE(task->on_rq);
+	state->on_rq_migrating = READ_ONCE(task->on_rq) ==
+				 RUST_SCHED_RQ_LOCK_TASK_ON_RQ_MIGRATING;
+	state->sched_delayed = task->se.sched_delayed;
+	state->fair_class = task->sched_class == &fair_sched_class;
+	state->blocked = task->is_blocked;
+	state->proxy_exec = sched_proxy_exec();
+	state->migration_disabled = !!task->migration_disabled;
+	state->cpu_online = cpu_online(new_cpu);
+	state->rq = rq;
+	state->curr = rq->curr;
+	state->idle = rq->idle;
+	state->nr_running = rq->nr_running;
+	state->ttwu_pending = rq->ttwu_pending;
+#ifdef CONFIG_LOCKDEP
+	state->lockdep_enabled = debug_locks;
+	state->lock_held = debug_locks && (lockdep_is_held(&task->pi_lock) ||
+					   lockdep_is_held(__rq_lockp(rq)));
+#else
+	state->lockdep_enabled = false;
+	state->lock_held = true;
+#endif
+}
+
+void rust_helper_sched_rq_lock_warn_blocked(void)
+{
+	WARN_ON_ONCE(1);
+}
+
+void rust_helper_sched_rq_lock_warn_fair_state(void)
+{
+	WARN_ON_ONCE(1);
+}
+
+void rust_helper_sched_rq_lock_warn_lock(void)
+{
+	WARN_ON_ONCE(1);
+}
+
+void rust_helper_sched_rq_lock_warn_offline(void)
+{
+	WARN_ON_ONCE(1);
+}
+
+void rust_helper_sched_rq_lock_warn_migration_disabled(void)
+{
+	WARN_ON_ONCE(1);
+}
+
+void rust_helper_sched_rq_lock_trace(struct task_struct *task,
+				     unsigned int new_cpu)
+{
+	trace_sched_migrate_task(task, new_cpu);
+}
+
+void rust_helper_sched_rq_lock_migrate_class(struct task_struct *task,
+					     unsigned int new_cpu)
+{
+	if (task->sched_class->migrate_task_rq)
+		task->sched_class->migrate_task_rq(task, new_cpu);
+}
+
+void rust_helper_sched_rq_lock_account_migration(struct task_struct *task)
+{
+	task->se.nr_migrations++;
+	perf_event_task_migrate(task);
+}
+
+void rust_helper_sched_rq_lock_commit(struct task_struct *task,
+				      unsigned int new_cpu)
+{
+	__set_task_cpu(task, new_cpu);
+}
+
+EXPORT_SYMBOL(task_cpu);
+EXPORT_SYMBOL(task_is_runnable);
+
+#endif /* CONFIG_RUST_SCHED_RQ_LOCK_PREEMPTION_STATE */
 
 #ifndef CONFIG_RUST_SCHED_SELECT_TASK_RQ
 /*

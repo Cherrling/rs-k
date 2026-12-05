@@ -24427,6 +24427,7 @@ F:	Documentation/rust/native-wave5-percpu-ref-state-ownership.rst
 F:	Documentation/rust/native-wave5-qrwlock-state-ownership.rst
 F:	Documentation/rust/native-wave5-refcount-fastpath-state.rst
 F:	Documentation/rust/native-wave5-rwsem-state-ownership.rst
+F:	Documentation/rust/native-wave5-sched-rq-lock-preemption-state.rst
 F:	Documentation/rust/native-wave5-semaphore-state-ownership.rst
 F:	Documentation/rust/native-wave5-stage-a.rst
 F:	Documentation/rust/native-wave5-stage-b.rst
@@ -24597,6 +24598,7 @@ F:	lib/tests/test_sched_fair_idle.c
 F:	lib/tests/test_sched_fair_runtime.c
 F:	lib/tests/test_sched_fair_tick.c
 F:	lib/tests/test_sched_fair_wake.c
+F:	lib/tests/test_sched_rq_lock.c
 F:	lib/tests/test_sched_rt.c
 F:	lib/tests/test_sched_wake.c
 F:	lib/tests/test_semaphore.c
@@ -24670,6 +24672,7 @@ F:	rust/kernel/sched_fair_idle.rs
 F:	rust/kernel/sched_fair_runtime.rs
 F:	rust/kernel/sched_fair_tick.rs
 F:	rust/kernel/sched_fair_wake.rs
+F:	rust/kernel/sched_rq_lock.rs
 F:	rust/kernel/sched_rt.rs
 F:	rust/kernel/semaphore_core.rs
 F:	rust/kernel/signal_delivery.rs
@@ -25230,6 +25233,7 @@ T:	git git://git.kernel.org/pub/scm/linux/kernel/git/tip/tip.git sched/core
 F:	Documentation/rust/native-sched-fair-pick.rst
 F:	Documentation/rust/native-sched-load-balance.rst
 F:	Documentation/rust/native-sched-task-migration.rst
+F:	Documentation/rust/native-wave5-sched-rq-lock-preemption-state.rst
 F:	include/linux/preempt.h
 F:	include/linux/sched-load-balance-rust.h
 F:	include/linux/sched-task-migration-rust.h

@@ -2657,6 +2657,22 @@ config HRTIMER_KUNIT_TEST
 
 	  If unsure, say N.
 
+config SCHED_RQ_LOCK_KUNIT_TEST
+	bool "KUnit test for scheduler runqueue and CPU state" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit tests for task CPU, runnable, queued,
+	  current-task, and idle-CPU classification. The tests cover task-state
+	  decode plans, idle plans, migration warning plans, stage counters,
+	  failure injection, real current tasks, and concurrent workers.
+
+	  The native Rust implementation adds state plans, stage counters, and
+	  failure cases. The real-task and worker cases run with either the C
+	  implementation or the native Rust implementation.
+
+	  If unsure, say N.
+
 config SCHED_WAKE_KUNIT_TEST
 	bool "KUnit test for scheduler wake-state matching" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y

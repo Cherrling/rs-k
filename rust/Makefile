@@ -564,6 +564,8 @@ $(obj)/helpers/helpers.bc $(obj)/helpers/helpers_module.bc: $(src)/helpers/helpe
 # their EXPORT_SYMBOL() metadata, so the automatic Rust exporter must skip
 # them to avoid duplicate GPL exports.
 rust_non_gpl_exports := \
+	task_cpu \
+	task_is_runnable \
 	irq_work_is_pending \
 	irq_work_is_busy \
 	irq_work_is_hard \
@@ -1483,6 +1485,19 @@ rust_unexported_symbols := \
 	resched_curr \
 	resched_curr_lazy \
 	resched_cpu \
+	set_task_cpu \
+	task_curr \
+	sched_task_on_rq \
+	idle_cpu \
+	rust_sched_rq_lock_test_plan \
+	rust_sched_rq_lock_test_idle \
+	rust_sched_rq_lock_test_task_state \
+	rust_sched_rq_lock_test_reset \
+	rust_sched_rq_lock_test_count \
+	rust_sched_rq_lock_test_failure_count \
+	rust_sched_rq_lock_test_fail_next \
+	rust_sched_rq_lock_test_should_fail \
+	rust_sched_rq_lock_test_record \
 	select_task_rq \
 	wake_up_if_idle \
 	wake_q_add \

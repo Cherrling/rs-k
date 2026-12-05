@@ -20,6 +20,104 @@ struct wake_q_node;
 
 void resched_curr(struct rq *rq);
 
+#ifdef CONFIG_RUST_SCHED_RQ_LOCK_PREEMPTION_STATE
+
+#define RUST_SCHED_RQ_LOCK_ON_RQ_MASK 0xffU
+#define RUST_SCHED_RQ_LOCK_DELAYED_FLAG 0x100U
+#define RUST_SCHED_RQ_LOCK_TASK_ON_RQ_QUEUED 1
+#define RUST_SCHED_RQ_LOCK_TASK_ON_RQ_MIGRATING 2
+
+#define RUST_SCHED_RQ_LOCK_WARN_BLOCKED 0x01U
+#define RUST_SCHED_RQ_LOCK_WARN_FAIR_STATE 0x02U
+#define RUST_SCHED_RQ_LOCK_WARN_LOCK 0x04U
+#define RUST_SCHED_RQ_LOCK_WARN_OFFLINE 0x08U
+#define RUST_SCHED_RQ_LOCK_WARN_MIGRATION_DISABLED 0x10U
+#define RUST_SCHED_RQ_LOCK_PLAN_MIGRATE 0x100U
+
+struct sched_rq_lock_state {
+	unsigned int state;
+	unsigned int task_cpu;
+	unsigned int wake_cpu;
+	int on_rq;
+	bool on_rq_migrating;
+	bool sched_delayed;
+	bool fair_class;
+	bool blocked;
+	bool proxy_exec;
+	bool migration_disabled;
+	bool lockdep_enabled;
+	bool lock_held;
+	bool cpu_online;
+	struct rq *rq;
+	struct task_struct *curr;
+	struct task_struct *idle;
+	unsigned int nr_running;
+	bool ttwu_pending;
+};
+
+struct sched_rq_lock_idle_state {
+	struct task_struct *curr;
+	struct task_struct *idle;
+	unsigned int nr_running;
+	bool ttwu_pending;
+};
+
+unsigned int rust_helper_sched_rq_lock_task_cpu(const struct task_struct *task);
+unsigned int
+rust_helper_sched_rq_lock_task_state(const struct task_struct *task);
+struct task_struct *rust_helper_sched_rq_lock_cpu_curr(int cpu);
+void rust_helper_sched_rq_lock_idle_snapshot(
+	int cpu, struct sched_rq_lock_idle_state *state);
+void rust_helper_sched_rq_lock_snapshot(const struct task_struct *task,
+					unsigned int new_cpu,
+					struct sched_rq_lock_state *state);
+void rust_helper_sched_rq_lock_warn_blocked(void);
+void rust_helper_sched_rq_lock_warn_fair_state(void);
+void rust_helper_sched_rq_lock_warn_lock(void);
+void rust_helper_sched_rq_lock_warn_offline(void);
+void rust_helper_sched_rq_lock_warn_migration_disabled(void);
+void rust_helper_sched_rq_lock_trace(struct task_struct *task,
+				     unsigned int new_cpu);
+void rust_helper_sched_rq_lock_migrate_class(struct task_struct *task,
+					     unsigned int new_cpu);
+void rust_helper_sched_rq_lock_account_migration(struct task_struct *task);
+void rust_helper_sched_rq_lock_commit(struct task_struct *task,
+				      unsigned int new_cpu);
+
+#ifdef CONFIG_KUNIT
+
+#define RUST_SCHED_RQ_LOCK_STAGE_ENTRY 0
+#define RUST_SCHED_RQ_LOCK_STAGE_SNAPSHOT 1
+#define RUST_SCHED_RQ_LOCK_STAGE_VALIDATE 2
+#define RUST_SCHED_RQ_LOCK_STAGE_TRACE 3
+#define RUST_SCHED_RQ_LOCK_STAGE_MIGRATE 4
+#define RUST_SCHED_RQ_LOCK_STAGE_CLASS 5
+#define RUST_SCHED_RQ_LOCK_STAGE_ACCOUNT 6
+#define RUST_SCHED_RQ_LOCK_STAGE_SAME_CPU 7
+#define RUST_SCHED_RQ_LOCK_STAGE_COMMIT 8
+#define RUST_SCHED_RQ_LOCK_STAGE_COMPLETE 9
+#define RUST_SCHED_RQ_LOCK_STAGE_COUNT 10
+
+#define RUST_SCHED_RQ_LOCK_TEST_RUNNABLE 0x01U
+#define RUST_SCHED_RQ_LOCK_TEST_QUEUED 0x02U
+
+unsigned int
+rust_sched_rq_lock_test_plan(const struct sched_rq_lock_state *state,
+			     unsigned int new_cpu);
+bool rust_sched_rq_lock_test_idle(bool curr_is_idle, unsigned int nr_running,
+				  bool ttwu_pending);
+unsigned int rust_sched_rq_lock_test_task_state(unsigned int state);
+void rust_sched_rq_lock_test_reset(void);
+unsigned int rust_sched_rq_lock_test_count(unsigned int stage);
+unsigned int rust_sched_rq_lock_test_failure_count(void);
+void rust_sched_rq_lock_test_fail_next(unsigned int stage);
+bool rust_sched_rq_lock_test_should_fail(unsigned int stage);
+void rust_sched_rq_lock_test_record(unsigned int stage);
+
+#endif /* CONFIG_KUNIT */
+
+#endif /* CONFIG_RUST_SCHED_RQ_LOCK_PREEMPTION_STATE */
+
 #ifdef CONFIG_RUST_SCHED_WAKE_Q
 
 #define RUST_SCHED_WAKE_Q_TAIL 1UL

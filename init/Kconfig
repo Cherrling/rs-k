@@ -1028,6 +1028,25 @@ config RUST_RWLOCK
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_SCHED_RQ_LOCK_PREEMPTION_STATE
+	bool "Rust implementation of scheduler runqueue and preemption state"
+	depends on RUST
+	default y
+	help
+	  Use Rust to directly define task CPU, task migration, current-task,
+	  runnable, queued, and CPU-idle state entries.
+
+	  Rust owns task-to-CPU classification, migration warning selection and
+	  ordering, trace and class migration order, migration accounting, idle
+	  runqueue classification, and runqueue visibility decisions.
+
+	  Task and runqueue layouts, raw locks, RCU, CPU maps, scheduler class
+	  callbacks, task-thread CPU storage, architecture state, and the complete
+	  fallback definitions remain in C.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_SCHED_WAKE_Q
 	bool "Rust implementation of scheduler deferred wake queues"
 	depends on RUST

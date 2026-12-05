@@ -2277,7 +2277,12 @@ static __always_inline bool need_resched(void)
 /*
  * Wrappers for p->thread_info->cpu access. No-op on UP.
  */
-#ifdef CONFIG_SMP
+#ifdef CONFIG_RUST_SCHED_RQ_LOCK_PREEMPTION_STATE
+
+unsigned int task_cpu(const struct task_struct *p);
+void set_task_cpu(struct task_struct *p, unsigned int cpu);
+
+#elif defined(CONFIG_SMP)
 
 static inline unsigned int task_cpu(const struct task_struct *p)
 {
@@ -2299,10 +2304,14 @@ static inline void set_task_cpu(struct task_struct *p, unsigned int cpu)
 
 #endif /* CONFIG_SMP */
 
+#ifdef CONFIG_RUST_SCHED_RQ_LOCK_PREEMPTION_STATE
+bool task_is_runnable(struct task_struct *p);
+#else
 static inline bool task_is_runnable(struct task_struct *p)
 {
 	return p->on_rq && !p->se.sched_delayed;
 }
+#endif
 
 extern bool sched_task_on_rq(struct task_struct *p);
 extern unsigned long get_wchan(struct task_struct *p);

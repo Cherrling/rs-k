@@ -5421,6 +5421,30 @@ Scheduler reschedule primitive boundary
   lazy-preemption mode selection, thread flags, tracing, preemption count,
   and IPI delivery without shared C helper entries.
 
+Scheduler runqueue and CPU state primitive boundary
+  Status: ``boundary-retained``.
+
+  Owner: ``include/linux/sched-rust.h``, ``kernel/sched/core.c``,
+  ``kernel/sched/syscalls.c``, and ``rust/kernel/sched_rq_lock.rs``.
+
+  Reason: Rust owns all six production entries, but task and runqueue
+  layouts, task-thread CPU storage, raw locks, lockdep checks, RCU, CPU
+  maps, scheduler-class callbacks, tracepoints, migration counters, and
+  final task CPU storage depend on scheduler and architecture internals.
+
+  Test: Native, fallback, C-only, KASAN, lockdep, SMP1, and SMP4 boots
+  exercise every warning, the proxy exception, same-CPU and different-CPU
+  migration, all stage counters, failure injection, and concurrent workers.
+
+  Risk: A task-state decode, lock, warning, callback, accounting, or commit
+  order error can migrate a blocked task, skip a class update, or publish a
+  task CPU before its migration state is valid. An idle decision error can
+  strand work or select a busy CPU.
+
+  Exit condition: Rust owns compatible task and runqueue layouts, raw
+  locking, RCU, CPU maps, scheduler callbacks, tracing, accounting, and task
+  CPU storage without shared C helper entries.
+
 Scheduler task CPU selection primitive boundary
   Status: ``boundary-retained``.
 
@@ -8242,6 +8266,36 @@ and SMP4. Coverage includes FIN append, normal and zero-linger close, timer
 policy, four concurrent close workers, all 97 stage counters, and 97 failure
 checkpoints. All five build variants pass the SMP1 and SMP4 production boot
 gate.
+
+Native scheduler runqueue and CPU state
+---------------------------------------
+
+Status: ``migrated``.
+
+Evidence: :doc:`native-wave5-sched-rq-lock-preemption-state`.
+
+Rust directly defines ``task_cpu()``, ``set_task_cpu()``,
+``task_is_runnable()``, ``task_curr()``, ``sched_task_on_rq()``, and
+``idle_cpu()``. Rust owns task CPU and runnable classification, every
+migration warning and its order, the proxy exception, trace and class
+callback order, migration accounting, same-CPU and different-CPU branches,
+current-task visibility, and the final idle decision.
+
+C retains task and runqueue layouts, raw locks, lockdep checks, RCU, CPU
+maps, scheduler-class callbacks, tracepoints, migration counters, task CPU
+storage, architecture state, and the complete fallback.
+
+Test: Native, KASAN, and PREEMPT_RT with lockdep KUnit runs pass eight cases
+on SMP1 and SMP4. Fallback and C-only runs pass three behavior cases on SMP1
+and SMP4. Coverage includes real task state, every warning, proxy migration,
+both migration branches, all ten stage counters, failure injection, four
+concurrent workers, and repeated worker lifecycles.
+
+Native, KASAN, and lockdep define six production entries in
+``rust/kernel.o``. ``task_cpu()`` and ``task_is_runnable()`` retain ordinary
+exports. The other four entries remain unexported. Fallback and C-only add
+no new export record. GPL and proprietary external modules resolve both
+ordinary entries.
 
 Native fair-class task tick
 ---------------------------

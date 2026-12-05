@@ -178,10 +178,12 @@ int task_prio(const struct task_struct *p)
  *
  * Return: 1 if the CPU is currently idle. 0 otherwise.
  */
+#ifndef CONFIG_RUST_SCHED_RQ_LOCK_PREEMPTION_STATE
 int idle_cpu(int cpu)
 {
 	return idle_rq(cpu_rq(cpu));
 }
+#endif
 
 /**
  * idle_task - return the idle task for a given CPU.
