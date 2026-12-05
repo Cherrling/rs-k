@@ -149,6 +149,7 @@ more details.
     native-wave5-cpupri-topology-mask-state
     native-wave5-load-idle-balance-state
     native-wave5-sched-hotplug-isolation-state
+    native-wave5-stage-d
     native-port-coverage
     dup-task-struct
     task-teardown

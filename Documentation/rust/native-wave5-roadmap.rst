@@ -408,6 +408,18 @@ Stage D: scheduler internals
   retains scheduler domains, cpumasks, locks, RCU, topology arrays,
   per-CPU LLC state, and topology rebuild.
 
+Stage D gate
+~~~~~~~~~~~~
+
+Status: ``passed`` on 2026-12-05. Evidence:
+:doc:`native-wave5-stage-d`.
+
+All seven packages are complete. The final sixteen-boot matrix executed
+1,440 selected cases, passed 1,389, and skipped 51 expected topology,
+multi-CPU, or context cases. The suite matrix covers scheduler runqueue and
+wake state, fair, real-time, and deadline state, CPU-priority topology,
+global load accounting, and NUMA hotplug isolation.
+
 Stage E: memory management and VFS object state
 -----------------------------------------------
 
