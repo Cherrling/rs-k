@@ -52,6 +52,7 @@ obj-$(CONFIG_WORKQUEUE_WORK_LIFECYCLE_KUNIT_TEST) += test_workqueue_work_lifecyc
 obj-$(CONFIG_RCU_CALLBACK_LIFECYCLE_KUNIT_TEST) += test_rcu_callback_lifecycle.o
 obj-$(CONFIG_MM_LIFETIME_KUNIT_TEST) += test_mm_lifetime.o
 obj-$(CONFIG_MM_LIFETIME_STATE_KUNIT_TEST) += test_mm_lifetime_state.o
+obj-$(CONFIG_VMA_STATE_KUNIT_TEST) += test_vma_state.o
 obj-$(CONFIG_DMAPOOL_KUNIT_TEST) += test_dmapool.o
 obj-$(CONFIG_COPY_MM_KUNIT_TEST) += test_copy_mm.o
 obj-$(CONFIG_EXIT_MMAP_KUNIT_TEST) += test_exit_mmap.o

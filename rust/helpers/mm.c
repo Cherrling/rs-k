@@ -63,3 +63,60 @@ rust_helper_mm_flags_bitmap_const(const struct mm_struct *mm)
 }
 
 #endif /* CONFIG_RUST_MM_LIFETIME_STATE */
+
+#ifdef CONFIG_RUST_VMA_STATE
+
+__rust_helper void
+rust_helper_vma_init_anon_vma_chain(struct vm_area_struct *vma)
+{
+	INIT_LIST_HEAD(&vma->anon_vma_chain);
+}
+
+__rust_helper void rust_helper_vma_lock_init(struct vm_area_struct *vma)
+{
+	vma_lock_init(vma, false);
+}
+
+__rust_helper void rust_helper_vma_warn_softdirty(unsigned long flags)
+{
+	VM_WARN_ON_ONCE(!pgtable_supports_soft_dirty() &&
+			(flags & VM_SOFTDIRTY));
+}
+
+__rust_helper void
+rust_helper_vma_assert_write_locked(struct vm_area_struct *vma)
+{
+	vma_assert_write_locked(vma);
+}
+
+__rust_helper void rust_helper_vma_start_write(struct vm_area_struct *vma)
+{
+	vma_start_write(vma);
+}
+
+__rust_helper unsigned long *
+rust_helper_vma_flags_bitmap(struct vm_area_struct *vma)
+{
+	return vma->flags.__vma_flags;
+}
+
+__rust_helper const unsigned long *
+rust_helper_vma_flags_bitmap_const(const struct vm_area_struct *vma)
+{
+	return vma->flags.__vma_flags;
+}
+
+__rust_helper const unsigned long *
+rust_helper_vma_mask_bitmap(const vma_flags_t *flags)
+{
+	return flags->__vma_flags;
+}
+
+__rust_helper void
+rust_helper_vma_overwrite_word_once(struct vm_area_struct *vma,
+				    unsigned long value)
+{
+	vma_flags_overwrite_word_once(&vma->flags, value);
+}
+
+#endif /* CONFIG_RUST_VMA_STATE */

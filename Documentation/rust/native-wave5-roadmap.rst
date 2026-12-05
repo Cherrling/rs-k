@@ -437,12 +437,18 @@ Stage E: memory management and VFS object state
   export metadata, and the complete inline fallback.
 
 ``vma-maple-tree-state``
+  Status: ``complete`` on 2026-12-05. Evidence:
+  :doc:`native-wave5-vma-maple-tree-state`.
+
   Direct entries: ``vma_init()``, ``vm_flags_init()``, ``vm_flags_reset()``,
   ``vma_flags_reset_once()``, ``vm_flags_set()``, ``vm_flags_clear()``,
   ``__vm_flags_mod()``, and ``vm_flags_mod()``.
 
-  Rust owns VMA construction and flag transitions. C retains VMA layout,
-  maple-tree storage, locks, page tables, and callbacks.
+  Rust owns VMA construction order, typed flag transitions, VMA write-lock
+  admission, one-shot first-word publication, soft-dirty diagnostic order, and
+  complete-word clearing. C retains VMA layout, maple-tree storage, list and
+  lock primitives, page tables, callbacks, ordinary export metadata, and the
+  complete inline fallback.
 
 ``buddy-zone-allocator-state``
   Direct entries: ``get_free_pages_noprof()``, ``get_zeroed_page_noprof()``,

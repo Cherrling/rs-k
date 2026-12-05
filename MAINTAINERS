@@ -17690,6 +17690,7 @@ F:	include/linux/exit-mmap-rust.h
 F:	include/linux/filemap-readahead-rust.h
 F:	include/linux/folio-writeback-rust.h
 F:	include/linux/mm-lifetime-state-rust.h
+F:	include/linux/vma-state-rust.h
 F:	include/linux/writeback-flusher-rust.h
 F:	include/linux/mm-rust.h
 F:	include/linux/mmap-entry-rust.h
@@ -17730,6 +17731,7 @@ F:	lib/tests/test_exit_mmap.c
 F:	lib/tests/test_folio_writeback.c
 F:	lib/tests/test_mm_lifetime.c
 F:	lib/tests/test_mm_lifetime_state.c
+F:	lib/tests/test_vma_state.c
 F:	lib/tests/test_vma_unmap.c
 F:	rust/kernel/brk.rs
 F:	rust/kernel/copy_mm.rs
@@ -17773,6 +17775,7 @@ F:	rust/kernel/vma_prepare_complete.rs
 F:	rust/kernel/vma_region_teardown.rs
 F:	rust/kernel/vma_shrink.rs
 F:	rust/kernel/vma_split.rs
+F:	rust/kernel/vma_state.rs
 F:	rust/kernel/vma_unmap.rs
 F:	tools/testing/selftests/brk/
 F:	tools/testing/selftests/copy_vma/
@@ -24426,6 +24429,7 @@ F:	Documentation/rust/native-wave5-irq-resend-spurious-state.rst
 F:	Documentation/rust/native-wave5-irq-work-delivery-state.rst
 F:	Documentation/rust/native-wave5-load-idle-balance-state.rst
 F:	Documentation/rust/native-wave5-mm-lifetime-state-ownership.rst
+F:	Documentation/rust/native-wave5-vma-maple-tree-state.rst
 F:	Documentation/rust/native-wave5-posix-itimer-state.rst
 F:	Documentation/rust/native-wave5-lockref-kref-state-ownership.rst
 F:	Documentation/rust/native-wave5-mutex-owner-state.rst

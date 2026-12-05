@@ -1644,6 +1644,41 @@ Address-space flag state
   configuration class, unchanged bitmap bounds, clean concurrent exchange
   tests, and a clean five-configuration matrix.
 
+VMA construction and flag state
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-wave5-vma-maple-tree-state`.
+
+  Rust directly defines ``vma_init()``, ``vm_flags_init()``,
+  ``vm_flags_reset()``, ``vma_flags_reset_once()``, ``vm_flags_set()``,
+  ``vm_flags_clear()``, ``__vm_flags_mod()``, and ``vm_flags_mod()``. Rust
+  owns complete VMA zeroing, field and lock construction order, soft-dirty
+  diagnostic order, complete-word clearing, one-shot first-word publication,
+  VMA write-lock admission, reset assertion, and typed flag transitions. C
+  retains the VMA and flag layouts, list and lock primitives, architecture
+  predicate, bitmap addresses, ``WRITE_ONCE`` helper, dummy operations, and
+  the complete inline fallback. C fallback and C-only configurations retain
+  the original inline bodies.
+
+  Test: Native, fallback, C-only, KASAN, and PREEMPT_RT with lockdep passed
+  the focused suite at SMP1 and SMP4. The ten boots passed 77 cases with five
+  expected SMP1 concurrency skips. Native SMP4 also passed ``copy_mm``,
+  ``exit_mmap``, ``dup_mmap``, ``vma_unmap``, and ``write_protect_fault``.
+
+  Symbol inspection shows that Native, KASAN, and PREEMPT_RT define all eight
+  entries in ``rust/kernel.o``. Fallback and C-only retain the original inline
+  bodies. Native, KASAN, and PREEMPT_RT list all eight symbols as ordinary
+  exports. Proprietary modules import all eight entries. Each linked image has
+  one strong definition per entry, and production test selectors are absent.
+
+  Risk: A wrong construction order can leave a VMA lock or list unusable. A
+  missing write-lock admission can race a per-VMA reader. A wrong complete or
+  one-shot flag update can retain stale bits or lose a concurrent
+  publication. An export-class change can break modules. The exit condition is
+  one production definition per entry in every configuration class, unchanged
+  layout and lock contracts, and a clean focused, concurrent, KASAN, and
+  lockdep matrix.
+
 Address-space mapping teardown
   Status: ``migrated``.
 

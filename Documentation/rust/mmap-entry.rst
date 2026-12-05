@@ -10,6 +10,9 @@ The ``CONFIG_RUST_MMAP_ENTRY`` option selects native Rust for the production
 ``do_mmap()`` path. The original C implementation remains available as a
 fallback.
 
+The shared VMA construction and typed flag transitions used by this path are
+described in :doc:`native-wave5-vma-maple-tree-state`.
+
 Rust owns these production decisions:
 
 1. Population-output initialization and mmap lock verification.

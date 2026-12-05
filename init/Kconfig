@@ -1824,6 +1824,24 @@ config RUST_MM_LIFETIME_STATE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_VMA_STATE
+	bool "Rust implementation of VMA construction and flag state"
+	depends on RUST && MMU
+	default y
+	help
+	  Use Rust to directly define the production vma_init(), vm_flags_init(),
+	  vm_flags_reset(), vma_flags_reset_once(), vm_flags_set(),
+	  vm_flags_clear(), __vm_flags_mod(), and vm_flags_mod() entries.
+
+	  Rust owns VMA storage construction order, flag bitmap transitions,
+	  VMA write-lock admission, soft-dirty diagnostics order, and single
+	  and complete word updates. The VMA layout, list and lock primitives,
+	  architecture predicates, WRITE_ONCE helper, and complete C fallback
+	  remain in C.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_MM_TEARDOWN
 	bool "Rust implementation of final address-space teardown"
 	depends on RUST && MMU

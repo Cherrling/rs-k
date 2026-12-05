@@ -23,6 +23,9 @@ The aligned unmap entry point, completion sequence, and rollback loops are the
 separate Rust unit described in :doc:`vma-munmap-complete`. The gather loop and
 partial-split decisions are described in :doc:`vma-munmap-gather`.
 
+The shared VMA construction and typed flag transitions used by this path are
+described in :doc:`native-wave5-vma-maple-tree-state`.
+
 Entry points and ownership
 --------------------------
 

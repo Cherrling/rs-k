@@ -17,6 +17,10 @@
 #include <linux/mm-lifetime-state-rust.h>
 #endif
 
+#ifdef CONFIG_RUST_VMA_STATE
+#include <linux/vma-state-rust.h>
+#endif
+
 #define EXPORT_SYMBOL_RUST_GPL(sym) extern int sym; EXPORT_SYMBOL_GPL(sym)
 
 #include "exports_core_generated.h"
@@ -37,6 +41,19 @@ _EXPORT_SYMBOL(mm_flags_clear, "");
 _EXPORT_SYMBOL(mm_flags_clear_all, "");
 
 #endif /* CONFIG_RUST_MM_LIFETIME_STATE */
+
+#ifdef CONFIG_RUST_VMA_STATE
+
+_EXPORT_SYMBOL(vma_init, "");
+_EXPORT_SYMBOL(vm_flags_init, "");
+_EXPORT_SYMBOL(vm_flags_reset, "");
+_EXPORT_SYMBOL(vma_flags_reset_once, "");
+_EXPORT_SYMBOL(vm_flags_set, "");
+_EXPORT_SYMBOL(vm_flags_clear, "");
+_EXPORT_SYMBOL(__vm_flags_mod, "");
+_EXPORT_SYMBOL(vm_flags_mod, "");
+
+#endif /* CONFIG_RUST_VMA_STATE */
 
 // For modules using `rust/build_error.rs`.
 #ifdef CONFIG_RUST_BUILD_ASSERT_ALLOW

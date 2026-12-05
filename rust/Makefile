@@ -592,6 +592,14 @@ rust_non_gpl_exports := \
 	mm_flags_set \
 	mm_flags_clear \
 	mm_flags_clear_all \
+	vma_init \
+	vm_flags_init \
+	vm_flags_reset \
+	vma_flags_reset_once \
+	vm_flags_set \
+	vm_flags_clear \
+	__vm_flags_mod \
+	vm_flags_mod \
 	irq_work_is_pending \
 	irq_work_is_busy \
 	irq_work_is_hard \
@@ -1567,6 +1575,10 @@ rust_unexported_symbols := \
 	rust_mm_lifetime_state_test_count \
 	rust_mm_lifetime_state_test_failure_count \
 	rust_mm_lifetime_state_test_fail_next \
+	rust_vma_state_test_reset \
+	rust_vma_state_test_count \
+	rust_vma_state_test_failure_count \
+	rust_vma_state_test_fail_next \
 	rust_sched_hotplug_test_edge \
 	rust_sched_hotplug_test_find_hop \
 	rust_sched_hotplug_test_llc_decision \

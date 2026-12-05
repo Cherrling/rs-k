@@ -590,6 +590,8 @@ mod vma_region_teardown;
 mod vma_shrink;
 #[cfg(CONFIG_RUST_VMA_SPLIT)]
 mod vma_split;
+#[cfg(CONFIG_RUST_VMA_STATE)]
+mod vma_state;
 #[cfg(CONFIG_RUST_VMA_UNMAP)]
 mod vma_unmap;
 #[cfg(CONFIG_RUST_VMALLOC_AREA_LIFECYCLE)]

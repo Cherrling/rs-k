@@ -3038,6 +3038,20 @@ config MM_LIFETIME_STATE_KUNIT_TEST
 
 	  If unsure, say N.
 
+config VMA_STATE_KUNIT_TEST
+	bool "KUnit test for VMA construction and flag state" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y && MMU
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit tests for VMA storage construction,
+	  flag initialization, reset, set, clear, and modification.
+
+	  The same tests run with either the C implementation or the native
+	  Rust implementation selected. Native Rust builds add stage-counter
+	  and failure-injection cases.
+
+	  If unsure, say N.
+
 config DMAPOOL_KUNIT_TEST
 	bool "KUnit test for DMA coherent pools" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y && HAS_DMA

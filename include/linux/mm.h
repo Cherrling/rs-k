@@ -996,6 +996,12 @@ static inline void mm_flags_clear_all(struct mm_struct *mm)
 
 extern const struct vm_operations_struct vma_dummy_vm_ops;
 
+#ifdef CONFIG_RUST_VMA_STATE
+
+#include <linux/vma-state-rust.h>
+
+#else
+
 static inline void vma_init(struct vm_area_struct *vma, struct mm_struct *mm)
 {
 	memset(vma, 0, sizeof(*vma));
@@ -1078,6 +1084,8 @@ static inline void vm_flags_mod(struct vm_area_struct *vma,
 	vma_start_write(vma);
 	__vm_flags_mod(vma, set, clear);
 }
+
+#endif /* CONFIG_RUST_VMA_STATE */
 
 static __always_inline bool __vma_atomic_valid_flag(struct vm_area_struct *vma,
 		vma_flag_t bit)

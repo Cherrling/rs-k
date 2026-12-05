@@ -10,6 +10,9 @@ The ``CONFIG_RUST_MPROTECT`` option selects native Rust for the production
 ``mprotect()`` and ``pkey_mprotect()`` paths. The original C implementation
 remains available as a fallback.
 
+The shared VMA construction and typed flag transitions used by this path are
+described in :doc:`native-wave5-vma-maple-tree-state`.
+
 Rust owns these production decisions:
 
 1. Request untagging, growth-flag validation, and address alignment checks.
