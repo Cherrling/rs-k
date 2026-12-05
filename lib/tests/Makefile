@@ -98,6 +98,7 @@ obj-$(CONFIG_TCP_CLOSE_TIMERS_KUNIT_TEST) += test_tcp_close_timers.o
 obj-$(CONFIG_PAGE_FOLIO_RELEASE_KUNIT_TEST) += page_folio_release_kunit.o
 obj-$(CONFIG_PAGE_ALLOC_FREE_KUNIT_TEST) += page_alloc_free_kunit.o
 obj-$(CONFIG_BUDDY_ZONE_ALLOCATOR_STATE_KUNIT_TEST) += test_buddy_zone_allocator_state.o
+obj-$(CONFIG_FOLIO_PAGE_CACHE_STATE_KUNIT_TEST) += test_folio_page_cache_state.o
 obj-$(CONFIG_SLAB_CACHE_LIFECYCLE_KUNIT_TEST) += slab_cache_lifecycle_kunit.o
 obj-$(CONFIG_SLAB_OBJECT_ALLOC_KUNIT_TEST) += slab_object_alloc_kunit.o
 obj-$(CONFIG_SLAB_OBJECT_FREE_KUNIT_TEST) += slab_object_free_kunit.o

@@ -21,6 +21,10 @@
 #include <linux/vma-state-rust.h>
 #endif
 
+#ifdef CONFIG_RUST_FOLIO_PAGE_CACHE_STATE
+#include <linux/folio-page-cache-state-rust.h>
+#endif
+
 #define EXPORT_SYMBOL_RUST_GPL(sym) extern int sym; EXPORT_SYMBOL_GPL(sym)
 
 #include "exports_core_generated.h"
@@ -54,6 +58,16 @@ _EXPORT_SYMBOL(__vm_flags_mod, "");
 _EXPORT_SYMBOL(vm_flags_mod, "");
 
 #endif /* CONFIG_RUST_VMA_STATE */
+
+#ifdef CONFIG_RUST_FOLIO_PAGE_CACHE_STATE
+
+_EXPORT_SYMBOL(folio_flush_mapping, "");
+_EXPORT_SYMBOL(folio_inode, "");
+_EXPORT_SYMBOL(mapping_large_folio_support, "");
+_EXPORT_SYMBOL(mapping_pmd_folio_support, "");
+_EXPORT_SYMBOL(mapping_max_folio_size, "");
+
+#endif /* CONFIG_RUST_FOLIO_PAGE_CACHE_STATE */
 
 // For modules using `rust/build_error.rs`.
 #ifdef CONFIG_RUST_BUILD_ASSERT_ALLOW

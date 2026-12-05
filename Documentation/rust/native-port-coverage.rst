@@ -1712,6 +1712,43 @@ Buddy and zone allocator state
   in every configuration class, unchanged ordinary exports, a clean focused
   and diagnostic matrix, and a successful production ABI probe.
 
+Folio page-cache classification
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-wave5-folio-page-cache-state`.
+
+  Rust directly defines ``folio_mapping()``, ``folio_flush_mapping()``,
+  ``folio_inode()``, ``mapping_large_folio_support()``,
+  ``mapping_pmd_folio_support()``, and ``mapping_max_folio_size()``. Rust
+  owns slab rejection, swap-cache address-space selection, tagged-mapping
+  rejection, cache-flush classification, host-inode selection, large-folio
+  order checks, PMD-order checks, byte-size conversion, and diagnostic order.
+  C retains the folio, address-space, inode, and swap layouts, page and
+  swap-cache flags, order storage, anonymous and KSM tags, architecture page
+  geometry, diagnostics, ordinary export metadata, and the complete
+  fallback. Fallback and C-only configurations retain the original
+  out-of-line and inline implementations.
+
+  Test: Native, fallback, C-only, KASAN, and PREEMPT_RT with lockdep passed
+  the focused suite at SMP1 and SMP4. The ten boots passed 71 cases with three
+  expected SMP1 concurrency skips.
+
+  Symbol inspection shows that Native, KASAN, and PREEMPT_RT define all six
+  entries in ``rust/kernel.o``. Fallback and C-only define
+  ``folio_mapping()`` in ``mm/util.o`` and compile the other five entries
+  inline. Native, KASAN, and PREEMPT_RT list all six symbols as ordinary
+  exports. A proprietary module imports all six entries. A production image
+  without test selectors loads that module and completes all six
+  classifications.
+
+  Risk: A wrong mapping tag can expose an anonymous or KSM pointer as an
+  address space. A wrong swap-cache decision can select the wrong mapping.
+  An order or page-size error can misclassify folio support. An export-class
+  change can break modules. The exit condition is one production definition
+  per out-of-line entry in every configuration class, unchanged inline
+  fallback behavior, a clean focused and diagnostic matrix, and a successful
+  production ABI probe.
+
 Address-space mapping teardown
   Status: ``migrated``.
 

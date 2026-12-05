@@ -158,6 +158,8 @@
 #include <linux/filemap-page-cache-rust.h>
 #include <linux/filemap-readahead-rust.h>
 #include <linux/folio-migration-rust.h>
+#include <linux/folio-page-cache-state-rust.h>
+#include <linux/folio-page-cache-state-rust-helpers.h>
 #include <linux/folio-writeback-rust.h>
 #include <linux/writeback-flusher-rust.h>
 #include <linux/page-fault-core-rust.h>

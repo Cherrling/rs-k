@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0
 
 #include <linux/mm.h>
+#include <linux/folio-page-cache-state-rust-helpers.h>
+#include <linux/page-flags.h>
+#include <linux/pagemap.h>
 #include <linux/sched/mm.h>
 
 __rust_helper void rust_helper_mmgrab(struct mm_struct *mm)
@@ -130,3 +133,65 @@ rust_helper_buddy_zone_allocator_page_address(const struct page *page)
 }
 
 #endif /* CONFIG_RUST_BUDDY_ZONE_ALLOCATOR_STATE */
+
+#ifdef CONFIG_RUST_FOLIO_PAGE_CACHE_STATE
+
+__rust_helper bool
+rust_helper_folio_page_cache_is_slab(const struct folio *folio)
+{
+	return folio_test_slab(folio);
+}
+
+__rust_helper bool
+rust_helper_folio_page_cache_is_swapcache(const struct folio *folio)
+{
+	return folio_test_swapcache(folio);
+}
+
+__rust_helper struct address_space *
+rust_helper_folio_page_cache_raw_mapping(const struct folio *folio)
+{
+	return folio->mapping;
+}
+
+__rust_helper struct inode *
+rust_helper_folio_page_cache_mapping_host(const struct address_space *mapping)
+{
+	return mapping->host;
+}
+
+__rust_helper unsigned int
+rust_helper_folio_page_cache_max_order(const struct address_space *mapping)
+{
+	return mapping_max_folio_order(mapping);
+}
+
+__rust_helper unsigned int
+rust_helper_folio_page_cache_min_order(const struct address_space *mapping)
+{
+	return mapping_min_folio_order(mapping);
+}
+
+__rust_helper void rust_helper_folio_page_cache_warn_large_anon(
+	const struct address_space *mapping)
+{
+	VM_WARN_ONCE((unsigned long)mapping & FOLIO_MAPPING_ANON,
+		     "Anonymous mapping always supports large folio");
+}
+
+#ifdef CONFIG_TRANSPARENT_HUGEPAGE
+
+__rust_helper unsigned int rust_helper_folio_page_cache_pmd_order(void)
+{
+	return PMD_ORDER;
+}
+
+__rust_helper void
+rust_helper_folio_page_cache_warn_pmd_anon(const struct address_space *mapping)
+{
+	VM_WARN_ON_ONCE((unsigned long)mapping & FOLIO_MAPPING_ANON);
+}
+
+#endif /* CONFIG_TRANSPARENT_HUGEPAGE */
+
+#endif /* CONFIG_RUST_FOLIO_PAGE_CACHE_STATE */

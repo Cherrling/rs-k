@@ -1585,6 +1585,8 @@ rust_unexported_symbols := \
 	rust_buddy_zone_allocator_state_test_fail_next \
 	rust_buddy_zone_allocator_state_test_last_gfp \
 	rust_buddy_zone_allocator_state_test_last_order \
+	rust_folio_page_cache_state_test_reset \
+	rust_folio_page_cache_state_test_count \
 	rust_sched_hotplug_test_edge \
 	rust_sched_hotplug_test_find_hop \
 	rust_sched_hotplug_test_llc_decision \
@@ -1898,6 +1900,12 @@ rust_unexported_symbols := \
 	get_free_pages_noprof \
 	get_zeroed_page_noprof \
 	free_pages_exact \
+	folio_mapping \
+	folio_flush_mapping \
+	folio_inode \
+	mapping_large_folio_support \
+	mapping_pmd_folio_support \
+	mapping_max_folio_size \
 	rust_skb_fragment_test_reset \
 	rust_skb_fragment_test_fail_next \
 	rust_skb_fragment_test_force_high_order_failure \

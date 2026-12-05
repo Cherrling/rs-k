@@ -25,6 +25,7 @@
 #include <linux/sizes.h>
 #include <linux/compat.h>
 #include <linux/fsnotify.h>
+#include <linux/folio-page-cache-state-rust-helpers.h>
 #include <linux/page_idle.h>
 
 #include <linux/uaccess.h>
@@ -718,6 +719,7 @@ struct anon_vma *folio_anon_vma(const struct folio *folio)
  * You can call this for folios which aren't in the swap cache or page
  * cache and it will return NULL.
  */
+#ifndef CONFIG_RUST_FOLIO_PAGE_CACHE_STATE
 struct address_space *folio_mapping(const struct folio *folio)
 {
 	struct address_space *mapping;
@@ -735,7 +737,16 @@ struct address_space *folio_mapping(const struct folio *folio)
 
 	return mapping;
 }
+#endif /* !CONFIG_RUST_FOLIO_PAGE_CACHE_STATE */
 EXPORT_SYMBOL(folio_mapping);
+
+#ifdef CONFIG_RUST_FOLIO_PAGE_CACHE_STATE
+struct address_space *
+rust_helper_folio_page_cache_swap_mapping(const struct folio *folio)
+{
+	return swap_address_space(folio->swap);
+}
+#endif /* CONFIG_RUST_FOLIO_PAGE_CACHE_STATE */
 
 /**
  * folio_copy - Copy the contents of one folio to another.

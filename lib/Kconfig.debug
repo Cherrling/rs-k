@@ -3779,6 +3779,21 @@ config BUDDY_ZONE_ALLOCATOR_STATE_KUNIT_TEST
 
 	  If unsure, say N.
 
+config FOLIO_PAGE_CACHE_STATE_KUNIT_TEST
+	bool "KUnit test for folio page-cache classification state" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y && MMU
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit tests for folio mapping, flush mapping,
+	  host inode, large-folio support, PMD-folio support, maximum folio
+	  size, and concurrent classification.
+
+	  The behavior cases run with either the C implementation or the native
+	  Rust implementation selected. Rust stage counters run only with the
+	  native implementation.
+
+	  If unsure, say N.
+
 config FILEMAP_PAGE_CACHE_KUNIT_TEST
 	bool "KUnit test for page-cache policy" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y && MMU

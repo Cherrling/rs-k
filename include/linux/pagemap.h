@@ -504,6 +504,9 @@ static inline pgoff_t mapping_align_index(const struct address_space *mapping,
  * Large folio support currently depends on THP.  These dependencies are
  * being worked on but are not yet fixed.
  */
+#ifdef CONFIG_RUST_FOLIO_PAGE_CACHE_STATE
+bool mapping_large_folio_support(const struct address_space *mapping);
+#else
 static inline bool mapping_large_folio_support(const struct address_space *mapping)
 {
 	/* AS_FOLIO_ORDER is only reasonable for pagecache folios */
@@ -512,6 +515,7 @@ static inline bool mapping_large_folio_support(const struct address_space *mappi
 
 	return mapping_max_folio_order(mapping) > 0;
 }
+#endif /* CONFIG_RUST_FOLIO_PAGE_CACHE_STATE */
 
 /**
  * mapping_pmd_folio_support() - Check if a mapping supports PMD-sized folio
@@ -524,7 +528,9 @@ static inline bool mapping_large_folio_support(const struct address_space *mappi
  *
  * Return: True if PMD-sized folios are supported, otherwise false.
  */
-#ifdef CONFIG_TRANSPARENT_HUGEPAGE
+#ifdef CONFIG_RUST_FOLIO_PAGE_CACHE_STATE
+bool mapping_pmd_folio_support(const struct address_space *mapping);
+#elif defined(CONFIG_TRANSPARENT_HUGEPAGE)
 static inline bool mapping_pmd_folio_support(const struct address_space *mapping)
 {
 	/* AS_FOLIO_ORDER is only reasonable for pagecache folios */
@@ -541,10 +547,14 @@ static inline bool mapping_pmd_folio_support(const struct address_space *mapping
 #endif
 
 /* Return the maximum folio size for this pagecache mapping, in bytes. */
+#ifdef CONFIG_RUST_FOLIO_PAGE_CACHE_STATE
+size_t mapping_max_folio_size(const struct address_space *mapping);
+#else
 static inline size_t mapping_max_folio_size(const struct address_space *mapping)
 {
 	return PAGE_SIZE << mapping_max_folio_order(mapping);
 }
+#endif /* CONFIG_RUST_FOLIO_PAGE_CACHE_STATE */
 
 struct address_space *folio_mapping(const struct folio *folio);
 
@@ -560,6 +570,9 @@ struct address_space *folio_mapping(const struct folio *folio);
  * writing cache flushing code, you want either folio_mapping() or
  * folio_file_mapping().
  */
+#ifdef CONFIG_RUST_FOLIO_PAGE_CACHE_STATE
+struct address_space *folio_flush_mapping(struct folio *folio);
+#else
 static inline struct address_space *folio_flush_mapping(struct folio *folio)
 {
 	if (unlikely(folio_test_swapcache(folio)))
@@ -567,6 +580,7 @@ static inline struct address_space *folio_flush_mapping(struct folio *folio)
 
 	return folio_mapping(folio);
 }
+#endif /* CONFIG_RUST_FOLIO_PAGE_CACHE_STATE */
 
 /**
  * folio_inode - Get the host inode for this folio.
@@ -577,10 +591,14 @@ static inline struct address_space *folio_flush_mapping(struct folio *folio)
  *
  * Do not call this for folios which aren't in the page cache.
  */
+#ifdef CONFIG_RUST_FOLIO_PAGE_CACHE_STATE
+struct inode *folio_inode(struct folio *folio);
+#else
 static inline struct inode *folio_inode(struct folio *folio)
 {
 	return folio->mapping->host;
 }
+#endif /* CONFIG_RUST_FOLIO_PAGE_CACHE_STATE */
 
 /**
  * folio_attach_private - Attach private data to a folio.

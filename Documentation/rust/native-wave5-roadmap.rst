@@ -464,12 +464,17 @@ Stage E: memory management and VFS object state
   complete C fallback.
 
 ``folio-page-cache-state``
+  Status: ``complete`` on 2026-12-05. Evidence:
+  :doc:`native-wave5-folio-page-cache-state`.
+
   Direct entries: ``folio_mapping()``, ``folio_flush_mapping()``,
   ``folio_inode()``, ``mapping_large_folio_support()``,
   ``mapping_pmd_folio_support()``, and ``mapping_max_folio_size()``.
 
-  Rust owns folio mapping and mapping-capability classification. C retains
-  folio and address-space layouts, xarray storage, and filesystem callbacks.
+  Rust owns slab, swap-cache, tagged-mapping, host-inode, large-folio, and
+  PMD-order classification. C retains folio, address-space, and swap layouts,
+  page flags, order storage, diagnostics, architecture page geometry,
+  ordinary export metadata, and the complete C fallback.
 
 ``reclaim-migration-writeback-state``
   Direct entries: ``remove_mapping()``, ``check_move_unevictable_folios()``,
