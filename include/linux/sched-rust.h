@@ -1131,6 +1131,96 @@ bool rust_sched_fair_idle_test_should_fail(unsigned int stage);
 
 #endif /* CONFIG_RUST_SCHED_FAIR_IDLE_SIBLING */
 
+#ifdef CONFIG_RUST_SCHED_FAIR_ENTITY_HIERARCHY_STATE
+
+#define RUST_SCHED_FAIR_ENTITY_STAGE_AVERAGE_ENTRY 0
+#define RUST_SCHED_FAIR_ENTITY_STAGE_AVERAGE_CURRENT 1
+#define RUST_SCHED_FAIR_ENTITY_STAGE_AVERAGE_COMPUTE 2
+#define RUST_SCHED_FAIR_ENTITY_STAGE_AVERAGE_UPDATE 3
+#define RUST_SCHED_FAIR_ENTITY_STAGE_AVERAGE_RETURN 4
+#define RUST_SCHED_FAIR_ENTITY_STAGE_ZERO_ENTRY 5
+#define RUST_SCHED_FAIR_ENTITY_STAGE_ZERO_COMPUTE 6
+#define RUST_SCHED_FAIR_ENTITY_STAGE_ZERO_STORE 7
+#define RUST_SCHED_FAIR_ENTITY_STAGE_ELIGIBLE_ENTRY 8
+#define RUST_SCHED_FAIR_ENTITY_STAGE_ELIGIBLE_CURRENT 9
+#define RUST_SCHED_FAIR_ENTITY_STAGE_ELIGIBLE_COMPARE 10
+#define RUST_SCHED_FAIR_ENTITY_STAGE_ELIGIBLE_RETURN 11
+#define RUST_SCHED_FAIR_ENTITY_STAGE_LAG_ENTRY 12
+#define RUST_SCHED_FAIR_ENTITY_STAGE_LAG_AVERAGE 13
+#define RUST_SCHED_FAIR_ENTITY_STAGE_LAG_BOUND 14
+#define RUST_SCHED_FAIR_ENTITY_STAGE_LAG_DELAY 15
+#define RUST_SCHED_FAIR_ENTITY_STAGE_LAG_STORE 16
+#define RUST_SCHED_FAIR_ENTITY_STAGE_LAG_CHANGED 17
+#define RUST_SCHED_FAIR_ENTITY_STAGE_LAG_RETURN 18
+#define RUST_SCHED_FAIR_ENTITY_STAGE_COMPLETE 19
+#define RUST_SCHED_FAIR_ENTITY_STAGE_COUNT 20
+
+u64 avg_vruntime(struct cfs_rq *cfs_rq);
+void update_zero_vruntime(struct cfs_rq *cfs_rq, s64 delta);
+int entity_eligible(struct cfs_rq *cfs_rq, struct sched_entity *se);
+bool update_entity_lag(struct cfs_rq *cfs_rq, struct sched_entity *se);
+bool rust_sched_fair_entity_vruntime_eligible(struct cfs_rq *cfs_rq,
+					      u64 vruntime);
+
+struct sched_entity *
+rust_helper_sched_fair_entity_current(struct cfs_rq *cfs_rq);
+s64 rust_helper_sched_fair_entity_sum_w_vruntime(struct cfs_rq *cfs_rq);
+u64 rust_helper_sched_fair_entity_sum_weight(struct cfs_rq *cfs_rq);
+u64 rust_helper_sched_fair_entity_zero_vruntime(struct cfs_rq *cfs_rq);
+void rust_helper_sched_fair_entity_set_sum_w_vruntime(struct cfs_rq *cfs_rq,
+						      s64 value);
+void rust_helper_sched_fair_entity_set_zero_vruntime(struct cfs_rq *cfs_rq,
+						     u64 value);
+unsigned int rust_helper_sched_fair_entity_sum_shift(struct cfs_rq *cfs_rq);
+s64 rust_helper_sched_fair_entity_lag_bound(struct cfs_rq *cfs_rq,
+					    struct sched_entity *se);
+bool rust_helper_sched_fair_entity_delay_zero(void);
+
+#ifdef CONFIG_KUNIT
+
+struct rust_sched_fair_entity_average_result {
+	s64 delta;
+	u64 zero_vruntime;
+};
+
+struct rust_sched_fair_entity_zero_result {
+	s64 sum_w_vruntime;
+	u64 zero_vruntime;
+};
+
+struct rust_sched_fair_entity_lag_result {
+	s64 vlag;
+	bool changed;
+};
+
+struct rust_sched_fair_entity_average_result
+rust_sched_fair_entity_test_average_state(u64 sum_weight, s64 sum_w_vruntime,
+					  bool has_current, u64 current_weight,
+					  s64 current_key, u64 current_vruntime,
+					  u64 zero_vruntime);
+u64 rust_sched_fair_entity_test_average_weight(unsigned int sum_shift,
+					       u64 weight);
+struct rust_sched_fair_entity_zero_result
+rust_sched_fair_entity_test_zero_state(u64 sum_weight, s64 sum_w_vruntime,
+				       u64 zero_vruntime, s64 delta);
+bool rust_sched_fair_entity_test_eligible_state(
+	u64 sum_weight, s64 sum_w_vruntime, bool has_current,
+	u64 current_weight, s64 current_key, u64 vruntime, u64 zero_vruntime);
+struct rust_sched_fair_entity_lag_result
+rust_sched_fair_entity_test_lag_state(u64 average_vruntime, u64 vruntime,
+				      s64 limit, bool delayed, s64 old_vlag,
+				      bool delay_zero);
+void rust_sched_fair_entity_test_observe_all(void);
+void rust_sched_fair_entity_test_reset(void);
+unsigned int rust_sched_fair_entity_test_count(unsigned int stage);
+unsigned int rust_sched_fair_entity_test_failure_count(void);
+void rust_sched_fair_entity_test_fail_next(unsigned int stage);
+bool rust_sched_fair_entity_test_should_fail(unsigned int stage);
+
+#endif /* CONFIG_KUNIT */
+
+#endif /* CONFIG_RUST_SCHED_FAIR_ENTITY_HIERARCHY_STATE */
+
 #ifdef CONFIG_RUST_SCHED_RT_PLACE_PICK
 
 #define RUST_SCHED_RT_WAKE_TTWU 0x08

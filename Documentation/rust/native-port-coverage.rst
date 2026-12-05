@@ -5469,6 +5469,30 @@ Scheduler wake, owner, and proxy state primitive boundary
   operations, interrupt and lockdep context, task and CPU storage, vCPU
   queries, and proxy configuration without shared C helper entries.
 
+Scheduler fair-entity hierarchy primitive boundary
+  Status: ``boundary-retained``.
+
+  Owner: ``include/linux/sched-rust.h``, ``kernel/sched/fair.c``,
+  ``kernel/sched/sched.h``, and ``rust/kernel/sched_fair_entity.rs``.
+
+  Reason: Rust owns all four production entries, but fair runqueue storage,
+  current-entity storage, weighted sums, EEVDF weight scaling, slice
+  conversion, scheduler features, task lifetime, and runqueue locks depend
+  on scheduler internals.
+
+  Test: Native, fallback, C-only, KASAN, lockdep, SMP1, and SMP4 boots cover
+  weighted averages, zero-point rollover, eligibility, lag clamps, delayed
+  policy, stage counters, failure injection, real tasks, repeats, and four
+  concurrent workers.
+
+  Risk: Incorrect rounding can move the average across an eligibility
+  boundary. Incorrect zero-point accounting can corrupt all queued entity
+  keys. Incorrect delayed-lag policy can give a sleeping task unfair service.
+
+  Exit condition: Rust owns compatible fair runqueue and current-entity
+  storage, EEVDF weight and slice conversion, scheduler features, atomic
+  state, and runqueue locking without shared C helper entries.
+
 Scheduler task CPU selection primitive boundary
   Status: ``boundary-retained``.
 
@@ -8348,6 +8372,36 @@ stage counters, failure injection, and four concurrent workers.
 Native, KASAN, and lockdep define six Rust entries and six ordinary exports.
 Fallback and C-only add no new export record. GPL and proprietary external
 modules resolve all six ordinary entries.
+
+Native fair-entity hierarchy state
+----------------------------------
+
+Status: ``migrated``.
+
+Evidence: :doc:`native-wave5-fair-entity-hierarchy-state`.
+
+Rust directly defines ``avg_vruntime()``, ``update_zero_vruntime()``,
+``entity_eligible()``, and ``update_entity_lag()``. Rust owns weighted
+average admission, signed rounding, zero-vruntime rollover, eligibility
+comparison, delayed lag preservation, lag clamping, and the entity-vlag
+update decision. Rust also defines the unexported subtree-eligibility body
+called by the C entity-tree search.
+
+C retains fair runqueue and entity storage, current-entity storage, EEVDF
+weight scaling, maximum-slice conversion, scheduler features, runqueue
+locks, and the complete fallback.
+
+Test: Native, KASAN, and PREEMPT_RT with lockdep KUnit runs pass nine cases
+on SMP1 and SMP4. Fallback and C-only runs pass three behavior cases on SMP1
+and SMP4. Coverage includes weighted and unweighted averages, current-only
+and negative-floor paths, zero-point accounting, eligibility overflow,
+lag clamps, delayed policy, twenty stage counters, failure injection, real
+fair tasks, repeats, and four concurrent workers.
+
+Native, KASAN, and lockdep define four Rust entries and four ordinary
+exports. The internal subtree-eligibility body and test controls remain
+unexported. Fallback and C-only add no new export record. GPL and proprietary
+external modules resolve all four ordinary entries.
 
 Native fair-class task tick
 ---------------------------

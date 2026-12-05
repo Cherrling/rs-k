@@ -1485,6 +1485,25 @@ config RUST_SCHED_FAIR_IDLE_SIBLING
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_SCHED_FAIR_ENTITY_HIERARCHY_STATE
+	bool "Rust implementation of fair-entity hierarchy state"
+	depends on RUST
+	default y
+	help
+	  Use Rust to directly define average virtual runtime, zero virtual
+	  runtime updates, entity eligibility, and entity lag updates.
+
+	  Rust owns weighted-average admission, signed rounding, zero-point
+	  rollover, eligibility comparison, delayed lag preservation, lag
+	  clamping, and entity-vlag update decisions.
+
+	  Fair runqueue and entity storage, EEVDF weight scaling, slice
+	  conversion, scheduler features, runqueue locks, and the complete
+	  fallback definitions remain in C.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_SCHED_RT_PLACE_PICK
 	bool "Rust implementation of real-time placement and pickup"
 	depends on RUST && SMP

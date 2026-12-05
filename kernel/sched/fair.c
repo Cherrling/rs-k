@@ -726,6 +726,7 @@ sum_w_vruntime_sub(struct cfs_rq *cfs_rq, struct sched_entity *se)
 	cfs_rq->sum_weight -= weight;
 }
 
+#ifndef CONFIG_RUST_SCHED_FAIR_ENTITY_HIERARCHY_STATE
 static inline
 void update_zero_vruntime(struct cfs_rq *cfs_rq, s64 delta)
 {
@@ -735,6 +736,7 @@ void update_zero_vruntime(struct cfs_rq *cfs_rq, s64 delta)
 	cfs_rq->sum_w_vruntime -= cfs_rq->sum_weight * delta;
 	cfs_rq->zero_vruntime += delta;
 }
+#endif
 
 /*
  * Specifically: avg_vruntime() + 0 must result in entity_eligible() := true
@@ -748,6 +750,7 @@ void update_zero_vruntime(struct cfs_rq *cfs_rq, s64 delta)
  * This means it is one entry 'behind' but that puts it close enough to where
  * the bound on entity_key() is at most two lag bounds.
  */
+#ifndef CONFIG_RUST_SCHED_FAIR_ENTITY_HIERARCHY_STATE
 u64 avg_vruntime(struct cfs_rq *cfs_rq)
 {
 	struct sched_entity *curr = cfs_rq->curr;
@@ -783,6 +786,7 @@ u64 avg_vruntime(struct cfs_rq *cfs_rq)
 
 	return cfs_rq->zero_vruntime;
 }
+#endif
 
 /*
  *     \Sum (v_i - v0)*w_i
@@ -887,6 +891,7 @@ static s64 entity_lag(struct cfs_rq *cfs_rq, struct sched_entity *se, u64 avrunt
  * sched_delayed. Either way, when vlag is modified and the entity is
  * retained, the tree needs to be adjusted.
  */
+#ifndef CONFIG_RUST_SCHED_FAIR_ENTITY_HIERARCHY_STATE
 static __always_inline
 bool update_entity_lag(struct cfs_rq *cfs_rq, struct sched_entity *se)
 {
@@ -903,6 +908,7 @@ bool update_entity_lag(struct cfs_rq *cfs_rq, struct sched_entity *se)
 
 	return avruntime - vlag != se->vruntime;
 }
+#endif
 
 /*
  * Entity is eligible once it received less service than it ought to have,
@@ -921,6 +927,7 @@ bool update_entity_lag(struct cfs_rq *cfs_rq, struct sched_entity *se)
  * Note: using 'avg_vruntime() > se->vruntime' is inaccurate due
  *       to the loss in precision caused by the division.
  */
+#ifndef CONFIG_RUST_SCHED_FAIR_ENTITY_HIERARCHY_STATE
 static int vruntime_eligible(struct cfs_rq *cfs_rq, u64 vruntime)
 {
 	struct sched_entity *curr = cfs_rq->curr;
@@ -970,6 +977,67 @@ int entity_eligible(struct cfs_rq *cfs_rq, struct sched_entity *se)
 {
 	return vruntime_eligible(cfs_rq, se->vruntime);
 }
+#endif
+
+#ifdef CONFIG_RUST_SCHED_FAIR_ENTITY_HIERARCHY_STATE
+
+struct sched_entity *
+rust_helper_sched_fair_entity_current(struct cfs_rq *cfs_rq)
+{
+	return cfs_rq->curr;
+}
+
+s64 rust_helper_sched_fair_entity_sum_w_vruntime(struct cfs_rq *cfs_rq)
+{
+	return cfs_rq->sum_w_vruntime;
+}
+
+u64 rust_helper_sched_fair_entity_sum_weight(struct cfs_rq *cfs_rq)
+{
+	return cfs_rq->sum_weight;
+}
+
+u64 rust_helper_sched_fair_entity_zero_vruntime(struct cfs_rq *cfs_rq)
+{
+	return cfs_rq->zero_vruntime;
+}
+
+void rust_helper_sched_fair_entity_set_sum_w_vruntime(struct cfs_rq *cfs_rq,
+						      s64 value)
+{
+	cfs_rq->sum_w_vruntime = value;
+}
+
+void rust_helper_sched_fair_entity_set_zero_vruntime(struct cfs_rq *cfs_rq,
+						     u64 value)
+{
+	cfs_rq->zero_vruntime = value;
+}
+
+unsigned int rust_helper_sched_fair_entity_sum_shift(struct cfs_rq *cfs_rq)
+{
+	return cfs_rq->sum_shift;
+}
+
+s64 rust_helper_sched_fair_entity_lag_bound(struct cfs_rq *cfs_rq,
+					    struct sched_entity *se)
+{
+	u64 max_slice = cfs_rq_max_slice(cfs_rq) + TICK_NSEC;
+
+	return calc_delta_fair(max_slice, se);
+}
+
+bool rust_helper_sched_fair_entity_delay_zero(void)
+{
+	return sched_feat(DELAY_ZERO);
+}
+
+EXPORT_SYMBOL(avg_vruntime);
+EXPORT_SYMBOL(update_zero_vruntime);
+EXPORT_SYMBOL(entity_eligible);
+EXPORT_SYMBOL(update_entity_lag);
+
+#endif /* CONFIG_RUST_SCHED_FAIR_ENTITY_HIERARCHY_STATE */
 
 static inline u64 cfs_rq_min_slice(struct cfs_rq *cfs_rq)
 {
@@ -1230,8 +1298,13 @@ static struct sched_entity *pick_eevdf(struct cfs_rq *cfs_rq, bool protect)
 		 * Eligible entities in left subtree are always better
 		 * choices, since they have earlier deadlines.
 		 */
+#ifdef CONFIG_RUST_SCHED_FAIR_ENTITY_HIERARCHY_STATE
+		if (left && rust_sched_fair_entity_vruntime_eligible(
+				    cfs_rq, __node_2_se(left)->min_vruntime)) {
+#else
 		if (left && vruntime_eligible(cfs_rq,
 					__node_2_se(left)->min_vruntime)) {
+#endif
 			node = left;
 			continue;
 		}

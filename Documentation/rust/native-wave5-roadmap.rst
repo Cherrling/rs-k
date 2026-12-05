@@ -345,11 +345,18 @@ Stage D: scheduler internals
   and the complete fallback.
 
 ``fair-entity-hierarchy-state``
+  Status: ``complete`` on 2026-12-05. Evidence:
+  :doc:`native-wave5-fair-entity-hierarchy-state`.
+
   Direct entries: ``avg_vruntime()``, ``update_zero_vruntime()``,
   ``entity_eligible()``, and ``update_entity_lag()``.
 
-  Rust owns fair-entity virtual-time and lag calculations. C retains EEVDF
-  tree storage, load weights, clocks, cgroups, and runqueue locks.
+  Rust owns weighted-average admission, signed rounding, zero-point
+  rollover, eligibility comparison, delayed lag preservation, lag clamping,
+  and entity-vlag update decisions. C retains fair runqueue and entity
+  storage, current-entity storage, EEVDF weight scaling, maximum-slice
+  conversion, scheduler features, runqueue locks, and the complete
+  fallback.
 
 ``rt-dl-runtime-state``
   Direct entries: ``rt_prio()``, ``rt_or_dl_prio()``, ``rt_task()``,

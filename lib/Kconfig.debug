@@ -2758,6 +2758,23 @@ config SCHED_FAIR_RUNTIME_KUNIT_TEST
 
 	  If unsure, say N.
 
+config SCHED_FAIR_ENTITY_HIERARCHY_KUNIT_TEST
+	bool "KUnit test for fair-entity hierarchy state" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit tests for weighted average virtual time,
+	  zero-vruntime rollover, entity eligibility, delayed lag
+	  preservation, lag clamping, entity-vlag updates, failure injection,
+	  and real fair-task scheduling.
+
+	  The native Rust implementation adds deterministic arithmetic,
+	  stage-counter, and failure cases. The task, repeat, and concurrent
+	  cases run with either the C implementation or the native Rust
+	  implementation.
+
+	  If unsure, say N.
+
 config SCHED_FAIR_WAKE_KUNIT_TEST
 	bool "KUnit test for fair-class wake affinity" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y
