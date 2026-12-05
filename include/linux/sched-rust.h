@@ -1404,6 +1404,29 @@ bool rust_sched_dl_test_should_fail(unsigned int stage);
 
 #endif /* CONFIG_RUST_SCHED_DL_ADMIT_PICK */
 
+#ifdef CONFIG_RUST_SCHED_RT_DL_RUNTIME_STATE
+
+#define RUST_SCHED_RT_DL_STAGE_ENTRY 0
+#define RUST_SCHED_RT_DL_STAGE_RANGE 1
+#define RUST_SCHED_RT_DL_STAGE_TASK_PRIORITY 2
+#define RUST_SCHED_RT_DL_STAGE_POLICY 3
+#define RUST_SCHED_RT_DL_STAGE_DEADLINE_DELTA 4
+#define RUST_SCHED_RT_DL_STAGE_DEADLINE_COMPARE 5
+#define RUST_SCHED_RT_DL_STAGE_RETURN 6
+#define RUST_SCHED_RT_DL_STAGE_COMPLETE 7
+#define RUST_SCHED_RT_DL_STAGE_COUNT 8
+
+#ifdef CONFIG_KUNIT
+void rust_sched_rt_dl_test_observe_all(void);
+void rust_sched_rt_dl_test_reset(void);
+unsigned int rust_sched_rt_dl_test_count(unsigned int stage);
+unsigned int rust_sched_rt_dl_test_failure_count(void);
+void rust_sched_rt_dl_test_fail_next(unsigned int stage);
+bool rust_sched_rt_dl_test_should_fail(unsigned int stage);
+#endif
+
+#endif /* CONFIG_RUST_SCHED_RT_DL_RUNTIME_STATE */
+
 #ifdef CONFIG_RUST_SCHED_PICK_NEXT_TASK
 
 #define RUST_SCHED_PICK_ACTION_RESTART		0x01

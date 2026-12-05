@@ -5493,6 +5493,31 @@ Scheduler fair-entity hierarchy primitive boundary
   storage, EEVDF weight and slice conversion, scheduler features, atomic
   state, and runqueue locking without shared C helper entries.
 
+Scheduler real-time and deadline runtime state boundary
+  Status: ``boundary-retained``.
+
+  Owner: ``include/linux/sched/rt.h``, ``include/linux/sched/deadline.h``,
+  ``kernel/sched/rt.c``, ``kernel/sched/deadline.c``, and
+  ``rust/kernel/sched_rt_dl.rs``.
+
+  Reason: Rust owns all eight production entries, but scheduler priority and
+  policy constants, task priority and policy storage, RT and DL runqueues,
+  deadline trees, timers, bandwidth state, and RT-mutex state depend on
+  scheduler internals.
+
+  Test: Native, fallback, C-only, KASAN, lockdep, SMP1, and SMP4 boots cover
+  priority boundaries, normal and boosted task state, policy identity,
+  wrapping deadline order, stage counters, failure injection, mixed RT and
+  DL workers, repeats, and four-worker concurrency.
+
+  Risk: Incorrect priority ranges can classify normal tasks as RT or DL.
+  Incorrect policy identity can include PI-boosted tasks in policy queries.
+  Incorrect deadline subtraction can reverse timeout and queue order.
+
+  Exit condition: Rust owns compatible priority and policy constants, task
+  storage, scheduler classes, deadline state, timers, bandwidth accounting,
+  and locking without retaining a C classification body.
+
 Scheduler task CPU selection primitive boundary
   Status: ``boundary-retained``.
 
@@ -8402,6 +8427,35 @@ Native, KASAN, and lockdep define four Rust entries and four ordinary
 exports. The internal subtree-eligibility body and test controls remain
 unexported. Fallback and C-only add no new export record. GPL and proprietary
 external modules resolve all four ordinary entries.
+
+Native real-time and deadline runtime state
+-------------------------------------------
+
+Status: ``migrated``.
+
+Evidence: :doc:`native-wave5-rt-dl-runtime-state`.
+
+Rust directly defines ``rt_prio()``, ``rt_or_dl_prio()``, ``rt_task()``,
+``rt_or_dl_task()``, ``rt_or_dl_task_policy()``, ``dl_prio()``, ``dl_task()``,
+and ``dl_time_before()``. Rust owns priority-range membership, task and
+policy classification, the priority-boost distinction, and wrapping
+deadline order.
+
+C retains priority and policy constants, task priority and policy storage,
+scheduler class tables, RT and DL runqueues, deadline trees, timers,
+bandwidth state, RT-mutex state, and the complete fallback. This package adds
+zero C helper functions.
+
+Test: Native, KASAN, and PREEMPT_RT with lockdep KUnit runs pass eight cases
+on SMP1 and SMP4. Fallback and C-only runs pass five behavior cases on SMP1
+and SMP4. Coverage includes every priority boundary, current, FIFO, and DL
+classification, wrapping deadline order, eight stage counters, failure
+injection, repeated mixed-policy cycles, and four concurrent mixed workers.
+
+Native, KASAN, and lockdep define eight Rust entries and eight ordinary
+exports. Test controls remain unexported. Fallback and C-only retain inline
+definitions and add no new export record. GPL and proprietary external
+modules resolve all eight ordinary entries.
 
 Native fair-class task tick
 ---------------------------

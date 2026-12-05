@@ -10,6 +10,14 @@
 
 #include <linux/sched.h>
 
+#ifdef CONFIG_RUST_SCHED_RT_DL_RUNTIME_STATE
+
+bool dl_prio(int prio);
+bool dl_task(struct task_struct *p);
+bool dl_time_before(u64 a, u64 b);
+
+#else
+
 static inline bool dl_prio(int prio)
 {
 	return unlikely(prio < MAX_DL_PRIO);
@@ -28,6 +36,8 @@ static inline bool dl_time_before(u64 a, u64 b)
 {
 	return (s64)(a - b) < 0;
 }
+
+#endif /* CONFIG_RUST_SCHED_RT_DL_RUNTIME_STATE */
 
 struct root_domain;
 extern void dl_add_task_root_domain(struct task_struct *p);

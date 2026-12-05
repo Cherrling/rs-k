@@ -145,6 +145,7 @@ more details.
     native-wave5-sched-rq-lock-preemption-state
     native-wave5-sched-wake-proxy-queue-state
     native-wave5-fair-entity-hierarchy-state
+    native-wave5-rt-dl-runtime-state
     native-port-coverage
     dup-task-struct
     task-teardown

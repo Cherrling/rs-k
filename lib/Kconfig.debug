@@ -2838,6 +2838,21 @@ config SCHED_RT_PLACE_PICK_KUNIT_TEST
 
 	  If unsure, say N.
 
+config SCHED_RT_DL_RUNTIME_KUNIT_TEST
+	bool "KUnit test for real-time and deadline runtime state" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit tests for real-time and deadline priority
+	  ranges, task and policy classification, wrapping deadline order,
+	  concurrent RT and DL workers, failure injection, and stage counters.
+
+	  The native Rust implementation adds stage-counter and failure cases.
+	  The real RT and DL task, repeat, and concurrent cases run with either
+	  the C implementation or the native Rust implementation.
+
+	  If unsure, say N.
+
 config SCHED_DL_ADMIT_PICK_KUNIT_TEST
 	bool "KUnit test for deadline admission and pickup" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y && SMP

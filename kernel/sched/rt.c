@@ -8,6 +8,14 @@
 #include "pelt.h"
 #include <linux/sched-rust.h>
 
+#ifdef CONFIG_RUST_SCHED_RT_DL_RUNTIME_STATE
+EXPORT_SYMBOL(rt_prio);
+EXPORT_SYMBOL(rt_or_dl_prio);
+EXPORT_SYMBOL(rt_task);
+EXPORT_SYMBOL(rt_or_dl_task);
+EXPORT_SYMBOL(rt_or_dl_task_policy);
+#endif
+
 int sched_rr_timeslice = RR_TIMESLICE;
 /* More than 4 hours if BW_SHIFT equals 20. */
 static const u64 max_rt_runtime = MAX_BW;

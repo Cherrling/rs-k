@@ -359,12 +359,18 @@ Stage D: scheduler internals
   fallback.
 
 ``rt-dl-runtime-state``
+  Status: ``complete`` on 2026-12-05. Evidence:
+  :doc:`native-wave5-rt-dl-runtime-state`.
+
   Direct entries: ``rt_prio()``, ``rt_or_dl_prio()``, ``rt_task()``,
   ``rt_or_dl_task()``, ``rt_or_dl_task_policy()``, ``dl_prio()``,
   ``dl_task()``, and ``dl_time_before()``.
 
-  Rust owns real-time and deadline classification and deadline ordering. C
-  retains priority and deadline storage, runqueues, timers, and bandwidth.
+  Rust owns priority-range membership, RT, RT-or-DL, and DL task
+  classification, policy classification, and wrapping deadline order. C
+  retains scheduler constants, task priority and policy storage, class
+  tables, runqueues, timers, bandwidth state, RT-mutex state, and the
+  complete fallback.
 
 ``cpupri-topology-mask-state``
   Direct entries: ``cpupri_init()`` and ``cpupri_cleanup()``.

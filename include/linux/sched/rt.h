@@ -6,6 +6,16 @@
 
 struct task_struct;
 
+#ifdef CONFIG_RUST_SCHED_RT_DL_RUNTIME_STATE
+
+bool rt_prio(int prio);
+bool rt_or_dl_prio(int prio);
+bool rt_task(struct task_struct *p);
+bool rt_or_dl_task(struct task_struct *p);
+bool rt_or_dl_task_policy(struct task_struct *tsk);
+
+#else
+
 static inline bool rt_prio(int prio)
 {
 	return unlikely(prio < MAX_RT_PRIO && prio >= MAX_DL_PRIO);
@@ -49,6 +59,8 @@ static inline bool rt_or_dl_task_policy(struct task_struct *tsk)
 		return true;
 	return false;
 }
+
+#endif /* CONFIG_RUST_SCHED_RT_DL_RUNTIME_STATE */
 
 #ifdef CONFIG_RT_MUTEXES
 extern void rt_mutex_pre_schedule(void);

@@ -212,6 +212,8 @@
 #include <linux/sched-rust.h>
 #include <linux/sched-load-balance-rust.h>
 #include <linux/sched-task-migration-rust.h>
+#include <linux/sched/deadline.h>
+#include <linux/sched/rt.h>
 #include <linux/sched/wake_q.h>
 #include <linux/security.h>
 #include <linux/semaphore-rust.h>

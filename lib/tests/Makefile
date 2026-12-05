@@ -30,6 +30,7 @@ obj-$(CONFIG_HRTIMER_KUNIT_TEST) += test_hrtimer_core.o
 obj-$(CONFIG_SCHED_WAKE_KUNIT_TEST) += test_sched_wake.o
 obj-$(CONFIG_SCHED_RQ_LOCK_KUNIT_TEST) += test_sched_rq_lock.o
 obj-$(CONFIG_SCHED_WAKE_PROXY_QUEUE_KUNIT_TEST) += test_sched_wake_proxy.o
+obj-$(CONFIG_SCHED_RT_DL_RUNTIME_KUNIT_TEST) += test_sched_rt_dl_runtime.o
 obj-$(CONFIG_SCHED_FAIR_ENQUEUE_KUNIT_TEST) += test_sched_fair_enqueue.o
 obj-$(CONFIG_SCHED_FAIR_DEQUEUE_KUNIT_TEST) += test_sched_fair_dequeue.o
 obj-$(CONFIG_SCHED_FAIR_RUNTIME_KUNIT_TEST) += test_sched_fair_runtime.o

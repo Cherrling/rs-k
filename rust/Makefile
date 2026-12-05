@@ -576,6 +576,14 @@ rust_non_gpl_exports := \
 	update_zero_vruntime \
 	entity_eligible \
 	update_entity_lag \
+	rt_prio \
+	rt_or_dl_prio \
+	rt_task \
+	rt_or_dl_task \
+	rt_or_dl_task_policy \
+	dl_prio \
+	dl_task \
+	dl_time_before \
 	irq_work_is_pending \
 	irq_work_is_busy \
 	irq_work_is_hard \
@@ -1528,6 +1536,12 @@ rust_unexported_symbols := \
 	rust_sched_fair_entity_test_failure_count \
 	rust_sched_fair_entity_test_fail_next \
 	rust_sched_fair_entity_test_should_fail \
+	rust_sched_rt_dl_test_observe_all \
+	rust_sched_rt_dl_test_reset \
+	rust_sched_rt_dl_test_count \
+	rust_sched_rt_dl_test_failure_count \
+	rust_sched_rt_dl_test_fail_next \
+	rust_sched_rt_dl_test_should_fail \
 	select_task_rq \
 	wake_up_if_idle \
 	wake_q_add \

@@ -19,10 +19,17 @@
 #include <linux/cpuset.h>
 #include <linux/sched/clock.h>
 #include <linux/sched/deadline.h>
+#include <linux/sched/isolation.h>
 #include <uapi/linux/sched/types.h>
 #include "sched.h"
 #include "pelt.h"
 #include <linux/sched-rust.h>
+
+#ifdef CONFIG_RUST_SCHED_RT_DL_RUNTIME_STATE
+EXPORT_SYMBOL(dl_prio);
+EXPORT_SYMBOL(dl_task);
+EXPORT_SYMBOL(dl_time_before);
+#endif
 
 /*
  * Default limits for DL period; on the top end we guard against small util

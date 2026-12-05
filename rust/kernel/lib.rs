@@ -449,6 +449,8 @@ mod sched_fair_wake;
 mod sched_fair_tick;
 #[cfg(CONFIG_RUST_SCHED_RT_PLACE_PICK)]
 mod sched_rt;
+#[cfg(CONFIG_RUST_SCHED_RT_DL_RUNTIME_STATE)]
+mod sched_rt_dl;
 #[cfg(CONFIG_RUST_SCHED_RQ_LOCK_PREEMPTION_STATE)]
 mod sched_rq_lock;
 #[cfg(CONFIG_RUST_SCHED_LOAD_BALANCE)]
