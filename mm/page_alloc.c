@@ -5699,6 +5699,7 @@ EXPORT_SYMBOL(__folio_alloc_noprof);
  * address cannot represent highmem pages. Use alloc_pages and then kmap if
  * you need to access high mem.
  */
+#ifndef CONFIG_RUST_BUDDY_ZONE_ALLOCATOR_STATE
 unsigned long get_free_pages_noprof(gfp_t gfp_mask, unsigned int order)
 {
 	struct page *page;
@@ -5708,12 +5709,15 @@ unsigned long get_free_pages_noprof(gfp_t gfp_mask, unsigned int order)
 		return 0;
 	return (unsigned long) page_address(page);
 }
+#endif /* !CONFIG_RUST_BUDDY_ZONE_ALLOCATOR_STATE */
 EXPORT_SYMBOL(get_free_pages_noprof);
 
+#ifndef CONFIG_RUST_BUDDY_ZONE_ALLOCATOR_STATE
 unsigned long get_zeroed_page_noprof(gfp_t gfp_mask)
 {
 	return get_free_pages_noprof(gfp_mask | __GFP_ZERO, 0);
 }
+#endif /* !CONFIG_RUST_BUDDY_ZONE_ALLOCATOR_STATE */
 EXPORT_SYMBOL(get_zeroed_page_noprof);
 
 #ifndef CONFIG_RUST_PAGE_ALLOC_FREE
@@ -5883,6 +5887,7 @@ void * __meminit alloc_pages_exact_nid_noprof(int nid, size_t size, gfp_t gfp_ma
  *
  * Release the memory allocated by a previous call to alloc_pages_exact.
  */
+#ifndef CONFIG_RUST_BUDDY_ZONE_ALLOCATOR_STATE
 void free_pages_exact(void *virt, size_t size)
 {
 	unsigned long addr = (unsigned long)virt;
@@ -5893,6 +5898,7 @@ void free_pages_exact(void *virt, size_t size)
 		addr += PAGE_SIZE;
 	}
 }
+#endif /* !CONFIG_RUST_BUDDY_ZONE_ALLOCATOR_STATE */
 EXPORT_SYMBOL(free_pages_exact);
 
 /**

@@ -75,6 +75,8 @@ pub mod bits;
 pub mod block;
 #[cfg(CONFIG_RUST_BRK)]
 mod brk;
+#[cfg(CONFIG_RUST_BUDDY_ZONE_ALLOCATOR_STATE)]
+mod buddy_zone_allocator_state;
 #[cfg(CONFIG_RUST_BTREE)]
 mod btree;
 pub mod bug;

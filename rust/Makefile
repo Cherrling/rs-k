@@ -1579,6 +1579,12 @@ rust_unexported_symbols := \
 	rust_vma_state_test_count \
 	rust_vma_state_test_failure_count \
 	rust_vma_state_test_fail_next \
+	rust_buddy_zone_allocator_state_test_reset \
+	rust_buddy_zone_allocator_state_test_count \
+	rust_buddy_zone_allocator_state_test_failure_count \
+	rust_buddy_zone_allocator_state_test_fail_next \
+	rust_buddy_zone_allocator_state_test_last_gfp \
+	rust_buddy_zone_allocator_state_test_last_order \
 	rust_sched_hotplug_test_edge \
 	rust_sched_hotplug_test_find_hop \
 	rust_sched_hotplug_test_llc_decision \
@@ -1889,6 +1895,9 @@ rust_unexported_symbols := \
 	rust_namei_rename_test_count \
 	rust_namei_rename_test_failure_count \
 	rust_namei_rename_test_fail_next \
+	get_free_pages_noprof \
+	get_zeroed_page_noprof \
+	free_pages_exact \
 	rust_skb_fragment_test_reset \
 	rust_skb_fragment_test_fail_next \
 	rust_skb_fragment_test_force_high_order_failure \

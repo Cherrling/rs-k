@@ -3763,6 +3763,22 @@ config PAGE_ALLOC_FREE_KUNIT_TEST
 
 	  If unsure, say N.
 
+config BUDDY_ZONE_ALLOCATOR_STATE_KUNIT_TEST
+	bool "KUnit test for buddy and zone allocator state" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y && MMU
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit tests for contiguous page allocation,
+	  zeroed-page allocation, exact-size allocation release, allocation
+	  rollback, request normalization, and concurrent allocation and
+	  release.
+
+	  The behavior cases run with either the C implementation or the native
+	  Rust implementation selected. Rust failure injection and observation
+	  counters run only with the native implementation.
+
+	  If unsure, say N.
+
 config FILEMAP_PAGE_CACHE_KUNIT_TEST
 	bool "KUnit test for page-cache policy" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y && MMU

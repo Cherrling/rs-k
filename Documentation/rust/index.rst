@@ -152,6 +152,7 @@ more details.
     native-wave5-stage-d
     native-wave5-mm-lifetime-state-ownership
     native-wave5-vma-maple-tree-state
+    native-wave5-buddy-zone-allocator-state
     native-port-coverage
     dup-task-struct
     task-teardown

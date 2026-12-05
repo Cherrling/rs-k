@@ -451,11 +451,17 @@ Stage E: memory management and VFS object state
   complete inline fallback.
 
 ``buddy-zone-allocator-state``
+  Status: ``complete`` on 2026-12-05. Evidence:
+  :doc:`native-wave5-buddy-zone-allocator-state`.
+
   Direct entries: ``get_free_pages_noprof()``, ``get_zeroed_page_noprof()``,
   and ``free_pages_exact()``.
 
-  Rust owns page allocation and exact-release policy. C retains buddy,
-  per-CPU lists, watermarks, reclaim, page tables, and address translation.
+  Rust owns high-memory request filtering, zeroed-page policy,
+  allocation-result conversion, page-size rounding, exact-release iteration
+  order, and allocation rollback. C retains buddy, per-CPU lists, watermarks,
+  reclaim, page layouts, address translation, export metadata, and the
+  complete C fallback.
 
 ``folio-page-cache-state``
   Direct entries: ``folio_mapping()``, ``folio_flush_mapping()``,

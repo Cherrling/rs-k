@@ -1679,6 +1679,39 @@ VMA construction and flag state
   layout and lock contracts, and a clean focused, concurrent, KASAN, and
   lockdep matrix.
 
+Buddy and zone allocator state
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-wave5-buddy-zone-allocator-state`.
+
+  Rust directly defines ``get_free_pages_noprof()``,
+  ``get_zeroed_page_noprof()``, and ``free_pages_exact()``. Rust owns
+  high-memory request filtering, zeroed-page policy, NUMA and non-NUMA
+  allocation selection, allocation-result conversion, allocation rollback,
+  page-size rounding, and exact-release iteration order. C retains buddy and
+  per-CPU allocator state, watermarks, reclaim, page layouts, address
+  translation, ordinary export metadata, and the complete C fallback. C
+  fallback and C-only configurations retain the original function bodies.
+
+  Test: Native, fallback, C-only, KASAN, and PREEMPT_RT with lockdep passed
+  the focused suite at SMP1 and SMP4. The ten boots passed 73 cases with five
+  expected SMP1 concurrency skips.
+
+  Symbol inspection shows that Native, KASAN, and PREEMPT_RT define all three
+  entries in ``rust/kernel.o``. Fallback and C-only retain the original
+  definitions in ``mm/page_alloc.o``. Native, KASAN, and PREEMPT_RT list all
+  three symbols as ordinary exports. A proprietary module imports all three
+  entries. A production image without test selectors loads that module and
+  completes allocation and release. The production Rust object also compiles
+  with NUMA disabled.
+
+  Risk: A wrong request bit can select an unreachable page. A wrong allocation
+  primitive can ignore the original NUMA contract. A release-order or
+  rounding error can release the wrong page set. An export-class change can
+  break modules. The exit condition is one production definition per entry
+  in every configuration class, unchanged ordinary exports, a clean focused
+  and diagnostic matrix, and a successful production ABI probe.
+
 Address-space mapping teardown
   Status: ``migrated``.
 

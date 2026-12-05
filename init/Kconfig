@@ -1842,6 +1842,26 @@ config RUST_VMA_STATE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_BUDDY_ZONE_ALLOCATOR_STATE
+	bool "Rust implementation of buddy and zone allocator state"
+	depends on RUST && MMU
+	default y
+	help
+	  Use Rust to directly define the production get_free_pages_noprof(),
+	  get_zeroed_page_noprof(), and free_pages_exact() entries.
+
+	  Rust owns high-memory request filtering, zeroed-page policy,
+	  allocation-result conversion, page-size rounding, exact-release
+	  iteration order, and allocation-rollback policy. The buddy allocator,
+	  per-CPU page lists, watermarks, reclaim, page layouts, and address
+	  translation remain in C.
+
+	  The complete C implementation remains available when this option is
+	  disabled.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_MM_TEARDOWN
 	bool "Rust implementation of final address-space teardown"
 	depends on RUST && MMU

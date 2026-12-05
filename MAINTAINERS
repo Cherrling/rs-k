@@ -17684,6 +17684,7 @@ F:	Documentation/rust/vma-shrink.rst
 F:	Documentation/rust/vma-split.rst
 F:	Documentation/rust/vma-unmap.rst
 F:	include/linux/brk-rust.h
+F:	include/linux/buddy-zone-allocator-state-rust.h
 F:	include/linux/copy-mm-rust.h
 F:	include/linux/dup-mmap-rust.h
 F:	include/linux/exit-mmap-rust.h
@@ -17723,6 +17724,7 @@ F:	include/linux/vma-region-teardown-rust.h
 F:	include/linux/vma-resize-rust.h
 F:	include/linux/vma-split-rust.h
 F:	include/linux/vma-unmap-rust.h
+F:	lib/tests/test_buddy_zone_allocator_state.c
 F:	lib/tests/filemap_readahead_kunit.c
 F:	lib/tests/writeback_flusher_kunit.c
 F:	lib/tests/test_copy_mm.c
@@ -17734,6 +17736,7 @@ F:	lib/tests/test_mm_lifetime_state.c
 F:	lib/tests/test_vma_state.c
 F:	lib/tests/test_vma_unmap.c
 F:	rust/kernel/brk.rs
+F:	rust/kernel/buddy_zone_allocator_state.rs
 F:	rust/kernel/copy_mm.rs
 F:	rust/kernel/dup_mmap.rs
 F:	rust/kernel/exit_mmap.rs
@@ -24418,6 +24421,7 @@ F:	Documentation/rust/native-rtmutex-pi-transition.rst
 F:	Documentation/rust/native-signal-delivery-loop.rst
 F:	Documentation/rust/native-task-work.rst
 F:	Documentation/rust/native-tasklet-lifecycle.rst
+F:	Documentation/rust/native-wave5-buddy-zone-allocator-state.rst
 F:	Documentation/rust/native-wave5-cgroup-css-lifecycle.rst
 F:	Documentation/rust/native-wave5-closure-state-ownership.rst
 F:	Documentation/rust/native-wave5-completion-state-ownership.rst

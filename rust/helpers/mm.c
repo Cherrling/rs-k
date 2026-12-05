@@ -120,3 +120,13 @@ rust_helper_vma_overwrite_word_once(struct vm_area_struct *vma,
 }
 
 #endif /* CONFIG_RUST_VMA_STATE */
+
+#ifdef CONFIG_RUST_BUDDY_ZONE_ALLOCATOR_STATE
+
+__rust_helper unsigned long
+rust_helper_buddy_zone_allocator_page_address(const struct page *page)
+{
+	return (unsigned long)page_address(page);
+}
+
+#endif /* CONFIG_RUST_BUDDY_ZONE_ALLOCATOR_STATE */
