@@ -243,6 +243,7 @@
 #include <linux/signal-dequeue-rust.h>
 #include <linux/signal-exit-rust.h>
 #include <linux/signal-pending-recalc-rust.h>
+#include <linux/signal-queue-state-rust.h>
 #include <linux/signal-struct-copy-rust.h>
 #include <linux/signal-retarget-rust.h>
 #include <linux/signal-wake-select-rust.h>

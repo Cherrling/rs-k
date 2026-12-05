@@ -5191,6 +5191,44 @@ image preserves 25 ordinary exports and two GPL-only exports. Eight external
 modules cover every exported class and all return status zero. The production
 image contains no Stage E test object, suite, or selector.
 
+Signal queue state
+------------------
+
+Status: ``migrated``.
+
+Evidence: :doc:`native-wave5-signal-queue-state-ownership`.
+
+Rust directly defines ``sigaddset()``, ``sigdelset()``, ``sigismember()``,
+``sigisemptyset()``, ``sigemptyset()``, ``sigfillset()``,
+``init_sigpending()``, and ``valid_signal()`` for built-in callers.
+
+Rust owns signal-bit selection, membership tests, set and clear decisions,
+empty and full set construction, pending initialization order, the valid
+signal-range boundary, and test-only pending-initialization failure injection.
+
+C retains signal-set and pending-signal layouts, architecture signal-number
+constants and override macros, the intrusive list primitive, signal locks,
+queue storage, delivery, and the complete static inline implementation
+selected for loadable modules. The helper ABI is in
+``include/linux/signal-queue-state-rust.h``.
+
+Test: Native, fallback, C-only, KASAN, and PREEMPT_RT with lockdep passed the
+focused suite at SMP1 and SMP4. The ten boots passed 51 cases with five
+expected SMP1 concurrency skips. Five adjacent SMP4 boots passed 132 cases
+across signal structure, retarget, exit, wake, completion, send, prepare,
+dequeue, pending recalculation, queue state, and delivery suites.
+
+Native, KASAN, and PREEMPT_RT define all eight entries in ``rust/kernel.o``.
+Fallback and C-only retain the inline definitions. No entry or helper is
+exported. A proprietary module that calls all eight entries builds against
+every configuration and imports none of the new symbols. The production SMP4
+image loads and runs that module with test selectors disabled.
+
+Risk: A wrong signal bit can set, clear, or test the wrong pending signal. A
+wrong word traversal can miss non-empty signal state. Wrong pending
+initialization order can expose a stale queue list. An off-by-one validation
+boundary can accept an unencodable signal number.
+
 Vmalloc area lifecycle
 ----------------------
 

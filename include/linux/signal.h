@@ -4,6 +4,7 @@
 
 #include <linux/bug.h>
 #include <linux/list.h>
+#include <linux/signal-queue-state-rust.h>
 #include <linux/signal_types.h>
 #include <linux/string.h>
 
@@ -62,6 +63,7 @@ enum siginfo_layout siginfo_layout(unsigned sig, int si_code);
 
 /* We don't use <linux/bitops.h> for these because there is no need to
    be atomic.  */
+#if !defined(CONFIG_RUST_SIGNAL_QUEUE_STATE) || defined(MODULE)
 static inline void sigaddset(sigset_t *set, int _sig)
 {
 	unsigned long sig = _sig - 1;
@@ -88,9 +90,11 @@ static inline int sigismember(sigset_t *set, int _sig)
 	else
 		return 1 & (set->sig[sig / _NSIG_BPW] >> (sig % _NSIG_BPW));
 }
+#endif
 
 #endif /* __HAVE_ARCH_SIG_BITOPS */
 
+#if !defined(CONFIG_RUST_SIGNAL_QUEUE_STATE) || defined(MODULE)
 static inline int sigisemptyset(sigset_t *set)
 {
 	switch (_NSIG_WORDS) {
@@ -106,6 +110,7 @@ static inline int sigisemptyset(sigset_t *set)
 		return 0;
 	}
 }
+#endif
 
 static inline int sigequalsets(const sigset_t *set1, const sigset_t *set2)
 {
@@ -189,6 +194,7 @@ _SIG_SET_OP(signotset, _sig_not)
 #undef _SIG_SET_OP
 #undef _sig_not
 
+#if !defined(CONFIG_RUST_SIGNAL_QUEUE_STATE) || defined(MODULE)
 static inline void sigemptyset(sigset_t *set)
 {
 	switch (_NSIG_WORDS) {
@@ -214,6 +220,7 @@ static inline void sigfillset(sigset_t *set)
 		break;
 	}
 }
+#endif
 
 /* Some extensions for manipulating the low 32 signals in particular.  */
 
@@ -260,19 +267,23 @@ static inline void siginitsetinv(sigset_t *set, unsigned long mask)
 
 #endif /* __HAVE_ARCH_SIG_SETOPS */
 
+#if !defined(CONFIG_RUST_SIGNAL_QUEUE_STATE) || defined(MODULE)
 static inline void init_sigpending(struct sigpending *sig)
 {
 	sigemptyset(&sig->signal);
 	INIT_LIST_HEAD(&sig->list);
 }
+#endif
 
 extern void flush_sigqueue(struct sigpending *queue);
 
 /* Test if 'sig' is valid signal. Use this instead of testing _NSIG directly */
+#if !defined(CONFIG_RUST_SIGNAL_QUEUE_STATE) || defined(MODULE)
 static inline int valid_signal(unsigned long sig)
 {
 	return sig <= _NSIG ? 1 : 0;
 }
+#endif
 
 struct timespec;
 struct pt_regs;

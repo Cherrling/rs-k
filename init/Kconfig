@@ -4337,6 +4337,29 @@ config RUST_EXIT_SIGNALS
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_SIGNAL_QUEUE_STATE
+	bool "Rust implementation of signal queue and signal-set state"
+	depends on RUST
+	default y
+	help
+	  Use Rust to directly define signal-set membership, empty-set and
+	  full-set construction, pending-signal initialization, and
+	  signal-number validation.
+
+	  Rust owns signal-bit selection, word traversal, complete set
+	  construction, pending-signal state initialization, and the valid
+	  signal-number boundary.
+
+	  C retains signal-set and pending layouts, architecture signal-set
+	  overrides, the intrusive list primitive, locks, queue storage, and
+	  the complete inline fallback used by loadable modules.
+
+	  The complete C implementation remains available when this option is
+	  disabled.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_SIGNAL_WAKE_STATE
 	bool "Rust implementation of signal wakeup state"
 	depends on RUST

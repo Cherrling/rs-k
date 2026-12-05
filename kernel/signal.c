@@ -521,6 +521,50 @@ void flush_sigqueue(struct sigpending *queue)
 	flush_sigqueue_list(&queue->list);
 }
 
+#ifdef CONFIG_RUST_SIGNAL_QUEUE_STATE
+
+void rust_helper_signal_queue_state_init_list(struct sigpending *pending)
+{
+	INIT_LIST_HEAD(&pending->list);
+}
+
+#ifdef CONFIG_SIGNAL_QUEUE_STATE_KUNIT_TEST
+static struct task_struct *rust_signal_queue_state_test_owner;
+static unsigned int rust_signal_queue_state_test_failures;
+static unsigned int rust_signal_queue_state_test_failure_count_value;
+
+bool rust_helper_signal_queue_state_test_failure(unsigned int stage)
+{
+	if (READ_ONCE(rust_signal_queue_state_test_owner) != current ||
+	    READ_ONCE(rust_signal_queue_state_test_failures) != stage)
+		return false;
+
+	WRITE_ONCE(rust_signal_queue_state_test_failures, 0);
+	rust_signal_queue_state_test_failure_count_value++;
+	return true;
+}
+
+void rust_signal_queue_state_test_fail_next(unsigned int stage)
+{
+	WRITE_ONCE(rust_signal_queue_state_test_failures, stage);
+	WRITE_ONCE(rust_signal_queue_state_test_owner, current);
+}
+
+void rust_signal_queue_state_test_reset(void)
+{
+	WRITE_ONCE(rust_signal_queue_state_test_owner, NULL);
+	WRITE_ONCE(rust_signal_queue_state_test_failures, 0);
+	rust_signal_queue_state_test_failure_count_value = 0;
+}
+
+unsigned int rust_signal_queue_state_test_failure_count(void)
+{
+	return rust_signal_queue_state_test_failure_count_value;
+}
+#endif
+
+#endif /* CONFIG_RUST_SIGNAL_QUEUE_STATE */
+
 static void sigqueue_dequeue_pending(struct sigpending *queue, struct list_head *head)
 {
 	sigemptyset(&queue->signal);

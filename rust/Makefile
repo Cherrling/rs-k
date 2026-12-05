@@ -1064,6 +1064,14 @@ rust_unexported_symbols := \
 	inode_unlock \
 	inode_trylock \
 	inode_is_locked \
+	sigaddset \
+	sigdelset \
+	sigismember \
+	sigisemptyset \
+	sigemptyset \
+	sigfillset \
+	init_sigpending \
+	valid_signal \
 	devm_mutex_release \
 	rust_mutex_test_fail_devm_add \
 	rust_mutex_test_should_fail_devm_add \

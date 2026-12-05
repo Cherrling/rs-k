@@ -536,12 +536,18 @@ Stage F: signals, block I/O, and networking
 -------------------------------------------
 
 ``signal-queue-state-ownership``
+  Status: ``complete`` on 2026-12-06. Evidence:
+  :doc:`native-wave5-signal-queue-state-ownership`.
+
   Direct entries: ``sigaddset()``, ``sigdelset()``, ``sigismember()``,
   ``sigisemptyset()``, ``sigemptyset()``, ``sigfillset()``,
   ``init_sigpending()``, and ``valid_signal()``.
 
-  Rust owns signal-set construction, membership, and empty validation. C
-  retains bitmaps, queue layouts, locks, and delivery.
+  Rust owns signal-bit selection, set and clear decisions, set construction,
+  empty classification, pending initialization order, the valid signal-range
+  boundary, and test-only failure recovery. C retains signal-set and pending
+  layouts, architecture overrides, the intrusive list primitive, signal
+  locks, queue storage, delivery, and the complete inline module fallback.
 
 ``signal-task-freezer-state``
   Direct entries: ``clear_notify_signal()``, ``__set_notify_signal()``,

@@ -487,6 +487,8 @@ pub mod serdev;
 mod signal_dequeue;
 #[cfg(CONFIG_RUST_SIGNAL_PENDING_RECALC)]
 mod signal_pending_recalc;
+#[cfg(CONFIG_RUST_SIGNAL_QUEUE_STATE)]
+mod signal_queue_state;
 #[cfg(CONFIG_RUST_SIGNAL_RETARGET)]
 mod signal_retarget;
 #[cfg(CONFIG_RUST_SIGNAL_STRUCT_COPY)]

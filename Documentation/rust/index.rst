@@ -158,6 +158,7 @@ more details.
     native-wave5-slab-object-layout-state
     native-wave5-dentry-inode-lock-state
     native-wave5-stage-e
+    native-wave5-signal-queue-state-ownership
     native-port-coverage
     dup-task-struct
     task-teardown

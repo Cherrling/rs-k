@@ -4369,6 +4369,21 @@ config SIGNAL_PENDING_RECALC_KUNIT_TEST
 
 	  If unsure, say N.
 
+config SIGNAL_QUEUE_STATE_KUNIT_TEST
+	bool "KUnit test for signal queue and signal-set state" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit tests for signal-set membership,
+	  construction, pending-signal initialization, signal-number
+	  validation, failure recovery, and concurrent bit operations.
+
+	  The failure-injection case runs only with the native Rust
+	  implementation. The behavior cases run with either the C
+	  implementation or the native Rust implementation selected.
+
+	  If unsure, say N.
+
 config TASK_EXIT_NOTIFY_KUNIT_TEST
 	bool "KUnit test for task exit parent notification" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y
