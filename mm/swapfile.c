@@ -2026,7 +2026,7 @@ int swp_swapcount(swp_entry_t entry)
  *
  * Context: Caller must ensure the folio is locked and in the swap cache.
  */
-static bool folio_maybe_swapped(struct folio *folio)
+bool folio_maybe_swapped(struct folio *folio)
 {
 	swp_entry_t entry = folio->swap;
 	struct swap_cluster_info *ci;
@@ -2094,6 +2094,7 @@ static bool folio_swapcache_freeable(struct folio *folio)
  *
  * Return: true if we were able to release the swap space.
  */
+#ifndef CONFIG_RUST_RECLAIM_MIGRATION_WRITEBACK_STATE
 bool folio_free_swap(struct folio *folio)
 {
 	if (!folio_swapcache_freeable(folio))
@@ -2105,6 +2106,7 @@ bool folio_free_swap(struct folio *folio)
 	folio_set_dirty(folio);
 	return true;
 }
+#endif /* !CONFIG_RUST_RECLAIM_MIGRATION_WRITEBACK_STATE */
 
 /**
  * swap_put_entries_direct() - Release reference on range of swap entries and

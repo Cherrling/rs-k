@@ -3794,6 +3794,20 @@ config FOLIO_PAGE_CACHE_STATE_KUNIT_TEST
 
 	  If unsure, say N.
 
+config RECLAIM_MIGRATION_WRITEBACK_STATE_KUNIT_TEST
+	bool "KUnit test for reclaim and swap-release state" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y && MMU
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit tests for mapping removal, unevictable LRU
+	  rescue, and swap-cache release state.
+
+	  The behavior cases run with either the C implementation or the native
+	  Rust implementation selected. Rust stage counters and forced release
+	  branches run only with the native implementation.
+
+	  If unsure, say N.
+
 config FILEMAP_PAGE_CACHE_KUNIT_TEST
 	bool "KUnit test for page-cache policy" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y && MMU

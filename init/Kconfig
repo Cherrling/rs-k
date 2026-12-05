@@ -1882,6 +1882,25 @@ config RUST_FOLIO_PAGE_CACHE_STATE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_RECLAIM_MIGRATION_WRITEBACK_STATE
+	bool "Rust implementation of reclaim and swap-release state"
+	depends on RUST && MMU
+	default y
+	help
+	  Use Rust to directly define the production remove_mapping(),
+	  check_move_unevictable_folios(), and folio_free_swap() entries.
+
+	  Rust owns mapping lock selection, refcount freezing, dirty rollback,
+	  shadow creation, page-cache and swap-cache deletion order, unevictable
+	  LRU rescue, and swap-release decisions. The folio, mapping, swap, LRU,
+	  refcount, xarray, and callback layouts and primitives remain in C.
+
+	  The complete C implementation remains available when this option is
+	  disabled.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_MM_TEARDOWN
 	bool "Rust implementation of final address-space teardown"
 	depends on RUST && MMU

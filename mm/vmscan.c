@@ -58,6 +58,7 @@
 #include <linux/random.h>
 #include <linux/mmu_notifier.h>
 #include <linux/parser.h>
+#include <linux/reclaim-migration-writeback-state-rust-helpers.h>
 #include <linux/reclaim-folio-scan-rust.h>
 #include <linux/swap_ops.h>
 
@@ -680,6 +681,7 @@ static pageout_t pageout(struct swap_io_ctx *ctx, struct address_space *mapping,
  * Same as remove_mapping, but if the folio is removed from the mapping, it
  * gets returned with a refcount of 0.
  */
+#ifndef CONFIG_RUST_RECLAIM_MIGRATION_WRITEBACK_STATE
 static int __remove_mapping(struct address_space *mapping, struct folio *folio,
 			    bool reclaimed, struct mem_cgroup *target_memcg)
 {
@@ -782,6 +784,7 @@ cannot_free:
 	}
 	return 0;
 }
+#endif /* !CONFIG_RUST_RECLAIM_MIGRATION_WRITEBACK_STATE */
 
 /**
  * remove_mapping() - Attempt to remove a folio from its mapping.
@@ -795,6 +798,7 @@ cannot_free:
  * Context: The caller should have a single refcount on the folio and
  * hold its lock.
  */
+#ifndef CONFIG_RUST_RECLAIM_MIGRATION_WRITEBACK_STATE
 long remove_mapping(struct address_space *mapping, struct folio *folio)
 {
 	if (__remove_mapping(mapping, folio, false, NULL)) {
@@ -808,6 +812,7 @@ long remove_mapping(struct address_space *mapping, struct folio *folio)
 	}
 	return 0;
 }
+#endif /* !CONFIG_RUST_RECLAIM_MIGRATION_WRITEBACK_STATE */
 
 /**
  * folio_putback_lru - Put previously isolated folio onto appropriate LRU list.
@@ -1492,8 +1497,15 @@ retry:
 			 */
 			count_vm_events(PGLAZYFREED, nr_pages);
 			count_memcg_folio_events(folio, PGLAZYFREED, nr_pages);
-		} else if (!mapping || !__remove_mapping(mapping, folio, true,
-							 sc->target_mem_cgroup))
+		}
+#ifdef CONFIG_RUST_RECLAIM_MIGRATION_WRITEBACK_STATE
+		else if (!mapping ||
+			 !rust_reclaim_migration_writeback_remove_mapping(
+				 mapping, folio, true, sc->target_mem_cgroup))
+#else
+		else if (!mapping || !__remove_mapping(mapping, folio, true,
+						       sc->target_mem_cgroup))
+#endif
 			goto keep_locked;
 
 		folio_unlock(folio);
@@ -8259,6 +8271,7 @@ int user_proactive_reclaim(char *buf,
  * lru list, moves it to the appropriate evictable lru list. This function
  * should be only used for lru folios.
  */
+#ifndef CONFIG_RUST_RECLAIM_MIGRATION_WRITEBACK_STATE
 void check_move_unevictable_folios(struct folio_batch *fbatch)
 {
 	struct lruvec *lruvec = NULL;
@@ -8294,6 +8307,7 @@ void check_move_unevictable_folios(struct folio_batch *fbatch)
 		count_vm_events(UNEVICTABLE_PGSCANNED, pgscanned);
 	}
 }
+#endif /* !CONFIG_RUST_RECLAIM_MIGRATION_WRITEBACK_STATE */
 EXPORT_SYMBOL_GPL(check_move_unevictable_folios);
 
 #if defined(CONFIG_SYSFS) && defined(CONFIG_NUMA)

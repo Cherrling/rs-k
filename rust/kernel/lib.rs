@@ -161,6 +161,8 @@ mod filemap_page_cache;
 mod filemap_readahead;
 #[cfg(CONFIG_RUST_FOLIO_PAGE_CACHE_STATE)]
 mod folio_page_cache_state;
+#[cfg(CONFIG_RUST_RECLAIM_MIGRATION_WRITEBACK_STATE)]
+mod reclaim_migration_writeback_state;
 #[cfg(CONFIG_RUST_WRITEBACK_FLUSHER)]
 mod writeback_flusher;
 #[cfg(CONFIG_RUST_FOLIO_WRITEBACK)]

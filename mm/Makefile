@@ -70,6 +70,8 @@ obj-y += init-mm.o
 obj-y += memblock.o
 obj-y += $(memory-hotplug-y)
 obj-y += slub.o
+obj-$(CONFIG_RUST_RECLAIM_MIGRATION_WRITEBACK_STATE) += \
+	reclaim_migration_writeback_state_helpers.o
 
 ifdef CONFIG_MMU
 	obj-$(CONFIG_ADVISE_SYSCALLS)	+= madvise.o

@@ -477,11 +477,19 @@ Stage E: memory management and VFS object state
   ordinary export metadata, and the complete C fallback.
 
 ``reclaim-migration-writeback-state``
+  Status: ``complete`` on 2026-12-05. Evidence:
+  :doc:`native-wave5-reclaim-migration-writeback-state`.
+
   Direct entries: ``remove_mapping()``, ``check_move_unevictable_folios()``,
   and ``folio_free_swap()``.
 
-  Rust owns reclaim, unevictable, and swap-release coordination. C retains LRU
-  storage, folio flags, references, swap arrays, locks, and accounting.
+  Rust owns mapping-lock selection, refcount freeze and rollback, dirty
+  rollback, shadow creation, deletion and unlock order, callback dispatch,
+  unevictable LRU rescue, swap-cache writeback and suspended-storage
+  rejection, remaining-swap rejection, swap-cache deletion, and dirty
+  publication. C retains folio, mapping, swap, LRU, refcount, xarray, and
+  callback layouts, narrow lock and field helpers, accounting, GPL export
+  metadata, and the complete C fallback.
 
 ``slab-object-layout-state``
   Direct entries: ``slab_is_available()``, ``kmem_cache_free_bulk()``,

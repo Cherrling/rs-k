@@ -17691,6 +17691,8 @@ F:	include/linux/exit-mmap-rust.h
 F:	include/linux/filemap-readahead-rust.h
 F:	include/linux/folio-writeback-rust.h
 F:	include/linux/mm-lifetime-state-rust.h
+F:	include/linux/reclaim-migration-writeback-state-rust-helpers.h
+F:	include/linux/reclaim-migration-writeback-state-rust.h
 F:	include/linux/vma-state-rust.h
 F:	include/linux/writeback-flusher-rust.h
 F:	include/linux/mm-rust.h
@@ -17733,8 +17735,10 @@ F:	lib/tests/test_exit_mmap.c
 F:	lib/tests/test_folio_writeback.c
 F:	lib/tests/test_mm_lifetime.c
 F:	lib/tests/test_mm_lifetime_state.c
+F:	lib/tests/test_reclaim_migration_writeback_state.c
 F:	lib/tests/test_vma_state.c
 F:	lib/tests/test_vma_unmap.c
+F:	mm/reclaim_migration_writeback_state_helpers.c
 F:	rust/kernel/brk.rs
 F:	rust/kernel/buddy_zone_allocator_state.rs
 F:	rust/kernel/copy_mm.rs
@@ -17748,6 +17752,7 @@ F:	rust/helpers/page.c
 F:	rust/kernel/mm_core.rs
 F:	rust/kernel/mm_lifetime_state.rs
 F:	rust/kernel/mm_teardown.rs
+F:	rust/kernel/reclaim_migration_writeback_state.rs
 F:	rust/kernel/mm.rs
 F:	rust/kernel/mmap_entry.rs
 F:	rust/kernel/mmap_region_create.rs
@@ -24428,6 +24433,7 @@ F:	Documentation/rust/native-wave5-completion-state-ownership.rst
 F:	Documentation/rust/native-wave5-cpupri-topology-mask-state.rst
 F:	Documentation/rust/native-wave5-fair-entity-hierarchy-state.rst
 F:	Documentation/rust/native-wave5-folio-page-cache-state.rst
+F:	Documentation/rust/native-wave5-reclaim-migration-writeback-state.rst
 F:	Documentation/rust/native-wave5-hrtimer-clockevent-state.rst
 F:	Documentation/rust/native-wave5-irq-descriptor-action-state.rst
 F:	Documentation/rust/native-wave5-irq-resend-spurious-state.rst

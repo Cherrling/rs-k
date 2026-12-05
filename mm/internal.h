@@ -696,6 +696,7 @@ extern unsigned long highest_memmap_pfn;
  */
 bool folio_isolate_lru(struct folio *folio);
 void folio_putback_lru(struct folio *folio);
+bool folio_maybe_swapped(struct folio *folio);
 extern void reclaim_throttle(pg_data_t *pgdat, enum vmscan_throttle_state reason);
 int user_proactive_reclaim(char *buf,
 			   struct mem_cgroup *memcg, pg_data_t *pgdat);

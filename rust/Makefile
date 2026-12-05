@@ -1587,6 +1587,9 @@ rust_unexported_symbols := \
 	rust_buddy_zone_allocator_state_test_last_order \
 	rust_folio_page_cache_state_test_reset \
 	rust_folio_page_cache_state_test_count \
+	rust_reclaim_migration_writeback_state_test_reset \
+	rust_reclaim_migration_writeback_state_test_count \
+	rust_reclaim_migration_writeback_state_test_force_maybe_swapped \
 	rust_sched_hotplug_test_edge \
 	rust_sched_hotplug_test_find_hop \
 	rust_sched_hotplug_test_llc_decision \
@@ -1906,6 +1909,10 @@ rust_unexported_symbols := \
 	mapping_large_folio_support \
 	mapping_pmd_folio_support \
 	mapping_max_folio_size \
+	remove_mapping \
+	check_move_unevictable_folios \
+	folio_free_swap \
+	rust_reclaim_migration_writeback_remove_mapping \
 	rust_skb_fragment_test_reset \
 	rust_skb_fragment_test_fail_next \
 	rust_skb_fragment_test_force_high_order_failure \

@@ -1749,6 +1749,46 @@ Folio page-cache classification
   fallback behavior, a clean focused and diagnostic matrix, and a successful
   production ABI probe.
 
+Reclaim and swap-release state
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-wave5-reclaim-migration-writeback-state`.
+
+  Rust directly defines ``remove_mapping()``,
+  ``check_move_unevictable_folios()``, and ``folio_free_swap()``. Rust owns
+  swap-cache versus page-cache lock selection, refcount freeze and dirty
+  rollback, workingset shadow creation, page-cache and swap-cache deletion
+  order, xarray and inode unlock order, ``free_folio`` dispatch, unevictable
+  LRU isolation and rescue, swap writeback and suspended-storage rejection,
+  remaining-swap rejection, swap-cache deletion, and dirty publication. C
+  retains folio, mapping, swap, LRU, refcount, xarray, and callback layouts,
+  narrow lock, field, swap, LRU, accounting, and callback helpers, the
+  ``folio_swapcache_freeable()`` helper used by another swap path, export
+  metadata, and the complete C fallback. Fallback and C-only configurations
+  retain the original production functions.
+
+  Test: Native, fallback, C-only, KASAN, and PREEMPT_RT with lockdep passed
+  the focused suite at SMP1 and SMP4. The ten boots passed 81 cases with five
+  expected SMP1 concurrency skips. The success case used a real 64 MiB swap
+  area and verified final swap-cache deletion and dirty publication.
+
+  Symbol inspection shows that Native, KASAN, and PREEMPT_RT define all
+  production and internal entries in ``rust/kernel.o``. Fallback and C-only
+  retain the original C definitions. ``check_move_unevictable_folios()``
+  remains a GPL-only export. ``remove_mapping()``, ``folio_free_swap()``, the
+  internal shrinker entry, helpers, and test selectors remain unexported. A
+  GPL module calls the empty-batch production entry on a test-disabled SMP4
+  image.
+
+  Risk: A lock-order or refcount mistake can race a mapping change or release
+  a live folio. A dirty or shadow rollback mistake can lose file data or
+  refault history. An LRU rescue mistake can corrupt unevictable accounting.
+  A swap release error can free storage that still has a mapping or reuse
+  storage while writeback is active. The exit condition is one production
+  definition per entry in every configuration class, unchanged lock and
+  refcount contracts, a real successful swap-release fixture, unchanged
+  export classes, and a clean focused and diagnostic matrix.
+
 Address-space mapping teardown
   Status: ``migrated``.
 
