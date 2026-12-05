@@ -205,7 +205,8 @@ static void slab_cache_merge_alias(struct kunit *test)
 	struct kmem_cache *first;
 	struct kmem_cache *second;
 
-	if (!rust_helper_slab_test_merge_enabled()) {
+	if (IS_ENABLED(CONFIG_KASAN) ||
+	    !rust_helper_slab_test_merge_enabled()) {
 		kunit_skip(test, "slab cache merging is disabled");
 		return;
 	}
