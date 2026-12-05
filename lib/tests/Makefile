@@ -103,6 +103,7 @@ obj-$(CONFIG_RECLAIM_MIGRATION_WRITEBACK_STATE_KUNIT_TEST) += test_reclaim_migra
 obj-$(CONFIG_SLAB_CACHE_LIFECYCLE_KUNIT_TEST) += slab_cache_lifecycle_kunit.o
 obj-$(CONFIG_SLAB_OBJECT_ALLOC_KUNIT_TEST) += slab_object_alloc_kunit.o
 obj-$(CONFIG_SLAB_OBJECT_FREE_KUNIT_TEST) += slab_object_free_kunit.o
+obj-$(CONFIG_SLAB_OBJECT_LAYOUT_STATE_KUNIT_TEST) += test_slab_object_layout_state.o
 obj-$(CONFIG_VMALLOC_AREA_LIFECYCLE_KUNIT_TEST) += vmalloc_area_lifecycle_kunit.o
 obj-$(CONFIG_FILEMAP_PAGE_CACHE_KUNIT_TEST) += filemap_page_cache_kunit.o
 obj-$(CONFIG_PAGE_FAULT_CORE_KUNIT_TEST) += page_fault_core_kunit.o

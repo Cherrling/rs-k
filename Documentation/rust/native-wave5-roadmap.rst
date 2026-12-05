@@ -492,11 +492,18 @@ Stage E: memory management and VFS object state
   metadata, and the complete C fallback.
 
 ``slab-object-layout-state``
+  Status: ``complete`` on 2026-12-06. Evidence:
+  :doc:`native-wave5-slab-object-layout-state`.
+
   Direct entries: ``slab_is_available()``, ``kmem_cache_free_bulk()``,
   ``kfree_nolock()``, and ``kfree_sensitive()``.
 
-  Rust owns availability and bulk/special free policy. C retains freelists,
-  sheaves, sanitizers, memory cgroups, and page classification.
+  Rust owns availability, sensitive clear and release, no-lock hook order and
+  deferred release, sheaf and detached-freelist selection, remote and local
+  bulk partition, batch slowpath fallback, and caller propagation. C retains
+  layouts, page classification, sanitizers, memory cgroups, sheaves,
+  detached-freelist construction, statistics, backend release primitives, and
+  the complete C fallback.
 
 ``dentry-inode-lock-state``
   Direct entries: ``d_inode()``, ``d_inode_rcu()``, ``d_is_negative()``,

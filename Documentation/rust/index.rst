@@ -155,6 +155,7 @@ more details.
     native-wave5-buddy-zone-allocator-state
     native-wave5-folio-page-cache-state
     native-wave5-reclaim-migration-writeback-state
+    native-wave5-slab-object-layout-state
     native-port-coverage
     dup-task-struct
     task-teardown

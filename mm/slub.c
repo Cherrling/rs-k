@@ -22,6 +22,7 @@
 #include <linux/slab.h>
 #include <linux/slab-object-alloc-rust.h>
 #include <linux/slab-object-free-rust.h>
+#include <linux/slab-object-layout-state-rust.h>
 #include "slab.h"
 #include <linux/vmalloc.h>
 #include <linux/proc_fs.h>
@@ -6492,6 +6493,7 @@ no_empty:
  * Unlike free_to_pcs() this includes the calls to all necessary hooks
  * and the fallback to freeing to slab pages.
  */
+#ifndef CONFIG_RUST_SLAB_OBJECT_LAYOUT_STATE
 static void free_to_pcs_bulk(struct kmem_cache *s, size_t size, void **p)
 {
 	bool init = slab_want_init_on_free(s);
@@ -6551,6 +6553,7 @@ static void free_to_pcs_bulk(struct kmem_cache *s, size_t size, void **p)
 		stat_add(s, FREE_SLOWPATH, remote_nr);
 	}
 }
+#endif /* !CONFIG_RUST_SLAB_OBJECT_LAYOUT_STATE */
 
 /*
  * In PREEMPT_RT irq_work runs in per-cpu kthread, so it's safe
@@ -7063,6 +7066,7 @@ EXPORT_SYMBOL(kfree);
  * will miss kmemleak/kfence book keeping and will cause false positives.
  * large_kmalloc is not supported either.
  */
+#ifndef CONFIG_RUST_SLAB_OBJECT_LAYOUT_STATE
 void kfree_nolock(const void *object)
 {
 	struct slab *slab;
@@ -7120,6 +7124,7 @@ void kfree_nolock(const void *object)
 	 */
 	defer_free(s, x);
 }
+#endif
 EXPORT_SYMBOL_GPL(kfree_nolock);
 
 static __always_inline __realloc_size(2) void *
@@ -7484,7 +7489,170 @@ static void __kmem_cache_free_bulk(struct kmem_cache *s, size_t size, void **p)
 	} while (likely(size));
 }
 
+#ifdef CONFIG_RUST_SLAB_OBJECT_LAYOUT_STATE
+
+#ifdef CONFIG_SLAB_OBJECT_LAYOUT_STATE_KUNIT_TEST
+static struct task_struct *rust_slab_layout_test_owner;
+static unsigned int rust_slab_layout_test_failures;
+static unsigned int rust_slab_layout_test_failure_count_value;
+
+bool rust_helper_slab_layout_test_failure(unsigned int stage)
+{
+	if (READ_ONCE(rust_slab_layout_test_owner) != current ||
+	    READ_ONCE(rust_slab_layout_test_failures) != stage)
+		return false;
+
+	WRITE_ONCE(rust_slab_layout_test_failures, 0);
+	rust_slab_layout_test_failure_count_value++;
+	return true;
+}
+
+void rust_slab_layout_test_fail_next(unsigned int stage)
+{
+	WRITE_ONCE(rust_slab_layout_test_failures, stage);
+	WRITE_ONCE(rust_slab_layout_test_owner, current);
+}
+
+void rust_slab_layout_test_reset(void)
+{
+	WRITE_ONCE(rust_slab_layout_test_owner, NULL);
+	WRITE_ONCE(rust_slab_layout_test_failures, 0);
+	rust_slab_layout_test_failure_count_value = 0;
+}
+
+unsigned int rust_slab_layout_test_failure_count(void)
+{
+	return rust_slab_layout_test_failure_count_value;
+}
+#endif
+
+bool rust_helper_slab_layout_is_zero_or_null(const void *object)
+{
+	return ZERO_OR_NULL_PTR(object);
+}
+
+struct slab *rust_helper_slab_layout_virt_to_slab(const void *object)
+{
+	return virt_to_slab(object);
+}
+
+struct kmem_cache *rust_helper_slab_layout_slab_cache(const struct slab *slab)
+{
+	return slab->slab_cache;
+}
+
+void rust_helper_slab_layout_warn_large_kmalloc(void)
+{
+	WARN_ONCE(1, "large_kmalloc is not supported by kfree_nolock()");
+}
+
+void rust_helper_slab_layout_memcg_free(struct kmem_cache *s, struct slab *slab,
+					void **objects)
+{
+	memcg_slab_free_hook(s, slab, objects, 1);
+}
+
+void rust_helper_slab_layout_alloc_tag_free(struct kmem_cache *s,
+					    struct slab *slab, void **objects)
+{
+	alloc_tagging_slab_free_hook(s, slab, objects, 1);
+}
+
+bool rust_helper_slab_layout_slab_free_hook(struct kmem_cache *s, void *object,
+					    bool init)
+{
+	return slab_free_hook(s, object, init, false);
+}
+
+void rust_helper_slab_layout_kmsan_free(struct kmem_cache *s, void *object)
+{
+	kmsan_slab_free(s, object);
+}
+
+bool rust_helper_slab_layout_kasan_pre_free(struct kmem_cache *s, void *object)
+{
+	return kasan_slab_pre_free(s, object);
+}
+
+void rust_helper_slab_layout_kasan_free_noquarantine(struct kmem_cache *s,
+						     void *object)
+{
+	kasan_slab_free(s, object, false, false, true);
+}
+
+bool rust_helper_slab_layout_can_free_to_pcs(struct slab *slab)
+{
+	return can_free_to_pcs(slab);
+}
+
+bool rust_helper_slab_layout_free_to_pcs(struct kmem_cache *s, void *object,
+					 bool allow_spin)
+{
+	return free_to_pcs(s, object, allow_spin);
+}
+
+void rust_helper_slab_layout_defer_free(struct kmem_cache *s, void *object)
+{
+	defer_free(s, object);
+}
+
+bool rust_helper_slab_layout_cache_has_sheaves(struct kmem_cache *s)
+{
+	return cache_has_sheaves(s);
+}
+
+bool rust_helper_slab_layout_want_init_on_free(struct kmem_cache *s)
+{
+	return slab_want_init_on_free(s);
+}
+
+unsigned int rust_helper_slab_layout_free_to_pcs_batch(struct kmem_cache *s,
+						       size_t size,
+						       void **objects)
+{
+	return __free_to_pcs_batch(s, size, objects);
+}
+
+void rust_helper_slab_layout_free_backend_bulk(struct kmem_cache *s,
+					       size_t size, void **objects)
+{
+	__kmem_cache_free_bulk(s, size, objects);
+}
+
+void rust_helper_slab_layout_stat_free_slowpath(struct kmem_cache *s,
+						size_t objects)
+{
+	stat_add(s, FREE_SLOWPATH, objects);
+}
+
+size_t rust_helper_slab_layout_build_detached_freelist(
+	struct kmem_cache *s, size_t size, void **objects,
+	struct rust_slab_detached_freelist *detached)
+{
+	struct detached_freelist df;
+
+	size = build_detached_freelist(s, size, objects, &df);
+	detached->slab = df.slab;
+	detached->tail = df.tail;
+	detached->freelist = df.freelist;
+	detached->cnt = df.cnt;
+	detached->s = df.s;
+
+	return size;
+}
+
+void rust_helper_slab_layout_slab_free_bulk(struct kmem_cache *s,
+					    struct slab *slab, void *head,
+					    void *tail, void **objects,
+					    int count, unsigned long caller)
+{
+	slab_free_bulk(s, slab, head, tail, objects, count, caller);
+}
+
+#endif /* CONFIG_RUST_SLAB_OBJECT_LAYOUT_STATE */
+
 /* Note that interrupts must be enabled when calling this function. */
+#ifndef CONFIG_RUST_SLAB_OBJECT_LAYOUT_STATE
 void kmem_cache_free_bulk(struct kmem_cache *s, size_t size, void **p)
 {
 	if (!size)
@@ -7510,6 +7678,7 @@ void kmem_cache_free_bulk(struct kmem_cache *s, size_t size, void **p)
 			       df.cnt, _RET_IP_);
 	} while (likely(size));
 }
+#endif
 EXPORT_SYMBOL(kmem_cache_free_bulk);
 
 static unsigned int

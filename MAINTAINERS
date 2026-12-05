@@ -24434,6 +24434,7 @@ F:	Documentation/rust/native-wave5-cpupri-topology-mask-state.rst
 F:	Documentation/rust/native-wave5-fair-entity-hierarchy-state.rst
 F:	Documentation/rust/native-wave5-folio-page-cache-state.rst
 F:	Documentation/rust/native-wave5-reclaim-migration-writeback-state.rst
+F:	Documentation/rust/native-wave5-slab-object-layout-state.rst
 F:	Documentation/rust/native-wave5-hrtimer-clockevent-state.rst
 F:	Documentation/rust/native-wave5-irq-descriptor-action-state.rst
 F:	Documentation/rust/native-wave5-irq-resend-spurious-state.rst
@@ -25973,14 +25974,17 @@ F:	Documentation/mm/slab.rst
 F:	Documentation/rust/native-slab-cache-lifecycle.rst
 F:	Documentation/rust/native-slab-object-alloc.rst
 F:	Documentation/rust/native-slab-object-free.rst
+F:	Documentation/rust/native-wave5-slab-object-layout-state.rst
 F:	include/linux/mempool.h
 F:	include/linux/slab-cache-lifecycle-rust.h
 F:	include/linux/slab-object-alloc-rust.h
 F:	include/linux/slab-object-free-rust.h
+F:	include/linux/slab-object-layout-state-rust.h
 F:	include/linux/slab.h
 F:	lib/tests/slab_cache_lifecycle_kunit.c
 F:	lib/tests/slab_object_alloc_kunit.c
 F:	lib/tests/slab_object_free_kunit.c
+F:	lib/tests/test_slab_object_layout_state.c
 F:	lib/tests/slub_kunit.c
 F:	mm/failslab.c
 F:	mm/mempool.c
@@ -25990,6 +25994,7 @@ F:	mm/slub.c
 F:	rust/kernel/slab_cache_lifecycle.rs
 F:	rust/kernel/slab_object_alloc.rs
 F:	rust/kernel/slab_object_free.rs
+F:	rust/kernel/slab_object_layout_state.rs
 F:	scripts/gdb/linux/slab.py
 F:	tools/cgroup/memcg_slabinfo.py
 F:	tools/include/linux/slab.h

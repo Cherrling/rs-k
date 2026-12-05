@@ -5091,6 +5091,50 @@ the slab or page release path. A wrong trace, KASAN, memory-cgroup, KFENCE, or
 free-hook order can attach diagnostics to released memory or bypass required
 accounting.
 
+Slab object layout state
+------------------------
+
+Status: ``migrated``.
+
+Evidence: :doc:`native-wave5-slab-object-layout-state`.
+
+Rust directly defines ``slab_is_available()``, ``kfree_sensitive()``,
+``kfree_nolock()``, and ``kmem_cache_free_bulk()``.
+
+Rust owns slab availability, sensitive range clearing and release, no-lock
+sentinel and large-allocation rejection, memory-cgroup and allocation-tag
+hook order, KMSAN and KASAN ordering, deferred no-lock release, sheaf and
+detached-freelist selection, in-place bulk partitioning, sheaf batch loops,
+backend slowpath fallback, remote release order, and caller propagation.
+
+C retains slab, cache, page, and detached-freelist layouts, page-to-slab
+lookup, ``ksize()``, KASAN and KMSAN hooks, memory-cgroup and allocation-tag
+hooks, sheaves, statistics, deferred release, backend bulk free, export
+metadata, and the complete C fallback. The helper ABI is in
+``include/linux/slab-object-layout-state-rust.h``.
+
+Test: Native, fallback, C-only, KASAN, and PREEMPT_RT with lockdep passed the
+focused suite at SMP1 and SMP4. The ten boots passed 91 cases with five
+expected SMP1 concurrency skips. Ten adjacent SMP4 boots passed 208 cases with
+15 expected environment skips across the slab cache, object allocation,
+object free, layout-state, and SLUB suites.
+
+Native, KASAN, and PREEMPT_RT define all four entries in ``rust/kernel.o``.
+Fallback and C-only retain the original definitions. ``kfree_sensitive()``
+and ``kmem_cache_free_bulk()`` remain ordinary exports.
+``kfree_nolock()`` remains GPL-only. ``slab_is_available()`` remains
+unexported. External proprietary and GPL modules build against every
+configuration. A production image with test selectors disabled loads both
+modules and runs all three exported probes.
+
+Risk: A wrong sensitive range can leave secret data in padding. A wrong
+no-lock decision can take a forbidden lock or release an unsupported large
+allocation. A wrong slab partition can lose, duplicate, or release an object
+through the wrong path. A wrong sheaf or detached-freelist boundary can
+corrupt a freelist. The exit condition is one production definition per entry,
+unchanged hook order and export classes, a clean focused and adjacent matrix,
+and a successful production ABI probe.
+
 Vmalloc area lifecycle
 ----------------------
 

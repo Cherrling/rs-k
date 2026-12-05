@@ -49,7 +49,7 @@ unsafe fn free_to_slab(cache: *mut Cache, slab: *mut Slab, object: *mut c_void, 
 /// # Safety
 ///
 /// `object` must be NULL, `ZERO_SIZE_PTR`, or an owned kmalloc or slab object.
-unsafe fn kfree_impl(object: *const c_void, caller: usize) {
+pub(crate) unsafe fn kfree_with_caller(object: *const c_void, caller: usize) {
     // SAFETY: Tracing accepts the original object pointer, including NULL.
     unsafe { bindings::rust_helper_slab_free_trace_kfree(caller, object) };
 
@@ -122,5 +122,5 @@ unsafe extern "C" fn kfree(object: *const c_void) {
     // Preserve the free caller address across the Rust entry.
     let caller = core::intrinsics::return_address() as usize;
     // SAFETY: The caller supplies an owned allocation or a free sentinel.
-    unsafe { kfree_impl(object, caller) }
+    unsafe { kfree_with_caller(object, caller) }
 }

@@ -625,11 +625,13 @@ rust_non_gpl_exports := \
 	__kmalloc_node_noprof \
 	__kmem_cache_create_args \
 	kfree \
+	kfree_sensitive \
 	kmem_cache_alloc_lru_noprof \
 	kmem_cache_alloc_node_noprof \
 	kmem_cache_alloc_noprof \
 	kmem_cache_destroy \
 	kmem_cache_free \
+	kmem_cache_free_bulk \
 	kmem_cache_shrink \
 	vfree \
 	vmap \
@@ -1053,6 +1055,7 @@ rust_non_gpl_exports := \
 # Rust-defined production symbols that must not receive automatic exports.
 rust_unexported_symbols := \
 	sem_last_holder \
+	slab_is_available \
 	devm_mutex_release \
 	rust_mutex_test_fail_devm_add \
 	rust_mutex_test_should_fail_devm_add \
@@ -1936,7 +1939,8 @@ rust_c_gpl_exports := \
 	skb_append_pagefrags
 
 rust_c_gpl_exports += \
-	sched_numa_find_nth_cpu
+	sched_numa_find_nth_cpu \
+	kfree_nolock
 
 # Preserve the ordinary export class of these Rust-defined networking
 # entries.

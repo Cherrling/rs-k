@@ -3558,6 +3558,30 @@ config RUST_SLAB_OBJECT_FREE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_SLAB_OBJECT_LAYOUT_STATE
+	bool "Rust implementation of slab object layout state"
+	depends on RUST && SLUB && RUST_SLAB_OBJECT_FREE
+	default y
+	help
+	  Use Rust to directly define slab availability, sensitive free,
+	  no-lock free, and bulk free policy.
+
+	  Rust owns sentinel and large-allocation rejection, sensitive zeroing
+	  and release, no-lock hook ordering and deferred release, sheaf and
+	  detached-freelist selection, batch partitioning, remote-object
+	  handling, and bulk-loop termination.
+
+	  C retains slab-state and cache layouts, page-to-slab lookup, detached
+	  freelist construction, per-CPU sheaves, memory-cgroup and allocation
+	  tagging hooks, KASAN, KMSAN, KFENCE, statistics, and freelist release
+	  primitives.
+
+	  The complete C implementation remains available when this option is
+	  disabled.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_VMALLOC_AREA_LIFECYCLE
 	bool "Rust implementation of vmalloc area lifecycle"
 	depends on RUST && MMU

@@ -6,6 +6,7 @@
  */
 #include <linux/slab.h>
 #include <linux/slab-cache-lifecycle-rust.h>
+#include <linux/slab-object-layout-state-rust.h>
 
 #include <linux/mm.h>
 #include <linux/poison.h>
@@ -1041,10 +1042,22 @@ int rust_helper_slab_cache_shrink_impl(struct kmem_cache *s)
 
 #endif /* CONFIG_RUST_SLAB_CACHE_LIFECYCLE */
 
+#ifndef CONFIG_RUST_SLAB_OBJECT_LAYOUT_STATE
 bool slab_is_available(void)
 {
 	return slab_state >= UP;
 }
+#endif
+
+#ifdef CONFIG_RUST_SLAB_OBJECT_LAYOUT_STATE
+
+unsigned int rust_helper_slab_layout_state(void)
+{
+	BUILD_BUG_ON(UP != RUST_SLAB_LAYOUT_STATE_UP);
+	return slab_state;
+}
+
+#endif /* CONFIG_RUST_SLAB_OBJECT_LAYOUT_STATE */
 
 #ifdef CONFIG_PRINTK
 static void kmem_obj_info(struct kmem_obj_info *kpp, void *object, struct slab *slab)
@@ -1684,6 +1697,7 @@ module_init(slab_proc_init);
  * deal bigger than the requested buffer size passed to kmalloc(). So be
  * careful when using this function in performance sensitive code.
  */
+#ifndef CONFIG_RUST_SLAB_OBJECT_LAYOUT_STATE
 void kfree_sensitive(const void *p)
 {
 	size_t ks;
@@ -1696,7 +1710,27 @@ void kfree_sensitive(const void *p)
 	}
 	kfree(mem);
 }
+#endif
 EXPORT_SYMBOL(kfree_sensitive);
+
+#ifdef CONFIG_RUST_SLAB_OBJECT_LAYOUT_STATE
+
+size_t rust_helper_slab_layout_ksize(const void *object)
+{
+	return ksize(object);
+}
+
+void rust_helper_slab_layout_kasan_unpoison(const void *object, size_t size)
+{
+	kasan_unpoison_range(object, size);
+}
+
+void rust_helper_slab_layout_memzero_explicit(void *object, size_t size)
+{
+	memzero_explicit(object, size);
+}
+
+#endif /* CONFIG_RUST_SLAB_OBJECT_LAYOUT_STATE */
 
 #ifdef CONFIG_BPF_SYSCALL
 #include <linux/btf.h>
