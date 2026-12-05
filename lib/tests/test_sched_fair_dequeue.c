@@ -163,6 +163,7 @@ static void sched_fair_dequeue_failure_injection(struct kunit *test)
 	struct sched_fair_dequeue_worker worker;
 	struct task_struct *task;
 	unsigned int target = TEST_STAGE_ENTRY;
+	unsigned int miss_stage = RUST_SCHED_FAIR_DEQUEUE_STAGE_COUNT;
 	bool consumed;
 
 	rust_sched_fair_dequeue_test_reset();
@@ -172,12 +173,12 @@ static void sched_fair_dequeue_failure_injection(struct kunit *test)
 	KUNIT_EXPECT_FALSE(test,
 			   rust_sched_fair_dequeue_test_should_fail(target));
 
-	rust_sched_fair_dequeue_test_fail_next(TEST_STAGE_RETURN);
+	rust_sched_fair_dequeue_test_fail_next(miss_stage);
 	consumed = rust_sched_fair_dequeue_test_should_fail(TEST_STAGE_ENTRY);
 	KUNIT_EXPECT_FALSE(test, consumed);
-	consumed = rust_sched_fair_dequeue_test_should_fail(TEST_STAGE_RETURN);
+	consumed = rust_sched_fair_dequeue_test_should_fail(miss_stage);
 	KUNIT_EXPECT_TRUE(test, consumed);
-	consumed = rust_sched_fair_dequeue_test_should_fail(TEST_STAGE_RETURN);
+	consumed = rust_sched_fair_dequeue_test_should_fail(miss_stage);
 	KUNIT_EXPECT_FALSE(test, consumed);
 }
 #endif

@@ -4,7 +4,9 @@
 
 #include <linux/completion.h>
 #include <linux/delay.h>
+#include <linux/jiffies.h>
 #include <linux/kthread.h>
+#include <linux/processor.h>
 #include <linux/sched.h>
 #include <linux/sched-rust.h>
 
@@ -26,7 +28,10 @@ static int sched_fair_tick_worker_fn(void *data)
 	atomic_inc(&worker->loops);
 	complete(&worker->started);
 	while (!kthread_should_stop()) {
-		usleep_range(100, 200);
+		unsigned long end = jiffies + 1;
+
+		while (time_before(jiffies, end))
+			cpu_relax();
 		cond_resched();
 		atomic_inc(&worker->loops);
 	}
@@ -53,6 +58,7 @@ sched_fair_tick_start_workers(struct kunit *test,
 		KUNIT_ASSERT_EQ(test, 1, wake_up_process(tasks[i]));
 	for (i = 0; i < count; i++)
 		wait_for_completion(&workers[i].started);
+	msleep(20);
 	for (i = 0; i < count; i++)
 		KUNIT_EXPECT_EQ(test, 0, kthread_stop(tasks[i]));
 }

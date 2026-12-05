@@ -75,6 +75,8 @@ static int sched_numa_worker_thread(void *data)
 	}
 
 	atomic_inc(worker->done);
+	while (!kthread_should_stop())
+		cond_resched();
 	return 0;
 }
 
