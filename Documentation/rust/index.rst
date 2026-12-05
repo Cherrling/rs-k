@@ -157,6 +157,7 @@ more details.
     native-wave5-reclaim-migration-writeback-state
     native-wave5-slab-object-layout-state
     native-wave5-dentry-inode-lock-state
+    native-wave5-stage-e
     native-port-coverage
     dup-task-struct
     task-teardown

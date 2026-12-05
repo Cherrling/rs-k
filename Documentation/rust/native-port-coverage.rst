@@ -1755,8 +1755,9 @@ Reclaim and swap-release state
   Evidence: :doc:`native-wave5-reclaim-migration-writeback-state`.
 
   Rust directly defines ``remove_mapping()``,
-  ``check_move_unevictable_folios()``, and ``folio_free_swap()``. Rust owns
-  swap-cache versus page-cache lock selection, refcount freeze and dirty
+  ``check_move_unevictable_folios()``, ``folio_free_swap()``, and the internal
+  ``rust_reclaim_migration_writeback_remove_mapping()`` shrinker entry. Rust
+  owns swap-cache versus page-cache lock selection, refcount freeze and dirty
   rollback, workingset shadow creation, page-cache and swap-cache deletion
   order, xarray and inode unlock order, ``free_folio`` dispatch, unevictable
   LRU isolation and rescue, swap writeback and suspended-storage rejection,
@@ -5171,6 +5172,24 @@ Risk: A wrong dentry type mask can invert negative or positive
 classification. A missing read-once access can expose a torn RCU pointer. A
 wrong lock primitive can violate rwsem ownership, invert trylock results, or
 report a held lock as free.
+
+Wave 5 Stage E gate
+-------------------
+
+Status: ``passed``.
+
+Evidence: :doc:`native-wave5-stage-e`.
+
+The integrated matrix ran all seven Stage E suites in one boot for each
+diagnostic configuration at SMP1 and SMP4. The ten boots passed 486 of 526
+selected cases and skipped 40 expected SMP1 concurrency cases. The matrix
+included a real 64 MiB swap device for reclaim and swap-cache release.
+
+Native, KASAN, PREEMPT_RT with lockdep, and production define all 39 Stage E
+entries in Rust. Fallback and C-only Rust objects define none. The production
+image preserves 25 ordinary exports and two GPL-only exports. Eight external
+modules cover every exported class and all return status zero. The production
+image contains no Stage E test object, suite, or selector.
 
 Vmalloc area lifecycle
 ----------------------

@@ -481,7 +481,8 @@ Stage E: memory management and VFS object state
   :doc:`native-wave5-reclaim-migration-writeback-state`.
 
   Direct entries: ``remove_mapping()``, ``check_move_unevictable_folios()``,
-  and ``folio_free_swap()``.
+  ``folio_free_swap()``, and the internal
+  ``rust_reclaim_migration_writeback_remove_mapping()`` shrinker entry.
 
   Rust owns mapping-lock selection, refcount freeze and rollback, dirty
   rollback, shadow creation, deletion and unlock order, callback dispatch,
@@ -518,6 +519,18 @@ Stage E: memory management and VFS object state
   result propagation, and lock-held inspection. C retains dentry and inode
   layouts, read-once and RCU primitives, the inode `i_rwsem` implementation,
   the complete inline module fallback, and filesystem callbacks.
+
+Stage E gate
+~~~~~~~~~~~~
+
+Status: ``passed`` on 2026-12-06. Evidence:
+:doc:`native-wave5-stage-e`.
+
+All seven packages are complete. The final ten-boot matrix executed 526
+selected cases, passed 486, and skipped 40 expected SMP1 concurrency cases.
+The integrated boot covers address-space and VMA flags, buddy allocation,
+folio page-cache classification, real reclaim swap release, slab object
+release, and built-in dentry and inode-lock state.
 
 Stage F: signals, block I/O, and networking
 -------------------------------------------
