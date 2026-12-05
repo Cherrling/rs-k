@@ -506,12 +506,18 @@ Stage E: memory management and VFS object state
   the complete C fallback.
 
 ``dentry-inode-lock-state``
+  Status: ``complete`` on 2026-12-06. Evidence:
+  :doc:`native-wave5-dentry-inode-lock-state`.
+
   Direct entries: ``d_inode()``, ``d_inode_rcu()``, ``d_is_negative()``,
   ``d_is_positive()``, ``inode_lock()``, ``inode_unlock()``,
   ``inode_trylock()``, and ``inode_is_locked()``.
 
-  Rust owns dentry type and inode-lock wrappers. C retains dentry and inode
-  layouts, RCU, seals, rwsem implementation, and filesystem callbacks.
+  Rust owns dentry inode pointer selection, read-once RCU access, miss and
+  positive classification, exclusive lock acquisition and release, trylock
+  result propagation, and lock-held inspection. C retains dentry and inode
+  layouts, read-once and RCU primitives, the inode `i_rwsem` implementation,
+  the complete inline module fallback, and filesystem callbacks.
 
 Stage F: signals, block I/O, and networking
 -------------------------------------------

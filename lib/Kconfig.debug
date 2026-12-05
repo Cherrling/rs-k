@@ -3387,6 +3387,21 @@ config INODE_LIFECYCLE_KUNIT_TEST
 
 	  If unsure, say N.
 
+config DENTRY_INODE_LOCK_STATE_KUNIT_TEST
+	bool "KUnit test for dentry and inode-lock state" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit tests for dentry inode accessors, dentry
+	  type classification, exclusive inode locking, trylock contention,
+	  failure propagation, and concurrent lock acquisition.
+
+	  The failure-injection case runs only with the native Rust
+	  implementation. The behavior cases run with either the C
+	  implementation or the native Rust implementation selected.
+
+	  If unsure, say N.
+
 config SUPERBLOCK_LIFECYCLE_KUNIT_TEST
 	bool "KUnit test for superblock lifecycle" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y

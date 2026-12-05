@@ -5135,6 +5135,43 @@ corrupt a freelist. The exit condition is one production definition per entry,
 unchanged hook order and export classes, a clean focused and adjacent matrix,
 and a successful production ABI probe.
 
+Dentry and inode-lock state
+---------------------------
+
+Status: ``migrated``.
+
+Evidence: :doc:`native-wave5-dentry-inode-lock-state`.
+
+Rust directly defines ``d_inode()``, ``d_inode_rcu()``, ``d_is_negative()``,
+``d_is_positive()``, ``inode_lock()``, ``inode_unlock()``,
+``inode_trylock()``, and ``inode_is_locked()`` for built-in callers.
+
+Rust owns normal inode pointer selection, read-once RCU selection, dentry miss
+and positive classification, exclusive lock acquisition and release, trylock
+result propagation, lock-held inspection, and test-only trylock failure
+injection.
+
+C retains dentry and inode layouts, read-once and RCU field access, the inode
+``i_rwsem`` implementation, filesystem callbacks, and the complete static
+inline implementation selected for loadable modules. The helper ABI is in
+``include/linux/dentry-inode-lock-state-rust.h``.
+
+Test: Native, fallback, C-only, KASAN, and PREEMPT_RT with lockdep passed the
+focused suite at SMP1 and SMP4. The ten boots passed 31 cases with five
+expected SMP1 concurrency skips. Twenty adjacent SMP4 boots passed 132 cases
+across dentry, inode, namei, and vfsmount suites.
+
+Native, KASAN, and PREEMPT_RT define all eight entries in ``rust/kernel.o``.
+Fallback and C-only retain the inline definitions. No entry or helper is
+exported. A proprietary module that calls all eight entries builds against
+every configuration and imports none of the new symbols. The production SMP4
+image loads and runs that module with test selectors disabled.
+
+Risk: A wrong dentry type mask can invert negative or positive
+classification. A missing read-once access can expose a torn RCU pointer. A
+wrong lock primitive can violate rwsem ownership, invert trylock results, or
+report a held lock as free.
+
 Vmalloc area lifecycle
 ----------------------
 

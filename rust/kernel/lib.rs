@@ -110,6 +110,8 @@ mod cred_lifecycle;
 pub mod debugfs;
 #[cfg(CONFIG_RUST_DEC_AND_LOCK)]
 mod dec_and_lock;
+#[cfg(CONFIG_RUST_DENTRY_INODE_LOCK_STATE)]
+mod dentry_inode_lock_state;
 #[cfg(CONFIG_RUST_DENTRY_LIFECYCLE)]
 mod dentry_lifecycle;
 pub mod device;

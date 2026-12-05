@@ -493,21 +493,29 @@ static inline bool d_is_file(const struct dentry *dentry)
 	return d_is_reg(dentry) || d_is_special(dentry);
 }
 
+#if defined(CONFIG_RUST_DENTRY_INODE_LOCK_STATE) && !defined(MODULE)
+bool d_is_negative(const struct dentry *dentry);
+#else
 static inline bool d_is_negative(const struct dentry *dentry)
 {
 	// TODO: check d_is_whiteout(dentry) also.
 	return d_is_miss(dentry);
 }
+#endif
 
 static inline bool d_flags_negative(unsigned flags)
 {
 	return (flags & DCACHE_ENTRY_TYPE) == DCACHE_MISS_TYPE;
 }
 
+#if defined(CONFIG_RUST_DENTRY_INODE_LOCK_STATE) && !defined(MODULE)
+bool d_is_positive(const struct dentry *dentry);
+#else
 static inline bool d_is_positive(const struct dentry *dentry)
 {
 	return !d_is_negative(dentry);
 }
+#endif
 
 /**
  * d_really_is_negative - Determine if a dentry is really negative (ignoring fallthroughs)
@@ -561,10 +569,14 @@ unsigned long vfs_pressure_ratio(unsigned long val);
  * This is the helper normal filesystems should use to get at their own inodes
  * in their own dentries and ignore the layering superimposed upon them.
  */
+#if defined(CONFIG_RUST_DENTRY_INODE_LOCK_STATE) && !defined(MODULE)
+struct inode *d_inode(const struct dentry *dentry);
+#else
 static inline struct inode *d_inode(const struct dentry *dentry)
 {
 	return dentry->d_inode;
 }
+#endif
 
 /**
  * d_inode_rcu - Get the actual inode of this dentry with READ_ONCE()
@@ -573,10 +585,14 @@ static inline struct inode *d_inode(const struct dentry *dentry)
  * This is the helper normal filesystems should use to get at their own inodes
  * in their own dentries and ignore the layering superimposed upon them.
  */
+#if defined(CONFIG_RUST_DENTRY_INODE_LOCK_STATE) && !defined(MODULE)
+struct inode *d_inode_rcu(const struct dentry *dentry);
+#else
 static inline struct inode *d_inode_rcu(const struct dentry *dentry)
 {
 	return READ_ONCE(dentry->d_inode);
 }
+#endif
 
 /**
  * d_backing_inode - Get upper or lower inode we should be using

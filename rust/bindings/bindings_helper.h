@@ -80,6 +80,7 @@
 #include <linux/dcache.h>
 #include <linux/debugfs.h>
 #include <linux/dec-and-lock-rust.h>
+#include <linux/dentry-inode-lock-state-rust.h>
 #include <linux/dentry-rust.h>
 #include <linux/device/faux.h>
 #include <linux/device-rust.h>

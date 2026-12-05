@@ -3022,6 +3022,28 @@ config RUST_INODE_LIFECYCLE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_DENTRY_INODE_LOCK_STATE
+	bool "Rust implementation of dentry and inode-lock state"
+	depends on RUST
+	default y
+	help
+	  Use Rust to directly define dentry inode accessors, dentry type
+	  tests, and exclusive inode-lock wrappers.
+
+	  Rust owns inode pointer selection, read-once RCU access, miss and
+	  positive type classification, exclusive lock acquisition and
+	  release, trylock result propagation, and lock-held inspection.
+
+	  C retains dentry and inode layouts, read-once and RCU primitives,
+	  the inode `i_rwsem` implementation, and the complete inline
+	  fallback used by loadable modules.
+
+	  The complete C implementation remains available when this option is
+	  disabled.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_SUPERBLOCK_LIFECYCLE
 	bool "Rust implementation of superblock lifecycle"
 	depends on RUST

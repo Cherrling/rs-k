@@ -20,7 +20,9 @@
 #include <linux/ratelimit.h>
 #include <linux/list_lru.h>
 #include <linux/iversion.h>
+#include <linux/dentry-inode-lock-state-rust.h>
 #include <linux/inode-rust.h>
+#include <linux/sched.h>
 #include <linux/rw_hint.h>
 #include <linux/seq_file.h>
 #include <linux/debugfs.h>
@@ -2464,6 +2466,65 @@ void rust_helper_inode_write_now(struct inode *inode)
 	write_inode_now(inode, 1);
 }
 #endif /* CONFIG_RUST_INODE_LIFECYCLE */
+
+#ifdef CONFIG_RUST_DENTRY_INODE_LOCK_STATE
+
+#ifdef CONFIG_DENTRY_INODE_LOCK_STATE_KUNIT_TEST
+static struct task_struct *rust_dentry_inode_lock_test_owner;
+static unsigned int rust_dentry_inode_lock_test_failures;
+static unsigned int rust_dentry_inode_lock_test_failure_count_value;
+
+bool rust_helper_dentry_inode_lock_test_failure(unsigned int stage)
+{
+	if (READ_ONCE(rust_dentry_inode_lock_test_owner) != current ||
+	    READ_ONCE(rust_dentry_inode_lock_test_failures) != stage)
+		return false;
+
+	WRITE_ONCE(rust_dentry_inode_lock_test_failures, 0);
+	rust_dentry_inode_lock_test_failure_count_value++;
+	return true;
+}
+
+void rust_dentry_inode_lock_test_fail_next(unsigned int stage)
+{
+	WRITE_ONCE(rust_dentry_inode_lock_test_failures, stage);
+	WRITE_ONCE(rust_dentry_inode_lock_test_owner, current);
+}
+
+void rust_dentry_inode_lock_test_reset(void)
+{
+	WRITE_ONCE(rust_dentry_inode_lock_test_owner, NULL);
+	WRITE_ONCE(rust_dentry_inode_lock_test_failures, 0);
+	rust_dentry_inode_lock_test_failure_count_value = 0;
+}
+
+unsigned int rust_dentry_inode_lock_test_failure_count(void)
+{
+	return rust_dentry_inode_lock_test_failure_count_value;
+}
+#endif
+
+void rust_helper_dentry_inode_lock_rwsem_down_write(struct inode *inode)
+{
+	down_write(&inode->i_rwsem);
+}
+
+int rust_helper_dentry_inode_lock_rwsem_trylock(struct inode *inode)
+{
+	return down_write_trylock(&inode->i_rwsem);
+}
+
+void rust_helper_dentry_inode_lock_rwsem_up_write(struct inode *inode)
+{
+	up_write(&inode->i_rwsem);
+}
+
+int rust_helper_dentry_inode_lock_rwsem_is_locked(struct inode *inode)
+{
+	return rwsem_is_locked(&inode->i_rwsem);
+}
+
+#endif /* CONFIG_RUST_DENTRY_INODE_LOCK_STATE */
 
 #ifdef CONFIG_BLOCK
 /**

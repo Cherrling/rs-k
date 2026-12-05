@@ -1021,20 +1021,28 @@ enum inode_i_mutex_lock_class
 	I_MUTEX_PARENT2,
 };
 
+#if defined(CONFIG_RUST_DENTRY_INODE_LOCK_STATE) && !defined(MODULE)
+void inode_lock(struct inode *inode);
+#else
 static inline void inode_lock(struct inode *inode)
 {
 	down_write(&inode->i_rwsem);
 }
+#endif
 
 static inline __must_check int inode_lock_killable(struct inode *inode)
 {
 	return down_write_killable(&inode->i_rwsem);
 }
 
+#if defined(CONFIG_RUST_DENTRY_INODE_LOCK_STATE) && !defined(MODULE)
+void inode_unlock(struct inode *inode);
+#else
 static inline void inode_unlock(struct inode *inode)
 {
 	up_write(&inode->i_rwsem);
 }
+#endif
 
 static inline void inode_lock_shared(struct inode *inode)
 {
@@ -1051,20 +1059,28 @@ static inline void inode_unlock_shared(struct inode *inode)
 	up_read(&inode->i_rwsem);
 }
 
+#if defined(CONFIG_RUST_DENTRY_INODE_LOCK_STATE) && !defined(MODULE)
+int inode_trylock(struct inode *inode);
+#else
 static inline int inode_trylock(struct inode *inode)
 {
 	return down_write_trylock(&inode->i_rwsem);
 }
+#endif
 
 static inline int inode_trylock_shared(struct inode *inode)
 {
 	return down_read_trylock(&inode->i_rwsem);
 }
 
+#if defined(CONFIG_RUST_DENTRY_INODE_LOCK_STATE) && !defined(MODULE)
+int inode_is_locked(struct inode *inode);
+#else
 static inline int inode_is_locked(struct inode *inode)
 {
 	return rwsem_is_locked(&inode->i_rwsem);
 }
+#endif
 
 static inline void inode_lock_nested(struct inode *inode, unsigned subclass)
 {

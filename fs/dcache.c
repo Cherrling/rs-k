@@ -32,6 +32,7 @@
 #include <linux/bit_spinlock.h>
 #include <linux/rculist_bl.h>
 #include <linux/list_lru.h>
+#include <linux/dentry-inode-lock-state-rust.h>
 #include <linux/dentry-rust.h>
 #include "internal.h"
 #include "mount.h"
@@ -1528,7 +1529,7 @@ bool rust_helper_dentry_is_positive(const struct dentry *dentry)
 
 bool rust_helper_dentry_is_negative(const struct dentry *dentry)
 {
-	return d_is_negative(dentry);
+	return d_flags_negative(READ_ONCE(dentry->d_flags));
 }
 
 bool rust_helper_dentry_unhashed(const struct dentry *dentry)
@@ -1678,6 +1679,21 @@ void rust_helper_dentry_free(struct dentry *dentry, bool use_rcu)
 		__d_free(&dentry->d_rcu);
 }
 #endif /* CONFIG_RUST_DENTRY_LIFECYCLE */
+
+#ifdef CONFIG_RUST_DENTRY_INODE_LOCK_STATE
+
+unsigned int rust_helper_dentry_inode_lock_flags(const struct dentry *dentry)
+{
+	return READ_ONCE(dentry->d_flags);
+}
+
+struct inode *
+rust_helper_dentry_inode_lock_inode_rcu(const struct dentry *dentry)
+{
+	return READ_ONCE(dentry->d_inode);
+}
+
+#endif /* CONFIG_RUST_DENTRY_INODE_LOCK_STATE */
 
 /**
  * enum d_walk_ret - action to take during tree walk

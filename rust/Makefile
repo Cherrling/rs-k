@@ -1056,6 +1056,14 @@ rust_non_gpl_exports := \
 rust_unexported_symbols := \
 	sem_last_holder \
 	slab_is_available \
+	d_inode \
+	d_inode_rcu \
+	d_is_negative \
+	d_is_positive \
+	inode_lock \
+	inode_unlock \
+	inode_trylock \
+	inode_is_locked \
 	devm_mutex_release \
 	rust_mutex_test_fail_devm_add \
 	rust_mutex_test_should_fail_devm_add \

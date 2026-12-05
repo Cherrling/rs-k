@@ -10078,6 +10078,7 @@ S:	Maintained
 T:	git https://git.kernel.org/pub/scm/linux/kernel/git/vfs/vfs.git
 F:	Documentation/driver-api/early-userspace/buffer-format.rst
 F:	Documentation/rust/native-dentry-lifecycle.rst
+F:	Documentation/rust/native-wave5-dentry-inode-lock-state.rst
 F:	Documentation/rust/native-fdtable-lifecycle.rst
 F:	Documentation/rust/native-file-lifecycle.rst
 F:	Documentation/rust/native-inode-lifecycle.rst
@@ -10094,6 +10095,7 @@ F:	Documentation/rust/native-unmount-propagation.rst
 F:	Documentation/rust/native-vfs-io.rst
 F:	Documentation/rust/native-vfsmount-lifecycle.rst
 F:	fs/*
+F:	include/linux/dentry-inode-lock-state-rust.h
 F:	include/linux/dentry-rust.h
 F:	include/linux/fdtable-rust.h
 F:	include/linux/file-lifecycle-rust.h
@@ -10117,6 +10119,7 @@ F:	include/uapi/linux/openat2.h
 F:	init/*initramfs*
 F:	init/do_mounts*
 F:	lib/tests/dentry_lifecycle_kunit.c
+F:	lib/tests/test_dentry_inode_lock_state.c
 F:	lib/tests/fdtable_lifecycle_kunit.c
 F:	lib/tests/file_lifecycle_kunit.c
 F:	lib/tests/inode_lifecycle_kunit.c
@@ -10132,6 +10135,7 @@ F:	lib/tests/path_lookup_kunit.c
 F:	lib/tests/superblock_lifecycle_kunit.c
 F:	lib/tests/vfs_io_kunit.c
 F:	lib/tests/vfsmount_lifecycle_kunit.c
+F:	rust/kernel/dentry_inode_lock_state.rs
 F:	rust/kernel/dentry_lifecycle.rs
 F:	rust/kernel/fdtable_lifecycle.rs
 F:	rust/kernel/file_lifecycle.rs
@@ -24431,6 +24435,7 @@ F:	Documentation/rust/native-wave5-cgroup-css-lifecycle.rst
 F:	Documentation/rust/native-wave5-closure-state-ownership.rst
 F:	Documentation/rust/native-wave5-completion-state-ownership.rst
 F:	Documentation/rust/native-wave5-cpupri-topology-mask-state.rst
+F:	Documentation/rust/native-wave5-dentry-inode-lock-state.rst
 F:	Documentation/rust/native-wave5-fair-entity-hierarchy-state.rst
 F:	Documentation/rust/native-wave5-folio-page-cache-state.rst
 F:	Documentation/rust/native-wave5-reclaim-migration-writeback-state.rst
