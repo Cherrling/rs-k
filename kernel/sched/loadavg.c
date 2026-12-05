@@ -7,6 +7,7 @@
  * great pains to make it work on big machines and tickless kernels.
  */
 #include <linux/sched/nohz.h>
+#include <linux/sched/loadavg-rust.h>
 #include "sched.h"
 
 /*
@@ -62,6 +63,70 @@ unsigned long calc_load_update;
 unsigned long avenrun[3];
 EXPORT_SYMBOL(avenrun); /* should be removed */
 
+#ifdef CONFIG_RUST_SCHED_LOAD_IDLE_BALANCE_STATE
+
+unsigned long rust_helper_sched_load_now(void)
+{
+	return READ_ONCE(jiffies);
+}
+
+unsigned long rust_helper_sched_load_period(void)
+{
+	return LOAD_FREQ;
+}
+
+void rust_helper_sched_load_rq_snapshot(struct rq *rq,
+					struct rust_sched_load_rq_state *state)
+{
+	state->nr_running = rq->nr_running;
+	state->nr_uninterruptible = rq->nr_uninterruptible;
+	state->calc_load_active = rq->calc_load_active;
+	state->calc_load_update = rq->calc_load_update;
+}
+
+void rust_helper_sched_load_rq_set_active(struct rq *rq, long active)
+{
+	rq->calc_load_active = active;
+}
+
+void rust_helper_sched_load_rq_set_update(struct rq *rq, unsigned long update)
+{
+	rq->calc_load_update = update;
+}
+
+long rust_helper_sched_load_tasks_read(void)
+{
+	return atomic_long_read(&calc_load_tasks);
+}
+
+void rust_helper_sched_load_tasks_add(long delta)
+{
+	atomic_long_add(delta, &calc_load_tasks);
+}
+
+unsigned long rust_helper_sched_load_update_read(void)
+{
+	return READ_ONCE(calc_load_update);
+}
+
+void rust_helper_sched_load_update_write(unsigned long update)
+{
+	WRITE_ONCE(calc_load_update, update);
+}
+
+unsigned long rust_helper_sched_load_avenrun_read(unsigned int index)
+{
+	return READ_ONCE(avenrun[index]);
+}
+
+void rust_helper_sched_load_avenrun_write(unsigned int index,
+					  unsigned long load)
+{
+	WRITE_ONCE(avenrun[index], load);
+}
+
+#else /* CONFIG_RUST_SCHED_LOAD_IDLE_BALANCE_STATE */
+
 /**
  * get_avenrun - get the load average array
  * @loads:	pointer to destination load array
@@ -91,6 +156,8 @@ long calc_load_fold_active(struct rq *this_rq, long adjust)
 
 	return delta;
 }
+
+#endif /* CONFIG_RUST_SCHED_LOAD_IDLE_BALANCE_STATE */
 
 /**
  * fixed_power_int - compute: x^n, in O(log n) time
@@ -282,7 +349,7 @@ void calc_load_nohz_stop(void)
 		this_rq->calc_load_update += LOAD_FREQ;
 }
 
-static long calc_load_nohz_read(void)
+static long calc_load_nohz_consume(void)
 {
 	int idx = calc_load_read_idx();
 	long delta = 0;
@@ -291,6 +358,38 @@ static long calc_load_nohz_read(void)
 		delta = atomic_long_xchg(&calc_load_nohz[idx], 0);
 
 	return delta;
+}
+
+static void calc_load_nohz_commit(void)
+{
+	/*
+	 * Flip the NO_HZ index...
+	 *
+	 * Make sure we first write the new time then flip the index, so that
+	 * calc_load_write_idx() will see the new time when it reads the new
+	 * index, this avoids a double flip messing things up.
+	 */
+	smp_wmb();
+	calc_load_idx++;
+}
+
+#ifdef CONFIG_RUST_SCHED_LOAD_IDLE_BALANCE_STATE
+
+long rust_helper_sched_load_nohz_take(void)
+{
+	return calc_load_nohz_consume();
+}
+
+void rust_helper_sched_load_nohz_finish(void)
+{
+	calc_load_nohz_commit();
+}
+
+#else /* CONFIG_RUST_SCHED_LOAD_IDLE_BALANCE_STATE */
+
+static long calc_load_nohz_read(void)
+{
+	return calc_load_nohz_consume();
 }
 
 /*
@@ -325,22 +424,34 @@ static void calc_global_nohz(void)
 		WRITE_ONCE(calc_load_update, sample_window + n * LOAD_FREQ);
 	}
 
-	/*
-	 * Flip the NO_HZ index...
-	 *
-	 * Make sure we first write the new time then flip the index, so that
-	 * calc_load_write_idx() will see the new time when it reads the new
-	 * index, this avoids a double flip messing things up.
-	 */
-	smp_wmb();
-	calc_load_idx++;
+	calc_load_nohz_commit();
 }
+
+#endif /* CONFIG_RUST_SCHED_LOAD_IDLE_BALANCE_STATE */
+
 #else /* !CONFIG_NO_HZ_COMMON: */
+
+#ifdef CONFIG_RUST_SCHED_LOAD_IDLE_BALANCE_STATE
+
+long rust_helper_sched_load_nohz_take(void)
+{
+	return 0;
+}
+
+void rust_helper_sched_load_nohz_finish(void)
+{
+}
+
+#else /* CONFIG_RUST_SCHED_LOAD_IDLE_BALANCE_STATE */
 
 static inline long calc_load_nohz_read(void) { return 0; }
 static inline void calc_global_nohz(void) { }
 
+#endif /* CONFIG_RUST_SCHED_LOAD_IDLE_BALANCE_STATE */
+
 #endif /* !CONFIG_NO_HZ_COMMON */
+
+#ifndef CONFIG_RUST_SCHED_LOAD_IDLE_BALANCE_STATE
 
 /*
  * calc_load - update the avenrun load estimates 10 ticks after the
@@ -397,3 +508,50 @@ void calc_global_load_tick(struct rq *this_rq)
 
 	this_rq->calc_load_update += LOAD_FREQ;
 }
+
+#endif /* CONFIG_RUST_SCHED_LOAD_IDLE_BALANCE_STATE */
+
+#ifdef CONFIG_SCHED_LOADAVG_KUNIT_TEST
+
+struct rq *sched_loadavg_test_rq_alloc(unsigned int nr_running,
+				       unsigned long nr_uninterruptible,
+				       long active, unsigned long update)
+{
+	struct rq *rq = kzalloc_obj(*rq);
+
+	if (!rq)
+		return NULL;
+
+	rq->nr_running = nr_running;
+	rq->nr_uninterruptible = nr_uninterruptible;
+	rq->calc_load_active = active;
+	rq->calc_load_update = update;
+	return rq;
+}
+
+void sched_loadavg_test_rq_free(struct rq *rq)
+{
+	kfree(rq);
+}
+
+long sched_loadavg_test_rq_active(const struct rq *rq)
+{
+	return rq->calc_load_active;
+}
+
+unsigned long sched_loadavg_test_rq_update(const struct rq *rq)
+{
+	return rq->calc_load_update;
+}
+
+void sched_loadavg_test_snapshot(unsigned long loads[3], long *tasks,
+				 unsigned long *update)
+{
+	loads[0] = READ_ONCE(avenrun[0]);
+	loads[1] = READ_ONCE(avenrun[1]);
+	loads[2] = READ_ONCE(avenrun[2]);
+	*tasks = atomic_long_read(&calc_load_tasks);
+	*update = READ_ONCE(calc_load_update);
+}
+
+#endif /* CONFIG_SCHED_LOADAVG_KUNIT_TEST */

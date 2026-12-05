@@ -2,6 +2,8 @@
 #ifndef _LINUX_SCHED_LOADAVG_H
 #define _LINUX_SCHED_LOADAVG_H
 
+struct rq;
+
 /*
  * These are the constant used to fake the fixed-point load-average
  * counting. Some notes:
@@ -43,6 +45,8 @@ extern unsigned long calc_load_n(unsigned long load, unsigned long exp,
 #define LOAD_INT(x) ((x) >> FSHIFT)
 #define LOAD_FRAC(x) LOAD_INT(((x) & (FIXED_1-1)) * 100)
 
+long calc_load_fold_active(struct rq *this_rq, long adjust);
 extern void calc_global_load(void);
+void calc_global_load_tick(struct rq *this_rq);
 
 #endif /* _LINUX_SCHED_LOADAVG_H */

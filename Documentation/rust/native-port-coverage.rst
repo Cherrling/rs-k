@@ -5369,6 +5369,31 @@ CPU-priority topology mask state boundary
   possible-CPU topology, scheduler locking, and allocator primitives without
   a C lifecycle body.
 
+Global scheduler load state boundary
+  Status: ``boundary-retained``.
+
+  Owner: ``include/linux/sched/loadavg.h``,
+  ``include/linux/sched/loadavg-rust.h``, ``kernel/sched/loadavg.c``,
+  ``lib/tests/test_sched_loadavg.c``, and ``rust/kernel/sched_load.rs``.
+
+  Reason: Rust owns load folding, sample-window selection, exponential
+  transitions, NO_HZ catch-up, and tick updates. Runqueue and global
+  storage, NO_HZ storage, time reads, atomics, barriers, CPU topology, and
+  complete C fallback storage remain shared.
+
+  Test: Native, fallback, C-only, KASAN, lockdep, SMP1, and SMP4 boots cover
+  direct folding, active-count migration, decay arithmetic, global sample
+  transitions, multi-period catch-up, tick updates, failure injection, and
+  concurrent workers.
+
+  Risk: A changed fold or sample order can lose runnable load. A wrong decay
+  or NO_HZ weight can report an incorrect system load. A missing barrier can
+  mix NO_HZ samples across update windows.
+
+  Exit condition: Rust owns compatible runqueue storage, global storage,
+  NO_HZ state, time reads, atomic operations, barriers, CPU topology, and
+  sample scheduling without shared C helper entries.
+
 Scheduler deferred wake queue primitive boundary
   Status: ``boundary-retained``.
 
@@ -8506,6 +8531,35 @@ cleanup, and concurrent CPU-priority transitions.
 
 Native, KASAN, and lockdep define both Rust entries and two ordinary exports.
 Test controls remain unexported. Fallback and C-only add no new export record.
+
+Native global scheduler load state
+----------------------------------
+
+Status: ``migrated``.
+
+Evidence: :doc:`native-wave5-load-idle-balance-state`.
+
+Rust directly defines ``get_avenrun()``, ``calc_load_fold_active()``,
+``calc_global_load()``, and ``calc_global_load_tick()``. Rust owns runqueue
+load folding, active-count migration, fixed-point decay, sample-window
+checks, global load publication, NO_HZ catch-up, and tick updates.
+
+C retains runqueue and global storage, NO_HZ storage, jiffy reads, atomic
+operations, memory barriers, CPU topology, and the complete fallback.
+Collected C helpers expose individual fields and primitives.
+
+Test: Native, KASAN, and lockdep configurations pass nine cases on SMP1 and
+SMP4. Fallback and C-only configurations pass four cases on SMP1 and SMP4.
+The ten boots pass 70 cases with no skips. Coverage includes direct folding,
+positive and negative migration deltas, decay arithmetic, wrapping threshold
+checks, global sample transitions, multi-period catch-up, tick updates, 32
+stage counters, failure injection, and four concurrent workers.
+
+Native, KASAN, and lockdep define four Rust entries. The entries remain
+unexported, so these configurations add no export record. Fallback and
+C-only define the original C entries and also add no export record. GPL and
+proprietary module probes are rejected by modpost because the entries are
+unexported.
 
 Native fair-class task tick
 ---------------------------

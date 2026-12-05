@@ -4430,6 +4430,23 @@ config RUST_CPUPRI_TOPOLOGY_MASK_STATE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_SCHED_LOAD_IDLE_BALANCE_STATE
+	bool "Rust implementation of global scheduler load state"
+	depends on RUST
+	default y
+	help
+	  Use Rust to directly define get_avenrun(),
+	  calc_load_fold_active(), calc_global_load(), and
+	  calc_global_load_tick(). Rust owns local load folding, sample-window
+	  decisions, global load transitions, NO_HZ catch-up arithmetic, and
+	  runqueue update decisions.
+
+	  Runqueue and global storage, NO_HZ storage, time reads, atomics,
+	  and the complete C fallback remain in C.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_ITIMER
 	bool "Rust implementation of interval timers"
 	depends on RUST && POSIX_TIMERS

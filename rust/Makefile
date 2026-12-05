@@ -1058,6 +1058,10 @@ rust_unexported_symbols := \
 	sched_balance_newidle \
 	select_fallback_rq \
 	migration_cpu_stop \
+	get_avenrun \
+	calc_load_fold_active \
+	calc_global_load \
+	calc_global_load_tick \
 	__mod_timer \
 	__timer_delete \
 	__try_to_del_timer_sync \
@@ -1548,6 +1552,19 @@ rust_unexported_symbols := \
 	rust_cpupri_topology_test_count \
 	rust_cpupri_topology_test_failure_count \
 	rust_cpupri_topology_test_fail_next \
+	rust_sched_load_test_calc_load \
+	rust_sched_load_test_calc_load_n \
+	rust_sched_load_test_time_before \
+	rust_sched_load_test_fold \
+	rust_sched_load_test_global \
+	rust_sched_load_test_catchup \
+	rust_sched_load_test_tick \
+	rust_sched_load_test_observe_stage \
+	rust_sched_load_test_reset \
+	rust_sched_load_test_count \
+	rust_sched_load_test_failure_count \
+	rust_sched_load_test_fail_next \
+	rust_sched_load_test_should_fail \
 	select_task_rq \
 	wake_up_if_idle \
 	wake_q_add \

@@ -384,11 +384,16 @@ Stage D: scheduler internals
   scheduler locks, and the complete fallback.
 
 ``load-idle-balance-state``
+  Status: ``complete`` on 2026-12-05. Evidence:
+  :doc:`native-wave5-load-idle-balance-state`.
+
   Direct entries: ``get_avenrun()``, ``calc_load_fold_active()``,
   ``calc_global_load()``, and ``calc_global_load_tick()``.
 
-  Rust owns load folding and global load transitions. C retains runqueue
-  counters, nohz state, time reads, and CPU topology.
+  Rust owns load folding, sample-window decisions, global load transitions,
+  NO_HZ catch-up arithmetic, and tick updates. C retains runqueue counters,
+  global and NO_HZ storage, time reads, atomics, CPU topology, and the
+  complete fallback.
 
 ``sched-hotplug-isolation-state``
   Direct entries: ``sched_update_numa()``, ``sched_domains_numa_masks_set()``,

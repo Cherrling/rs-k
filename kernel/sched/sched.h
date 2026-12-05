@@ -104,9 +104,6 @@ extern __read_mostly int scheduler_running;
 extern unsigned long calc_load_update;
 extern atomic_long_t calc_load_tasks;
 
-extern void calc_global_load_tick(struct rq *this_rq);
-extern long calc_load_fold_active(struct rq *this_rq, long adjust);
-
 extern void call_trace_sched_update_nr_running(struct rq *rq, int count);
 
 extern int sysctl_sched_rt_period;

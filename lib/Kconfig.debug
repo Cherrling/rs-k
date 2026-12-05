@@ -2559,6 +2559,22 @@ config CPUPRI_KUNIT_TEST
 
 	  If unsure, say N.
 
+config SCHED_LOADAVG_KUNIT_TEST
+	bool "KUnit test for global scheduler load state" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit tests for runqueue load folding,
+	  active-count migration, sample-window checks, global load updates,
+	  NO_HZ catch-up periods, tick updates, concurrent workers, stage
+	  counters, and failure injection.
+
+	  The Rust tests run the shared state transitions with synthetic
+	  values. Direct-entry and worker cases run with either the complete C
+	  implementation or the native Rust implementation.
+
+	  If unsure, say N.
+
 config TIMERQUEUE_KUNIT_TEST
 	bool "KUnit test for timer queues" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y

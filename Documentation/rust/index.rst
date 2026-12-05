@@ -147,6 +147,7 @@ more details.
     native-wave5-fair-entity-hierarchy-state
     native-wave5-rt-dl-runtime-state
     native-wave5-cpupri-topology-mask-state
+    native-wave5-load-idle-balance-state
     native-port-coverage
     dup-task-struct
     task-teardown

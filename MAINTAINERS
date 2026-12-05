@@ -24421,6 +24421,7 @@ F:	Documentation/rust/native-wave5-hrtimer-clockevent-state.rst
 F:	Documentation/rust/native-wave5-irq-descriptor-action-state.rst
 F:	Documentation/rust/native-wave5-irq-resend-spurious-state.rst
 F:	Documentation/rust/native-wave5-irq-work-delivery-state.rst
+F:	Documentation/rust/native-wave5-load-idle-balance-state.rst
 F:	Documentation/rust/native-wave5-posix-itimer-state.rst
 F:	Documentation/rust/native-wave5-lockref-kref-state-ownership.rst
 F:	Documentation/rust/native-wave5-mutex-owner-state.rst
@@ -24681,6 +24682,7 @@ F:	rust/kernel/sched_fair_idle.rs
 F:	rust/kernel/sched_fair_runtime.rs
 F:	rust/kernel/sched_fair_tick.rs
 F:	rust/kernel/sched_fair_wake.rs
+F:	rust/kernel/sched_load.rs
 F:	rust/kernel/sched_rq_lock.rs
 F:	rust/kernel/sched_rt_dl.rs
 F:	rust/kernel/sched_wake_proxy.rs
@@ -25246,6 +25248,7 @@ F:	Documentation/rust/native-sched-load-balance.rst
 F:	Documentation/rust/native-sched-task-migration.rst
 F:	Documentation/rust/native-wave5-cpupri-topology-mask-state.rst
 F:	Documentation/rust/native-wave5-fair-entity-hierarchy-state.rst
+F:	Documentation/rust/native-wave5-load-idle-balance-state.rst
 F:	Documentation/rust/native-wave5-rt-dl-runtime-state.rst
 F:	Documentation/rust/native-wave5-sched-rq-lock-preemption-state.rst
 F:	Documentation/rust/native-wave5-sched-wake-proxy-queue-state.rst
