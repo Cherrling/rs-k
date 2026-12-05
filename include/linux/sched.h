@@ -1692,6 +1692,11 @@ struct task_struct {
 
 #ifdef CONFIG_SCHED_PROXY_EXEC
 DECLARE_STATIC_KEY_TRUE(__sched_proxy_exec);
+#endif
+
+#ifdef CONFIG_RUST_SCHED_WAKE_PROXY_QUEUE_STATE
+bool sched_proxy_exec(void);
+#elif defined(CONFIG_SCHED_PROXY_EXEC)
 static inline bool sched_proxy_exec(void)
 {
 	return static_branch_likely(&__sched_proxy_exec);
@@ -2103,6 +2108,15 @@ static inline int test_tsk_thread_flag(struct task_struct *tsk, int flag)
 	return test_ti_thread_flag(task_thread_info(tsk), flag);
 }
 
+#ifdef CONFIG_RUST_SCHED_WAKE_PROXY_QUEUE_STATE
+
+void set_tsk_need_resched(struct task_struct *tsk);
+void clear_tsk_need_resched(struct task_struct *tsk);
+int test_tsk_need_resched(struct task_struct *tsk);
+void set_need_resched_current(void);
+
+#else
+
 static inline void set_tsk_need_resched(struct task_struct *tsk)
 {
 	if (tracepoint_enabled(sched_set_need_resched_tp) &&
@@ -2128,6 +2142,8 @@ static inline void set_need_resched_current(void)
 	set_tsk_need_resched(current);
 	set_preempt_need_resched();
 }
+
+#endif /* CONFIG_RUST_SCHED_WAKE_PROXY_QUEUE_STATE */
 
 /*
  * cond_resched() and cond_resched_lock(): latency reduction via
@@ -2339,6 +2355,12 @@ extern long sched_getaffinity(pid_t pid, struct cpumask *mask);
 #define TASK_SIZE_OF(tsk)	TASK_SIZE
 #endif
 
+#ifdef CONFIG_RUST_SCHED_WAKE_PROXY_QUEUE_STATE
+
+bool owner_on_cpu(struct task_struct *owner);
+
+#else
+
 static inline bool owner_on_cpu(struct task_struct *owner)
 {
 	/*
@@ -2347,6 +2369,8 @@ static inline bool owner_on_cpu(struct task_struct *owner)
 	 */
 	return READ_ONCE(owner->on_cpu) && !vcpu_is_preempted(task_cpu(owner));
 }
+
+#endif /* CONFIG_RUST_SCHED_WAKE_PROXY_QUEUE_STATE */
 
 /* Returns effective CPU energy utilization, as seen by the scheduler */
 unsigned long sched_cpu_util(int cpu);

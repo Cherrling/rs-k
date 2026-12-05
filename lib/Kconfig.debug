@@ -2673,6 +2673,22 @@ config SCHED_RQ_LOCK_KUNIT_TEST
 
 	  If unsure, say N.
 
+config SCHED_WAKE_PROXY_QUEUE_KUNIT_TEST
+	bool "KUnit test for scheduler wake, proxy, and queue state" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit tests for task need-reschedule flags,
+	  current-task reschedule ordering, owner-on-CPU classification, and
+	  proxy-execution visibility.
+
+	  The native Rust implementation adds trace, owner, and proxy decision
+	  plans, stage counters, and failure injection. The current-task,
+	  sleeping-owner, proxy-query, and concurrent-worker cases run with
+	  either the C implementation or the native Rust implementation.
+
+	  If unsure, say N.
+
 config SCHED_WAKE_KUNIT_TEST
 	bool "KUnit test for scheduler wake-state matching" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y

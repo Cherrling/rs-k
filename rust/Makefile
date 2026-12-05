@@ -566,6 +566,12 @@ $(obj)/helpers/helpers.bc $(obj)/helpers/helpers_module.bc: $(src)/helpers/helpe
 rust_non_gpl_exports := \
 	task_cpu \
 	task_is_runnable \
+	set_tsk_need_resched \
+	clear_tsk_need_resched \
+	test_tsk_need_resched \
+	set_need_resched_current \
+	owner_on_cpu \
+	sched_proxy_exec \
 	irq_work_is_pending \
 	irq_work_is_busy \
 	irq_work_is_hard \
@@ -1498,6 +1504,14 @@ rust_unexported_symbols := \
 	rust_sched_rq_lock_test_fail_next \
 	rust_sched_rq_lock_test_should_fail \
 	rust_sched_rq_lock_test_record \
+	rust_sched_wake_proxy_test_set_plan \
+	rust_sched_wake_proxy_test_owner_plan \
+	rust_sched_wake_proxy_test_proxy_plan \
+	rust_sched_wake_proxy_test_reset \
+	rust_sched_wake_proxy_test_count \
+	rust_sched_wake_proxy_test_failure_count \
+	rust_sched_wake_proxy_test_fail_next \
+	rust_sched_wake_proxy_test_should_fail \
 	select_task_rq \
 	wake_up_if_idle \
 	wake_q_add \

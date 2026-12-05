@@ -451,6 +451,8 @@ mod sched_rt;
 mod sched_rq_lock;
 #[cfg(CONFIG_RUST_SCHED_LOAD_BALANCE)]
 mod sched_load_balance;
+#[cfg(CONFIG_RUST_SCHED_WAKE_PROXY_QUEUE_STATE)]
+mod sched_wake_proxy;
 #[cfg(CONFIG_RUST_SCHED_TASK_MIGRATION_AFFINITY)]
 mod sched_task_migration;
 pub mod security;

@@ -1047,6 +1047,26 @@ config RUST_SCHED_RQ_LOCK_PREEMPTION_STATE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_SCHED_WAKE_PROXY_QUEUE_STATE
+	bool "Rust implementation of scheduler wake, proxy, and queue state"
+	depends on RUST
+	default y
+	help
+	  Use Rust to directly define task need-reschedule, owner-on-CPU, and
+	  proxy-execution state entries.
+
+	  Rust owns trace selection and order, reschedule-flag transitions,
+	  current-task reschedule ordering, owner-on-CPU classification, and
+	  proxy-execution visibility decisions.
+
+	  Thread flags, tracepoints, atomics, interrupt and lockdep checks,
+	  current-task access, task CPU storage, on-CPU storage, vCPU preemption
+	  queries, proxy-execution static keys, and the complete fallback
+	  definitions remain in C.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_SCHED_WAKE_Q
 	bool "Rust implementation of scheduler deferred wake queues"
 	depends on RUST

@@ -5445,6 +5445,30 @@ Scheduler runqueue and CPU state primitive boundary
   locking, RCU, CPU maps, scheduler callbacks, tracing, accounting, and task
   CPU storage without shared C helper entries.
 
+Scheduler wake, owner, and proxy state primitive boundary
+  Status: ``boundary-retained``.
+
+  Owner: ``include/linux/sched-rust.h``, ``kernel/sched/core.c``,
+  ``kernel/locking/mutex.c``, ``kernel/locking/rwsem.c``, and
+  ``rust/kernel/sched_wake_proxy.rs``.
+
+  Reason: Rust owns all six production entries, but thread flags,
+  tracepoints, atomics, interrupt and lockdep assertions, current-task
+  access, task and CPU storage, vCPU preemption queries, and proxy static
+  keys depend on scheduler, architecture, and locking internals.
+
+  Test: Native, fallback, C-only, KASAN, lockdep, SMP1, and SMP4 boots cover
+  trace plans, current flags, current-task ordering, sleeping owners, proxy
+  visibility, stage counters, failure injection, and concurrent workers.
+
+  Risk: Incorrect trace or flag order can lose a reschedule request.
+  Incorrect owner classification can extend a spin loop on a stalled owner.
+  Incorrect proxy visibility can change locking handoff behavior.
+
+  Exit condition: Rust owns compatible thread flags, tracepoints, atomic
+  operations, interrupt and lockdep context, task and CPU storage, vCPU
+  queries, and proxy configuration without shared C helper entries.
+
 Scheduler task CPU selection primitive boundary
   Status: ``boundary-retained``.
 
@@ -8296,6 +8320,34 @@ Native, KASAN, and lockdep define six production entries in
 exports. The other four entries remain unexported. Fallback and C-only add
 no new export record. GPL and proprietary external modules resolve both
 ordinary entries.
+
+Native scheduler wake, owner, and proxy state
+---------------------------------------------
+
+Status: ``migrated``.
+
+Evidence: :doc:`native-wave5-sched-wake-proxy-queue-state`.
+
+Rust directly defines ``set_tsk_need_resched()``,
+``clear_tsk_need_resched()``, ``test_tsk_need_resched()``,
+``set_need_resched_current()``, ``owner_on_cpu()``, and
+``sched_proxy_exec()``. Rust owns trace selection and order, need-reschedule
+flag transitions, current-task ordering, owner short-circuit and vCPU
+classification, and proxy visibility.
+
+C retains thread flags, tracepoints, atomics, interrupt and lockdep checks,
+current-task access, task CPU and on-CPU storage, vCPU queries,
+proxy-execution static keys, architecture state, and the complete fallback.
+
+Test: Native, KASAN, and PREEMPT_RT with lockdep KUnit runs pass ten cases on
+SMP1 and SMP4. Fallback and C-only runs pass five behavior cases on SMP1 and
+SMP4. Coverage includes current flag transitions, current-task reschedule
+ordering, sleeping owners, proxy visibility, every decision plan, all eight
+stage counters, failure injection, and four concurrent workers.
+
+Native, KASAN, and lockdep define six Rust entries and six ordinary exports.
+Fallback and C-only add no new export record. GPL and proprietary external
+modules resolve all six ordinary entries.
 
 Native fair-class task tick
 ---------------------------

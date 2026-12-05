@@ -331,12 +331,18 @@ Stage D: scheduler internals
   counters, task CPU storage, and the complete fallback.
 
 ``sched-wake-proxy-queue-state``
+  Status: ``complete`` on 2026-12-05. Evidence:
+  :doc:`native-wave5-sched-wake-proxy-queue-state`.
+
   Direct entries: ``set_tsk_need_resched()``, ``clear_tsk_need_resched()``,
   ``test_tsk_need_resched()``, ``set_need_resched_current()``,
   ``owner_on_cpu()``, and ``sched_proxy_exec()``.
 
-  Rust owns reschedule-flag and proxy-owner decisions. C retains thread flags,
-  runqueues, scheduler classes, atomics, and preemption control.
+  Rust owns trace selection and order, reschedule-flag transitions,
+  current-task ordering, owner-on-CPU classification, and proxy visibility.
+  C retains thread flags, tracepoints, atomics, interrupt and lockdep checks,
+  task and CPU storage, vCPU queries, preemption control, proxy static keys,
+  and the complete fallback.
 
 ``fair-entity-hierarchy-state``
   Direct entries: ``avg_vruntime()``, ``update_zero_vruntime()``,

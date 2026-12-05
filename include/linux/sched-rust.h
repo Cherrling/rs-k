@@ -118,6 +118,50 @@ void rust_sched_rq_lock_test_record(unsigned int stage);
 
 #endif /* CONFIG_RUST_SCHED_RQ_LOCK_PREEMPTION_STATE */
 
+#ifdef CONFIG_RUST_SCHED_WAKE_PROXY_QUEUE_STATE
+
+#define RUST_SCHED_WAKE_PROXY_SET_TRACE 0x01U
+#define RUST_SCHED_WAKE_PROXY_SET_FLAG 0x02U
+
+struct task_struct *rust_helper_sched_wake_proxy_current(void);
+bool rust_helper_sched_wake_proxy_trace_enabled(void);
+void rust_helper_sched_wake_proxy_trace(struct task_struct *task, int flag);
+bool rust_helper_sched_wake_proxy_test_flag(struct task_struct *task, int flag);
+void rust_helper_sched_wake_proxy_set_flag(struct task_struct *task, int flag);
+void rust_helper_sched_wake_proxy_clear_need_resched(struct task_struct *task);
+bool rust_helper_sched_wake_proxy_on_cpu(struct task_struct *task);
+unsigned int rust_helper_sched_wake_proxy_task_cpu(struct task_struct *task);
+bool rust_helper_sched_wake_proxy_vcpu_preempted(int cpu);
+void rust_helper_sched_wake_proxy_assert_irqs_disabled(void);
+void rust_helper_sched_wake_proxy_set_preempt_need_resched(void);
+bool rust_helper_sched_wake_proxy_static_branch(void);
+
+#ifdef CONFIG_KUNIT
+
+#define RUST_SCHED_WAKE_PROXY_STAGE_ENTRY 0
+#define RUST_SCHED_WAKE_PROXY_STAGE_INSPECT 1
+#define RUST_SCHED_WAKE_PROXY_STAGE_TRACE 2
+#define RUST_SCHED_WAKE_PROXY_STAGE_SET_FLAG 3
+#define RUST_SCHED_WAKE_PROXY_STAGE_ASSERT_IRQ 4
+#define RUST_SCHED_WAKE_PROXY_STAGE_SNAPSHOT 5
+#define RUST_SCHED_WAKE_PROXY_STAGE_SET_PREEMPT 6
+#define RUST_SCHED_WAKE_PROXY_STAGE_COMPLETE 7
+#define RUST_SCHED_WAKE_PROXY_STAGE_COUNT 8
+
+unsigned int rust_sched_wake_proxy_test_set_plan(bool trace_enabled,
+						 bool flag_set);
+bool rust_sched_wake_proxy_test_owner_plan(bool on_cpu, bool vcpu_preempted);
+bool rust_sched_wake_proxy_test_proxy_plan(bool raw);
+void rust_sched_wake_proxy_test_reset(void);
+unsigned int rust_sched_wake_proxy_test_count(unsigned int stage);
+unsigned int rust_sched_wake_proxy_test_failure_count(void);
+void rust_sched_wake_proxy_test_fail_next(unsigned int stage);
+bool rust_sched_wake_proxy_test_should_fail(unsigned int stage);
+
+#endif /* CONFIG_KUNIT */
+
+#endif /* CONFIG_RUST_SCHED_WAKE_PROXY_QUEUE_STATE */
+
 #ifdef CONFIG_RUST_SCHED_WAKE_Q
 
 #define RUST_SCHED_WAKE_Q_TAIL 1UL

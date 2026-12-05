@@ -4411,6 +4411,86 @@ EXPORT_SYMBOL(task_is_runnable);
 
 #endif /* CONFIG_RUST_SCHED_RQ_LOCK_PREEMPTION_STATE */
 
+#ifdef CONFIG_RUST_SCHED_WAKE_PROXY_QUEUE_STATE
+
+struct task_struct *rust_helper_sched_wake_proxy_current(void)
+{
+	return current;
+}
+
+bool rust_helper_sched_wake_proxy_trace_enabled(void)
+{
+	return tracepoint_enabled(sched_set_need_resched_tp);
+}
+
+void rust_helper_sched_wake_proxy_trace(struct task_struct *task, int flag)
+{
+	__trace_set_need_resched(task, flag);
+}
+
+bool rust_helper_sched_wake_proxy_test_flag(struct task_struct *task, int flag)
+{
+	return test_tsk_thread_flag(task, flag);
+}
+
+void rust_helper_sched_wake_proxy_set_flag(struct task_struct *task, int flag)
+{
+	set_tsk_thread_flag(task, flag);
+}
+
+void rust_helper_sched_wake_proxy_clear_need_resched(struct task_struct *task)
+{
+	atomic_long_andnot(_TIF_NEED_RESCHED | _TIF_NEED_RESCHED_LAZY,
+			   (atomic_long_t *)&task_thread_info(task)->flags);
+}
+
+bool rust_helper_sched_wake_proxy_on_cpu(struct task_struct *task)
+{
+	return READ_ONCE(task->on_cpu);
+}
+
+unsigned int rust_helper_sched_wake_proxy_task_cpu(struct task_struct *task)
+{
+#ifdef CONFIG_SMP
+	return READ_ONCE(task_thread_info(task)->cpu);
+#else
+	return 0;
+#endif
+}
+
+bool rust_helper_sched_wake_proxy_vcpu_preempted(int cpu)
+{
+	return vcpu_is_preempted(cpu);
+}
+
+void rust_helper_sched_wake_proxy_assert_irqs_disabled(void)
+{
+	lockdep_assert_irqs_disabled();
+}
+
+void rust_helper_sched_wake_proxy_set_preempt_need_resched(void)
+{
+	set_preempt_need_resched();
+}
+
+bool rust_helper_sched_wake_proxy_static_branch(void)
+{
+#ifdef CONFIG_SCHED_PROXY_EXEC
+	return static_branch_likely(&__sched_proxy_exec);
+#else
+	return false;
+#endif
+}
+
+EXPORT_SYMBOL(set_tsk_need_resched);
+EXPORT_SYMBOL(clear_tsk_need_resched);
+EXPORT_SYMBOL(test_tsk_need_resched);
+EXPORT_SYMBOL(set_need_resched_current);
+EXPORT_SYMBOL(owner_on_cpu);
+EXPORT_SYMBOL(sched_proxy_exec);
+
+#endif /* CONFIG_RUST_SCHED_WAKE_PROXY_QUEUE_STATE */
+
 #ifndef CONFIG_RUST_SCHED_SELECT_TASK_RQ
 /*
  * The caller (fork, wakeup) owns p->pi_lock, ->cpus_ptr is stable.
