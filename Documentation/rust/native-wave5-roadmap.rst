@@ -424,12 +424,17 @@ Stage E: memory management and VFS object state
 -----------------------------------------------
 
 ``mm-lifetime-state-ownership``
+  Status: ``complete`` on 2026-12-05. Evidence:
+  :doc:`native-wave5-mm-lifetime-state-ownership`.
+
   Direct entries: ``mm_flags_test()``, ``mm_flags_test_and_set()``,
   ``mm_flags_test_and_clear()``, ``mm_flags_set()``, ``mm_flags_clear()``,
   and ``mm_flags_clear_all()``.
 
-  Rust owns address-space flag transitions. C retains mm layout, atomics,
-  locks, and final teardown.
+  Rust owns flag observation, atomic exchange, set and clear publication,
+  complete bitmap clearing, and the complete-word size check. C retains the
+  mm layout, private bitmap address, architecture bit operations, ordinary
+  export metadata, and the complete inline fallback.
 
 ``vma-maple-tree-state``
   Direct entries: ``vma_init()``, ``vm_flags_init()``, ``vm_flags_reset()``,

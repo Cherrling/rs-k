@@ -27,6 +27,24 @@ void rust_helper_clear_bit(unsigned long nr, volatile unsigned long *addr)
 	clear_bit(nr, addr);
 }
 
+__rust_helper bool rust_helper_test_bit(unsigned long nr,
+					const unsigned long *addr)
+{
+	return test_bit(nr, addr);
+}
+
+__rust_helper bool rust_helper_test_and_set_bit(unsigned long nr,
+						unsigned long *addr)
+{
+	return test_and_set_bit(nr, addr);
+}
+
+__rust_helper bool rust_helper_test_and_clear_bit(unsigned long nr,
+						  unsigned long *addr)
+{
+	return test_and_clear_bit(nr, addr);
+}
+
 /*
  * The rust_helper_ prefix is intentionally omitted below so that the
  * declarations in include/linux/find.h are compatible with these helpers.

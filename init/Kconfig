@@ -1807,6 +1807,23 @@ config RUST_MM_LIFETIME
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_MM_LIFETIME_STATE
+	bool "Rust implementation of address-space flag state"
+	depends on RUST && MMU
+	default y
+	help
+	  Use Rust to directly define the production mm_flags_test(),
+	  mm_flags_test_and_set(), mm_flags_test_and_clear(), mm_flags_set(),
+	  mm_flags_clear(), and mm_flags_clear_all() entries.
+
+	  Rust owns address-space flag transitions, atomic exchange decisions,
+	  word-boundary handling, and complete bitmap clearing. The mm_struct
+	  layout, bitmap storage, architecture bit operations, and complete C
+	  fallback remain in C.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_MM_TEARDOWN
 	bool "Rust implementation of final address-space teardown"
 	depends on RUST && MMU

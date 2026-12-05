@@ -150,6 +150,7 @@ more details.
     native-wave5-load-idle-balance-state
     native-wave5-sched-hotplug-isolation-state
     native-wave5-stage-d
+    native-wave5-mm-lifetime-state-ownership
     native-port-coverage
     dup-task-struct
     task-teardown

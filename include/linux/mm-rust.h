@@ -32,6 +32,35 @@ unsigned int rust_mm_put_plan_select(bool became_zero, bool async);
 
 #endif /* CONFIG_RUST_MM_LIFETIME */
 
+#ifdef CONFIG_RUST_MM_LIFETIME_STATE
+
+#define RUST_MM_LIFETIME_STATE_STAGE_TEST_ENTRY 0
+#define RUST_MM_LIFETIME_STATE_STAGE_TEST_RETURN 1
+#define RUST_MM_LIFETIME_STATE_STAGE_TEST_AND_SET_ENTRY 2
+#define RUST_MM_LIFETIME_STATE_STAGE_TEST_AND_SET_RETURN 3
+#define RUST_MM_LIFETIME_STATE_STAGE_SET_ENTRY 4
+#define RUST_MM_LIFETIME_STATE_STAGE_SET_RETURN 5
+#define RUST_MM_LIFETIME_STATE_STAGE_CLEAR_ENTRY 6
+#define RUST_MM_LIFETIME_STATE_STAGE_CLEAR_RETURN 7
+#define RUST_MM_LIFETIME_STATE_STAGE_TEST_AND_CLEAR_ENTRY 8
+#define RUST_MM_LIFETIME_STATE_STAGE_TEST_AND_CLEAR_RETURN 9
+#define RUST_MM_LIFETIME_STATE_STAGE_CLEAR_ALL_ENTRY 10
+#define RUST_MM_LIFETIME_STATE_STAGE_CLEAR_ALL_RETURN 11
+#define RUST_MM_LIFETIME_STATE_STAGE_COUNT 12
+
+unsigned long *rust_helper_mm_flags_bitmap(struct mm_struct *mm);
+const unsigned long *
+rust_helper_mm_flags_bitmap_const(const struct mm_struct *mm);
+
+#ifdef CONFIG_KUNIT
+void rust_mm_lifetime_state_test_reset(void);
+unsigned int rust_mm_lifetime_state_test_count(unsigned int stage);
+unsigned int rust_mm_lifetime_state_test_failure_count(void);
+void rust_mm_lifetime_state_test_fail_next(unsigned int stage);
+#endif
+
+#endif /* CONFIG_RUST_MM_LIFETIME_STATE */
+
 #ifdef CONFIG_RUST_MM_TEARDOWN
 
 #define RUST_MM_FINAL_ACTION_DELETE_MMLIST	0x01

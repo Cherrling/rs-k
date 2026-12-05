@@ -1610,6 +1610,40 @@ Address-space user lifetime
   clean pass of the complete lifetime, KASAN, lockdep, PREEMPT_RT, and adjacent
   lifecycle matrices.
 
+Address-space flag state
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-wave5-mm-lifetime-state-ownership`.
+
+  Rust directly defines ``mm_flags_test()``, ``mm_flags_test_and_set()``,
+  ``mm_flags_test_and_clear()``, ``mm_flags_set()``, ``mm_flags_clear()``,
+  and ``mm_flags_clear_all()``. Rust owns flag observation, every selected
+  state transition, atomic exchange results, complete bitmap clearing, and
+  the complete-word iteration check. C retains the ``mm_struct`` layout,
+  private bitmap address, architecture bit operations, atomic ordering,
+  instrumentation, ordinary export metadata, and the complete inline
+  fallback. C fallback and C-only configurations retain the complete
+  implementations.
+
+  Test: Native, fallback, C-only, KASAN, and PREEMPT_RT with lockdep passed
+  the focused suite at SMP1 and SMP4. The ten boots passed 62 cases with 10
+  expected SMP1 concurrency skips. Native SMP4 also passed the ``copy_mm``,
+  ``exit_mmap``, and ``dup_mmap`` map-lifecycle suites.
+
+  Symbol inspection shows that native ``rust/kernel.o`` defines all six
+  entries and that fallback and C-only retain the original inline
+  definitions. Native, KASAN, and PREEMPT_RT list all six symbols as ordinary
+  exports. Proprietary modules import all six entries. Each linked image has
+  one strong definition per entry, and test selectors are absent from
+  production images.
+
+  Risk: A wrong bit operation can corrupt an unrelated address-space state
+  bit. A complete-clear loop with an incorrect bound can leave stale flags
+  or overwrite adjacent storage. An export-class change can break modules.
+  The exit condition is one production definition per entry in every
+  configuration class, unchanged bitmap bounds, clean concurrent exchange
+  tests, and a clean five-configuration matrix.
+
 Address-space mapping teardown
   Status: ``migrated``.
 
@@ -6616,6 +6650,28 @@ Address-space lifetime layout and primitive boundary
 
   Exit condition: Approved Rust task, lock, atomic-field, finalization, and
   workqueue abstractions preserve the complete helper contracts.
+
+Address-space flag bitmap boundary
+  Status: ``boundary-retained``.
+
+  Owner: ``include/linux/mm.h``, ``include/linux/mm_types.h``,
+  ``include/linux/mm-rust.h``, ``rust/helpers/mm.c``,
+  ``rust/helpers/bitops.c``, and ``rust/kernel/mm_lifetime_state.rs``.
+
+  Reason: C and Rust share the private flag bitmap, complete-word storage
+  bound, narrow address helpers, architecture bit operations, atomic
+  ordering, instrumentation, and ordinary export metadata.
+
+  Test: Native, fallback, C-only, KASAN, and PREEMPT_RT runs exercise every
+  bitmap bit, complete clearing, atomic exchanges, real ``mm_struct``
+  lifetime, and four-worker concurrent updates. The SMP4 map-lifecycle suites
+  exercise construction, duplication, and teardown callers.
+
+  Risk: A layout, flag-index, word-bound, atomic, or ordering mismatch can
+  corrupt state, lose a publication, or clear adjacent storage.
+
+  Exit condition: Approved Rust bitmap storage, architecture bit-operation,
+  and export abstractions preserve the complete helper contracts.
 
 Address-space construction and copy primitive boundary
   Status: ``boundary-retained``.

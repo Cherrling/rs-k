@@ -48,3 +48,18 @@ __rust_helper void rust_helper_vma_end_read(struct vm_area_struct *vma)
 {
 	vma_end_read(vma);
 }
+
+#ifdef CONFIG_RUST_MM_LIFETIME_STATE
+
+__rust_helper unsigned long *rust_helper_mm_flags_bitmap(struct mm_struct *mm)
+{
+	return ACCESS_PRIVATE(&mm->flags, __mm_flags);
+}
+
+__rust_helper const unsigned long *
+rust_helper_mm_flags_bitmap_const(const struct mm_struct *mm)
+{
+	return ACCESS_PRIVATE(&mm->flags, __mm_flags);
+}
+
+#endif /* CONFIG_RUST_MM_LIFETIME_STATE */

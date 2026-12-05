@@ -101,6 +101,27 @@ callers also remain in C. This unit migrates the production acquisition path
 in ``get_task_mm()``. It does not claim that every ``mm_users`` increment in
 the kernel is native Rust.
 
+Address-space flag state
+------------------------
+
+The independent ``CONFIG_RUST_MM_LIFETIME_STATE`` option selects native Rust
+for ``mm_flags_test()``, ``mm_flags_test_and_set()``,
+``mm_flags_test_and_clear()``, ``mm_flags_set()``, ``mm_flags_clear()``, and
+``mm_flags_clear_all()``. The ownership record is
+:doc:`native-wave5-mm-lifetime-state-ownership`.
+
+Rust owns single-bit observation, atomic exchange results, set and clear
+publication, and complete word clearing. C retains the ``mm_struct`` flag
+bitmap layout, private address helpers, architecture bit operations, atomic
+ordering, instrumentation, ordinary export metadata, and the complete inline
+fallback.
+
+The Native, fallback, C-only, KASAN, and PREEMPT_RT with lockdep
+configurations each passed focused KUnit at SMP1 and SMP4. Native SMP4 also
+passed the ``copy_mm``, ``exit_mmap``, and ``dup_mmap`` suites. No focused or
+adjacent run reported a KASAN diagnosis, lock dependency complaint, BUG,
+warning, Oops, or panic.
+
 Validation record
 -----------------
 

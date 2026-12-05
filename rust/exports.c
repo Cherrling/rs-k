@@ -13,6 +13,10 @@
 
 #include <linux/export.h>
 
+#ifdef CONFIG_RUST_MM_LIFETIME_STATE
+#include <linux/mm-lifetime-state-rust.h>
+#endif
+
 #define EXPORT_SYMBOL_RUST_GPL(sym) extern int sym; EXPORT_SYMBOL_GPL(sym)
 
 #include "exports_core_generated.h"
@@ -22,6 +26,17 @@
 #ifndef CONFIG_RUST_INLINE_HELPERS
 #include "exports_helpers_generated.h"
 #endif
+
+#ifdef CONFIG_RUST_MM_LIFETIME_STATE
+
+_EXPORT_SYMBOL(mm_flags_test, "");
+_EXPORT_SYMBOL(mm_flags_test_and_set, "");
+_EXPORT_SYMBOL(mm_flags_test_and_clear, "");
+_EXPORT_SYMBOL(mm_flags_set, "");
+_EXPORT_SYMBOL(mm_flags_clear, "");
+_EXPORT_SYMBOL(mm_flags_clear_all, "");
+
+#endif /* CONFIG_RUST_MM_LIFETIME_STATE */
 
 // For modules using `rust/build_error.rs`.
 #ifdef CONFIG_RUST_BUILD_ASSERT_ALLOW

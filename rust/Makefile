@@ -586,6 +586,12 @@ rust_non_gpl_exports := \
 	dl_time_before \
 	cpupri_init \
 	cpupri_cleanup \
+	mm_flags_test \
+	mm_flags_test_and_set \
+	mm_flags_test_and_clear \
+	mm_flags_set \
+	mm_flags_clear \
+	mm_flags_clear_all \
 	irq_work_is_pending \
 	irq_work_is_busy \
 	irq_work_is_hard \
@@ -1557,6 +1563,10 @@ rust_unexported_symbols := \
 	rust_cpupri_topology_test_count \
 	rust_cpupri_topology_test_failure_count \
 	rust_cpupri_topology_test_fail_next \
+	rust_mm_lifetime_state_test_reset \
+	rust_mm_lifetime_state_test_count \
+	rust_mm_lifetime_state_test_failure_count \
+	rust_mm_lifetime_state_test_fail_next \
 	rust_sched_hotplug_test_edge \
 	rust_sched_hotplug_test_find_hop \
 	rust_sched_hotplug_test_llc_decision \

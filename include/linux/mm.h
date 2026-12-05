@@ -956,6 +956,12 @@ static inline void assert_fault_locked(const struct vm_fault *vmf)
 }
 #endif /* CONFIG_PER_VMA_LOCK */
 
+#ifdef CONFIG_RUST_MM_LIFETIME_STATE
+
+#include <linux/mm-lifetime-state-rust.h>
+
+#else
+
 static inline bool mm_flags_test(int flag, const struct mm_struct *mm)
 {
 	return test_bit(flag, ACCESS_PRIVATE(&mm->flags, __mm_flags));
@@ -985,6 +991,8 @@ static inline void mm_flags_clear_all(struct mm_struct *mm)
 {
 	bitmap_zero(ACCESS_PRIVATE(&mm->flags, __mm_flags), NUM_MM_FLAG_BITS);
 }
+
+#endif /* CONFIG_RUST_MM_LIFETIME_STATE */
 
 extern const struct vm_operations_struct vma_dummy_vm_ops;
 
