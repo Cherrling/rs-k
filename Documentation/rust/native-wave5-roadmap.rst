@@ -550,13 +550,18 @@ Stage F: signals, block I/O, and networking
   locks, queue storage, delivery, and the complete inline module fallback.
 
 ``signal-task-freezer-state``
+  Status: ``complete`` on 2026-12-06. Evidence:
+  :doc:`native-wave5-signal-task-freezer-state`.
+
   Direct entries: ``clear_notify_signal()``, ``__set_notify_signal()``,
   ``set_notify_signal()``, ``task_sigpending()``, ``signal_pending()``,
   ``__fatal_signal_pending()``, ``fatal_signal_pending()``, and
   ``signal_pending_state()``.
 
-  Rust owns notification and pending-state classification. C retains thread
-  flags, task layout, locks, scheduler wakeups, and freezer entry.
+  Rust owns notify transitions, wake and kick decisions, pending filtering,
+  SIGKILL classification, and wait-state decisions. C retains thread flags,
+  task layout, locks, scheduler primitives, freezer entry, and the complete
+  inline module fallback.
 
 ``fd-file-rcu-state``
   Direct entries: ``files_lookup_fd_raw()``, ``files_lookup_fd_locked()``,

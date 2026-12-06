@@ -4360,6 +4360,29 @@ config RUST_SIGNAL_QUEUE_STATE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_SIGNAL_TASK_FREEZER_STATE
+	bool "Rust implementation of signal task and freezer state"
+	depends on RUST && RUST_SIGNAL_QUEUE_STATE
+	default y
+	help
+	  Use Rust to directly define notify-signal updates, task signal
+	  pending tests, fatal pending tests, and wait-state signal
+	  classification.
+
+	  Rust owns the TIF_NOTIFY_SIGNAL transition, scheduler wake and
+	  process-kick decisions, PF_NO_NOTIFY_SIGNAL filtering, SIGKILL
+	  classification, and interruptible or wake-kill wait decisions.
+
+	  C retains task and thread layouts, atomic thread-flag operations,
+	  task flag reads, scheduler wakeups, process kicks, locks, freezer
+	  entry, and the complete inline fallback used by loadable modules.
+
+	  The complete C implementation remains available when this option is
+	  disabled.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_SIGNAL_WAKE_STATE
 	bool "Rust implementation of signal wakeup state"
 	depends on RUST

@@ -1072,6 +1072,22 @@ rust_unexported_symbols := \
 	sigfillset \
 	init_sigpending \
 	valid_signal \
+	clear_notify_signal \
+	__set_notify_signal \
+	set_notify_signal \
+	task_sigpending \
+	signal_pending \
+	__fatal_signal_pending \
+	fatal_signal_pending \
+	signal_pending_state \
+	rust_helper_signal_task_freezer_clear_notify \
+	rust_helper_signal_task_freezer_after_atomic \
+	rust_helper_signal_task_freezer_test_and_set_notify \
+	rust_helper_signal_task_freezer_wake_interruptible \
+	rust_helper_signal_task_freezer_kick \
+	rust_helper_signal_task_freezer_test_sigpending \
+	rust_helper_signal_task_freezer_test_notify_signal \
+	rust_helper_signal_task_freezer_read_flags \
 	devm_mutex_release \
 	rust_mutex_test_fail_devm_add \
 	rust_mutex_test_should_fail_devm_add \

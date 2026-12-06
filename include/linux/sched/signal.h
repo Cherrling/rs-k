@@ -8,6 +8,7 @@
 #include <linux/sched.h>
 #include <linux/sched/jobctl.h>
 #include <linux/sched/task.h>
+#include <linux/signal-task-freezer-rust.h>
 #include <linux/signal-wake-select-rust.h>
 #include <linux/cred.h>
 #include <linux/refcount.h>
@@ -349,6 +350,7 @@ extern int send_sig(int, struct task_struct *, int);
 extern int zap_other_threads(struct task_struct *p);
 extern int do_sigaction(int, struct k_sigaction *, struct k_sigaction *);
 
+#if !defined(CONFIG_RUST_SIGNAL_TASK_FREEZER_STATE) || defined(MODULE)
 static inline void clear_notify_signal(void)
 {
 	clear_thread_flag(TIF_NOTIFY_SIGNAL);
@@ -374,6 +376,7 @@ static inline void set_notify_signal(struct task_struct *task)
 	if (__set_notify_signal(task))
 		kick_process(task);
 }
+#endif
 
 static inline int restart_syscall(void)
 {
@@ -381,10 +384,12 @@ static inline int restart_syscall(void)
 	return -ERESTARTNOINTR;
 }
 
+#if !defined(CONFIG_RUST_SIGNAL_TASK_FREEZER_STATE) || defined(MODULE)
 static inline int task_sigpending(struct task_struct *p)
 {
 	return unlikely(test_tsk_thread_flag(p,TIF_SIGPENDING));
 }
+#endif
 
 /* Prevent TIF_NOTIFY_SIGNAL from interrupting this task. */
 static inline unsigned int no_notify_signal_save(void)
@@ -406,6 +411,7 @@ DEFINE_LOCK_GUARD_0(no_notify_signal,
 		    no_notify_signal_restore(_T->flags),
 		    unsigned int flags)
 
+#if !defined(CONFIG_RUST_SIGNAL_TASK_FREEZER_STATE) || defined(MODULE)
 static inline int signal_pending(struct task_struct *p)
 {
 	/*
@@ -439,6 +445,7 @@ static inline int signal_pending_state(unsigned int state, struct task_struct *p
 
 	return (state & TASK_INTERRUPTIBLE) || __fatal_signal_pending(p);
 }
+#endif
 
 /*
  * This should only be used in fault handlers to decide whether we

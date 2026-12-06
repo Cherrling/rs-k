@@ -4384,6 +4384,21 @@ config SIGNAL_QUEUE_STATE_KUNIT_TEST
 
 	  If unsure, say N.
 
+config SIGNAL_TASK_FREEZER_STATE_KUNIT_TEST
+	bool "KUnit test for signal task and freezer state" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit tests for notify-signal transitions,
+	  pending-signal filtering, fatal pending classification, wait-state
+	  classification, failure recovery, and concurrent state changes.
+
+	  The failure-injection case runs only with the native Rust
+	  implementation. The behavior cases run with either the C
+	  implementation or the native Rust implementation selected.
+
+	  If unsure, say N.
+
 config TASK_EXIT_NOTIFY_KUNIT_TEST
 	bool "KUnit test for task exit parent notification" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y

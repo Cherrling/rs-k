@@ -132,6 +132,9 @@
 #endif
 #include "signal.c"
 #include "signal_retarget.c"
+#ifdef CONFIG_RUST_SIGNAL_TASK_FREEZER_STATE
+#include "signal_task_freezer.c"
+#endif
 #include "signal_wake_state.c"
 #include "slab.c"
 #include "spinlock.c"

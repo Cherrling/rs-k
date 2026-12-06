@@ -5229,6 +5229,27 @@ wrong word traversal can miss non-empty signal state. Wrong pending
 initialization order can expose a stale queue list. An off-by-one validation
 boundary can accept an unencodable signal number.
 
+Signal task and freezer state
+-----------------------------
+
+Status: ``migrated``.
+
+Evidence: :doc:`native-wave5-signal-task-freezer-state`.
+
+Rust directly defines the notify-signal, task-pending, fatal-pending, and
+wait-state classification entries for built-in callers. C retains task state,
+atomic flags, scheduler wake and kick primitives, locks, and module fallback.
+
+Test: Ten focused boots passed 51 cases with five expected SMP1 skips. Five
+SMP4 adjacent boots passed 373 cases across task work, waitqueue, swait,
+rcuwait, completion, semaphore, signal pending, queue state, freezer state,
+wake state, and task-fork control.
+
+Native, KASAN, and PREEMPT_RT define all eight entries. No entry or helper is
+exported. Complete module objects and a load-safe production probe compile
+without importing the migrated Rust entries. The production probe returns
+status zero.
+
 Vmalloc area lifecycle
 ----------------------
 

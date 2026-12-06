@@ -142,6 +142,7 @@ obj-$(CONFIG_PREPARE_SIGNAL_KUNIT_TEST) += test_prepare_signal.o
 obj-$(CONFIG_SIGNAL_DEQUEUE_KUNIT_TEST) += test_signal_dequeue.o
 obj-$(CONFIG_SIGNAL_PENDING_RECALC_KUNIT_TEST) += test_signal_pending_recalc.o
 obj-$(CONFIG_SIGNAL_QUEUE_STATE_KUNIT_TEST) += test_signal_queue_state.o
+obj-$(CONFIG_SIGNAL_TASK_FREEZER_STATE_KUNIT_TEST) += test_signal_task_freezer_state.o
 obj-$(CONFIG_SIGNAL_STRUCT_COPY_KUNIT_TEST) += test_signal_struct_copy.o
 obj-$(CONFIG_SIGNAL_RETARGET_KUNIT_TEST) += test_signal_retarget.o
 obj-$(CONFIG_SIGNAL_EXIT_KUNIT_TEST) += test_signal_exit.o

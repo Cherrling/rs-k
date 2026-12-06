@@ -33,6 +33,17 @@ fn signal_location(sig: c_int) -> (usize, usize) {
     (bit / usize::BITS as usize, bit % usize::BITS as usize)
 }
 
+/// Tests one signal-set member.
+///
+/// # Safety
+///
+/// `set` must be live and `sig` must identify a signal in the backing set.
+pub(crate) unsafe fn contains_signal(set: *mut SignalSet, sig: c_int) -> bool {
+    let (word, bit) = signal_location(sig);
+    // SAFETY: The caller guarantees a live set and a valid signal index.
+    unsafe { ((*set).sig[word] >> bit) & 1 != 0 }
+}
+
 /// Adds a signal to a signal set.
 ///
 /// # Safety
@@ -64,9 +75,9 @@ unsafe extern "C" fn sigdelset(set: *mut SignalSet, sig: c_int) {
 /// `set` must be live and `sig` must identify a signal in the backing set.
 #[no_mangle]
 unsafe extern "C" fn sigismember(set: *mut SignalSet, sig: c_int) -> c_int {
-    let (word, bit) = signal_location(sig);
-    // SAFETY: The caller guarantees a live set and a valid signal index.
-    unsafe { (((*set).sig[word] >> bit) & 1) as c_int }
+    // SAFETY: The caller upholds the function requirements.
+    let member = unsafe { contains_signal(set, sig) };
+    c_int::from(member)
 }
 
 /// Tests whether a signal set contains no signals.

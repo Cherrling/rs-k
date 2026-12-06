@@ -491,6 +491,8 @@ mod signal_pending_recalc;
 mod signal_queue_state;
 #[cfg(CONFIG_RUST_SIGNAL_RETARGET)]
 mod signal_retarget;
+#[cfg(CONFIG_RUST_SIGNAL_TASK_FREEZER_STATE)]
+mod signal_task_freezer;
 #[cfg(CONFIG_RUST_SIGNAL_STRUCT_COPY)]
 mod signal_struct_copy;
 #[cfg(CONFIG_RUST_SIGNAL_WAKE_SELECT)]

@@ -159,6 +159,7 @@ more details.
     native-wave5-dentry-inode-lock-state
     native-wave5-stage-e
     native-wave5-signal-queue-state-ownership
+    native-wave5-signal-task-freezer-state
     native-port-coverage
     dup-task-struct
     task-teardown
