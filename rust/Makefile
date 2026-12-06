@@ -1637,9 +1637,18 @@ rust_unexported_symbols := \
 	idr_get_next_ul \
 	__list_lru_add \
 	__list_lru_del \
+	list_lru_lock \
+	list_lru_lock_irq \
+	list_lru_lock_irqsave \
 	list_lru_add_irq \
 	list_lru_del \
+	list_lru_unlock \
+	list_lru_unlock_irq \
+	list_lru_unlock_irqrestore \
 	list_lru_walk_one_irq \
+	rust_list_lru_memcg_state_test_failure_count \
+	rust_list_lru_memcg_state_test_fail_next \
+	rust_list_lru_memcg_state_test_reset \
 	plist_add \
 	plist_del \
 	plist_requeue \

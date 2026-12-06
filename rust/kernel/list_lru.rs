@@ -9,6 +9,8 @@
 //! modes, memcg resolution, atomic primitives, and callback dispatch.
 
 use crate::bindings;
+#[cfg(all(CONFIG_RUST_LIST_LRU_MEMCG_STATE, CONFIG_KUNIT))]
+use core::sync::atomic::{AtomicU32, Ordering};
 use core::{ffi::c_void, mem::MaybeUninit, ptr};
 use macros::export;
 
@@ -18,6 +20,134 @@ type ListLruOne = bindings::list_lru_one;
 type Memcg = bindings::mem_cgroup;
 type Status = bindings::lru_status;
 type WalkCallback = bindings::list_lru_walk_cb;
+
+#[cfg(CONFIG_RUST_LIST_LRU_MEMCG_STATE)]
+const TEST_FAIL_SLICE_LIVE: u32 = bindings::RUST_LIST_LRU_MEMCG_STATE_TEST_FAIL_SLICE_LIVE;
+
+#[cfg(all(CONFIG_RUST_LIST_LRU_MEMCG_STATE, CONFIG_KUNIT))]
+static TEST_FAIL_STAGE: AtomicU32 = AtomicU32::new(0);
+#[cfg(all(CONFIG_RUST_LIST_LRU_MEMCG_STATE, CONFIG_KUNIT))]
+static TEST_FAILURE_COUNT: AtomicU32 = AtomicU32::new(0);
+
+#[cfg(all(CONFIG_RUST_LIST_LRU_MEMCG_STATE, CONFIG_KUNIT))]
+fn test_should_fail(stage: u32) -> bool {
+    let result = TEST_FAIL_STAGE.compare_exchange(stage, 0, Ordering::Relaxed, Ordering::Relaxed);
+    if result.is_ok() {
+        TEST_FAILURE_COUNT.fetch_add(1, Ordering::Relaxed);
+        true
+    } else {
+        false
+    }
+}
+
+#[cfg(all(CONFIG_RUST_LIST_LRU_MEMCG_STATE, not(CONFIG_KUNIT)))]
+fn test_should_fail(_stage: u32) -> bool {
+    false
+}
+
+/// Locks the memcg-aware slice selected by the list_lru contract.
+///
+/// # Safety
+///
+/// `memcg` must point to writable storage that contains a live memory cgroup.
+/// `flags` must point to writable storage when `irq_flags` is true.
+#[cfg(CONFIG_RUST_LIST_LRU_MEMCG_STATE)]
+unsafe fn lock_slice(
+    lru: *mut ListLru,
+    nid: core::ffi::c_int,
+    memcg: *mut *mut Memcg,
+    irq: bool,
+    _irq_flags: bool,
+    flags: *mut usize,
+    skip_empty: bool,
+) -> *mut ListLruOne {
+    // SAFETY: The lock loop runs in an RCU read-side critical section.
+    unsafe { bindings::rust_list_lru_memcg_rcu_lock() };
+
+    loop {
+        // SAFETY: The caller supplied a live memory cgroup.
+        let idx = unsafe { bindings::rust_list_lru_memcg_id(*memcg) };
+        // SAFETY: RCU protects the xarray lookup.
+        let l = unsafe { bindings::rust_list_lru_from_memcg_idx(lru, nid, idx) };
+        if !l.is_null() {
+            // SAFETY: The helper selected writable list state.
+            unsafe { bindings::rust_list_lru_lock_slice(l, irq, flags) };
+            // SAFETY: The slice remains locked while its state is read.
+            let live = unsafe { bindings::rust_list_lru_slice_live(l) };
+            let injected = live && test_should_fail(TEST_FAIL_SLICE_LIVE);
+            if live && !injected {
+                // SAFETY: The slice is locked and retains the RCU reference.
+                unsafe { bindings::rust_list_lru_memcg_rcu_unlock() };
+                return l;
+            }
+
+            // SAFETY: The slice remains locked until this rollback.
+            unsafe { bindings::rust_list_lru_unlock_slice(l, irq, flags) };
+            if injected {
+                if skip_empty {
+                    // SAFETY: The locked slice is no longer referenced.
+                    unsafe { bindings::rust_list_lru_memcg_rcu_unlock() };
+                    return ptr::null_mut();
+                }
+                continue;
+            }
+        }
+
+        if skip_empty {
+            // SAFETY: No list state is retained.
+            unsafe { bindings::rust_list_lru_memcg_rcu_unlock() };
+            return ptr::null_mut();
+        }
+
+        // SAFETY: The fallback path only follows dying memory cgroups.
+        unsafe { bindings::rust_list_lru_warn_live_memcg(*memcg) };
+        // SAFETY: The parent relationship remains stable in the RCU section.
+        let parent = unsafe { bindings::rust_list_lru_parent_memcg(*memcg) };
+        // SAFETY: The caller supplied writable memcg storage.
+        unsafe { *memcg = parent };
+    }
+}
+
+/// Locks the memcg-aware slice selected by the list_lru contract.
+///
+/// # Safety
+///
+/// The public lock helper contract applies.
+#[cfg(not(CONFIG_RUST_LIST_LRU_MEMCG_STATE))]
+unsafe fn lock_slice(
+    lru: *mut ListLru,
+    nid: core::ffi::c_int,
+    memcg: *mut *mut Memcg,
+    irq: bool,
+    _irq_flags: bool,
+    _flags: *mut usize,
+    skip_empty: bool,
+) -> *mut ListLruOne {
+    // SAFETY: The helper retains the complete C memcg lock fallback.
+    unsafe { bindings::rust_list_lru_walk_lock(lru, nid, memcg, irq, skip_empty) }
+}
+
+/// Unlocks a memcg-aware list_lru slice.
+///
+/// # Safety
+///
+/// `l` must be locked with the same `irq` and `flags` mode.
+#[cfg(CONFIG_RUST_LIST_LRU_MEMCG_STATE)]
+unsafe fn unlock_slice(l: *mut ListLruOne, irq: bool, flags: *mut usize) {
+    // SAFETY: The caller supplies the matching lock acquisition mode.
+    unsafe { bindings::rust_list_lru_unlock_slice(l, irq, flags) };
+}
+
+/// Unlocks a memcg-aware list_lru slice.
+///
+/// # Safety
+///
+/// The public unlock helper contract applies.
+#[cfg(not(CONFIG_RUST_LIST_LRU_MEMCG_STATE))]
+unsafe fn unlock_slice(l: *mut ListLruOne, irq: bool, _flags: *mut usize) {
+    // SAFETY: The helper retains the complete C memcg unlock fallback.
+    unsafe { bindings::rust_list_lru_walk_unlock(l, irq) };
+}
 
 /// Adds a queued item and updates both slice and node counts.
 ///
@@ -217,7 +347,15 @@ unsafe extern "C" fn walk_one_inner(
     'restart: loop {
         // SAFETY: The public walk contract supplies valid lru and memcg state.
         let l = unsafe {
-            bindings::rust_list_lru_walk_lock(lru, nid, &mut current_memcg, irq_off, true)
+            lock_slice(
+                lru,
+                nid,
+                &mut current_memcg,
+                irq_off,
+                false,
+                ptr::null_mut(),
+                true,
+            )
         };
         if l.is_null() {
             return isolated;
@@ -268,7 +406,7 @@ unsafe extern "C" fn walk_one_inner(
         }
 
         // SAFETY: Iteration ends with the slice lock still held.
-        unsafe { bindings::rust_list_lru_walk_unlock(l, irq_off) };
+        unsafe { unlock_slice(l, irq_off, ptr::null_mut()) };
         return isolated;
     }
 }
@@ -287,7 +425,7 @@ unsafe fn add_with_lock(
 ) -> bool {
     let mut memcg = memcg;
     // SAFETY: The public add contract supplies valid lru and memcg state.
-    let l = unsafe { bindings::rust_list_lru_walk_lock(lru, nid, &mut memcg, irq, false) };
+    let l = unsafe { lock_slice(lru, nid, &mut memcg, irq, false, ptr::null_mut(), false) };
     if l.is_null() {
         return false;
     }
@@ -295,7 +433,7 @@ unsafe fn add_with_lock(
     // SAFETY: The helper returned a locked slice in the selected node.
     let ret = unsafe { __list_lru_add(lru, l, item, nid, memcg) };
     // SAFETY: The slice remains locked after the add operation.
-    unsafe { bindings::rust_list_lru_walk_unlock(l, irq) };
+    unsafe { unlock_slice(l, irq, ptr::null_mut()) };
     ret
 }
 
@@ -312,7 +450,7 @@ unsafe fn del_with_lock(
 ) -> bool {
     let mut memcg = memcg;
     // SAFETY: The public delete contract supplies valid lru and memcg state.
-    let l = unsafe { bindings::rust_list_lru_walk_lock(lru, nid, &mut memcg, false, false) };
+    let l = unsafe { lock_slice(lru, nid, &mut memcg, false, false, ptr::null_mut(), false) };
     if l.is_null() {
         return false;
     }
@@ -320,7 +458,7 @@ unsafe fn del_with_lock(
     // SAFETY: The helper returned a locked slice in the selected node.
     let ret = unsafe { __list_lru_del(lru, l, item, nid) };
     // SAFETY: The slice remains locked after the delete operation.
-    unsafe { bindings::rust_list_lru_walk_unlock(l, false) };
+    unsafe { unlock_slice(l, false, ptr::null_mut()) };
     ret
 }
 
@@ -526,4 +664,123 @@ unsafe extern "C" fn list_lru_walk_node(
         )
     };
     isolated
+}
+
+/// Locks a memcg-aware list_lru slice.
+///
+/// # Safety
+///
+/// The public `list_lru_lock()` contract applies.
+#[cfg(CONFIG_RUST_LIST_LRU_MEMCG_STATE)]
+#[export]
+unsafe extern "C" fn list_lru_lock(
+    lru: *mut ListLru,
+    nid: core::ffi::c_int,
+    memcg: *mut *mut Memcg,
+) -> *mut ListLruOne {
+    // SAFETY: Guaranteed by this function's contract.
+    unsafe { lock_slice(lru, nid, memcg, false, false, ptr::null_mut(), false) }
+}
+
+/// Unlocks a list_lru slice locked without an IRQ mode.
+///
+/// # Safety
+///
+/// The public `list_lru_unlock()` contract applies.
+#[cfg(CONFIG_RUST_LIST_LRU_MEMCG_STATE)]
+#[export]
+unsafe extern "C" fn list_lru_unlock(l: *mut ListLruOne) {
+    // SAFETY: Guaranteed by this function's contract.
+    unsafe { unlock_slice(l, false, ptr::null_mut()) };
+}
+
+/// Locks a memcg-aware list_lru slice with interrupts disabled.
+///
+/// # Safety
+///
+/// The public `list_lru_lock_irq()` contract applies.
+#[cfg(CONFIG_RUST_LIST_LRU_MEMCG_STATE)]
+#[export]
+unsafe extern "C" fn list_lru_lock_irq(
+    lru: *mut ListLru,
+    nid: core::ffi::c_int,
+    memcg: *mut *mut Memcg,
+) -> *mut ListLruOne {
+    // SAFETY: Guaranteed by this function's contract.
+    unsafe { lock_slice(lru, nid, memcg, true, false, ptr::null_mut(), false) }
+}
+
+/// Unlocks a list_lru slice locked with interrupts disabled.
+///
+/// # Safety
+///
+/// The public `list_lru_unlock_irq()` contract applies.
+#[cfg(CONFIG_RUST_LIST_LRU_MEMCG_STATE)]
+#[export]
+unsafe extern "C" fn list_lru_unlock_irq(l: *mut ListLruOne) {
+    // SAFETY: Guaranteed by this function's contract.
+    unsafe { unlock_slice(l, true, ptr::null_mut()) };
+}
+
+/// Locks a memcg-aware list_lru slice with IRQ state saved.
+///
+/// # Safety
+///
+/// The public `list_lru_lock_irqsave()` contract applies.
+#[cfg(CONFIG_RUST_LIST_LRU_MEMCG_STATE)]
+#[export]
+unsafe extern "C" fn list_lru_lock_irqsave(
+    lru: *mut ListLru,
+    nid: core::ffi::c_int,
+    memcg: *mut *mut Memcg,
+    flags: *mut usize,
+) -> *mut ListLruOne {
+    // SAFETY: Guaranteed by this function's contract.
+    unsafe { lock_slice(lru, nid, memcg, true, true, flags, false) }
+}
+
+/// Unlocks a list_lru slice and restores the saved IRQ state.
+///
+/// # Safety
+///
+/// The public `list_lru_unlock_irqrestore()` contract applies.
+#[cfg(CONFIG_RUST_LIST_LRU_MEMCG_STATE)]
+#[export]
+unsafe extern "C" fn list_lru_unlock_irqrestore(l: *mut ListLruOne, flags: *mut usize) {
+    // SAFETY: Guaranteed by this function's contract.
+    unsafe { unlock_slice(l, true, flags) };
+}
+
+/// Resets the focused test failure state.
+///
+/// # Safety
+///
+/// The caller must serialize this operation with the focused test helpers.
+#[cfg(all(CONFIG_RUST_LIST_LRU_MEMCG_STATE, CONFIG_KUNIT))]
+#[export]
+unsafe extern "C" fn rust_list_lru_memcg_state_test_reset() {
+    TEST_FAIL_STAGE.store(0, Ordering::Relaxed);
+    TEST_FAILURE_COUNT.store(0, Ordering::Relaxed);
+}
+
+/// Arms one focused test failure.
+///
+/// # Safety
+///
+/// The caller must serialize this operation with the focused test helpers.
+#[cfg(all(CONFIG_RUST_LIST_LRU_MEMCG_STATE, CONFIG_KUNIT))]
+#[export]
+unsafe extern "C" fn rust_list_lru_memcg_state_test_fail_next(stage: u32) {
+    TEST_FAIL_STAGE.store(stage, Ordering::Relaxed);
+}
+
+/// Returns the focused test failure count.
+///
+/// # Safety
+///
+/// The caller must serialize this operation with the focused test helpers.
+#[cfg(all(CONFIG_RUST_LIST_LRU_MEMCG_STATE, CONFIG_KUNIT))]
+#[export]
+unsafe extern "C" fn rust_list_lru_memcg_state_test_failure_count() -> u32 {
+    TEST_FAILURE_COUNT.load(Ordering::Relaxed)
 }

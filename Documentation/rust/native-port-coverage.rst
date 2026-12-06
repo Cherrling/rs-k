@@ -5475,6 +5475,38 @@ Stage F test object, suite, or selector.
 This completes all 42 mandatory Wave 5 production packages and all six
 mandatory stage gates.
 
+List_lru memcg state
+--------------------
+
+Status: ``migrated``.
+
+Evidence: :doc:`native-wave5-list-lru-memcg-state`.
+
+Rust directly defines ``list_lru_lock()``, ``list_lru_unlock()``,
+``list_lru_lock_irq()``, ``list_lru_unlock_irq()``,
+``list_lru_lock_irqsave()``, and ``list_lru_unlock_irqrestore()``.
+
+Rust owns memcg-index lookup order, RCU lifetime, stale-slice rollback,
+skip-empty results, dying-memcg parent fallback, and lock-mode dispatch.
+Existing Rust add, delete, and walk paths use the same state machine. C
+retains list_lru and memcg layouts, xarray and index access, RCU, spinlocks,
+parent lookup, diagnostics, and the complete fallback. The helper ABI is in
+``include/linux/list-lru-memcg-state-rust.h``.
+
+Test: Native, fallback, C-only, KASAN, and PREEMPT_RT with lockdep passed the
+focused suite at SMP1 and SMP4. The ten boots passed 134 cases with no skips.
+A separate KASAN build enables ``CONFIG_MEMCG`` and validates the memcg-aware
+compile path.
+
+Native, KASAN, PREEMPT_RT, and production define all six entries in
+``rust/kernel.o``. Fallback and C-only define none. The entries retain their
+original unexported symbol class.
+
+Risk: A wrong RCU order can expose a freed memcg slice. A missed stale-slice
+check can modify a slice during reparenting. A wrong parent transition can
+lock the child while its items move to the parent. A wrong IRQ mode can
+restore interrupts early.
+
 Vmalloc area lifecycle
 ----------------------
 

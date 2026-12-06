@@ -6,6 +6,7 @@
 #include <linux/delay.h>
 #include <linux/jiffies.h>
 #include <linux/kthread.h>
+#include <linux/list-lru-memcg-state-rust.h>
 #include <linux/list_lru.h>
 #include <linux/lockdep.h>
 #include <linux/mm.h>
@@ -222,6 +223,91 @@ static void list_lru_test_count_clamp(struct kunit *test)
 
 	list_lru_destroy(&lru);
 }
+
+static void list_lru_test_lock_modes(struct kunit *test)
+{
+	struct list_lru_test_item item;
+	struct list_lru_one *l;
+	struct mem_cgroup *memcg = NULL;
+	struct list_lru lru;
+	unsigned long flags;
+
+	list_lru_test_init_items(&item, 1);
+	KUNIT_ASSERT_EQ(test, list_lru_init(&lru), 0);
+	KUNIT_EXPECT_TRUE(test, list_lru_add(&lru, &item.node,
+					     LIST_LRU_TEST_NID, NULL));
+
+	l = list_lru_lock(&lru, LIST_LRU_TEST_NID, &memcg);
+	KUNIT_ASSERT_PTR_EQ(test, l, &lru.node[LIST_LRU_TEST_NID].lru);
+	list_lru_unlock(l);
+
+	l = list_lru_lock_irq(&lru, LIST_LRU_TEST_NID, &memcg);
+	KUNIT_ASSERT_PTR_EQ(test, l, &lru.node[LIST_LRU_TEST_NID].lru);
+	list_lru_unlock_irq(l);
+
+	l = list_lru_lock_irqsave(&lru, LIST_LRU_TEST_NID, &memcg, &flags);
+	KUNIT_ASSERT_PTR_EQ(test, l, &lru.node[LIST_LRU_TEST_NID].lru);
+	list_lru_unlock_irqrestore(l, &flags);
+
+	KUNIT_EXPECT_EQ(test, list_lru_count_one(&lru, LIST_LRU_TEST_NID, NULL),
+			1UL);
+	list_lru_destroy(&lru);
+}
+
+#ifdef CONFIG_RUST_LIST_LRU_MEMCG_STATE
+static void list_lru_test_fail_slice_live(void)
+{
+	unsigned int stage = RUST_LIST_LRU_MEMCG_STATE_TEST_FAIL_SLICE_LIVE;
+
+	rust_list_lru_memcg_state_test_fail_next(stage);
+}
+
+static void list_lru_test_memcg_failure_recovery(struct kunit *test)
+{
+	struct list_lru_test_walk_ctx ctx;
+	struct list_lru_test_item item;
+	struct list_lru_one *l;
+	struct mem_cgroup *memcg = NULL;
+	struct list_lru lru;
+	unsigned long nr_to_walk;
+
+	list_lru_test_init_items(&item, 1);
+	KUNIT_ASSERT_EQ(test, list_lru_init(&lru), 0);
+	KUNIT_EXPECT_TRUE(test, list_lru_add(&lru, &item.node,
+					     LIST_LRU_TEST_NID, NULL));
+	rust_list_lru_memcg_state_test_reset();
+
+	list_lru_test_fail_slice_live();
+	l = list_lru_lock(&lru, LIST_LRU_TEST_NID, &memcg);
+	KUNIT_ASSERT_NOT_NULL(test, l);
+	list_lru_unlock(l);
+	KUNIT_EXPECT_EQ(test, rust_list_lru_memcg_state_test_failure_count(),
+			1U);
+
+	list_lru_test_init_ctx(test, &ctx, LRU_REMOVED);
+	nr_to_walk = 1;
+	list_lru_test_fail_slice_live();
+	KUNIT_EXPECT_EQ(test, 0UL,
+			list_lru_walk_one(&lru, LIST_LRU_TEST_NID, NULL,
+					  list_lru_test_walk_cb, &ctx,
+					  &nr_to_walk));
+	KUNIT_EXPECT_EQ(test, ctx.calls, 0U);
+	KUNIT_EXPECT_EQ(test, nr_to_walk, 1UL);
+	KUNIT_EXPECT_FALSE(test, list_empty(&item.node));
+
+	nr_to_walk = 1;
+	KUNIT_EXPECT_EQ(test, 1UL,
+			list_lru_walk_one(&lru, LIST_LRU_TEST_NID, NULL,
+					  list_lru_test_walk_cb, &ctx,
+					  &nr_to_walk));
+	KUNIT_EXPECT_EQ(test, ctx.calls, 1U);
+	KUNIT_EXPECT_TRUE(test, list_empty(&item.node));
+	KUNIT_EXPECT_EQ(test, rust_list_lru_memcg_state_test_failure_count(),
+			2U);
+
+	list_lru_destroy(&lru);
+}
+#endif
 
 static void list_lru_test_obj_ops(struct kunit *test)
 {
@@ -573,6 +659,10 @@ static struct kunit_case list_lru_test_cases[] = {
 	KUNIT_CASE(list_lru_test_isolate),
 	KUNIT_CASE(list_lru_test_isolate_move),
 	KUNIT_CASE(list_lru_test_count_clamp),
+	KUNIT_CASE(list_lru_test_lock_modes),
+#ifdef CONFIG_RUST_LIST_LRU_MEMCG_STATE
+	KUNIT_CASE(list_lru_test_memcg_failure_recovery),
+#endif
 	KUNIT_CASE(list_lru_test_obj_ops),
 	KUNIT_CASE(list_lru_test_walk_rotate_skip),
 	KUNIT_CASE(list_lru_test_walk_removed),

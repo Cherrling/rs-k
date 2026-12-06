@@ -132,6 +132,7 @@
 #include <linux/kobject-rust.h>
 #include <linux/kref.h>
 #include <linux/list_sort.h>
+#include <linux/list-lru-memcg-state-rust.h>
 #include <linux/list_lru-rust.h>
 #include <linux/llist.h>
 #include <linux/lockref-rust.h>

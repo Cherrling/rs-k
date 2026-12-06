@@ -9,6 +9,7 @@
 #include <linux/module.h>
 #include <linux/mm.h>
 #include <linux/list_lru.h>
+#include <linux/list-lru-memcg-state-rust.h>
 #include <linux/list_lru-rust.h>
 #include <linux/slab.h>
 #include <linux/mutex.h>
@@ -246,6 +247,8 @@ rust_list_lru_walk_memcg(struct list_lru *lru, int nid,
 }
 #endif /* CONFIG_RUST_LIST_LRU */
 
+#ifndef CONFIG_RUST_LIST_LRU_MEMCG_STATE
+
 struct list_lru_one *list_lru_lock(struct list_lru *lru, int nid,
 				   struct mem_cgroup **memcg)
 {
@@ -282,6 +285,8 @@ void list_lru_unlock_irqrestore(struct list_lru_one *l, unsigned long *flags)
 {
 	unlock_list_lru(l, /*irq_off=*/true, /*irq_flags=*/flags);
 }
+
+#endif /* CONFIG_RUST_LIST_LRU_MEMCG_STATE */
 
 #ifndef CONFIG_RUST_LIST_LRU
 

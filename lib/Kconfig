@@ -967,6 +967,27 @@ config RUST_LIST_LRU
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_LIST_LRU_MEMCG_STATE
+	bool "Rust implementation of list_lru memcg locking state"
+	depends on RUST_LIST_LRU
+	default y
+	help
+	  Use Rust for the production list_lru memcg-aware slice selection,
+	  reparent retry, empty-slice handling, and lock-mode state.
+
+	  Rust directly defines the public non-IRQ, IRQ, and IRQ-save lock
+	  and unlock entry points. Rust owns memcg index lookup, dying-memcg
+	  parent fallback, stale-slice rollback, skip-empty results, and lock
+	  mode dispatch. C helpers retain memcg and list_lru layouts, xarray
+	  and kmem cache index access, RCU, spinlocks, parent lookup, and
+	  diagnostics.
+
+	  The complete C locking implementation remains available when this
+	  option is disabled.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_DMAPOOL
 	bool "Rust implementation of DMA pool allocation"
 	depends on RUST && X86_64 && HAS_DMA

@@ -24446,6 +24446,7 @@ F:	Documentation/rust/native-wave5-hrtimer-clockevent-state.rst
 F:	Documentation/rust/native-wave5-irq-descriptor-action-state.rst
 F:	Documentation/rust/native-wave5-irq-resend-spurious-state.rst
 F:	Documentation/rust/native-wave5-irq-work-delivery-state.rst
+F:	Documentation/rust/native-wave5-list-lru-memcg-state.rst
 F:	Documentation/rust/native-wave5-load-idle-balance-state.rst
 F:	Documentation/rust/native-wave5-mm-lifetime-state-ownership.rst
 F:	Documentation/rust/native-wave5-vma-maple-tree-state.rst
@@ -24516,6 +24517,7 @@ F:	include/linux/irq-work-rust.h
 F:	include/linux/itimer-rust.h
 F:	include/linux/kobject-rust.h
 F:	include/linux/klist-rust.h
+F:	include/linux/list-lru-memcg-state-rust.h
 F:	include/linux/list_lru-rust.h
 F:	include/linux/lockref-rust.h
 F:	include/linux/mutex-rust.h
@@ -24689,6 +24691,7 @@ F:	rust/
 F:	rust/helpers/bio_request_state.c
 F:	rust/helpers/klist.c
 F:	rust/helpers/list_lru.c
+F:	rust/helpers/list_lru_memcg_state.c
 F:	rust/helpers/lockref.c
 F:	rust/helpers/rcuwait.c
 F:	rust/helpers/route_neighbour_state.c

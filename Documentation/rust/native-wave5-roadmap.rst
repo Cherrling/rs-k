@@ -649,6 +649,22 @@ The mandatory Wave 5 program now has 42 completed packages and six passing
 stage gates. Optional expansion packages require the same package and gate
 evidence.
 
+Optional expansion
+~~~~~~~~~~~~~~~~~~
+
+``list-lru-memcg-state``
+  Status: ``complete`` on 2026-12-06. Evidence:
+  :doc:`native-wave5-list-lru-memcg-state`.
+
+  Direct entries: ``list_lru_lock()``, ``list_lru_unlock()``,
+  ``list_lru_lock_irq()``, ``list_lru_unlock_irq()``,
+  ``list_lru_lock_irqsave()``, and ``list_lru_unlock_irqrestore()``.
+
+  Rust owns memcg-index lookup, RCU lifetime, stale-slice rollback,
+  skip-empty results, dying-memcg parent fallback, and lock-mode dispatch.
+  C retains list_lru and memcg layouts, xarray and index access, RCU,
+  spinlocks, parent lookup, diagnostics, and the complete fallback.
+
 Completion gate
 ---------------
 

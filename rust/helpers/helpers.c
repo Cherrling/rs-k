@@ -90,6 +90,7 @@
 #include "list.c"
 #ifdef CONFIG_RUST_LIST_LRU
 #include "list_lru.c"
+#include "list_lru_memcg_state.c"
 #endif
 #ifdef CONFIG_RUST_LOCKREF
 #include "lockref.c"

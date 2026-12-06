@@ -162,6 +162,7 @@ more details.
     native-wave5-signal-task-freezer-state
     native-wave5-fd-file-rcu-state
     native-wave5-bio-request-state
+    native-wave5-list-lru-memcg-state
     native-wave5-socket-transport-owner-state
     native-wave5-tcp-option-congestion-state
     native-wave5-route-neighbour-state
