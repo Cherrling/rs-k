@@ -5455,6 +5455,26 @@ comparison can select a neighbour for another address. A wrong reference
 transition can destroy a live neighbour or leak it. A wrong event predicate
 can bypass resolution or start it for a usable entry.
 
+Wave 5 Stage F gate
+-------------------
+
+Status: ``passed``.
+
+Evidence: :doc:`native-wave5-stage-f`.
+
+The integrated matrix ran all seven Stage F suites in one boot for each
+diagnostic configuration at SMP1 and SMP4. The ten boots passed 307 of 342
+selected cases and skipped 35 expected SMP1 concurrency cases.
+
+Native, KASAN, PREEMPT_RT with lockdep, and production define all 56 Stage F
+entries in Rust. Fallback and C-only Rust objects define none. No Stage F
+production entry or helper is exported. Complete GPL modules and load-safe
+proprietary probes import no migrated entry. The production image contains no
+Stage F test object, suite, or selector.
+
+This completes all 42 mandatory Wave 5 production packages and all six
+mandatory stage gates.
+
 Vmalloc area lifecycle
 ----------------------
 

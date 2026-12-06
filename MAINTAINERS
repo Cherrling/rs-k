@@ -24470,6 +24470,8 @@ F:	Documentation/rust/native-wave5-stage-a.rst
 F:	Documentation/rust/native-wave5-stage-b.rst
 F:	Documentation/rust/native-wave5-stage-c.rst
 F:	Documentation/rust/native-wave5-stage-d.rst
+F:	Documentation/rust/native-wave5-stage-e.rst
+F:	Documentation/rust/native-wave5-stage-f.rst
 F:	Documentation/rust/native-wave5-task-work-state-ownership.rst
 F:	Documentation/rust/native-wave5-tasklet-softirq-state.rst
 F:	Documentation/rust/native-wave5-tcp-option-congestion-state.rst

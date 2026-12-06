@@ -165,6 +165,7 @@ more details.
     native-wave5-socket-transport-owner-state
     native-wave5-tcp-option-congestion-state
     native-wave5-route-neighbour-state
+    native-wave5-stage-f
     native-port-coverage
     dup-task-struct
     task-teardown

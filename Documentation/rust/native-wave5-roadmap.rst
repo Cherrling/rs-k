@@ -630,6 +630,25 @@ Stage F: signals, block I/O, and networking
   destruction, hash tables, locks, RCU, timers, output paths, and the complete
   inline module fallback.
 
+Stage F gate
+~~~~~~~~~~~~
+
+Status: ``passed`` on 2026-12-06. Evidence:
+:doc:`native-wave5-stage-f`.
+
+All seven packages are complete. The final ten-boot matrix executed 342
+selected cases, passed 307, and skipped 35 expected SMP1 concurrency cases.
+The matrix covers signal and freezer state, file lookup, BIO requests, socket
+ownership, TCP options and RTO, and route and neighbour state.
+
+The final matrix runs without compiler warnings, KASAN reports, lockdep
+complaints, RCU warnings, or unexpected panics. All 56 direct Rust entries are
+unexported and absent from the fallback and C-only Rust objects.
+
+The mandatory Wave 5 program now has 42 completed packages and six passing
+stage gates. Optional expansion packages require the same package and gate
+evidence.
+
 Completion gate
 ---------------
 
