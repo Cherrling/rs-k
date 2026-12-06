@@ -115,6 +115,9 @@
 #include "rcu.c"
 #include "refcount.c"
 #include "regulator.c"
+#ifdef CONFIG_RUST_ROUTE_NEIGHBOUR_STATE
+#include "route_neighbour_state.c"
+#endif
 #ifdef CONFIG_RUST_RCUWAIT
 #include "rcuwait.c"
 #endif

@@ -5415,6 +5415,46 @@ Risk: A wrong ECN mask can select an incompatible negotiation mode. A wrong
 window cutoff can over-segment a transport. A wrong RTO precedence can use an
 unlocked destination metric or violate the configured minimum.
 
+Route and neighbour state
+-------------------------
+
+Status: ``migrated``.
+
+Evidence: :doc:`native-wave5-route-neighbour-state`.
+
+Rust directly defines ``rt_is_input_route()``, ``rt_is_output_route()``,
+``neigh_key_eq32()``, ``neigh_key_eq128()``, ``neigh_confirm()``,
+``neigh_release()``, ``neigh_clone()``, and ``neigh_event_send()``.
+
+Rust owns route-direction decisions, 32-bit and 128-bit key equality,
+confirmation timestamp publication, reference acquisition and release,
+final-destruction selection, neighbour use updates, and event admission. C
+retains route and neighbour layouts, key storage, refcounts, read-once access,
+jiffies, event resolution, destruction, hash tables, locks, RCU, timers,
+output paths, and the complete inline module fallback. The helper ABI is in
+``include/linux/route-neighbour-state-rust.h``.
+
+Test: Native, fallback, C-only, KASAN, and PREEMPT_RT with lockdep passed the
+focused suite at SMP1 and SMP4. The ten boots passed 41 cases with five
+expected SMP1 concurrency skips. Five adjacent SMP4 boots passed 62 cases.
+Coverage includes both route directions, 32-bit and 128-bit key matches,
+confirmation, reference transitions, event-ready and event-needing states,
+eight forced failure recoveries, and four concurrent workers.
+
+Native, KASAN, PREEMPT_RT, and production define all eight entries in
+``rust/kernel.o``. Fallback and C-only define none. No entry or helper is
+exported. Reverse disassembly confirms route direction, key comparison,
+confirmation ordering, reference transitions, use updates, and event
+admission. The complete eight-entry GPL module builds against every
+configuration and imports no migrated entry. A load-safe proprietary probe
+imports no migrated or GPL-only entry. The production SMP4 image loads both
+modules and both initialization paths return zero.
+
+Risk: A wrong direction can misclassify ingress and egress. A wrong key
+comparison can select a neighbour for another address. A wrong reference
+transition can destroy a live neighbour or leak it. A wrong event predicate
+can bypass resolution or start it for a usable entry.
+
 Vmalloc area lifecycle
 ----------------------
 

@@ -3459,6 +3459,30 @@ config RUST_TCP_OPTION_CONGESTION_STATE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_ROUTE_NEIGHBOUR_STATE
+	bool "Rust implementation of route and neighbour state"
+	depends on INET && RUST && RUST_ROUTE_NEIGH_LIFECYCLE
+	default y
+	help
+	  Use Rust to directly define route-direction classification,
+	  neighbour key comparison, confirmation, reference transitions, and
+	  event admission.
+
+	  Rust owns input and output direction decisions, 32-bit and 128-bit
+	  key equality, confirmation timestamp publication, reference
+	  acquisition and release, final-destruction selection, neighbour use
+	  updates, and event-state admission.
+
+	  C retains route and neighbour layouts, key storage, refcounts,
+	  read-once access, jiffies, event resolution, destruction, hash
+	  tables, locks, RCU, timers, and output paths.
+
+	  The complete C implementation remains available when this option is
+	  disabled.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_SKB_LIFECYCLE
 	bool "Rust implementation of skb lifecycle"
 	depends on NET && RUST && TRACEPOINTS

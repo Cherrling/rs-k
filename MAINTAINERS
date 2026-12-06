@@ -24456,6 +24456,7 @@ F:	Documentation/rust/native-wave5-object-pool-state-ownership.rst
 F:	Documentation/rust/native-wave5-percpu-ref-state-ownership.rst
 F:	Documentation/rust/native-wave5-qrwlock-state-ownership.rst
 F:	Documentation/rust/native-wave5-refcount-fastpath-state.rst
+F:	Documentation/rust/native-wave5-route-neighbour-state.rst
 F:	Documentation/rust/native-wave5-rt-dl-runtime-state.rst
 F:	Documentation/rust/native-wave5-rwsem-state-ownership.rst
 F:	Documentation/rust/native-wave5-sched-hotplug-isolation-state.rst
@@ -24527,6 +24528,7 @@ F:	include/linux/ptrace-stop-continue-rust.h
 F:	include/linux/rcu-callback-rust.h
 F:	include/linux/rcuwait-rust.h
 F:	include/linux/refcount-rust.h
+F:	include/linux/route-neighbour-state-rust.h
 F:	include/linux/rwlock-rust.h
 F:	include/linux/rwsem-rust.h
 F:	include/linux/sched-rust.h
@@ -24636,6 +24638,7 @@ F:	lib/tests/test_prepare_signal.c
 F:	lib/tests/test_ptrace_stop_continue.c
 F:	lib/tests/test_rcu_callback_lifecycle.c
 F:	lib/tests/test_refcount.c
+F:	lib/tests/test_route_neighbour_state.c
 F:	lib/tests/test_rwlock.c
 F:	lib/tests/test_rwsem.c
 F:	lib/tests/test_sched_dl.c
@@ -24686,6 +24689,7 @@ F:	rust/helpers/klist.c
 F:	rust/helpers/list_lru.c
 F:	rust/helpers/lockref.c
 F:	rust/helpers/rcuwait.c
+F:	rust/helpers/route_neighbour_state.c
 F:	rust/helpers/signal_exit.c
 F:	rust/helpers/socket_transport_owner_state.c
 F:	rust/helpers/tcp_option_congestion_state.c
@@ -24723,6 +24727,7 @@ F:	rust/kernel/ptrace_stop_continue.rs
 F:	rust/kernel/rcu_callback_lifecycle.rs
 F:	rust/kernel/rcuwait.rs
 F:	rust/kernel/refcount_core.rs
+F:	rust/kernel/route_neighbour_state.rs
 F:	rust/kernel/rwlock_core.rs
 F:	rust/kernel/rwsem_core.rs
 F:	rust/kernel/sched_core.rs

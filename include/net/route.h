@@ -32,6 +32,7 @@
 #include <linux/in_route.h>
 #include <linux/rtnetlink.h>
 #include <linux/rcupdate.h>
+#include <linux/route-neighbour-state-rust.h>
 #include <linux/route.h>
 #include <linux/ip.h>
 #include <linux/cache.h>
@@ -88,6 +89,7 @@ static inline struct rtable *skb_rtable(const struct sk_buff *skb)
 	return dst_rtable(skb_dst(skb));
 }
 
+#if !defined(CONFIG_RUST_ROUTE_NEIGHBOUR_STATE) || defined(MODULE)
 static inline bool rt_is_input_route(const struct rtable *rt)
 {
 	return rt->rt_is_input != 0;
@@ -97,6 +99,7 @@ static inline bool rt_is_output_route(const struct rtable *rt)
 {
 	return rt->rt_is_input == 0;
 }
+#endif
 
 static inline __be32 rt_nexthop(const struct rtable *rt, __be32 daddr)
 {

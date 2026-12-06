@@ -616,12 +616,19 @@ Stage F: signals, block I/O, and networking
   fallback.
 
 ``route-neighbour-state``
+  Status: ``complete`` on 2026-12-06. Evidence:
+  :doc:`native-wave5-route-neighbour-state`.
+
   Direct entries: ``rt_is_input_route()``, ``rt_is_output_route()``,
   ``neigh_key_eq32()``, ``neigh_key_eq128()``, ``neigh_confirm()``,
   ``neigh_release()``, ``neigh_clone()``, and ``neigh_event_send()``.
 
-  Rust owns route-direction and neighbour state classification. C retains
-  route and neighbour layouts, hash tables, locks, RCU, timers, and output.
+  Rust owns route-direction classification, neighbour key equality,
+  confirmation publication, reference transitions, final-destruction
+  selection, use updates, and event admission. C retains route and neighbour
+  layouts, field access, refcounts and jiffies, event resolution and
+  destruction, hash tables, locks, RCU, timers, output paths, and the complete
+  inline module fallback.
 
 Completion gate
 ---------------

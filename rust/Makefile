@@ -1163,6 +1163,33 @@ rust_unexported_symbols := \
 	rust_tcp_option_congestion_test_failure_count \
 	rust_tcp_option_congestion_test_event_count \
 	rust_tcp_option_congestion_test_event \
+	rt_is_input_route \
+	rt_is_output_route \
+	neigh_key_eq32 \
+	neigh_key_eq128 \
+	neigh_confirm \
+	neigh_release \
+	neigh_clone \
+	neigh_event_send \
+	rust_helper_route_neighbour_state_is_input \
+	rust_helper_route_neigh_key_word \
+	rust_helper_route_neighbour_state_jiffies \
+	rust_helper_route_neighbour_state_confirmed_read \
+	rust_helper_route_neighbour_state_confirmed_write \
+	rust_helper_route_neighbour_state_ref_inc \
+	rust_helper_route_neighbour_state_ref_dec_and_test \
+	rust_helper_route_neighbour_state_destroy \
+	rust_helper_route_neighbour_state_used_read \
+	rust_helper_route_neighbour_state_used_write \
+	rust_helper_route_neighbour_state_read \
+	rust_helper_route_neighbour_state_event_core \
+	rust_helper_route_neighbour_state_test_failure \
+	rust_route_neighbour_state_test_record_event \
+	rust_route_neighbour_state_test_fail_next \
+	rust_route_neighbour_state_test_reset \
+	rust_route_neighbour_state_test_failure_count \
+	rust_route_neighbour_state_test_event_count \
+	rust_route_neighbour_state_test_event \
 	devm_mutex_release \
 	rust_mutex_test_fail_devm_add \
 	rust_mutex_test_should_fail_devm_add \

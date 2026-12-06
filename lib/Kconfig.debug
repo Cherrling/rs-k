@@ -3703,6 +3703,21 @@ config TCP_OPTION_CONGESTION_STATE_KUNIT_TEST
 
 	  If unsure, say N.
 
+config ROUTE_NEIGHBOUR_STATE_KUNIT_TEST
+	bool "KUnit test for route and neighbour state" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y && INET
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit tests for route direction, neighbour key
+	  comparison, confirmation, reference transitions, event admission,
+	  failure injection, and concurrent state updates.
+
+	  The behavior cases run with either the C implementation or the
+	  native Rust implementation selected. Rust failure injection and
+	  observation counters run only with the native implementation.
+
+	  If unsure, say N.
+
 config SKB_LIFECYCLE_KUNIT_TEST
 	bool "KUnit test for skb lifecycle" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y && NET

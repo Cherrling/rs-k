@@ -421,6 +421,8 @@ pub mod regulator;
 pub mod revocable;
 #[cfg(CONFIG_RUST_ROUTE_NEIGH_LIFECYCLE)]
 mod route_neigh_lifecycle;
+#[cfg(CONFIG_RUST_ROUTE_NEIGHBOUR_STATE)]
+mod route_neighbour_state;
 #[cfg(CONFIG_RUST_RWLOCK)]
 mod rwlock_core;
 #[cfg(CONFIG_RUST_RWSEM)]

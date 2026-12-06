@@ -215,6 +215,7 @@
 #include <linux/rcuwait.h>
 #include <linux/rwsem-rust.h>
 #include <linux/rwlock-rust.h>
+#include <linux/route-neighbour-state-rust.h>
 #include <linux/sched.h>
 #include <linux/sched-rust.h>
 #include <linux/sched-load-balance-rust.h>

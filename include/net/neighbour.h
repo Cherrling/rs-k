@@ -19,6 +19,7 @@
 
 #include <linux/atomic.h>
 #include <linux/refcount.h>
+#include <linux/route-neighbour-state-rust.h>
 #include <linux/netdevice.h>
 #include <linux/skbuff.h>
 #include <linux/rcupdate.h>
@@ -286,6 +287,7 @@ extern const struct nla_policy nda_policy[];
 #define neigh_for_each_in_bucket_safe(pos, tmp, head) \
 	hlist_for_each_entry_safe(pos, tmp, head, hash)
 
+#if !defined(CONFIG_RUST_ROUTE_NEIGHBOUR_STATE) || defined(MODULE)
 static inline bool neigh_key_eq32(const struct neighbour *n, const void *pkey)
 {
 	return *(const u32 *)n->primary_key == *(const u32 *)pkey;
@@ -299,6 +301,7 @@ static inline bool neigh_key_eq128(const struct neighbour *n, const void *pkey)
 	return ((n32[0] ^ p32[0]) | (n32[1] ^ p32[1]) |
 		(n32[2] ^ p32[2]) | (n32[3] ^ p32[3])) == 0;
 }
+#endif
 
 static inline struct neighbour *___neigh_lookup_noref(
 	struct neigh_table *tbl,
@@ -328,6 +331,7 @@ static inline struct neighbour *__neigh_lookup_noref(struct neigh_table *tbl,
 	return ___neigh_lookup_noref(tbl, tbl->key_eq, tbl->hash, pkey, dev);
 }
 
+#if !defined(CONFIG_RUST_ROUTE_NEIGHBOUR_STATE) || defined(MODULE)
 static inline void neigh_confirm(struct neighbour *n)
 {
 	if (n) {
@@ -338,6 +342,7 @@ static inline void neigh_confirm(struct neighbour *n)
 			WRITE_ONCE(n->confirmed, now);
 	}
 }
+#endif
 
 void neigh_table_init(int index, struct neigh_table *tbl);
 int neigh_table_clear(int index, struct neigh_table *tbl);
@@ -453,6 +458,7 @@ static inline struct neigh_parms *neigh_parms_clone(struct neigh_parms *parms)
  *	Neighbour references
  */
 
+#if !defined(CONFIG_RUST_ROUTE_NEIGHBOUR_STATE) || defined(MODULE)
 static inline void neigh_release(struct neighbour *neigh)
 {
 	if (refcount_dec_and_test(&neigh->refcnt))
@@ -465,6 +471,7 @@ static inline struct neighbour * neigh_clone(struct neighbour *neigh)
 		refcount_inc(&neigh->refcnt);
 	return neigh;
 }
+#endif
 
 #define neigh_hold(n)	refcount_inc(&(n)->refcnt)
 
@@ -481,10 +488,12 @@ static __always_inline int neigh_event_send_probe(struct neighbour *neigh,
 	return 0;
 }
 
+#if !defined(CONFIG_RUST_ROUTE_NEIGHBOUR_STATE) || defined(MODULE)
 static inline int neigh_event_send(struct neighbour *neigh, struct sk_buff *skb)
 {
 	return neigh_event_send_probe(neigh, skb, true);
 }
+#endif
 
 #if IS_ENABLED(CONFIG_BRIDGE_NETFILTER)
 static inline int neigh_hh_bridge(struct hh_cache *hh, struct sk_buff *skb)
