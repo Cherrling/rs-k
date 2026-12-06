@@ -143,6 +143,9 @@
 #endif
 #include "signal_wake_state.c"
 #include "slab.c"
+#ifdef CONFIG_RUST_SOCKET_TRANSPORT_OWNER_STATE
+#include "socket_transport_owner_state.c"
+#endif
 #include "spinlock.c"
 #include "string.c"
 #include "srcu.c"

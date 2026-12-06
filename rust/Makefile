@@ -1117,6 +1117,31 @@ rust_unexported_symbols := \
 	rust_helper_signal_task_freezer_test_sigpending \
 	rust_helper_signal_task_freezer_test_notify_signal \
 	rust_helper_signal_task_freezer_read_flags \
+	sk_peek_offset \
+	sk_peek_offset_bwd \
+	sk_peek_offset_fwd \
+	sock_owned_by_me \
+	sock_not_owned_by_me \
+	sock_owned_by_user \
+	sock_owned_by_user_nocheck \
+	sock_release_ownership \
+	rust_helper_socket_transport_peek_read \
+	rust_helper_socket_transport_peek_write \
+	rust_helper_socket_transport_owned_read \
+	rust_helper_socket_transport_owned_write \
+	rust_helper_socket_transport_owned_by_me \
+	rust_helper_socket_transport_not_owned_by_me \
+	rust_helper_socket_transport_check_release \
+	rust_helper_socket_transport_release \
+	rust_helper_socket_transport_test_failure \
+	rust_socket_transport_test_active \
+	rust_socket_transport_test_record_event \
+	rust_socket_transport_test_failure \
+	rust_socket_transport_test_fail_next \
+	rust_socket_transport_test_reset \
+	rust_socket_transport_test_failure_count \
+	rust_socket_transport_test_event_count \
+	rust_socket_transport_test_event \
 	devm_mutex_release \
 	rust_mutex_test_fail_devm_add \
 	rust_mutex_test_should_fail_devm_add \

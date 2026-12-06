@@ -3415,6 +3415,28 @@ config RUST_SOCKET_SENDMSG_RECVMSG
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_SOCKET_TRANSPORT_OWNER_STATE
+	bool "Rust implementation of socket transport and ownership state"
+	depends on NET && RUST && RUST_SOCKET_LIFECYCLE
+	default y
+	help
+	  Use Rust to directly define message-peek offset classification,
+	  forward and backward offset transitions, and socket ownership checks
+	  and release ordering.
+
+	  Rust owns message-peek classification, offset clamping, socket
+	  ownership decisions, and the final ownership release transition.
+
+	  C retains the sock and socket-lock layouts, READ_ONCE and WRITE_ONCE
+	  field access, lockdep checks, diagnostics, socket locks, and the
+	  lockdep release primitive.
+
+	  The complete C implementation remains available when this option is
+	  disabled.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_SKB_LIFECYCLE
 	bool "Rust implementation of skb lifecycle"
 	depends on NET && RUST && TRACEPOINTS

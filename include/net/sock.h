@@ -63,6 +63,7 @@
 #include <linux/atomic.h>
 #include <linux/refcount.h>
 #include <linux/llist.h>
+#include <linux/socket-transport-owner-state-rust.h>
 #include <net/dst.h>
 #include <net/checksum.h>
 #include <net/tcp_states.h>
@@ -732,6 +733,7 @@ void sock_net_set(struct sock *sk, struct net *net)
 
 int sk_set_peek_off(struct sock *sk, int val);
 
+#if !defined(CONFIG_RUST_SOCKET_TRANSPORT_OWNER_STATE) || defined(MODULE)
 static inline int sk_peek_offset(const struct sock *sk, int flags)
 {
 	if (unlikely(flags & MSG_PEEK)) {
@@ -755,6 +757,7 @@ static inline void sk_peek_offset_fwd(struct sock *sk, int val)
 {
 	sk_peek_offset_bwd(sk, -val);
 }
+#endif
 
 /*
  * Hashed lists helper routines
@@ -1793,6 +1796,7 @@ bool sockopt_capable(int cap);
  * accesses from user process context.
  */
 
+#if !defined(CONFIG_RUST_SOCKET_TRANSPORT_OWNER_STATE) || defined(MODULE)
 static inline void sock_owned_by_me(const struct sock *sk)
 {
 #ifdef CONFIG_LOCKDEP
@@ -1826,6 +1830,7 @@ static inline void sock_release_ownership(struct sock *sk)
 	/* The sk_lock has mutex_unlock() semantics: */
 	mutex_release(&sk->sk_lock.dep_map, _RET_IP_);
 }
+#endif
 
 /* no reclassification while locks are held */
 static inline bool sock_allow_reclassification(const struct sock *csk)

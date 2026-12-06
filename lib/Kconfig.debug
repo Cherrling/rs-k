@@ -3671,6 +3671,22 @@ config SOCKET_SENDMSG_RECVMSG_KUNIT_TEST
 
 	  If unsure, say N.
 
+config SOCKET_TRANSPORT_OWNER_STATE_KUNIT_TEST
+	bool "KUnit test for socket transport and ownership state" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y && INET
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit tests for message-peek offset
+	  classification, forward and backward offset transitions, socket
+	  ownership checks, ownership release ordering, failure injection, and
+	  concurrent ownership transitions.
+
+	  The behavior cases run with either the C implementation or the
+	  native Rust implementation selected. Rust failure injection and
+	  observation counters run only with the native implementation.
+
+	  If unsure, say N.
+
 config SKB_LIFECYCLE_KUNIT_TEST
 	bool "KUnit test for skb lifecycle" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y && NET

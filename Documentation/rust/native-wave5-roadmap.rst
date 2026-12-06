@@ -588,13 +588,18 @@ Stage F: signals, block I/O, and networking
   barriers, allocation, block queues, and driver callbacks.
 
 ``socket-transport-owner-state``
+  Status: ``complete`` on 2026-12-06. Evidence:
+  :doc:`native-wave5-socket-transport-owner-state`.
+
   Direct entries: ``sk_peek_offset()``, ``sk_peek_offset_bwd()``,
   ``sk_peek_offset_fwd()``, ``sock_owned_by_me()``,
   ``sock_not_owned_by_me()``, ``sock_owned_by_user()``,
   ``sock_owned_by_user_nocheck()``, and ``sock_release_ownership()``.
 
-  Rust owns socket ownership and peek-offset transitions. C retains sock
-  layout, locks, task layout, callbacks, and protocol state.
+  Rust owns message-peek classification, offset transitions, socket
+  ownership decisions, and release ordering. C retains sock and socket-lock
+  layouts, field access, lockdep checks, diagnostics, locks, and the complete
+  inline module fallback.
 
 ``tcp-option-congestion-state``
   Direct entries: ``tcp_ecn_mode_any()``, ``tcp_ecn_mode_rfc3168()``,

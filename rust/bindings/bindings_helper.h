@@ -232,6 +232,7 @@
 #include <linux/socket-bind-connect-rust.h>
 #include <linux/socket-listen-accept-rust.h>
 #include <linux/socket-sendmsg-recvmsg-rust.h>
+#include <linux/socket-transport-owner-state-rust.h>
 #include <linux/skb-clone-fragment-rust.h>
 #include <linux/skb-fragment-lifecycle-rust.h>
 #include <linux/skb-lifecycle-rust.h>

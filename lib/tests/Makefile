@@ -91,6 +91,7 @@ obj-$(CONFIG_SOCKET_LIFECYCLE_KUNIT_TEST) += socket_lifecycle_kunit.o
 obj-$(CONFIG_SOCKET_BIND_CONNECT_KUNIT_TEST) += test_socket_bind_connect.o
 obj-$(CONFIG_SOCKET_LISTEN_ACCEPT_KUNIT_TEST) += test_socket_listen_accept.o
 obj-$(CONFIG_SOCKET_SENDMSG_RECVMSG_KUNIT_TEST) += test_socket_sendmsg_recvmsg.o
+obj-$(CONFIG_SOCKET_TRANSPORT_OWNER_STATE_KUNIT_TEST) += test_socket_transport_owner_state.o
 obj-$(CONFIG_SKB_LIFECYCLE_KUNIT_TEST) += skb_lifecycle_kunit.o
 obj-$(CONFIG_SKB_CLONE_FRAGMENT_KUNIT_TEST) += test_skb_clone_fragment.o
 obj-$(CONFIG_SKB_FRAGMENT_LIFECYCLE_KUNIT_TEST) += skb_fragment_lifecycle_kunit.o

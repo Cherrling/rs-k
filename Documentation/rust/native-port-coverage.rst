@@ -5333,6 +5333,49 @@ predicate can hide or fabricate payload data. A wrong reference order can
 publish an unstable count. A wrong list transition can lose a BIO or retain a
 stale link.
 
+Socket transport and ownership state
+------------------------------------
+
+Status: ``migrated``.
+
+Evidence: :doc:`native-wave5-socket-transport-owner-state`.
+
+Rust directly defines ``sk_peek_offset()``, ``sk_peek_offset_bwd()``,
+``sk_peek_offset_fwd()``, ``sock_owned_by_me()``,
+``sock_not_owned_by_me()``, ``sock_owned_by_user()``,
+``sock_owned_by_user_nocheck()``, and ``sock_release_ownership()``.
+
+Rust owns message-peek classification, forward and backward offset
+adjustment, zero clamping, socket ownership decisions, lockdep-check
+ordering, and ownership release ordering. C retains sock and socket-lock
+layouts, field access, lockdep checks, diagnostics, locks, the lockdep
+release primitive, and the complete inline module fallback. The helper ABI is
+in ``include/linux/socket-transport-owner-state-rust.h``.
+
+Test: Native, fallback, C-only, KASAN, and PREEMPT_RT with lockdep passed the
+focused suite at SMP1 and SMP4. The ten boots passed 31 cases with five
+expected SMP1 concurrency skips. Five adjacent SMP4 boots passed 80 cases.
+Coverage includes peek classification, inactive offsets, offset clamping,
+ownership checks, eight forced failure recoveries, release ordering, and
+four concurrent workers.
+
+Native, KASAN, PREEMPT_RT, and production define all eight entries in
+``rust/kernel.o``. Fallback and C-only define none. No entry or helper is
+exported. Rust direct entries replace the C bodies without adapters. Reverse
+disassembly confirms the peek predicate, offset adjustment, ownership read,
+and release ordering.
+
+The complete eight-entry GPL module object builds against every configuration
+and imports no migrated entry. A load-safe proprietary light-state probe
+imports no migrated or GPL-only entry. The production SMP4 image loads both
+modules and both initialization paths return zero. The production image has
+no socket transport test object, suite, or selector.
+
+Risk: A wrong peek classification can return an inactive offset. A wrong
+offset adjustment can move the next read in the wrong direction. A wrong
+ownership read can misclassify user ownership. A wrong release order can
+break lockdep state or release ownership too early.
+
 Vmalloc area lifecycle
 ----------------------
 
