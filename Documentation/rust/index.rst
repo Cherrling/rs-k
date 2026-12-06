@@ -161,6 +161,7 @@ more details.
     native-wave5-signal-queue-state-ownership
     native-wave5-signal-task-freezer-state
     native-wave5-fd-file-rcu-state
+    native-wave5-bio-request-state
     native-port-coverage
     dup-task-struct
     task-teardown

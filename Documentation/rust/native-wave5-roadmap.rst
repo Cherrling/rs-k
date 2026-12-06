@@ -576,12 +576,16 @@ Stage F: signals, block I/O, and networking
   references, and the complete inline module fallback.
 
 ``bio-request-state``
+  Status: ``complete`` on 2026-12-06. Evidence:
+  :doc:`native-wave5-bio-request-state`.
+
   Direct entries: ``bio_flagged()``, ``bio_set_flag()``,
   ``bio_clear_flag()``, ``bio_has_data()``, ``bio_get()``,
   ``bio_list_add()``, ``bio_list_add_head()``, and ``bio_list_pop()``.
 
-  Rust owns BIO flags, reference acquisition, and list transitions. C retains
-  BIO and request layouts, allocation, block queues, and driver callbacks.
+  Rust owns BIO flags, data classification, ordered reference acquisition,
+  and list transitions. C retains BIO and request layouts, atomics, memory
+  barriers, allocation, block queues, and driver callbacks.
 
 ``socket-transport-owner-state``
   Direct entries: ``sk_peek_offset()``, ``sk_peek_offset_bwd()``,

@@ -43,6 +43,9 @@
 #include "auxiliary.c"
 #include "barrier.c"
 #include "binder.c"
+#ifdef CONFIG_RUST_BIO_REQUEST_STATE
+#include "bio_request_state.c"
+#endif
 #include "bitmap.c"
 #include "bitops.c"
 #include "blk.c"

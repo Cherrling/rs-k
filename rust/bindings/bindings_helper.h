@@ -43,6 +43,7 @@
 #include <linux/auxiliary_bus.h>
 #include <linux/bitmap.h>
 #include <linux/bio-block-lifecycle-rust.h>
+#include <linux/bio-request-state-rust.h>
 #include <linux/buddy-zone-allocator-state-rust.h>
 #include <linux/netdev-lifecycle-rust.h>
 #include <linux/napi-lifecycle-rust.h>

@@ -8,6 +8,7 @@
 #include <linux/mempool.h>
 /* struct bio, bio_vec and BIO_* flags are defined in blk_types.h */
 #include <linux/blk_types.h>
+#include <linux/bio-request-state-rust.h>
 #include <linux/uio.h>
 
 #define BIO_MAX_VECS		256U
@@ -46,6 +47,7 @@ static inline unsigned int bio_max_segs(unsigned int nr_segs)
 #define bio_data_dir(bio) \
 	(op_is_write(bio_op(bio)) ? WRITE : READ)
 
+#if !defined(CONFIG_RUST_BIO_REQUEST_STATE) || defined(MODULE)
 static inline bool bio_flagged(const struct bio *bio, unsigned int bit)
 {
 	return bio->bi_flags & (1U << bit);
@@ -60,10 +62,12 @@ static inline void bio_clear_flag(struct bio *bio, unsigned int bit)
 {
 	bio->bi_flags &= ~(1U << bit);
 }
+#endif
 
 /*
  * Check whether this bio carries any data or not. A NULL bio is allowed.
  */
+#if !defined(CONFIG_RUST_BIO_REQUEST_STATE) || defined(MODULE)
 static inline bool bio_has_data(struct bio *bio)
 {
 	if (bio &&
@@ -75,6 +79,7 @@ static inline bool bio_has_data(struct bio *bio)
 
 	return false;
 }
+#endif
 
 static inline bool bio_no_advance_iter(const struct bio *bio)
 {
@@ -224,12 +229,14 @@ static inline unsigned bio_segments(struct bio *bio)
  * returns. and then bio would be freed memory when if (bio->bi_flags ...)
  * runs
  */
+#if !defined(CONFIG_RUST_BIO_REQUEST_STATE) || defined(MODULE)
 static inline void bio_get(struct bio *bio)
 {
 	bio->bi_flags |= (1 << BIO_REFFED);
 	smp_mb__before_atomic();
 	atomic_inc(&bio->__bi_cnt);
 }
+#endif
 
 static inline void bio_cnt_set(struct bio *bio, unsigned int count)
 {
@@ -607,6 +614,7 @@ static inline unsigned bio_list_size(const struct bio_list *bl)
 	return sz;
 }
 
+#if !defined(CONFIG_RUST_BIO_REQUEST_STATE) || defined(MODULE)
 static inline void bio_list_add(struct bio_list *bl, struct bio *bio)
 {
 	bio->bi_next = NULL;
@@ -618,7 +626,9 @@ static inline void bio_list_add(struct bio_list *bl, struct bio *bio)
 
 	bl->tail = bio;
 }
+#endif
 
+#if !defined(CONFIG_RUST_BIO_REQUEST_STATE) || defined(MODULE)
 static inline void bio_list_add_head(struct bio_list *bl, struct bio *bio)
 {
 	bio->bi_next = bl->head;
@@ -628,6 +638,7 @@ static inline void bio_list_add_head(struct bio_list *bl, struct bio *bio)
 	if (!bl->tail)
 		bl->tail = bio;
 }
+#endif
 
 static inline void bio_list_merge(struct bio_list *bl, struct bio_list *bl2)
 {
@@ -668,6 +679,7 @@ static inline struct bio *bio_list_peek(struct bio_list *bl)
 	return bl->head;
 }
 
+#if !defined(CONFIG_RUST_BIO_REQUEST_STATE) || defined(MODULE)
 static inline struct bio *bio_list_pop(struct bio_list *bl)
 {
 	struct bio *bio = bl->head;
@@ -682,6 +694,7 @@ static inline struct bio *bio_list_pop(struct bio_list *bl)
 
 	return bio;
 }
+#endif
 
 static inline struct bio *bio_list_get(struct bio_list *bl)
 {

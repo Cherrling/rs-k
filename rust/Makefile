@@ -1090,6 +1090,17 @@ rust_unexported_symbols := \
 	rust_helper_fd_file_rcu_fput \
 	rust_helper_fd_file_rcu_unlock_pos \
 	rust_fd_file_rcu_record_event \
+	bio_flagged \
+	bio_set_flag \
+	bio_clear_flag \
+	bio_has_data \
+	bio_get \
+	bio_list_add \
+	bio_list_add_head \
+	bio_list_pop \
+	rust_helper_bio_request_state_smp_mb_before_atomic \
+	rust_helper_bio_request_state_count_inc \
+	rust_helper_bio_event \
 	clear_notify_signal \
 	__set_notify_signal \
 	set_notify_signal \

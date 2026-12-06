@@ -120,6 +120,7 @@ obj-$(CONFIG_PAGE_FRAG_LIFECYCLE_KUNIT_TEST) += page_frag_lifecycle_kunit.o
 obj-$(CONFIG_PCP_PAGE_LIFECYCLE_KUNIT_TEST) += pcp_page_lifecycle_kunit.o
 obj-$(CONFIG_PAGE_POOL_LIFECYCLE_KUNIT_TEST) += page_pool_lifecycle_kunit.o
 obj-$(CONFIG_BIO_BLOCK_LIFECYCLE_KUNIT_TEST) += bio_block_lifecycle_kunit.o
+obj-$(CONFIG_BIO_REQUEST_STATE_KUNIT_TEST) += test_bio_request_state.o
 obj-$(CONFIG_NETDEV_LIFECYCLE_KUNIT_TEST) += netdev_lifecycle_kunit.o
 obj-$(CONFIG_NAPI_LIFECYCLE_KUNIT_TEST) += napi_lifecycle_kunit.o
 obj-$(CONFIG_TASKLET_LIFECYCLE_KUNIT_TEST) += tasklet_lifecycle_kunit.o

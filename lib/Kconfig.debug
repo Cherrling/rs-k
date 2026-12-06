@@ -4028,6 +4028,21 @@ config BIO_BLOCK_LIFECYCLE_KUNIT_TEST
 
 	  If unsure, say N.
 
+config BIO_REQUEST_STATE_KUNIT_TEST
+	bool "KUnit test for BIO request state" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y && BLOCK
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit tests for BIO flags, data-bearing
+	  classification, reference acquisition ordering, intrusive list
+	  transitions, failure recovery, and concurrent state operations.
+
+	  The failure-injection and ordering cases run only with the native
+	  Rust implementation. The behavior cases run with either the C
+	  implementation or the native Rust implementation selected.
+
+	  If unsure, say N.
+
 config NETDEV_LIFECYCLE_KUNIT_TEST
 	bool "KUnit test for network-device lifecycle" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y && NET

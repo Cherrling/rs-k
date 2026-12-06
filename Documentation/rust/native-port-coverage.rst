@@ -5292,6 +5292,47 @@ A wrong reference flag can leak or prematurely release a file. A wrong
 position-unlock order can deadlock or race with release. A layout or flag
 change can break loadable-module ABI.
 
+BIO request state
+-----------------
+
+Status: ``migrated``.
+
+Evidence: :doc:`native-wave5-bio-request-state`.
+
+Rust directly defines ``bio_flagged()``, ``bio_set_flag()``,
+``bio_clear_flag()``, ``bio_has_data()``, ``bio_get()``,
+``bio_list_add()``, ``bio_list_add_head()``, and ``bio_list_pop()``.
+
+Rust owns flag selection, data-bearing operation and size classification,
+reference acquisition ordering, list head and tail changes, and detached-link
+cleanup. C retains BIO and BIO-list layouts, atomics, memory barriers,
+operation encoding, block queues, allocation, and driver callbacks. The helper
+ABI is in ``include/linux/bio-request-state-rust.h``.
+
+Test: Native, fallback, C-only, KASAN, and PREEMPT_RT with lockdep passed the
+focused suite at SMP1 and SMP4. The ten boots passed 41 cases with five
+expected SMP1 concurrency skips. Five adjacent SMP4 boots passed 71 cases.
+Coverage includes repeated flag transitions, all data-less operations, null
+classification, reference ordering, FIFO and LIFO list transitions, eight
+forced failure recoveries, and four concurrent workers.
+
+Native, KASAN, PREEMPT_RT, and production define all eight entries in
+``rust/kernel.o``. Fallback and C-only define none. No entry or helper is
+exported. Rust direct entries replace the C bodies without adapters. Reverse
+disassembly confirms the flag, operation, ordered reference, append, and pop
+decisions.
+
+The complete eight-entry GPL module object builds against every configuration
+and imports no migrated entry. A load-safe proprietary probe also imports no
+migrated or GPL-only entry. The production SMP4 image loads both modules and
+both initialization paths return zero. The production image has no BIO
+request-state test object, suite, or selector.
+
+Risk: A wrong flag mask can corrupt unrelated BIO state. A wrong operation
+predicate can hide or fabricate payload data. A wrong reference order can
+publish an unstable count. A wrong list transition can lose a BIO or retain a
+stale link.
+
 Vmalloc area lifecycle
 ----------------------
 

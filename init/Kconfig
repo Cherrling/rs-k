@@ -4023,6 +4023,28 @@ config RUST_BIO_BLOCK_LIFECYCLE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_BIO_REQUEST_STATE
+	bool "Rust implementation of BIO request state"
+	depends on RUST && BLOCK
+	default y
+	help
+	  Use Rust to directly define BIO flag operations, data-bearing
+	  classification, reference acquisition, and intrusive BIO list
+	  insertion and removal.
+
+	  Rust owns flag selection, data-bearing classification, reference
+	  acquisition ordering, and list head and tail transitions.
+
+	  C retains BIO and BIO-list layouts, atomics, memory barriers, flag
+	  constants, operation encoding, and the complete inline fallback used
+	  by loadable modules.
+
+	  The complete C implementation remains available when this option is
+	  disabled.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_NETDEV_LIFECYCLE
 	bool "Rust implementation of network-device lifecycle"
 	depends on RUST && NET
