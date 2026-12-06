@@ -9,7 +9,9 @@
 //! rebuild, packet transmission, statistics, BPF callbacks, and timers.
 
 use crate::bindings;
-use core::ffi::{c_int, c_uint};
+use core::ffi::c_int;
+#[cfg(CONFIG_TCP_RETRANSMIT_PATH_KUNIT_TEST)]
+use core::ffi::c_uint;
 use macros::export;
 
 #[cfg(CONFIG_TCP_RETRANSMIT_PATH_KUNIT_TEST)]
