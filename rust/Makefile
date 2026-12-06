@@ -1142,6 +1142,27 @@ rust_unexported_symbols := \
 	rust_socket_transport_test_failure_count \
 	rust_socket_transport_test_event_count \
 	rust_socket_transport_test_event \
+	tcp_ecn_mode_any \
+	tcp_ecn_mode_rfc3168 \
+	tcp_ecn_mode_accecn \
+	tcp_ecn_disabled \
+	tcp_ecn_mode_pending \
+	tcp_bound_to_half_wnd \
+	tcp_rto_max \
+	tcp_rto_min \
+	rust_helper_tcp_option_congestion_ecn_flags \
+	rust_helper_tcp_option_congestion_max_window \
+	rust_helper_tcp_option_congestion_header_len \
+	rust_helper_tcp_option_congestion_rto_max \
+	rust_helper_tcp_option_congestion_rto_min \
+	rust_helper_tcp_option_congestion_dst_rto_min \
+	rust_helper_tcp_option_congestion_test_failure \
+	rust_tcp_option_congestion_test_record_event \
+	rust_tcp_option_congestion_test_fail_next \
+	rust_tcp_option_congestion_test_reset \
+	rust_tcp_option_congestion_test_failure_count \
+	rust_tcp_option_congestion_test_event_count \
+	rust_tcp_option_congestion_test_event \
 	devm_mutex_release \
 	rust_mutex_test_fail_devm_add \
 	rust_mutex_test_should_fail_devm_add \

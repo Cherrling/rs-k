@@ -602,13 +602,18 @@ Stage F: signals, block I/O, and networking
   inline module fallback.
 
 ``tcp-option-congestion-state``
+  Status: ``complete`` on 2026-12-06. Evidence:
+  :doc:`native-wave5-tcp-option-congestion-state`.
+
   Direct entries: ``tcp_ecn_mode_any()``, ``tcp_ecn_mode_rfc3168()``,
   ``tcp_ecn_mode_accecn()``, ``tcp_ecn_disabled()``,
   ``tcp_ecn_mode_pending()``, ``tcp_bound_to_half_wnd()``,
   ``tcp_rto_max()``, and ``tcp_rto_min()``.
 
-  Rust owns TCP option-mode and timeout/window classification. C retains TCP
-  socket layout, timers, options, congestion callbacks, and packet paths.
+  Rust owns TCP option-mode, half-window, and timeout classification. C
+  retains TCP socket layout, field and destination-metric access, timers,
+  options, congestion callbacks, packet paths, and the complete inline module
+  fallback.
 
 ``route-neighbour-state``
   Direct entries: ``rt_is_input_route()``, ``rt_is_output_route()``,

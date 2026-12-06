@@ -49,6 +49,7 @@
 #include <linux/memcontrol.h>
 #include <linux/bpf-cgroup.h>
 #include <linux/siphash.h>
+#include <linux/tcp-option-congestion-state-rust.h>
 
 extern struct inet_hashinfo tcp_hashinfo;
 
@@ -433,6 +434,7 @@ static inline void tcp_dec_quickack_mode(struct sock *sk)
 #define	TCP_ECN_MODE_PENDING	(TCP_ECN_MODE_RFC3168 | TCP_ECN_MODE_ACCECN)
 #define	TCP_ECN_MODE_ANY	(TCP_ECN_MODE_RFC3168 | TCP_ECN_MODE_ACCECN)
 
+#if !defined(CONFIG_RUST_TCP_OPTION_CONGESTION_STATE) || defined(MODULE)
 static inline bool tcp_ecn_mode_any(const struct tcp_sock *tp)
 {
 	return tp->ecn_flags & TCP_ECN_MODE_ANY;
@@ -457,6 +459,7 @@ static inline bool tcp_ecn_mode_pending(const struct tcp_sock *tp)
 {
 	return (tp->ecn_flags & TCP_ECN_MODE_PENDING) == TCP_ECN_MODE_PENDING;
 }
+#endif
 
 static inline void tcp_ecn_mode_set(struct tcp_sock *tp, u8 mode)
 {
@@ -824,6 +827,7 @@ unsigned int tcp_current_mss(struct sock *sk);
 u32 tcp_clamp_probe0_to_user_timeout(const struct sock *sk, u32 when);
 
 /* Bound MSS / TSO packet size with the half of the window */
+#if !defined(CONFIG_RUST_TCP_OPTION_CONGESTION_STATE) || defined(MODULE)
 static inline int tcp_bound_to_half_wnd(struct tcp_sock *tp, int pktsize)
 {
 	int cutoff;
@@ -845,6 +849,7 @@ static inline int tcp_bound_to_half_wnd(struct tcp_sock *tp, int pktsize)
 	else
 		return pktsize;
 }
+#endif
 
 /* tcp.c */
 void tcp_get_info(struct sock *, struct tcp_info *);
@@ -866,10 +871,12 @@ int tcp_mtu_to_mss(struct sock *sk, int pmtu);
 int tcp_mss_to_mtu(struct sock *sk, int mss);
 void tcp_mtup_init(struct sock *sk);
 
+#if !defined(CONFIG_RUST_TCP_OPTION_CONGESTION_STATE) || defined(MODULE)
 static inline unsigned int tcp_rto_max(const struct sock *sk)
 {
 	return READ_ONCE(inet_csk(sk)->icsk_rto_max);
 }
+#endif
 
 static inline void tcp_bound_rto(struct sock *sk)
 {
@@ -892,6 +899,7 @@ static inline unsigned long tcp_reqsk_timeout(struct request_sock *req)
 u32 tcp_delack_max(const struct sock *sk);
 
 /* Compute the actual rto_min value */
+#if !defined(CONFIG_RUST_TCP_OPTION_CONGESTION_STATE) || defined(MODULE)
 static inline u32 tcp_rto_min(const struct sock *sk)
 {
 	const struct dst_entry *dst = __sk_dst_get(sk);
@@ -901,6 +909,7 @@ static inline u32 tcp_rto_min(const struct sock *sk)
 		rto_min = dst_metric_rtt(dst, RTAX_RTO_MIN);
 	return rto_min;
 }
+#endif
 
 static inline u32 tcp_rto_min_us(const struct sock *sk)
 {

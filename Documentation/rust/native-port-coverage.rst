@@ -5376,6 +5376,45 @@ offset adjustment can move the next read in the wrong direction. A wrong
 ownership read can misclassify user ownership. A wrong release order can
 break lockdep state or release ownership too early.
 
+TCP option and congestion state
+-------------------------------
+
+Status: ``migrated``.
+
+Evidence: :doc:`native-wave5-tcp-option-congestion-state`.
+
+Rust directly defines ``tcp_ecn_mode_any()``, ``tcp_ecn_mode_rfc3168()``,
+``tcp_ecn_mode_accecn()``, ``tcp_ecn_disabled()``,
+``tcp_ecn_mode_pending()``, ``tcp_bound_to_half_wnd()``,
+``tcp_rto_max()``, and ``tcp_rto_min()``.
+
+Rust owns ECN mode classification, half-window cutoff selection, packet-size
+clamping, stored timeout reads, destination timeout precedence, and final RTO
+selection. C retains TCP and inet connection socket layouts, read-once field
+access, destination cache and metrics, timers, options, congestion callbacks,
+packet paths, and the complete inline module fallback. The helper ABI is in
+``include/linux/tcp-option-congestion-state-rust.h``.
+
+Test: Native, fallback, C-only, KASAN, and PREEMPT_RT with lockdep passed the
+focused suite at SMP1 and SMP4. The ten boots passed 41 cases with five
+expected SMP1 concurrency skips. Five adjacent SMP4 boots completed with no
+failures. Coverage includes every ECN mode, unrelated ECN flags, narrow and
+wide peer windows, absent and locked destination metrics, eight forced failure
+recoveries, and four concurrent workers.
+
+Native, KASAN, PREEMPT_RT, and production define all eight entries in
+``rust/kernel.o``. Fallback and C-only define none. No entry or helper is
+exported. Reverse disassembly confirms mode masks, window arithmetic,
+header-size clamping, stored RTO access, and destination precedence. The
+complete eight-entry GPL module builds against every configuration and imports
+no migrated entry. A load-safe proprietary probe imports no migrated or
+GPL-only entry. The production SMP4 image loads both modules and both
+initialization paths return zero.
+
+Risk: A wrong ECN mask can select an incompatible negotiation mode. A wrong
+window cutoff can over-segment a transport. A wrong RTO precedence can use an
+unlocked destination metric or violate the configured minimum.
+
 Vmalloc area lifecycle
 ----------------------
 

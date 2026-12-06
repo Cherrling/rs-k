@@ -539,6 +539,8 @@ mod socket_transport_owner_state;
 #[doc(hidden)]
 pub mod std_vendor;
 pub mod str;
+#[cfg(CONFIG_RUST_TCP_OPTION_CONGESTION_STATE)]
+mod tcp_option_congestion_state;
 #[cfg(CONFIG_RUST_SUPERBLOCK_LIFECYCLE)]
 mod superblock_lifecycle;
 #[cfg(CONFIG_RUST_SWAIT)]

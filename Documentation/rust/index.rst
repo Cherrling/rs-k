@@ -163,6 +163,7 @@ more details.
     native-wave5-fd-file-rcu-state
     native-wave5-bio-request-state
     native-wave5-socket-transport-owner-state
+    native-wave5-tcp-option-congestion-state
     native-port-coverage
     dup-task-struct
     task-teardown

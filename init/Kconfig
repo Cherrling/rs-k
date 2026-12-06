@@ -3437,6 +3437,28 @@ config RUST_SOCKET_TRANSPORT_OWNER_STATE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_TCP_OPTION_CONGESTION_STATE
+	bool "Rust implementation of TCP option and congestion state"
+	depends on INET && RUST && RUST_SOCKET_TRANSPORT_OWNER_STATE
+	default y
+	help
+	  Use Rust to directly define ECN mode classification, half-window
+	  packet sizing, and retransmission timeout selection.
+
+	  Rust owns ECN option-mode classification, window cutoff selection,
+	  packet-size clamping, retransmission timeout selection, and
+	  destination metric precedence.
+
+	  C retains the TCP and inet connection socket layouts, read-once field
+	  access, destination metrics, timers, options, congestion callbacks,
+	  and packet paths.
+
+	  The complete C implementation remains available when this option is
+	  disabled.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_SKB_LIFECYCLE
 	bool "Rust implementation of skb lifecycle"
 	depends on NET && RUST && TRACEPOINTS

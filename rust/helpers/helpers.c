@@ -146,6 +146,9 @@
 #ifdef CONFIG_RUST_SOCKET_TRANSPORT_OWNER_STATE
 #include "socket_transport_owner_state.c"
 #endif
+#ifdef CONFIG_RUST_TCP_OPTION_CONGESTION_STATE
+#include "tcp_option_congestion_state.c"
+#endif
 #include "spinlock.c"
 #include "string.c"
 #include "srcu.c"
