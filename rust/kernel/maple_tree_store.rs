@@ -162,6 +162,13 @@ fn slot_count(node_type: bindings::maple_type) -> u8 {
 ///
 /// `wr_mas` must be a fully initialized write state protected by the tree
 /// write lock.
+#[cfg(any(
+    not(CONFIG_RUST_MAPLE_TREE_NODE_STORE),
+    not(CONFIG_RUST_MAPLE_TREE_SPANNING_STORE),
+    not(CONFIG_RUST_MAPLE_TREE_SPLIT_STORE),
+    not(CONFIG_RUST_MAPLE_TREE_REBALANCE_STORE),
+    not(CONFIG_RUST_MAPLE_TREE_ROOT_STORE)
+))]
 #[inline(always)]
 unsafe fn store_complex(wr_mas: *mut MaWrState) {
     // SAFETY: Guaranteed by this function's contract.
@@ -2622,12 +2629,12 @@ unsafe fn store_entry(wr_mas: *mut MaWrState) {
             unsafe { store_complex(wr_mas) };
         }
         bindings::store_type_wr_invalid => {
-            // SAFETY: The selected complex strategy remains a retained boundary.
-            unsafe { store_complex(wr_mas) };
+            // SAFETY: The invalid strategy is an unrecoverable tree-state error.
+            unsafe { bindings::BUG() };
         }
         _ => {
             // SAFETY: Unknown values are treated as an impossible strategy.
-            unsafe { store_complex(wr_mas) };
+            unsafe { bindings::BUG() };
         }
     }
 }
