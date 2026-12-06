@@ -52,7 +52,9 @@ static void dec_and_lock_test_spinlock_irqsave(struct kunit *test)
 	atomic_t count = ATOMIC_INIT(2);
 	spinlock_t lock; /* Lock under test. */
 	unsigned long flags = 0;
+#ifndef CONFIG_PREEMPT_RT
 	bool irq_disabled;
+#endif
 
 	spin_lock_init(&lock);
 	KUNIT_EXPECT_FALSE(test,
@@ -64,7 +66,9 @@ static void dec_and_lock_test_spinlock_irqsave(struct kunit *test)
 			  atomic_dec_and_lock_irqsave(&count, &lock, flags));
 	KUNIT_EXPECT_EQ(test, atomic_read(&count), 0);
 	KUNIT_EXPECT_TRUE(test, dec_and_lock_test_spin_held(&lock));
+#ifndef CONFIG_PREEMPT_RT
 	irq_disabled = irqs_disabled();
+#endif
 	spin_unlock_irqrestore(&lock, flags);
 #ifdef CONFIG_PREEMPT_RT
 	/*

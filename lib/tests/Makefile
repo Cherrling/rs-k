@@ -243,6 +243,7 @@ obj-$(CONFIG_SWAIT_KUNIT_TEST) += test_swait.o
 obj-$(CONFIG_RCUWAIT_KUNIT_TEST) += rcuwait_kunit.o
 obj-$(CONFIG_TEST_SORT) += test_sort.o
 CFLAGS_stackinit_kunit.o += $(call cc-disable-warning, switch-unreachable)
+CFLAGS_stackinit_kunit.o += $(call cc-disable-warning, override-init)
 obj-$(CONFIG_STACKINIT_KUNIT_TEST) += stackinit_kunit.o
 obj-$(CONFIG_STRING_KUNIT_TEST) += string_kunit.o
 obj-$(CONFIG_STRING_HELPERS_KUNIT_TEST) += string_helpers_kunit.o
