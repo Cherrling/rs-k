@@ -2984,6 +2984,31 @@ config RUST_FDTABLE_LIFECYCLE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_FD_FILE_RCU_STATE
+	bool "Rust implementation of file descriptor lookup and light file state"
+	depends on RUST
+	default y
+	help
+	  Use Rust to directly define raw and locked file descriptor lookup,
+	  close-on-exec classification, lightweight file state construction,
+	  and lightweight file release.
+
+	  Rust owns nospec index selection, returned-pointer masking, locked
+	  lookup ordering, close-on-exec classification, empty and borrowed
+	  and cloned state, file-reference release decisions, and position
+	  unlock ordering.
+
+	  C retains the fdtable and file layouts, raw RCU and nospec
+	  primitives, lock checks, bitmap primitives, file references,
+	  position unlocking, and the complete inline fallback used by
+	  loadable modules.
+
+	  The complete C implementation remains available when this option is
+	  disabled.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_DENTRY_LIFECYCLE
 	bool "Rust implementation of dentry lifecycle"
 	depends on RUST

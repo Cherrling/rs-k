@@ -5250,6 +5250,48 @@ exported. Complete module objects and a load-safe production probe compile
 without importing the migrated Rust entries. The production probe returns
 status zero.
 
+File descriptor and lightweight file state
+------------------------------------------
+
+Status: ``migrated``.
+
+Evidence: :doc:`native-wave5-fd-file-rcu-state`.
+
+Rust directly defines ``files_lookup_fd_raw()``,
+``files_lookup_fd_locked()``, ``close_on_exec()``, ``fd_empty()``,
+``BORROWED_FD()``, ``CLONED_FD()``, ``fdput()``, and ``fdput_pos()``.
+
+Rust owns nospec index selection, returned-pointer masking, locked lookup
+ordering, close-on-exec classification, lightweight file state, reference
+release decisions, and position-unlock ordering. C retains the fdtable and
+file layouts, RCU and nospec primitives, bitmap operations, lock checks, file
+references, position unlocking, and the complete inline module fallback. The
+helper ABI is in ``include/linux/fd-file-rcu-rust.h``.
+
+Test: Native, fallback, C-only, KASAN, and PREEMPT_RT with lockdep passed the
+focused suite at SMP1 and SMP4. The ten boots passed 51 cases with five
+expected SMP1 concurrency skips. Five adjacent SMP4 boots passed 137 cases.
+Coverage includes positive and masked out-of-bounds lookup, close-on-exec
+transitions, borrowed and cloned state, actual file release, position-unlock
+ordering, forced lookup failure recovery, and four concurrent workers.
+
+Native, KASAN, PREEMPT_RT, and production define all eight entries in
+``rust/kernel.o``. Fallback and C-only define none. No entry or helper is
+exported. Rust direct entries replace the C bodies without adapters. Reverse
+disassembly confirms the masked lookup, state flag, and release ordering
+decisions.
+
+The complete eight-entry GPL module object builds against every configuration
+and imports no migrated entry. A load-safe proprietary light-state probe
+imports no migrated or GPL-only entry. The production SMP4 image loads both
+modules and both initialization paths return zero. The production image has
+no fd-file test object, suite, or selector.
+
+Risk: A wrong nospec or pointer mask can produce the wrong descriptor entry.
+A wrong reference flag can leak or prematurely release a file. A wrong
+position-unlock order can deadlock or race with release. A layout or flag
+change can break loadable-module ABI.
+
 Vmalloc area lifecycle
 ----------------------
 

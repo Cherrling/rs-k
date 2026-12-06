@@ -94,6 +94,7 @@
 #include <linux/errname.h>
 #include <linux/ethtool.h>
 #include <linux/exit-mmap-rust.h>
+#include <linux/fd-file-rcu-rust.h>
 #include <linux/fdtable.h>
 #include <linux/fdtable-rust.h>
 #include <linux/file.h>

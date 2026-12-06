@@ -64,6 +64,9 @@
 #include "drm.c"
 #include "drm_gpuvm.c"
 #include "err.c"
+#ifdef CONFIG_RUST_FD_FILE_RCU_STATE
+#include "fd_file_rcu.c"
+#endif
 #include "fs.c"
 #include "fwctl.c"
 #ifdef CONFIG_RUST_GENRADIX

@@ -71,6 +71,7 @@ obj-$(CONFIG_CRED_LIFECYCLE_KUNIT_TEST) += cred_lifecycle_kunit.o
 obj-$(CONFIG_NSPROXY_LIFECYCLE_KUNIT_TEST) += nsproxy_lifecycle_kunit.o
 obj-$(CONFIG_FILE_LIFECYCLE_KUNIT_TEST) += file_lifecycle_kunit.o
 obj-$(CONFIG_FDTABLE_LIFECYCLE_KUNIT_TEST) += fdtable_lifecycle_kunit.o
+obj-$(CONFIG_FD_FILE_RCU_STATE_KUNIT_TEST) += test_fd_file_rcu_state.o
 obj-$(CONFIG_DENTRY_LIFECYCLE_KUNIT_TEST) += dentry_lifecycle_kunit.o
 obj-$(CONFIG_INODE_LIFECYCLE_KUNIT_TEST) += inode_lifecycle_kunit.o
 obj-$(CONFIG_DENTRY_INODE_LOCK_STATE_KUNIT_TEST) += test_dentry_inode_lock_state.o

@@ -564,12 +564,16 @@ Stage F: signals, block I/O, and networking
   inline module fallback.
 
 ``fd-file-rcu-state``
+  Status: ``complete`` on 2026-12-06. Evidence:
+  :doc:`native-wave5-fd-file-rcu-state`.
+
   Direct entries: ``files_lookup_fd_raw()``, ``files_lookup_fd_locked()``,
   ``close_on_exec()``, ``fd_empty()``, ``BORROWED_FD()``, ``CLONED_FD()``,
   ``fdput()``, and ``fdput_pos()``.
 
-  Rust owns descriptor lookup and borrowed-file state. C retains fdtable,
-  file layout, RCU, locks, and file references.
+  Rust owns descriptor lookup, nospec masking, release decisions, and
+  position-unlock ordering. C retains fdtable, file layout, RCU, locks, file
+  references, and the complete inline module fallback.
 
 ``bio-request-state``
   Direct entries: ``bio_flagged()``, ``bio_set_flag()``,

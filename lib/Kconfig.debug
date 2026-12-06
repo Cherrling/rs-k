@@ -3358,6 +3358,22 @@ config FDTABLE_LIFECYCLE_KUNIT_TEST
 
 	  If unsure, say N.
 
+config FD_FILE_RCU_STATE_KUNIT_TEST
+	bool "KUnit test for file descriptor lookup and light file state" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit tests for raw and locked descriptor
+	  lookup, close-on-exec state, empty and borrowed and cloned file
+	  state, file-reference release, position-unlock ordering, failure
+	  recovery, and concurrent lookup and classification.
+
+	  The failure-injection and ordering cases run only with the native
+	  Rust implementation. The behavior cases run with either the C
+	  implementation or the native Rust implementation selected.
+
+	  If unsure, say N.
+
 config DENTRY_LIFECYCLE_KUNIT_TEST
 	bool "KUnit test for dentry lifecycle" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y

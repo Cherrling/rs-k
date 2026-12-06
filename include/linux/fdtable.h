@@ -14,6 +14,7 @@
 #include <linux/types.h>
 #include <linux/init.h>
 #include <linux/fs.h>
+#include <linux/fd-file-rcu-rust.h>
 
 #include <linux/atomic.h>
 
@@ -69,6 +70,7 @@ struct dentry;
 /*
  * The caller must ensure that fd table isn't shared or hold rcu or file lock
  */
+#if !defined(CONFIG_RUST_FD_FILE_RCU_STATE) || defined(MODULE)
 static inline struct file *files_lookup_fd_raw(struct files_struct *files, unsigned int fd)
 {
 	struct fdtable *fdt = rcu_dereference_raw(files->fdt);
@@ -91,11 +93,14 @@ static inline struct file *files_lookup_fd_locked(struct files_struct *files, un
 			   "suspicious rcu_dereference_check() usage");
 	return files_lookup_fd_raw(files, fd);
 }
+#endif
 
+#if !defined(CONFIG_RUST_FD_FILE_RCU_STATE) || defined(MODULE)
 static inline bool close_on_exec(unsigned int fd, const struct files_struct *files)
 {
 	return test_bit(fd, files_fdtable(files)->close_on_exec);
 }
+#endif
 
 struct task_struct;
 

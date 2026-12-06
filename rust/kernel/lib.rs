@@ -155,6 +155,8 @@ mod execve_transition;
 pub mod faux;
 #[cfg(CONFIG_RUST_FDTABLE_LIFECYCLE)]
 mod fdtable_lifecycle;
+#[cfg(CONFIG_RUST_FD_FILE_RCU_STATE)]
+mod fd_file_rcu_state;
 #[cfg(CONFIG_RUST_FILE_LIFECYCLE)]
 mod file_lifecycle;
 #[cfg(CONFIG_RUST_FILEMAP_PAGE_CACHE)]

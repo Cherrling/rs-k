@@ -1072,6 +1072,24 @@ rust_unexported_symbols := \
 	sigfillset \
 	init_sigpending \
 	valid_signal \
+	files_lookup_fd_raw \
+	files_lookup_fd_locked \
+	close_on_exec \
+	fd_empty \
+	BORROWED_FD \
+	CLONED_FD \
+	fdput \
+	fdput_pos \
+	rust_helper_fd_file_rcu_raw_table \
+	rust_helper_fd_file_rcu_checked_table \
+	rust_helper_fd_file_rcu_max_fds \
+	rust_helper_fd_file_rcu_nospec_mask \
+	rust_helper_fd_file_rcu_entry_raw \
+	rust_helper_fd_file_rcu_test_bit \
+	rust_helper_fd_file_rcu_assert_locked \
+	rust_helper_fd_file_rcu_fput \
+	rust_helper_fd_file_rcu_unlock_pos \
+	rust_fd_file_rcu_record_event \
 	clear_notify_signal \
 	__set_notify_signal \
 	set_notify_signal \

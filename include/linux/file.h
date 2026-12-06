@@ -12,6 +12,7 @@
 #include <linux/errno.h>
 #include <linux/cleanup.h>
 #include <linux/err.h>
+#include <linux/fd-file-rcu-rust.h>
 
 struct file;
 
@@ -30,24 +31,14 @@ extern struct file *alloc_file_pseudo_noaccount(struct inode *, struct vfsmount 
 extern struct file *alloc_file_clone(struct file *, int flags,
 	const struct file_operations *);
 
-/* either a reference to struct file + flags
- * (cloned vs. borrowed, pos locked), with
- * flags stored in lower bits of value,
- * or empty (represented by 0).
- */
-struct fd {
-	unsigned long word;
-};
-#define FDPUT_FPUT       1
-#define FDPUT_POS_UNLOCK 2
-
 #define fd_file(f) ((struct file *)((f).word & ~(FDPUT_FPUT|FDPUT_POS_UNLOCK)))
+#define EMPTY_FD ((struct fd){0})
+#if !defined(CONFIG_RUST_FD_FILE_RCU_STATE) || defined(MODULE)
 static inline bool fd_empty(struct fd f)
 {
 	return unlikely(!f.word);
 }
 
-#define EMPTY_FD (struct fd){0}
 static inline struct fd BORROWED_FD(struct file *f)
 {
 	return (struct fd){(unsigned long)f};
@@ -62,6 +53,7 @@ static inline void fdput(struct fd fd)
 	if (unlikely(fd.word & FDPUT_FPUT))
 		fput(fd_file(fd));
 }
+#endif
 
 extern struct file *fget(unsigned int fd);
 extern struct file *fget_raw(unsigned int fd);
@@ -73,12 +65,14 @@ struct fd fdget(unsigned int fd);
 struct fd fdget_raw(unsigned int fd);
 struct fd fdget_pos(unsigned int fd);
 
+#if !defined(CONFIG_RUST_FD_FILE_RCU_STATE) || defined(MODULE)
 static inline void fdput_pos(struct fd f)
 {
 	if (f.word & FDPUT_POS_UNLOCK)
 		__f_unlock_pos(fd_file(f));
 	fdput(f);
 }
+#endif
 
 DEFINE_CLASS(fd, struct fd, fdput(_T), fdget(fd), int fd)
 DEFINE_CLASS(fd_raw, struct fd, fdput(_T), fdget_raw(fd), int fd)
