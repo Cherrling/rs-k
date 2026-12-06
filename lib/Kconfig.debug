@@ -4106,6 +4106,21 @@ config BLOCK_REQUEST_QUEUE_STATE_KUNIT_TEST
 
 	  If unsure, say N.
 
+config IPV6_TRANSPORT_STATE_KUNIT_TEST
+	bool "KUnit test for IPv6 transport dispatcher state" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y && IPV6
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit tests for IPv6 protocol and offload
+	  registration, duplicate rejection, owner-checked removal, failure
+	  rollback, and concurrent admission.
+
+	  The failure-recovery case runs only with the native Rust
+	  implementation. The behavior cases run with either the C
+	  implementation or the native Rust implementation selected.
+
+	  If unsure, say N.
+
 config NETDEV_LIFECYCLE_KUNIT_TEST
 	bool "KUnit test for network-device lifecycle" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y && NET

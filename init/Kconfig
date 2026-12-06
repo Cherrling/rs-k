@@ -4178,6 +4178,26 @@ config RUST_BLOCK_REQUEST_QUEUE_STATE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_IPV6_TRANSPORT_STATE
+	bool "Rust implementation of IPv6 transport dispatcher state"
+	depends on RUST && IPV6
+	default y
+	help
+	  Use Rust to directly define IPv6 protocol and offload registration
+	  and removal.
+
+	  Rust owns duplicate detection, owner-checked removal, failure
+	  rollback, and read-copy-update quiescence ordering.
+
+	  C retains dispatcher arrays, protocol and offload layouts, atomic
+	  compare-exchange, network quiescence, and dispatch policy.
+
+	  The complete C implementation remains available when this option is
+	  disabled.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_NETDEV_LIFECYCLE
 	bool "Rust implementation of network-device lifecycle"
 	depends on RUST && NET

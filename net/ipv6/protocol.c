@@ -19,11 +19,25 @@
 #include <linux/module.h>
 #include <linux/netdevice.h>
 #include <linux/spinlock.h>
+#include <linux/ipv6-transport-state-rust.h>
 #include <net/protocol.h>
 
 #if IS_ENABLED(CONFIG_IPV6)
 struct inet6_protocol __rcu *inet6_protos[MAX_INET_PROTOS] __read_mostly;
 EXPORT_SYMBOL(inet6_protos);
+
+#ifdef CONFIG_RUST_IPV6_TRANSPORT_STATE
+
+const struct inet6_protocol *
+rust_inet6_protocol_cmpxchg(unsigned char protocol,
+			    const struct inet6_protocol *old,
+			    const struct inet6_protocol *new)
+{
+	return cmpxchg((const struct inet6_protocol **)&inet6_protos[protocol],
+		       old, new);
+}
+
+#else
 
 int inet6_add_protocol(const struct inet6_protocol *prot, unsigned char protocol)
 {
@@ -44,10 +58,30 @@ int inet6_del_protocol(const struct inet6_protocol *prot, unsigned char protocol
 	return ret;
 }
 EXPORT_SYMBOL(inet6_del_protocol);
+
+#endif /* CONFIG_RUST_IPV6_TRANSPORT_STATE */
 #endif
 
 const struct net_offload __rcu *inet6_offloads[MAX_INET_PROTOS] __read_mostly;
 EXPORT_SYMBOL(inet6_offloads);
+
+#ifdef CONFIG_RUST_IPV6_TRANSPORT_STATE
+
+const struct net_offload *
+rust_inet6_offload_cmpxchg(unsigned char protocol,
+			   const struct net_offload *old,
+			   const struct net_offload *new)
+{
+	return cmpxchg((const struct net_offload **)&inet6_offloads[protocol],
+		       old, new);
+}
+
+void rust_inet6_transport_synchronize_net(void)
+{
+	synchronize_net();
+}
+
+#else
 
 int inet6_add_offload(const struct net_offload *prot, unsigned char protocol)
 {
@@ -68,3 +102,5 @@ int inet6_del_offload(const struct net_offload *prot, unsigned char protocol)
 	return ret;
 }
 EXPORT_SYMBOL(inet6_del_offload);
+
+#endif /* CONFIG_RUST_IPV6_TRANSPORT_STATE */

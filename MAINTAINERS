@@ -19499,7 +19499,9 @@ F:	Documentation/netlink/specs/rt-addr.yaml
 F:	Documentation/netlink/specs/rt-neigh.yaml
 F:	Documentation/netlink/specs/rt-route.yaml
 F:	Documentation/netlink/specs/rt-rule.yaml
+F:	Documentation/rust/native-wave5-ipv6-transport-state.rst
 F:	include/linux/inetdevice.h
+F:	include/linux/ipv6-transport-state-rust.h
 F:	include/linux/mroute*
 F:	include/net/addrconf.h
 F:	include/net/arp.h
@@ -19516,6 +19518,7 @@ F:	include/uapi/linux/fib_rules.h
 F:	include/uapi/linux/in_route.h
 F:	include/uapi/linux/mroute*
 F:	include/uapi/linux/nexthop.h
+F:	lib/tests/test_ipv6_transport_state.c
 F:	net/core/fib*
 F:	net/core/lwtunnel.c
 F:	net/ipv4/arp.c
@@ -19540,8 +19543,10 @@ F:	net/ipv6/ip*
 F:	net/ipv6/mcast*
 F:	net/ipv6/ndisc.c
 F:	net/ipv6/output_core.c
+F:	net/ipv6/protocol.c
 F:	net/ipv6/reassembly.c
 F:	net/ipv6/route.c
+F:	rust/kernel/ipv6_transport_state.rs
 F:	tools/testing/selftests/net/fib*
 F:	tools/testing/selftests/net/forwarding/
 

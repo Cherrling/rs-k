@@ -62,6 +62,7 @@
 #include <linux/brk-rust.h>
 #include <linux/bus-rust.h>
 #include <linux/btree.h>
+#include <linux/ipv6-transport-state-rust.h>
 #include <linux/btree-rust.h>
 #include <linux/cgroup.h>
 #include <linux/cgroup-exit-sequence-rust.h>

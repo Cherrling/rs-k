@@ -5369,6 +5369,39 @@ turn a dying queue into a retry loop. Missing rollback leaks a usage
 reference and prevents freeze completion. A wrong exit path can release a
 queue while I/O is active.
 
+IPv6 transport dispatcher state
+-------------------------------
+
+Status: ``migrated``.
+
+Evidence: :doc:`native-wave5-ipv6-transport-state`.
+
+Rust directly defines ``inet6_add_protocol()``, ``inet6_del_protocol()``,
+``inet6_add_offload()``, and ``inet6_del_offload()``.
+
+Rust owns duplicate detection, owner validation, admission, failure rollback,
+removal result, and read-copy-update quiescence ordering. C retains dispatcher
+arrays, protocol and offload layouts, atomic compare-exchange,
+``synchronize_net()``, packet dispatch policy, and the complete fallback. The
+helper ABI is in ``include/linux/ipv6-transport-state-rust.h``.
+
+Test: Native, fallback, C-only, KASAN, and PREEMPT_RT with lockdep passed the
+focused suite at SMP1 and SMP4. The ten boots passed 46 cases with no skips.
+
+Native, KASAN, PREEMPT_RT, and production define all four entries in
+``rust/kernel.o``. Fallback and C-only define all four entries in
+``net/ipv6/protocol.o``. All four entries retain the ordinary export class and
+appear as ``EXPORT_SYMBOL`` in ``Module.symvers``.
+
+The Production SMP4 image loads a proprietary module that imports all four
+entries. Final disassembly shows compare-exchange, duplicate and owner-checked
+returns, failed-registration rollback, and network quiescence on removal.
+
+Risk: A duplicate admission can replace another protocol owner. A wrong
+removal can unpublish an active handler. Missing quiescence can let a module
+leave while packet readers still use its callbacks. A changed export class can
+break existing external users.
+
 Socket transport and ownership state
 ------------------------------------
 

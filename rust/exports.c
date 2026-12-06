@@ -69,6 +69,24 @@ _EXPORT_SYMBOL(mapping_max_folio_size, "");
 
 #endif /* CONFIG_RUST_FOLIO_PAGE_CACHE_STATE */
 
+#ifdef CONFIG_RUST_IPV6_TRANSPORT_STATE
+
+struct inet6_protocol;
+struct net_offload;
+
+int inet6_add_protocol(const struct inet6_protocol *prot,
+		       unsigned char protocol);
+EXPORT_SYMBOL(inet6_add_protocol);
+int inet6_del_protocol(const struct inet6_protocol *prot,
+		       unsigned char protocol);
+EXPORT_SYMBOL(inet6_del_protocol);
+int inet6_add_offload(const struct net_offload *prot, unsigned char protocol);
+EXPORT_SYMBOL(inet6_add_offload);
+int inet6_del_offload(const struct net_offload *prot, unsigned char protocol);
+EXPORT_SYMBOL(inet6_del_offload);
+
+#endif /* CONFIG_RUST_IPV6_TRANSPORT_STATE */
+
 // For modules using `rust/build_error.rs`.
 #ifdef CONFIG_RUST_BUILD_ASSERT_ALLOW
 EXPORT_SYMBOL_RUST_GPL(rust_build_error);

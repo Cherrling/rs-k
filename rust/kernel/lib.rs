@@ -70,6 +70,8 @@ mod bio_block_lifecycle;
 mod bio_request_state;
 #[cfg(CONFIG_RUST_BLOCK_REQUEST_QUEUE_STATE)]
 mod block_request_queue_state;
+#[cfg(CONFIG_RUST_IPV6_TRANSPORT_STATE)]
+mod ipv6_transport_state;
 pub mod bitfield;
 pub mod bitmap;
 #[cfg(CONFIG_RUST_BITMAP_OPS)]

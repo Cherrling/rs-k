@@ -700,6 +700,17 @@ Optional expansion
   retains queue and per-CPU reference layouts, wait and freeze primitives, PM
   and lockdep state, BIO fallback, and dispatch.
 
+``ipv6-transport-state``
+  Status: ``complete`` on 2026-12-06. Evidence:
+  :doc:`native-wave5-ipv6-transport-state`.
+
+  Direct entries: ``inet6_add_protocol()``, ``inet6_del_protocol()``,
+  ``inet6_add_offload()``, and ``inet6_del_offload()``.
+
+  Rust owns duplicate detection, owner-checked removal, failure rollback, and
+  read-copy-update quiescence ordering. C retains dispatcher arrays, protocol
+  and offload layouts, compare-exchange, network quiescence, and dispatch.
+
 Completion gate
 ---------------
 

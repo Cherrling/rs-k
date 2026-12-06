@@ -1104,6 +1104,13 @@ rust_unexported_symbols := \
 	rust_block_request_queue_state_test_reset \
 	rust_block_request_queue_state_test_fail_next \
 	rust_block_request_queue_state_test_failure_count \
+	rust_ipv6_transport_state_test_reset \
+	rust_ipv6_transport_state_test_fail_next \
+	rust_ipv6_transport_state_test_failure_count \
+	inet6_add_protocol \
+	inet6_del_protocol \
+	inet6_add_offload \
+	inet6_del_offload \
 	rust_helper_bio_request_state_smp_mb_before_atomic \
 	rust_helper_bio_request_state_count_inc \
 	rust_helper_bio_event \
