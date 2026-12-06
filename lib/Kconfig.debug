@@ -4091,6 +4091,21 @@ config BIO_REQUEST_STATE_KUNIT_TEST
 
 	  If unsure, say N.
 
+config BLOCK_REQUEST_QUEUE_STATE_KUNIT_TEST
+	bool "KUnit test for request-queue entry state" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y && BLOCK
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit tests for request-queue entry, exit,
+	  drain, no-wait rejection, dying rejection, reference rollback,
+	  failure recovery, and concurrent admission.
+
+	  The failure-recovery case runs only with the native Rust
+	  implementation. The behavior cases run with either the C
+	  implementation or the native Rust implementation selected.
+
+	  If unsure, say N.
+
 config NETDEV_LIFECYCLE_KUNIT_TEST
 	bool "KUnit test for network-device lifecycle" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y && NET

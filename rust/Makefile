@@ -1098,6 +1098,12 @@ rust_unexported_symbols := \
 	bio_list_add \
 	bio_list_add_head \
 	bio_list_pop \
+	blk_queue_start_drain \
+	blk_queue_enter \
+	blk_queue_exit \
+	rust_block_request_queue_state_test_reset \
+	rust_block_request_queue_state_test_fail_next \
+	rust_block_request_queue_state_test_failure_count \
 	rust_helper_bio_request_state_smp_mb_before_atomic \
 	rust_helper_bio_request_state_count_inc \
 	rust_helper_bio_event \

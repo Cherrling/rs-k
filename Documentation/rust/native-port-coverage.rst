@@ -5333,6 +5333,42 @@ predicate can hide or fabricate payload data. A wrong reference order can
 publish an unstable count. A wrong list transition can lose a BIO or retain a
 stale link.
 
+Request-queue entry state
+-------------------------
+
+Status: ``migrated``.
+
+Evidence: :doc:`native-wave5-block-request-queue-state`.
+
+Rust directly defines ``blk_queue_start_drain()``, ``blk_queue_enter()``, and
+``blk_queue_exit()``.
+
+Rust owns drain propagation, hardware-queue wake selection, wait-loop state,
+NOWAIT and dying error order, usage-reference rollback, lockdep publication,
+and reference release. C retains request-queue and per-CPU reference layouts,
+freeze mutex and waitqueue primitives, PM and lockdep state, hardware-queue
+wakeups, BIO fallback, dispatch, and the complete fallback. The helper ABI is
+in ``include/linux/block-request-queue-state-rust.h``.
+
+Test: Native, fallback, C-only, KASAN, and PREEMPT_RT with lockdep passed the
+focused suite at SMP1 and SMP4. The ten boots passed 36 cases with no skips.
+A Native SMP4 adjacent boot passed four queue cases and ten BIO block
+lifecycle cases.
+
+Native, KASAN, PREEMPT_RT, and production define all three entries in
+``rust/kernel.o``. Fallback and C-only define all three entries in
+``block/blk-core.o`` and none in the Rust object. All three entries remain
+unexported and absent from ``Module.symvers``.
+
+The Production SMP4 image loads a proprietary module that imports the
+existing ordinary ``blk_put_queue()`` entry. The migrated internal entries
+remain unavailable to external modules.
+
+Risk: A wrong wake decision can deadlock a frozen queue. Wrong error order can
+turn a dying queue into a retry loop. Missing rollback leaks a usage
+reference and prevents freeze completion. A wrong exit path can release a
+queue while I/O is active.
+
 Socket transport and ownership state
 ------------------------------------
 

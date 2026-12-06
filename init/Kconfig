@@ -4124,8 +4124,9 @@ config RUST_BIO_BLOCK_LIFECYCLE
 	  selection.
 
 	  C retains BIO and request layouts, slab and mempool allocation,
-	  object-pool interrupts, completion and task state, block-device and
-	  request-queue predicates, integrity and crypto operations, cgroup
+	  object-pool interrupts, completion and task state, block-device
+	  predicates, shared request-queue primitives, integrity and crypto
+	  operations, cgroup
 	  association, tracing, accounting, and driver dispatch primitives.
 
 	  The complete C implementation remains available when this option is
@@ -4149,6 +4150,27 @@ config RUST_BIO_REQUEST_STATE
 	  C retains BIO and BIO-list layouts, atomics, memory barriers, flag
 	  constants, operation encoding, and the complete inline fallback used
 	  by loadable modules.
+
+	  The complete C implementation remains available when this option is
+	  disabled.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
+config RUST_BLOCK_REQUEST_QUEUE_STATE
+	bool "Rust implementation of request-queue entry state"
+	depends on RUST && BLOCK
+	default y
+	help
+	  Use Rust to directly define request-queue drain start, entry
+	  admission, and usage-reference release.
+
+	  Rust owns freeze-result propagation, wait-loop state, NOWAIT and
+	  dying error ordering, failure rollback, and lockdep publication.
+
+	  C retains request-queue layouts, per-CPU references, waitqueues,
+	  PM state, lockdep maps, hardware-queue wakeups, and dispatch
+	  primitives.
 
 	  The complete C implementation remains available when this option is
 	  disabled.

@@ -688,6 +688,18 @@ Optional expansion
   logging sinks, allocation, callbacks, groups, teardown, and the complete
   fallback.
 
+``block-request-queue-state``
+  Status: ``complete`` on 2026-12-06. Evidence:
+  :doc:`native-wave5-block-request-queue-state`.
+
+  Direct entries: ``blk_queue_start_drain()``, ``blk_queue_enter()``, and
+  ``blk_queue_exit()``.
+
+  Rust owns drain propagation, wake selection, wait-loop and error ordering,
+  usage-reference rollback, lockdep publication, and reference release. C
+  retains queue and per-CPU reference layouts, wait and freeze primitives, PM
+  and lockdep state, BIO fallback, and dispatch.
+
 Completion gate
 ---------------
 

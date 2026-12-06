@@ -41,6 +41,7 @@
 #include <linux/sched/sysctl.h>
 #include <linux/blk-crypto.h>
 #include <linux/bio-block-lifecycle-rust.h>
+#include <linux/block-request-queue-state-rust.h>
 
 #define CREATE_TRACE_POINTS
 #include <trace/events/block.h>
@@ -324,6 +325,73 @@ void blk_put_queue(struct request_queue *q)
 }
 EXPORT_SYMBOL(blk_put_queue);
 
+#ifdef CONFIG_RUST_BLOCK_REQUEST_QUEUE_STATE
+
+bool rust_blk_queue_is_mq(struct request_queue *q)
+{
+	return queue_is_mq(q);
+}
+
+bool rust_blk_queue_freeze_current(struct request_queue *q)
+{
+	return __blk_freeze_queue_start(q, current);
+}
+
+bool rust_blk_queue_try_enter(struct request_queue *q, bool pm)
+{
+	return blk_try_enter_queue(q, pm);
+}
+
+bool rust_blk_queue_dying(struct request_queue *q)
+{
+	return blk_queue_dying(q);
+}
+
+void rust_blk_queue_wake_enter(struct request_queue *q)
+{
+	wake_up_all(&q->mq_freeze_wq);
+}
+
+void rust_blk_queue_mq_wake_waiters(struct request_queue *q)
+{
+	blk_mq_wake_waiters(q);
+}
+
+void rust_blk_queue_smp_rmb(void)
+{
+	/* Order failed admission before the freeze-state wait. */
+	smp_rmb();
+}
+
+void rust_blk_queue_wait_enter(struct request_queue *q, bool pm)
+{
+	wait_event(q->mq_freeze_wq,
+		   (!q->mq_freeze_depth && blk_pm_resume_queue(pm, q)) ||
+			   blk_queue_dying(q));
+}
+
+void rust_blk_queue_lockdep_enter(struct request_queue *q)
+{
+	rwsem_acquire_read(&q->q_lockdep_map, 0, 0, _RET_IP_);
+	rwsem_release(&q->q_lockdep_map, _RET_IP_);
+}
+
+void rust_blk_queue_put(struct request_queue *q)
+{
+	percpu_ref_put(&q->q_usage_counter);
+}
+
+#endif /* CONFIG_RUST_BLOCK_REQUEST_QUEUE_STATE */
+
+#ifdef CONFIG_KUNIT
+bool rust_blk_queue_test_unfreeze(struct request_queue *q)
+{
+	return __blk_mq_unfreeze_queue(q, false);
+}
+#endif
+
+#ifndef CONFIG_RUST_BLOCK_REQUEST_QUEUE_STATE
+
 bool blk_queue_start_drain(struct request_queue *q)
 {
 	/*
@@ -340,11 +408,15 @@ bool blk_queue_start_drain(struct request_queue *q)
 	return freeze;
 }
 
+#endif /* CONFIG_RUST_BLOCK_REQUEST_QUEUE_STATE */
+
 /**
  * blk_queue_enter() - try to increase q->q_usage_counter
  * @q: request queue pointer
  * @flags: BLK_MQ_REQ_NOWAIT and/or BLK_MQ_REQ_PM
  */
+#ifndef CONFIG_RUST_BLOCK_REQUEST_QUEUE_STATE
+
 int blk_queue_enter(struct request_queue *q, blk_mq_req_flags_t flags)
 {
 	const bool pm = flags & BLK_MQ_REQ_PM;
@@ -373,6 +445,8 @@ int blk_queue_enter(struct request_queue *q, blk_mq_req_flags_t flags)
 	rwsem_release(&q->q_lockdep_map, _RET_IP_);
 	return 0;
 }
+
+#endif /* CONFIG_RUST_BLOCK_REQUEST_QUEUE_STATE */
 
 int __bio_queue_enter(struct request_queue *q, struct bio *bio)
 {
@@ -410,10 +484,14 @@ dead:
 	return -ENODEV;
 }
 
+#ifndef CONFIG_RUST_BLOCK_REQUEST_QUEUE_STATE
+
 void blk_queue_exit(struct request_queue *q)
 {
 	percpu_ref_put(&q->q_usage_counter);
 }
+
+#endif /* CONFIG_RUST_BLOCK_REQUEST_QUEUE_STATE */
 
 static void blk_queue_usage_counter_release(struct percpu_ref *ref)
 {

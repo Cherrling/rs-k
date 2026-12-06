@@ -58,6 +58,7 @@
 #include <linux/blk-mq.h>
 #include <linux/blk_types.h>
 #include <linux/blkdev.h>
+#include <linux/block-request-queue-state-rust.h>
 #include <linux/brk-rust.h>
 #include <linux/bus-rust.h>
 #include <linux/btree.h>

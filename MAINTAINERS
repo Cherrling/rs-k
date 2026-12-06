@@ -7974,11 +7974,13 @@ S:	Supported
 T:	git git://git.kernel.org/pub/scm/linux/kernel/git/driver-core/driver-core.git
 F:	Documentation/core-api/kobject.rst
 F:	Documentation/driver-api/driver-model/
+F:	Documentation/rust/native-wave5-block-request-queue-state.rst
 F:	Documentation/rust/native-wave5-devres-resource-state.rst
 F:	drivers/base/
 F:	drivers/base/test/devres-test.c
 F:	fs/debugfs/
 F:	fs/sysfs/
+F:	include/linux/block-request-queue-state-rust.h
 F:	include/linux/device/
 F:	include/linux/debugfs.h
 F:	include/linux/device.h
@@ -7991,6 +7993,8 @@ F:	include/linux/sys_soc.h
 F:	include/linux/sysfs.h
 F:	kernel/ksysfs.c
 F:	lib/kobj*
+F:	lib/tests/test_block_request_queue_state.c
+F:	rust/kernel/block_request_queue_state.rs
 F:	rust/kernel/debugfs.rs
 F:	rust/kernel/debugfs/
 F:	rust/kernel/device.rs

@@ -64,7 +64,7 @@ C retains these primitives:
 * BIO, bvec, allocation-cache, BIO-set, request, and completion layouts.
 * Slab, mempool, bvec, per-CPU storage, and kmemleak operations.
 * Atomics, task state, interrupt state, preemption control, and completion.
-* Block-device and request-queue predicates and queue entry.
+* Block-device predicates and shared request-queue state primitives.
 * Cgroup association, integrity, crypto, tracing, and accounting helpers.
 * Driver dispatch, recursive submission collection, throttling, and request
   handling.
