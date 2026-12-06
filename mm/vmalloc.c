@@ -45,6 +45,7 @@
 #include <linux/page_owner.h>
 #include <linux/cleanup.h>
 #include <linux/vmalloc-area-lifecycle-rust.h>
+#include <linux/vmalloc-area-state-rust.h>
 
 #define CREATE_TRACE_POINTS
 #include <trace/events/vmalloc.h>
@@ -747,6 +748,52 @@ int vmap_pages_range(unsigned long addr, unsigned long end,
 	return __vmap_pages_range(addr, end, prot, pages, page_shift, GFP_KERNEL);
 }
 
+#ifdef CONFIG_RUST_VMALLOC_AREA_STATE
+
+bool rust_helper_vmalloc_area_state_warn_reset(const struct vm_struct *area)
+{
+	return WARN_ON_ONCE(area->flags & VM_FLUSH_RESET_PERMS);
+}
+
+bool rust_helper_vmalloc_area_state_warn_no_guard(const struct vm_struct *area)
+{
+	return WARN_ON_ONCE(area->flags & VM_NO_GUARD);
+}
+
+bool rust_helper_vmalloc_area_state_warn_not_sparse(const struct vm_struct *area)
+{
+	return WARN_ON_ONCE(!(area->flags & VM_SPARSE));
+}
+
+unsigned long rust_helper_vmalloc_area_state_total_pages(void)
+{
+	return totalram_pages();
+}
+
+bool rust_helper_vmalloc_area_state_range_valid(const struct vm_struct *area,
+						unsigned long start,
+						unsigned long end)
+{
+	unsigned long area_start = (unsigned long)area->addr;
+
+	return start >= area_start &&
+	       end - area_start <= get_vm_area_size(area);
+}
+
+int rust_helper_vmalloc_area_state_map(unsigned long start, unsigned long end,
+				       struct page **pages)
+{
+	return vmap_pages_range(start, end, PAGE_KERNEL, pages, PAGE_SHIFT);
+}
+
+void rust_helper_vmalloc_area_state_unmap(unsigned long start,
+					  unsigned long end)
+{
+	vunmap_range(start, end);
+}
+
+#else /* !CONFIG_RUST_VMALLOC_AREA_STATE */
+
 static int check_sparse_vm_area(struct vm_struct *area, unsigned long start,
 				unsigned long end)
 {
@@ -798,6 +845,8 @@ void vm_area_unmap_pages(struct vm_struct *area, unsigned long start,
 
 	vunmap_range(start, end);
 }
+
+#endif /* CONFIG_RUST_VMALLOC_AREA_STATE */
 
 int is_vmalloc_or_module_addr(const void *x)
 {

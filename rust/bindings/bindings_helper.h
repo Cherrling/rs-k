@@ -261,6 +261,7 @@
 #include <linux/slab-object-free-rust.h>
 #include <linux/slab-object-layout-state-rust.h>
 #include <linux/vmalloc-area-lifecycle-rust.h>
+#include <linux/vmalloc-area-state-rust.h>
 #include <linux/swait-rust.h>
 #include <linux/sys_soc.h>
 #include <linux/task-exit-notify-rust.h>

@@ -665,6 +665,17 @@ Optional expansion
   C retains list_lru and memcg layouts, xarray and index access, RCU,
   spinlocks, parent lookup, diagnostics, and the complete fallback.
 
+``vmalloc-area-state``
+  Status: ``complete`` on 2026-12-06. Evidence:
+  :doc:`native-wave5-vmalloc-area-state`.
+
+  Direct entries: ``vm_area_map_pages()`` and ``vm_area_unmap_pages()``.
+
+  Rust owns sparse-area flag rejection, state validation, total-page and
+  range admission, error order, mapping failure recovery, and map or unmap
+  dispatch. C retains layouts, page tables, protection, cache flushing, TLB
+  maintenance, diagnostics, and the complete fallback.
+
 Completion gate
 ---------------
 

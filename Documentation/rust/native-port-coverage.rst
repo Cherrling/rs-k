@@ -5507,6 +5507,37 @@ check can modify a slice during reparenting. A wrong parent transition can
 lock the child while its items move to the parent. A wrong IRQ mode can
 restore interrupts early.
 
+Vmalloc sparse-area state
+-------------------------
+
+Status: ``migrated``.
+
+Evidence: :doc:`native-wave5-vmalloc-area-state`.
+
+Rust directly defines ``vm_area_map_pages()`` and
+``vm_area_unmap_pages()``.
+
+Rust owns sleep-state admission, reset-perm, no-guard, and sparse identity
+checks, total-page and range admission, error order, mapping failure
+recovery, and map or unmap dispatch. C retains area and page layouts,
+page-table traversal, protection, range invalidation, cache flushing, TLB
+maintenance, diagnostics, and the complete fallback.
+
+Test: Native, fallback, C-only, KASAN, and PREEMPT_RT with lockdep passed the
+focused suite at SMP1 and SMP4. The ten boots passed 108 cases with no skips.
+The cases cover sparse mapping and data access, all validation rejection
+paths, failure retry, and four concurrent workers.
+
+Native, KASAN, PREEMPT_RT, and production define both entries in
+``rust/kernel.o``. Fallback and C-only define both entries in
+``mm/vmalloc.o`` and neither entry in the Rust object. Both entries remain
+unexported and absent from ``Module.symvers``.
+
+Risk: A wrong flag or range decision can change another virtual area. Wrong
+page admission can permit an unbounded mapping. Wrong failure recovery can
+publish a partial mapping. Wrong map or unmap order can retain stale
+translations or release a live page.
+
 Vmalloc area lifecycle
 ----------------------
 

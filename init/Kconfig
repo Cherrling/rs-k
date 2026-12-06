@@ -3715,6 +3715,28 @@ config RUST_VMALLOC_AREA_LIFECYCLE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_VMALLOC_AREA_STATE
+	bool "Rust implementation of vmalloc sparse-area state"
+	depends on RUST_VMALLOC_AREA_LIFECYCLE
+	default y
+	help
+	  Use Rust to directly define sparse-area page mapping and unmapping
+	  policy.
+
+	  Rust owns flag rejection, sparse-state validation, total-page
+	  admission, range admission, error ordering, and mapping failure
+	  recovery.
+
+	  C retains the vm_struct and page layouts, page-table mapping,
+	  protection, range invalidation, cache flushing, TLB maintenance, and
+	  diagnostics.
+
+	  The complete C implementation remains available when this option is
+	  disabled.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_PAGE_FOLIO_RELEASE
 	bool "Rust implementation of page and folio release"
 	depends on RUST && MMU

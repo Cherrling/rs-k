@@ -1245,6 +1245,8 @@ rust_unexported_symbols := \
 	__get_vm_area_caller \
 	find_vm_area \
 	remove_vm_area \
+	vm_area_map_pages \
+	vm_area_unmap_pages \
 	vfree_atomic \
 	__fput \
 	__get_unused_fd_flags \

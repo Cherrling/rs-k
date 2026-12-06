@@ -29987,12 +29987,15 @@ S:	Maintained
 W:	http://www.linux-mm.org
 T:	git git://git.kernel.org/pub/scm/linux/kernel/git/akpm/mm
 F:	Documentation/rust/native-vmalloc-area-lifecycle.rst
+F:	Documentation/rust/native-wave5-vmalloc-area-state.rst
 F:	include/linux/vmalloc-area-lifecycle-rust.h
+F:	include/linux/vmalloc-area-state-rust.h
 F:	include/linux/vmalloc.h
 F:	lib/tests/vmalloc_area_lifecycle_kunit.c
 F:	mm/vmalloc.c
 F:	mm/vmalloc.h
 F:	rust/kernel/vmalloc_area_lifecycle.rs
+F:	rust/kernel/vmalloc_area_state.rs
 F:	lib/test_vmalloc.c
 
 VME SUBSYSTEM

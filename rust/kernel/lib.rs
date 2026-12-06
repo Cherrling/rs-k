@@ -620,6 +620,8 @@ mod vma_state;
 mod vma_unmap;
 #[cfg(CONFIG_RUST_VMALLOC_AREA_LIFECYCLE)]
 mod vmalloc_area_lifecycle;
+#[cfg(CONFIG_RUST_VMALLOC_AREA_STATE)]
+mod vmalloc_area_state;
 #[cfg(CONFIG_RUST_WAIT_BIT)]
 mod wait_bit_core;
 #[cfg(CONFIG_RUST_WAITQUEUE)]

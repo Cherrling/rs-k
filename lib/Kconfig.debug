@@ -5735,7 +5735,7 @@ config VMALLOC_AREA_LIFECYCLE_KUNIT_TEST
 	default KUNIT_ALL_TESTS
 	help
 	  This option enables KUnit tests for virtual-area creation, mapping,
-	  lookup, removal, rollback, and release.
+	  lookup, removal, rollback, release, and sparse-area state.
 
 	  The behavior cases run with either the C implementation or the native
 	  Rust implementation selected.
