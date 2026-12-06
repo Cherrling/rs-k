@@ -35,6 +35,17 @@ static struct sock *tcp_option_test_sk(struct tcp_sock *tp)
 	return &tp->inet_conn.icsk_inet.sk;
 }
 
+static u32 tcp_option_test_rto_min(const struct sock *sk)
+{
+	u32 rto_min;
+
+	rcu_read_lock();
+	rto_min = tcp_rto_min(sk);
+	rcu_read_unlock();
+
+	return rto_min;
+}
+
 static struct tcp_sock *tcp_option_test_alloc(struct kunit *test)
 {
 	return kunit_kzalloc(test, sizeof(struct tcp_sock), GFP_KERNEL);
@@ -129,13 +140,13 @@ static void tcp_option_test_rto_selection(struct kunit *test)
 	stored_min = tp->inet_conn.icsk_rto_min;
 
 	KUNIT_EXPECT_EQ(test, tp->inet_conn.icsk_rto_max, tcp_rto_max(sk));
-	KUNIT_EXPECT_EQ(test, stored_min, tcp_rto_min(sk));
+	KUNIT_EXPECT_EQ(test, stored_min, tcp_option_test_rto_min(sk));
 
 	dst_init_metrics(&dst, metrics, true);
 	metrics[RTAX_RTO_MIN - 1] = 123;
 	rcu_assign_pointer(sk->sk_dst_cache, &dst);
 	rcu_read_lock();
-	KUNIT_EXPECT_EQ(test, stored_min, tcp_rto_min(sk));
+	KUNIT_EXPECT_EQ(test, stored_min, tcp_option_test_rto_min(sk));
 
 	metrics[RTAX_LOCK - 1] = 1U << RTAX_RTO_MIN;
 #ifdef CONFIG_RUST_TCP_OPTION_CONGESTION_STATE
@@ -143,7 +154,8 @@ static void tcp_option_test_rto_selection(struct kunit *test)
 	KUNIT_EXPECT_TRUE(test, state.rto_min_locked);
 	KUNIT_EXPECT_EQ(test, msecs_to_jiffies(123), state.rto_min);
 #endif
-	KUNIT_EXPECT_EQ(test, msecs_to_jiffies(123), tcp_rto_min(sk));
+	KUNIT_EXPECT_EQ(test, msecs_to_jiffies(123),
+			tcp_option_test_rto_min(sk));
 	rcu_read_unlock();
 
 	RCU_INIT_POINTER(sk->sk_dst_cache, NULL);
@@ -191,8 +203,10 @@ static void tcp_option_test_failure_recovery(struct kunit *test)
 	KUNIT_EXPECT_EQ(test, 2 * HZ, tcp_rto_max(tcp_option_test_sk(tp)));
 
 	TCP_OPTION_TEST_FAIL(RTO_MIN);
-	KUNIT_EXPECT_EQ(test, 0, tcp_rto_min(tcp_option_test_sk(tp)));
-	KUNIT_EXPECT_EQ(test, HZ / 10, tcp_rto_min(tcp_option_test_sk(tp)));
+	KUNIT_EXPECT_EQ(test, 0,
+			tcp_option_test_rto_min(tcp_option_test_sk(tp)));
+	KUNIT_EXPECT_EQ(test, HZ / 10,
+			tcp_option_test_rto_min(tcp_option_test_sk(tp)));
 
 	KUNIT_EXPECT_EQ(test, 8,
 			rust_tcp_option_congestion_test_failure_count());
@@ -221,7 +235,8 @@ static int tcp_option_test_worker(void *data)
 			atomic_inc(&context->errors);
 		if (tcp_bound_to_half_wnd(context->tp, 1500) != 1000)
 			atomic_inc(&context->errors);
-		if (tcp_rto_max(sk) != 2 * HZ || tcp_rto_min(sk) != HZ / 10)
+		if (tcp_rto_max(sk) != 2 * HZ ||
+		    tcp_option_test_rto_min(sk) != HZ / 10)
 			atomic_inc(&context->errors);
 
 		count++;
