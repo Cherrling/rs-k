@@ -19177,15 +19177,19 @@ Q:	http://patchwork.ozlabs.org/project/netfilter-devel/list/
 C:	irc://irc.libera.chat/netfilter
 T:	git git://git.kernel.org/pub/scm/linux/kernel/git/netfilter/nf.git
 T:	git git://git.kernel.org/pub/scm/linux/kernel/git/netfilter/nf-next.git
+F:	Documentation/rust/native-wave5-netfilter-hook-state.rst
 F:	include/linux/netfilter*
+F:	include/linux/netfilter-hook-state-rust.h
 F:	include/linux/netfilter/
 F:	include/net/netfilter/
 F:	include/uapi/linux/netfilter*
 F:	include/uapi/linux/netfilter/
+F:	lib/tests/test_netfilter_hook_state.c
 F:	net/*/netfilter.c
 F:	net/*/netfilter/
 F:	net/bridge/br_netfilter*.c
 F:	net/netfilter/
+F:	rust/kernel/netfilter_hook_state.rs
 F:	tools/testing/selftests/net/netfilter/
 
 NETRONIX EMBEDDED CONTROLLER

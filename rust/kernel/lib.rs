@@ -351,6 +351,8 @@ mod napi_lifecycle;
 pub mod net;
 #[cfg(CONFIG_RUST_NETDEV_LIFECYCLE)]
 mod netdev_lifecycle;
+#[cfg(CONFIG_RUST_NETFILTER_HOOK_STATE)]
+mod netfilter_hook_state;
 #[cfg(CONFIG_RUST_NETWORK_RX_DISPATCH)]
 mod network_rx_dispatch;
 #[cfg(CONFIG_RUST_NETWORK_TX_QDISC)]

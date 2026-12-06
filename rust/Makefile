@@ -1107,6 +1107,9 @@ rust_unexported_symbols := \
 	rust_ipv6_transport_state_test_reset \
 	rust_ipv6_transport_state_test_fail_next \
 	rust_ipv6_transport_state_test_failure_count \
+	rust_netfilter_hook_state_test_reset \
+	rust_netfilter_hook_state_test_fail_next \
+	rust_netfilter_hook_state_test_failure_count \
 	inet6_add_protocol \
 	inet6_del_protocol \
 	inet6_add_offload \
@@ -2126,7 +2129,11 @@ rust_non_gpl_exports += \
 	skb_pp_cow_data \
 	skb_cow_data_for_xdp \
 	alloc_skb_with_frags \
-	skb_page_frag_refill
+	skb_page_frag_refill \
+	nf_register_net_hook \
+	nf_unregister_net_hook \
+	nf_register_net_hooks \
+	nf_unregister_net_hooks
 
 rust_exports = $(NM) -p --defined-only $(1) | awk '$$2~/(T|R|D|B)/ && $$3!~/__(pfx|cfi|odr_asan)/ { printf $(2),$$3 }'
 rust_auto_export_skip := $(rust_non_gpl_exports) $(rust_c_gpl_exports) \

@@ -711,6 +711,20 @@ Optional expansion
   read-copy-update quiescence ordering. C retains dispatcher arrays, protocol
   and offload layouts, compare-exchange, network quiescence, and dispatch.
 
+``netfilter-hook-state``
+  Status: ``complete`` on 2026-12-06. Evidence:
+  :doc:`native-wave5-netfilter-hook-state`.
+
+  Direct entries: ``nf_register_net_hook()``,
+  ``nf_unregister_net_hook()``, ``nf_register_net_hooks()``, and
+  ``nf_unregister_net_hooks()``.
+
+  Rust owns per-protocol dispatch, INET dual-family registration and rollback,
+  batch ordering, partial-batch rollback, and removal order. C retains hook
+  arrays, storage, sorting, mutex protection, RCU publication and reclaim,
+  accounting, queue-drop notification, and per-protocol registration
+  primitives.
+
 Completion gate
 ---------------
 

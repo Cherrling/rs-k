@@ -4121,6 +4121,22 @@ config IPV6_TRANSPORT_STATE_KUNIT_TEST
 
 	  If unsure, say N.
 
+config NETFILTER_HOOK_STATE_KUNIT_TEST
+	bool "KUnit test for netfilter hook registration state" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y && NETFILTER=y
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit tests for single-family hook
+	  registration, INET dual-family registration, ingress rejection,
+	  batch registration and removal, partial-batch rollback, failure
+	  recovery, and concurrent registration.
+
+	  The failure-recovery case runs only with the native Rust
+	  implementation. The behavior cases run with either the C
+	  implementation or the native Rust implementation selected.
+
+	  If unsure, say N.
+
 config NETDEV_LIFECYCLE_KUNIT_TEST
 	bool "KUnit test for network-device lifecycle" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y && NET

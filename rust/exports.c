@@ -87,6 +87,24 @@ EXPORT_SYMBOL(inet6_del_offload);
 
 #endif /* CONFIG_RUST_IPV6_TRANSPORT_STATE */
 
+#ifdef CONFIG_RUST_NETFILTER_HOOK_STATE
+
+struct net;
+struct nf_hook_ops;
+
+int nf_register_net_hook(struct net *net, const struct nf_hook_ops *reg);
+EXPORT_SYMBOL(nf_register_net_hook);
+void nf_unregister_net_hook(struct net *net, const struct nf_hook_ops *reg);
+EXPORT_SYMBOL(nf_unregister_net_hook);
+int nf_register_net_hooks(struct net *net, const struct nf_hook_ops *reg,
+			  unsigned int n);
+EXPORT_SYMBOL(nf_register_net_hooks);
+void nf_unregister_net_hooks(struct net *net, const struct nf_hook_ops *reg,
+			     unsigned int n);
+EXPORT_SYMBOL(nf_unregister_net_hooks);
+
+#endif /* CONFIG_RUST_NETFILTER_HOOK_STATE */
+
 // For modules using `rust/build_error.rs`.
 #ifdef CONFIG_RUST_BUILD_ASSERT_ALLOW
 EXPORT_SYMBOL_RUST_GPL(rust_build_error);

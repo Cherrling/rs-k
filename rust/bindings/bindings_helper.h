@@ -46,6 +46,8 @@
 #include <linux/bio-request-state-rust.h>
 #include <linux/buddy-zone-allocator-state-rust.h>
 #include <linux/netdev-lifecycle-rust.h>
+#include <linux/netfilter-hook-state-rust.h>
+#include <linux/netfilter.h>
 #include <linux/napi-lifecycle-rust.h>
 #include <linux/network-rx-dispatch-rust.h>
 #include <linux/network-tx-qdisc-rust.h>

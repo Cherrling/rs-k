@@ -164,6 +164,7 @@ more details.
     native-wave5-bio-request-state
     native-wave5-block-request-queue-state
     native-wave5-ipv6-transport-state
+    native-wave5-netfilter-hook-state
     native-wave5-list-lru-memcg-state
     native-wave5-vmalloc-area-state
     native-wave5-devres-resource-state

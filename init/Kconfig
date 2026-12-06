@@ -4198,6 +4198,28 @@ config RUST_IPV6_TRANSPORT_STATE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_NETFILTER_HOOK_STATE
+	bool "Rust implementation of netfilter hook registration state"
+	depends on RUST && NETFILTER=y
+	default y
+	help
+	  Use Rust to directly define netfilter hook registration and removal
+	  for one hook and for hook arrays.
+
+	  Rust owns per-protocol dispatch, INET dual-family registration and
+	  rollback, batch ordering, partial-batch rollback, and removal order.
+
+	  C retains hook-array layouts, storage, insertion sorting, mutex
+	  protection, RCU publication and reclaim, ingress and egress
+	  accounting, jump-label state, queue-drop notification, and
+	  per-protocol registration primitives.
+
+	  The complete C implementation remains available when this option is
+	  disabled.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_NETDEV_LIFECYCLE
 	bool "Rust implementation of network-device lifecycle"
 	depends on RUST && NET

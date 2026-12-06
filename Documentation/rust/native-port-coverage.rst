@@ -5402,6 +5402,43 @@ removal can unpublish an active handler. Missing quiescence can let a module
 leave while packet readers still use its callbacks. A changed export class can
 break existing external users.
 
+Netfilter hook registration state
+---------------------------------
+
+Status: ``migrated``.
+
+Evidence: :doc:`native-wave5-netfilter-hook-state`.
+
+Rust directly defines ``nf_register_net_hook()``,
+``nf_unregister_net_hook()``, ``nf_register_net_hooks()``, and
+``nf_unregister_net_hooks()``.
+
+Rust owns per-protocol dispatch, INET IPv4 and IPv6 fanout, second-family
+failure rollback, batch ordering, partial-batch rollback, and removal order.
+C retains hook-array storage, priority insertion, mutex protection, RCU
+publication and reclaim, ingress and egress accounting, jump-label state,
+queue-drop notification, per-protocol registration primitives, and the
+complete fallback. The helper ABI is in
+``include/linux/netfilter-hook-state-rust.h``.
+
+Test: Native, fallback, C-only, KASAN, and PREEMPT_RT with lockdep passed the
+focused suite at SMP1 and SMP4. The ten boots passed 66 cases with no failures
+and no skips. A Native SMP4 adjacent boot passed seven hook cases and fourteen
+network receive dispatch cases.
+
+Native, KASAN, PREEMPT_RT, and Production define all four entries in
+``rust/kernel.o``. Fallback and C-only define all four entries in
+``net/netfilter/core.o``. All four entries retain the ordinary export class
+and appear as ``EXPORT_SYMBOL`` in ``Module.symvers``.
+
+The Production SMP4 image loads a proprietary module that imports all four
+entries. Final disassembly shows INET family dispatch, failed-family rollback,
+batch rollback, and forward-order removal.
+
+Risk: A lost fanout rollback leaks a registered hook. A batch rollback error
+leaves a partially registered array. Wrong removal order can expose stale
+callbacks. A changed export class can break existing external users.
+
 Socket transport and ownership state
 ------------------------------------
 

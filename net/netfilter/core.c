@@ -15,6 +15,7 @@
 #include <linux/interrupt.h>
 #include <linux/if.h>
 #include <linux/netdevice.h>
+#include <linux/netfilter-hook-state-rust.h>
 #include <linux/netfilter_ipv6.h>
 #include <linux/inetdevice.h>
 #include <linux/proc_fs.h>
@@ -519,6 +520,22 @@ static void __nf_unregister_net_hook(struct net *net, int pf,
 	nf_hook_entries_free(p);
 }
 
+#ifdef CONFIG_RUST_NETFILTER_HOOK_STATE
+
+int rust_nf_register_net_hook_single(struct net *net, int pf,
+				     const struct nf_hook_ops *reg)
+{
+	return __nf_register_net_hook(net, pf, reg);
+}
+
+void rust_nf_unregister_net_hook_single(struct net *net, int pf,
+					const struct nf_hook_ops *reg)
+{
+	__nf_unregister_net_hook(net, pf, reg);
+}
+
+#else
+
 void nf_unregister_net_hook(struct net *net, const struct nf_hook_ops *reg)
 {
 	if (reg->pf == NFPROTO_INET) {
@@ -534,6 +551,8 @@ void nf_unregister_net_hook(struct net *net, const struct nf_hook_ops *reg)
 }
 EXPORT_SYMBOL(nf_unregister_net_hook);
 
+#endif /* CONFIG_RUST_NETFILTER_HOOK_STATE */
+
 void nf_hook_entries_delete_raw(struct nf_hook_entries __rcu **pp,
 				const struct nf_hook_ops *reg)
 {
@@ -546,6 +565,8 @@ void nf_hook_entries_delete_raw(struct nf_hook_entries __rcu **pp,
 	}
 }
 EXPORT_SYMBOL_GPL(nf_hook_entries_delete_raw);
+
+#ifndef CONFIG_RUST_NETFILTER_HOOK_STATE
 
 int nf_register_net_hook(struct net *net, const struct nf_hook_ops *reg)
 {
@@ -606,6 +627,8 @@ void nf_unregister_net_hooks(struct net *net, const struct nf_hook_ops *reg,
 		nf_unregister_net_hook(net, &reg[i]);
 }
 EXPORT_SYMBOL(nf_unregister_net_hooks);
+
+#endif /* !CONFIG_RUST_NETFILTER_HOOK_STATE */
 
 /* Returns 1 if okfn() needs to be executed by the caller,
  * -EPERM for NF_DROP, 0 otherwise.  Caller must hold rcu_read_lock. */
