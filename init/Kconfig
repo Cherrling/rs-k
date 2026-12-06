@@ -3737,6 +3737,27 @@ config RUST_VMALLOC_AREA_STATE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_DEVRES_RESOURCE_STATE
+	bool "Rust implementation of devres resource-list state"
+	depends on RUST
+	default y
+	help
+	  Use Rust to directly define devres node insertion and removal.
+
+	  Rust owns the IRQ-save lock scope, empty-state admission, tail
+	  insertion order, reverse identity lookup, unlinking, logging order,
+	  and removal result.
+
+	  C retains the device and node layouts, spinlock and intrusive-list
+	  primitives, logging sinks, allocation, callback release, and group
+	  semantics.
+
+	  The complete C implementation remains available when this option is
+	  disabled.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_PAGE_FOLIO_RELEASE
 	bool "Rust implementation of page and folio release"
 	depends on RUST && MMU

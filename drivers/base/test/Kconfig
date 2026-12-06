@@ -23,3 +23,17 @@ config DRIVER_SWNODE_KUNIT_TEST
 	tristate "KUnit Tests for software node fw_devlink links" if !KUNIT_ALL_TESTS
 	depends on KUNIT
 	default KUNIT_ALL_TESTS
+
+config DEVRES_RESOURCE_STATE_KUNIT_TEST
+	bool "KUnit test for devres resource-list state" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit tests for devres node insertion,
+	  identity lookup, removal, failure recovery, and concurrent
+	  add and remove paths.
+
+	  The behavior cases run with either the C implementation or the
+	  native Rust implementation selected.
+
+	  If unsure, say N.

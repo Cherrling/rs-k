@@ -5538,6 +5538,42 @@ page admission can permit an unbounded mapping. Wrong failure recovery can
 publish a partial mapping. Wrong map or unmap order can retain stale
 translations or release a live page.
 
+Devres resource-list state
+--------------------------
+
+Status: ``migrated``.
+
+Evidence: :doc:`native-wave5-devres-resource-state`.
+
+Rust directly defines ``devres_node_add()`` and ``devres_node_remove()``.
+
+Rust owns the IRQ-save lock scope, empty-state admission, tail insertion,
+reverse exact-identity search, unlinking, removal logging order, and the
+boolean removal result. C retains device and node layouts, spinlock and
+intrusive-list primitives, trace and debug sinks, allocation, callback
+release, group semantics, final teardown, diagnostics, and the complete
+fallback. The helper ABI is in
+``include/linux/devres-resource-state-rust.h``.
+
+Test: Native, fallback, C-only, KASAN, and PREEMPT_RT with lockdep passed the
+focused suite at SMP1 and SMP4. The ten boots passed 26 cases with no skips.
+A Native SMP4 cross-layer boot passed the three devres cases and 13 device
+lifecycle, platform devm, and root devm cases.
+
+Native, KASAN, PREEMPT_RT, and production define both entries in
+``rust/kernel.o``. Fallback and C-only define both entries in
+``drivers/base/devres.o`` and neither entry in the Rust object. Both entries
+remain unexported and absent from ``Module.symvers``.
+
+The Production SMP4 image loads a GPL module that imports the existing
+GPL-only ``devres_free()`` entry. Modpost rejects the matching proprietary
+module with the expected GPL-only symbol error.
+
+Risk: A wrong lock scope can race release. Wrong insertion reverses resource
+unwinding. A wrong identity check can remove another resource. A missed
+unlink retains released storage. A wrong removal result can make a Rust owner
+drop storage while the device still references it.
+
 Vmalloc area lifecycle
 ----------------------
 

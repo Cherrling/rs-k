@@ -7974,12 +7974,15 @@ S:	Supported
 T:	git git://git.kernel.org/pub/scm/linux/kernel/git/driver-core/driver-core.git
 F:	Documentation/core-api/kobject.rst
 F:	Documentation/driver-api/driver-model/
+F:	Documentation/rust/native-wave5-devres-resource-state.rst
 F:	drivers/base/
+F:	drivers/base/test/devres-test.c
 F:	fs/debugfs/
 F:	fs/sysfs/
 F:	include/linux/device/
 F:	include/linux/debugfs.h
 F:	include/linux/device.h
+F:	include/linux/devres-resource-state-rust.h
 F:	include/linux/fwnode.h
 F:	include/linux/kobj*
 F:	include/linux/ksysfs.h
@@ -7994,6 +7997,7 @@ F:	rust/kernel/device.rs
 F:	rust/kernel/device/
 F:	rust/kernel/device_id.rs
 F:	rust/kernel/devres.rs
+F:	rust/kernel/devres_resource_state.rs
 F:	rust/kernel/driver.rs
 F:	rust/kernel/faux.rs
 F:	rust/kernel/platform.rs

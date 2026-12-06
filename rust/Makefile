@@ -1247,6 +1247,11 @@ rust_unexported_symbols := \
 	remove_vm_area \
 	vm_area_map_pages \
 	vm_area_unmap_pages \
+	devres_node_add \
+	devres_node_remove \
+	rust_devres_resource_state_test_reset \
+	rust_devres_resource_state_test_fail_next \
+	rust_devres_resource_state_test_failure_count \
 	vfree_atomic \
 	__fput \
 	__get_unused_fd_flags \

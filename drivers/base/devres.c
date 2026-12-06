@@ -7,6 +7,7 @@
  */
 
 #include <linux/device.h>
+#include <linux/devres-resource-state-rust.h>
 #include <linux/module.h>
 #include <linux/slab.h>
 #include <linux/percpu.h>
@@ -101,6 +102,50 @@ static struct devres_group *node_to_group(struct devres_node *node)
 		return container_of(node, struct devres_group, node[1]);
 	return NULL;
 }
+
+#ifdef CONFIG_RUST_DEVRES_RESOURCE_STATE
+
+void rust_devres_lock_irqsave(struct device *dev, unsigned long *flags)
+{
+	spin_lock_irqsave(&dev->devres_lock, *flags);
+}
+
+void rust_devres_unlock_irqrestore(struct device *dev, unsigned long flags)
+{
+	spin_unlock_irqrestore(&dev->devres_lock, flags);
+}
+
+bool rust_devres_node_is_empty(const struct devres_node *node)
+{
+	return list_empty(&node->entry);
+}
+
+void rust_devres_node_require_empty(const struct devres_node *node)
+{
+	BUG_ON(!list_empty(&node->entry));
+}
+
+void rust_devres_node_add_tail(struct device *dev, struct devres_node *node)
+{
+	list_add_tail(&node->entry, &dev->devres_head);
+}
+
+void rust_devres_node_del_init(struct devres_node *node)
+{
+	list_del_init(&node->entry);
+}
+
+void rust_devres_node_log_add(struct device *dev, struct devres_node *node)
+{
+	devres_log(dev, node, "ADD");
+}
+
+void rust_devres_node_log_remove(struct device *dev, struct devres_node *node)
+{
+	devres_log(dev, node, "REM");
+}
+
+#endif /* CONFIG_RUST_DEVRES_RESOURCE_STATE */
 
 static bool check_dr_size(size_t size, size_t *tot_size)
 {
@@ -258,12 +303,16 @@ void devres_free(void *res)
 }
 EXPORT_SYMBOL_GPL(devres_free);
 
+#ifndef CONFIG_RUST_DEVRES_RESOURCE_STATE
+
 void devres_node_add(struct device *dev, struct devres_node *node)
 {
 	guard(spinlock_irqsave)(&dev->devres_lock);
 
 	add_dr(dev, node);
 }
+
+#endif /* CONFIG_RUST_DEVRES_RESOURCE_STATE */
 
 /**
  * devres_add - Register device resource
@@ -365,6 +414,8 @@ void *devres_get(struct device *dev, void *new_res,
 }
 EXPORT_SYMBOL_GPL(devres_get);
 
+#ifndef CONFIG_RUST_DEVRES_RESOURCE_STATE
+
 bool devres_node_remove(struct device *dev, struct devres_node *node)
 {
 	struct devres_node *__node;
@@ -380,6 +431,8 @@ bool devres_node_remove(struct device *dev, struct devres_node *node)
 
 	return false;
 }
+
+#endif /* CONFIG_RUST_DEVRES_RESOURCE_STATE */
 
 /**
  * devres_remove - Find a device resource and remove it

@@ -676,6 +676,18 @@ Optional expansion
   dispatch. C retains layouts, page tables, protection, cache flushing, TLB
   maintenance, diagnostics, and the complete fallback.
 
+``devres-resource-state``
+  Status: ``complete`` on 2026-12-06. Evidence:
+  :doc:`native-wave5-devres-resource-state`.
+
+  Direct entries: ``devres_node_add()`` and ``devres_node_remove()``.
+
+  Rust owns IRQ-save lock scope, empty-state admission, tail insertion,
+  reverse identity lookup, exact unlinking, logging order, and the removal
+  result. C retains device and node layouts, lock and list primitives,
+  logging sinks, allocation, callbacks, groups, teardown, and the complete
+  fallback.
+
 Completion gate
 ---------------
 
