@@ -174,6 +174,7 @@ more details.
     native-wave5-stage-f
     native-wave6-boundary-inventory
     native-wave6-buddy-block-selection-state
+    native-wave6-memory-hotplug-section-state
     native-wave6-pageblock-migratetype-state
     native-wave6-percpu-allocator-state
     native-wave6-roadmap

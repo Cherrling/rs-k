@@ -5863,6 +5863,20 @@ config VMALLOC_SPACE_STATE_KUNIT_TEST
 
 	  If unsure, say N.
 
+config MEMORY_HOTPLUG_SECTION_STATE_KUNIT_TEST
+	bool "KUnit test for memory-hotplug section state" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y && MEMORY_HOTPLUG
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit tests for sparse-section state,
+	  present-page accounting, ZONE_DEVICE taint, isolation ranges,
+	  range rollback, and isolation verification.
+
+	  The behavior cases run with either the C implementation or the native
+	  Rust implementation selected.
+
+	  If unsure, say N.
+
 config RATIONAL_KUNIT_TEST
 	tristate "KUnit test for rational.c" if !KUNIT_ALL_TESTS
 	depends on KUNIT && RATIONAL

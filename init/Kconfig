@@ -3825,6 +3825,25 @@ config RUST_VMALLOC_SPACE_STATE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_MEMORY_HOTPLUG_SECTION_STATE
+	bool "Rust implementation of memory-hotplug section state"
+	depends on RUST && MEMORY_HOTPLUG
+	default y
+	help
+	  Use Rust to directly define sparse-section online and offline
+	  publication, present-page accounting, ZONE_DEVICE taint, pageblock
+	  isolation ranges, range rollback, and isolation verification.
+
+	  Rust owns range alignment, pageblock order, rollback decisions,
+	  section-map publication, accounting selection, and page scanning.
+
+	  C retains sparse-section, page, zone, and memory-group layouts,
+	  pageblock-local isolation operations, locks, page flags, hugetlb
+	  waiting, tracing, and the complete fallback.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_DEVRES_RESOURCE_STATE
 	bool "Rust implementation of devres resource-list state"
 	depends on RUST

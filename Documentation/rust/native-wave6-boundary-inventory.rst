@@ -366,14 +366,91 @@ The eight production entries, twenty-one helpers, two C test wrappers, and
 Rust test controls remain unexported. The complete C implementation is
 selected by ``CONFIG_RUST_VMALLOC_SPACE_STATE=n``.
 
+Memory-hotplug section state
+----------------------------
+
+The package document is
+:doc:`native-wave6-memory-hotplug-section-state`.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - Sparse-section layout and section-map words
+     - MM
+     - Shared sparse-memory storage
+     - Online, offline, and taint cases
+   * - Page, zone, node, and memory-group fields
+     - MM
+     - Shared accounting layouts
+     - Present-page accounting case
+   * - Section online, early, and ZONE_DEVICE flags
+     - MM
+     - Shared sparse-memory format
+     - Online, offline, and taint cases
+   * - Section geometry and architecture memory ranges
+     - MM
+     - Existing sparse-memory contract
+     - Section and isolation lifecycle cases
+   * - Pageblock geometry and first-valid-page predicate
+     - MM
+     - Existing page-validity contract
+     - Range and isolation cases
+   * - Pageblock-local isolate and unisolate
+     - MM
+     - Existing page allocator boundary
+     - Real isolation and rollback cases
+   * - Zone locks and page flags
+     - MM
+     - Existing concurrency and page-state format
+     - Isolation verification and diagnostic matrix
+   * - Page reference counts and buddy order
+     - MM
+     - Existing allocator representation
+     - Page scan and diagnostic matrix
+   * - Deferred hugetlb release wait
+     - MM
+     - Existing deferred-free contract
+     - Isolation verification case
+   * - Page-isolation traces
+     - MM
+     - Existing observability contract
+     - Success and failure isolation cases
+   * - Complete C fallback
+     - MM
+     - Disabled and C-only builds
+     - Fallback and C-only suite
+   * - Test-only map and failure controls
+     - MM
+     - Reach section maps and native failure stages
+     - Native focused suite
+
+The layout risk is a sparse-section, page, zone, memory-group, or pageblock
+offset change that makes Rust read or update the wrong field. The publication
+risk is a wrong section-map mask or accounting selection. The orchestration
+risk is a wrong boundary order or incomplete rollback that leaves a pageblock
+isolated. The scan risk is a wrong lock, page flag, reference-count, hugetlb
+wait, or buddy-order decision that accepts a busy page or rejects a valid
+offline page. The trace risk is a changed observation point during failure.
+
+The exit condition for each boundary is a clean focused, adjacent, diagnostic,
+and symbol matrix after a layout or contract change. The helpers must retain
+one layout read, geometry operation, pageblock-local primitive, lock
+operation, accounting update, trace, or predicate. A helper must not choose a
+section-map result, accounting class, isolation range, rollback boundary, or
+page-scan result, or forward a production entry to C.
+
+The seven production entries, thirty-one helpers, seven test controls, and
+KUnit suite remain unexported. The complete C implementation is selected by
+``CONFIG_RUST_MEMORY_HOTPLUG_SECTION_STATE=n``.
+
 Pending boundaries
 ------------------
 
-The remaining Stage G and later packages add their retained boundaries as
-each package passes its audit and focused matrix. The next Stage G package is
-``memory-hotplug-section-state``.
-
-Stages H through P follow the package order in
+The Stage G gate is next. Stages H through P follow the package order in
 :doc:`native-wave6-roadmap`. A pending package has no ownership claim in this
 inventory.
 

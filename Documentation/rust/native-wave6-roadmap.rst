@@ -72,7 +72,7 @@ Stage G moves the admission and selection state around the page allocator.
      - Complete
    * - ``memory-hotplug-section-state``
      - Section online, offline, and isolation transitions
-     - Pending
+     - Complete
 
 Stage H: slab, memory cgroup, swap, and CMA state
 -------------------------------------------------

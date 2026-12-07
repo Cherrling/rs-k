@@ -1301,6 +1301,13 @@ rust_unexported_symbols := \
 	find_unlink_vmap_area \
 	free_vmap_area \
 	free_vmap_area_noflush \
+	online_mem_sections \
+	offline_mem_sections \
+	adjust_present_page_count \
+	section_taint_zone_device \
+	start_isolate_page_range \
+	undo_isolate_page_range \
+	test_pages_isolated \
 	rust_pcp_page_test_reset \
 	rust_pcp_page_test_count \
 	page_pool_inflight \
@@ -1808,6 +1815,13 @@ rust_unexported_symbols := \
 	rust_vmalloc_space_state_test_set_lazy_max \
 	rust_vmalloc_space_state_test_wait_for_drain \
 	rust_vmalloc_space_state_test_merge \
+	rust_mhs_test_section_map_get \
+	rust_mhs_test_section_map_set \
+	rust_mhs_test_set_dry_run \
+	rust_mhs_test_reset \
+	rust_mhs_test_count \
+	rust_mhs_test_failure_count \
+	rust_mhs_test_fail_next \
 	rust_folio_page_cache_state_test_reset \
 	rust_folio_page_cache_state_test_count \
 	rust_reclaim_migration_writeback_state_test_reset \

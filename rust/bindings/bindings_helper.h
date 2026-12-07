@@ -269,6 +269,7 @@
 #include <linux/slab-object-alloc-rust.h>
 #include <linux/slab-object-free-rust.h>
 #include <linux/slab-object-layout-state-rust.h>
+#include <linux/memory-hotplug-section-state-rust.h>
 #include <linux/vmalloc-area-lifecycle-rust.h>
 #include <linux/vmalloc-area-state-rust.h>
 #include <linux/vmalloc-space-state-rust.h>

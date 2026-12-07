@@ -1906,6 +1906,53 @@ Vmalloc address-space state
   in every configuration class, unchanged layout and lower-primitive
   contracts, and a clean focused, adjacent, diagnostic, and symbol matrix.
 
+Memory-hotplug section state
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-wave6-memory-hotplug-section-state`.
+
+  Rust directly defines ``online_mem_sections()``,
+  ``offline_mem_sections()``, ``adjust_present_page_count()``,
+  ``section_taint_zone_device()``, ``start_isolate_page_range()``,
+  ``undo_isolate_page_range()``, and ``test_pages_isolated()``. Rust owns
+  section-map publication, present-page accounting selection, ZONE_DEVICE
+  taint, pageblock alignment, first and last boundary isolation, middle-range
+  orchestration, rollback, pageblock release, page scanning, trace timing, and
+  error preservation. C retains sparse-section, page, zone, memory-group, and
+  pageblock layouts, section and page flags, zone locks, pageblock-local
+  isolation, hugetlb waiting, tracing, architecture memory ranges, and the
+  complete fallback. Thirty-one narrow helpers expose one layout read,
+  geometry operation, lower primitive, lock operation, accounting update,
+  trace, or predicate each.
+
+  Test: Native, Native CMA, KASAN, KCSAN, and PREEMPT_RT passed eight cases on
+  SMP4 and seven cases with the expected concurrency skip on SMP1. Fallback
+  and C-only passed five behavior cases on SMP4 and four cases with the
+  concurrency skip on SMP1. The 14 boots passed 93 cases with seven expected
+  skips and no failures. The suite covers section flags, present-page
+  accounting, ZONE_DEVICE taint, negative isolation, real isolation and undo,
+  PCP drain, middle-pageblock failure rollback, and four concurrent workers.
+  KASAN, KCSAN, and lockdep reported no diagnostics. Native SMP4 passed the
+  six Stage G suites with 45 cases and five adjacent allocator suites with 47
+  cases. Production SMP1 and SMP4 reached the expected
+  missing-root-filesystem panic.
+
+  Symbol inspection shows that the Native, CMA, KASAN, KCSAN, PREEMPT_RT, and
+  production images define all seven entries in ``rust/kernel.o``. Fallback
+  and C-only retain six out-of-line C entries and inline the disabled
+  ZONE_DEVICE test path. The seven production entries, thirty-one helpers,
+  seven test controls, and KUnit suite remain unexported. The production
+  image contains no test control.
+
+  Risk: A wrong section-map update can corrupt sparse-section state. A wrong
+  present-page selection can break zone, node, or memory-group accounting. A
+  wrong range rollback can leave isolated pageblocks behind. A wrong scan can
+  accept referenced pages or reject valid offline pages. A changed lock,
+  hugetlb wait, or trace order can make isolation verification race a release
+  path. The exit condition is one production definition per entry in every
+  configuration class, unchanged layout and lock contracts, and a clean
+  focused, adjacent, diagnostic, and symbol matrix.
+
 Folio page-cache classification
   Status: ``migrated``.
 

@@ -20,6 +20,7 @@
 #include <linux/memory.h>
 #include <linux/memremap.h>
 #include <linux/memory_hotplug.h>
+#include <linux/memory-hotplug-section-state-rust.h>
 #include <linux/vmalloc.h>
 #include <linux/ioport.h>
 #include <linux/delay.h>
@@ -719,6 +720,7 @@ static void __meminit resize_pgdat_range(struct pglist_data *pgdat, unsigned lon
 
 }
 
+#ifndef CONFIG_RUST_MEMORY_HOTPLUG_SECTION_STATE
 #ifdef CONFIG_ZONE_DEVICE
 static void section_taint_zone_device(unsigned long pfn)
 {
@@ -731,6 +733,7 @@ static inline void section_taint_zone_device(unsigned long pfn)
 {
 }
 #endif
+#endif /* !CONFIG_RUST_MEMORY_HOTPLUG_SECTION_STATE */
 
 /*
  * Associate the pfn range with the given zone, initializing the memmaps
@@ -1062,6 +1065,7 @@ struct zone *zone_for_pfn_range(enum mmop online_type, int nid,
  * This function should only be called by memory_block_{online,offline},
  * and {online,offline}_pages.
  */
+#ifndef CONFIG_RUST_MEMORY_HOTPLUG_SECTION_STATE
 void adjust_present_page_count(struct page *page, struct memory_group *group,
 			       long nr_pages)
 {
@@ -1082,6 +1086,45 @@ void adjust_present_page_count(struct page *page, struct memory_group *group,
 	else if (group && !movable)
 		group->present_kernel_pages += nr_pages;
 }
+#else
+struct zone *rust_helper_mhs_page_zone(struct page *page)
+{
+	return page_zone(page);
+}
+
+bool rust_helper_mhs_zone_is_movable(struct zone *zone)
+{
+	return zone_idx(zone) == ZONE_MOVABLE;
+}
+
+void rust_helper_mhs_adjust_early_pages(struct zone *zone, long nr_pages)
+{
+	zone->present_early_pages += nr_pages;
+}
+
+void rust_helper_mhs_adjust_zone_present(struct zone *zone, long nr_pages)
+{
+	zone->present_pages += nr_pages;
+}
+
+void rust_helper_mhs_adjust_node_present(struct zone *zone, long nr_pages)
+{
+	zone->zone_pgdat->node_present_pages += nr_pages;
+}
+
+void rust_helper_mhs_adjust_group_pages(struct memory_group *group,
+					bool movable, long nr_pages)
+{
+	if (!group)
+		return;
+
+	if (movable)
+		group->present_movable_pages += nr_pages;
+	else
+		group->present_kernel_pages += nr_pages;
+}
+
+#endif /* CONFIG_RUST_MEMORY_HOTPLUG_SECTION_STATE */
 
 int mhp_init_memmap_on_memory(unsigned long pfn, unsigned long nr_pages,
 			      struct zone *zone)

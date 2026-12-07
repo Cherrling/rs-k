@@ -17202,11 +17202,17 @@ L:	linux-cxl@vger.kernel.org
 S:	Maintained
 F:	Documentation/admin-guide/mm/memory-hotplug.rst
 F:	Documentation/core-api/memory-hotplug.rst
+F:	Documentation/rust/native-wave6-memory-hotplug-section-state.rst
 F:	drivers/base/memory.c
+F:	include/linux/memory-hotplug-section-state-rust.h
 F:	include/linux/memory_hotplug.h
 F:	include/linux/memremap.h
+F:	lib/tests/test_memory_hotplug_section_state.c
 F:	mm/memremap.c
 F:	mm/memory_hotplug.c
+F:	mm/page_isolation.c
+F:	mm/sparse-vmemmap.c
+F:	rust/kernel/memory_hotplug_section_state.rs
 F:	tools/testing/selftests/memory-hotplug/
 
 MEMORY MANAGEMENT
@@ -24498,6 +24504,7 @@ F:	Documentation/rust/native-wave5-waitqueue-swait-rcuwait-state.rst
 F:	Documentation/rust/native-wave5-ww-mutex-state.rst
 F:	Documentation/rust/native-wave6-boundary-inventory.rst
 F:	Documentation/rust/native-wave6-buddy-block-selection-state.rst
+F:	Documentation/rust/native-wave6-memory-hotplug-section-state.rst
 F:	Documentation/rust/native-wave6-pageblock-migratetype-state.rst
 F:	Documentation/rust/native-wave6-percpu-allocator-state.rst
 F:	Documentation/rust/native-wave6-roadmap.rst
@@ -24545,6 +24552,7 @@ F:	include/linux/klist-rust.h
 F:	include/linux/list-lru-memcg-state-rust.h
 F:	include/linux/list_lru-rust.h
 F:	include/linux/lockref-rust.h
+F:	include/linux/memory-hotplug-section-state-rust.h
 F:	include/linux/mutex-rust.h
 F:	include/linux/pageblock-migratetype-state-rust.h
 F:	include/linux/percpu-allocator-state-rust.h
@@ -24659,6 +24667,7 @@ F:	lib/tests/test_futex_wait_wake.c
 F:	lib/tests/test_exit_mmap.c
 F:	lib/tests/test_hrtimer_core.c
 F:	lib/tests/test_itimer.c
+F:	lib/tests/test_memory_hotplug_section_state.c
 F:	lib/tests/test_mm_lifetime.c
 F:	lib/tests/test_mm_lifetime_state.c
 F:	lib/tests/test_completion.c
@@ -24761,6 +24770,7 @@ F:	rust/kernel/kset.rs
 F:	rust/kernel/llist.rs
 F:	rust/kernel/list_lru.rs
 F:	rust/kernel/lockref.rs
+F:	rust/kernel/memory_hotplug_section_state.rs
 F:	rust/kernel/mutex_core.rs
 F:	rust/kernel/pageblock_migratetype_state.rs
 F:	rust/kernel/percpu_allocator_state.rs

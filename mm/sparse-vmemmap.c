@@ -28,6 +28,7 @@
 #include <linux/vmalloc.h>
 #include <linux/sched.h>
 #include <linux/pgalloc.h>
+#include <linux/memory-hotplug-section-state-rust.h>
 
 #include <asm/dma.h>
 #include <asm/tlbflush.h>
@@ -629,6 +630,7 @@ void __init sparse_init_subsection_map(void)
 #ifdef CONFIG_MEMORY_HOTPLUG
 
 /* Mark all memory sections within the pfn range as online */
+#ifndef CONFIG_RUST_MEMORY_HOTPLUG_SECTION_STATE
 void online_mem_sections(unsigned long start_pfn, unsigned long end_pfn)
 {
 	unsigned long pfn;
@@ -653,6 +655,59 @@ void offline_mem_sections(unsigned long start_pfn, unsigned long end_pfn)
 		ms->section_mem_map &= ~SECTION_IS_ONLINE;
 	}
 }
+#else
+struct mem_section *rust_helper_mhs_section_from_pfn(unsigned long pfn)
+{
+	return __pfn_to_section(pfn);
+}
+
+unsigned long rust_helper_mhs_section_map_get(struct mem_section *section)
+{
+	return section->section_mem_map;
+}
+
+void rust_helper_mhs_section_map_set(struct mem_section *section,
+				     unsigned long map)
+{
+	section->section_mem_map = map;
+}
+
+unsigned long rust_helper_mhs_section_online_flag(void)
+{
+	return SECTION_IS_ONLINE;
+}
+
+unsigned long rust_helper_mhs_section_taint_zone_device_flag(void)
+{
+#ifdef CONFIG_ZONE_DEVICE
+	return SECTION_TAINT_ZONE_DEVICE;
+#else
+	return 0;
+#endif
+}
+
+bool rust_helper_mhs_section_early(struct page *page)
+{
+	return early_section(__pfn_to_section(page_to_pfn(page)));
+}
+
+unsigned long rust_helper_mhs_pages_per_section(void)
+{
+	return PAGES_PER_SECTION;
+}
+
+#ifdef CONFIG_MEMORY_HOTPLUG_SECTION_STATE_KUNIT_TEST
+unsigned long rust_mhs_test_section_map_get(unsigned long pfn)
+{
+	return __pfn_to_section(pfn)->section_mem_map;
+}
+
+void rust_mhs_test_section_map_set(unsigned long pfn, unsigned long map)
+{
+	__pfn_to_section(pfn)->section_mem_map = map;
+}
+#endif
+#endif /* CONFIG_RUST_MEMORY_HOTPLUG_SECTION_STATE */
 
 static int __meminit section_nr_vmemmap_pages(unsigned long pfn, unsigned long nr_pages,
 		struct vmem_altmap *altmap, struct dev_pagemap *pgmap)

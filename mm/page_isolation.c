@@ -7,6 +7,7 @@
 #include <linux/page-isolation.h>
 #include <linux/pageblock-flags.h>
 #include <linux/memory.h>
+#include <linux/memory-hotplug-section-state-rust.h>
 #include <linux/hugetlb.h>
 #include <linux/page_owner.h>
 #include <linux/migrate.h>
@@ -504,6 +505,7 @@ failed:
  *
  * Return: 0 on success and -EBUSY if any part of range cannot be isolated.
  */
+#ifndef CONFIG_RUST_MEMORY_HOTPLUG_SECTION_STATE
 int start_isolate_page_range(unsigned long start_pfn, unsigned long end_pfn,
 			     enum pb_isolate_mode mode)
 {
@@ -546,6 +548,7 @@ int start_isolate_page_range(unsigned long start_pfn, unsigned long end_pfn,
 	}
 	return 0;
 }
+#endif /* !CONFIG_RUST_MEMORY_HOTPLUG_SECTION_STATE */
 
 /**
  * undo_isolate_page_range - undo effects of start_isolate_page_range()
@@ -554,6 +557,7 @@ int start_isolate_page_range(unsigned long start_pfn, unsigned long end_pfn,
  *
  * This finds and unsets every MIGRATE_ISOLATE page block in the given range
  */
+#ifndef CONFIG_RUST_MEMORY_HOTPLUG_SECTION_STATE
 void undo_isolate_page_range(unsigned long start_pfn, unsigned long end_pfn)
 {
 	unsigned long pfn;
@@ -673,3 +677,104 @@ out:
 
 	return ret;
 }
+#else
+unsigned long rust_helper_mhs_pageblock_start_pfn(unsigned long pfn)
+{
+	return pageblock_start_pfn(pfn);
+}
+
+unsigned long rust_helper_mhs_pageblock_align(unsigned long pfn)
+{
+	return pageblock_align(pfn);
+}
+
+unsigned long rust_helper_mhs_pageblock_nr_pages(void)
+{
+	return pageblock_nr_pages;
+}
+
+struct page *rust_helper_mhs_first_valid_page(unsigned long pfn,
+					      unsigned long nr_pages)
+{
+	return __first_valid_page(pfn, nr_pages);
+}
+
+struct page *rust_helper_mhs_pfn_to_page(unsigned long pfn)
+{
+	return pfn_to_page(pfn);
+}
+
+int rust_helper_mhs_isolate_single_pageblock(unsigned long boundary_pfn,
+					     enum pb_isolate_mode mode,
+					     bool isolate_before,
+					     bool skip_isolation)
+{
+	return isolate_single_pageblock(boundary_pfn, mode, isolate_before,
+					skip_isolation);
+}
+
+int rust_helper_mhs_set_migratetype_isolate(struct page *page,
+					    enum pb_isolate_mode mode,
+					    unsigned long start_pfn,
+					    unsigned long end_pfn)
+{
+	return set_migratetype_isolate(page, mode, start_pfn, end_pfn);
+}
+
+void rust_helper_mhs_unset_migratetype_isolate(struct page *page)
+{
+	unset_migratetype_isolate(page);
+}
+
+bool rust_helper_mhs_is_migrate_isolate_page(struct page *page)
+{
+	return is_migrate_isolate_page(page);
+}
+
+void rust_helper_mhs_wait_for_freed_hugetlb_folios(void)
+{
+	wait_for_freed_hugetlb_folios();
+}
+
+void rust_helper_mhs_zone_lock(struct zone *zone, unsigned long *flags)
+{
+	spin_lock_irqsave(&zone->lock, *flags);
+}
+
+void rust_helper_mhs_zone_unlock(struct zone *zone, unsigned long flags)
+{
+	spin_unlock_irqrestore(&zone->lock, flags);
+}
+
+bool rust_helper_mhs_page_buddy(struct page *page)
+{
+	return PageBuddy(page);
+}
+
+unsigned int rust_helper_mhs_buddy_order(struct page *page)
+{
+	return buddy_order(page);
+}
+
+bool rust_helper_mhs_page_hwpoison(struct page *page)
+{
+	return PageHWPoison(page);
+}
+
+bool rust_helper_mhs_page_offline(struct page *page)
+{
+	return PageOffline(page);
+}
+
+int rust_helper_mhs_page_count(struct page *page)
+{
+	return page_count(page);
+}
+
+void rust_helper_mhs_trace_test_pages_isolated(unsigned long start_pfn,
+					       unsigned long end_pfn,
+					       unsigned long tested_pfn)
+{
+	trace_test_pages_isolated(start_pfn, end_pfn, tested_pfn);
+}
+#endif /* CONFIG_RUST_MEMORY_HOTPLUG_SECTION_STATE */
