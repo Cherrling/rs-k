@@ -450,7 +450,8 @@ KUnit suite remain unexported. The complete C implementation is selected by
 Pending boundaries
 ------------------
 
-The Stage G gate is next. Stages H through P follow the package order in
+The Stage G gate passed and is recorded in :doc:`native-wave6-stage-g`.
+Stage H through Stage P follow the package order in
 :doc:`native-wave6-roadmap`. A pending package has no ownership claim in this
 inventory.
 

@@ -74,6 +74,8 @@ Stage G moves the admission and selection state around the page allocator.
      - Section online, offline, and isolation transitions
      - Complete
 
+The integrated Stage G gate is recorded in :doc:`native-wave6-stage-g`.
+
 Stage H: slab, memory cgroup, swap, and CMA state
 -------------------------------------------------
 

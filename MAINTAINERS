@@ -24508,6 +24508,7 @@ F:	Documentation/rust/native-wave6-memory-hotplug-section-state.rst
 F:	Documentation/rust/native-wave6-pageblock-migratetype-state.rst
 F:	Documentation/rust/native-wave6-percpu-allocator-state.rst
 F:	Documentation/rust/native-wave6-roadmap.rst
+F:	Documentation/rust/native-wave6-stage-g.rst
 F:	Documentation/rust/native-wave6-vmalloc-space-state.rst
 F:	Documentation/rust/native-wave6-zone-watermark-state.rst
 F:	Documentation/rust/native-workqueue-pool-lifecycle.rst
