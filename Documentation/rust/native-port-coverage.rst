@@ -2005,6 +2005,52 @@ Slab sheaf state
   class, unchanged layout and lock contracts, and a clean focused, adjacent,
   diagnostic, and symbol matrix.
 
+Slab cache shrink state
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-wave6-slab-cache-shrink-state`.
+
+  Rust directly defines ``__kmem_cache_do_shrink()``,
+  ``__kmem_cache_shrink()``, ``__kmem_cache_shutdown()``,
+  ``__kmem_cache_release()``, and ``__kmem_cache_empty()``. Rust owns
+  per-CPU flush ordering, barn shrink, node scan order, partial-slab
+  promotion, empty-slab discard, node accounting decisions, shutdown busy
+  detection, final metadata release order, empty-cache queries, failure
+  recovery, and test observation. C retains the SLUB layouts, intrusive
+  lists, node lock, per-CPU flush primitives, barn release, empty-slab
+  diagnostics, slab release, RCU barrier, statistics, and complete fallback.
+  Thirty-four narrow helpers expose one storage or lower operation each.
+
+  Test: Native, Native CMA, KASAN, KCSAN, and PREEMPT_RT passed six cases on
+  SMP4 and five cases with the expected concurrency skip on SMP1. Fallback
+  and C-only passed four behavior cases on SMP4 and three cases with the
+  concurrency skip on SMP1. The 14 boots passed 69 cases with seven expected
+  skips and no failures. The suite covers discard, empty-cache queries,
+  promotion, barn cleanup, final release, failure recovery, shutdown busy
+  detection, and four concurrent workers. KASAN, KCSAN, and lockdep reported
+  no diagnostics. Native SMP4 passed 48 ``slab_*`` cases, including the six
+  focused cases, and eight ``slub_test`` cases with four existing SLUB
+  skips. Production SMP1 and SMP4 reached the expected
+  missing-root-filesystem panic.
+
+  Symbol inspection shows that the Native, Native CMA, KASAN, KCSAN,
+  PREEMPT_RT, and Production images define all five entries in
+  ``rust/kernel.o``. Fallback and C-only retain the complete C
+  implementation in ``mm/slub.o``. The five production entries, thirty-four
+  helpers, test-only locked shutdown wrapper, Rust test controls, and KUnit
+  suite remain unexported. The Production image contains no package test
+  control. Disassembly shows direct cache creation and destruction, shrink,
+  backend shutdown, and KASAN empty-query calls to the Rust entries.
+
+  Risk: A lock released before promotion can race with allocation and corrupt
+  the partial list. A second free-count read can move a slab to the wrong
+  promotion list. A wrong discard count can corrupt node slab accounting. A
+  wrong shutdown order can release metadata while a slab or barn remains. A
+  changed helper boundary can hide cache policy in C. The exit condition is
+  one production definition per entry in every configuration class,
+  unchanged layout and lock contracts, and a clean focused, adjacent,
+  diagnostic, and symbol matrix.
+
 Folio page-cache classification
   Status: ``migrated``.
 

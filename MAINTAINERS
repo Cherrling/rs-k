@@ -24508,6 +24508,7 @@ F:	Documentation/rust/native-wave6-memory-hotplug-section-state.rst
 F:	Documentation/rust/native-wave6-pageblock-migratetype-state.rst
 F:	Documentation/rust/native-wave6-percpu-allocator-state.rst
 F:	Documentation/rust/native-wave6-roadmap.rst
+F:	Documentation/rust/native-wave6-slab-cache-shrink-state.rst
 F:	Documentation/rust/native-wave6-slab-sheaf-state.rst
 F:	Documentation/rust/native-wave6-stage-g.rst
 F:	Documentation/rust/native-wave6-vmalloc-space-state.rst
@@ -24558,6 +24559,7 @@ F:	include/linux/memory-hotplug-section-state-rust.h
 F:	include/linux/mutex-rust.h
 F:	include/linux/pageblock-migratetype-state-rust.h
 F:	include/linux/percpu-allocator-state-rust.h
+F:	include/linux/slab-cache-shrink-state-rust.h
 F:	include/linux/slab-sheaf-state-rust.h
 F:	include/linux/vmalloc-space-state-rust.h
 F:	include/linux/percpu-refcount-rust.h
@@ -26070,10 +26072,12 @@ F:	Documentation/mm/slab.rst
 F:	Documentation/rust/native-slab-cache-lifecycle.rst
 F:	Documentation/rust/native-slab-object-alloc.rst
 F:	Documentation/rust/native-slab-object-free.rst
+F:	Documentation/rust/native-wave6-slab-cache-shrink-state.rst
 F:	Documentation/rust/native-wave6-slab-sheaf-state.rst
 F:	Documentation/rust/native-wave5-slab-object-layout-state.rst
 F:	include/linux/mempool.h
 F:	include/linux/slab-cache-lifecycle-rust.h
+F:	include/linux/slab-cache-shrink-state-rust.h
 F:	include/linux/slab-object-alloc-rust.h
 F:	include/linux/slab-object-free-rust.h
 F:	include/linux/slab-object-layout-state-rust.h
@@ -26082,6 +26086,7 @@ F:	include/linux/slab.h
 F:	lib/tests/slab_cache_lifecycle_kunit.c
 F:	lib/tests/slab_object_alloc_kunit.c
 F:	lib/tests/slab_object_free_kunit.c
+F:	lib/tests/test_slab_cache_shrink_state.c
 F:	lib/tests/test_slab_object_layout_state.c
 F:	lib/tests/test_slab_sheaf_state.c
 F:	lib/tests/slub_kunit.c
@@ -26091,6 +26096,7 @@ F:	mm/slab.h
 F:	mm/slab_common.c
 F:	mm/slub.c
 F:	rust/kernel/slab_cache_lifecycle.rs
+F:	rust/kernel/slab_cache_shrink_state.rs
 F:	rust/kernel/slab_object_alloc.rs
 F:	rust/kernel/slab_object_free.rs
 F:	rust/kernel/slab_object_layout_state.rs

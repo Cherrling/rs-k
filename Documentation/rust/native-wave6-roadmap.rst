@@ -92,7 +92,7 @@ Stage H moves allocation and accounting state above the buddy allocator.
      - Complete
    * - ``slab-cache-shrink-state``
      - Cache shrink scanning, reclaim, and destruction order
-     - Pending
+     - Complete
    * - ``memcg-obj-charge-state``
      - Object charge, uncharge, stock, and drain transitions
      - Pending

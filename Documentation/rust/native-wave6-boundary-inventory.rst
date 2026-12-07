@@ -541,6 +541,86 @@ The eleven production entries, forty helpers, two test-only C wrappers, Rust
 test controls, and KUnit suite remain unexported. The complete C
 implementation is selected by ``CONFIG_RUST_SLAB_SHEAF_STATE=n``.
 
+Slab cache shrink state
+-----------------------
+
+The package document is :doc:`native-wave6-slab-cache-shrink-state`.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - Cache, node, barn, and slab layouts
+     - MM
+     - Shared SLUB storage
+     - Focused and adjacent slab suites
+   * - Intrusive partial and discard lists
+     - MM
+     - Shared list format
+     - Promotion and discard cases
+   * - IRQ-safe node list lock
+     - MM
+     - Existing concurrency boundary
+     - Focused and lockdep matrix
+   * - Per-CPU cache flush
+     - MM
+     - Existing CPU context and sheaf contract
+     - Reclaim, barn, and diagnostic cases
+   * - Cache sheaf detection and barn shrink
+     - MM
+     - Existing sheaf ownership boundary
+     - Barn and release case
+   * - RCU barrier
+     - MM
+     - Existing callback grace-period contract
+     - Shutdown and diagnostic matrix
+   * - Empty-slab diagnostics
+     - MM
+     - Existing SLUB object inspection
+     - Shutdown busy case
+   * - Node slab accounting
+     - MM
+     - Existing debug and non-debug counter forms
+     - Reclaim and promotion cases
+   * - Discarded-slab release
+     - MM
+     - Existing page allocator and diagnostic boundary
+     - Reclaim, barn, and stress cases
+   * - Random sequence, per-CPU, statistics, and node release
+     - MM
+     - Existing final metadata ownership
+     - Barn and release case
+   * - Complete C fallback
+     - MM
+     - Disabled and C-only builds
+     - Fallback and C-only suite
+   * - Test-only locked shutdown wrapper
+     - MM
+     - Exercise busy detection under the production lock contract
+     - Native shutdown busy case
+
+The layout risk is a cache, node, barn, or slab offset change that makes Rust
+read or update the wrong field. The lock risk is a scan or promotion outside
+``n->list_lock`` that races with allocation or free. The accounting risk is a
+wrong empty-slab classification or node counter update. The sequence risk is
+an early lock release, an early metadata release, or a missing RCU barrier.
+The composition risk is a changed flush, barn, diagnostic, statistics, or
+release contract.
+
+The exit condition for each boundary is a clean focused, adjacent, diagnostic,
+and symbol matrix after a layout or contract change. The helpers must retain
+one layout read, field update, lock operation, list operation, lower release
+primitive, diagnostic, statistic, or cache operation. A helper must not
+choose a scan result, classify a slab, select promotion order, detect a busy
+cache, or forward a production entry to C.
+
+The five production entries, thirty-four helpers, test-only locked shutdown
+wrapper, Rust test controls, and KUnit suite remain unexported. The complete C
+implementation is selected by ``CONFIG_RUST_SLAB_CACHE_SHRINK_STATE=n``.
+
 Pending boundaries
 ------------------
 

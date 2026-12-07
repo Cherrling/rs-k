@@ -1312,6 +1312,11 @@ rust_unexported_symbols := \
 	kmem_cache_return_sheaf \
 	kmem_cache_alloc_from_sheaf_noprof \
 	kmem_cache_sheaf_size \
+	__kmem_cache_do_shrink \
+	__kmem_cache_shrink \
+	__kmem_cache_shutdown \
+	__kmem_cache_release \
+	__kmem_cache_empty \
 	online_mem_sections \
 	offline_mem_sections \
 	adjust_present_page_count \
@@ -1832,6 +1837,10 @@ rust_unexported_symbols := \
 	rust_slab_sheaf_state_test_fail_next \
 	rust_slab_sheaf_test_barn_exchange \
 	rust_slab_sheaf_test_object \
+	rust_slab_cache_shrink_state_test_reset \
+	rust_slab_cache_shrink_state_test_count \
+	rust_slab_cache_shrink_state_test_failure_count \
+	rust_slab_cache_shrink_state_test_fail_next \
 	rust_mhs_test_section_map_get \
 	rust_mhs_test_section_map_set \
 	rust_mhs_test_set_dry_run \

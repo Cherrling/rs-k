@@ -24,6 +24,7 @@
 #include <linux/slab-object-free-rust.h>
 #include <linux/slab-object-layout-state-rust.h>
 #include <linux/slab-sheaf-state-rust.h>
+#include <linux/slab-cache-shrink-state-rust.h>
 #include "slab.h"
 #include <linux/vmalloc.h>
 #include <linux/proc_fs.h>
@@ -8626,6 +8627,7 @@ static void free_kmem_cache_nodes(struct kmem_cache *s)
 	}
 }
 
+#ifndef CONFIG_RUST_SLAB_CACHE_SHRINK_STATE
 void __kmem_cache_release(struct kmem_cache *s)
 {
 	cache_random_seq_destroy(s);
@@ -8635,6 +8637,7 @@ void __kmem_cache_release(struct kmem_cache *s)
 #endif
 	free_kmem_cache_nodes(s);
 }
+#endif /* !CONFIG_RUST_SLAB_CACHE_SHRINK_STATE */
 
 static int init_kmem_cache_nodes(struct kmem_cache *s)
 {
@@ -8914,6 +8917,7 @@ static void list_slab_objects(struct kmem_cache *s, struct slab *slab)
  * This is called from __kmem_cache_shutdown(). We must take list_lock
  * because sysfs file might still access partial list after the shutdowning.
  */
+#ifndef CONFIG_RUST_SLAB_CACHE_SHRINK_STATE
 static void free_partial(struct kmem_cache *s, struct kmem_cache_node *n)
 {
 	LIST_HEAD(discard);
@@ -8934,7 +8938,9 @@ static void free_partial(struct kmem_cache *s, struct kmem_cache_node *n)
 	list_for_each_entry_safe(slab, h, &discard, slab_list)
 		discard_slab(s, slab);
 }
+#endif /* !CONFIG_RUST_SLAB_CACHE_SHRINK_STATE */
 
+#ifndef CONFIG_RUST_SLAB_CACHE_SHRINK_STATE
 bool __kmem_cache_empty(struct kmem_cache *s)
 {
 	int node;
@@ -8945,10 +8951,12 @@ bool __kmem_cache_empty(struct kmem_cache *s)
 			return false;
 	return true;
 }
+#endif /* !CONFIG_RUST_SLAB_CACHE_SHRINK_STATE */
 
 /*
  * Release all resources used by a slab cache.
  */
+#ifndef CONFIG_RUST_SLAB_CACHE_SHRINK_STATE
 int __kmem_cache_shutdown(struct kmem_cache *s)
 {
 	int node;
@@ -8975,6 +8983,7 @@ int __kmem_cache_shutdown(struct kmem_cache *s)
 	}
 	return 0;
 }
+#endif /* !CONFIG_RUST_SLAB_CACHE_SHRINK_STATE */
 
 #ifdef CONFIG_PRINTK
 void __kmem_obj_info(struct kmem_obj_info *kpp, void *object, struct slab *slab)
@@ -9166,6 +9175,7 @@ void __check_heap_object(const void *ptr, unsigned long n,
  * being allocated from last increasing the chance that the last objects
  * are freed in them.
  */
+#ifndef CONFIG_RUST_SLAB_CACHE_SHRINK_STATE
 static int __kmem_cache_do_shrink(struct kmem_cache *s)
 {
 	int node;
@@ -9234,12 +9244,15 @@ static int __kmem_cache_do_shrink(struct kmem_cache *s)
 
 	return ret;
 }
+#endif /* !CONFIG_RUST_SLAB_CACHE_SHRINK_STATE */
 
+#ifndef CONFIG_RUST_SLAB_CACHE_SHRINK_STATE
 int __kmem_cache_shrink(struct kmem_cache *s)
 {
 	flush_all(s);
 	return __kmem_cache_do_shrink(s);
 }
+#endif /* !CONFIG_RUST_SLAB_CACHE_SHRINK_STATE */
 
 static int slab_mem_going_offline_callback(void)
 {
@@ -9339,6 +9352,236 @@ static int slab_memory_callback(struct notifier_block *self,
 		ret = NOTIFY_OK;
 	return ret;
 }
+
+#ifdef CONFIG_RUST_SLAB_CACHE_SHRINK_STATE
+
+void rust_helper_slab_shrink_flush_all(struct kmem_cache *s)
+{
+	flush_all(s);
+}
+
+void rust_helper_slab_shrink_flush_all_cpus_locked(struct kmem_cache *s)
+{
+	flush_all_cpus_locked(s);
+}
+
+bool rust_helper_slab_shrink_cache_has_sheaves(struct kmem_cache *s)
+{
+	return cache_has_sheaves(s);
+}
+
+void rust_helper_slab_shrink_rcu_barrier(void)
+{
+	rcu_barrier();
+}
+
+void rust_helper_slab_shrink_random_destroy(struct kmem_cache *s)
+{
+	cache_random_seq_destroy(s);
+}
+
+void rust_helper_slab_shrink_pcs_destroy(struct kmem_cache *s)
+{
+	pcs_destroy(s);
+}
+
+void rust_helper_slab_shrink_free_stats(struct kmem_cache *s)
+{
+#ifdef CONFIG_SLUB_STATS
+	free_percpu(s->cpu_stats);
+#else
+	(void)s;
+#endif
+}
+
+void rust_helper_slab_shrink_free_nodes(struct kmem_cache *s)
+{
+	free_kmem_cache_nodes(s);
+}
+
+unsigned int rust_helper_slab_shrink_node_count(void)
+{
+	return nr_node_ids;
+}
+
+bool rust_helper_slab_shrink_node_possible(unsigned int node)
+{
+	return node < nr_node_ids && node_possible(node);
+}
+
+struct kmem_cache_node *rust_helper_slab_shrink_get_node(struct kmem_cache *s,
+							 unsigned int node)
+{
+	if (node >= nr_node_ids)
+		return NULL;
+
+	return get_node(s, node);
+}
+
+struct node_barn *rust_helper_slab_shrink_get_barn(struct kmem_cache *s,
+						   unsigned int node)
+{
+	if (node >= nr_node_ids)
+		return NULL;
+
+	return get_barn_node(s, node);
+}
+
+void rust_helper_slab_shrink_barn(struct kmem_cache *s, struct node_barn *barn)
+{
+	barn_shrink(s, barn);
+}
+
+unsigned long rust_helper_slab_shrink_node_partial(struct kmem_cache_node *n)
+{
+	return n->nr_partial;
+}
+
+unsigned long rust_helper_slab_shrink_node_slabs(struct kmem_cache_node *n)
+{
+	return node_nr_slabs(n);
+}
+
+void rust_helper_slab_shrink_list_init(struct list_head *head)
+{
+	INIT_LIST_HEAD(head);
+}
+
+struct slab *rust_helper_slab_shrink_partial_first(struct kmem_cache_node *n)
+{
+	return list_first_entry_or_null(&n->partial, struct slab, slab_list);
+}
+
+struct slab *rust_helper_slab_shrink_partial_next(struct kmem_cache_node *n,
+						  struct slab *slab)
+{
+	if (slab->slab_list.next == &n->partial)
+		return NULL;
+
+	return list_next_entry(slab, slab_list);
+}
+
+void rust_helper_slab_shrink_move(struct slab *slab, struct list_head *head)
+{
+	list_move(&slab->slab_list, head);
+}
+
+void rust_helper_slab_shrink_splice(struct list_head *head,
+				    struct kmem_cache_node *n)
+{
+	list_splice(head, &n->partial);
+}
+
+struct slab *rust_helper_slab_shrink_pop(struct list_head *head)
+{
+	struct slab *slab;
+
+	slab = list_first_entry_or_null(head, struct slab, slab_list);
+	if (slab)
+		list_del_init(&slab->slab_list);
+
+	return slab;
+}
+
+void rust_helper_slab_shrink_node_lock(struct kmem_cache_node *n,
+				       unsigned long *flags)
+{
+	spin_lock_irqsave(&n->list_lock, *flags);
+}
+
+void rust_helper_slab_shrink_node_unlock(struct kmem_cache_node *n,
+					 unsigned long flags)
+{
+	spin_unlock_irqrestore(&n->list_lock, flags);
+}
+
+bool rust_helper_slab_shrink_irqs_disabled(void)
+{
+	return irqs_disabled();
+}
+
+bool rust_helper_slab_shrink_invalid_free(int free)
+{
+	return free <= 0;
+}
+
+int rust_helper_slab_shrink_free(struct slab *slab)
+{
+	int free = slab->objects - slab->inuse;
+
+	/* Do not reread slab->inuse after the snapshot. */
+	barrier();
+	return free;
+}
+
+unsigned int rust_helper_slab_shrink_objects(struct slab *slab)
+{
+	return slab->objects;
+}
+
+unsigned int rust_helper_slab_shrink_inuse(struct slab *slab)
+{
+	return slab->inuse;
+}
+
+void rust_helper_slab_shrink_remove_partial(struct kmem_cache_node *n,
+					    struct slab *slab)
+{
+	remove_partial(n, slab);
+}
+
+void rust_helper_slab_shrink_add_discard(struct slab *slab,
+					 struct list_head *head)
+{
+	list_add(&slab->slab_list, head);
+}
+
+void rust_helper_slab_shrink_list_objects(struct kmem_cache *s,
+					  struct slab *slab)
+{
+	list_slab_objects(s, slab);
+}
+
+void rust_helper_slab_shrink_clear_partial(struct kmem_cache_node *n,
+					   struct slab *slab)
+{
+	clear_node_partial_state(n, slab);
+}
+
+void rust_helper_slab_shrink_dec_slabs(struct kmem_cache *s, unsigned int node,
+				       unsigned int objects)
+{
+	dec_slabs_node(s, node, objects);
+}
+
+void rust_helper_slab_shrink_discard_slab(struct kmem_cache *s,
+					  struct slab *slab)
+{
+	discard_slab(s, slab);
+}
+
+void rust_helper_slab_shrink_free_slab(struct kmem_cache *s, struct slab *slab)
+{
+	free_slab(s, slab);
+}
+
+#endif /* CONFIG_RUST_SLAB_CACHE_SHRINK_STATE */
+
+#ifdef CONFIG_SLAB_CACHE_SHRINK_STATE_KUNIT_TEST
+int rust_slab_shrink_test_shutdown(struct kmem_cache *s)
+{
+	int ret;
+
+	cpus_read_lock();
+	mutex_lock(&slab_mutex);
+	kasan_cache_shutdown(s);
+	ret = __kmem_cache_shutdown(s);
+	mutex_unlock(&slab_mutex);
+	cpus_read_unlock();
+
+	return ret;
+}
+#endif /* CONFIG_SLAB_CACHE_SHRINK_STATE_KUNIT_TEST */
 
 /********************************************************************
  *			Basic setup of slabs

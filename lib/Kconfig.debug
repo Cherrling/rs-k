@@ -5850,6 +5850,20 @@ config SLAB_SHEAF_STATE_KUNIT_TEST
 
 	  If unsure, say N.
 
+config SLAB_CACHE_SHRINK_STATE_KUNIT_TEST
+	bool "KUnit test for slab cache shrink state" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y && SLUB
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit tests for SLUB cache shrink scanning,
+	  partial-slab promotion and discard, shutdown cleanup, final release,
+	  empty-state queries, failure recovery, and concurrency.
+
+	  The behavior cases run with either the C implementation or the native
+	  Rust implementation selected.
+
+	  If unsure, say N.
+
 config VMALLOC_AREA_LIFECYCLE_KUNIT_TEST
 	bool "KUnit test for vmalloc area lifecycle" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y && MMU

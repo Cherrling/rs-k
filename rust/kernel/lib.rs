@@ -536,6 +536,8 @@ mod tcp_close_timers;
 mod tcp_retransmit_path;
 #[cfg(CONFIG_RUST_SLAB_CACHE_LIFECYCLE)]
 mod slab_cache_lifecycle;
+#[cfg(CONFIG_RUST_SLAB_CACHE_SHRINK_STATE)]
+mod slab_cache_shrink_state;
 #[cfg(CONFIG_RUST_SLAB_OBJECT_ALLOC)]
 mod slab_object_alloc;
 #[cfg(CONFIG_RUST_SLAB_OBJECT_FREE)]

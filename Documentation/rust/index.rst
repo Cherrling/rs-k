@@ -178,6 +178,7 @@ more details.
     native-wave6-pageblock-migratetype-state
     native-wave6-percpu-allocator-state
     native-wave6-roadmap
+    native-wave6-slab-cache-shrink-state
     native-wave6-slab-sheaf-state
     native-wave6-stage-g
     native-wave6-vmalloc-space-state
