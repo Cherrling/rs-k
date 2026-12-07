@@ -69,7 +69,7 @@ Stage G moves the admission and selection state around the page allocator.
      - Complete
    * - ``vmalloc-space-state``
      - Virtual allocation search, alignment, and free-space state
-     - Pending
+     - Complete
    * - ``memory-hotplug-section-state``
      - Section online, offline, and isolation transitions
      - Pending

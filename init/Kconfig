@@ -3804,6 +3804,27 @@ config RUST_VMALLOC_AREA_STATE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_VMALLOC_SPACE_STATE
+	bool "Rust implementation of vmalloc space state"
+	depends on RUST_VMALLOC_AREA_LIFECYCLE
+	default y
+	help
+	  Use Rust to directly define vmap free-space search, alignment
+	  admission, fit classification, area lookup, busy-tree removal,
+	  immediate free-space publication, and lazy release publication.
+
+	  Rust owns node scanning, lowest-match selection, fit and alignment
+	  policy, busy to free transitions, lazy threshold selection, and
+	  release scheduling.
+
+	  C retains vmap-area, node, pool, and rb-tree layouts, tree and list
+	  primitives, locks, allocator caches, KASAN, notifier callbacks,
+	  workqueue and CPU topology primitives, tracing, and the complete
+	  fallback.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_DEVRES_RESOURCE_STATE
 	bool "Rust implementation of devres resource-list state"
 	depends on RUST

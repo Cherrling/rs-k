@@ -277,14 +277,101 @@ The five production entries, fifteen helpers, two test wrappers, and Rust
 test controls remain unexported. The complete C implementation is selected by
 ``CONFIG_RUST_PERCPU_ALLOCATOR_STATE=n``.
 
+Vmalloc address-space state
+---------------------------
+
+The package document is
+:doc:`native-wave6-vmalloc-space-state`.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - Vmap area, node, rb-tree, and list layouts
+     - MM
+     - Shared address-space storage
+     - Focused and adjacent vmalloc suites
+   * - Free-area rb-tree augmentation
+     - MM
+     - Existing interval-tree primitive
+     - Fit, search, and allocation cases
+   * - Rb-tree and intrusive-list operations
+     - MM
+     - Existing storage primitives
+     - Lookup, unlink, and merge cases
+   * - Free, busy, and lazy node locks
+     - MM
+     - Existing concurrency boundaries
+     - Failure recovery and four-worker concurrency
+   * - Lower area allocation and split
+     - MM
+     - Existing page-size and allocator contract
+     - Allocation and fit-classification cases
+   * - Immediate free-area merge
+     - MM
+     - Existing augmented insertion primitive
+     - Adjacent release and coalescing case
+   * - Lazy page threshold and accounting
+     - MM
+     - Existing memory-pressure policy
+     - Lazy release and scheduling cases
+   * - Lazy workqueue and drain
+     - MM
+     - Existing workqueue primitive
+     - Lazy threshold and drain case
+   * - Vmap initialization and node geometry
+     - MM
+     - Existing topology storage
+     - Lookup and node scan cases
+   * - Encoded vmap-node identity
+     - MM
+     - Shared lazy-release format
+     - Lazy node selection and file-scope checks
+   * - Trace sinks
+     - MM
+     - Existing observability contract
+     - Allocation and release cases
+   * - KASAN population and reclaim notifier
+     - MM
+     - Existing allocation integration
+     - Diagnostic build and native build matrix
+   * - Complete C fallback
+     - MM
+     - Disabled and C-only builds
+     - Fallback and C-only suite
+   * - Test-only merge and lazy wrappers
+     - MM
+     - Reach static allocator and workqueue state from KUnit
+     - Native focused suite
+
+The layout risk is a vmap-area, rb-tree, or list offset change that makes Rust
+read or update the wrong interval. The search risk is a wrong augmentation
+comparison, lower-bound update, or subtree rollback that hides a valid block
+or selects a higher address. The fit risk is a wrong edge classification that
+damages an adjacent area. The lookup risk is a node traversal order that misses
+a spanning area. The release risk is a wrong busy-to-free order, failed merge,
+or lazy node selection. The composition risk is a changed lower split,
+allocation cache, workqueue, trace, or vmap initialization contract.
+
+The exit condition for each boundary is a clean focused, adjacent, diagnostic,
+and symbol matrix after a layout or contract change. The helpers must retain
+one lock, storage primitive, lower allocation operation, accounting
+operation, trace, or workqueue operation. A helper must not choose a free
+area, classify a fit, choose a lazy node, or forward a production entry to C.
+
+The eight production entries, twenty-one helpers, two C test wrappers, and
+Rust test controls remain unexported. The complete C implementation is
+selected by ``CONFIG_RUST_VMALLOC_SPACE_STATE=n``.
+
 Pending boundaries
 ------------------
 
 The remaining Stage G and later packages add their retained boundaries as
-each package passes its audit and focused matrix:
-
-* ``vmalloc-space-state``.
-* ``memory-hotplug-section-state``.
+each package passes its audit and focused matrix. The next Stage G package is
+``memory-hotplug-section-state``.
 
 Stages H through P follow the package order in
 :doc:`native-wave6-roadmap`. A pending package has no ownership claim in this

@@ -1857,6 +1857,55 @@ Per-CPU allocator state
   every configuration class, unchanged layout and lock contracts, and a clean
   focused, adjacent, diagnostic, and symbol matrix.
 
+Vmalloc address-space state
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-wave6-vmalloc-space-state`.
+
+  Rust directly defines ``is_within_this_va()``,
+  ``find_vmap_lowest_match()``, ``classify_va_fit_type()``,
+  ``__alloc_vmap_area()``, ``find_vmap_area()``,
+  ``find_unlink_vmap_area()``, ``free_vmap_area()``, and
+  ``free_vmap_area_noflush()``. Rust owns alignment admission, arithmetic
+  overflow rejection, lowest-address free-area search, augmented-tree
+  rollback, full and edge fit classification, allocation error preservation,
+  node-spanning busy lookup, busy removal, immediate free publication, lazy
+  attached-list rejection, node selection, accounting, tracing, and drain
+  scheduling. C retains vmap-area, node, rb-tree, and list layouts,
+  augmentation and list primitives, locks, allocator caches, the lower split
+  and merge operations, lazy workqueue and drain state, topology, tracing,
+  KASAN and notifier integration, and the complete fallback. Twenty-one
+  narrow helpers expose one storage or lower operation each.
+
+  Test: Native, Native CMA, KASAN, KCSAN, and PREEMPT_RT passed eight cases
+  on SMP4 and seven cases with the expected concurrency skip on SMP1.
+  Fallback and C-only passed two behavior cases on SMP4 and one case with the
+  concurrency skip on SMP1. The 14 boots passed 81 cases with seven expected
+  skips and no failures. The suite covers real allocation, lookup and
+  release, alignment boundaries, overflow rejection, full and edge fit
+  classification, lookup and unlink misses, adjacent free coalescing, lazy
+  drain scheduling, failure recovery, and four concurrent workers.
+  KASAN, KCSAN, and lockdep reported no diagnostics. Native SMP4 passed 12
+  vmalloc area-lifecycle, 17 ``iov_iter``, and 40 runnable string cases.
+  Production SMP1 and SMP4 reached the expected missing-root-filesystem
+  panic.
+
+  Symbol inspection shows that the Native, CMA, KASAN, KCSAN, PREEMPT_RT, and
+  production images define all eight entries in ``rust/kernel.o``. Fallback
+  and C-only retain five inline and three out-of-line C entries. The eight
+  production entries, twenty-one helpers, two C test wrappers, and Rust
+  test controls remain unexported. The production image contains no test
+  control.
+
+  Risk: A wrong augmented-tree comparison or subtree rollback can hide a
+  valid free area or select a higher address. A wrong fit classification can
+  damage an adjacent interval. A wrong node scan can miss an area that spans
+  vmap zones. A wrong busy-to-free order can lose an area or publish it while
+  locked. A wrong lazy node or threshold decision can release an area through
+  the wrong worker. The exit condition is one production definition per entry
+  in every configuration class, unchanged layout and lower-primitive
+  contracts, and a clean focused, adjacent, diagnostic, and symbol matrix.
+
 Folio page-cache classification
   Status: ``migrated``.
 

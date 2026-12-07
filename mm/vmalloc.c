@@ -46,6 +46,7 @@
 #include <linux/cleanup.h>
 #include <linux/vmalloc-area-lifecycle-rust.h>
 #include <linux/vmalloc-area-state-rust.h>
+#include <linux/vmalloc-space-state-rust.h>
 
 #define CREATE_TRACE_POINTS
 #include <trace/events/vmalloc.h>
@@ -1607,6 +1608,7 @@ merge_or_add_vmap_area_augment(struct vmap_area *va,
 	return va;
 }
 
+#ifndef CONFIG_RUST_VMALLOC_SPACE_STATE
 static __always_inline bool
 is_within_this_va(struct vmap_area *va, unsigned long size,
 	unsigned long align, unsigned long vstart)
@@ -1625,6 +1627,7 @@ is_within_this_va(struct vmap_area *va, unsigned long size,
 
 	return (nva_start_addr + size <= va->va_end);
 }
+#endif /* !CONFIG_RUST_VMALLOC_SPACE_STATE */
 
 /*
  * Find the first free block(lowest start address) in the tree,
@@ -1633,6 +1636,7 @@ is_within_this_va(struct vmap_area *va, unsigned long size,
  * a search length is adjusted to account for worst case alignment
  * overhead.
  */
+#ifndef CONFIG_RUST_VMALLOC_SPACE_STATE
 static __always_inline struct vmap_area *
 find_vmap_lowest_match(struct rb_root *root, unsigned long size,
 	unsigned long align, unsigned long vstart, bool adjust_search_size)
@@ -1696,6 +1700,7 @@ find_vmap_lowest_match(struct rb_root *root, unsigned long size,
 
 	return NULL;
 }
+#endif /* !CONFIG_RUST_VMALLOC_SPACE_STATE */
 
 #if DEBUG_AUGMENT_LOWEST_MATCH_CHECK
 #include <linux/random.h>
@@ -1744,6 +1749,7 @@ enum fit_type {
 	NE_FIT_TYPE = 4		/* no edge fit */
 };
 
+#ifndef CONFIG_RUST_VMALLOC_SPACE_STATE
 static __always_inline enum fit_type
 classify_va_fit_type(struct vmap_area *va,
 	unsigned long nva_start_addr, unsigned long size)
@@ -1769,6 +1775,7 @@ classify_va_fit_type(struct vmap_area *va,
 
 	return type;
 }
+#endif /* !CONFIG_RUST_VMALLOC_SPACE_STATE */
 
 static __always_inline int
 va_clip(struct rb_root *root, struct list_head *head,
@@ -1902,6 +1909,7 @@ va_alloc(struct vmap_area *va,
  * Returns a start address of the newly allocated area, if success.
  * Otherwise an error value is returned that indicates failure.
  */
+#ifndef CONFIG_RUST_VMALLOC_SPACE_STATE
 static __always_inline unsigned long
 __alloc_vmap_area(struct rb_root *root, struct list_head *head,
 	unsigned long size, unsigned long align,
@@ -1936,10 +1944,12 @@ __alloc_vmap_area(struct rb_root *root, struct list_head *head,
 
 	return nva_start_addr;
 }
+#endif /* !CONFIG_RUST_VMALLOC_SPACE_STATE */
 
 /*
  * Free a region of KVA allocated by alloc_vmap_area
  */
+#ifndef CONFIG_RUST_VMALLOC_SPACE_STATE
 static void free_vmap_area(struct vmap_area *va)
 {
 	struct vmap_node *vn = addr_to_node(va->va_start);
@@ -1958,6 +1968,7 @@ static void free_vmap_area(struct vmap_area *va)
 	merge_or_add_vmap_area_augment(va, &free_vmap_area_root, &free_vmap_area_list);
 	spin_unlock(&free_vmap_area_lock);
 }
+#endif /* !CONFIG_RUST_VMALLOC_SPACE_STATE */
 
 static inline void
 preload_this_cpu_lock(spinlock_t *lock, gfp_t gfp_mask, int node)
@@ -2508,6 +2519,7 @@ static void drain_vmap_area_work(struct work_struct *work)
  * unlinked and flush_cache_vunmap had been called for the correct
  * range previously.
  */
+#ifndef CONFIG_RUST_VMALLOC_SPACE_STATE
 static void free_vmap_area_noflush(struct vmap_area *va)
 {
 	unsigned long nr_lazy_max = lazy_max_pages();
@@ -2539,6 +2551,7 @@ static void free_vmap_area_noflush(struct vmap_area *va)
 	if (unlikely(nr_lazy > nr_lazy_max))
 		schedule_work(&drain_vmap_work);
 }
+#endif /* !CONFIG_RUST_VMALLOC_SPACE_STATE */
 
 /*
  * Free and unmap a vmap area
@@ -2553,6 +2566,7 @@ static void free_unmap_vmap_area(struct vmap_area *va)
 	free_vmap_area_noflush(va);
 }
 
+#ifndef CONFIG_RUST_VMALLOC_SPACE_STATE
 struct vmap_area *find_vmap_area(unsigned long addr)
 {
 	struct vmap_node *vn;
@@ -2589,7 +2603,9 @@ struct vmap_area *find_vmap_area(unsigned long addr)
 
 	return NULL;
 }
+#endif /* !CONFIG_RUST_VMALLOC_SPACE_STATE */
 
+#ifndef CONFIG_RUST_VMALLOC_SPACE_STATE
 static struct vmap_area *find_unlink_vmap_area(unsigned long addr)
 {
 	struct vmap_node *vn;
@@ -2615,6 +2631,259 @@ static struct vmap_area *find_unlink_vmap_area(unsigned long addr)
 
 	return NULL;
 }
+#endif /* !CONFIG_RUST_VMALLOC_SPACE_STATE */
+
+#ifdef CONFIG_RUST_VMALLOC_SPACE_STATE
+struct vmap_area *rust_helper_vmalloc_space_va_from_node(struct rb_node *node)
+{
+	return rb_entry_safe(node, struct vmap_area, rb_node);
+}
+
+unsigned long rust_helper_vmalloc_space_left_max(struct rb_node *node)
+{
+	return get_subtree_max_size(node->rb_left);
+}
+
+unsigned long rust_helper_vmalloc_space_right_max(struct rb_node *node)
+{
+	return get_subtree_max_size(node->rb_right);
+}
+
+struct rb_node *rust_helper_vmalloc_space_parent(struct rb_node *node)
+{
+	return rb_parent(node);
+}
+
+unsigned long
+rust_helper_vmalloc_space_va_alloc(struct vmap_area *va, struct rb_root *root,
+				   struct list_head *head, unsigned long size,
+				   unsigned long align, unsigned long vstart,
+				   unsigned long vend)
+{
+	return va_alloc(va, root, head, size, align, vstart, vend);
+}
+
+void rust_helper_vmalloc_space_debug_check(struct rb_root *root,
+					   struct list_head *head,
+					   unsigned long size,
+					   unsigned long align,
+					   unsigned long vstart)
+{
+#if DEBUG_AUGMENT_LOWEST_MATCH_CHECK
+	find_vmap_lowest_match_check(root, head, size, align);
+#else
+	(void)root;
+	(void)head;
+	(void)size;
+	(void)align;
+	(void)vstart;
+#endif
+}
+
+bool rust_helper_vmalloc_space_initialized(void)
+{
+	return vmap_initialized;
+}
+
+unsigned int rust_helper_vmalloc_space_node_count(void)
+{
+	return nr_vmap_nodes;
+}
+
+unsigned int rust_helper_vmalloc_space_addr_node_id(unsigned long addr)
+{
+	return addr_to_node_id(addr);
+}
+
+bool rust_helper_vmalloc_space_is_error_value(unsigned long value)
+{
+	return IS_ERR_VALUE(value);
+}
+
+struct vmap_area *rust_helper_vmalloc_space_busy_scan(unsigned long addr,
+						      unsigned int node_id,
+						      bool unlink)
+{
+	struct vmap_node *vn = id_to_node(node_id);
+	struct vmap_area *va;
+
+	spin_lock(&vn->busy.lock);
+	va = __find_vmap_area(addr, &vn->busy.root);
+	if (va && unlink)
+		unlink_va(va, &vn->busy.root);
+	spin_unlock(&vn->busy.lock);
+
+	return va;
+}
+
+void rust_helper_vmalloc_space_busy_unlink(struct vmap_area *va)
+{
+	struct vmap_node *vn = addr_to_node(va->va_start);
+
+	spin_lock(&vn->busy.lock);
+	unlink_va(va, &vn->busy.root);
+	spin_unlock(&vn->busy.lock);
+}
+
+void rust_helper_vmalloc_space_free_merge(struct vmap_area *va)
+{
+	spin_lock(&free_vmap_area_lock);
+	merge_or_add_vmap_area_augment(va, &free_vmap_area_root,
+				       &free_vmap_area_list);
+	spin_unlock(&free_vmap_area_lock);
+}
+
+bool rust_helper_vmalloc_space_warn_on_nonempty_list(struct vmap_area *va)
+{
+	return WARN_ON_ONCE(!list_empty(&va->list));
+}
+
+unsigned long rust_helper_vmalloc_space_lazy_max_pages(void)
+{
+	return lazy_max_pages();
+}
+
+unsigned int rust_helper_vmalloc_space_decode_node_id(unsigned long flags)
+{
+	return decode_vn_id(flags);
+}
+
+bool rust_helper_vmalloc_space_node_id_valid(unsigned int node_id)
+{
+	return is_vn_id_valid(node_id);
+}
+
+unsigned long rust_helper_vmalloc_space_lazy_add(unsigned long pages)
+{
+	return atomic_long_add_return_relaxed(pages, &vmap_lazy_nr);
+}
+
+void rust_helper_vmalloc_space_lazy_insert(struct vmap_area *va,
+					   unsigned int node_id)
+{
+	struct vmap_node *vn = id_to_node(node_id);
+
+	spin_lock(&vn->lazy.lock);
+	insert_vmap_area(va, &vn->lazy.root, &vn->lazy.head);
+	spin_unlock(&vn->lazy.lock);
+}
+
+void rust_helper_vmalloc_space_trace_free(unsigned long start,
+					  unsigned long nr_lazy,
+					  unsigned long nr_lazy_max)
+{
+	trace_free_vmap_area_noflush(start, nr_lazy, nr_lazy_max);
+}
+
+void rust_helper_vmalloc_space_schedule_drain(void)
+{
+	schedule_work(&drain_vmap_work);
+}
+
+#ifdef CONFIG_VMALLOC_SPACE_STATE_KUNIT_TEST
+void rust_vmalloc_space_state_test_wait_for_drain(void)
+{
+	flush_work(&drain_vmap_work);
+}
+
+static struct vmap_area *vmalloc_space_test_alloc_area(unsigned long size,
+						       unsigned long align,
+						       unsigned long vstart,
+						       unsigned long vend)
+{
+	struct vmap_area *va;
+	struct vmap_node *vn;
+	unsigned long addr;
+
+	va = kmem_cache_alloc_node(vmap_area_cachep, GFP_KERNEL, NUMA_NO_NODE);
+	if (!va)
+		return ERR_PTR(-ENOMEM);
+
+	preload_this_cpu_lock(&free_vmap_area_lock, GFP_KERNEL, NUMA_NO_NODE);
+	addr = __alloc_vmap_area(&free_vmap_area_root, &free_vmap_area_list,
+				 size, align, vstart, vend);
+	spin_unlock(&free_vmap_area_lock);
+	if (IS_ERR_VALUE(addr)) {
+		kmem_cache_free(vmap_area_cachep, va);
+		return ERR_PTR(addr);
+	}
+
+	va->va_start = addr;
+	va->va_end = addr + size;
+	va->vm = NULL;
+	va->flags = 0;
+	vn = addr_to_node(addr);
+	spin_lock(&vn->busy.lock);
+	insert_vmap_area(va, &vn->busy.root, &vn->busy.head);
+	spin_unlock(&vn->busy.lock);
+
+	return va;
+}
+
+unsigned long rust_vmalloc_space_state_test_merge(void)
+{
+	struct vmap_area *areas[4];
+	struct vmap_area *carrier;
+	struct vmap_area *merged = NULL;
+	struct vmap_node *vn;
+	unsigned long merged_size = 0;
+	unsigned long base;
+	unsigned int index;
+
+	for (index = 0; index < ARRAY_SIZE(areas); index++)
+		areas[index] = NULL;
+
+	carrier = vmalloc_space_test_alloc_area(4 * PAGE_SIZE, PAGE_SIZE,
+						VMALLOC_START + PAGE_SIZE,
+						VMALLOC_END);
+	if (IS_ERR(carrier))
+		return 0;
+
+	for (index = 1; index < ARRAY_SIZE(areas); index++) {
+		areas[index] = kmem_cache_alloc_node(vmap_area_cachep,
+						     GFP_KERNEL, NUMA_NO_NODE);
+		if (!areas[index]) {
+			free_vmap_area(carrier);
+			while (--index)
+				kmem_cache_free(vmap_area_cachep, areas[index]);
+			return 0;
+		}
+	}
+
+	areas[0] = carrier;
+	base = carrier->va_start;
+	vn = addr_to_node(base);
+	spin_lock(&vn->busy.lock);
+	unlink_va(carrier, &vn->busy.root);
+	spin_unlock(&vn->busy.lock);
+
+	for (index = 0; index < ARRAY_SIZE(areas); index++) {
+		areas[index]->va_start = base + index * PAGE_SIZE;
+		areas[index]->va_end = areas[index]->va_start + PAGE_SIZE;
+		areas[index]->vm = NULL;
+		areas[index]->flags = 0;
+
+		vn = addr_to_node(areas[index]->va_start);
+		spin_lock(&vn->busy.lock);
+		insert_vmap_area(areas[index], &vn->busy.root, &vn->busy.head);
+		spin_unlock(&vn->busy.lock);
+	}
+
+	free_vmap_area(areas[2]);
+	free_vmap_area(areas[1]);
+
+	spin_lock(&free_vmap_area_lock);
+	merged = __find_vmap_area(base + PAGE_SIZE, &free_vmap_area_root);
+	if (merged)
+		merged_size = va_size(merged);
+	spin_unlock(&free_vmap_area_lock);
+
+	free_vmap_area(areas[0]);
+	free_vmap_area(areas[3]);
+	return merged_size;
+}
+#endif
+#endif /* CONFIG_RUST_VMALLOC_SPACE_STATE */
 
 /*** Per cpu kva allocator ***/
 

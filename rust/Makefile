@@ -1293,6 +1293,14 @@ rust_unexported_symbols := \
 	decay_pcp_high \
 	drain_pages_zone \
 	drain_zone_pages \
+	find_vmap_lowest_match \
+	is_within_this_va \
+	classify_va_fit_type \
+	__alloc_vmap_area \
+	find_vmap_area \
+	find_unlink_vmap_area \
+	free_vmap_area \
+	free_vmap_area_noflush \
 	rust_pcp_page_test_reset \
 	rust_pcp_page_test_count \
 	page_pool_inflight \
@@ -1793,6 +1801,13 @@ rust_unexported_symbols := \
 	rust_percpu_allocator_state_test_count \
 	rust_percpu_allocator_state_test_failure_count \
 	rust_percpu_allocator_state_test_fail_next \
+	rust_vmalloc_space_state_test_reset \
+	rust_vmalloc_space_state_test_count \
+	rust_vmalloc_space_state_test_failure_count \
+	rust_vmalloc_space_state_test_fail_next \
+	rust_vmalloc_space_state_test_set_lazy_max \
+	rust_vmalloc_space_state_test_wait_for_drain \
+	rust_vmalloc_space_state_test_merge \
 	rust_folio_page_cache_state_test_reset \
 	rust_folio_page_cache_state_test_count \
 	rust_reclaim_migration_writeback_state_test_reset \
