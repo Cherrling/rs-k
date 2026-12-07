@@ -2614,6 +2614,12 @@ enum rmqueue_mode {
 	RMQUEUE_STEAL,
 };
 
+#ifdef CONFIG_RUST_PERCPU_ALLOCATOR_STATE
+static_assert(RUST_PERCPU_ALLOC_ALLOC_NOLOCK == ALLOC_NOLOCK);
+static_assert(RUST_PERCPU_ALLOC_RMQUEUE_NORMAL == RMQUEUE_NORMAL);
+static_assert(RUST_PERCPU_ALLOC_LIST_COUNT == NR_PCP_LISTS);
+#endif
+
 /*
  * Do the hard work of removing an element from the buddy allocator.
  * Call me with the zone->lock already held.
@@ -2683,6 +2689,7 @@ __rmqueue(struct zone *zone, unsigned int order, int migratetype,
 	return NULL;
 }
 
+#ifndef CONFIG_RUST_PERCPU_ALLOCATOR_STATE
 /*
  * Obtain a specified number of elements from the buddy allocator, all under
  * a single hold of the lock, for efficiency.  Add them to the supplied list.
@@ -2724,7 +2731,9 @@ static int rmqueue_bulk(struct zone *zone, unsigned int order,
 
 	return i;
 }
+#endif /* !CONFIG_RUST_PERCPU_ALLOCATOR_STATE */
 
+#ifndef CONFIG_RUST_PERCPU_ALLOCATOR_STATE
 /*
  * Called from the vmstat counter updater to decay the PCP high.
  * Return whether there are addition works to do.
@@ -2761,6 +2770,7 @@ bool decay_pcp_high(struct zone *zone, struct per_cpu_pages *pcp)
 
 	return todo;
 }
+#endif /* !CONFIG_RUST_PERCPU_ALLOCATOR_STATE */
 
 #ifdef CONFIG_NUMA
 /*
@@ -2768,6 +2778,7 @@ bool decay_pcp_high(struct zone *zone, struct per_cpu_pages *pcp)
  * currently executing processor on remote nodes after they have
  * expired.
  */
+#ifndef CONFIG_RUST_PERCPU_ALLOCATOR_STATE
 void drain_zone_pages(struct zone *zone, struct per_cpu_pages *pcp)
 {
 	int to_drain, batch;
@@ -2780,11 +2791,13 @@ void drain_zone_pages(struct zone *zone, struct per_cpu_pages *pcp)
 		pcp_spin_unlock_nopin(pcp);
 	}
 }
+#endif /* !CONFIG_RUST_PERCPU_ALLOCATOR_STATE */
 #endif
 
 /*
  * Drain pcplists of the indicated processor and zone.
  */
+#ifndef CONFIG_RUST_PERCPU_ALLOCATOR_STATE
 static void drain_pages_zone(unsigned int cpu, struct zone *zone)
 {
 	struct per_cpu_pages *pcp = per_cpu_ptr(zone->per_cpu_pageset, cpu);
@@ -2803,6 +2816,7 @@ static void drain_pages_zone(unsigned int cpu, struct zone *zone)
 		pcp_spin_unlock_nopin(pcp);
 	} while (count);
 }
+#endif /* !CONFIG_RUST_PERCPU_ALLOCATOR_STATE */
 
 /*
  * Drain pcplists of all zones on the indicated processor.
@@ -3690,6 +3704,105 @@ unsigned int rust_pcp_page_test_failure_count(void)
 #endif
 #endif /* CONFIG_RUST_PCP_PAGE_LIFECYCLE */
 
+#ifdef CONFIG_RUST_PERCPU_ALLOCATOR_STATE
+unsigned long rust_helper_percpu_zone_lock(struct zone *zone)
+{
+	unsigned long flags;
+
+	spin_lock_irqsave(&zone->lock, flags);
+	return flags;
+}
+
+bool rust_helper_percpu_zone_trylock(struct zone *zone, unsigned long *flags)
+{
+	return spin_trylock_irqsave(&zone->lock, *flags);
+}
+
+void rust_helper_percpu_zone_unlock(struct zone *zone, unsigned long flags)
+{
+	spin_unlock_irqrestore(&zone->lock, flags);
+}
+
+struct page *rust_helper_percpu_rmqueue_one(struct zone *zone,
+					    unsigned int order, int migratetype,
+					    unsigned int alloc_flags, int *mode)
+{
+	enum rmqueue_mode rmqm = *mode;
+	struct page *page;
+
+	page = __rmqueue(zone, order, migratetype, alloc_flags, &rmqm);
+	*mode = rmqm;
+	return page;
+}
+
+void rust_helper_percpu_list_add_tail(struct page *page, struct list_head *list)
+{
+	list_add_tail(&page->pcp_list, list);
+}
+
+struct per_cpu_pages *rust_helper_percpu_pcp_trylock_zone(struct zone *zone)
+{
+	return pcp_spin_trylock(zone->per_cpu_pageset);
+}
+
+void rust_helper_percpu_pcp_unlock(struct per_cpu_pages *pcp)
+{
+	pcp_spin_unlock(pcp);
+}
+
+void rust_helper_percpu_pcp_lock_nopin(struct per_cpu_pages *pcp)
+{
+	pcp_spin_lock_nopin(pcp);
+}
+
+void rust_helper_percpu_pcp_unlock_nopin(struct per_cpu_pages *pcp)
+{
+	pcp_spin_unlock_nopin(pcp);
+}
+
+struct per_cpu_pages *rust_helper_percpu_pcp_for_cpu(struct zone *zone,
+						     unsigned int cpu)
+{
+	return per_cpu_ptr(zone->per_cpu_pageset, cpu);
+}
+
+int rust_helper_percpu_order_to_pindex(int migratetype, unsigned int order)
+{
+	return order_to_pindex(migratetype, order);
+}
+
+struct page *rust_helper_percpu_rmqueue_pcplist_raw(struct zone *zone,
+						    unsigned int order,
+						    int migratetype,
+						    unsigned int alloc_flags,
+						    struct per_cpu_pages *pcp,
+						    struct list_head *list)
+{
+	return __rmqueue_pcplist(zone, order, migratetype, alloc_flags, pcp,
+				 list);
+}
+
+void rust_helper_percpu_account_alloc(struct zone *preferred_zone,
+				      struct zone *zone, struct page *page,
+				      unsigned int order)
+{
+	__count_zid_vm_events(PGALLOC, page_zonenum(page), 1 << order);
+	zone_statistics(preferred_zone, zone, 1);
+}
+
+void rust_helper_percpu_free_bulk(struct zone *zone, int count,
+				  struct per_cpu_pages *pcp, int pindex)
+{
+	free_pcppages_bulk(zone, count, pcp, pindex);
+}
+
+int rust_helper_percpu_read_int(const int *value)
+{
+	return READ_ONCE(*value);
+}
+#endif /* CONFIG_RUST_PERCPU_ALLOCATOR_STATE */
+
+#ifndef CONFIG_RUST_PERCPU_ALLOCATOR_STATE
 /* Lock and remove page from the per-cpu list */
 static struct page *rmqueue_pcplist(struct zone *preferred_zone,
 			struct zone *zone, unsigned int order,
@@ -3719,6 +3832,31 @@ static struct page *rmqueue_pcplist(struct zone *preferred_zone,
 	}
 	return page;
 }
+#endif /* !CONFIG_RUST_PERCPU_ALLOCATOR_STATE */
+
+#ifdef CONFIG_PERCPU_ALLOCATOR_STATE_KUNIT_TEST
+struct page *percpu_allocator_state_test_acquire(struct zone *zone,
+						 unsigned int order,
+						 int migratetype,
+						 unsigned int alloc_flags)
+{
+	return rmqueue_pcplist(zone, zone, order, migratetype, alloc_flags);
+}
+
+int percpu_allocator_state_test_bulk(struct zone *zone, unsigned int order,
+				     unsigned long count,
+				     struct list_head *list, int migratetype,
+				     unsigned int alloc_flags)
+{
+	return rmqueue_bulk(zone, order, count, list, migratetype, alloc_flags);
+}
+
+void percpu_allocator_state_test_drain_pages_zone(unsigned int cpu,
+						  struct zone *zone)
+{
+	drain_pages_zone(cpu, zone);
+}
+#endif
 
 /*
  * Allocate a page from the given zone.

@@ -4094,6 +4094,20 @@ config PCP_PAGE_LIFECYCLE_KUNIT_TEST
 
 	  If unsure, say N.
 
+config PERCPU_ALLOCATOR_STATE_KUNIT_TEST
+	bool "KUnit test for per-CPU allocator state" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit tests for per-CPU allocator batch refill,
+	  page-list allocation, high-watermark decay, zone drain, CPU drain,
+	  failure recovery, and concurrent allocation.
+
+	  The behavior cases run with either the C implementation or the native
+	  Rust implementation selected.
+
+	  If unsure, say N.
+
 config PAGE_POOL_LIFECYCLE_KUNIT_TEST
 	bool "KUnit test for page-pool lifecycle" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y && PAGE_POOL

@@ -175,6 +175,7 @@ more details.
     native-wave6-boundary-inventory
     native-wave6-buddy-block-selection-state
     native-wave6-pageblock-migratetype-state
+    native-wave6-percpu-allocator-state
     native-wave6-roadmap
     native-wave6-zone-watermark-state
     native-port-coverage

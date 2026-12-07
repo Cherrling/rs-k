@@ -1821,6 +1821,42 @@ Pageblock migratetype state
   passes 32 adjacent page allocator cases. Production SMP4 reaches the
   expected missing-root-filesystem panic.
 
+Per-CPU allocator state
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-wave6-percpu-allocator-state`.
+
+  Rust directly defines ``rmqueue_bulk()``, ``rmqueue_pcplist()``,
+  ``decay_pcp_high()``, ``drain_pages_zone()``, and, with NUMA,
+  ``drain_zone_pages()``. Rust owns zone-lock acquisition and trylock
+  selection, bulk buddy removal and list insertion order, per-CPU page-list
+  locking and selection, free-count decay, page-list refill and accounting
+  order, high-watermark decay, bounded zone and CPU drain batches, and failure
+  recovery. C retains page, zone, free-area, and PCP layouts, lock and
+  CPU-pinning primitives, buddy removal, the Wave 5 page-list and bulk-release
+  bodies, VM events, zone statistics, NUMA layout access, shared ABI values,
+  and the complete fallback. Fifteen narrow helpers expose one lock,
+  primitive, layout operation, accounting operation, or read each.
+
+  Test: Native, Native with CMA, fallback, C-only, KASAN, KCSAN, and
+  PREEMPT_RT with lockdep passed the focused suite at SMP1 and SMP4. The 14
+  boots passed 59 cases with seven expected SMP1 concurrency skips and no
+  failures. Native classes cover high-watermark policy, zone-lock trylock
+  failure, successful bulk refill, page-list refill, real NUMA zone drain,
+  repeated CPU drain, failure recovery, and four-worker concurrency. KASAN,
+  KCSAN, and lockdep reported no diagnostics. Native SMP4 passed 25 adjacent
+  PCP, pageblock, and page allocation cases. Production SMP4 reached the
+  expected missing-root-filesystem panic with KUnit disabled.
+
+  Risk: A missing CPU pin or wrong PCP lock order can race a concurrent drain
+  and corrupt a page list. A wrong list index or insertion order can change
+  physical-page ordering. A wrong high-watermark floor can retain excess
+  pages or drain below the configured minimum. A changed Wave 5 page-list or
+  bulk-release contract can compose two individually correct native states
+  incorrectly. The exit condition is one production definition per entry in
+  every configuration class, unchanged layout and lock contracts, and a clean
+  focused, adjacent, diagnostic, and symbol matrix.
+
 Folio page-cache classification
   Status: ``migrated``.
 

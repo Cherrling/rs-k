@@ -24499,6 +24499,7 @@ F:	Documentation/rust/native-wave5-ww-mutex-state.rst
 F:	Documentation/rust/native-wave6-boundary-inventory.rst
 F:	Documentation/rust/native-wave6-buddy-block-selection-state.rst
 F:	Documentation/rust/native-wave6-pageblock-migratetype-state.rst
+F:	Documentation/rust/native-wave6-percpu-allocator-state.rst
 F:	Documentation/rust/native-wave6-roadmap.rst
 F:	Documentation/rust/native-wave6-zone-watermark-state.rst
 F:	Documentation/rust/native-workqueue-pool-lifecycle.rst
@@ -24544,6 +24545,8 @@ F:	include/linux/list-lru-memcg-state-rust.h
 F:	include/linux/list_lru-rust.h
 F:	include/linux/lockref-rust.h
 F:	include/linux/mutex-rust.h
+F:	include/linux/pageblock-migratetype-state-rust.h
+F:	include/linux/percpu-allocator-state-rust.h
 F:	include/linux/percpu-refcount-rust.h
 F:	include/linux/pid-allocation-rust.h
 F:	include/linux/pid-association-rust.h
@@ -24658,6 +24661,8 @@ F:	lib/tests/test_mm_lifetime.c
 F:	lib/tests/test_mm_lifetime_state.c
 F:	lib/tests/test_completion.c
 F:	lib/tests/test_mutex.c
+F:	lib/tests/test_pageblock_migratetype_state.c
+F:	lib/tests/test_percpu_allocator_state.c
 F:	lib/tests/test_percpu_refcount.c
 F:	lib/tests/test_pid_allocation.c
 F:	lib/tests/test_pid_association.c
@@ -24754,6 +24759,8 @@ F:	rust/kernel/llist.rs
 F:	rust/kernel/list_lru.rs
 F:	rust/kernel/lockref.rs
 F:	rust/kernel/mutex_core.rs
+F:	rust/kernel/pageblock_migratetype_state.rs
+F:	rust/kernel/percpu_allocator_state.rs
 F:	rust/kernel/percpu_refcount.rs
 F:	rust/kernel/ptrace_stop_continue.rs
 F:	rust/kernel/rcu_callback_lifecycle.rs

@@ -66,7 +66,7 @@ Stage G moves the admission and selection state around the page allocator.
      - Complete
    * - ``percpu-allocator-state``
      - Per-CPU page-list refill, drain, and batch selection
-     - Pending
+     - Complete
    * - ``vmalloc-space-state``
      - Virtual allocation search, alignment, and free-space state
      - Pending

@@ -202,13 +202,87 @@ helpers exist in every Native configuration. Two warning helpers exist only
 with memory isolation. The complete C implementation is selected by
 ``CONFIG_RUST_PAGEBLOCK_MIGRATETYPE_STATE=n``.
 
+Per-CPU allocator state
+-----------------------
+
+The package document is
+:doc:`native-wave6-percpu-allocator-state`.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - Page, zone, free-area, and PCP layouts
+     - MM
+     - Shared allocator data
+     - Focused and adjacent allocator suites
+   * - Zone lock
+     - MM
+     - Existing interrupt-safe lock primitive
+     - Bulk refill and concurrent allocation
+   * - Per-CPU page lock and CPU pinning
+     - MM
+     - Existing local-lock contract
+     - Refill, drain, and concurrent allocation
+   * - ``__rmqueue()``
+     - MM
+     - Lower buddy removal primitive
+     - Bulk refill
+   * - Wave 5 page-list refill
+     - MM
+     - Earlier native page-list state
+     - Refill and page allocation suites
+   * - Wave 5 bulk release
+     - MM
+     - Earlier native free-list state
+     - Decay and drain cases
+   * - VM events and zone statistics
+     - MM
+     - Existing accounting primitives
+     - Successful allocation and diagnostics
+   * - ``ALLOC_*``, migration, and list values
+     - MM
+     - Shared C caller contract
+     - File-scope ``static_assert()`` checks
+   * - NUMA per-CPU layout access
+     - MM
+     - Existing topology storage
+     - Zone and CPU drain cases
+   * - Complete C fallback
+     - MM
+     - Disabled and C-only builds
+     - Fallback and C-only suite
+   * - Test-only allocation and drain wrappers
+     - MM
+     - Reach static C fallback bodies from KUnit
+     - Focused build and boot matrix
+
+The layout risk is a PCP field or list offset change that makes Rust read or
+update the wrong state. The locking risk is a missing CPU pin, zone-lock
+misuse, or page-list unlock order change. The refill risk is a list index,
+insertion-order, or accounting-order mismatch. The drain risk is a wrong
+batch bound that leaves pages pending or releases too many pages at once. The
+composition risk is a changed Wave 5 page-list or bulk-release contract.
+
+The exit condition for each boundary is a clean focused, adjacent, diagnostic,
+and symbol matrix after a layout or contract change. The helpers must retain
+one lock, primitive, layout operation, accounting operation, or read. A
+helper must not select a list, choose a drain size, or forward a complete
+production entry to C.
+
+The five production entries, fifteen helpers, two test wrappers, and Rust
+test controls remain unexported. The complete C implementation is selected by
+``CONFIG_RUST_PERCPU_ALLOCATOR_STATE=n``.
+
 Pending boundaries
 ------------------
 
 The remaining Stage G and later packages add their retained boundaries as
 each package passes its audit and focused matrix:
 
-* ``percpu-allocator-state``.
 * ``vmalloc-space-state``.
 * ``memory-hotplug-section-state``.
 

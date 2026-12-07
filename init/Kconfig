@@ -4154,6 +4154,25 @@ config RUST_PCP_PAGE_LIFECYCLE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_PERCPU_ALLOCATOR_STATE
+	bool "Rust implementation of per-CPU allocator state"
+	depends on RUST
+	default y
+	help
+	  Use Rust to directly define the per-CPU allocator batch refill,
+	  page-list allocation, high-watermark decay, and zone or CPU drain
+	  entries.
+
+	  Rust owns zone-lock selection, batch refill order, high-watermark
+	  decay, per-CPU locking, drain batching, and accounting order.
+
+	  C retains page, zone, and per-CPU page layouts, lock and CPU-pinning
+	  primitives, buddy selection, page-list primitives, VM events, NUMA
+	  layout access, and the complete fallback.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_PAGE_POOL_LIFECYCLE
 	bool "Rust implementation of page-pool lifecycle"
 	depends on RUST && PAGE_POOL

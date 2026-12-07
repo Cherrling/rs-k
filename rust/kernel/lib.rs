@@ -87,6 +87,8 @@ mod buddy_zone_allocator_state;
 mod buddy_block_selection_state;
 #[cfg(CONFIG_RUST_PAGEBLOCK_MIGRATETYPE_STATE)]
 mod pageblock_migratetype_state;
+#[cfg(CONFIG_RUST_PERCPU_ALLOCATOR_STATE)]
+mod percpu_allocator_state;
 #[cfg(CONFIG_RUST_BTREE)]
 mod btree;
 pub mod bug;

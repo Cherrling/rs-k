@@ -1288,6 +1288,11 @@ rust_unexported_symbols := \
 	free_pcppages_bulk \
 	free_frozen_page_commit \
 	__rmqueue_pcplist \
+	rmqueue_bulk \
+	rmqueue_pcplist \
+	decay_pcp_high \
+	drain_pages_zone \
+	drain_zone_pages \
 	rust_pcp_page_test_reset \
 	rust_pcp_page_test_count \
 	page_pool_inflight \
@@ -1784,6 +1789,10 @@ rust_unexported_symbols := \
 	rust_pageblock_migratetype_state_test_count \
 	rust_pageblock_migratetype_state_test_failure_count \
 	rust_pageblock_migratetype_state_test_fail_next \
+	rust_percpu_allocator_state_test_reset \
+	rust_percpu_allocator_state_test_count \
+	rust_percpu_allocator_state_test_failure_count \
+	rust_percpu_allocator_state_test_fail_next \
 	rust_folio_page_cache_state_test_reset \
 	rust_folio_page_cache_state_test_count \
 	rust_reclaim_migration_writeback_state_test_reset \
