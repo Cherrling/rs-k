@@ -1862,6 +1862,28 @@ config RUST_BUDDY_ZONE_ALLOCATOR_STATE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_ZONE_WATERMARK_STATE
+	bool "Rust implementation of zone watermark state"
+	depends on RUST && MMU
+	default y
+	help
+	  Use Rust to directly define the production __zone_watermark_ok(),
+	  zone_watermark_ok(), and zone_watermark_fast() entries.
+
+	  Rust owns unusable-page accounting, minimum, reserve, non-blocking,
+	  and OOM admission order, low-memory protection, suitable-order
+	  selection, CMA and high-atomic reservoirs, fast-path clamping, and
+	  watermark-boost exceptions.
+
+	  The zone and free-area layouts, zone statistics, atomic highatomic
+	  reads, free-list queries, and complete C implementation remain in C.
+
+	  The complete C implementation remains available when this option is
+	  disabled.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_FOLIO_PAGE_CACHE_STATE
 	bool "Rust implementation of folio page-cache classification state"
 	depends on RUST && MMU

@@ -175,6 +175,7 @@
 #include <linux/page-fault-core-rust.h>
 #include <linux/page-frag-lifecycle-rust.h>
 #include <linux/pcp-page-lifecycle-rust.h>
+#include <linux/zone-watermark-state-rust.h>
 #include <linux/page-pool-lifecycle-rust.h>
 #include <linux/page-folio-release-rust.h>
 #include <linux/eventpoll-ready-list-rust.h>

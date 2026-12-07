@@ -674,6 +674,8 @@ mod xarray_split;
 mod xarray_squash;
 #[cfg(CONFIG_RUST_XARRAY_STORE)]
 mod xarray_store;
+#[cfg(CONFIG_RUST_ZONE_WATERMARK_STATE)]
+mod zone_watermark_state;
 
 #[doc(hidden)]
 pub use bindings;

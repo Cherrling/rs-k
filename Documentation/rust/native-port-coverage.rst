@@ -1712,6 +1712,42 @@ Buddy and zone allocator state
   in every configuration class, unchanged ordinary exports, a clean focused
   and diagnostic matrix, and a successful production ABI probe.
 
+Zone watermark admission state
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-wave6-zone-watermark-state`.
+
+  Rust directly defines ``__zone_watermark_ok()``,
+  ``zone_watermark_ok()``, and ``zone_watermark_fast()``. Rust owns
+  unusable-page accounting, minimum, reserve, non-blocking, and OOM order,
+  low-memory protection, suitable-order selection, normal, CMA, and
+  high-atomic reservoir visibility, the order-zero fast-path clamp, and
+  watermark-boost exceptions. C retains zone and free-area layouts, zone
+  statistics, the high-atomic counter, free-list queries, ABI constants, and
+  the complete fallback. Four narrow C helpers read statistics and test one
+  free-list query.
+
+  Test: Native, Native with CMA, fallback, C-only, KASAN, KCSAN, and
+  PREEMPT_RT with lockdep passed the focused suite at SMP1 and SMP4. The 14
+  focused boots passed 115 cases with seven expected SMP1 concurrency skips.
+  The suite covers admission boundaries, reserve order, suitable orders,
+  CMA and high-atomic reservoirs, fast-path clamping, watermark boost,
+  invalid requests, failure recovery, and four concurrent workers. A
+  production image without test selectors built with ``W=1`` and reached the
+  expected missing-root-filesystem panic.
+
+  Symbol inspection shows that the Native, CMA, KASAN, KCSAN, PREEMPT_RT,
+  and production images define all three production entries in
+  ``rust/kernel.o``. Fallback and C-only retain the original C definitions.
+  The three production entries and four helpers remain unexported.
+
+  Risk: A wrong reserve order can admit an allocation below the selected
+  watermark. A missing reservoir exclusion can consume protected pages. A
+  wrong suitable-order or fast-path decision can hide a valid block or
+  approve an unusable block. The exit condition is one production definition
+  per entry in every configuration class, unchanged watermark and
+  free-list contracts, and a clean focused and diagnostic matrix.
+
 Folio page-cache classification
   Status: ``migrated``.
 

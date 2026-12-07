@@ -24496,6 +24496,9 @@ F:	Documentation/rust/native-wave5-tcp-option-congestion-state.rst
 F:	Documentation/rust/native-wave5-timer-wheel-state-hotplug.rst
 F:	Documentation/rust/native-wave5-waitqueue-swait-rcuwait-state.rst
 F:	Documentation/rust/native-wave5-ww-mutex-state.rst
+F:	Documentation/rust/native-wave6-boundary-inventory.rst
+F:	Documentation/rust/native-wave6-roadmap.rst
+F:	Documentation/rust/native-wave6-zone-watermark-state.rst
 F:	Documentation/rust/native-workqueue-pool-lifecycle.rst
 F:	Documentation/rust/native-workqueue-work-lifecycle.rst
 F:	Documentation/rust/rwlock.rst
@@ -24593,6 +24596,7 @@ F:	include/linux/wait-rust.h
 F:	include/linux/workqueue-rust.h
 F:	include/linux/ww_mutex.h
 F:	include/linux/xarray-rust.h
+F:	include/linux/zone-watermark-state-rust.h
 F:	include/trace/events/rust_sample.h
 F:	kernel/locking/mutex-debug.c
 F:	kernel/locking/mutex.c
@@ -24704,6 +24708,7 @@ F:	lib/tests/test_wait_bit.c
 F:	lib/tests/test_waitqueue.c
 F:	lib/tests/test_workqueue_pool_lifecycle.c
 F:	lib/tests/test_workqueue_work_lifecycle.c
+F:	lib/tests/test_zone_watermark_state.c
 F:	rust/
 F:	rust/helpers/bio_request_state.c
 F:	rust/helpers/klist.c
@@ -24781,6 +24786,7 @@ F:	rust/kernel/wait_bit_core.rs
 F:	rust/kernel/waitqueue_core.rs
 F:	rust/kernel/workqueue_pool_lifecycle.rs
 F:	rust/kernel/workqueue_work_lifecycle.rs
+F:	rust/kernel/zone_watermark_state.rs
 F:	samples/rust/
 F:	scripts/*rust*
 F:	tools/testing/selftests/copy_mm/

@@ -48,6 +48,7 @@
 #include <linux/page_owner.h>
 #include <linux/page-alloc-free-rust.h>
 #include <linux/pcp-page-lifecycle-rust.h>
+#include <linux/zone-watermark-state-rust.h>
 #include <linux/page_table_check.h>
 #include <linux/memcontrol.h>
 #include <linux/ftrace.h>
@@ -3769,18 +3770,62 @@ static inline long __zone_watermark_unusable_free(struct zone *z,
 	return unusable_free;
 }
 
+#ifdef CONFIG_RUST_ZONE_WATERMARK_STATE
+static_assert(RUST_ZONE_WATERMARK_ALLOC_WMARK_MIN == ALLOC_WMARK_MIN);
+static_assert(RUST_ZONE_WATERMARK_ALLOC_WMARK_MASK == ALLOC_WMARK_MASK);
+static_assert(RUST_ZONE_WATERMARK_ALLOC_NO_WATERMARKS == ALLOC_NO_WATERMARKS);
+static_assert(RUST_ZONE_WATERMARK_ALLOC_OOM == ALLOC_OOM);
+static_assert(RUST_ZONE_WATERMARK_ALLOC_NON_BLOCK == ALLOC_NON_BLOCK);
+static_assert(RUST_ZONE_WATERMARK_ALLOC_MIN_RESERVE == ALLOC_MIN_RESERVE);
+static_assert(RUST_ZONE_WATERMARK_ALLOC_CMA == ALLOC_CMA);
+static_assert(RUST_ZONE_WATERMARK_ALLOC_HIGHATOMIC == ALLOC_HIGHATOMIC);
+static_assert(RUST_ZONE_WATERMARK_ALLOC_RESERVES == ALLOC_RESERVES);
+static_assert(RUST_ZONE_WATERMARK_MIGRATE_PCPTYPES == MIGRATE_PCPTYPES);
+static_assert(RUST_ZONE_WATERMARK_MIGRATE_HIGHATOMIC == MIGRATE_HIGHATOMIC);
+static_assert(RUST_ZONE_WATERMARK_NR_PAGE_ORDERS == NR_PAGE_ORDERS);
+
+long rust_helper_zone_watermark_free_pages(struct zone *zone)
+{
+	return zone_page_state(zone, NR_FREE_PAGES);
+}
+
+unsigned long rust_helper_zone_watermark_highatomic_free(struct zone *zone)
+{
+	return READ_ONCE(zone->nr_free_highatomic);
+}
+
+#ifdef CONFIG_CMA
+long rust_helper_zone_watermark_free_cma_pages(struct zone *zone)
+{
+	return zone_page_state(zone, NR_FREE_CMA_PAGES);
+}
+#endif
+
+bool rust_helper_zone_watermark_free_area_empty(struct zone *zone,
+						unsigned int order,
+						int migratetype)
+{
+	return free_area_empty(&zone->free_area[order], migratetype);
+}
+#endif /* CONFIG_RUST_ZONE_WATERMARK_STATE */
+
 /*
  * Return true if free base pages are above 'mark'. For high-order checks it
  * will return true of the order-0 watermark is reached and there is at least
  * one free page of a suitable size. Checking now avoids taking the zone lock
  * to check in the allocation paths if no pages are free.
  */
+#ifndef CONFIG_RUST_ZONE_WATERMARK_STATE
 bool __zone_watermark_ok(struct zone *z, unsigned int order, unsigned long mark,
 			 int highest_zoneidx, unsigned int alloc_flags,
 			 long free_pages)
 {
 	long min = mark;
 	int o;
+
+	if (order >= NR_PAGE_ORDERS || highest_zoneidx < 0 ||
+	    highest_zoneidx >= MAX_NR_ZONES)
+		return false;
 
 	/* free_pages may go negative - that's OK */
 	free_pages -= __zone_watermark_unusable_free(z, order, alloc_flags);
@@ -3859,12 +3904,18 @@ bool zone_watermark_ok(struct zone *z, unsigned int order, unsigned long mark,
 	return __zone_watermark_ok(z, order, mark, highest_zoneidx, alloc_flags,
 					zone_page_state(z, NR_FREE_PAGES));
 }
+#endif /* !CONFIG_RUST_ZONE_WATERMARK_STATE */
 
+#ifndef CONFIG_RUST_ZONE_WATERMARK_STATE
 static inline bool zone_watermark_fast(struct zone *z, unsigned int order,
 				unsigned long mark, int highest_zoneidx,
 				unsigned int alloc_flags, gfp_t gfp_mask)
 {
 	long free_pages;
+
+	if (order >= NR_PAGE_ORDERS || highest_zoneidx < 0 ||
+	    highest_zoneidx >= MAX_NR_ZONES)
+		return false;
 
 	free_pages = zone_page_state(z, NR_FREE_PAGES);
 
@@ -3904,6 +3955,17 @@ static inline bool zone_watermark_fast(struct zone *z, unsigned int order,
 
 	return false;
 }
+#endif /* !CONFIG_RUST_ZONE_WATERMARK_STATE */
+
+#ifdef CONFIG_ZONE_WATERMARK_STATE_KUNIT_TEST
+bool zone_watermark_fast_for_test(struct zone *z, unsigned int order,
+				  unsigned long mark, int highest_zoneidx,
+				  unsigned int alloc_flags, gfp_t gfp_mask)
+{
+	return zone_watermark_fast(z, order, mark, highest_zoneidx, alloc_flags,
+				   gfp_mask);
+}
+#endif
 
 #ifdef CONFIG_NUMA
 int __read_mostly node_reclaim_distance = RECLAIM_DISTANCE;

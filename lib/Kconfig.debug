@@ -3858,6 +3858,22 @@ config BUDDY_ZONE_ALLOCATOR_STATE_KUNIT_TEST
 
 	  If unsure, say N.
 
+config ZONE_WATERMARK_STATE_KUNIT_TEST
+	bool "KUnit test for zone watermark state" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y && MMU
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit tests for watermark boundaries, low-memory
+	  protection, reserve admission order, suitable orders, CMA and
+	  high-atomic reservoirs, the order-zero fast path, watermark boost,
+	  failure recovery, and concurrent checks.
+
+	  The behavior cases run with either the C implementation or the native
+	  Rust implementation selected. Rust failure injection and observation
+	  counters run only with the native implementation.
+
+	  If unsure, say N.
+
 config FOLIO_PAGE_CACHE_STATE_KUNIT_TEST
 	bool "KUnit test for folio page-cache classification state" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y && MMU
