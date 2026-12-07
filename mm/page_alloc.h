@@ -11,6 +11,7 @@
 #include <linux/nodemask.h>
 #include <linux/types.h>
 #include <linux/buddy-block-selection-state-rust.h>
+#include <linux/pageblock-migratetype-state-rust.h>
 
 #define ALLOC_DEFAULT		0
 /* The ALLOC_WMARK bits are used as an index to zone->watermark */

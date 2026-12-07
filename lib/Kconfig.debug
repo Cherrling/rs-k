@@ -3889,6 +3889,22 @@ config BUDDY_BLOCK_SELECTION_STATE_KUNIT_TEST
 
 	  If unsure, say N.
 
+config PAGEBLOCK_MIGRATETYPE_STATE_KUNIT_TEST
+	bool "KUnit test for pageblock migratetype state" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y && MMU
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit tests for pageblock migration-type and
+	  standalone-bit reads, writes, invalid-bit classification, isolation
+	  guards, mobility normalization, failure recovery, and concurrent
+	  classification.
+
+	  The behavior cases run with either the C implementation or the native
+	  Rust implementation selected. Rust policy and failure-injection cases
+	  run only with the native implementation.
+
+	  If unsure, say N.
+
 config FOLIO_PAGE_CACHE_STATE_KUNIT_TEST
 	bool "KUnit test for folio page-cache classification state" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y && MMU

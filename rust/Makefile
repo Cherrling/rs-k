@@ -1268,6 +1268,12 @@ rust_unexported_symbols := \
 	zone_watermark_fast \
 	__rmqueue_smallest \
 	find_suitable_fallback \
+	get_pfnblock_migratetype \
+	get_pfnblock_bit \
+	set_pfnblock_bit \
+	clear_pfnblock_bit \
+	set_pageblock_migratetype \
+	init_pageblock_migratetype \
 	devres_node_add \
 	devres_node_remove \
 	rust_devres_resource_state_test_reset \
@@ -1769,6 +1775,15 @@ rust_unexported_symbols := \
 	rust_buddy_block_selection_test_count \
 	rust_buddy_block_selection_test_failure_count \
 	rust_buddy_block_selection_test_fail_next \
+	rust_pageblock_migratetype_state_test_is_standalone \
+	rust_pageblock_migratetype_state_test_normalize \
+	rust_pageblock_migratetype_state_test_decode \
+	rust_pageblock_migratetype_state_test_merge \
+	rust_pageblock_migratetype_state_test_update \
+	rust_pageblock_migratetype_state_test_reset \
+	rust_pageblock_migratetype_state_test_count \
+	rust_pageblock_migratetype_state_test_failure_count \
+	rust_pageblock_migratetype_state_test_fail_next \
 	rust_folio_page_cache_state_test_reset \
 	rust_folio_page_cache_state_test_count \
 	rust_reclaim_migration_writeback_state_test_reset \

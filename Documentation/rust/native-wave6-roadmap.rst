@@ -63,7 +63,7 @@ Stage G moves the admission and selection state around the page allocator.
      - Complete
    * - ``pageblock-migratetype-state``
      - Pageblock migratetype and fallback-type transitions
-     - Pending
+     - Complete
    * - ``percpu-allocator-state``
      - Per-CPU page-list refill, drain, and batch selection
      - Pending

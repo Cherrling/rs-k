@@ -355,10 +355,12 @@ static inline int pfn_to_bitidx(const struct page *page, unsigned long pfn)
 	return (pfn >> pageblock_order) * NR_PAGEBLOCK_BITS;
 }
 
+#ifndef CONFIG_RUST_PAGEBLOCK_MIGRATETYPE_STATE
 static __always_inline bool is_standalone_pb_bit(enum pageblock_bits pb_bit)
 {
 	return pb_bit >= PB_compact_skip && pb_bit < __NR_PAGEBLOCK_BITS;
 }
+#endif
 
 static __always_inline void
 get_pfnblock_bitmap_bitidx(const struct page *page, unsigned long pfn,
@@ -382,6 +384,84 @@ get_pfnblock_bitmap_bitidx(const struct page *page, unsigned long pfn,
 	*bitmap_word = &bitmap[word_bitidx];
 }
 
+#ifdef CONFIG_RUST_PAGEBLOCK_MIGRATETYPE_STATE
+static_assert(PAGEBLOCK_MIGRATETYPE_MASK == RUST_PAGEBLOCK_MIGRATETYPE_MASK);
+static_assert(__NR_PAGEBLOCK_BITS == RUST_PAGEBLOCK_NR_BITS);
+static_assert(PAGEBLOCK_ISO_MASK == RUST_PAGEBLOCK_ISO_MASK);
+static_assert(PB_compact_skip == RUST_PAGEBLOCK_STANDALONE_START);
+
+unsigned long rust_helper_pageblock_pfn(const struct page *page)
+{
+	return page_to_pfn(page);
+}
+
+void rust_helper_pageblock_word_and_bitidx(const struct page *page,
+					   unsigned long pfn,
+					   unsigned long **bitmap_word,
+					   unsigned long *bitidx)
+{
+	get_pfnblock_bitmap_bitidx(page, pfn, bitmap_word, bitidx);
+}
+
+unsigned long rust_helper_pageblock_read_word(unsigned long *bitmap_word)
+{
+	return READ_ONCE(*bitmap_word);
+}
+
+void rust_helper_pageblock_update_word(unsigned long *bitmap_word,
+				       unsigned long bitidx,
+				       unsigned long flags, unsigned long mask)
+{
+	unsigned long word;
+
+	mask <<= bitidx;
+	flags <<= bitidx;
+
+	word = READ_ONCE(*bitmap_word);
+	do {
+	} while (!try_cmpxchg(bitmap_word, &word, (word & ~mask) | flags));
+}
+
+bool rust_helper_pageblock_test_bit(unsigned long *bitmap_word,
+				    unsigned long bitidx)
+{
+	return test_bit(bitidx, bitmap_word);
+}
+
+void rust_helper_pageblock_set_bit(unsigned long *bitmap_word,
+				   unsigned long bitidx)
+{
+	set_bit(bitidx, bitmap_word);
+}
+
+void rust_helper_pageblock_clear_bit(unsigned long *bitmap_word,
+				     unsigned long bitidx)
+{
+	clear_bit(bitidx, bitmap_word);
+}
+
+bool rust_helper_pageblock_mobility_disabled(void)
+{
+	return READ_ONCE(page_group_by_mobility_disabled);
+}
+
+void rust_helper_pageblock_warn_invalid_bit(void)
+{
+	WARN_ON_ONCE(1);
+}
+
+#ifdef CONFIG_MEMORY_ISOLATION
+void rust_helper_pageblock_warn_isolate_migratetype(void)
+{
+	VM_WARN_ONCE(1, "Use set_pageblock_isolate() for pageblock isolation");
+}
+
+void rust_helper_pageblock_warn_active_isolate(void)
+{
+	VM_WARN_ONCE(1, "Use clear_pageblock_isolate() to unisolate pageblock");
+}
+#endif
+#endif /* CONFIG_RUST_PAGEBLOCK_MIGRATETYPE_STATE */
 
 /**
  * __get_pfnblock_flags_mask - Return the requested group of flags for
@@ -392,6 +472,8 @@ get_pfnblock_bitmap_bitidx(const struct page *page, unsigned long pfn,
  *
  * Return: pageblock_bits flags
  */
+#if !defined(CONFIG_RUST_PAGEBLOCK_MIGRATETYPE_STATE) || \
+	defined(CONFIG_MEMORY_ISOLATION)
 static unsigned long __get_pfnblock_flags_mask(const struct page *page,
 					       unsigned long pfn,
 					       unsigned long mask)
@@ -409,7 +491,9 @@ static unsigned long __get_pfnblock_flags_mask(const struct page *page,
 	word = READ_ONCE(*bitmap_word);
 	return (word >> bitidx) & mask;
 }
+#endif
 
+#ifndef CONFIG_RUST_PAGEBLOCK_MIGRATETYPE_STATE
 /**
  * get_pfnblock_bit - Check if a standalone bit of a pageblock is set
  * @page: The page within the block of interest
@@ -456,7 +540,9 @@ get_pfnblock_migratetype(const struct page *page, unsigned long pfn)
 #endif
 	return flags & PAGEBLOCK_MIGRATETYPE_MASK;
 }
+#endif /* !CONFIG_RUST_PAGEBLOCK_MIGRATETYPE_STATE */
 
+#ifndef CONFIG_RUST_PAGEBLOCK_MIGRATETYPE_STATE
 /**
  * __set_pfnblock_flags_mask - Set the requested group of flags for
  * a pageblock_nr_pages block of pages
@@ -521,7 +607,9 @@ void clear_pfnblock_bit(const struct page *page, unsigned long pfn,
 
 	clear_bit(bitidx + pb_bit, bitmap_word);
 }
+#endif /* !CONFIG_RUST_PAGEBLOCK_MIGRATETYPE_STATE */
 
+#ifndef CONFIG_RUST_PAGEBLOCK_MIGRATETYPE_STATE
 /**
  * set_pageblock_migratetype - Set the migratetype of a pageblock
  * @page: The page within the block of interest
@@ -574,6 +662,7 @@ void __meminit init_pageblock_migratetype(struct page *page,
 	__set_pfnblock_flags_mask(page, page_to_pfn(page), flags,
 				  PAGEBLOCK_MIGRATETYPE_MASK | PAGEBLOCK_ISO_MASK);
 }
+#endif /* !CONFIG_RUST_PAGEBLOCK_MIGRATETYPE_STATE */
 
 #ifdef CONFIG_DEBUG_VM
 static int page_outside_zone_boundaries(struct zone *zone, struct page *page)

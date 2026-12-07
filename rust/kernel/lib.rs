@@ -85,6 +85,8 @@ mod brk;
 mod buddy_zone_allocator_state;
 #[cfg(CONFIG_RUST_BUDDY_BLOCK_SELECTION_STATE)]
 mod buddy_block_selection_state;
+#[cfg(CONFIG_RUST_PAGEBLOCK_MIGRATETYPE_STATE)]
+mod pageblock_migratetype_state;
 #[cfg(CONFIG_RUST_BTREE)]
 mod btree;
 pub mod bug;

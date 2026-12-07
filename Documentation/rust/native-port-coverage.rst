@@ -1787,6 +1787,40 @@ Buddy block selection state
   class, unchanged order and free-list contracts, and a clean focused,
   adjacent, diagnostic, and symbol matrix.
 
+Pageblock migratetype state
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-wave6-pageblock-migratetype-state`.
+
+  Rust directly defines ``get_pfnblock_migratetype()``,
+  ``get_pfnblock_bit()``, ``set_pfnblock_bit()``,
+  ``clear_pfnblock_bit()``, ``set_pageblock_migratetype()``, and
+  ``init_pageblock_migratetype()``. Rust owns standalone-bit validation,
+  migration-type and isolation decoding, mobility normalization, explicit
+  isolation rejection, warning-and-continue behavior for an active isolation
+  bit, masked flag replacement, isolation clearing, optional isolation
+  initialization, standalone bit changes, invalid-page rejection, and
+  failure recovery. C retains sparse-section and zone bitmap geometry,
+  consistent reads, compare-exchange or bit operations, pageblock and
+  isolation warnings, mobility policy reads, page conversion, shared
+  constants, and the complete fallback. Nine unconditional helpers and two
+  memory-isolation helpers expose one primitive or diagnostic each.
+
+  Risk: A wrong in-word bit index can change an adjacent pageblock. An
+  isolation guard that returns can prevent the original masked update from
+  clearing an active isolation bit. A missing mask can preserve stale
+  isolation state. The exit condition is one production definition per entry
+  in every configuration class, unchanged bitmap and isolation contracts, and
+  a clean focused, adjacent, diagnostic, and symbol matrix.
+
+  Test: Native, Native CMA, KASAN, KCSAN, and PREEMPT_RT with lockdep pass
+  five behavior cases and skip the SMP1 concurrency case. The same classes
+  pass all six cases on SMP4. Fallback and C-only pass one behavior case and
+  skip SMP1 concurrency, then pass both cases on SMP4. The 14 focused boots
+  total 61 passes, five expected skips, and zero failures. Native SMP4 also
+  passes 32 adjacent page allocator cases. Production SMP4 reaches the
+  expected missing-root-filesystem panic.
+
 Folio page-cache classification
   Status: ``migrated``.
 

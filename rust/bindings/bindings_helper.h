@@ -46,6 +46,7 @@
 #include <linux/bio-request-state-rust.h>
 #include <linux/buddy-zone-allocator-state-rust.h>
 #include <linux/buddy-block-selection-state-rust.h>
+#include <linux/pageblock-migratetype-state-rust.h>
 #include <linux/netdev-lifecycle-rust.h>
 #include <linux/netfilter-hook-state-rust.h>
 #include <linux/netfilter.h>

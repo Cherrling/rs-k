@@ -129,13 +129,85 @@ The two production entries and six helpers remain unexported. The complete C
 implementation is selected by
 ``CONFIG_RUST_BUDDY_BLOCK_SELECTION_STATE=n``.
 
+Pageblock migratetype state
+---------------------------
+
+The package document is
+:doc:`native-wave6-pageblock-migratetype-state`.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - Sparse-section and zone bitmap geometry
+     - MM
+     - Shared pageblock storage layout
+     - Focused and adjacent allocator suites
+   * - Pageblock bit count and word alignment
+     - MM
+     - Existing bitmap geometry
+     - Build-time assertions and policy cases
+   * - Consistent bitmap read
+     - MM
+     - Existing concurrency primitive
+     - Read and failure-recovery cases
+   * - Masked compare-exchange update
+     - MM
+     - Existing atomic bitmap primitive
+     - Update helper and set-type cases
+   * - Bit test, set, and clear
+     - MM
+     - Existing architecture bitmap operations
+     - Standalone-bit access cases
+   * - Pageblock and isolation warnings
+     - MM
+     - Existing diagnostic contract
+     - Isolation configuration build and review
+   * - Mobility policy read
+     - MM
+     - Existing allocator policy value
+     - Normalization cases
+   * - Migration, isolation, and bit constants
+     - MM
+     - Shared C caller contract
+     - File-scope ``static_assert()`` checks
+   * - Complete C fallback
+     - MM
+     - Disabled and C-only builds
+     - Fallback and C-only suite
+   * - Test-only update wrapper
+     - MM
+     - Observe a non-zero in-word bit index from KUnit
+     - Native focused suite
+
+The layout risk is a sparse-section or zone bitmap offset change that makes
+Rust access the wrong pageblock word. The bit-index risk is a mismatch
+between the pageblock index, in-word index, and Rust flags. The atomic-update
+risk is a mask shift or compare-exchange loop that changes an adjacent
+pageblock. The isolation risk is a guard that returns before the original
+masked update clears an active isolation bit. The warning risk is a changed
+message or duplicate warning.
+
+The exit condition for each boundary is a clean focused, adjacent, diagnostic,
+and symbol matrix after a layout or contract change. The helpers must retain
+one mapping operation, one storage primitive, one policy read, or one
+diagnostic. A helper must not choose a migration type, choose a standalone-bit
+result, or forward a production entry to C.
+
+The six production entries and eleven possible helpers remain unexported. Nine
+helpers exist in every Native configuration. Two warning helpers exist only
+with memory isolation. The complete C implementation is selected by
+``CONFIG_RUST_PAGEBLOCK_MIGRATETYPE_STATE=n``.
+
 Pending boundaries
 ------------------
 
 The remaining Stage G and later packages add their retained boundaries as
 each package passes its audit and focused matrix:
 
-* ``pageblock-migratetype-state``.
 * ``percpu-allocator-state``.
 * ``vmalloc-space-state``.
 * ``memory-hotplug-section-state``.

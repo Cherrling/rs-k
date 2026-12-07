@@ -1907,6 +1907,28 @@ config RUST_BUDDY_BLOCK_SELECTION_STATE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_PAGEBLOCK_MIGRATETYPE_STATE
+	bool "Rust implementation of pageblock migratetype state"
+	depends on RUST && MMU
+	default y
+	help
+	  Use Rust to directly define the production pageblock migration-type
+	  and standalone-bit entries used by memory setup, allocation,
+	  compaction, isolation, and page reporting.
+
+	  Rust owns bit validation, isolation guards, mobility normalization,
+	  masked flag updates, and standalone bit updates.
+
+	  The pageblock bit-map geometry, bitmap read and update primitives,
+	  diagnostics, mobility policy reads, shared constants, and complete C
+	  implementation remain in C.
+
+	  The complete C implementation remains available when this option is
+	  disabled.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_FOLIO_PAGE_CACHE_STATE
 	bool "Rust implementation of folio page-cache classification state"
 	depends on RUST && MMU
