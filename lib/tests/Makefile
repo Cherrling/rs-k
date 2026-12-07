@@ -104,6 +104,7 @@ obj-$(CONFIG_PAGE_FOLIO_RELEASE_KUNIT_TEST) += page_folio_release_kunit.o
 obj-$(CONFIG_PAGE_ALLOC_FREE_KUNIT_TEST) += page_alloc_free_kunit.o
 obj-$(CONFIG_BUDDY_ZONE_ALLOCATOR_STATE_KUNIT_TEST) += test_buddy_zone_allocator_state.o
 obj-$(CONFIG_ZONE_WATERMARK_STATE_KUNIT_TEST) += test_zone_watermark_state.o
+obj-$(CONFIG_BUDDY_BLOCK_SELECTION_STATE_KUNIT_TEST) += test_buddy_block_selection_state.o
 obj-$(CONFIG_FOLIO_PAGE_CACHE_STATE_KUNIT_TEST) += test_folio_page_cache_state.o
 obj-$(CONFIG_RECLAIM_MIGRATION_WRITEBACK_STATE_KUNIT_TEST) += test_reclaim_migration_writeback_state.o
 obj-$(CONFIG_SLAB_CACHE_LIFECYCLE_KUNIT_TEST) += slab_cache_lifecycle_kunit.o

@@ -24497,6 +24497,7 @@ F:	Documentation/rust/native-wave5-timer-wheel-state-hotplug.rst
 F:	Documentation/rust/native-wave5-waitqueue-swait-rcuwait-state.rst
 F:	Documentation/rust/native-wave5-ww-mutex-state.rst
 F:	Documentation/rust/native-wave6-boundary-inventory.rst
+F:	Documentation/rust/native-wave6-buddy-block-selection-state.rst
 F:	Documentation/rust/native-wave6-roadmap.rst
 F:	Documentation/rust/native-wave6-zone-watermark-state.rst
 F:	Documentation/rust/native-workqueue-pool-lifecycle.rst
@@ -24509,6 +24510,7 @@ F:	Documentation/rust/wait-bit.rst
 F:	Documentation/rust/waitqueue.rst
 F:	include/linux/bio-request-state-rust.h
 F:	include/linux/btree-rust.h
+F:	include/linux/buddy-block-selection-state-rust.h
 F:	include/linux/bus-rust.h
 F:	include/linux/cgroup-exit-sequence-rust.h
 F:	include/linux/class-rust.h
@@ -24637,6 +24639,7 @@ F:	lib/tests/rcuwait_kunit.c
 F:	lib/tests/task_work_kunit.c
 F:	lib/tests/tasklet_lifecycle_kunit.c
 F:	lib/tests/test_bio_request_state.c
+F:	lib/tests/test_buddy_block_selection_state.c
 F:	lib/tests/xarray_rust_kunit.c
 F:	lib/tests/test_complete_signal.c
 F:	lib/tests/test_copy_mm.c
@@ -24722,6 +24725,7 @@ F:	rust/helpers/socket_transport_owner_state.c
 F:	rust/helpers/tcp_option_congestion_state.c
 F:	rust/helpers/task_fork.c
 F:	rust/kernel/bio_request_state.rs
+F:	rust/kernel/buddy_block_selection_state.rs
 F:	rust/kernel/btree.rs
 F:	rust/kernel/bus.rs
 F:	rust/kernel/cgroup_css.rs

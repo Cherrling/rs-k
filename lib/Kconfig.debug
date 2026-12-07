@@ -3874,6 +3874,21 @@ config ZONE_WATERMARK_STATE_KUNIT_TEST
 
 	  If unsure, say N.
 
+config BUDDY_BLOCK_SELECTION_STATE_KUNIT_TEST
+	bool "KUnit test for buddy block selection state" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y && MMU
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit tests for order scanning, page selection,
+	  fallback migration-type order, claim eligibility, empty free-area
+	  handling, failure recovery, and concurrent selection.
+
+	  The behavior cases run with either the C implementation or the native
+	  Rust implementation selected. Rust policy, order-search, and
+	  failure-injection cases run only with the native implementation.
+
+	  If unsure, say N.
+
 config FOLIO_PAGE_CACHE_STATE_KUNIT_TEST
 	bool "KUnit test for folio page-cache classification state" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y && MMU

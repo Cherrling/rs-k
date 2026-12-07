@@ -1884,6 +1884,29 @@ config RUST_ZONE_WATERMARK_STATE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_BUDDY_BLOCK_SELECTION_STATE
+	bool "Rust implementation of buddy block selection state"
+	depends on RUST && MMU
+	default y
+	help
+	  Use Rust to directly define the production __rmqueue_smallest() and
+	  find_suitable_fallback() entries used by the buddy allocator and
+	  compaction.
+
+	  Rust owns free-list order scanning, page selection, fallback
+	  eligibility, pageblock claim policy, fallback migration-type order,
+	  free-area admission, and fallback selection.
+
+	  The free-area and pageblock layouts, free-list queries, page-list
+	  operations, pageblock order, mobility policy, trace events, and
+	  complete C implementation remain in C.
+
+	  The complete C implementation remains available when this option is
+	  disabled.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_FOLIO_PAGE_CACHE_STATE
 	bool "Rust implementation of folio page-cache classification state"
 	depends on RUST && MMU

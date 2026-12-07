@@ -1748,6 +1748,45 @@ Zone watermark admission state
   per entry in every configuration class, unchanged watermark and
   free-list contracts, and a clean focused and diagnostic matrix.
 
+Buddy block selection state
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-wave6-buddy-block-selection-state`.
+
+  Rust directly defines ``__rmqueue_smallest()`` and
+  ``find_suitable_fallback()``. Rust owns ascending order search, smallest
+  block selection, page detach and expansion initiation, the page allocation
+  trace decision, free-area admission, pageblock claim eligibility, fallback
+  migration-type order, the returned migration type, and invalid request
+  rejection. C retains the zone and free-area layouts, free-list operations,
+  page expansion, trace event, pageblock policy reads, migration-type and
+  page-order values, and the complete fallback. Six narrow helpers expose one
+  query, mutation, trace event, or policy read each.
+
+  Test: Native, Native with CMA, fallback, C-only, KASAN, KCSAN, and
+  PREEMPT_RT with lockdep passed the focused suite at SMP1 and SMP4. The 14
+  focused boots passed 103 cases with seven expected SMP1 concurrency skips.
+  The suite covers order scanning, smallest-block selection, high-atomic and
+  CMA lists, fallback order, claim policy, empty areas, invalid requests,
+  failure recovery, and four concurrent workers. The adjacent SMP4 suites
+  passed 32 cases across buddy zone allocation, zone watermark, and page
+  allocation and release. A production image without test selectors built
+  with ``W=1`` and reached the expected missing-root-filesystem panic.
+
+  Symbol inspection shows that the Native, CMA, KASAN, KCSAN, PREEMPT_RT,
+  and production images define both production entries in
+  ``rust/kernel.o``. Fallback and C-only compile ``__rmqueue_smallest()``
+  inline and define ``find_suitable_fallback()`` in ``mm/page_alloc.o``. The
+  two production entries, six helpers, and test controls remain unexported.
+
+  Risk: A wrong order scan can select a larger block or hide a valid block. A
+  wrong migration limit can reject CMA or high-atomic allocations. A wrong
+  expansion call can corrupt the buddy remainder. A wrong claim or fallback
+  decision can increase fragmentation or select the wrong list. The exit
+  condition is one production definition per entry in every configuration
+  class, unchanged order and free-list contracts, and a clean focused,
+  adjacent, diagnostic, and symbol matrix.
+
 Folio page-cache classification
   Status: ``migrated``.
 

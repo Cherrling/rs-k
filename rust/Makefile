@@ -1266,6 +1266,8 @@ rust_unexported_symbols := \
 	__zone_watermark_ok \
 	zone_watermark_ok \
 	zone_watermark_fast \
+	__rmqueue_smallest \
+	find_suitable_fallback \
 	devres_node_add \
 	devres_node_remove \
 	rust_devres_resource_state_test_reset \
@@ -1761,6 +1763,12 @@ rust_unexported_symbols := \
 	rust_zone_watermark_state_test_count \
 	rust_zone_watermark_state_test_failure_count \
 	rust_zone_watermark_state_test_fail_next \
+	rust_buddy_block_selection_test_should_claim \
+	rust_buddy_block_selection_test_find_order \
+	rust_buddy_block_selection_test_reset \
+	rust_buddy_block_selection_test_count \
+	rust_buddy_block_selection_test_failure_count \
+	rust_buddy_block_selection_test_fail_next \
 	rust_folio_page_cache_state_test_reset \
 	rust_folio_page_cache_state_test_count \
 	rust_reclaim_migration_writeback_state_test_reset \

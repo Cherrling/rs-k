@@ -60,7 +60,7 @@ Stage G moves the admission and selection state around the page allocator.
      - Complete
    * - ``buddy-block-selection-state``
      - Buddy order search, migratetype selection, and fallback lists
-     - Pending
+     - Complete
    * - ``pageblock-migratetype-state``
      - Pageblock migratetype and fallback-type transitions
      - Pending

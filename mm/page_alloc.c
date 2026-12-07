@@ -1904,6 +1904,7 @@ static void prep_new_page(struct page *page, unsigned int order, gfp_t gfp_flags
  * Go through the free lists for the given migratetype and remove
  * the smallest available page from the freelists
  */
+#ifndef CONFIG_RUST_BUDDY_BLOCK_SELECTION_STATE
 static __always_inline
 struct page *__rmqueue_smallest(struct zone *zone, unsigned int order,
 						int migratetype)
@@ -1929,7 +1930,7 @@ struct page *__rmqueue_smallest(struct zone *zone, unsigned int order,
 
 	return NULL;
 }
-
+#endif /* !CONFIG_RUST_BUDDY_BLOCK_SELECTION_STATE */
 
 /*
  * This array describes the order lists are fallen back to when
@@ -1937,11 +1938,59 @@ struct page *__rmqueue_smallest(struct zone *zone, unsigned int order,
  *
  * The other migratetypes do not have fallbacks.
  */
+#ifndef CONFIG_RUST_BUDDY_BLOCK_SELECTION_STATE
 static int fallbacks[MIGRATE_PCPTYPES][MIGRATE_PCPTYPES - 1] = {
 	[MIGRATE_UNMOVABLE]   = { MIGRATE_RECLAIMABLE, MIGRATE_MOVABLE   },
 	[MIGRATE_MOVABLE]     = { MIGRATE_RECLAIMABLE, MIGRATE_UNMOVABLE },
 	[MIGRATE_RECLAIMABLE] = { MIGRATE_UNMOVABLE,   MIGRATE_MOVABLE   },
 };
+#endif
+
+#ifdef CONFIG_RUST_BUDDY_BLOCK_SELECTION_STATE
+static_assert(MIGRATE_PCPTYPES == 3);
+
+struct page *rust_helper_buddy_page_from_zone(struct zone *zone,
+					      unsigned int order,
+					      int migratetype)
+{
+	return get_page_from_free_area(&zone->free_area[order], migratetype);
+}
+
+void rust_helper_buddy_page_del_and_expand(struct zone *zone, struct page *page,
+					   unsigned int order,
+					   unsigned int current_order,
+					   int migratetype)
+{
+	page_del_and_expand(zone, page, order, current_order, migratetype);
+}
+
+void rust_helper_buddy_trace_zone_locked(struct page *page, unsigned int order,
+					 int migratetype)
+{
+	trace_mm_page_alloc_zone_locked(page, order, migratetype,
+					pcp_allowed_order(order) &&
+						migratetype < MIGRATE_PCPTYPES);
+}
+
+bool rust_helper_buddy_free_area_empty(struct free_area *area, int migratetype)
+{
+	return free_area_empty(area, migratetype);
+}
+
+unsigned int rust_helper_buddy_pageblock_order(void)
+{
+#ifdef CONFIG_HUGETLB_PAGE_SIZE_VARIABLE
+	return READ_ONCE(pageblock_order);
+#else
+	return pageblock_order;
+#endif
+}
+
+bool rust_helper_buddy_mobility_disabled(void)
+{
+	return READ_ONCE(page_group_by_mobility_disabled);
+}
+#endif /* CONFIG_RUST_BUDDY_BLOCK_SELECTION_STATE */
 
 #ifdef CONFIG_CMA
 static __always_inline struct page *__rmqueue_cma_fallback(struct zone *zone,
@@ -2228,6 +2277,7 @@ static inline bool boost_watermark(struct zone *zone)
  * try to claim an entire block to satisfy further allocations, instead of
  * polluting multiple pageblocks?
  */
+#ifndef CONFIG_RUST_BUDDY_BLOCK_SELECTION_STATE
 static bool should_try_claim_block(unsigned int order, int start_mt)
 {
 	/*
@@ -2276,11 +2326,13 @@ static bool should_try_claim_block(unsigned int order, int start_mt)
  * we would do this whole-block claiming. This would help to reduce
  * fragmentation due to mixed migratetype pages in one pageblock.
  */
-enum fallback_result
-find_suitable_fallback(struct free_area *area, unsigned int order,
-		       int migratetype, bool claimable, int *mt_out)
+int find_suitable_fallback(struct free_area *area, unsigned int order,
+			   int migratetype, bool claimable, int *mt_out)
 {
 	int i;
+
+	if (!area || migratetype < 0 || migratetype >= MIGRATE_PCPTYPES)
+		return FALLBACK_EMPTY;
 
 	if (claimable && !should_try_claim_block(order, migratetype))
 		return FALLBACK_NOCLAIM;
@@ -2300,6 +2352,7 @@ find_suitable_fallback(struct free_area *area, unsigned int order,
 
 	return FALLBACK_EMPTY;
 }
+#endif /* !CONFIG_RUST_BUDDY_BLOCK_SELECTION_STATE */
 
 /*
  * This function implements actual block claiming behaviour. If order is large
@@ -2408,7 +2461,7 @@ __rmqueue_claim(struct zone *zone, int order, int start_migratetype,
 	 */
 	for (current_order = MAX_PAGE_ORDER; current_order >= min_order;
 				--current_order) {
-		enum fallback_result result;
+		int result;
 
 		area = &(zone->free_area[current_order]);
 		result = find_suitable_fallback(area, current_order,
@@ -2447,7 +2500,7 @@ __rmqueue_steal(struct zone *zone, int order, int start_migratetype)
 	int fallback_mt;
 
 	for (current_order = order; current_order < NR_PAGE_ORDERS; current_order++) {
-		enum fallback_result result;
+		int result;
 
 		area = &(zone->free_area[current_order]);
 		result = find_suitable_fallback(area, current_order, start_migratetype,

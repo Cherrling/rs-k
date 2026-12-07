@@ -67,13 +67,74 @@ decision.
 The production entries and helpers remain unexported. The complete C fallback
 is selected by ``CONFIG_RUST_ZONE_WATERMARK_STATE=n``.
 
+Buddy block selection state
+---------------------------
+
+The package document is
+:doc:`native-wave6-buddy-block-selection-state`.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - Zone and free-area layouts
+     - MM
+     - Shared allocator data
+     - Focused and adjacent allocator suites
+   * - Free-list membership and first-page query
+     - MM
+     - Buddy allocator storage
+     - Order-search and fallback cases
+   * - Page-list detach and order expansion
+     - MM
+     - Buddy storage mutation primitive
+     - Order-search and allocation suites
+   * - Zone-locked trace event
+     - MM
+     - Existing tracepoint ABI
+     - Diagnostic builds and code review
+   * - Pageblock order and mobility policy
+     - MM
+     - Existing allocator policy reads
+     - Claim-policy cases
+   * - Migration-type and page-order values
+     - MM
+     - C caller and shared-layout contract
+     - CMA, high-atomic, and build matrix
+   * - Complete C fallback
+     - MM
+     - Disabled and C-only builds
+     - Fallback and C-only suite
+   * - Test-only order-search entry
+     - MM
+     - Observe the shared Rust selector from KUnit
+     - Native focused suite
+
+The layout risk is a zone or free-area offset change that makes Rust read the
+wrong list. The free-list risk is a membership, order, or migration-type
+mismatch. The expansion risk is a detach or split primitive that publishes the
+wrong remainder. The policy risk is a pageblock-order or mobility read that
+selects a different claim decision. The ABI risk is migration-type or
+page-order drift between C callers and Rust.
+
+The exit condition for each boundary is a clean focused, adjacent,
+diagnostic, and symbol matrix after a layout or contract change. The helpers
+must retain one storage primitive or one policy read. A helper must not choose
+a page, choose a fallback type, or forward a production entry to C.
+
+The two production entries and six helpers remain unexported. The complete C
+implementation is selected by
+``CONFIG_RUST_BUDDY_BLOCK_SELECTION_STATE=n``.
+
 Pending boundaries
 ------------------
 
 The remaining Stage G and later packages add their retained boundaries as
 each package passes its audit and focused matrix:
 
-* ``buddy-block-selection-state``.
 * ``pageblock-migratetype-state``.
 * ``percpu-allocator-state``.
 * ``vmalloc-space-state``.
