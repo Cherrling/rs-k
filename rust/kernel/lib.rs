@@ -542,6 +542,8 @@ mod slab_object_alloc;
 mod slab_object_free;
 #[cfg(CONFIG_RUST_SLAB_OBJECT_LAYOUT_STATE)]
 mod slab_object_layout_state;
+#[cfg(CONFIG_RUST_SLAB_SHEAF_STATE)]
+mod slab_sheaf_state;
 #[cfg(CONFIG_SOC_BUS)]
 pub mod soc;
 #[cfg(CONFIG_RUST_SOCKET_LIFECYCLE)]

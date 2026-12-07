@@ -1301,6 +1301,17 @@ rust_unexported_symbols := \
 	find_unlink_vmap_area \
 	free_vmap_area \
 	free_vmap_area_noflush \
+	barn_get_empty_sheaf \
+	barn_get_full_or_empty_sheaf \
+	barn_replace_empty_sheaf \
+	barn_replace_full_sheaf \
+	refill_sheaf \
+	__prefill_sheaf_pfmemalloc \
+	kmem_cache_prefill_sheaf \
+	kmem_cache_refill_sheaf \
+	kmem_cache_return_sheaf \
+	kmem_cache_alloc_from_sheaf_noprof \
+	kmem_cache_sheaf_size \
 	online_mem_sections \
 	offline_mem_sections \
 	adjust_present_page_count \
@@ -1815,6 +1826,12 @@ rust_unexported_symbols := \
 	rust_vmalloc_space_state_test_set_lazy_max \
 	rust_vmalloc_space_state_test_wait_for_drain \
 	rust_vmalloc_space_state_test_merge \
+	rust_slab_sheaf_state_test_reset \
+	rust_slab_sheaf_state_test_count \
+	rust_slab_sheaf_state_test_failure_count \
+	rust_slab_sheaf_state_test_fail_next \
+	rust_slab_sheaf_test_barn_exchange \
+	rust_slab_sheaf_test_object \
 	rust_mhs_test_section_map_get \
 	rust_mhs_test_section_map_set \
 	rust_mhs_test_set_dry_run \

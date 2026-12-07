@@ -23,6 +23,7 @@
 #include <linux/slab-object-alloc-rust.h>
 #include <linux/slab-object-free-rust.h>
 #include <linux/slab-object-layout-state-rust.h>
+#include <linux/slab-sheaf-state-rust.h>
 #include "slab.h"
 #include <linux/vmalloc.h>
 #include <linux/proc_fs.h>
@@ -2876,8 +2877,9 @@ static unsigned int
 refill_objects(struct kmem_cache *s, void **p, gfp_t gfp, unsigned int min,
 	       unsigned int max);
 
+#ifndef CONFIG_RUST_SLAB_SHEAF_STATE
 static int refill_sheaf(struct kmem_cache *s, struct slab_sheaf *sheaf,
-			 gfp_t gfp)
+			gfp_t gfp)
 {
 	int to_fill = s->sheaf_capacity - sheaf->size;
 	int filled;
@@ -2897,6 +2899,7 @@ static int refill_sheaf(struct kmem_cache *s, struct slab_sheaf *sheaf,
 
 	return 0;
 }
+#endif /* !CONFIG_RUST_SLAB_SHEAF_STATE */
 
 /*
  * Maximum number of objects freed during a single flush of main pcs sheaf.
@@ -3141,6 +3144,7 @@ free_pcs:
 	s->cpu_sheaves = NULL;
 }
 
+#ifndef CONFIG_RUST_SLAB_SHEAF_STATE
 static struct slab_sheaf *barn_get_empty_sheaf(struct node_barn *barn,
 					       bool allow_spin)
 {
@@ -3166,6 +3170,7 @@ static struct slab_sheaf *barn_get_empty_sheaf(struct node_barn *barn,
 
 	return empty;
 }
+#endif /* !CONFIG_RUST_SLAB_SHEAF_STATE */
 
 /*
  * The following two functions are used mainly in cases where we have to undo an
@@ -3197,6 +3202,7 @@ static void barn_put_full_sheaf(struct node_barn *barn, struct slab_sheaf *sheaf
 	spin_unlock_irqrestore(&barn->lock, flags);
 }
 
+#ifndef CONFIG_RUST_SLAB_SHEAF_STATE
 static struct slab_sheaf *barn_get_full_or_empty_sheaf(struct node_barn *barn)
 {
 	struct slab_sheaf *sheaf = NULL;
@@ -3223,12 +3229,14 @@ static struct slab_sheaf *barn_get_full_or_empty_sheaf(struct node_barn *barn)
 
 	return sheaf;
 }
+#endif /* !CONFIG_RUST_SLAB_SHEAF_STATE */
 
 /*
  * If a full sheaf is available, return it and put the supplied empty one to
  * barn. We ignore the limit on empty sheaves as the number of sheaves doesn't
  * change.
  */
+#ifndef CONFIG_RUST_SLAB_SHEAF_STATE
 static struct slab_sheaf *
 barn_replace_empty_sheaf(struct node_barn *barn, struct slab_sheaf *empty,
 			 bool allow_spin)
@@ -3257,11 +3265,13 @@ barn_replace_empty_sheaf(struct node_barn *barn, struct slab_sheaf *empty,
 
 	return full;
 }
+#endif /* !CONFIG_RUST_SLAB_SHEAF_STATE */
 
 /*
  * If an empty sheaf is available, return it and put the supplied full one to
  * barn. But if there are too many full sheaves, reject this with -E2BIG.
  */
+#ifndef CONFIG_RUST_SLAB_SHEAF_STATE
 static struct slab_sheaf *
 barn_replace_full_sheaf(struct node_barn *barn, struct slab_sheaf *full,
 			bool allow_spin)
@@ -3295,6 +3305,7 @@ barn_replace_full_sheaf(struct node_barn *barn, struct slab_sheaf *full,
 
 	return empty;
 }
+#endif /* !CONFIG_RUST_SLAB_SHEAF_STATE */
 
 static void barn_init(struct node_barn *barn)
 {
@@ -5082,6 +5093,7 @@ void *kmem_cache_alloc_node_noprof(struct kmem_cache *s, gfp_t gfpflags, int nod
 #endif /* !CONFIG_RUST_SLAB_OBJECT_ALLOC */
 EXPORT_SYMBOL(kmem_cache_alloc_node_noprof);
 
+#ifndef CONFIG_RUST_SLAB_SHEAF_STATE
 static int __prefill_sheaf_pfmemalloc(struct kmem_cache *s,
 				      struct slab_sheaf *sheaf, gfp_t gfp)
 {
@@ -5106,10 +5118,12 @@ static int __prefill_sheaf_pfmemalloc(struct kmem_cache *s,
 
 	return ret;
 }
+#endif /* !CONFIG_RUST_SLAB_SHEAF_STATE */
 
 static bool __kmem_cache_alloc_bulk(struct kmem_cache *s, gfp_t flags,
 		size_t size, void **p);
 
+#ifndef CONFIG_RUST_SLAB_SHEAF_STATE
 /*
  * returns a sheaf that has at least the requested size
  * when prefilling is needed, do so with given gfp flags
@@ -5342,6 +5356,8 @@ unsigned int kmem_cache_sheaf_size(struct slab_sheaf *sheaf)
 {
 	return sheaf->size;
 }
+#endif /* !CONFIG_RUST_SLAB_SHEAF_STATE */
+
 /*
  * To avoid unnecessary overhead, we pass through large allocation requests
  * directly to the page allocator. We use __GFP_COMP, because we will need to
@@ -7650,6 +7666,376 @@ void rust_helper_slab_layout_slab_free_bulk(struct kmem_cache *s,
 }
 
 #endif /* CONFIG_RUST_SLAB_OBJECT_LAYOUT_STATE */
+
+#ifdef CONFIG_RUST_SLAB_SHEAF_STATE
+
+unsigned int rust_helper_slab_sheaf_cache_capacity(struct kmem_cache *s)
+{
+	return s->sheaf_capacity;
+}
+
+unsigned int rust_helper_slab_sheaf_cache_object_size(struct kmem_cache *s)
+{
+	return s->object_size;
+}
+
+unsigned int rust_helper_slab_sheaf_default_alloc_flags(void)
+{
+	return SLAB_ALLOC_DEFAULT;
+}
+
+bool rust_helper_slab_sheaf_gfp_pfmemalloc_allowed(gfp_t gfp)
+{
+	return gfp_pfmemalloc_allowed(gfp);
+}
+
+gfp_t rust_helper_slab_sheaf_gfp_nomemalloc(void)
+{
+	return __GFP_NOMEMALLOC;
+}
+
+gfp_t rust_helper_slab_sheaf_gfp_nowarn(void)
+{
+	return __GFP_NOWARN;
+}
+
+unsigned int rust_helper_slab_sheaf_size(struct slab_sheaf *sheaf)
+{
+	return sheaf->size;
+}
+
+void rust_helper_slab_sheaf_set_size(struct slab_sheaf *sheaf,
+				     unsigned int size)
+{
+	sheaf->size = size;
+}
+
+unsigned int rust_helper_slab_sheaf_capacity(struct slab_sheaf *sheaf)
+{
+	return sheaf->capacity;
+}
+
+void rust_helper_slab_sheaf_set_capacity(struct slab_sheaf *sheaf,
+					 unsigned int capacity)
+{
+	sheaf->capacity = capacity;
+}
+
+bool rust_helper_slab_sheaf_pfmemalloc(struct slab_sheaf *sheaf)
+{
+	return sheaf->pfmemalloc;
+}
+
+void rust_helper_slab_sheaf_set_pfmemalloc(struct slab_sheaf *sheaf,
+					   bool pfmemalloc)
+{
+	sheaf->pfmemalloc = pfmemalloc;
+}
+
+struct slab_sheaf *
+rust_helper_slab_sheaf_alloc_empty(struct kmem_cache *s, gfp_t gfp,
+				   unsigned int alloc_flags)
+{
+	return alloc_empty_sheaf(s, gfp, alloc_flags);
+}
+
+struct slab_sheaf *
+rust_helper_slab_sheaf_alloc_oversize(struct kmem_cache *s, gfp_t gfp,
+				      unsigned int alloc_flags,
+				      unsigned int capacity)
+{
+	return __alloc_empty_sheaf(s, gfp, alloc_flags, capacity);
+}
+
+void rust_helper_slab_sheaf_flush_unused(struct kmem_cache *s,
+					 struct slab_sheaf *sheaf)
+{
+	sheaf_flush_unused(s, sheaf);
+}
+
+void rust_helper_slab_sheaf_free_empty(struct kmem_cache *s,
+				       struct slab_sheaf *sheaf)
+{
+	free_empty_sheaf(s, sheaf);
+}
+
+unsigned int rust_helper_slab_sheaf_refill_objects(struct kmem_cache *s,
+						   struct slab_sheaf *sheaf,
+						   gfp_t gfp,
+						   unsigned int count)
+{
+	return refill_objects(s, &sheaf->objects[sheaf->size], gfp, count,
+			      count);
+}
+
+bool rust_helper_slab_sheaf_alloc_bulk(struct kmem_cache *s, gfp_t gfp,
+				       unsigned int count, unsigned int offset,
+				       struct slab_sheaf *sheaf)
+{
+	return __kmem_cache_alloc_bulk(s, gfp, count,
+				       &sheaf->objects[offset]);
+}
+
+void rust_helper_slab_sheaf_stat(struct kmem_cache *s, unsigned int site)
+{
+	stat(s, (enum stat_item)site);
+}
+
+void rust_helper_slab_sheaf_stat_refill(struct kmem_cache *s,
+					unsigned int count)
+{
+	stat_add(s, SHEAF_REFILL, count);
+}
+
+void rust_helper_slab_sheaf_local_lock(struct kmem_cache *s)
+{
+	local_lock(&s->cpu_sheaves->lock);
+}
+
+void rust_helper_slab_sheaf_local_unlock(struct kmem_cache *s)
+{
+	local_unlock(&s->cpu_sheaves->lock);
+}
+
+struct slub_percpu_sheaves *
+rust_helper_slab_sheaf_current_pcs(struct kmem_cache *s)
+{
+	return this_cpu_ptr(s->cpu_sheaves);
+}
+
+struct slab_sheaf *
+rust_helper_slab_sheaf_pcs_spare(struct slub_percpu_sheaves *pcs)
+{
+	return pcs->spare;
+}
+
+void rust_helper_slab_sheaf_set_pcs_spare(struct slub_percpu_sheaves *pcs,
+					  struct slab_sheaf *sheaf)
+{
+	pcs->spare = sheaf;
+}
+
+struct node_barn *rust_helper_slab_sheaf_get_barn(struct kmem_cache *s)
+{
+	return get_barn(s);
+}
+
+unsigned int rust_helper_slab_sheaf_barn_nr_full(struct node_barn *barn)
+{
+	/* The count can change after the per-CPU local lock is released. */
+	return data_race(barn->nr_full);
+}
+
+unsigned int rust_helper_slab_sheaf_barn_nr_empty(struct node_barn *barn)
+{
+	/* The count can change after the per-CPU local lock is released. */
+	return data_race(barn->nr_empty);
+}
+
+void rust_helper_slab_sheaf_barn_lock(struct node_barn *barn,
+				      unsigned long *flags)
+{
+	unsigned long local_flags;
+
+	spin_lock_irqsave(&barn->lock, local_flags);
+	*flags = local_flags;
+}
+
+bool rust_helper_slab_sheaf_barn_trylock(struct node_barn *barn,
+					 unsigned long *flags)
+{
+	unsigned long local_flags;
+	bool locked;
+
+	locked = spin_trylock_irqsave(&barn->lock, local_flags);
+	*flags = local_flags;
+
+	return locked;
+}
+
+void rust_helper_slab_sheaf_barn_unlock(struct node_barn *barn,
+					unsigned long flags)
+{
+	spin_unlock_irqrestore(&barn->lock, flags);
+}
+
+struct slab_sheaf *
+rust_helper_slab_sheaf_barn_take_empty_locked(struct node_barn *barn)
+{
+	struct slab_sheaf *sheaf;
+
+	sheaf = list_first_entry(&barn->sheaves_empty, struct slab_sheaf,
+				 barn_list);
+	list_del(&sheaf->barn_list);
+	barn->nr_empty--;
+
+	return sheaf;
+}
+
+struct slab_sheaf *
+rust_helper_slab_sheaf_barn_take_full_locked(struct node_barn *barn)
+{
+	struct slab_sheaf *sheaf;
+
+	sheaf = list_first_entry(&barn->sheaves_full, struct slab_sheaf,
+				 barn_list);
+	list_del(&sheaf->barn_list);
+	barn->nr_full--;
+
+	return sheaf;
+}
+
+void rust_helper_slab_sheaf_barn_add_empty_locked(struct node_barn *barn,
+						  struct slab_sheaf *sheaf)
+{
+	list_add(&sheaf->barn_list, &barn->sheaves_empty);
+	barn->nr_empty++;
+}
+
+void rust_helper_slab_sheaf_barn_add_full_locked(struct node_barn *barn,
+						 struct slab_sheaf *sheaf)
+{
+	list_add(&sheaf->barn_list, &barn->sheaves_full);
+	barn->nr_full++;
+}
+
+void rust_helper_slab_sheaf_barn_put_full(struct node_barn *barn,
+					  struct slab_sheaf *sheaf)
+{
+	barn_put_full_sheaf(barn, sheaf);
+}
+
+void *rust_helper_slab_sheaf_kfence_alloc(struct kmem_cache *s,
+					  unsigned int size, gfp_t gfp)
+{
+	return kfence_alloc(s, size, gfp);
+}
+
+void *rust_helper_slab_sheaf_pop(struct slab_sheaf *sheaf)
+{
+	return sheaf->objects[--sheaf->size];
+}
+
+void rust_helper_slab_sheaf_post_alloc(struct kmem_cache *s, gfp_t gfp,
+				       void **object)
+{
+	const struct slab_alloc_context ac = {
+		.orig_size = s->object_size,
+		.alloc_flags = SLAB_ALLOC_DEFAULT,
+	};
+
+	slab_post_alloc_hook(s, gfp | __GFP_NOFAIL, 1, object, &ac);
+}
+
+void rust_helper_slab_sheaf_trace_alloc(unsigned long caller, void *object,
+					struct kmem_cache *s, gfp_t gfp)
+{
+	trace_kmem_cache_alloc(caller, object, s, gfp, NUMA_NO_NODE);
+}
+
+#ifdef CONFIG_SLAB_SHEAF_STATE_KUNIT_TEST
+unsigned int rust_slab_sheaf_test_barn_exchange(struct kmem_cache *s)
+{
+	struct slab_sheaf *full[MAX_FULL_SHEAVES] = {};
+	struct slab_sheaf *probe = NULL, *first = NULL, *second = NULL;
+	struct slab_sheaf *entry;
+	struct node_barn *barn;
+	unsigned long flags;
+	unsigned int result = 0;
+	unsigned int index;
+
+	barn = get_barn(s);
+	if (!barn)
+		return 0;
+
+	probe = alloc_empty_sheaf(s, GFP_KERNEL, SLAB_ALLOC_DEFAULT);
+	if (!probe)
+		goto out;
+
+	for (index = 0; index < MAX_FULL_SHEAVES; index++) {
+		full[index] = alloc_empty_sheaf(s, GFP_KERNEL,
+						SLAB_ALLOC_DEFAULT);
+		if (!full[index])
+			goto out;
+		barn_put_full_sheaf(barn, full[index]);
+		full[index] = NULL;
+	}
+
+	entry = barn_replace_full_sheaf(barn, probe, true);
+	if (PTR_ERR(entry) == -E2BIG)
+		result |= RUST_SLAB_SHEAF_TEST_BARN_E2BIG;
+
+	while ((entry = barn_get_full_or_empty_sheaf(barn))) {
+		if (IS_ERR(entry))
+			break;
+		free_empty_sheaf(s, entry);
+	}
+
+	entry = barn_replace_full_sheaf(barn, probe, true);
+	if (PTR_ERR(entry) == -ENOMEM)
+		result |= RUST_SLAB_SHEAF_TEST_BARN_ENOMEM;
+
+	second = alloc_empty_sheaf(s, GFP_KERNEL, SLAB_ALLOC_DEFAULT);
+	if (second) {
+		barn_put_empty_sheaf(barn, second);
+		second = NULL;
+
+		spin_lock_irqsave(&barn->lock, flags);
+		entry = barn_replace_full_sheaf(barn, probe, false);
+		spin_unlock_irqrestore(&barn->lock, flags);
+		if (PTR_ERR(entry) == -EBUSY)
+			result |= RUST_SLAB_SHEAF_TEST_BARN_EBUSY;
+
+		entry = barn_get_full_or_empty_sheaf(barn);
+		if (entry)
+			free_empty_sheaf(s, entry);
+	}
+
+	first = alloc_empty_sheaf(s, GFP_KERNEL, SLAB_ALLOC_DEFAULT);
+	second = alloc_empty_sheaf(s, GFP_KERNEL, SLAB_ALLOC_DEFAULT);
+	if (first && second) {
+		first->node = 1;
+		second->node = 2;
+		barn_put_full_sheaf(barn, first);
+		first = NULL;
+		barn_put_empty_sheaf(barn, second);
+		second = NULL;
+
+		first = barn_get_full_or_empty_sheaf(barn);
+		second = barn_get_full_or_empty_sheaf(barn);
+		if (first && second && first->node == 1 && second->node == 2) {
+			if (!barn_get_full_or_empty_sheaf(barn))
+				result |= RUST_SLAB_SHEAF_TEST_BARN_PRIORITY;
+		}
+	}
+
+out:
+	for (index = 0; index < MAX_FULL_SHEAVES; index++)
+		free_empty_sheaf(s, full[index]);
+	free_empty_sheaf(s, probe);
+	free_empty_sheaf(s, first);
+	free_empty_sheaf(s, second);
+
+	while ((entry = barn_get_full_or_empty_sheaf(barn))) {
+		if (IS_ERR(entry))
+			break;
+		free_empty_sheaf(s, entry);
+	}
+
+	return result;
+}
+
+void *rust_slab_sheaf_test_object(struct slab_sheaf *sheaf,
+				  unsigned int index)
+{
+	if (WARN_ON_ONCE(!sheaf || index >= sheaf->capacity))
+		return NULL;
+
+	return sheaf->objects[index];
+}
+#endif /* CONFIG_SLAB_SHEAF_STATE_KUNIT_TEST */
+
+#endif /* CONFIG_RUST_SLAB_SHEAF_STATE */
 
 /* Note that interrupts must be enabled when calling this function. */
 #ifndef CONFIG_RUST_SLAB_OBJECT_LAYOUT_STATE

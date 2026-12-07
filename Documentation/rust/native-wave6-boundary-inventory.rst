@@ -447,6 +447,100 @@ The seven production entries, thirty-one helpers, seven test controls, and
 KUnit suite remain unexported. The complete C implementation is selected by
 ``CONFIG_RUST_MEMORY_HOTPLUG_SECTION_STATE=n``.
 
+Slab sheaf state
+----------------
+
+The package document is :doc:`native-wave6-slab-sheaf-state`.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - Sheaf, per-CPU, barn, and cache layouts
+     - MM
+     - Shared SLUB storage
+     - Focused and adjacent slab suites
+   * - Sheaf object arrays and capacity fields
+     - MM
+     - Shared variable-length storage
+     - Prefill, refill, and oversize cases
+   * - Per-CPU local lock
+     - MM
+     - Existing CPU-pinning primitive
+     - Return, allocation, and concurrency cases
+   * - IRQ-safe barn spinlock
+     - MM
+     - Existing interrupt-safe concurrency boundary
+     - Barn error and four-worker cases
+   * - Barn intrusive lists and entry counters
+     - MM
+     - Shared list format
+     - Exchange, rollback, and precedence cases
+   * - Empty-sheaf allocation and release
+     - MM
+     - Existing kmalloc and allocation-tagging integration
+     - Prefill failure and oversize rollback
+   * - Bulk slab object fill
+     - MM
+     - Existing lower allocator primitive
+     - Refill and replacement cases
+   * - KFENCE and sheaf pop storage
+     - MM
+     - Existing allocation diagnostic boundary
+     - Allocation and failure-recovery cases
+   * - Allocation hooks and trace
+     - MM
+     - Existing memory-cgroup, tagging, zeroing, and trace contract
+     - Allocation cases and diagnostic matrix
+   * - Sheaf statistics
+     - MM
+     - Existing observability contract
+     - Native stage and focused behavior cases
+   * - GFP, allocation-flag, and pfmemalloc bits
+     - MM
+     - Existing allocator policy format
+     - Refill and pfmemalloc retry cases
+   * - RCU callback, lockdep map, and RT deferred queue
+     - MM
+     - Existing callback and lock-context contract
+     - Native, RT, and lockdep matrix
+   * - Complete C fallback
+     - MM
+     - Disabled and C-only builds
+     - Fallback and C-only suite
+   * - Test-only barn error wrapper
+     - MM
+     - Reach detached test sheaves and barn error paths
+     - Native barn case
+   * - Test-only object array accessor
+     - MM
+     - Verify an in-place refill uses the current object offset
+     - Native partial-refill case
+
+The layout risk is a sheaf, per-CPU, barn, or cache offset change that makes
+Rust read or update the wrong field. The exchange risk is a wrong count, list
+order, error priority, or lock mode that duplicates or loses a sheaf. The
+refill risk is a wrong capacity or object offset that publishes a partial
+sheaf, overwrites a live entry, or leaks bulk objects. The return risk is a
+spare overwrite, wrong barn publication, or missing flush. The composition
+risk is a changed hook, trace, statistic, KFENCE, local-lock, or RCU
+contract. The RCU callback, lockdep map, and PREEMPT_RT deferred queue remain
+together because they share one callback and lock-context contract.
+
+The exit condition for each boundary is a clean focused, adjacent, diagnostic,
+and symbol matrix after a layout or contract change. The helpers must retain
+one layout read, field update, lock operation, list operation, lower
+allocation or release primitive, statistic, hook, trace, or policy-bit read.
+A helper must not choose a sheaf, exchange a barn entry, select a return
+path, pop an object, or forward a production entry to C.
+
+The eleven production entries, forty helpers, two test-only C wrappers, Rust
+test controls, and KUnit suite remain unexported. The complete C
+implementation is selected by ``CONFIG_RUST_SLAB_SHEAF_STATE=n``.
+
 Pending boundaries
 ------------------
 

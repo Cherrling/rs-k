@@ -89,7 +89,7 @@ Stage H moves allocation and accounting state above the buddy allocator.
      - Status
    * - ``slab-sheaf-state``
      - Slab sheaf exchange, detach, and refill decisions
-     - Pending
+     - Complete
    * - ``slab-cache-shrink-state``
      - Cache shrink scanning, reclaim, and destruction order
      - Pending

@@ -1953,6 +1953,58 @@ Memory-hotplug section state
   configuration class, unchanged layout and lock contracts, and a clean
   focused, adjacent, diagnostic, and symbol matrix.
 
+Slab sheaf state
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-wave6-slab-sheaf-state`.
+
+  Rust directly defines ``kmem_cache_prefill_sheaf()``,
+  ``kmem_cache_return_sheaf()``, ``kmem_cache_refill_sheaf()``,
+  ``kmem_cache_alloc_from_sheaf_noprof()``, ``kmem_cache_sheaf_size()``,
+  ``refill_sheaf()``, ``__prefill_sheaf_pfmemalloc()``,
+  ``barn_get_empty_sheaf()``, ``barn_get_full_or_empty_sheaf()``,
+  ``barn_replace_empty_sheaf()``, and ``barn_replace_full_sheaf()``. Rust
+  owns standard and oversize prefill, full-before-empty barn selection,
+  barn exchange errors, spare ownership transfer, refill recovery,
+  pfmemalloc retry, return-path selection, allocation pop, and failure
+  rollback. C retains the sheaf, per-CPU, barn, and cache layouts, object
+  arrays, local and barn locks, intrusive lists, empty-sheaf allocation,
+  bulk slab fill, KFENCE, post-allocation hooks, tracing, statistics,
+  ``__kfree_rcu_sheaf()`` and its RCU/RT/lockdep state, and the complete
+  fallback. Forty narrow helpers expose one storage or lower operation each.
+
+  Test: Native, Native CMA, KASAN, KCSAN, and PREEMPT_RT passed seven cases on
+  SMP4 and six cases with the expected concurrency skip on SMP1. Fallback
+  and C-only passed four behavior cases on SMP4 and three cases with the
+  concurrency skip on SMP1. The 14 boots passed 72 cases with seven expected
+  skips and no failures. The suite covers standard and true oversize
+  prefill, in-place and replacement refill, partial oversize refill with
+  object-entry preservation, return fast and slow paths, barn replacement
+  and error paths, full-before-empty precedence, failure recovery, and four
+  concurrent workers. KASAN, KCSAN, and lockdep reported no diagnostics.
+  Native SMP4 passed 43 adjacent slab allocation, free, layout, SLUB, and
+  cache-lifecycle cases with four existing SLUB skips. Production SMP1 and
+  SMP4 reached the expected missing-root-filesystem panic.
+
+  Symbol inspection shows that the Native, CMA, KASAN, KCSAN, PREEMPT_RT, and
+  production images define all eleven entries in ``rust/kernel.o``. Fallback
+  and C-only retain the complete C implementation, with nine out-of-line
+  entry symbols and two inline entries.
+  The eleven production entries, forty helpers, two test-only C wrappers, Rust
+  test controls, and KUnit suite remain unexported. The production image
+  contains no test control. Disassembly shows direct calls from SLUB
+  allocation, free, prefill, return, and refill paths to the Rust entries.
+
+  Risk: A wrong barn count or exchange order can duplicate or lose a sheaf.
+  A wrong refill decision can publish a partially filled sheaf or leak bulk
+  objects. A wrong return classification can overwrite a spare or exceed a
+  barn limit. A wrong allocation pop can expose the same object twice. A
+  changed hook, trace, statistic, KFENCE, or RCU composition can make a
+  correct state transition violate an adjacent allocator contract. The exit
+  condition is one production definition per entry in every configuration
+  class, unchanged layout and lock contracts, and a clean focused, adjacent,
+  diagnostic, and symbol matrix.
+
 Folio page-cache classification
   Status: ``migrated``.
 

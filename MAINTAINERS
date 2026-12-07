@@ -24508,6 +24508,7 @@ F:	Documentation/rust/native-wave6-memory-hotplug-section-state.rst
 F:	Documentation/rust/native-wave6-pageblock-migratetype-state.rst
 F:	Documentation/rust/native-wave6-percpu-allocator-state.rst
 F:	Documentation/rust/native-wave6-roadmap.rst
+F:	Documentation/rust/native-wave6-slab-sheaf-state.rst
 F:	Documentation/rust/native-wave6-stage-g.rst
 F:	Documentation/rust/native-wave6-vmalloc-space-state.rst
 F:	Documentation/rust/native-wave6-zone-watermark-state.rst
@@ -24557,6 +24558,7 @@ F:	include/linux/memory-hotplug-section-state-rust.h
 F:	include/linux/mutex-rust.h
 F:	include/linux/pageblock-migratetype-state-rust.h
 F:	include/linux/percpu-allocator-state-rust.h
+F:	include/linux/slab-sheaf-state-rust.h
 F:	include/linux/vmalloc-space-state-rust.h
 F:	include/linux/percpu-refcount-rust.h
 F:	include/linux/pid-allocation-rust.h
@@ -24675,6 +24677,7 @@ F:	lib/tests/test_completion.c
 F:	lib/tests/test_mutex.c
 F:	lib/tests/test_pageblock_migratetype_state.c
 F:	lib/tests/test_percpu_allocator_state.c
+F:	lib/tests/test_slab_sheaf_state.c
 F:	lib/tests/test_vmalloc_space_state.c
 F:	lib/tests/test_percpu_refcount.c
 F:	lib/tests/test_pid_allocation.c
@@ -24775,6 +24778,7 @@ F:	rust/kernel/memory_hotplug_section_state.rs
 F:	rust/kernel/mutex_core.rs
 F:	rust/kernel/pageblock_migratetype_state.rs
 F:	rust/kernel/percpu_allocator_state.rs
+F:	rust/kernel/slab_sheaf_state.rs
 F:	rust/kernel/vmalloc_space_state.rs
 F:	rust/kernel/percpu_refcount.rs
 F:	rust/kernel/ptrace_stop_continue.rs
@@ -26066,17 +26070,20 @@ F:	Documentation/mm/slab.rst
 F:	Documentation/rust/native-slab-cache-lifecycle.rst
 F:	Documentation/rust/native-slab-object-alloc.rst
 F:	Documentation/rust/native-slab-object-free.rst
+F:	Documentation/rust/native-wave6-slab-sheaf-state.rst
 F:	Documentation/rust/native-wave5-slab-object-layout-state.rst
 F:	include/linux/mempool.h
 F:	include/linux/slab-cache-lifecycle-rust.h
 F:	include/linux/slab-object-alloc-rust.h
 F:	include/linux/slab-object-free-rust.h
 F:	include/linux/slab-object-layout-state-rust.h
+F:	include/linux/slab-sheaf-state-rust.h
 F:	include/linux/slab.h
 F:	lib/tests/slab_cache_lifecycle_kunit.c
 F:	lib/tests/slab_object_alloc_kunit.c
 F:	lib/tests/slab_object_free_kunit.c
 F:	lib/tests/test_slab_object_layout_state.c
+F:	lib/tests/test_slab_sheaf_state.c
 F:	lib/tests/slub_kunit.c
 F:	mm/failslab.c
 F:	mm/mempool.c
@@ -26087,6 +26094,7 @@ F:	rust/kernel/slab_cache_lifecycle.rs
 F:	rust/kernel/slab_object_alloc.rs
 F:	rust/kernel/slab_object_free.rs
 F:	rust/kernel/slab_object_layout_state.rs
+F:	rust/kernel/slab_sheaf_state.rs
 F:	scripts/gdb/linux/slab.py
 F:	tools/cgroup/memcg_slabinfo.py
 F:	tools/include/linux/slab.h

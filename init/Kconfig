@@ -3764,6 +3764,26 @@ config RUST_SLAB_OBJECT_LAYOUT_STATE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_SLAB_SHEAF_STATE
+	bool "Rust implementation of slab sheaf state"
+	depends on RUST && SLUB && RUST_SLAB_OBJECT_ALLOC
+	default y
+	help
+	  Use Rust to directly define slab sheaf prefill, refill, return,
+	  allocation, and per-NUMA-node barn exchange state.
+
+	  Rust owns sheaf sizing decisions, empty and full barn exchanges,
+	  pfmemalloc retry, spare-sheaf ownership transfer, refill recovery,
+	  return-path selection, and allocation pop ordering.
+
+	  C retains sheaf, per-CPU, barn, and cache layouts, object arrays,
+	  local and barn locks, bulk slab allocation and release primitives,
+	  KFENCE, allocation hooks, statistics, RCU callbacks, and the complete
+	  fallback.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_VMALLOC_AREA_LIFECYCLE
 	bool "Rust implementation of vmalloc area lifecycle"
 	depends on RUST && MMU
