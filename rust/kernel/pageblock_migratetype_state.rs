@@ -380,7 +380,7 @@ unsafe extern "C" fn set_pageblock_migratetype(page: *mut Page, migratetype: c_i
 /// # Safety
 ///
 /// `page` must be live and must be the first page of its pageblock.
-#[link_section = ".init.text"]
+#[cfg_attr(not(CONFIG_MEMORY_HOTPLUG), link_section = ".init.text")]
 #[export]
 unsafe extern "C" fn init_pageblock_migratetype(
     page: *mut Page,

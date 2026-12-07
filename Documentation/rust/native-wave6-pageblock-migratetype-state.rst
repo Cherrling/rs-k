@@ -185,8 +185,10 @@ The package passed the following validation on 2026-12-07.
   entries in ``rust/kernel.o``.
 * Fallback and C-only retain the complete C definitions in
   ``mm/page_alloc.o``.
-* ``init_pageblock_migratetype()`` is in ``.init.text`` in the linked
-  Production image.
+* ``init_pageblock_migratetype()`` follows the C ``__meminit`` placement.
+  It is in the always-resident ``.text`` section when memory hotplug is
+  enabled and in ``.init.text`` otherwise. The hotplug-enabled Production
+  image contains no section-mismatch reference to the function.
 * No production, helper, or test-control symbol entered the export tables.
 * The Production image contains no Rust pageblock test-control symbol.
 * Reverse disassembly shows the shifted mask, shifted flags, and compare-
