@@ -145,9 +145,8 @@ static void swap_slot_test_alloc_release(struct kunit *test)
 	KUNIT_EXPECT_EQ(test, CLUSTER_FLAG_NONFULL, fixture->ci.flags);
 	KUNIT_EXPECT_FALSE(test,
 			   list_empty(&fixture->si.nonfull_clusters[0]));
-	KUNIT_EXPECT_TRUE(test,
-			  swp_tb_is_null(atomic_long_read(
-				  &fixture->table->entries[1])));
+	value = atomic_long_read(&fixture->table->entries[1]);
+	KUNIT_EXPECT_TRUE(test, swp_tb_is_null(value));
 
 	swap_slot_state_test_put(&fixture->ci, 2);
 	swap_slot_state_test_release(&fixture->si, &fixture->ci, 2, 1);
@@ -191,6 +190,7 @@ static void swap_slot_test_put_cluster_batch(struct kunit *test)
 	struct swap_slot_fixture *fixture = swap_slot_fixture_alloc(test);
 	long *saved = swap_slot_save_nr_swap_pages(test);
 	long before;
+	unsigned long value;
 	unsigned int found;
 
 	KUNIT_ASSERT_NOT_NULL(test, saved);
@@ -207,14 +207,12 @@ static void swap_slot_test_put_cluster_batch(struct kunit *test)
 	swap_slot_state_test_put_cluster(&fixture->si, 1, 2);
 	KUNIT_EXPECT_EQ(test, 1, fixture->ci.count);
 	KUNIT_EXPECT_EQ(test, CLUSTER_FLAG_NONFULL, fixture->ci.flags);
-	KUNIT_EXPECT_TRUE(test,
-			  swp_tb_is_null(atomic_long_read(
-				  &fixture->table->entries[1])));
-	KUNIT_EXPECT_TRUE(test,
-			  swp_tb_is_null(atomic_long_read(
-				  &fixture->table->entries[2])));
-	KUNIT_EXPECT_EQ(test, 1, swp_tb_get_count(
-			atomic_long_read(&fixture->table->entries[3])));
+	value = atomic_long_read(&fixture->table->entries[1]);
+	KUNIT_EXPECT_TRUE(test, swp_tb_is_null(value));
+	value = atomic_long_read(&fixture->table->entries[2]);
+	KUNIT_EXPECT_TRUE(test, swp_tb_is_null(value));
+	value = atomic_long_read(&fixture->table->entries[3]);
+	KUNIT_EXPECT_EQ(test, 1, swp_tb_get_count(value));
 	KUNIT_EXPECT_EQ(test, 1,
 			atomic_long_read(&fixture->si.inuse_pages));
 	KUNIT_EXPECT_EQ(test, before - 1, atomic_long_read(&nr_swap_pages));
@@ -229,6 +227,7 @@ static void swap_slot_test_failure_recovery(struct kunit *test)
 	struct swap_slot_fixture *fixture = swap_slot_fixture_alloc(test);
 	long *saved = swap_slot_save_nr_swap_pages(test);
 	long before;
+	unsigned long value;
 	unsigned int found;
 
 	KUNIT_ASSERT_NOT_NULL(test, saved);
@@ -252,11 +251,11 @@ static void swap_slot_test_failure_recovery(struct kunit *test)
 
 	rust_swap_slot_state_test_fail_next(RUST_SWAP_SLOT_STAGE_PUT);
 	swap_slot_state_test_put(&fixture->ci, 1);
-	KUNIT_EXPECT_EQ(test, 1, swp_tb_get_count(
-			atomic_long_read(&fixture->table->entries[1])));
+	value = atomic_long_read(&fixture->table->entries[1]);
+	KUNIT_EXPECT_EQ(test, 1, swp_tb_get_count(value));
 	swap_slot_state_test_put(&fixture->ci, 1);
-	KUNIT_EXPECT_EQ(test, 0, swp_tb_get_count(
-			atomic_long_read(&fixture->table->entries[1])));
+	value = atomic_long_read(&fixture->table->entries[1]);
+	KUNIT_EXPECT_EQ(test, 0, swp_tb_get_count(value));
 
 	found = swap_slot_state_test_scan(&fixture->si, &fixture->ci, NULL, 2);
 	KUNIT_EXPECT_EQ(test, 2, found);

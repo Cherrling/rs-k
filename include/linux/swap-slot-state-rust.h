@@ -81,22 +81,19 @@ rust_helper_swap_slot_cluster_lock(struct swap_info_struct *si,
 void rust_helper_swap_slot_lock_cluster(struct swap_cluster_info *ci);
 void rust_helper_swap_slot_cluster_unlock(struct swap_cluster_info *ci);
 
-unsigned int rust_helper_swap_slot_cluster_offset(
-	struct swap_info_struct *si, struct swap_cluster_info *ci);
-u16 rust_helper_swap_slot_cluster_count(
-	const struct swap_cluster_info *ci);
+unsigned int rust_helper_swap_slot_cluster_offset(struct swap_info_struct *si,
+						  struct swap_cluster_info *ci);
+u16 rust_helper_swap_slot_cluster_count(const struct swap_cluster_info *ci);
 void rust_helper_swap_slot_set_cluster_count(struct swap_cluster_info *ci,
 					     u16 count);
 u8 rust_helper_swap_slot_cluster_flags(const struct swap_cluster_info *ci);
 u8 rust_helper_swap_slot_cluster_order(const struct swap_cluster_info *ci);
 void rust_helper_swap_slot_set_cluster_order(struct swap_cluster_info *ci,
 					     u8 order);
-bool rust_helper_swap_slot_cluster_empty(
-	const struct swap_cluster_info *ci);
+bool rust_helper_swap_slot_cluster_empty(const struct swap_cluster_info *ci);
 bool rust_helper_swap_slot_cluster_usable(struct swap_cluster_info *ci,
 					  unsigned int order);
-bool rust_helper_swap_slot_cluster_discard(
-	const struct swap_cluster_info *ci);
+bool rust_helper_swap_slot_cluster_discard(const struct swap_cluster_info *ci);
 void rust_helper_swap_slot_assert_empty(struct swap_cluster_info *ci,
 					unsigned int ci_off,
 					unsigned int nr_pages);
@@ -104,14 +101,14 @@ unsigned int rust_helper_swap_slot_folio_order(const struct folio *folio);
 void rust_helper_swap_slot_cache_add_folio(struct swap_cluster_info *ci,
 					   struct folio *folio,
 					   int type, unsigned long offset);
-void rust_helper_swap_slot_cache_add_hibernation(
-	struct swap_cluster_info *ci, unsigned int ci_off);
+void rust_helper_swap_slot_cache_add_hibernation(struct swap_cluster_info *ci,
+						 unsigned int ci_off);
 void rust_helper_swap_slot_invalid_alloc(void);
 
 unsigned long rust_helper_swap_slot_table_get(struct swap_cluster_info *ci,
 					      unsigned int ci_off);
-unsigned long rust_helper_swap_slot_table_get_rcu(
-	struct swap_cluster_info *ci, unsigned int ci_off);
+unsigned long rust_helper_swap_slot_table_get_rcu(struct swap_cluster_info *ci,
+						  unsigned int ci_off);
 void rust_helper_swap_slot_table_set_count(struct swap_cluster_info *ci,
 					   unsigned int ci_off, int count);
 void rust_helper_swap_slot_table_clear(struct swap_cluster_info *ci,
@@ -126,8 +123,8 @@ void rust_helper_swap_slot_warn_release_count(unsigned int ci_count,
 					      unsigned int nr_pages);
 void rust_helper_swap_slot_clear_zero(struct swap_cluster_info *ci,
 				      unsigned int ci_off);
-unsigned short rust_helper_swap_slot_clear_memcg(
-	struct swap_cluster_info *ci, unsigned int ci_off);
+unsigned short rust_helper_swap_slot_clear_memcg(struct swap_cluster_info *ci,
+						 unsigned int ci_off);
 void rust_helper_swap_slot_uncharge_memcg(unsigned short id,
 					  unsigned int nr_pages);
 
