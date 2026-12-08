@@ -3804,6 +3804,26 @@ config RUST_SLAB_CACHE_SHRINK_STATE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_MEMCG_OBJ_CHARGE_STATE
+	bool "Rust implementation of memory-cgroup object charge state"
+	depends on RUST && MEMCG
+	default y
+	help
+	  Use Rust to directly define memory-cgroup object charge, uncharge,
+	  per-CPU stock, accounting cache, drain, and flush-selection state.
+
+	  Rust owns stock consume and refill decisions, round-robin slot
+	  selection, page rounding and remainder handling, cached slab-stat
+	  folding, slot and full-stock drain order, and subtree flush checks.
+
+	  C retains the object-cgroup and per-CPU stock layouts, local locks,
+	  per-CPU and workqueue storage, page and slab statistics primitives,
+	  page charge and uncharge operations, object-cgroup references, RCU,
+	  CPU hotplug callbacks, and the complete fallback.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_VMALLOC_AREA_LIFECYCLE
 	bool "Rust implementation of vmalloc area lifecycle"
 	depends on RUST && MMU

@@ -28,6 +28,7 @@
 #include <linux/cgroup-defs.h>
 #include <linux/page_counter.h>
 #include <linux/memcontrol.h>
+#include <linux/memcg-obj-charge-state-rust.h>
 #include <linux/cgroup.h>
 #include <linux/cpuset.h>
 #include <linux/sched/mm.h>
@@ -2081,6 +2082,9 @@ static DEFINE_PER_CPU_ALIGNED(struct memcg_stock_pcp, memcg_stock) = {
  * most one cache miss on the stock.
  */
 #define NR_OBJ_STOCK 5
+#ifdef CONFIG_RUST_MEMCG_OBJ_CHARGE_STATE
+static_assert(NR_OBJ_STOCK == RUST_MEMCG_OBJ_STOCK_SLOTS);
+#endif
 struct obj_stock_pcp {
 	local_trylock_t lock;
 	int8_t index;
@@ -2112,10 +2116,122 @@ static DEFINE_PER_CPU_ALIGNED(struct obj_stock_pcp, obj_stock) = {
 
 static DEFINE_MUTEX(percpu_charge_mutex);
 
+#ifdef CONFIG_RUST_MEMCG_OBJ_CHARGE_STATE
+
+struct obj_stock_pcp *rust_helper_memcg_obj_stock_trylock(void)
+{
+	if (local_trylock(&obj_stock.lock))
+		return this_cpu_ptr(&obj_stock);
+
+	return NULL;
+}
+
+void rust_helper_memcg_obj_stock_unlock(void)
+{
+	local_unlock(&obj_stock.lock);
+}
+
+struct obj_cgroup *
+rust_helper_memcg_obj_stock_cached(struct obj_stock_pcp *stock,
+				   unsigned int slot)
+{
+	return READ_ONCE(stock->cached[slot]);
+}
+
+void rust_helper_memcg_obj_stock_set_cached(struct obj_stock_pcp *stock,
+					    unsigned int slot,
+					    struct obj_cgroup *objcg)
+{
+	WRITE_ONCE(stock->cached[slot], objcg);
+}
+
+unsigned int rust_helper_memcg_obj_stock_nr_bytes(struct obj_stock_pcp *stock,
+						  unsigned int slot)
+{
+	return stock->nr_bytes[slot];
+}
+
+void rust_helper_memcg_obj_stock_set_nr_bytes(struct obj_stock_pcp *stock,
+					      unsigned int slot,
+					      unsigned int nr_bytes)
+{
+	stock->nr_bytes[slot] = nr_bytes;
+}
+
+unsigned int rust_helper_memcg_obj_stock_drain_idx(struct obj_stock_pcp *stock)
+{
+	return stock->drain_idx;
+}
+
+void rust_helper_memcg_obj_stock_set_drain_idx(struct obj_stock_pcp *stock,
+					       unsigned int drain_idx)
+{
+	stock->drain_idx = drain_idx;
+}
+
+int rust_helper_memcg_obj_stock_index(struct obj_stock_pcp *stock)
+{
+	return stock->index;
+}
+
+void rust_helper_memcg_obj_stock_set_index(struct obj_stock_pcp *stock,
+					   int index)
+{
+	stock->index = index;
+}
+
+int rust_helper_memcg_obj_stock_node_id(struct obj_stock_pcp *stock)
+{
+	return stock->node_id;
+}
+
+void rust_helper_memcg_obj_stock_set_node_id(struct obj_stock_pcp *stock,
+					     int node_id)
+{
+	stock->node_id = node_id;
+}
+
+int rust_helper_memcg_obj_stock_reclaimable(struct obj_stock_pcp *stock)
+{
+	return stock->nr_slab_reclaimable_b;
+}
+
+void rust_helper_memcg_obj_stock_set_reclaimable(struct obj_stock_pcp *stock,
+						 int nr_bytes)
+{
+	stock->nr_slab_reclaimable_b = nr_bytes;
+}
+
+int rust_helper_memcg_obj_stock_unreclaimable(struct obj_stock_pcp *stock)
+{
+	return stock->nr_slab_unreclaimable_b;
+}
+
+void rust_helper_memcg_obj_stock_set_unreclaimable(struct obj_stock_pcp *stock,
+						   int nr_bytes)
+{
+	stock->nr_slab_unreclaimable_b = nr_bytes;
+}
+
+#endif /* CONFIG_RUST_MEMCG_OBJ_CHARGE_STATE */
+
+#ifdef CONFIG_RUST_MEMCG_OBJ_CHARGE_STATE
+static void drain_obj_stock(struct obj_stock_pcp *stock)
+{
+	rust_memcg_obj_drain_stock(stock);
+}
+
+static bool obj_stock_flush_required(struct obj_stock_pcp *stock,
+				     struct mem_cgroup *root_memcg)
+{
+	return rust_memcg_obj_stock_flush_required(stock, root_memcg);
+}
+#else
 static void drain_obj_stock_slot(struct obj_stock_pcp *stock, int i);
 static void drain_obj_stock(struct obj_stock_pcp *stock);
 static bool obj_stock_flush_required(struct obj_stock_pcp *stock,
 				     struct mem_cgroup *root_memcg);
+#endif
 
 /**
  * consume_stock: Try to consume stocked charge on this cpu.
@@ -3186,6 +3302,91 @@ out:
 	return ret;
 }
 
+#ifdef CONFIG_RUST_MEMCG_OBJ_CHARGE_STATE
+
+struct pglist_data *rust_helper_memcg_obj_node_data(int node_id)
+{
+	return NODE_DATA(node_id);
+}
+
+void rust_helper_memcg_obj_account_mlstate(struct obj_cgroup *objcg,
+					   struct pglist_data *pgdat,
+					   enum node_stat_item idx, int nr)
+{
+	mod_objcg_mlstate(objcg, pgdat, idx, nr);
+}
+
+int rust_helper_memcg_obj_charge_pages(struct obj_cgroup *objcg, gfp_t gfp,
+				       unsigned int nr_pages)
+{
+	return obj_cgroup_charge_pages(objcg, gfp, nr_pages);
+}
+
+void rust_helper_memcg_obj_uncharge_pages(struct obj_cgroup *objcg,
+					  unsigned int nr_pages)
+{
+	obj_cgroup_uncharge_pages(objcg, nr_pages);
+}
+
+void rust_helper_memcg_obj_uncharge_kmem(struct obj_cgroup *objcg,
+					 unsigned int nr_pages)
+{
+	struct mem_cgroup *memcg;
+
+	memcg = get_mem_cgroup_from_objcg(objcg);
+	memcg_uncharge_kmem(memcg, nr_pages);
+	css_put(&memcg->css);
+}
+
+unsigned int rust_helper_memcg_obj_charged_bytes(struct obj_cgroup *objcg)
+{
+	return atomic_read(&objcg->nr_charged_bytes);
+}
+
+unsigned int rust_helper_memcg_obj_xchg_charged_bytes(struct obj_cgroup *objcg)
+{
+	return atomic_xchg(&objcg->nr_charged_bytes, 0);
+}
+
+void rust_helper_memcg_obj_add_charged_bytes(struct obj_cgroup *objcg,
+					     unsigned int nr_bytes)
+{
+	atomic_add(nr_bytes, &objcg->nr_charged_bytes);
+}
+
+void rust_helper_memcg_obj_get(struct obj_cgroup *objcg)
+{
+	obj_cgroup_get(objcg);
+}
+
+void rust_helper_memcg_obj_put(struct obj_cgroup *objcg)
+{
+	obj_cgroup_put(objcg);
+}
+
+struct mem_cgroup *rust_helper_memcg_obj_memcg(struct obj_cgroup *objcg)
+{
+	return obj_cgroup_memcg(objcg);
+}
+
+bool rust_helper_memcg_obj_is_descendant(struct mem_cgroup *memcg,
+					 struct mem_cgroup *root_memcg)
+{
+	return mem_cgroup_is_descendant(memcg, root_memcg);
+}
+
+void rust_helper_memcg_obj_rcu_read_lock(void)
+{
+	rcu_read_lock();
+}
+
+void rust_helper_memcg_obj_rcu_read_unlock(void)
+{
+	rcu_read_unlock();
+}
+
+#endif /* CONFIG_RUST_MEMCG_OBJ_CHARGE_STATE */
+
 static struct obj_cgroup *page_objcg(const struct page *page)
 {
 	unsigned long memcg_data = page->memcg_data;
@@ -3259,6 +3460,142 @@ static void unlock_stock(struct obj_stock_pcp *stock)
 	if (stock)
 		local_unlock(&obj_stock.lock);
 }
+
+#ifdef CONFIG_MEMCG_OBJ_CHARGE_STATE_KUNIT_TEST
+
+struct obj_cgroup *rust_memcg_obj_charge_test_root_objcg(void)
+{
+	struct obj_cgroup *objcg;
+	int node;
+
+	for_each_node(node) {
+		objcg = READ_ONCE(root_mem_cgroup->nodeinfo[node]->orig_objcg);
+		if (objcg)
+			return objcg;
+	}
+
+	return NULL;
+}
+
+struct mem_cgroup *rust_memcg_obj_charge_test_root_memcg(void)
+{
+	return root_mem_cgroup;
+}
+
+struct obj_cgroup *rust_memcg_obj_charge_test_cached(unsigned int slot)
+{
+	struct obj_stock_pcp *stock;
+	struct obj_cgroup *objcg;
+
+	if (slot >= NR_OBJ_STOCK)
+		return NULL;
+
+	stock = trylock_stock();
+	if (!stock)
+		return NULL;
+
+	objcg = READ_ONCE(stock->cached[slot]);
+	unlock_stock(stock);
+
+	return objcg;
+}
+
+unsigned int rust_memcg_obj_charge_test_nr_bytes(unsigned int slot)
+{
+	struct obj_stock_pcp *stock;
+	unsigned int nr_bytes;
+
+	if (slot >= NR_OBJ_STOCK)
+		return 0;
+
+	stock = trylock_stock();
+	if (!stock)
+		return 0;
+
+	nr_bytes = stock->nr_bytes[slot];
+	unlock_stock(stock);
+
+	return nr_bytes;
+}
+
+void rust_memcg_obj_charge_test_drain_current(void)
+{
+	drain_local_obj_stock(NULL);
+}
+
+void rust_memcg_obj_charge_test_drain_all(void)
+{
+	drain_all_stock(root_mem_cgroup);
+	flush_workqueue(memcg_wq);
+}
+
+#ifdef CONFIG_RUST_MEMCG_OBJ_CHARGE_STATE
+
+static struct obj_stock_pcp rust_memcg_obj_charge_test_stock = {
+	.index = -1,
+	.node_id = NUMA_NO_NODE,
+};
+
+bool rust_memcg_obj_charge_test_install_fake_slot(unsigned int slot,
+						  struct obj_cgroup *objcg)
+{
+	struct obj_stock_pcp *stock = &rust_memcg_obj_charge_test_stock;
+	bool installed = false;
+
+	if (slot >= NR_OBJ_STOCK)
+		return false;
+
+	if (!READ_ONCE(stock->cached[slot])) {
+		stock->nr_bytes[slot] = 0;
+		WRITE_ONCE(stock->cached[slot], objcg);
+		installed = true;
+	}
+
+	return installed;
+}
+
+void rust_memcg_obj_charge_test_clear_fake_slots(void)
+{
+	struct obj_stock_pcp *stock = &rust_memcg_obj_charge_test_stock;
+	int slot;
+
+	for (slot = 0; slot < 2; slot++) {
+		WRITE_ONCE(stock->cached[slot], NULL);
+		stock->nr_bytes[slot] = 0;
+	}
+	stock->index = -1;
+	stock->node_id = NUMA_NO_NODE;
+	stock->nr_slab_reclaimable_b = 0;
+	stock->nr_slab_unreclaimable_b = 0;
+}
+
+bool rust_memcg_obj_charge_test_account(struct obj_cgroup *objcg, int nr,
+					struct pglist_data *pgdat,
+					enum node_stat_item idx)
+{
+	rust_memcg_obj_account_stock(objcg, &rust_memcg_obj_charge_test_stock,
+				     nr, pgdat, idx);
+
+	return true;
+}
+
+bool rust_memcg_obj_charge_test_stats(struct memcg_obj_charge_test_stats *stats)
+{
+	struct obj_stock_pcp *stock = &rust_memcg_obj_charge_test_stock;
+
+	stats->index = stock->index;
+	stats->node_id = stock->node_id;
+	stats->reclaimable = stock->nr_slab_reclaimable_b;
+	stats->unreclaimable = stock->nr_slab_unreclaimable_b;
+
+	return true;
+}
+
+#endif /* CONFIG_RUST_MEMCG_OBJ_CHARGE_STATE */
+
+#endif /* CONFIG_MEMCG_OBJ_CHARGE_STATE_KUNIT_TEST */
+
+#ifndef CONFIG_RUST_MEMCG_OBJ_CHARGE_STATE
 
 /* Call after __refill_obj_stock() so a slot for objcg exists in the stock */
 static void __account_obj_stock(struct obj_cgroup *objcg,
@@ -3602,6 +3939,8 @@ void obj_cgroup_uncharge(struct obj_cgroup *objcg, size_t size)
 	refill_obj_stock(objcg, size, true);
 }
 
+#endif /* !CONFIG_RUST_MEMCG_OBJ_CHARGE_STATE */
+
 static inline size_t obj_full_size(struct kmem_cache *s)
 {
 	/*
@@ -3678,6 +4017,28 @@ bool __memcg_slab_post_alloc_hook(struct kmem_cache *s, struct list_lru *lru,
 		 * between iterations, with a more complicated undo
 		 */
 		stock = trylock_stock();
+#ifdef CONFIG_RUST_MEMCG_OBJ_CHARGE_STATE
+		if (!stock || !rust_memcg_obj_consume_stock_locked(objcg, stock,
+								   obj_size)) {
+			size_t remainder;
+
+			unlock_stock(stock);
+			if (rust_memcg_obj_charge_rounded(objcg, flags,
+							  obj_size, &remainder))
+				return false;
+			stock = trylock_stock();
+			if (remainder) {
+				/* clang-format off */
+				rust_memcg_obj_refill_stock_locked(objcg, stock,
+								   remainder,
+								   false);
+				/* clang-format on */
+			}
+		}
+		rust_memcg_obj_account_stock(objcg, stock, obj_size,
+					     slab_pgdat(slab),
+					     cache_vmstat_idx(s));
+#else
 		if (!stock || !__consume_obj_stock(objcg, stock, obj_size)) {
 			size_t remainder;
 
@@ -3690,6 +4051,7 @@ bool __memcg_slab_post_alloc_hook(struct kmem_cache *s, struct list_lru *lru,
 		}
 		__account_obj_stock(objcg, stock, obj_size,
 				    slab_pgdat(slab), cache_vmstat_idx(s));
+#endif
 		unlock_stock(stock);
 
 		obj_exts = slab_obj_exts(slab);
@@ -3723,9 +4085,17 @@ void __memcg_slab_free_hook(struct kmem_cache *s, struct slab *slab,
 		slab_obj_ext_set_objcg(slab, obj_ext, NULL);
 
 		stock = trylock_stock();
+#ifdef CONFIG_RUST_MEMCG_OBJ_CHARGE_STATE
+		rust_memcg_obj_refill_stock_locked(objcg, stock, obj_size,
+						   true);
+		rust_memcg_obj_account_stock(objcg, stock, -obj_size,
+					     slab_pgdat(slab),
+					     cache_vmstat_idx(s));
+#else
 		__refill_obj_stock(objcg, stock, obj_size, true);
 		__account_obj_stock(objcg, stock, -obj_size,
 				    slab_pgdat(slab), cache_vmstat_idx(s));
+#endif
 		unlock_stock(stock);
 
 		obj_cgroup_put(objcg);

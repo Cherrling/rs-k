@@ -2019,16 +2019,16 @@ Slab cache shrink state
   recovery, and test observation. C retains the SLUB layouts, intrusive
   lists, node lock, per-CPU flush primitives, barn release, empty-slab
   diagnostics, slab release, RCU barrier, statistics, and complete fallback.
-  Thirty-four narrow helpers expose one storage or lower operation each.
+  Thirty-five narrow helpers expose one storage or lower operation each.
 
-  Test: Native, Native CMA, KASAN, KCSAN, and PREEMPT_RT passed six cases on
-  SMP4 and five cases with the expected concurrency skip on SMP1. Fallback
-  and C-only passed four behavior cases on SMP4 and three cases with the
-  concurrency skip on SMP1. The 14 boots passed 69 cases with seven expected
+  Test: Native, Native CMA, KASAN, KCSAN, and PREEMPT_RT passed seven cases on
+  SMP4 and six cases with the expected concurrency skip on SMP1. Fallback
+  and C-only passed six behavior cases on SMP4 and five cases with the
+  concurrency skip on SMP1. The 14 boots passed 87 cases with seven expected
   skips and no failures. The suite covers discard, empty-cache queries,
   promotion, barn cleanup, final release, failure recovery, shutdown busy
   detection, and four concurrent workers. KASAN, KCSAN, and lockdep reported
-  no diagnostics. Native SMP4 passed 48 ``slab_*`` cases, including the six
+  no diagnostics. Native SMP4 passed 49 ``slab_*`` cases, including the seven
   focused cases, and eight ``slub_test`` cases with four existing SLUB
   skips. Production SMP1 and SMP4 reached the expected
   missing-root-filesystem panic.
@@ -2036,7 +2036,7 @@ Slab cache shrink state
   Symbol inspection shows that the Native, Native CMA, KASAN, KCSAN,
   PREEMPT_RT, and Production images define all five entries in
   ``rust/kernel.o``. Fallback and C-only retain the complete C
-  implementation in ``mm/slub.o``. The five production entries, thirty-four
+  implementation in ``mm/slub.o``. The five production entries, thirty-five
   helpers, test-only locked shutdown wrapper, Rust test controls, and KUnit
   suite remain unexported. The Production image contains no package test
   control. Disassembly shows direct cache creation and destruction, shrink,
@@ -2050,6 +2050,51 @@ Slab cache shrink state
   one production definition per entry in every configuration class,
   unchanged layout and lock contracts, and a clean focused, adjacent,
   diagnostic, and symbol matrix.
+
+Memory-cgroup object charge state
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-wave6-memcg-obj-charge-state`.
+
+  Rust directly defines ``obj_cgroup_charge()`` and
+  ``obj_cgroup_uncharge()``. Rust also directly defines stock consumption,
+  refill, cached slab-statistic accounting, slot and full-stock drain, subtree
+  flush selection, and page-rounded charge state. Rust owns slot selection,
+  page and remainder splitting, flush thresholds, statistic ownership
+  changes, drain order, object-cgroup release, and RCU subtree checks. C
+  retains the object-cgroup and stock layouts, local locks, per-CPU storage,
+  page charge and uncharge primitives, statistics, references, RCU, CPU
+  hotplug, workqueue scheduling, and complete fallback. Thirty narrow helpers
+  expose one storage or lower operation each.
+
+  Test: Native, Native CMA, KASAN, KCSAN, and PREEMPT_RT passed six cases on
+  SMP4 and five cases with the expected concurrency skip on SMP1. Fallback
+  and C-only passed four behavior cases on SMP4 and three cases with the
+  concurrency skip on SMP1. The 14 boots passed 69 cases with seven expected
+  skips and no failures. The suite covers page rounding, matching stock,
+  drain selection, cached-statistic folding and owner changes, failure
+  recovery, and four concurrent workers. KASAN, KCSAN, and lockdep reported
+  no diagnostics. Native SMP4 passed 49 adjacent ``slab_*`` cases.
+  Production SMP1 and SMP4 reached the expected missing-root-filesystem
+  panic.
+
+  Symbol inspection shows that the Native, Native CMA, KASAN, KCSAN,
+  PREEMPT_RT, and Production images define both public entries and six
+  internal state entries in ``rust/kernel.o``. Native configurations retain
+  thirty helpers in ``mm/memcontrol.o``. Fallback and C-only retain both
+  public entries in ``mm/memcontrol.o``. No package symbol entered an export
+  table. The Production image contains no package test control. Disassembly
+  shows direct Rust calls from the public entries and slab hooks.
+
+  Risk: A stale stock owner can charge the wrong object cgroup. A wrong victim
+  selection can lose cached bytes or release the wrong reference. A message
+  order bug can publish a slot before its reference or centralized bytes. A
+  statistic owner change can file slab accounting under the wrong node. A
+  missing RCU check can miss a subtree drain. A changed local-lock contract
+  can race with interrupts or CPU hotplug. The exit condition is one
+  production definition per entry in every configuration class, unchanged
+  layout and lock contracts, and a clean focused, adjacent, diagnostic,
+  ABI, and symbol matrix.
 
 Folio page-cache classification
   Status: ``migrated``.

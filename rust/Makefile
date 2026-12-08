@@ -1317,6 +1317,14 @@ rust_unexported_symbols := \
 	__kmem_cache_shutdown \
 	__kmem_cache_release \
 	__kmem_cache_empty \
+	obj_cgroup_charge \
+	obj_cgroup_uncharge \
+	rust_memcg_obj_consume_stock_locked \
+	rust_memcg_obj_refill_stock_locked \
+	rust_memcg_obj_account_stock \
+	rust_memcg_obj_drain_stock \
+	rust_memcg_obj_stock_flush_required \
+	rust_memcg_obj_charge_rounded \
 	online_mem_sections \
 	offline_mem_sections \
 	adjust_present_page_count \
@@ -1841,6 +1849,10 @@ rust_unexported_symbols := \
 	rust_slab_cache_shrink_state_test_count \
 	rust_slab_cache_shrink_state_test_failure_count \
 	rust_slab_cache_shrink_state_test_fail_next \
+	rust_memcg_obj_charge_state_test_reset \
+	rust_memcg_obj_charge_state_test_count \
+	rust_memcg_obj_charge_state_test_failure_count \
+	rust_memcg_obj_charge_state_test_fail_next \
 	rust_mhs_test_section_map_get \
 	rust_mhs_test_section_map_set \
 	rust_mhs_test_set_dry_run \

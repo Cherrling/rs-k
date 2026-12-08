@@ -617,9 +617,83 @@ primitive, diagnostic, statistic, or cache operation. A helper must not
 choose a scan result, classify a slab, select promotion order, detect a busy
 cache, or forward a production entry to C.
 
-The five production entries, thirty-four helpers, test-only locked shutdown
+The five production entries, thirty-five helpers, test-only locked shutdown
 wrapper, Rust test controls, and KUnit suite remain unexported. The complete C
 implementation is selected by ``CONFIG_RUST_SLAB_CACHE_SHRINK_STATE=n``.
+
+Memory-cgroup object charge state
+---------------------------------
+
+The package document is :doc:`native-wave6-memcg-obj-charge-state`.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - Object-cgroup and per-CPU stock layouts
+     - MM
+     - Shared charge storage
+     - Focused and adjacent slab suites
+   * - Current-CPU stock local lock
+     - MM
+     - Existing preemption and hotplug boundary
+     - Focused, KCSAN, and lockdep matrix
+   * - Per-CPU stock storage and work items
+     - MM
+     - Existing CPU-local and workqueue ownership
+     - Drain selection and concurrency cases
+   * - Object-cgroup reference operations
+     - MM
+     - Existing percpu-ref lifetime rules
+     - Rounding, drain, and failure cases
+   * - Page charge and uncharge
+     - MM
+     - Existing memory-cgroup limit and reclaim boundary
+     - Rounding and failure cases
+   * - Slab and memory-cgroup statistics
+     - MM
+     - Existing statistic indexes and node ownership
+     - Focused and `slab_*` cases
+   * - RCU and memory-cgroup ancestry
+     - MM
+     - Existing hierarchy lifetime rules
+     - Drain selection and diagnostic matrix
+   * - Workqueue scheduling and CPU hotplug
+     - MM
+     - Existing CPU lifecycle and drain-worker boundary
+     - Drain and concurrency cases
+   * - Complete C fallback
+     - MM
+     - Disabled and C-only builds
+     - Fallback and C-only suite
+   * - Test-only stock, fake-slot, statistic, and drain wrappers
+     - MM
+     - Observe and reset the production stock contract
+     - Native and fallback focused cases
+
+The layout risk is an object-cgroup or stock offset change that makes Rust
+read or update the wrong field. The lock risk is stock access outside the
+current-CPU local lock. The lifetime risk is a slot that publishes before an
+object-cgroup reference or drops the reference before the slot is cleared.
+The accounting risk is a wrong page and remainder split, flush threshold, or
+statistic owner change. The sequence risk is a wrong slot drain order or a
+subtree check outside RCU.
+
+The exit condition for each boundary is a clean focused, adjacent, diagnostic,
+ABI, and symbol matrix after a layout or contract change. The helpers must
+retain one layout read, field update, lock operation, reference operation,
+lower accounting primitive, page charge, or workqueue observation. A helper
+must not choose a stock slot, split pages and remainder, select a drain
+victim, classify a subtree, or forward a public production entry to C.
+
+The two public production entries and six internal Rust state entries remain
+unexported. The thirty helpers, test-only stock, fake-slot, statistic, and
+drain wrappers, Rust test controls, and KUnit suite also remain unexported.
+The complete C implementation is selected by
+``CONFIG_RUST_MEMCG_OBJ_CHARGE_STATE=n``.
 
 Pending boundaries
 ------------------

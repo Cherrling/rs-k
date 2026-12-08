@@ -295,6 +295,8 @@ mod maple_tree_prev;
 mod maple_tree_store;
 #[cfg(CONFIG_RUST_MAPLE_TREE_WALK)]
 mod maple_tree_walk;
+#[cfg(CONFIG_RUST_MEMCG_OBJ_CHARGE_STATE)]
+mod memcg_obj_charge_state;
 #[cfg(CONFIG_RUST_MEMORY_HOTPLUG_SECTION_STATE)]
 mod memory_hotplug_section_state;
 pub mod miscdevice;

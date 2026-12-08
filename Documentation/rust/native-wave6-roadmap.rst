@@ -95,7 +95,7 @@ Stage H moves allocation and accounting state above the buddy allocator.
      - Complete
    * - ``memcg-obj-charge-state``
      - Object charge, uncharge, stock, and drain transitions
-     - Pending
+     - Complete
    * - ``memcg-lru-state``
      - LRU accounting, reparent, and release transitions
      - Pending
