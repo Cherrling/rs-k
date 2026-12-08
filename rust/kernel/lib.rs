@@ -571,6 +571,8 @@ mod tcp_option_congestion_state;
 mod superblock_lifecycle;
 #[cfg(CONFIG_RUST_SWAIT)]
 mod swait_core;
+#[cfg(CONFIG_RUST_SWAP_SLOT_STATE)]
+mod swap_slot_state;
 pub mod sync;
 pub mod task;
 #[cfg(CONFIG_RUST_TASK_EXIT_NOTIFY)]

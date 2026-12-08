@@ -5892,6 +5892,20 @@ config MEMCG_LRU_STATE_KUNIT_TEST
 
 	  If unsure, say N.
 
+config SWAP_SLOT_STATE_KUNIT_TEST
+	bool "KUnit test for swap slot state" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y && SWAP && HIBERNATION
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit tests for swap slot scanning, allocation,
+	  cluster relocation, count decrement, batch release, range accounting,
+	  failure recovery, and concurrency.
+
+	  The behavior cases run with either the C implementation or the native
+	  Rust implementation selected.
+
+	  If unsure, say N.
+
 config VMALLOC_AREA_LIFECYCLE_KUNIT_TEST
 	bool "KUnit test for vmalloc area lifecycle" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y && MMU

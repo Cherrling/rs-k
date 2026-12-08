@@ -768,6 +768,84 @@ unexported. The 32 core helpers and 18 optional MGLRU helpers, test-only
 fixtures, Rust test controls, and KUnit suite also remain unexported. The
 complete C implementation is selected by ``CONFIG_RUST_MEMCG_LRU_STATE=n``.
 
+Swap slot state
+---------------
+
+The package document is :doc:`native-wave6-swap-slot-state`.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - Swap device, cluster, table, and folio layouts
+     - MM
+     - Shared slot and cache storage
+     - Focused native, fallback, and adjacent suites
+   * - Cluster, device, and global-cluster locks
+     - MM
+     - Existing allocation and release serialization
+     - Focused and diagnostic matrix
+   * - Per-CPU and sequential cluster storage
+     - MM
+     - Existing CPU-local and device-local candidate storage
+     - Scan and next-candidate cases
+   * - Swap table encoding and entry operations
+     - MM
+     - Existing compact count and cache representation
+     - Allocation, put, release, and extended-count review
+   * - Swap-cache folio and hibernation placeholders
+     - MM
+     - Existing folio cache and placeholder contract
+     - Focused allocation and batch cases
+   * - Reclaim callbacks and workqueue scheduling
+     - MM
+     - Existing folio and swap-device lifetime boundary
+     - Fullness, failure, and diagnostic cases
+   * - Memory-cgroup swap table through helpers
+     - MM
+     - Existing memcg charge and uncharge lifetime rules
+     - Native and no-memcg matrix
+   * - Zswap, architecture, and block invalidation
+     - MM
+     - Existing device and hardware cleanup boundary
+     - Focused release and adjacent swap suites
+   * - Intrusive lists, atomics, and availability list
+     - MM
+     - Existing lock and publication primitives
+     - Range and concurrency cases
+   * - Complete C fallback
+     - MM
+     - Disabled and C-only builds
+     - Fallback and C-only suite
+   * - Test-only fixtures and locked wrappers
+     - MM
+     - Observe and reset the production slot contract
+     - Native and fallback focused cases
+
+The layout risk is a swap cluster, table, memcg-table, or folio offset change
+that makes Rust read or update the wrong state. The scan risk is a wrong
+candidate, order, count, or reclaim decision. The lock risk is a table or
+cluster update outside the original lock and RCU contract. The count risk is
+an inline or extended counter underflow. The transition risk is a repeated
+list move or wrong empty, nonfull, fragment, full, or discard disposition. The
+release risk is cache, memcg, device, barrier, and global-page accounting in
+the wrong order.
+
+The exit condition for each boundary is a clean focused, adjacent, diagnostic,
+ABI, and symbol matrix after a layout or contract change. The helpers must
+retain one layout read, field update, lock operation, table operation,
+swap-cache operation, reclaim callback, list operation, atomic operation,
+hardware invalidation, or diagnostic. A helper must not choose a slot, change
+a cluster count, select a release batch, or forward a production entry to C.
+
+The ten production entries remain unexported. The 57 helpers, test-only
+fixtures and wrappers, Rust test controls, and KUnit suite also remain
+unexported. The complete C implementation is selected by
+``CONFIG_RUST_SWAP_SLOT_STATE=n``.
+
 Pending boundaries
 ------------------
 

@@ -101,7 +101,7 @@ Stage H moves allocation and accounting state above the buddy allocator.
      - Complete
    * - ``swap-slot-state``
      - Swap slot allocation, reuse, and release state
-     - Pending
+     - Complete
    * - ``cma-area-state``
      - CMA reservation, activation, and release state
      - Pending

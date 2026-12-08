@@ -3843,6 +3843,27 @@ config RUST_MEMCG_LRU_STATE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_SWAP_SLOT_STATE
+	bool "Rust implementation of swap slot state"
+	depends on RUST && SWAP
+	default y
+	help
+	  Use Rust to directly define swap slot scan, allocation, relocation,
+	  count decrement, batch release, range accounting, and cluster release
+	  state.
+
+	  Rust owns allocation eligibility, candidate order, cluster count and
+	  order transitions, availability-list decisions, release batching,
+	  final cluster disposition, and failure recovery.
+
+	  C retains the swap device, cluster, table, and folio layouts, locks,
+	  table encoding, swap-cache operations, reclaim callbacks, per-CPU and
+	  sequential cluster storage, list and atomic primitives, hardware
+	  invalidation, and the complete fallback.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_VMALLOC_AREA_LIFECYCLE
 	bool "Rust implementation of vmalloc area lifecycle"
 	depends on RUST && MMU

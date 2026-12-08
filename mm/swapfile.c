@@ -48,9 +48,12 @@
 #include "swap_table.h"
 #include "internal.h"
 #include "swap.h"
+#include <linux/swap-slot-state-rust.h>
 
+#ifndef CONFIG_RUST_SWAP_SLOT_STATE
 static void swap_range_alloc(struct swap_info_struct *si,
 			     unsigned int nr_entries);
+#endif
 static bool folio_swapcache_freeable(struct folio *folio);
 static void move_cluster(struct swap_info_struct *si,
 			 struct swap_cluster_info *ci, struct list_head *list,
@@ -158,6 +161,16 @@ static struct swap_info_struct *swap_entry_to_info(swp_entry_t entry)
  */
 #define SWAP_USAGE_OFFLIST_BIT (1UL << (BITS_PER_TYPE(atomic_long_t) - 2))
 #define SWAP_USAGE_COUNTER_MASK (~SWAP_USAGE_OFFLIST_BIT)
+
+#ifdef CONFIG_RUST_SWAP_SLOT_STATE
+static_assert(CLUSTER_FLAG_NONE == RUST_SWAP_SLOT_CLUSTER_FLAG_NONE);
+static_assert(CLUSTER_FLAG_FREE == RUST_SWAP_SLOT_CLUSTER_FLAG_FREE);
+static_assert(CLUSTER_FLAG_NONFULL == RUST_SWAP_SLOT_CLUSTER_FLAG_NONFULL);
+static_assert(CLUSTER_FLAG_FRAG == RUST_SWAP_SLOT_CLUSTER_FLAG_FRAG);
+static_assert(CLUSTER_FLAG_FULL == RUST_SWAP_SLOT_CLUSTER_FLAG_FULL);
+static_assert(CLUSTER_FLAG_DISCARD == RUST_SWAP_SLOT_CLUSTER_FLAG_DISCARD);
+#endif
+
 static long swap_usage_in_pages(struct swap_info_struct *si)
 {
 	return atomic_long_read(&si->inuse_pages) & SWAP_USAGE_COUNTER_MASK;
@@ -712,6 +725,7 @@ static void swap_users_ref_free(struct percpu_ref *ref)
 	complete(&si->comp);
 }
 
+#ifndef CONFIG_RUST_SWAP_SLOT_STATE
 /*
  * Must be called after freeing if ci->count == 0, moves the cluster to free
  * or discard list.
@@ -778,6 +792,7 @@ static void relocate_cluster(struct swap_info_struct *si,
 				     CLUSTER_FLAG_FULL);
 	}
 }
+#endif /* !CONFIG_RUST_SWAP_SLOT_STATE */
 
 /*
  * The cluster corresponding to @offset will be accounted as having one bad
@@ -834,6 +849,7 @@ static int swap_cluster_setup_bad_slot(struct swap_info_struct *si,
  * Reclaim drops the ci lock, so the cluster may become unusable (freed or
  * stolen by a lower order). @usable will be set to false if that happens.
  */
+#ifndef CONFIG_RUST_SWAP_SLOT_STATE
 static bool cluster_reclaim_range(struct swap_info_struct *si,
 				  struct swap_cluster_info *ci,
 				  unsigned long start, unsigned int order,
@@ -1011,6 +1027,7 @@ out:
 	}
 	return found;
 }
+#endif /* !CONFIG_RUST_SWAP_SLOT_STATE */
 
 static unsigned int alloc_swap_scan_list(struct swap_info_struct *si,
 					 struct list_head *list,
@@ -1275,6 +1292,7 @@ skip:
  * within each cluster, so the total contribution to the global counter should
  * always be positive and cannot exceed the total number of usable slots.
  */
+#ifndef CONFIG_RUST_SWAP_SLOT_STATE
 static bool swap_usage_add(struct swap_info_struct *si, unsigned int nr_entries)
 {
 	long val = atomic_long_add_return_relaxed(nr_entries, &si->inuse_pages);
@@ -1343,6 +1361,7 @@ static void swap_range_free(struct swap_info_struct *si, unsigned long offset,
 	atomic_long_add(nr_entries, &nr_swap_pages);
 	swap_usage_sub(si, nr_entries);
 }
+#endif /* !CONFIG_RUST_SWAP_SLOT_STATE */
 
 static bool get_swap_device_info(struct swap_info_struct *si)
 {
@@ -1534,6 +1553,7 @@ static void swap_extend_table_try_free(struct swap_cluster_info *ci)
 }
 
 /* Decrease the swap count of one slot, without freeing it */
+#ifndef CONFIG_RUST_SWAP_SLOT_STATE
 static void __swap_cluster_put_entry(struct swap_cluster_info *ci,
 				    unsigned int ci_off)
 {
@@ -1640,6 +1660,425 @@ static void swap_put_entries_cluster(struct swap_info_struct *si,
 			offset = round_up(offset, abs(nr_reclaimed));
 	} while (offset < end);
 }
+#endif /* !CONFIG_RUST_SWAP_SLOT_STATE */
+
+#ifdef CONFIG_RUST_SWAP_SLOT_STATE
+unsigned int rust_helper_swap_slot_cluster_size(void)
+{
+	return SWAPFILE_CLUSTER;
+}
+
+int rust_helper_swap_slot_count_max(void)
+{
+	return SWP_TB_COUNT_MAX;
+}
+
+unsigned long rust_helper_swap_slot_offlist_bit(void)
+{
+	return SWAP_USAGE_OFFLIST_BIT;
+}
+
+bool rust_helper_swap_slot_writeok(const struct swap_info_struct *si)
+{
+	return si->flags & SWP_WRITEOK;
+}
+
+bool rust_helper_swap_slot_discardable(const struct swap_info_struct *si)
+{
+	return (si->flags & (SWP_WRITEOK | SWP_PAGE_DISCARD)) ==
+	       (SWP_WRITEOK | SWP_PAGE_DISCARD);
+}
+
+unsigned int rust_helper_swap_slot_pages(const struct swap_info_struct *si)
+{
+	return si->pages;
+}
+
+int rust_helper_swap_slot_type(const struct swap_info_struct *si)
+{
+	return si->type;
+}
+
+void rust_helper_swap_slot_set_next(struct swap_info_struct *si,
+				    unsigned int order, unsigned int next)
+{
+	if (si->flags & SWP_SOLIDSTATE) {
+		this_cpu_write(percpu_swap_cluster.offset[order], next);
+		this_cpu_write(percpu_swap_cluster.si[order], si);
+	} else {
+		si->global_cluster->next[order] = next;
+	}
+}
+
+struct swap_cluster_info *
+rust_helper_swap_slot_cluster_lock(struct swap_info_struct *si,
+				   unsigned long offset)
+{
+	return swap_cluster_lock(si, offset);
+}
+
+void rust_helper_swap_slot_lock_cluster(struct swap_cluster_info *ci)
+{
+	spin_lock(&ci->lock);
+}
+
+void rust_helper_swap_slot_cluster_unlock(struct swap_cluster_info *ci)
+{
+	swap_cluster_unlock(ci);
+}
+
+unsigned int rust_helper_swap_slot_cluster_offset(struct swap_info_struct *si,
+						  struct swap_cluster_info *ci)
+{
+	return cluster_offset(si, ci);
+}
+
+u16 rust_helper_swap_slot_cluster_count(const struct swap_cluster_info *ci)
+{
+	return ci->count;
+}
+
+void rust_helper_swap_slot_set_cluster_count(struct swap_cluster_info *ci,
+					     u16 count)
+{
+	ci->count = count;
+}
+
+u8 rust_helper_swap_slot_cluster_flags(const struct swap_cluster_info *ci)
+{
+	return ci->flags;
+}
+
+u8 rust_helper_swap_slot_cluster_order(const struct swap_cluster_info *ci)
+{
+	return ci->order;
+}
+
+void rust_helper_swap_slot_set_cluster_order(struct swap_cluster_info *ci,
+					     u8 order)
+{
+	ci->order = order;
+}
+
+bool rust_helper_swap_slot_cluster_empty(const struct swap_cluster_info *ci)
+{
+	return cluster_is_empty((struct swap_cluster_info *)ci);
+}
+
+bool rust_helper_swap_slot_cluster_usable(struct swap_cluster_info *ci,
+					  unsigned int order)
+{
+	return cluster_is_usable(ci, order);
+}
+
+bool rust_helper_swap_slot_cluster_discard(const struct swap_cluster_info *ci)
+{
+	return cluster_is_discard((struct swap_cluster_info *)ci);
+}
+
+void rust_helper_swap_slot_assert_empty(struct swap_cluster_info *ci,
+					unsigned int ci_off,
+					unsigned int nr_pages)
+{
+	swap_cluster_assert_empty(ci, ci_off, nr_pages, false);
+}
+
+unsigned int rust_helper_swap_slot_folio_order(const struct folio *folio)
+{
+	return folio_order(folio);
+}
+
+void rust_helper_swap_slot_cache_add_folio(struct swap_cluster_info *ci,
+					   struct folio *folio, int type,
+					   unsigned long offset)
+{
+	__swap_cache_add_folio(ci, folio, swp_entry(type, offset));
+}
+
+void rust_helper_swap_slot_cache_add_hibernation(struct swap_cluster_info *ci,
+						 unsigned int ci_off)
+{
+	__swap_table_set(ci, ci_off,
+			 __swp_tb_mk_count(shadow_to_swp_tb(NULL, 0), 1));
+}
+
+void rust_helper_swap_slot_invalid_alloc(void)
+{
+	WARN_ON_ONCE(1);
+}
+
+unsigned long rust_helper_swap_slot_table_get(struct swap_cluster_info *ci,
+					      unsigned int ci_off)
+{
+	return __swap_table_get(ci, ci_off);
+}
+
+unsigned long rust_helper_swap_slot_table_get_rcu(struct swap_cluster_info *ci,
+						  unsigned int ci_off)
+{
+	return swap_table_get(ci, ci_off);
+}
+
+void rust_helper_swap_slot_table_set_count(struct swap_cluster_info *ci,
+					   unsigned int ci_off, int count)
+{
+	unsigned long value = __swap_table_get(ci, ci_off);
+
+	__swap_table_set(ci, ci_off, __swp_tb_mk_count(value, count));
+}
+
+void rust_helper_swap_slot_table_clear(struct swap_cluster_info *ci,
+				       unsigned int ci_off)
+{
+	__swap_table_set(ci, ci_off, null_to_swp_tb());
+}
+
+int rust_helper_swap_slot_tb_count(unsigned long value)
+{
+	return swp_tb_get_count(value);
+}
+
+bool rust_helper_swap_slot_tb_null(unsigned long value)
+{
+	return swp_tb_is_null(value);
+}
+
+bool rust_helper_swap_slot_tb_folio(unsigned long value)
+{
+	return swp_tb_is_folio(value);
+}
+
+void rust_helper_swap_slot_warn_count(unsigned long value)
+{
+	int count = swp_tb_get_count(value);
+
+	WARN_ON_ONCE(count <= 0 || count > SWP_TB_COUNT_MAX);
+}
+
+void rust_helper_swap_slot_warn_extend_count(unsigned int count)
+{
+	VM_WARN_ON_ONCE(count < SWP_TB_COUNT_MAX);
+}
+
+void rust_helper_swap_slot_warn_release(unsigned long value)
+{
+	WARN_ON_ONCE(!swp_tb_is_shadow(value) || __swp_tb_get_count(value) > 1);
+}
+
+void rust_helper_swap_slot_warn_release_count(unsigned int ci_count,
+					      unsigned int nr_pages)
+{
+	VM_WARN_ON(ci_count < nr_pages);
+}
+
+void rust_helper_swap_slot_clear_zero(struct swap_cluster_info *ci,
+				      unsigned int ci_off)
+{
+	if (!SWAP_TABLE_HAS_ZEROFLAG)
+		__swap_table_clear_zero(ci, ci_off);
+}
+
+unsigned short rust_helper_swap_slot_clear_memcg(struct swap_cluster_info *ci,
+						 unsigned int ci_off)
+{
+	return __swap_cgroup_clear(ci, ci_off, 1);
+}
+
+void rust_helper_swap_slot_uncharge_memcg(unsigned short id,
+					  unsigned int nr_pages)
+{
+	mem_cgroup_uncharge_swap(id, nr_pages);
+}
+
+unsigned int rust_helper_swap_slot_extend(const struct swap_cluster_info *ci,
+					  unsigned int ci_off)
+{
+	return ci->extend_table[ci_off];
+}
+
+void rust_helper_swap_slot_set_extend(struct swap_cluster_info *ci,
+				      unsigned int ci_off, unsigned int count)
+{
+	ci->extend_table[ci_off] = count;
+}
+
+void rust_helper_swap_slot_try_free_extend(struct swap_cluster_info *ci)
+{
+	swap_extend_table_try_free(ci);
+}
+
+int rust_helper_swap_slot_try_reclaim(struct swap_info_struct *si,
+				      unsigned long offset)
+{
+	return __try_to_reclaim_swap(si, offset, TTRS_ANYWAY);
+}
+
+int rust_helper_swap_slot_try_reclaim_unmapped(struct swap_info_struct *si,
+					       unsigned long offset)
+{
+	return __try_to_reclaim_swap(si, offset, TTRS_UNMAPPED | TTRS_FULL);
+}
+
+bool rust_helper_swap_slot_vm_full(void)
+{
+	return vm_swap_full();
+}
+
+void rust_helper_swap_slot_schedule_reclaim(struct swap_info_struct *si)
+{
+	schedule_work(&si->reclaim_work);
+}
+
+long rust_helper_swap_slot_inuse_add(struct swap_info_struct *si,
+				     unsigned int nr_entries)
+{
+	return atomic_long_add_return_relaxed(nr_entries, &si->inuse_pages);
+}
+
+long rust_helper_swap_slot_inuse_sub(struct swap_info_struct *si,
+				     unsigned int nr_entries)
+{
+	return atomic_long_sub_return_relaxed(nr_entries, &si->inuse_pages);
+}
+
+void rust_helper_swap_slot_remove_avail(struct swap_info_struct *si)
+{
+	del_from_avail_list(si, false);
+}
+
+void rust_helper_swap_slot_add_avail(struct swap_info_struct *si)
+{
+	add_to_avail_list(si, false);
+}
+
+void rust_helper_swap_slot_pages_add(unsigned int nr_entries)
+{
+	atomic_long_add(nr_entries, &nr_swap_pages);
+}
+
+void rust_helper_swap_slot_pages_sub(unsigned int nr_entries)
+{
+	atomic_long_sub(nr_entries, &nr_swap_pages);
+}
+
+void rust_helper_swap_slot_range_cleanup(struct swap_info_struct *si,
+					 unsigned long offset,
+					 unsigned int nr_entries)
+{
+	void (*swap_slot_free_notify)(struct block_device *bdev,
+				      unsigned long offset);
+	unsigned long end = offset + nr_entries - 1;
+	unsigned int i;
+
+	for (i = 0; i < nr_entries; i++)
+		zswap_invalidate(swp_entry(si->type, offset + i));
+
+	if (si->flags & SWP_BLKDEV)
+		swap_slot_free_notify =
+			si->bdev->bd_disk->fops->swap_slot_free_notify;
+	else
+		swap_slot_free_notify = NULL;
+
+	while (offset <= end) {
+		arch_swap_invalidate_page(si->type, offset);
+		if (swap_slot_free_notify)
+			swap_slot_free_notify(si->bdev, offset);
+		offset++;
+	}
+}
+
+void rust_helper_swap_slot_free_barrier(void)
+{
+	/* Publish slot cleanup before restoring global free pages. */
+	smp_wmb();
+}
+
+void rust_helper_swap_slot_move_cluster(struct swap_info_struct *si,
+					struct swap_cluster_info *ci,
+					unsigned int target, unsigned int order)
+{
+	switch (target) {
+	case RUST_SWAP_SLOT_MOVE_FREE:
+		move_cluster(si, ci, &si->free_clusters, CLUSTER_FLAG_FREE);
+		break;
+	case RUST_SWAP_SLOT_MOVE_NONFULL:
+		move_cluster(si, ci, &si->nonfull_clusters[order],
+			     CLUSTER_FLAG_NONFULL);
+		break;
+	case RUST_SWAP_SLOT_MOVE_FRAG:
+		move_cluster(si, ci, &si->frag_clusters[order],
+			     CLUSTER_FLAG_FRAG);
+		break;
+	case RUST_SWAP_SLOT_MOVE_FULL:
+		move_cluster(si, ci, &si->full_clusters, CLUSTER_FLAG_FULL);
+		break;
+	default:
+		WARN_ON_ONCE(1);
+		break;
+	}
+}
+
+void rust_helper_swap_slot_schedule_discard(struct swap_info_struct *si,
+					    struct swap_cluster_info *ci)
+{
+	swap_cluster_schedule_discard(si, ci);
+}
+
+void rust_helper_swap_slot_free_cluster(struct swap_info_struct *si,
+					struct swap_cluster_info *ci)
+{
+	__free_cluster(si, ci);
+}
+#endif /* CONFIG_RUST_SWAP_SLOT_STATE */
+
+#ifdef CONFIG_SWAP_SLOT_STATE_KUNIT_TEST
+unsigned int swap_slot_state_test_scan(struct swap_info_struct *si,
+				       struct swap_cluster_info *ci,
+				       struct folio *folio,
+				       unsigned long offset)
+{
+	unsigned int found;
+
+	spin_lock(&ci->lock);
+	found = alloc_swap_scan_cluster(si, ci, folio, offset);
+	return found;
+}
+
+void swap_slot_state_test_put(struct swap_cluster_info *ci, unsigned int ci_off)
+{
+	spin_lock(&ci->lock);
+	__swap_cluster_put_entry(ci, ci_off);
+	spin_unlock(&ci->lock);
+}
+
+void swap_slot_state_test_release(struct swap_info_struct *si,
+				  struct swap_cluster_info *ci,
+				  unsigned int ci_start, unsigned int nr_pages)
+{
+	spin_lock(&ci->lock);
+	__swap_cluster_free_entries(si, ci, ci_start, nr_pages);
+	spin_unlock(&ci->lock);
+}
+
+void swap_slot_state_test_put_cluster(struct swap_info_struct *si,
+				      unsigned long offset, int nr)
+{
+	swap_put_entries_cluster(si, offset, nr, false);
+}
+
+void swap_slot_state_test_range_alloc(struct swap_info_struct *si,
+				      unsigned int nr_entries)
+{
+	swap_range_alloc(si, nr_entries);
+}
+
+void swap_slot_state_test_range_free(struct swap_info_struct *si,
+				     unsigned long offset,
+				     unsigned int nr_entries)
+{
+	swap_range_free(si, offset, nr_entries);
+}
+#endif /* CONFIG_SWAP_SLOT_STATE_KUNIT_TEST */
 
 /* Increase the swap count of one slot. */
 static int __swap_cluster_dup_entry(struct swap_cluster_info *ci,
@@ -1912,6 +2351,7 @@ put_out:
  * Free a set of swap slots after their swap count dropped to zero, or will be
  * zero after putting the last ref (saves one __swap_cluster_put_entry call).
  */
+#ifndef CONFIG_RUST_SWAP_SLOT_STATE
 void __swap_cluster_free_entries(struct swap_info_struct *si,
 				 struct swap_cluster_info *ci,
 				 unsigned int ci_start, unsigned int nr_pages)
@@ -1962,6 +2402,7 @@ void __swap_cluster_free_entries(struct swap_info_struct *si,
 	else
 		partial_free_cluster(si, ci);
 }
+#endif /* !CONFIG_RUST_SWAP_SLOT_STATE */
 
 int __swap_count(swp_entry_t entry)
 {

@@ -2154,6 +2154,55 @@ Memory-cgroup LRU state
   configuration class, unchanged layout and lock contracts, and a clean
   focused, adjacent, diagnostic, ABI, and symbol matrix.
 
+Swap slot state
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-wave6-swap-slot-state`.
+
+  Rust directly defines ``swap_usage_add()``, ``swap_usage_sub()``,
+  ``swap_range_alloc()``, ``swap_range_free()``, ``relocate_cluster()``,
+  ``__swap_cluster_alloc_entries()``, ``alloc_swap_scan_cluster()``,
+  ``__swap_cluster_put_entry()``, ``__swap_cluster_free_entries()``, and
+  ``swap_put_entries_cluster()``. Rust owns candidate order, allocation
+  eligibility, reclaim selection, cluster count and flag transitions,
+  availability-list decisions, count decrement, batch release, memory-cgroup
+  uncharge grouping, range cleanup order, global page accounting, final
+  cluster disposition, and failure recovery. C retains the swap device,
+  cluster, table, memcg-table, and folio layouts, locks, per-CPU and
+  sequential cluster storage, table encoding, swap-cache operations, reclaim
+  callbacks, hardware invalidation, diagnostics, and complete fallback.
+  Fifty-seven narrow helpers expose one storage or lower operation each.
+
+  Test: Native, Native CMA, Native without memory cgroups, KASAN, KCSAN, and
+  PREEMPT_RT passed five cases on SMP4 and four cases with the expected
+  concurrency skip on SMP1. Fallback and C-only passed four behavior cases on
+  SMP4 and three cases with the concurrency skip on SMP1. The 16 boots passed
+  68 cases with eight expected skips and no failures. The suite covers slot
+  scan and allocation, repeated partial release, range accounting,
+  high-level batch release, failure recovery, and four concurrent workers.
+  KASAN, KCSAN, and lockdep reported no diagnostics. Production SMP1 and SMP4
+  reached the expected missing-root-filesystem panic.
+
+  Symbol inspection shows that the native images define all ten entries in
+  ``rust/kernel.o``. Native configurations retain 57 helpers in
+  ``mm/swapfile.o``. Fallback and C-only retain the original C entries there.
+  All nine ``Module.symvers`` files contain zero package production, helper,
+  test-control, or test-suite exports. The Production image contains no
+  package test control. Adjacent swap-page-fault, memcg, slab, and SLUB
+  suites passed 81 cases with five existing skips. Disassembly shows direct
+  Rust calls for slot allocation and release, cluster relocation, and range
+  accounting.
+
+  Risk: A wrong candidate or reclaim decision can select an occupied range.
+  A missing cluster lock can race an order or count transition. A wrong
+  extended count can underflow a slot. A repeated list move from a nonfull
+  cluster can corrupt its links. A wrong release order can expose a page
+  before cache and memory-cgroup cleanup finishes. A wrong empty, discard, or
+  nonfull transition can detach a live cluster. The exit condition is one
+  production definition per entry in every configuration class, unchanged
+  layout and lock contracts, and a clean focused, diagnostic, ABI, and symbol
+  matrix.
+
 Folio page-cache classification
   Status: ``migrated``.
 

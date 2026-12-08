@@ -1329,6 +1329,16 @@ rust_unexported_symbols := \
 	reparent_memcg1_lruvec_state_local \
 	lru_gen_reparent_memcg \
 	lru_gen_release_memcg \
+	swap_usage_add \
+	swap_usage_sub \
+	swap_range_alloc \
+	swap_range_free \
+	relocate_cluster \
+	__swap_cluster_alloc_entries \
+	alloc_swap_scan_cluster \
+	__swap_cluster_put_entry \
+	__swap_cluster_free_entries \
+	swap_put_entries_cluster \
 	rust_memcg_obj_consume_stock_locked \
 	rust_memcg_obj_refill_stock_locked \
 	rust_memcg_obj_account_stock \
@@ -1871,6 +1881,10 @@ rust_unexported_symbols := \
 	rust_memcg_lru_test_reparent_pair \
 	rust_memcg_lru_test_reparent_generation \
 	rust_memcg_lru_test_release_one \
+	rust_swap_slot_state_test_reset \
+	rust_swap_slot_state_test_count \
+	rust_swap_slot_state_test_failure_count \
+	rust_swap_slot_state_test_fail_next \
 	rust_mhs_test_section_map_get \
 	rust_mhs_test_section_map_set \
 	rust_mhs_test_set_dry_run \
