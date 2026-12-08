@@ -106,6 +106,8 @@ Stage H moves allocation and accounting state above the buddy allocator.
      - CMA reservation, activation, and release state
      - Complete
 
+The integrated Stage H gate is recorded in :doc:`native-wave6-stage-h`.
+
 Stage I: process construction and execution
 --------------------------------------------
 

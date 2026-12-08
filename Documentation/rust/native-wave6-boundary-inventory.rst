@@ -920,9 +920,10 @@ Pending boundaries
 ------------------
 
 The Stage G gate passed and is recorded in :doc:`native-wave6-stage-g`.
-Stage H through Stage P follow the package order in
-:doc:`native-wave6-roadmap`. A pending package has no ownership claim in this
-inventory.
+The Stage H gate passed and is recorded in :doc:`native-wave6-stage-h`.
+Stage I through Stage P follow the package order in
+:doc:`native-wave6-roadmap`. A pending package has no ownership claim in
+this inventory.
 
 Review rules
 ------------
