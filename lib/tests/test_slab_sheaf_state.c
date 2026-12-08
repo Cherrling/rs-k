@@ -118,11 +118,14 @@ static void sheaf_test_prefill_and_allocate(struct kunit *test)
 {
 	struct kmem_cache *cache;
 	struct slab_sheaf *sheaf;
-	void *objects[SHEAF_TEST_MAX_OBJECTS];
+	void **objects;
 	unsigned int count;
 
 	cache = sheaf_test_cache_create(test, "rust_sheaf_prefill");
 	sheaf_test_reset();
+	objects = kunit_kcalloc(test, SHEAF_TEST_MAX_OBJECTS, sizeof(*objects),
+				GFP_KERNEL);
+	KUNIT_ASSERT_NOT_NULL(test, objects);
 
 	sheaf = kmem_cache_prefill_sheaf(cache, GFP_KERNEL, 4);
 	KUNIT_ASSERT_NOT_NULL(test, sheaf);
@@ -142,13 +145,16 @@ static void sheaf_test_oversize_and_refill(struct kunit *test)
 	struct kmem_cache *cache;
 	struct slab_sheaf *sheaf;
 	struct slab_sheaf *null_sheaf = NULL;
-	void *objects[SHEAF_TEST_MAX_OBJECTS];
+	void **objects;
 	unsigned int count;
 	unsigned int requested;
 	int ret;
 
 	cache = sheaf_test_cache_create(test, "rust_sheaf_refill");
 	sheaf_test_reset();
+	objects = kunit_kcalloc(test, SHEAF_TEST_MAX_OBJECTS, sizeof(*objects),
+				GFP_KERNEL);
+	KUNIT_ASSERT_NOT_NULL(test, objects);
 
 	sheaf = kmem_cache_prefill_sheaf(cache, GFP_KERNEL,
 					 SHEAF_TEST_OVERSIZE);
@@ -187,7 +193,7 @@ static void sheaf_test_oversize_partial_refill(struct kunit *test)
 {
 	struct kmem_cache *cache;
 	struct slab_sheaf *sheaf;
-	void *objects[SHEAF_TEST_MAX_OBJECTS];
+	void **objects;
 	void *anchor;
 	void *replaced;
 	unsigned int count;
@@ -196,6 +202,9 @@ static void sheaf_test_oversize_partial_refill(struct kunit *test)
 
 	cache = sheaf_test_cache_create(test, "rust_sheaf_partial_refill");
 	sheaf_test_reset();
+	objects = kunit_kcalloc(test, SHEAF_TEST_MAX_OBJECTS, sizeof(*objects),
+				GFP_KERNEL);
+	KUNIT_ASSERT_NOT_NULL(test, objects);
 
 	sheaf = kmem_cache_prefill_sheaf(cache, GFP_KERNEL,
 					 SHEAF_TEST_OVERSIZE);
@@ -288,13 +297,16 @@ static void sheaf_test_failure_recovery(struct kunit *test)
 	struct kmem_cache *cache;
 	struct slab_sheaf *sheaf;
 	struct sheaf_test_object *object;
-	void *objects[SHEAF_TEST_MAX_OBJECTS];
+	void **objects;
 	unsigned int count;
 	unsigned int requested;
 	int ret;
 
 	cache = sheaf_test_cache_create(test, "rust_sheaf_failure");
 	sheaf_test_reset();
+	objects = kunit_kcalloc(test, SHEAF_TEST_MAX_OBJECTS, sizeof(*objects),
+				GFP_KERNEL);
+	KUNIT_ASSERT_NOT_NULL(test, objects);
 	sheaf_test_fail_next(RUST_SLAB_SHEAF_STAGE_PREFILL_ENTRY);
 	KUNIT_EXPECT_NULL(test, kmem_cache_prefill_sheaf(cache, GFP_KERNEL, 1));
 	KUNIT_EXPECT_EQ(test, 1, rust_slab_sheaf_state_test_failure_count());

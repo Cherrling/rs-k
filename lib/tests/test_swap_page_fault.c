@@ -4,6 +4,7 @@
 #include <linux/completion.h>
 #include <linux/hugetlb.h>
 #include <linux/kthread.h>
+#include <linux/leafops.h>
 #include <linux/mman.h>
 #include <linux/mm.h>
 #include <linux/sched.h>
