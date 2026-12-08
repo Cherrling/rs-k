@@ -60,12 +60,12 @@ fn record(stage: Stage) {
     let _ = stage;
 }
 
-fn injected_failure(stage: Stage) -> bool {
+fn injected_failure(_stage: Stage) -> bool {
     #[cfg(CONFIG_CPUPRI_KUNIT_TEST)]
     {
         if NEXT_FAILURE
             .compare_exchange(
-                stage as u32,
+                _stage as u32,
                 NO_FAILURE,
                 Ordering::AcqRel,
                 Ordering::Relaxed,

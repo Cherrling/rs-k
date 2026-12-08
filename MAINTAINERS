@@ -9834,6 +9834,7 @@ M:	Kees Cook <kees@kernel.org>
 L:	linux-mm@kvack.org
 S:	Supported
 T:	git git://git.kernel.org/pub/scm/linux/kernel/git/kees/linux.git for-next/execve
+F:	Documentation/rust/native-wave6-kernel-clone-state.rst
 F:	Documentation/userspace-api/ELF.rst
 F:	fs/*binfmt_*.c
 F:	fs/Kconfig.binfmt
@@ -9842,11 +9843,14 @@ F:	fs/tests/binfmt_*_kunit.c
 F:	fs/tests/exec_kunit.c
 F:	include/linux/binfmts.h
 F:	include/linux/elf.h
+F:	include/linux/kernel-clone-state-rust.h
 F:	include/uapi/linux/auxvec.h
 F:	include/uapi/linux/binfmts.h
 F:	include/uapi/linux/elf.h
 F:	kernel/fork.c
+F:	lib/tests/test_kernel_clone_state.c
 F:	mm/vma_exec.c
+F:	rust/kernel/kernel_clone_state.rs
 F:	tools/testing/selftests/exec/
 N:	asm/elf.h
 N:	binfmt
@@ -24521,6 +24525,7 @@ F:	Documentation/rust/native-wave5-ww-mutex-state.rst
 F:	Documentation/rust/native-wave6-boundary-inventory.rst
 F:	Documentation/rust/native-wave6-buddy-block-selection-state.rst
 F:	Documentation/rust/native-wave6-cma-area-state.rst
+F:	Documentation/rust/native-wave6-kernel-clone-state.rst
 F:	Documentation/rust/native-wave6-memcg-lru-state.rst
 F:	Documentation/rust/native-wave6-memcg-obj-charge-state.rst
 F:	Documentation/rust/native-wave6-memory-hotplug-section-state.rst
@@ -24572,6 +24577,7 @@ F:	include/linux/irq-spurious-rust.h
 F:	include/linux/irq-resend-rust.h
 F:	include/linux/irq-work-rust.h
 F:	include/linux/itimer-rust.h
+F:	include/linux/kernel-clone-state-rust.h
 F:	include/linux/kobject-rust.h
 F:	include/linux/klist-rust.h
 F:	include/linux/list-lru-memcg-state-rust.h
@@ -24698,6 +24704,7 @@ F:	lib/tests/test_futex_wait_wake.c
 F:	lib/tests/test_exit_mmap.c
 F:	lib/tests/test_hrtimer_core.c
 F:	lib/tests/test_itimer.c
+F:	lib/tests/test_kernel_clone_state.c
 F:	lib/tests/test_memory_hotplug_section_state.c
 F:	lib/tests/test_mm_lifetime.c
 F:	lib/tests/test_mm_lifetime_state.c
@@ -24797,6 +24804,7 @@ F:	rust/kernel/irq_event.rs
 F:	rust/kernel/irq_spurious.rs
 F:	rust/kernel/irq_resend.rs
 F:	rust/kernel/irq_work.rs
+F:	rust/kernel/kernel_clone_state.rs
 F:	rust/kernel/kobject.rs
 F:	rust/kernel/kref.rs
 F:	rust/kernel/klist.rs

@@ -156,6 +156,8 @@ mod exit_signals;
 mod task_fork_control;
 #[cfg(CONFIG_RUST_TASK_FORK_PUBLICATION)]
 mod task_fork_publication;
+#[cfg(CONFIG_RUST_KERNEL_CLONE_STATE)]
+mod kernel_clone_state;
 #[cfg(CONFIG_RUST_TASK_EXIT_ORCHESTRATION)]
 mod task_exit_orchestration;
 #[cfg(CONFIG_RUST_CGROUP_CSS)]

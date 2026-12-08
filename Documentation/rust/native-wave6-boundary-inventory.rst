@@ -916,6 +916,82 @@ fixtures and wrappers, Rust test controls, and KUnit suite remain unexported.
 The complete C implementation is selected by
 ``CONFIG_RUST_CMA_AREA_STATE=n``.
 
+Kernel clone state
+------------------
+
+The package document is :doc:`native-wave6-kernel-clone-state`.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - Clone argument, task, PID, and completion layouts
+     - Process
+     - Shared construction and publication storage
+     - Focused native and fallback cases
+   * - Clone3 argument user copy
+     - Process
+     - Existing extensible size and user-pointer boundary
+     - Clone3 validation cases
+   * - User access and parent-TID writes
+     - Process
+     - Existing user-memory operations
+     - Validation and task-creation cases
+   * - Task construction and resource copying
+     - Process
+     - Existing process-object construction boundary
+     - Focused and adjacent fork suites
+   * - Ptrace state, tracepoints, and notifications
+     - Process
+     - Existing tracer and trace callback contract
+     - Native, fallback, and diagnostic matrix
+   * - PID references and namespace conversion
+     - Process
+     - Existing PID lifetime and namespace rules
+     - Publication and failure cases
+   * - Completion, task reference, and vfork wait
+     - Process
+     - Existing wait and wakeup mechanics
+     - Vfork ordering review and focused cases
+   * - Task lock, MGLRU registration, and scheduler publication
+     - Scheduler
+     - Existing publication and address-space synchronization
+     - MGLRU, SMP4, and adjacent suites
+   * - Architecture stack direction
+     - Architecture
+     - Existing stack-growth configuration
+     - Stack validation cases
+   * - Complete C fallback
+     - Process
+     - Disabled and C-only builds
+     - Fallback and C-only suite
+   * - Test-only failure controls
+     - Process
+     - Observe native state transitions
+     - Native focused suite
+
+The layout risk is a clone argument, task, PID, or completion offset change
+that makes Rust read or update the wrong state. The admission risk is a wrong
+flag promotion, conflict, signal, stack, or address check. The concurrency
+risk is a trace, PID write, vfork setup, MGLRU registration, or scheduler
+publication outside the original order. The lifetime risk is a missing PID
+or task reference release after a failed or interrupted vfork wait.
+
+The exit condition for each boundary is a clean focused, adjacent, diagnostic,
+ABI, and symbol matrix after a layout or contract change. The helpers must
+retain one layout query, user copy, callback, trace, lock, completion, task,
+PID, scheduler, or architecture operation. A helper must not choose a clone
+path, validate a flag, normalize a stack, select a ptrace event, or forward a
+production entry to C.
+
+The two production entries remain unexported. The 14 helpers, test-only
+wrappers, Rust test controls, and KUnit suite also remain unexported. The
+complete C implementation is selected by
+``CONFIG_RUST_KERNEL_CLONE_STATE=n``.
+
 Pending boundaries
 ------------------
 

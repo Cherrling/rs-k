@@ -37,12 +37,6 @@ fn injected_failure(stage: c_uint) -> Option<Fault> {
     (failure != 0).then_some(failure)
 }
 
-#[cfg(not(CONFIG_PAGE_FAULT_CORE_KUNIT_TEST))]
-#[inline]
-fn injected_failure(_stage: c_uint) -> Option<Fault> {
-    None
-}
-
 #[inline]
 fn prepare() {
     // SAFETY: The helper preserves the original entry state transition.
@@ -221,7 +215,12 @@ unsafe extern "C" fn handle_mm_fault(
         flags & FAULT_FLAG_INSTRUCTION != 0,
         flags & FAULT_FLAG_REMOTE != 0,
     );
-    if injected_failure(bindings::RUST_PAGE_FAULT_TEST_FAIL_ACCESS).is_some() || !permitted {
+    #[cfg(CONFIG_PAGE_FAULT_CORE_KUNIT_TEST)]
+    let injected_access = injected_failure(bindings::RUST_PAGE_FAULT_TEST_FAIL_ACCESS).is_some();
+    #[cfg(not(CONFIG_PAGE_FAULT_CORE_KUNIT_TEST))]
+    let injected_access = false;
+
+    if injected_access || !permitted {
         account(mm, regs, address, flags, VM_FAULT_SIGSEGV);
         return VM_FAULT_SIGSEGV;
     }
@@ -233,7 +232,12 @@ unsafe extern "C" fn handle_mm_fault(
     }
     enter_lru(vma);
 
-    let ret = if let Some(failure) = injected_failure(bindings::RUST_PAGE_FAULT_TEST_FAIL_FAULT) {
+    #[cfg(CONFIG_PAGE_FAULT_CORE_KUNIT_TEST)]
+    let injected = injected_failure(bindings::RUST_PAGE_FAULT_TEST_FAIL_FAULT);
+    #[cfg(not(CONFIG_PAGE_FAULT_CORE_KUNIT_TEST))]
+    let injected = None::<Fault>;
+
+    let ret = if let Some(failure) = injected {
         failure
     } else if vma_is_hugetlb(vma) {
         hugetlb_fault(vma, address, flags)

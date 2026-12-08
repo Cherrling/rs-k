@@ -137,6 +137,7 @@
 #include <linux/jiffies.h>
 #include <linux/jump_label.h>
 #include <linux/kfifo.h>
+#include <linux/kernel-clone-state-rust.h>
 #include <linux/kobject.h>
 #include <linux/kobject-rust.h>
 #include <linux/kref.h>

@@ -175,6 +175,7 @@ more details.
     native-wave6-boundary-inventory
     native-wave6-buddy-block-selection-state
     native-wave6-cma-area-state
+    native-wave6-kernel-clone-state
     native-wave6-memcg-lru-state
     native-wave6-memcg-obj-charge-state
     native-wave6-memory-hotplug-section-state

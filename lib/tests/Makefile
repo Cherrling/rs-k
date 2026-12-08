@@ -61,6 +61,7 @@ obj-$(CONFIG_DUP_MMAP_KUNIT_TEST) += test_dup_mmap.o
 obj-$(CONFIG_DUP_TASK_STRUCT_KUNIT_TEST) += test_dup_task_struct.o
 obj-$(CONFIG_TASK_FORK_CONTROL_KUNIT_TEST) += test_task_fork_control.o
 obj-$(CONFIG_TASK_FORK_PUBLICATION_KUNIT_TEST) += test_task_fork_publication.o
+obj-$(CONFIG_KERNEL_CLONE_STATE_KUNIT_TEST) += test_kernel_clone_state.o
 obj-$(CONFIG_TASK_EXIT_ORCHESTRATION_KUNIT_TEST) += test_task_exit_orchestration.o
 obj-$(CONFIG_CGROUP_EXIT_SEQUENCE_KUNIT_TEST) += test_cgroup_exit_sequence.o
 obj-$(CONFIG_CGROUP_CSS_KUNIT_TEST) += cgroup_css_kunit.o

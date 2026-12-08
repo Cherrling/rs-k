@@ -59,6 +59,7 @@ enum Stage {
     TickUpdate = 27,
     TickStore = 28,
     TickReturn = 29,
+    #[cfg(CONFIG_SCHED_LOADAVG_KUNIT_TEST)]
     CatchupTime = 30,
     Complete = 31,
 }
@@ -95,16 +96,14 @@ fn record(stage: Stage) {
     record_index(stage as u32);
 }
 
+#[cfg(CONFIG_SCHED_LOADAVG_KUNIT_TEST)]
 fn injected_failure(stage: u32) -> bool {
-    #[cfg(CONFIG_SCHED_LOADAVG_KUNIT_TEST)]
+    if NEXT_FAILURE
+        .compare_exchange(stage, NO_FAILURE, Ordering::AcqRel, Ordering::Relaxed)
+        .is_ok()
     {
-        if NEXT_FAILURE
-            .compare_exchange(stage, NO_FAILURE, Ordering::AcqRel, Ordering::Relaxed)
-            .is_ok()
-        {
-            FAILURE_COUNT.fetch_add(1, Ordering::Relaxed);
-            return true;
-        }
+        FAILURE_COUNT.fetch_add(1, Ordering::Relaxed);
+        return true;
     }
 
     false

@@ -15,6 +15,7 @@ use macros::export;
 type Folio = bindings::folio;
 type Page = bindings::page;
 
+#[cfg(CONFIG_PAGE_ALLOC_FREE_KUNIT_TEST)]
 const ALLOC_NOLOCK: c_uint = bindings::RUST_PAGE_ALLOC_FREE_ALLOC_NOLOCK;
 const NUMA_NO_NODE: c_int = bindings::NUMA_NO_NODE;
 
@@ -22,12 +23,6 @@ const NUMA_NO_NODE: c_int = bindings::NUMA_NO_NODE;
 fn injected_failure(stage: c_uint) -> bool {
     // SAFETY: The helper reads and consumes the focused test-only state.
     unsafe { bindings::rust_helper_page_alloc_free_test_fail(stage) }
-}
-
-#[cfg(not(CONFIG_PAGE_ALLOC_FREE_KUNIT_TEST))]
-#[inline]
-fn injected_failure(_stage: c_uint) -> bool {
-    false
 }
 
 #[inline]
@@ -197,6 +192,7 @@ unsafe fn allocate_with_refcount(
     nodemask: *mut bindings::nodemask_t,
     alloc_flags: c_uint,
 ) -> *mut Page {
+    #[cfg(CONFIG_PAGE_ALLOC_FREE_KUNIT_TEST)]
     if injected_failure(bindings::RUST_PAGE_ALLOC_FREE_TEST_FAIL_ALLOC) {
         return core::ptr::null_mut();
     }
@@ -207,6 +203,7 @@ unsafe fn allocate_with_refcount(
         return page;
     }
 
+    #[cfg(CONFIG_PAGE_ALLOC_FREE_KUNIT_TEST)]
     if injected_failure(bindings::RUST_PAGE_ALLOC_FREE_TEST_FAIL_REFCOUNT) {
         // SAFETY: The newly allocated tree is still frozen and unreferenced.
         unsafe { free_frozen_page(page, order, alloc_flags & ALLOC_NOLOCK != 0) };

@@ -1054,6 +1054,15 @@ rust_non_gpl_exports := \
 
 # Rust-defined production symbols that must not receive automatic exports.
 rust_unexported_symbols := \
+	kernel_clone \
+	clone3_args_valid \
+	rust_kernel_clone_state_test_reset \
+	rust_kernel_clone_state_test_count \
+	rust_kernel_clone_state_test_failure_count \
+	rust_kernel_clone_state_test_valid_count \
+	rust_kernel_clone_state_test_invalid_count \
+	rust_kernel_clone_state_test_fail_next \
+	rust_kernel_clone_state_test_simulate_failure \
 	sem_last_holder \
 	slab_is_available \
 	d_inode \

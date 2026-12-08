@@ -2637,6 +2637,27 @@ config RUST_TASK_FORK_PUBLICATION
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_KERNEL_CLONE_STATE
+	bool "Rust implementation of process clone orchestration"
+	depends on RUST
+	depends on RUST_TASK_FORK_CONTROL
+	depends on RUST_TASK_FORK_PUBLICATION
+	default y
+	help
+	  Use Rust to directly define the production kernel_clone() entry and
+	  clone3 argument validation. Rust owns clone-flag promotion, conflict
+	  and signal validation, clone3 stack normalization, ptrace event
+	  selection, task-construction admission, PID and parent-TID
+	  publication, vfork setup and waiting, optional LRU registration, and
+	  scheduler publication order.
+
+	  Shared task and PID layouts, user-copy and address-check operations,
+	  task construction, tracepoints, task locking, completion mechanics,
+	  scheduler publication, and the complete C fallback remain in C.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_TASK_EXIT_ORCHESTRATION
 	bool "Rust implementation of task exit orchestration"
 	depends on RUST

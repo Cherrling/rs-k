@@ -35,12 +35,6 @@ fn injected_failure(stage: c_uint) -> bool {
     unsafe { bindings::rust_helper_filemap_test_fail(stage) }
 }
 
-#[cfg(not(CONFIG_FILEMAP_PAGE_CACHE_KUNIT_TEST))]
-#[inline]
-fn injected_failure(_stage: c_uint) -> bool {
-    false
-}
-
 fn error_ptr(error: c_int) -> *mut Folio {
     // SAFETY: Error pointers encode a negative errno in an otherwise unused
     // pointer representation.
@@ -459,6 +453,7 @@ unsafe fn add_folio_raw(
     folio_ref_add(folio, nr);
     set_mapping_index(mapping, folio, index);
 
+    #[cfg(CONFIG_FILEMAP_PAGE_CACHE_KUNIT_TEST)]
     if injected_failure(bindings::RUST_FILEMAP_TEST_FAIL_STORE) {
         clear_mapping(folio);
         folio_ref_sub(folio, nr);
@@ -507,6 +502,7 @@ unsafe extern "C" fn filemap_add_folio(
 ) -> c_int {
     let kernel_file = mapping_kernel_file(mapping);
 
+    #[cfg(CONFIG_FILEMAP_PAGE_CACHE_KUNIT_TEST)]
     if injected_failure(bindings::RUST_FILEMAP_TEST_FAIL_ADD) {
         return -(bindings::ENOMEM as c_int);
     }

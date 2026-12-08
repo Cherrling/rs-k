@@ -2253,6 +2253,50 @@ CMA area state
   configuration class, unchanged layout and lock contracts, and a clean
   focused, diagnostic, ABI, and symbol matrix.
 
+Kernel clone state
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-wave6-kernel-clone-state`.
+
+  Rust directly defines ``kernel_clone()`` and ``clone3_args_valid()``. Rust
+  owns empty mount-namespace promotion, pidfd and parent-TID conflict
+  rejection, exit-signal validation, ptrace event selection, clone3 flag and
+  stack validation, task-construction admission, fork tracepoint order, PID
+  and parent-TID publication, vfork setup and wait order, optional MGLRU
+  registration, scheduler publication order, ptrace completion order, and
+  final PID release. C retains the clone argument, task, PID, and completion
+  layouts, clone3 user copying, signal and address checks, task construction,
+  ptrace and tracepoint callbacks, PID operations, task references,
+  completion mechanics, task locking, scheduler publication, architecture
+  stack direction, and complete fallback. Fourteen narrow helpers expose one
+  operation each.
+
+  Test: Native, KASAN, KCSAN, MGLRU, and PREEMPT_RT passed five cases on
+  SMP1 and five cases on SMP4. Fallback and C-only passed four behavior cases
+  at each CPU count. The 14 focused boots passed 66 cases with no failures or
+  skips. Two Native boots also ran a real user-mode vfork probe, and the wait
+  completed with exit status zero. Adjacent task-fork control, task-fork
+  publication, and duplicate-task-structure suites passed 12 cases on SMP4.
+  SMP1 passed 11 cases with one expected concurrency skip. KASAN, lockdep,
+  and focused KCSAN runs reported no package diagnostics. Production SMP1 and
+  SMP4 reached the expected missing-root-filesystem panic with KUnit disabled.
+
+  Symbol inspection shows that the native images define both entries in
+  ``rust/kernel.o``. Native configurations retain 14 helpers in
+  ``kernel/fork.o``. Fallback and C-only retain the original entries there.
+  No package helper, test-control, or test-suite symbol enters an export
+  table. The Production image contains no package test control.
+
+  Risk: A wrong flag promotion or conflict check can admit an invalid clone
+  request. A missed stack normalization can construct a task with the wrong
+  user stack. A wrong trace or ptrace decision can notify the wrong tracer.
+  A publication or vfork ordering error can expose a task before its PID
+  state is ready or wake a vfork parent too early. A missed PID or task
+  reference release can leak a process object. The exit condition is one
+  production definition per entry in every configuration class, unchanged
+  layout and lock contracts, and a clean focused, diagnostic, ABI, and symbol
+  matrix.
+
 Folio page-cache classification
   Status: ``migrated``.
 

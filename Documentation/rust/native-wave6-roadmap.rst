@@ -122,7 +122,7 @@ process-memory access, and restartable-sequence state.
      - Status
    * - ``kernel-clone-state``
      - Clone flag validation and task construction selection
-     - Pending
+     - Complete
    * - ``execve-loader-state``
      - Executable selection, argument publication, and commit
      - Pending

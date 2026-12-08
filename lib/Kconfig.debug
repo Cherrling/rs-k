@@ -3162,6 +3162,22 @@ config TASK_FORK_PUBLICATION_KUNIT_TEST
 
 	  If unsure, say N.
 
+config KERNEL_CLONE_STATE_KUNIT_TEST
+	bool "KUnit test for native process clone orchestration" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit coverage for kernel_clone() and clone3
+	  argument validation. The tests exercise clone3 flag and stack
+	  rejection, clone flag promotion, signal and parent-TID conflict
+	  rejection, real task creation, concurrent creation, and the native
+	  failure-state transitions.
+
+	  The behavior tests run with either the C implementation or the native
+	  Rust implementation selected.
+
+	  If unsure, say N.
+
 config TASK_EXIT_ORCHESTRATION_KUNIT_TEST
 	bool "KUnit test for native task exit orchestration" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y

@@ -112,6 +112,7 @@
 #include <linux/dup-task-struct-rust.h>
 #include <linux/signal-struct-copy-rust.h>
 #include <linux/task-fork-control-rust.h>
+#include <linux/kernel-clone-state-rust.h>
 #include <uapi/linux/pidfd.h>
 #include <linux/pidfs.h>
 #include <linux/tick.h>
@@ -3543,6 +3544,93 @@ struct task_struct *create_io_thread(int (*fn)(void *), void *arg, int node)
  * It copies the process, and if successful kick-starts
  * it and waits for it to finish using the VM if required.
  */
+#ifdef CONFIG_RUST_KERNEL_CLONE_STATE
+
+bool rust_helper_kernel_clone_valid_signal(int signal)
+{
+	return valid_signal(signal);
+}
+
+bool rust_helper_kernel_clone_access_ok(unsigned long address,
+					unsigned long size)
+{
+	return access_ok((void __user *)address, size);
+}
+
+bool rust_helper_kernel_clone_stack_grows_up(void)
+{
+	return IS_ENABLED(CONFIG_STACK_GROWSUP);
+}
+
+bool rust_helper_kernel_clone_ptrace_event_enabled(int event)
+{
+	return ptrace_event_enabled(current, event);
+}
+
+struct task_struct *
+rust_helper_kernel_clone_copy_process(int trace,
+				      struct kernel_clone_args *args)
+{
+	return copy_process(NULL, trace, NUMA_NO_NODE, args);
+}
+
+void rust_helper_kernel_clone_add_latent_entropy(void)
+{
+	add_latent_entropy();
+}
+
+void rust_helper_kernel_clone_trace_process_fork(struct task_struct *task)
+{
+	trace_sched_process_fork(current, task);
+}
+
+struct pid *rust_helper_kernel_clone_get_task_pid(struct task_struct *task)
+{
+	return get_task_pid(task, PIDTYPE_PID);
+}
+
+int rust_helper_kernel_clone_publish_parent_tid(pid_t nr,
+						int __user *parent_tid)
+{
+	return put_user(nr, parent_tid);
+}
+
+void rust_helper_kernel_clone_prepare_vfork(struct task_struct *task,
+					    struct completion *vfork)
+{
+	task->vfork_done = vfork;
+	init_completion(vfork);
+	get_task_struct(task);
+}
+
+bool rust_helper_kernel_clone_lru_gen_walks_mmu(void)
+{
+	return IS_ENABLED(CONFIG_LRU_GEN_WALKS_MMU);
+}
+
+void rust_helper_kernel_clone_lru_add_mm(struct task_struct *task)
+{
+#ifdef CONFIG_LRU_GEN_WALKS_MMU
+	/* Lock the task to synchronize with memcg migration. */
+	task_lock(task);
+	lru_gen_add_mm(task->mm);
+	task_unlock(task);
+#endif
+}
+
+void rust_helper_kernel_clone_ptrace_event_pid(int event, struct pid *pid)
+{
+	ptrace_event_pid(event, pid);
+}
+
+bool rust_helper_kernel_clone_wait_for_vfork_done(struct task_struct *task,
+						  struct completion *vfork)
+{
+	return wait_for_vfork_done(task, vfork);
+}
+
+#else /* !CONFIG_RUST_KERNEL_CLONE_STATE */
+
 pid_t kernel_clone(struct kernel_clone_args *args)
 {
 	u64 clone_flags = args->flags;
@@ -3642,6 +3730,8 @@ pid_t kernel_clone(struct kernel_clone_args *args)
 	put_pid(pid);
 	return nr;
 }
+
+#endif /* CONFIG_RUST_KERNEL_CLONE_STATE */
 
 /*
  * Create a kernel thread.
@@ -3810,6 +3900,8 @@ static noinline int copy_clone_args_from_user(struct kernel_clone_args *kargs,
 	return 0;
 }
 
+#ifndef CONFIG_RUST_KERNEL_CLONE_STATE
+
 /**
  * clone3_stack_valid - check and prepare stack
  * @kargs: kernel clone args
@@ -3838,7 +3930,7 @@ static inline bool clone3_stack_valid(struct kernel_clone_args *kargs)
 	return true;
 }
 
-static bool clone3_args_valid(struct kernel_clone_args *kargs)
+bool clone3_args_valid(struct kernel_clone_args *kargs)
 {
 	/* Verify that no unknown flags are passed along. */
 	if (kargs->flags &
@@ -3867,6 +3959,8 @@ static bool clone3_args_valid(struct kernel_clone_args *kargs)
 
 	return true;
 }
+
+#endif /* !CONFIG_RUST_KERNEL_CLONE_STATE */
 
 /**
  * sys_clone3 - create a new process with specific properties
