@@ -9834,6 +9834,7 @@ M:	Kees Cook <kees@kernel.org>
 L:	linux-mm@kvack.org
 S:	Supported
 T:	git git://git.kernel.org/pub/scm/linux/kernel/git/kees/linux.git for-next/execve
+F:	Documentation/rust/native-wave6-execve-loader-state.rst
 F:	Documentation/rust/native-wave6-kernel-clone-state.rst
 F:	Documentation/userspace-api/ELF.rst
 F:	fs/*binfmt_*.c
@@ -9843,13 +9844,16 @@ F:	fs/tests/binfmt_*_kunit.c
 F:	fs/tests/exec_kunit.c
 F:	include/linux/binfmts.h
 F:	include/linux/elf.h
+F:	include/linux/execve-loader-state-rust.h
 F:	include/linux/kernel-clone-state-rust.h
 F:	include/uapi/linux/auxvec.h
 F:	include/uapi/linux/binfmts.h
 F:	include/uapi/linux/elf.h
 F:	kernel/fork.c
+F:	lib/tests/test_execve_loader_state.c
 F:	lib/tests/test_kernel_clone_state.c
 F:	mm/vma_exec.c
+F:	rust/kernel/execve_loader_state.rs
 F:	rust/kernel/kernel_clone_state.rs
 F:	tools/testing/selftests/exec/
 N:	asm/elf.h
@@ -24525,6 +24529,7 @@ F:	Documentation/rust/native-wave5-ww-mutex-state.rst
 F:	Documentation/rust/native-wave6-boundary-inventory.rst
 F:	Documentation/rust/native-wave6-buddy-block-selection-state.rst
 F:	Documentation/rust/native-wave6-cma-area-state.rst
+F:	Documentation/rust/native-wave6-execve-loader-state.rst
 F:	Documentation/rust/native-wave6-kernel-clone-state.rst
 F:	Documentation/rust/native-wave6-memcg-lru-state.rst
 F:	Documentation/rust/native-wave6-memcg-obj-charge-state.rst
@@ -24565,6 +24570,7 @@ F:	include/linux/driver-rust.h
 F:	include/linux/dup-mmap-rust.h
 F:	include/linux/dup-task-struct-rust.h
 F:	include/linux/eventpoll-ready-list-rust.h
+F:	include/linux/execve-loader-state-rust.h
 F:	include/linux/execve-transition-rust.h
 F:	include/linux/fd-file-rcu-rust.h
 F:	include/linux/futex-rust.h
@@ -24697,6 +24703,7 @@ F:	lib/tests/test_copy_mm.c
 F:	lib/tests/test_cpupri.c
 F:	lib/tests/test_dup_mmap.c
 F:	lib/tests/test_dup_task_struct.c
+F:	lib/tests/test_execve_loader_state.c
 F:	lib/tests/test_execve_transition.c
 F:	lib/tests/test_fd_file_rcu_state.c
 F:	lib/tests/test_futex_robust_list_exit.c
@@ -24795,6 +24802,7 @@ F:	rust/kernel/dec_and_lock.rs
 F:	rust/kernel/device_core.rs
 F:	rust/kernel/driver_core.rs
 F:	rust/kernel/eventpoll_ready_list.rs
+F:	rust/kernel/execve_loader_state.rs
 F:	rust/kernel/execve_transition.rs
 F:	rust/kernel/fd_file_rcu_state.rs
 F:	rust/kernel/futex_wait_wake.rs

@@ -68,6 +68,7 @@ obj-$(CONFIG_CGROUP_CSS_KUNIT_TEST) += cgroup_css_kunit.o
 obj-$(CONFIG_PTRACE_STOP_CONTINUE_KUNIT_TEST) += test_ptrace_stop_continue.o
 obj-$(CONFIG_SIGNAL_DELIVERY_KUNIT_TEST) += test_signal_delivery.o
 obj-$(CONFIG_EXECVE_TRANSITION_KUNIT_TEST) += test_execve_transition.o
+obj-$(CONFIG_EXECVE_LOADER_STATE_KUNIT_TEST) += test_execve_loader_state.o
 obj-$(CONFIG_CRED_LIFECYCLE_KUNIT_TEST) += cred_lifecycle_kunit.o
 obj-$(CONFIG_NSPROXY_LIFECYCLE_KUNIT_TEST) += nsproxy_lifecycle_kunit.o
 obj-$(CONFIG_FILE_LIFECYCLE_KUNIT_TEST) += file_lifecycle_kunit.o

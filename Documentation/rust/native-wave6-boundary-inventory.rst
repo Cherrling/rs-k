@@ -992,6 +992,86 @@ wrappers, Rust test controls, and KUnit suite also remain unexported. The
 complete C implementation is selected by
 ``CONFIG_RUST_KERNEL_CLONE_STATE=n``.
 
+Executable loader state
+-----------------------
+
+The package document is :doc:`native-wave6-execve-loader-state`.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - Binary-program, filename, file, task, PID, and credential layouts
+     - Exec
+     - Shared exec request and resource storage
+     - Focused native and fallback cases
+   * - Binary-program allocation and release
+     - Exec
+     - Existing open-exec and argument-page lifetime contract
+     - Argument-fault and failure cleanup cases
+   * - User and kernel argument counting and copying
+     - Exec
+     - Existing user-memory and kernel-string boundaries
+     - Fault, success, and kernel-entry cases
+   * - Credential preparation and abort
+     - Security
+     - Existing credential guard and rollback contract
+     - Native, fallback, and diagnostic matrix
+   * - Security and LSM decisions
+     - Security
+     - Existing final-binary policy boundary
+     - Success and failure cases
+   * - Address-space replacement
+     - MM
+     - Existing exec transition and MM publication boundary
+     - Native exec-transition and adjacent suites
+   * - Binary-format registry and load callbacks
+     - Exec
+     - Existing module reference and callback ABI
+     - Interpreter and adjacent transition cases
+   * - Scheduler, MM CID, rseq, accounting, and NUMA operations
+     - Scheduler
+     - Existing current-task transition primitives
+     - Focused, SMP4, and diagnostic matrix
+   * - File rotation, execfd, and open-exec references
+     - VFS
+     - Existing file lifetime and handover contract
+     - Success, interpreter, and execfd review
+   * - Audit, trace, ptrace, connector, and user-event callbacks
+     - Observability
+     - Existing notification ABI and order
+     - Native, fallback, and Production matrix
+   * - Complete C fallback
+     - Exec
+     - Disabled and C-only builds
+     - Fallback and C-only suite
+   * - Test-only execution wrapper and controls
+     - Exec
+     - Execute an ELF and observe native stages
+     - Native focused suite
+
+The layout risk is a binary-program, filename, file, task, PID, or credential
+offset change that makes Rust read or update the wrong state. The admission
+risk is a wrong argument count, stack limit, NPROC, empty-argv, or kernel
+entry decision. The commit risk is an unsafe-exec, security, MM CID, or
+check-only order change. The loader risk is a wrong interpreter depth,
+rotation, execfd, or module callback. The failure risk is a missed cleanup,
+fatal signal, or exec-in-progress reset after commit begins.
+
+The exit condition for each boundary is a clean focused, adjacent, diagnostic,
+ABI, and symbol matrix after a layout or contract change. The helpers must
+retain one allocation, copy, field update, callback, trace, security,
+scheduler, credential, file, or task operation. A helper must not select an
+interpreter, choose a commit path, or forward a production entry to C.
+
+The four production entries remain unexported. The 53 helpers, test-only
+execution wrapper, Rust test controls, and KUnit suite also remain
+unexported. The complete C implementation is selected by
+``CONFIG_RUST_EXECVE_LOADER_STATE=n``.
+
 Pending boundaries
 ------------------
 

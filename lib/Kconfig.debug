@@ -3269,6 +3269,20 @@ config EXECVE_TRANSITION_KUNIT_TEST
 
 	  If unsure, say N.
 
+config EXECVE_LOADER_STATE_KUNIT_TEST
+	bool "KUnit test for native executable loader state" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit coverage for user and kernel executable
+	  entries, argument publication, the binary-format interpreter loop,
+	  commit admission, failure recovery, and concurrent execution.
+
+	  The functional cases execute a minimal ELF. Native runs also verify
+	  the Rust stage counters and failure controls.
+
+	  If unsure, say N.
+
 config TASK_TEARDOWN_KUNIT_TEST
 	bool "KUnit test for final task resource teardown" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y

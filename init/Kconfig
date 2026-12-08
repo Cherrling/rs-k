@@ -2777,6 +2777,30 @@ config RUST_EXECVE_TRANSITION
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_EXECVE_LOADER_STATE
+	bool "Rust implementation of executable loader state"
+	depends on RUST
+	depends on RUST_EXECVE_TRANSITION
+	default y
+	help
+	  Use Rust to directly define the user and kernel executable entries,
+	  commit admission, and interpreter retry loop.
+
+	  Rust owns argument admission, missing-argv normalization,
+	  credential-preparation admission, unsafe-exec checking order,
+	  scheduler and security commit order, interpreter chain depth,
+	  executable-file rotation, execfd handover, post-commit failure
+	  semantics, and exec notification order.
+
+	  Binary-program allocation and release, user and kernel argument
+	  copying, credentials, security callbacks, address-space replacement,
+	  binary-format handlers, scheduler, tracing, and architecture
+	  primitives remain in C. The complete C loader remains available when
+	  this option is disabled.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_TASK_WORK
 	bool "Rust implementation of task work queues"
 	depends on RUST

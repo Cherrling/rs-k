@@ -125,7 +125,7 @@ process-memory access, and restartable-sequence state.
      - Complete
    * - ``execve-loader-state``
      - Executable selection, argument publication, and commit
-     - Pending
+     - Complete
    * - ``wait-child-state``
      - Child selection, wait queue, stop, and reap transitions
      - Pending

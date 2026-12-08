@@ -47,6 +47,7 @@
 #include <linux/key.h>
 #include <linux/personality.h>
 #include <linux/binfmts.h>
+#include <linux/execve-loader-state-rust.h>
 #include <linux/execve-transition-rust.h>
 #include <linux/utsname.h>
 #include <linux/pid_namespace.h>
@@ -1918,6 +1919,159 @@ int bprm_change_interp(const char *interp, struct linux_binprm *bprm)
 }
 EXPORT_SYMBOL(bprm_change_interp);
 
+#ifdef CONFIG_RUST_EXECVE_LOADER_STATE
+
+static struct user_arg_ptr
+rust_execve_loader_user_args(bool is_compat, const void __user *argv)
+{
+	struct user_arg_ptr user = {};
+
+#ifdef CONFIG_COMPAT
+	user.is_compat = is_compat;
+	if (is_compat)
+		user.ptr.compat = (const compat_uptr_t __user *)argv;
+	else
+#else
+	(void)is_compat;
+#endif
+		user.ptr.native =
+			(const char __user *const __user *)argv;
+
+	return user;
+}
+
+bool rust_helper_execve_loader_has_nproc_exceeded(void)
+{
+	return current->flags & PF_NPROC_EXCEEDED;
+}
+
+bool rust_helper_execve_loader_nproc_rlimit_exceeded(void)
+{
+	return is_rlimit_overlimit(current_ucounts(), UCOUNT_RLIMIT_NPROC,
+				   rlimit(RLIMIT_NPROC));
+}
+
+void rust_helper_execve_loader_clear_nproc_exceeded(void)
+{
+	current->flags &= ~PF_NPROC_EXCEEDED;
+}
+
+struct filename *rust_helper_execve_loader_filename_alloc(const char *name)
+{
+	return getname_kernel(name);
+}
+
+void rust_helper_execve_loader_filename_free(struct filename *name)
+{
+	putname(name);
+}
+
+struct linux_binprm *
+rust_helper_execve_loader_bprm_alloc(int fd, struct filename *filename,
+				     int flags)
+{
+	return alloc_bprm(fd, filename, flags);
+}
+
+void rust_helper_execve_loader_bprm_free(struct linux_binprm *bprm)
+{
+	free_bprm(bprm);
+}
+
+int rust_helper_execve_loader_count_user_args(bool is_compat,
+					      const void __user *argv,
+					      int max)
+{
+	if (is_compat && !IS_ENABLED(CONFIG_COMPAT))
+		return -EINVAL;
+
+	return count(rust_execve_loader_user_args(is_compat, argv), max);
+}
+
+int rust_helper_execve_loader_copy_user_args(bool is_compat, int argc,
+					     const void __user *argv,
+					     struct linux_binprm *bprm)
+{
+	if (is_compat && !IS_ENABLED(CONFIG_COMPAT))
+		return -EINVAL;
+
+	return copy_strings(argc,
+			    rust_execve_loader_user_args(is_compat, argv),
+			    bprm);
+}
+
+void rust_helper_execve_loader_set_arg_count(struct linux_binprm *bprm,
+					     int argc)
+{
+	bprm->argc = argc;
+}
+
+void rust_helper_execve_loader_set_env_count(struct linux_binprm *bprm,
+					     int envc)
+{
+	bprm->envc = envc;
+}
+
+int rust_helper_execve_loader_get_arg_count(struct linux_binprm *bprm)
+{
+	return bprm->argc;
+}
+
+int rust_helper_execve_loader_stack_limits(struct linux_binprm *bprm)
+{
+	return bprm_stack_limits(bprm);
+}
+
+int rust_helper_execve_loader_copy_filename(struct linux_binprm *bprm)
+{
+	return copy_string_kernel(bprm->filename, bprm);
+}
+
+void rust_helper_execve_loader_mark_exec_start(struct linux_binprm *bprm)
+{
+	bprm->exec = bprm->p;
+}
+
+int rust_helper_execve_loader_copy_empty_arg(struct linux_binprm *bprm)
+{
+	return copy_string_kernel("", bprm);
+}
+
+void rust_helper_execve_loader_warn_null_argv(struct linux_binprm *bprm)
+{
+	pr_warn_once("process '%s' launched '%s' with NULL argv: empty string added\n",
+		     current->comm, bprm->filename);
+}
+
+int rust_helper_execve_loader_count_kernel_args(const char *const *argv)
+{
+	return count_strings_kernel(argv);
+}
+
+int rust_helper_execve_loader_copy_kernel_args(int argc,
+					       const char *const *argv,
+					       struct linux_binprm *bprm)
+{
+	return copy_strings_kernel(argc, argv, bprm);
+}
+
+bool rust_helper_execve_loader_has_kthread_flag(void)
+{
+	return current->flags & PF_KTHREAD;
+}
+
+void rust_helper_execve_loader_warn_kthread_exec(void)
+{
+	WARN_ON_ONCE(1);
+}
+
+void rust_helper_execve_loader_warn_empty_kernel_argv(void)
+{
+	WARN_ON_ONCE(1);
+}
+
+#endif /* CONFIG_RUST_EXECVE_LOADER_STATE */
+
 /*
  * determine how safe it is to execute the proposed program
  * - the caller must hold ->cred_guard_mutex to protect against
@@ -2115,7 +2269,177 @@ static int search_binary_handler(struct linux_binprm *bprm)
 	return -ENOEXEC;
 }
 
+#ifdef CONFIG_RUST_EXECVE_LOADER_STATE
+
+int rust_helper_execve_loader_prepare_creds(struct linux_binprm *bprm)
+{
+	return prepare_bprm_creds(bprm);
+}
+
+void rust_helper_execve_loader_check_unsafe(struct linux_binprm *bprm)
+{
+	check_unsafe_exec(bprm);
+}
+
+void rust_helper_execve_loader_set_in_execve(bool active)
+{
+	current->in_execve = active;
+}
+
+void rust_helper_execve_loader_mm_cid_before(void)
+{
+	sched_mm_cid_before_execve(current);
+}
+
+void rust_helper_execve_loader_sched_exec(void)
+{
+	sched_exec();
+}
+
+int rust_helper_execve_loader_security_creds(struct linux_binprm *bprm)
+{
+	return security_bprm_creds_for_exec(bprm);
+}
+
+bool rust_helper_execve_loader_is_check(struct linux_binprm *bprm)
+{
+	return bprm->is_check;
+}
+
+bool rust_helper_execve_loader_point_of_no_return(struct linux_binprm *bprm)
+{
+	return bprm->point_of_no_return;
+}
+
+bool rust_helper_execve_loader_fatal_signal_pending(void)
+{
+	return fatal_signal_pending(current);
+}
+
+void rust_helper_execve_loader_force_sigsegv(void)
+{
+	force_fatal_sig(SIGSEGV);
+}
+
+void rust_helper_execve_loader_mm_cid_after(void)
+{
+	sched_mm_cid_after_execve(current);
+}
+
+void rust_helper_execve_loader_rseq_execve(void)
+{
+	rseq_execve(current);
+}
+
+void rust_helper_execve_loader_rseq_force_update(void)
+{
+	rseq_force_update();
+}
+
+void rust_helper_execve_loader_user_events_execve(void)
+{
+	user_events_execve(current);
+}
+
+void rust_helper_execve_loader_acct_update_integrals(void)
+{
+	acct_update_integrals(current);
+}
+
+void rust_helper_execve_loader_task_numa_free(void)
+{
+	task_numa_free(current, false);
+}
+
+void rust_helper_execve_loader_capture_old_pids(pid_t *old_pid,
+						pid_t *old_vpid)
+{
+	*old_pid = current->pid;
+	rcu_read_lock();
+	*old_vpid = task_pid_nr_ns(current,
+				   task_active_pid_ns(current->parent));
+	rcu_read_unlock();
+}
+
+int rust_helper_execve_loader_search_handler(struct linux_binprm *bprm)
+{
+	return search_binary_handler(bprm);
+}
+
+bool rust_helper_execve_loader_has_interpreter(struct linux_binprm *bprm)
+{
+	return bprm->interpreter;
+}
+
+void rust_helper_execve_loader_drop_loader(struct linux_binprm *bprm)
+{
+	bprm_drop_loader(bprm);
+}
+
+struct file *rust_helper_execve_loader_take_file(struct linux_binprm *bprm)
+{
+	return no_free_ptr(bprm->file);
+}
+
+struct file *
+rust_helper_execve_loader_take_interpreter(struct linux_binprm *bprm)
+{
+	return no_free_ptr(bprm->interpreter);
+}
+
+void rust_helper_execve_loader_set_file(struct linux_binprm *bprm,
+					struct file *file)
+{
+	bprm->file = file;
+}
+
+bool rust_helper_execve_loader_have_execfd(struct linux_binprm *bprm)
+{
+	return bprm->have_execfd;
+}
+
+struct file *
+rust_helper_execve_loader_get_executable(struct linux_binprm *bprm)
+{
+	return bprm->executable;
+}
+
+void rust_helper_execve_loader_set_executable(struct linux_binprm *bprm,
+					      struct file *file)
+{
+	bprm->executable = file;
+}
+
+void rust_helper_execve_loader_close_execat(struct file *file)
+{
+	do_close_execat(file);
+}
+
+void rust_helper_execve_loader_audit_bprm(struct linux_binprm *bprm)
+{
+	audit_bprm(bprm);
+}
+
+void rust_helper_execve_loader_trace_process_exec(pid_t old_pid,
+						  struct linux_binprm *bprm)
+{
+	trace_sched_process_exec(current, old_pid, bprm);
+}
+
+void rust_helper_execve_loader_ptrace_exec(pid_t old_vpid)
+{
+	ptrace_event(PTRACE_EVENT_EXEC, old_vpid);
+}
+
+void rust_helper_execve_loader_proc_exec_connector(void)
+{
+	proc_exec_connector(current);
+}
+
+#endif /* CONFIG_RUST_EXECVE_LOADER_STATE */
+
 /* binfmt handlers will call back into begin_new_exec() on success. */
+#ifndef CONFIG_RUST_EXECVE_LOADER_STATE
 static int exec_binprm(struct linux_binprm *bprm)
 {
 	pid_t old_pid, old_vpid;
@@ -2164,7 +2488,9 @@ static int exec_binprm(struct linux_binprm *bprm)
 	proc_exec_connector(current);
 	return 0;
 }
+#endif /* !CONFIG_RUST_EXECVE_LOADER_STATE */
 
+#ifndef CONFIG_RUST_EXECVE_LOADER_STATE
 static int bprm_execve(struct linux_binprm *bprm)
 {
 	int retval;
@@ -2218,6 +2544,7 @@ out:
 
 	return retval;
 }
+#endif /* !CONFIG_RUST_EXECVE_LOADER_STATE */
 
 #ifdef CONFIG_EXECVE_TRANSITION_KUNIT_TEST
 int rust_execve_transition_test_exec_fd(int fd)
@@ -2248,6 +2575,7 @@ int rust_execve_transition_test_exec_fd(int fd)
 }
 #endif /* CONFIG_EXECVE_TRANSITION_KUNIT_TEST */
 
+#ifndef CONFIG_RUST_EXECVE_LOADER_STATE
 static int do_execveat_common(int fd, struct filename *filename,
 			      struct user_arg_ptr argv,
 			      struct user_arg_ptr envp,
@@ -2318,7 +2646,26 @@ static int do_execveat_common(int fd, struct filename *filename,
 
 	return bprm_execve(bprm);
 }
+#endif /* !CONFIG_RUST_EXECVE_LOADER_STATE */
 
+#ifdef CONFIG_EXECVE_LOADER_STATE_KUNIT_TEST
+int rust_execve_loader_test_exec_fd(int fd,
+				    const char __user *const __user *argv)
+{
+	CLASS(filename_kernel, filename)("");
+
+#ifdef CONFIG_RUST_EXECVE_LOADER_STATE
+	return do_execveat_common(fd, filename, argv, NULL, false,
+				  AT_EMPTY_PATH);
+#else
+	return do_execveat_common(fd, filename,
+				  (struct user_arg_ptr){.ptr.native = argv},
+				  (struct user_arg_ptr){}, AT_EMPTY_PATH);
+#endif
+}
+#endif /* CONFIG_EXECVE_LOADER_STATE_KUNIT_TEST */
+
+#ifndef CONFIG_RUST_EXECVE_LOADER_STATE
 int kernel_execve(const char *kernel_filename,
 		  const char *const *argv, const char *const *envp)
 {
@@ -2364,6 +2711,7 @@ int kernel_execve(const char *kernel_filename,
 
 	return bprm_execve(bprm);
 }
+#endif /* !CONFIG_RUST_EXECVE_LOADER_STATE */
 
 void set_binfmt(struct linux_binfmt *new)
 {
@@ -2383,14 +2731,27 @@ static inline struct user_arg_ptr native_arg(const char __user *const __user *p)
 	return (struct user_arg_ptr){.ptr.native = p};
 }
 
+static inline int do_execveat_native(int fd, struct filename *name,
+				     const char __user *const __user *argv,
+				     const char __user *const __user *envp,
+				     int flags)
+{
+#ifdef CONFIG_RUST_EXECVE_LOADER_STATE
+	return do_execveat_common(fd, name, (const void __user *)argv,
+				  (const void __user *)envp, false, flags);
+#else
+	return do_execveat_common(fd, name, native_arg(argv),
+				  native_arg(envp), flags);
+#endif
+}
+
 SYSCALL_DEFINE3(execve,
 		const char __user *, filename,
 		const char __user *const __user *, argv,
 		const char __user *const __user *, envp)
 {
 	CLASS(filename, name)(filename);
-	return do_execveat_common(AT_FDCWD, name,
-				  native_arg(argv), native_arg(envp), 0);
+	return do_execveat_native(AT_FDCWD, name, argv, envp, 0);
 }
 
 SYSCALL_DEFINE5(execveat,
@@ -2400,8 +2761,7 @@ SYSCALL_DEFINE5(execveat,
 		int, flags)
 {
 	CLASS(filename_uflags, name)(filename, flags);
-	return do_execveat_common(fd, name,
-				  native_arg(argv), native_arg(envp), flags);
+	return do_execveat_native(fd, name, argv, envp, flags);
 }
 
 #ifdef CONFIG_COMPAT
@@ -2411,13 +2771,26 @@ static inline struct user_arg_ptr compat_arg(const compat_uptr_t __user *p)
 	return (struct user_arg_ptr){.is_compat = true, .ptr.compat = p};
 }
 
+static inline int do_execveat_compat(int fd, struct filename *name,
+				     const compat_uptr_t __user *argv,
+				     const compat_uptr_t __user *envp,
+				     int flags)
+{
+#ifdef CONFIG_RUST_EXECVE_LOADER_STATE
+	return do_execveat_common(fd, name, (const void __user *)argv,
+				  (const void __user *)envp, true, flags);
+#else
+	return do_execveat_common(fd, name, compat_arg(argv),
+				  compat_arg(envp), flags);
+#endif
+}
+
 COMPAT_SYSCALL_DEFINE3(execve, const char __user *, filename,
 	const compat_uptr_t __user *, argv,
 	const compat_uptr_t __user *, envp)
 {
 	CLASS(filename, name)(filename);
-	return do_execveat_common(AT_FDCWD, name,
-				  compat_arg(argv), compat_arg(envp), 0);
+	return do_execveat_compat(AT_FDCWD, name, argv, envp, 0);
 }
 
 COMPAT_SYSCALL_DEFINE5(execveat, int, fd,
@@ -2427,8 +2800,7 @@ COMPAT_SYSCALL_DEFINE5(execveat, int, fd,
 		       int,  flags)
 {
 	CLASS(filename_uflags, name)(filename, flags);
-	return do_execveat_common(fd, name,
-				  compat_arg(argv), compat_arg(envp), flags);
+	return do_execveat_compat(fd, name, argv, envp, flags);
 }
 #endif
 

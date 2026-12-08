@@ -2297,6 +2297,45 @@ Kernel clone state
   layout and lock contracts, and a clean focused, diagnostic, ABI, and symbol
   matrix.
 
+Executable loader state
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-wave6-execve-loader-state`.
+
+  Rust directly defines ``do_execveat_common()``, ``kernel_execve()``,
+  ``bprm_execve()``, and ``exec_binprm()``. Rust owns NPROC admission,
+  argument and environment publication, missing-argv normalization,
+  credential and unsafe-exec admission, security commit order, check-only
+  handling, post-commit success and failure sequencing, interpreter depth and
+  rotation, execfd handover, fatal-signal selection, old PID capture, and
+  audit, trace, ptrace, and connector notification order. C retains binary
+  program allocation and release, string copying, stack calculation,
+  credentials, security and LSM callbacks, address-space replacement,
+  binary-format callbacks, scheduler and MM CID operations, file references,
+  observability, architecture behavior, and complete fallback. Fifty-three
+  narrow helpers expose one lower operation each.
+
+  Test: Native runs five cases and Fallback and C-only run four cases at
+  SMP1 and SMP4. The suite executes a minimal ELF, rejects a user argument
+  fault, checks kernel-entry failure, exercises native failure controls, and
+  runs four concurrent executions. KASAN, KCSAN, MGLRU, PREEMPT_RT, and
+  Production complete the configuration matrix.
+
+  Symbol inspection shows that native images define all four entries in
+  ``rust/kernel.o``. Native configurations retain the 53 helpers in
+  ``fs/exec.o``. Fallback and C-only retain the original C entries there. No
+  package helper, test-control, or test-suite symbol enters an export table.
+  The Production image contains no package test control.
+
+  Risk: A wrong argument count or stack limit can publish malformed exec
+  strings. A missed credential or security step can commit the wrong
+  privilege state. A wrong interpreter depth, file rotation, or execfd rule
+  can load the wrong image or leak an open-exec reference. A post-commit
+  failure that returns to user mode can execute with a partially replaced
+  address space. The exit condition is one production definition per entry in
+  every configuration class, unchanged layout and callback contracts, and a
+  clean focused, diagnostic, ABI, and symbol matrix.
+
 Folio page-cache classification
   Status: ``migrated``.
 

@@ -1054,6 +1054,15 @@ rust_non_gpl_exports := \
 
 # Rust-defined production symbols that must not receive automatic exports.
 rust_unexported_symbols := \
+	bprm_execve \
+	do_execveat_common \
+	exec_binprm \
+	kernel_execve \
+	rust_execve_loader_state_test_count \
+	rust_execve_loader_state_test_fail_next \
+	rust_execve_loader_state_test_failure_count \
+	rust_execve_loader_state_test_reset \
+	rust_execve_loader_state_test_simulate_failure \
 	kernel_clone \
 	clone3_args_valid \
 	rust_kernel_clone_state_test_reset \
