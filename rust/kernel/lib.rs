@@ -172,6 +172,8 @@ mod signal_delivery;
 mod execve_loader_state;
 #[cfg(CONFIG_RUST_EXECVE_TRANSITION)]
 mod execve_transition;
+#[cfg(CONFIG_RUST_WAIT_CHILD_STATE)]
+mod wait_child_state;
 pub mod faux;
 #[cfg(CONFIG_RUST_FDTABLE_LIFECYCLE)]
 mod fdtable_lifecycle;

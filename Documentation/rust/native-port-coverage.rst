@@ -2336,6 +2336,52 @@ Executable loader state
   every configuration class, unchanged layout and callback contracts, and a
   clean focused, diagnostic, ABI, and symbol matrix.
 
+Child wait and reap state
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-wave6-wait-child-state`.
+
+  Rust directly defines ``kernel_waitid_prepare()``, ``kernel_waitid()``,
+  ``kernel_wait4()``, ``kernel_wait()``, ``__do_wait()``, and
+  ``pid_child_should_wake()``. Rust owns wait-option and selector validation,
+  PID reference acquisition and release, child and ptracee eligibility,
+  known-PID and complete-list search selection, thread-group and
+  ``__WNOTHREAD`` traversal, task-list and waitqueue order, zombie, stopped,
+  and continued transition selection, scheduling retry, signal interruption,
+  result publication, and final PID release. C retains the task, PID, signal,
+  waitqueue, wait option, wait information, and resource layouts, list
+  traversal storage, task-list locking, state transitions, accounting, task
+  release, scheduler and waitqueue primitives, PID operations, user copying,
+  trace, and complete fallback. Forty-one narrow helpers expose one lower
+  operation each.
+
+  Test: Native, KASAN, KCSAN, MGLRU, and PREEMPT_RT passed six cases on SMP1
+  and six cases on SMP4. Fallback and C-only passed four behavior cases at
+  each CPU count. The 14 focused boots passed 76 cases with no failures or
+  skips. Adjacent executable, signal, ptrace, task-exit, signal-dequeue, and
+  signal-retarget suites passed. SMP1 and SMP4 io_uring probes completed
+  ``IORING_OP_WAITID``. KASAN, lockdep, and focused KCSAN runs reported no
+  package diagnostics. Production SMP1 and SMP4 reached the expected
+  missing-root-filesystem panic with KUnit disabled.
+
+  Symbol inspection shows that native images define all six entries in
+  ``rust/kernel.o``. Native configurations retain the 41 helpers in
+  ``kernel/exit.o``. ``kernel/umh.o`` and ``io_uring/waitid.o`` directly
+  relocate to the native entries. Fallback and C-only retain the original C
+  path and define no package helper. No package production, helper,
+  test-control, or test-suite symbol enters an export table. The Production
+  image contains no package test control.
+
+  Risk: A wrong PID selector can wait on an unrelated task. A missed clone,
+  ptrace, or thread-group rule can select an ineligible child. A waitqueue or
+  task-list order error can lose a wakeup or deadlock. A wrong zombie, stop,
+  or continue transition can publish an invalid status or leave task state
+  locked. A missed PID release can leak a process object. A wrong status copy
+  or ``EAGAIN`` conversion can return a false result to user space. The exit
+  condition is one production definition per entry in every configuration
+  class, unchanged layout and lock contracts, and a clean focused,
+  diagnostic, ABI, and symbol matrix.
+
 Folio page-cache classification
   Status: ``migrated``.
 

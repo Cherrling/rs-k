@@ -17,6 +17,7 @@
 #include <linux/task-exit-notify-rust.h>
 #include <linux/task-exit-orchestration-rust.h>
 #include <linux/task-release-rust.h>
+#include <linux/wait-child-state-rust.h>
 #include <linux/interrupt.h>
 #include <linux/module.h>
 #include <linux/capability.h>
@@ -1495,6 +1496,8 @@ SYSCALL_DEFINE1(exit_group, int, error_code)
 	return 0;
 }
 
+#ifndef CONFIG_RUST_WAIT_CHILD_STATE
+
 static int eligible_pid(struct wait_opts *wo, struct task_struct *p)
 {
 	return	wo->wo_type == PIDTYPE_MAX ||
@@ -1527,6 +1530,8 @@ eligible_child(struct wait_opts *wo, bool ptrace, struct task_struct *p)
 
 	return 1;
 }
+
+#endif /* !CONFIG_RUST_WAIT_CHILD_STATE */
 
 /*
  * Handle sys_wait4 work for one task in state EXIT_ZOMBIE.  We hold
@@ -1805,6 +1810,8 @@ static int wait_task_continued(struct wait_opts *wo, struct task_struct *p)
 	return pid;
 }
 
+#ifndef CONFIG_RUST_WAIT_CHILD_STATE
+
 /*
  * Consider @p for a wait by @parent.
  *
@@ -1965,6 +1972,8 @@ bool pid_child_should_wake(struct wait_opts *wo, struct task_struct *p)
 	return true;
 }
 
+#endif /* !CONFIG_RUST_WAIT_CHILD_STATE */
+
 static int child_wait_callback(wait_queue_entry_t *wait, unsigned mode,
 				int sync, void *key)
 {
@@ -1983,6 +1992,253 @@ void __wake_up_parent(struct task_struct *p, struct task_struct *parent)
 	__wake_up_sync_key(&parent->signal->wait_chldexit,
 			   TASK_INTERRUPTIBLE, p);
 }
+
+#ifdef CONFIG_RUST_WAIT_CHILD_STATE
+
+struct task_struct *rust_helper_wait_current(void)
+{
+	return current;
+}
+
+void rust_helper_wait_init_opts(struct wait_opts *wo, int type, int flags,
+				struct pid *pid, struct waitid_info *infop,
+				int stat, struct rusage *ru)
+{
+	*wo = (struct wait_opts) {
+		.wo_type = (enum pid_type)type,
+		.wo_flags = flags,
+		.wo_pid = pid,
+		.wo_info = infop,
+		.wo_stat = stat,
+		.wo_rusage = ru,
+	};
+}
+
+int rust_helper_wait_opts_type(struct wait_opts *wo)
+{
+	return wo->wo_type;
+}
+
+int rust_helper_wait_opts_flags(struct wait_opts *wo)
+{
+	return wo->wo_flags;
+}
+
+struct pid *rust_helper_wait_opts_pid(struct wait_opts *wo)
+{
+	return wo->wo_pid;
+}
+
+int rust_helper_wait_opts_stat(struct wait_opts *wo)
+{
+	return wo->wo_stat;
+}
+
+int rust_helper_wait_opts_notask(struct wait_opts *wo)
+{
+	return wo->notask_error;
+}
+
+void rust_helper_wait_opts_set_notask(struct wait_opts *wo, int error)
+{
+	wo->notask_error = error;
+}
+
+void *rust_helper_wait_child_private(struct wait_opts *wo)
+{
+	return wo->child_wait.private;
+}
+
+int rust_helper_wait_task_exit_state(struct task_struct *task)
+{
+	return READ_ONCE(task->exit_state);
+}
+
+int rust_helper_wait_task_exit_signal(struct task_struct *task)
+{
+	return task->exit_signal;
+}
+
+bool rust_helper_wait_task_ptraced(struct task_struct *task)
+{
+	return task->ptrace;
+}
+
+bool rust_helper_wait_task_ptrace_reparented(struct task_struct *task)
+{
+	return ptrace_reparented(task);
+}
+
+bool rust_helper_wait_delay_group_leader(struct task_struct *task)
+{
+	return delay_group_leader(task);
+}
+
+struct task_struct *rust_helper_wait_task_parent(struct task_struct *task)
+{
+	return task->parent;
+}
+
+struct task_struct *
+rust_helper_wait_task_real_parent(struct task_struct *task)
+{
+	return task->real_parent;
+}
+
+bool rust_helper_wait_same_thread_group(struct task_struct *left,
+					struct task_struct *right)
+{
+	return same_thread_group(left, right);
+}
+
+struct pid *rust_helper_wait_task_pid_type(struct task_struct *task, int type)
+{
+	return task_pid_type(task, (enum pid_type)type);
+}
+
+bool rust_helper_wait_pid_has_task(struct pid *pid, int type)
+{
+	return pid_has_task(pid, (enum pid_type)type);
+}
+
+struct task_struct *rust_helper_wait_pid_task(struct pid *pid, int type)
+{
+	return pid_task(pid, (enum pid_type)type);
+}
+
+struct task_struct *rust_helper_wait_next_thread(struct task_struct *task)
+{
+	return next_thread(task);
+}
+
+struct task_struct *rust_helper_wait_next_child(struct task_struct *task,
+						struct list_head **cursor)
+{
+	struct list_head *head = &task->children;
+	struct list_head *next = *cursor ? (*cursor)->next : head->next;
+
+	if (next == head) {
+		*cursor = NULL;
+		return NULL;
+	}
+
+	*cursor = next;
+	return list_entry(next, struct task_struct, sibling);
+}
+
+struct task_struct *rust_helper_wait_next_ptracee(struct task_struct *task,
+						  struct list_head **cursor)
+{
+	struct list_head *head = &task->ptraced;
+	struct list_head *next = *cursor ? (*cursor)->next : head->next;
+
+	if (next == head) {
+		*cursor = NULL;
+		return NULL;
+	}
+
+	*cursor = next;
+	return list_entry(next, struct task_struct, ptrace_entry);
+}
+
+int rust_helper_wait_reap_zombie(struct wait_opts *wo,
+				 struct task_struct *task)
+{
+	return wait_task_zombie(wo, task);
+}
+
+int rust_helper_wait_observe_stopped(struct wait_opts *wo, bool ptrace,
+				     struct task_struct *task)
+{
+	return wait_task_stopped(wo, ptrace, task);
+}
+
+int rust_helper_wait_observe_continued(struct wait_opts *wo,
+				       struct task_struct *task)
+{
+	return wait_task_continued(wo, task);
+}
+
+void rust_helper_wait_tasklist_read_lock(void)
+{
+	read_lock(&tasklist_lock);
+}
+
+void rust_helper_wait_tasklist_read_unlock(void)
+{
+	read_unlock(&tasklist_lock);
+}
+
+void rust_helper_wait_prepare_queue(struct wait_opts *wo)
+{
+	init_waitqueue_func_entry(&wo->child_wait, child_wait_callback);
+	wo->child_wait.private = current;
+	add_wait_queue(&current->signal->wait_chldexit, &wo->child_wait);
+}
+
+void rust_helper_wait_remove_queue(struct wait_opts *wo)
+{
+	remove_wait_queue(&current->signal->wait_chldexit, &wo->child_wait);
+}
+
+bool rust_helper_wait_signal_pending(void)
+{
+	return signal_pending(current);
+}
+
+void rust_helper_wait_schedule(void)
+{
+	schedule();
+}
+
+void rust_helper_wait_set_interruptible(void)
+{
+	set_current_state(TASK_INTERRUPTIBLE | TASK_FREEZABLE);
+}
+
+void rust_helper_wait_set_running(void)
+{
+	__set_current_state(TASK_RUNNING);
+}
+
+void rust_helper_wait_trace(struct pid *pid)
+{
+	trace_sched_process_wait(pid);
+}
+
+struct pid *rust_helper_wait_find_get_pid(pid_t pid)
+{
+	return find_get_pid(pid);
+}
+
+struct pid *rust_helper_wait_get_task_pid(struct task_struct *task, int type)
+{
+	return get_task_pid(task, (enum pid_type)type);
+}
+
+struct pid *rust_helper_wait_pidfd_get_pid(int fd, unsigned int *flags)
+{
+	return pidfd_get_pid((unsigned int)fd, flags);
+}
+
+void rust_helper_wait_put_pid(struct pid *pid)
+{
+	put_pid(pid);
+}
+
+int rust_helper_wait_put_user_status(int __user *addr, int status)
+{
+	return put_user(status, addr);
+}
+
+void rust_helper_wait_store_status(int *addr, int status)
+{
+	*addr = status;
+}
+
+#endif /* CONFIG_RUST_WAIT_CHILD_STATE */
+
+#ifndef CONFIG_RUST_WAIT_CHILD_STATE
 
 static bool is_effectively_child(struct wait_opts *wo, bool ptrace,
 				 struct task_struct *target)
@@ -2096,6 +2352,10 @@ static long do_wait(struct wait_opts *wo)
 	return retval;
 }
 
+#endif /* !CONFIG_RUST_WAIT_CHILD_STATE */
+
+#ifndef CONFIG_RUST_WAIT_CHILD_STATE
+
 int kernel_waitid_prepare(struct wait_opts *wo, int which, pid_t upid,
 			  struct waitid_info *infop, int options,
 			  struct rusage *ru)
@@ -2174,6 +2434,8 @@ static long kernel_waitid(int which, pid_t upid, struct waitid_info *infop,
 	return ret;
 }
 
+#endif /* !CONFIG_RUST_WAIT_CHILD_STATE */
+
 SYSCALL_DEFINE5(waitid, int, which, pid_t, upid, struct siginfo __user *,
 		infop, int, options, struct rusage __user *, ru)
 {
@@ -2206,6 +2468,8 @@ Efault:
 	user_write_access_end();
 	return -EFAULT;
 }
+
+#ifndef CONFIG_RUST_WAIT_CHILD_STATE
 
 long kernel_wait4(pid_t upid, int __user *stat_addr, int options,
 		  struct rusage *ru)
@@ -2265,6 +2529,8 @@ int kernel_wait(pid_t pid, int *stat)
 	put_pid(wo.wo_pid);
 	return ret;
 }
+
+#endif /* !CONFIG_RUST_WAIT_CHILD_STATE */
 
 SYSCALL_DEFINE4(wait4, pid_t, upid, int __user *, stat_addr,
 		int, options, struct rusage __user *, ru)

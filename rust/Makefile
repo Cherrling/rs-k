@@ -1063,6 +1063,17 @@ rust_unexported_symbols := \
 	rust_execve_loader_state_test_failure_count \
 	rust_execve_loader_state_test_reset \
 	rust_execve_loader_state_test_simulate_failure \
+	__do_wait \
+	kernel_wait \
+	kernel_wait4 \
+	kernel_waitid \
+	kernel_waitid_prepare \
+	pid_child_should_wake \
+	rust_wait_child_state_test_count \
+	rust_wait_child_state_test_fail_next \
+	rust_wait_child_state_test_failure_count \
+	rust_wait_child_state_test_reset \
+	rust_wait_child_state_test_simulate_failure \
 	kernel_clone \
 	clone3_args_valid \
 	rust_kernel_clone_state_test_reset \

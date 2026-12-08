@@ -3283,6 +3283,20 @@ config EXECVE_LOADER_STATE_KUNIT_TEST
 
 	  If unsure, say N.
 
+config WAIT_CHILD_STATE_KUNIT_TEST
+	bool "KUnit test for native child wait and reap state" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit coverage for child selection, waitqueue
+	  lifecycle, stop and continued observation, zombie reaping, PID
+	  reference release, and concurrent waiters.
+
+	  The behavior cases use real user-mode child processes. Native runs
+	  also verify Rust stage counters and failure controls.
+
+	  If unsure, say N.
+
 config TASK_TEARDOWN_KUNIT_TEST
 	bool "KUnit test for final task resource teardown" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y

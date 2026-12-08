@@ -2801,6 +2801,30 @@ config RUST_EXECVE_LOADER_STATE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_WAIT_CHILD_STATE
+	bool "Rust implementation of child wait and reap state"
+	depends on RUST
+	depends on RUST_EXECVE_LOADER_STATE
+	default y
+	help
+	  Use Rust to directly define the wait4, waitid, and kernel child-wait
+	  entries.
+
+	  Rust owns wait-option validation, PID and pidfd target resolution,
+	  child and ptracee eligibility, child and thread traversal, stop and
+	  continued notification order, task-list search, waitqueue lifecycle,
+	  retry and scheduling decisions, zombie reap sequencing, result
+	  publication, and final PID reference release.
+
+	  Task, PID, waitqueue, and signal layouts, task-list and signal locks,
+	  task state and parent notification transitions, resource accounting,
+	  task release, user-copy primitives, tracing, and architecture
+	  scheduling primitives remain in C. The complete C wait implementation
+	  remains available when this option is disabled.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_TASK_WORK
 	bool "Rust implementation of task work queues"
 	depends on RUST

@@ -1072,6 +1072,86 @@ execution wrapper, Rust test controls, and KUnit suite also remain
 unexported. The complete C implementation is selected by
 ``CONFIG_RUST_EXECVE_LOADER_STATE=n``.
 
+Child wait and reap state
+-------------------------
+
+The package document is :doc:`native-wave6-wait-child-state`.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - Task, PID, signal, waitqueue, wait option, wait information, and resource layouts
+     - Process
+     - Shared process, signal, and wait request storage
+     - Focused native and fallback cases
+   * - Task-list read lock
+     - Process
+     - Existing task lifetime and search synchronization
+     - Native, SMP4, lockdep, and diagnostic matrix
+   * - Child and ptracee list storage and traversal
+     - Process
+     - Existing task-list layout and list contract
+     - Selection, stop, and concurrent cases
+   * - Task exit, ptrace, parent, and thread-group queries
+     - Process
+     - Existing task relationship and state contract
+     - Eligibility and failure cases
+   * - Zombie, stopped, and continued transitions
+     - Process
+     - Existing state change, accounting, and task release sequence
+     - Focused real-child and adjacent signal suites
+   * - Waitqueue callback, state, schedule, and removal
+     - Scheduler
+     - Existing waitqueue and scheduling primitives
+     - Blocking, interruption, SMP4, and lockdep tests
+   * - PID lookup and reference operations
+     - Process
+     - Existing PID namespace and lifetime rules
+     - Selector, pidfd, waitid, and release paths
+   * - User status copying
+     - User access
+     - Existing user-memory operation
+     - Wait4 success and fault review
+   * - Wait tracepoint
+     - Observability
+     - Existing trace callback contract
+     - Native and fallback focused cases
+   * - io_uring and user-mode-helper callers
+     - Process
+     - Existing kernel wait entry users
+     - io_uring probe and adjacent caller review
+   * - Complete C fallback
+     - Process
+     - Disabled and C-only builds
+     - Fallback and C-only suite
+   * - Test-only failure controls
+     - Process
+     - Observe nine native wait stages
+     - Native focused suite
+
+The layout risk is a task, PID, signal, waitqueue, wait option, or result
+offset change that makes Rust read or update the wrong state. The selection
+risk is a wrong PID, clone, ptrace, exit-signal, or thread-group rule. The
+concurrency risk is a lost wakeup, incorrect task-list ownership, or wrong
+queue removal. The transition risk is a missed zombie reap, invalid stop or
+continue result, or task state left locked. The lifetime risk is a retained
+PID reference or misscheduled task.
+
+The exit condition for each boundary is a clean focused, adjacent,
+diagnostic, ABI, and symbol matrix after a layout or contract change. The
+helpers must retain one layout query, field update, list traversal, lock,
+transition, waitqueue, scheduler, PID, user-copy, trace, or accounting
+operation. A helper must not choose a selector, select a transition, own the
+retry loop, or forward a production entry to C.
+
+The six production entries remain unexported. The 41 helpers, Rust test
+controls, and KUnit suite also remain unexported. The complete C
+implementation is selected by ``CONFIG_RUST_WAIT_CHILD_STATE=n``.
+
 Pending boundaries
 ------------------
 

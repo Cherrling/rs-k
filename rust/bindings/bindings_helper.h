@@ -260,6 +260,7 @@
 #include <linux/binfmts.h>
 #include <linux/execve-transition-rust.h>
 #include <linux/execve-loader-state-rust.h>
+#include <linux/wait-child-state-rust.h>
 #include <linux/signal-delivery-rust.h>
 #include <linux/signal-dequeue-rust.h>
 #include <linux/signal-exit-rust.h>
@@ -283,6 +284,7 @@
 #include <linux/vmalloc-space-state-rust.h>
 #include <linux/swait-rust.h>
 #include <linux/sys_soc.h>
+#include "../../kernel/exit.h"
 #include <linux/task-exit-notify-rust.h>
 #include <linux/task-exit-orchestration-rust.h>
 #include <linux/task-fork-control-rust.h>

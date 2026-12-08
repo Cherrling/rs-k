@@ -128,7 +128,7 @@ process-memory access, and restartable-sequence state.
      - Complete
    * - ``wait-child-state``
      - Child selection, wait queue, stop, and reap transitions
-     - Pending
+     - Complete
    * - ``pidfd-operation-state``
      - Pidfd lookup, signal, and poll operation state
      - Pending
@@ -138,6 +138,9 @@ process-memory access, and restartable-sequence state.
    * - ``rseq-transition-state``
      - Restartable-sequence registration and execution transitions
      - Pending
+
+Fifteen of the 60 mandatory packages are complete. Stage I has completed
+three of its six packages.
 
 Stage J: namespaces, capabilities, keys, security, and audit
 ------------------------------------------------------------
