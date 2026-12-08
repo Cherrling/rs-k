@@ -100,6 +100,8 @@ mod class;
 pub mod clk;
 #[cfg(CONFIG_RUST_CLOSURE)]
 mod closure;
+#[cfg(CONFIG_RUST_CMA_AREA_STATE)]
+mod cma_area_state;
 #[cfg(CONFIG_RUST_COMPLETE_SIGNAL)]
 mod complete_signal;
 #[cfg(CONFIG_RUST_COMPLETION)]

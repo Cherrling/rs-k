@@ -1339,6 +1339,26 @@ rust_unexported_symbols := \
 	__swap_cluster_put_entry \
 	__swap_cluster_free_entries \
 	swap_put_entries_cluster \
+	cma_get_base \
+	cma_get_size \
+	cma_new_area \
+	cma_drop_area \
+	cma_init_reserved_mem \
+	cma_validate_zones \
+	cma_activate_area \
+	cma_reserve_pages_on_error \
+	cma_reserve_early \
+	cma_intersects \
+	cma_alloc_frozen \
+	cma_alloc_frozen_compound \
+	cma_release_frozen \
+	rust_cma_area_state_test_reset \
+	rust_cma_area_state_test_fail_next \
+	rust_cma_area_state_test_fail_always \
+	rust_cma_area_state_test_count \
+	rust_cma_area_state_test_failure_count \
+	rust_cma_area_state_test_set_zone_override \
+	rust_cma_area_state_test_set_release_dry_run \
 	rust_memcg_obj_consume_stock_locked \
 	rust_memcg_obj_refill_stock_locked \
 	rust_memcg_obj_account_stock \

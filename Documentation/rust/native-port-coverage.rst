@@ -2203,6 +2203,56 @@ Swap slot state
   layout and lock contracts, and a clean focused, diagnostic, ABI, and symbol
   matrix.
 
+CMA area state
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-wave6-cma-area-state`.
+
+  Rust directly defines ``cma_get_base()``, ``cma_get_size()``,
+  ``cma_new_area()``, ``cma_drop_area()``, ``cma_init_reserved_mem()``,
+  ``cma_validate_zones()``, ``cma_activate_area()``,
+  ``cma_reserve_pages_on_error()``, ``cma_reserve_early()``,
+  ``cma_intersects()``, ``cma_alloc_frozen()``,
+  ``cma_alloc_frozen_compound()``, ``cma_alloc()``,
+  ``cma_release_frozen()``, and ``cma_release()``. Rust owns area slot and
+  total accounting, reservation validation, zone-result caching, bitmap and
+  pageblock activation order, activation rollback, early reservation,
+  intersection results, bitmap candidate selection, physical allocation
+  retry, page tags, refcounts, range lookup, release order, and available-page
+  restoration. C retains the CMA and page layouts, memblock discovery,
+  allocator isolation, bitmap and lock primitives, page conversion, hardware
+  boundaries, diagnostics, tracing, sysfs accounting, and complete fallback.
+  Sixty-eight narrow helpers expose one storage or lower operation each.
+
+  Test: Native, KASAN, KCSAN, and PREEMPT_RT passed nine cases on SMP4 and
+  eight cases with the expected concurrency skip on SMP1. Fallback and C-only
+  passed six behavior cases on SMP4 and five cases with the concurrency skip
+  on SMP1. The 12 focused boots passed 90 cases with six expected skips and
+  no failures. The suite covers range boundaries, early reservation, zone
+  caching, area failure, activation rollback, physical allocation rollback,
+  release state, slot accounting, and four concurrent workers. KASAN and
+  lockdep reported no diagnostics. Focused KCSAN runs with ``nohz=off``
+  reported no package diagnostics. Production SMP1 and SMP4 reached the
+  expected missing-root-filesystem panic.
+
+  Symbol inspection shows that the native images define all 15 entries in
+  ``rust/kernel.o``. Native configurations retain 68 helpers in ``mm/cma.o``.
+  Fallback and C-only retain the original entries there. The existing GPL
+  exports for ``cma_alloc()`` and ``cma_release()`` are unchanged. No package
+  helper, test-control, or test-suite symbol entered an export table. The
+  Production image contains no package test control. Disassembly shows direct
+  Rust calls for area activation and creation, early reservation, allocation,
+  and release.
+
+  Risk: A wrong slot or range update can publish an unusable area. A missed
+  alignment or memblock check can reserve the wrong memory. An activation
+  rollback error can lose pages or corrupt the global CMA total. A bitmap
+  offset or candidate error can allocate the wrong physical range. A release
+  order error can expose pages before the bitmap and accounting are restored.
+  The exit condition is one production definition per entry in every
+  configuration class, unchanged layout and lock contracts, and a clean
+  focused, diagnostic, ABI, and symbol matrix.
+
 Folio page-cache classification
   Status: ``migrated``.
 

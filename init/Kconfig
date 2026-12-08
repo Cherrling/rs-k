@@ -3864,6 +3864,26 @@ config RUST_SWAP_SLOT_STATE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_CMA_AREA_STATE
+	bool "Rust implementation of CMA area state"
+	depends on RUST && CMA
+	default y
+	help
+	  Use Rust to directly define CMA area creation, reserved-memory
+	  registration, zone validation, activation, early reservation, range
+	  intersection, allocation, and release state.
+
+	  Rust owns CMA slot allocation, area metadata, activation rollback,
+	  bitmap candidate selection, physical allocation rollback, range
+	  lookup, page-tag reset, page references, and release ordering.
+
+	  C retains memblock and physical-memory discovery, page allocator
+	  isolation, bitmap and lock primitives, page conversion, diagnostics,
+	  tracing, sysfs accounting, and the complete fallback.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_VMALLOC_AREA_LIFECYCLE
 	bool "Rust implementation of vmalloc area lifecycle"
 	depends on RUST && MMU

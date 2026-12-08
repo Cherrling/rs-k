@@ -117,6 +117,7 @@ obj-$(CONFIG_SLAB_CACHE_SHRINK_STATE_KUNIT_TEST) += test_slab_cache_shrink_state
 obj-$(CONFIG_MEMCG_OBJ_CHARGE_STATE_KUNIT_TEST) += test_memcg_obj_charge_state.o
 obj-$(CONFIG_MEMCG_LRU_STATE_KUNIT_TEST) += test_memcg_lru_state.o
 obj-$(CONFIG_SWAP_SLOT_STATE_KUNIT_TEST) += test_swap_slot_state.o
+obj-$(CONFIG_CMA_AREA_STATE_KUNIT_TEST) += test_cma_area_state.o
 obj-$(CONFIG_VMALLOC_AREA_LIFECYCLE_KUNIT_TEST) += vmalloc_area_lifecycle_kunit.o
 obj-$(CONFIG_VMALLOC_SPACE_STATE_KUNIT_TEST) += test_vmalloc_space_state.o
 obj-$(CONFIG_MEMORY_HOTPLUG_SECTION_STATE_KUNIT_TEST) += test_memory_hotplug_section_state.o

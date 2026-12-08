@@ -846,6 +846,76 @@ fixtures and wrappers, Rust test controls, and KUnit suite also remain
 unexported. The complete C implementation is selected by
 ``CONFIG_RUST_SWAP_SLOT_STATE=n``.
 
+CMA area state
+--------------
+
+The package document is :doc:`native-wave6-cma-area-state`.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - CMA, range, page, and pageblock layouts
+     - MM
+     - Shared allocation and physical-memory storage
+     - Focused native and fallback cases
+   * - CMA slot array and global page total
+     - MM
+     - Existing early-boot slot and accounting contract
+     - Area lifecycle and failure cases
+   * - Memblock reservation and physical validity
+     - MM
+     - Existing early memory discovery and reservation boundary
+     - Registration and diagnostic matrix
+   * - Contiguous page allocator isolation
+     - MM
+     - Existing physical migration and allocation primitive
+     - Allocation rollback and concurrency cases
+   * - Bitmap, spinlock, and allocator mutex
+     - MM
+     - Existing candidate and physical-allocation serialization
+     - Focused and diagnostic matrix
+   * - Page conversion, tag, and refcount operations
+     - MM
+     - Existing page metadata and release contract
+     - Allocation and release cases
+   * - Diagnostics, tracing, VM counters, and sysfs
+     - MM
+     - Existing observability boundary
+     - Native, fallback, and Production matrix
+   * - Complete C fallback
+     - MM
+     - Disabled and C-only builds
+     - Fallback and C-only suite
+   * - Test-only pageblock and failure fixtures
+     - MM
+     - Isolate metadata and rollback transitions
+     - Native and fallback focused cases
+
+The layout risk is a CMA, range, page, or pageblock offset change that makes
+Rust read or update the wrong field. The admission risk is a missed
+reservation, alignment, membership, or pageblock check. The activation risk
+is a bitmap, zone, pageblock, or cleanup order error that loses pages or
+corrupts the global total. The allocation risk is a wrong bitmap mask, offset,
+candidate, retry, or rollback. The release risk is a page tag, refcount,
+physical free, bitmap, count, trace, or accounting order change.
+
+The exit condition for each boundary is a clean focused, diagnostic, ABI, and
+symbol matrix after a layout or contract change. The helpers must retain one
+layout read, field update, lock operation, bitmap operation, allocator
+operation, page operation, diagnostic, trace, or accounting operation. A
+helper must not select a slot, choose a range, change a bitmap, or forward a
+production entry to C.
+
+The 15 production entries remain unexported. The two existing public
+allocator entries retain their GPL export class. The 68 helpers, test-only
+fixtures and wrappers, Rust test controls, and KUnit suite remain unexported.
+The complete C implementation is selected by
+``CONFIG_RUST_CMA_AREA_STATE=n``.
+
 Pending boundaries
 ------------------
 

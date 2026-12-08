@@ -26,6 +26,7 @@
 #include <linux/string_choices.h>
 #include <linux/log2.h>
 #include <linux/cma.h>
+#include <linux/cma-area-state-rust.h>
 #include <linux/highmem.h>
 #include <linux/io.h>
 #include <linux/kmemleak.h>
@@ -38,6 +39,15 @@
 struct cma cma_areas[MAX_CMA_AREAS];
 unsigned int cma_area_count;
 
+#if defined(CONFIG_CMA_AREA_STATE_KUNIT_TEST) && \
+	!defined(CONFIG_RUST_CMA_AREA_STATE)
+static bool cma_test_fail_physical;
+static bool cma_test_release_dry_run;
+static int cma_test_zone_override = -1;
+static atomic_t cma_test_failure_count;
+#endif
+
+#ifndef CONFIG_RUST_CMA_AREA_STATE
 phys_addr_t cma_get_base(const struct cma *cma)
 {
 	WARN_ON_ONCE(cma->nranges != 1);
@@ -48,6 +58,7 @@ unsigned long cma_get_size(const struct cma *cma)
 {
 	return cma->count << PAGE_SHIFT;
 }
+#endif /* !CONFIG_RUST_CMA_AREA_STATE */
 
 const char *cma_get_name(const struct cma *cma)
 {
@@ -55,6 +66,7 @@ const char *cma_get_name(const struct cma *cma)
 }
 EXPORT_SYMBOL_GPL(cma_get_name);
 
+#ifndef CONFIG_RUST_CMA_AREA_STATE
 static unsigned long cma_bitmap_aligned_mask(const struct cma *cma,
 					     unsigned int align_order)
 {
@@ -95,12 +107,14 @@ static void cma_clear_bitmap(struct cma *cma, const struct cma_memrange *cmr,
 	cma->available_count += count;
 	spin_unlock_irqrestore(&cma->lock, flags);
 }
+#endif /* !CONFIG_RUST_CMA_AREA_STATE */
 
 /*
  * Check if a CMA area contains no ranges that intersect with
  * multiple zones. Store the result in the flags in case
  * this gets called more than once.
  */
+#ifndef CONFIG_RUST_CMA_AREA_STATE
 bool cma_validate_zones(struct cma *cma)
 {
 	int r;
@@ -127,7 +141,15 @@ bool cma_validate_zones(struct cma *cma)
 		 * to be in the same zone. Simplify by forcing the entire
 		 * CMA resv range to be in the same zone.
 		 */
+#if defined(CONFIG_CMA_AREA_STATE_KUNIT_TEST) && \
+	!defined(CONFIG_RUST_CMA_AREA_STATE)
+		if (cma_test_zone_override < 0 ?
+			    pfn_range_intersects_zones(cma->nid, base_pfn,
+						       cmr->count) :
+			    cma_test_zone_override) {
+#else
 		if (pfn_range_intersects_zones(cma->nid, base_pfn, cmr->count)) {
+#endif
 			set_bit(CMA_ZONES_INVALID, &cma->flags);
 			return false;
 		}
@@ -204,6 +226,7 @@ cleanup:
 	cma->available_count = cma->count = 0;
 	pr_err("CMA area %s could not be activated\n", cma->name);
 }
+#endif /* !CONFIG_RUST_CMA_AREA_STATE */
 
 static int __init cma_init_reserved_areas(void)
 {
@@ -216,6 +239,7 @@ static int __init cma_init_reserved_areas(void)
 }
 core_initcall(cma_init_reserved_areas);
 
+#ifndef CONFIG_RUST_CMA_AREA_STATE
 void __init cma_reserve_pages_on_error(struct cma *cma)
 {
 	set_bit(CMA_RESERVE_PAGES_ON_ERROR, &cma->flags);
@@ -257,6 +281,7 @@ static void __init cma_drop_area(struct cma *cma)
 	totalcma_pages -= cma->count;
 	cma_area_count--;
 }
+#endif /* !CONFIG_RUST_CMA_AREA_STATE */
 
 /**
  * cma_init_reserved_mem() - create custom contiguous area from reserved memory
@@ -270,6 +295,7 @@ static void __init cma_drop_area(struct cma *cma)
  *
  * This function creates custom contiguous area from already reserved memory.
  */
+#ifndef CONFIG_RUST_CMA_AREA_STATE
 int __init cma_init_reserved_mem(phys_addr_t base, phys_addr_t size,
 				 unsigned int order_per_bit,
 				 const char *name,
@@ -309,6 +335,7 @@ int __init cma_init_reserved_mem(phys_addr_t base, phys_addr_t size,
 
 	return 0;
 }
+#endif /* !CONFIG_RUST_CMA_AREA_STATE */
 
 /*
  * Structure used while walking physical memory ranges and finding out
@@ -783,6 +810,7 @@ static void cma_debug_show_areas(struct cma *cma)
 	spin_unlock_irq(&cma->lock);
 }
 
+#ifndef CONFIG_RUST_CMA_AREA_STATE
 static int cma_range_alloc(struct cma *cma, struct cma_memrange *cmr,
 				unsigned long count, unsigned int align,
 				struct page **pagep, gfp_t gfp)
@@ -843,7 +871,19 @@ static int cma_range_alloc(struct cma *cma, struct cma_memrange *cmr,
 		spin_unlock_irq(&cma->lock);
 
 		mutex_lock(&cma->alloc_mutex);
-		ret = alloc_contig_frozen_range(pfn, pfn + count, ACR_FLAGS_CMA, gfp);
+#if defined(CONFIG_CMA_AREA_STATE_KUNIT_TEST) && \
+	!defined(CONFIG_RUST_CMA_AREA_STATE)
+		if (cma_test_fail_physical) {
+			atomic_inc(&cma_test_failure_count);
+			ret = -ENOMEM;
+		} else {
+#endif
+			ret = alloc_contig_frozen_range(pfn, pfn + count,
+							ACR_FLAGS_CMA, gfp);
+#if defined(CONFIG_CMA_AREA_STATE_KUNIT_TEST) && \
+	!defined(CONFIG_RUST_CMA_AREA_STATE)
+		}
+#endif
 		mutex_unlock(&cma->alloc_mutex);
 		if (!ret)
 			break;
@@ -1000,7 +1040,11 @@ static void __cma_release_frozen(struct cma *cma, struct cma_memrange *cmr,
 
 	pr_debug("%s(page %p, count %lu)\n", __func__, (void *)pages, count);
 
-	free_contig_frozen_range(pfn, count);
+#if defined(CONFIG_CMA_AREA_STATE_KUNIT_TEST) && \
+	!defined(CONFIG_RUST_CMA_AREA_STATE)
+	if (!cma_test_release_dry_run)
+#endif
+		free_contig_frozen_range(pfn, count);
 	cma_clear_bitmap(cma, cmr, pfn, count);
 	cma_sysfs_account_release_pages(cma, count);
 	trace_cma_release(cma->name, pfn, pages, count);
@@ -1052,6 +1096,7 @@ bool cma_release_frozen(struct cma *cma, const struct page *pages,
 
 	return true;
 }
+#endif /* !CONFIG_RUST_CMA_AREA_STATE */
 
 int cma_for_each_area(int (*it)(struct cma *cma, void *data), void *data)
 {
@@ -1067,6 +1112,7 @@ int cma_for_each_area(int (*it)(struct cma *cma, void *data), void *data)
 	return 0;
 }
 
+#ifndef CONFIG_RUST_CMA_AREA_STATE
 bool cma_intersects(struct cma *cma, unsigned long start, unsigned long end)
 {
 	int r;
@@ -1149,3 +1195,486 @@ void __init *cma_reserve_early(struct cma *cma, unsigned long size)
 
 	return ret;
 }
+#endif /* !CONFIG_RUST_CMA_AREA_STATE */
+
+#ifdef CONFIG_RUST_CMA_AREA_STATE
+unsigned int rust_helper_cma_area_count(void)
+{
+	return cma_area_count;
+}
+
+void rust_helper_cma_set_area_count(unsigned int count)
+{
+	cma_area_count = count;
+}
+
+struct cma *rust_helper_cma_area_slot(unsigned int index)
+{
+	if (WARN_ON_ONCE(index >= ARRAY_SIZE(cma_areas)))
+		return NULL;
+
+	return &cma_areas[index];
+}
+
+unsigned int rust_helper_cma_area_slots(void)
+{
+	return ARRAY_SIZE(cma_areas);
+}
+
+void rust_helper_cma_no_area_slots(void)
+{
+	pr_err("Not enough slots for CMA reserved regions!\n");
+}
+
+void rust_helper_cma_total_pages_add(unsigned long pages)
+{
+	totalcma_pages += pages;
+}
+
+void rust_helper_cma_total_pages_sub(unsigned long pages)
+{
+	totalcma_pages -= pages;
+}
+
+void rust_helper_cma_area_set_name(struct cma *cma, const char *name,
+				   unsigned int index)
+{
+	if (name)
+		strscpy(cma->name, name);
+	else
+		snprintf(cma->name, CMA_MAX_NAME, "cma%u", index);
+}
+
+void rust_helper_cma_area_init(struct cma *cma, unsigned long count,
+			       unsigned int order_per_bit, struct cma **res_cma)
+{
+	cma->count = count;
+	cma->available_count = count;
+	cma->order_per_bit = order_per_bit;
+	*res_cma = cma;
+}
+
+unsigned long rust_helper_cma_count(const struct cma *cma)
+{
+	return cma->count;
+}
+
+unsigned long rust_helper_cma_available_count(const struct cma *cma)
+{
+	return cma->available_count;
+}
+
+void rust_helper_cma_set_available_count(struct cma *cma, unsigned long count)
+{
+	WRITE_ONCE(cma->available_count, count);
+}
+
+void rust_helper_cma_clear_count(struct cma *cma)
+{
+	cma->count = 0;
+	cma->available_count = 0;
+}
+
+unsigned int rust_helper_cma_order_per_bit(const struct cma *cma)
+{
+	return cma->order_per_bit;
+}
+
+int rust_helper_cma_nranges(const struct cma *cma)
+{
+	return cma->nranges;
+}
+
+int rust_helper_cma_nid(const struct cma *cma)
+{
+	return cma->nid;
+}
+
+void rust_helper_cma_warn_single_range(void)
+{
+	WARN_ON_ONCE(1);
+}
+
+bool rust_helper_cma_flag_test(const struct cma *cma, unsigned int flag)
+{
+	return test_bit(flag, &cma->flags);
+}
+
+void rust_helper_cma_flag_set(struct cma *cma, unsigned int flag)
+{
+	set_bit(flag, &cma->flags);
+}
+
+unsigned long rust_helper_cma_range_base(const struct cma *cma, int index)
+{
+	return cma->ranges[index].base_pfn;
+}
+
+unsigned long rust_helper_cma_range_early(const struct cma *cma, int index)
+{
+	return cma->ranges[index].early_pfn;
+}
+
+void rust_helper_cma_range_set_early(struct cma *cma, int index,
+				     unsigned long pfn)
+{
+	cma->ranges[index].early_pfn = pfn;
+}
+
+unsigned long rust_helper_cma_range_count(const struct cma *cma, int index)
+{
+	return cma->ranges[index].count;
+}
+
+unsigned long *rust_helper_cma_range_bitmap(const struct cma *cma, int index)
+{
+	return cma->ranges[index].bitmap;
+}
+
+void rust_helper_cma_range_set_layout(struct cma *cma, int index,
+				      unsigned long base_pfn,
+				      unsigned long count)
+{
+	cma->ranges[index].base_pfn = base_pfn;
+	cma->ranges[index].early_pfn = base_pfn;
+	cma->ranges[index].count = count;
+}
+
+void rust_helper_cma_set_nranges(struct cma *cma, int nranges)
+{
+	cma->nranges = nranges;
+}
+
+void rust_helper_cma_set_nid(struct cma *cma, int nid)
+{
+	cma->nid = nid;
+}
+
+bool __init rust_helper_cma_memblock_region_reserved(phys_addr_t base,
+						     phys_addr_t size)
+{
+	return memblock_is_region_reserved(base, size);
+}
+
+unsigned int rust_helper_cma_pageblock_order(void)
+{
+	return pageblock_order;
+}
+
+void rust_helper_cma_pageblock_order_missing(void)
+{
+	pr_err("pageblock_order not yet initialized. Called during early boot?\n");
+}
+
+bool rust_helper_cma_min_alignment_valid(phys_addr_t base, phys_addr_t size)
+{
+	return IS_ALIGNED(base | size, CMA_MIN_ALIGNMENT_BYTES);
+}
+
+unsigned long rust_helper_cma_pageblock_pages(void)
+{
+	return pageblock_nr_pages;
+}
+
+bool rust_helper_cma_pfn_valid(unsigned long pfn)
+{
+	return pfn_valid(pfn);
+}
+
+void __init rust_helper_cma_init_pageblock(unsigned long pfn)
+{
+	init_cma_reserved_pageblock(pfn_to_page(pfn));
+}
+
+void rust_helper_cma_free_reserved_pfn(unsigned long pfn)
+{
+	free_reserved_page(pfn_to_page(pfn));
+}
+
+void RUST_CMA_INIT rust_helper_cma_init_locks(struct cma *cma)
+{
+	spin_lock_init(&cma->lock);
+	mutex_init(&cma->alloc_mutex);
+}
+
+void RUST_CMA_INIT rust_helper_cma_init_debugfs(struct cma *cma)
+{
+#ifdef CONFIG_CMA_DEBUGFS
+	INIT_HLIST_HEAD(&cma->mem_head);
+	spin_lock_init(&cma->mem_head_lock);
+#else
+	(void)cma;
+#endif
+}
+
+void RUST_CMA_INIT rust_helper_cma_activation_failed(const struct cma *cma)
+{
+	pr_err("CMA area %s could not be activated\n", cma->name);
+}
+
+unsigned long *RUST_CMA_INIT rust_helper_cma_bitmap_alloc(struct cma *cma,
+							  int index)
+{
+	return bitmap_zalloc(cma_bitmap_maxno(cma, &cma->ranges[index]),
+			     GFP_KERNEL);
+}
+
+void RUST_CMA_INIT rust_helper_cma_bitmap_free(unsigned long *bitmap)
+{
+	bitmap_free(bitmap);
+}
+
+void rust_helper_cma_bitmap_set(unsigned long *bitmap, unsigned long start,
+				unsigned long count)
+{
+	bitmap_set(bitmap, start, count);
+}
+
+void rust_helper_cma_bitmap_clear(unsigned long *bitmap, unsigned long start,
+				  unsigned long count)
+{
+	bitmap_clear(bitmap, start, count);
+}
+
+unsigned long
+rust_helper_cma_bitmap_find(unsigned long *bitmap, unsigned long maxno,
+			    unsigned long start, unsigned long count,
+			    unsigned long mask, unsigned long offset)
+{
+	return bitmap_find_next_zero_area_off(bitmap, maxno, start, count, mask,
+					      offset);
+}
+
+unsigned long rust_helper_cma_lock_irqsave(struct cma *cma)
+{
+	unsigned long flags;
+
+	spin_lock_irqsave(&cma->lock, flags);
+	return flags;
+}
+
+void rust_helper_cma_unlock_irqrestore(struct cma *cma, unsigned long flags)
+{
+	spin_unlock_irqrestore(&cma->lock, flags);
+}
+
+void rust_helper_cma_alloc_mutex_lock(struct cma *cma)
+{
+	mutex_lock(&cma->alloc_mutex);
+}
+
+void rust_helper_cma_alloc_mutex_unlock(struct cma *cma)
+{
+	mutex_unlock(&cma->alloc_mutex);
+}
+
+bool rust_helper_cma_range_intersects_zones(const struct cma *cma,
+					    unsigned long base_pfn,
+					    unsigned long count)
+{
+	return pfn_range_intersects_zones(cma->nid, base_pfn, count);
+}
+
+struct page *rust_helper_cma_pfn_to_page(unsigned long pfn)
+{
+	return pfn_to_page(pfn);
+}
+
+unsigned long rust_helper_cma_page_to_pfn(const struct page *page)
+{
+	return page_to_pfn(page);
+}
+
+bool rust_helper_cma_page_range_contiguous(const struct page *page,
+					   unsigned long count)
+{
+	return page_range_contiguous(page, count);
+}
+
+int rust_helper_cma_alloc_contig_range(unsigned long start, unsigned long end,
+				       gfp_t gfp)
+{
+	return alloc_contig_frozen_range(start, end, ACR_FLAGS_CMA, gfp);
+}
+
+gfp_t rust_helper_cma_compound_gfp(void)
+{
+	return GFP_KERNEL | __GFP_COMP | __GFP_NOWARN;
+}
+
+void rust_helper_cma_reset_page_tags(struct page *page, unsigned long count)
+{
+	unsigned long i;
+
+	for (i = 0; i < count; i++)
+		page_kasan_tag_reset(page + i);
+}
+
+void rust_helper_cma_set_pages_refcounted(struct page *page,
+					  unsigned long count)
+{
+	set_pages_refcounted(page, count);
+}
+
+bool rust_helper_cma_put_page_testzero(struct page *page)
+{
+	return put_page_testzero(page);
+}
+
+void rust_helper_cma_warn_pages_in_use(unsigned long count)
+{
+	WARN(count, "%lu pages are still in use!\n", count);
+}
+
+void rust_helper_cma_free_contig_range(unsigned long pfn, unsigned long count)
+{
+	free_contig_frozen_range(pfn, count);
+}
+
+void *rust_helper_cma_pfn_to_virt(unsigned long pfn)
+{
+	return phys_to_virt(PFN_PHYS(pfn));
+}
+
+#define CMA_ALLOC_FAILED_FORMAT \
+	"%s: %s: alloc failed, req-size: %lu pages, ret: %d\n"
+
+void rust_helper_cma_alloc_incompatible(const struct cma *cma,
+					unsigned long pfn, unsigned long count)
+{
+	pr_warn_ratelimited("%s: %s: skipping incompatible area [0x%lx-0x%lx]",
+			    __func__, cma->name, pfn, pfn + count - 1);
+}
+
+void rust_helper_cma_alloc_busy_retry(const struct cma *cma, unsigned long pfn,
+				      const struct page *page,
+				      unsigned long count, unsigned int align)
+{
+	pr_debug("%s(): memory range at pfn 0x%lx %p is busy, retrying\n",
+		 __func__, pfn, page);
+	trace_cma_alloc_busy_retry(cma->name, pfn, page, count, align);
+}
+
+void rust_helper_cma_alloc_failed(const struct cma *cma, unsigned long count,
+				  int ret, gfp_t gfp)
+{
+	if (!(gfp & __GFP_NOWARN)) {
+		pr_err_ratelimited(CMA_ALLOC_FAILED_FORMAT, __func__, cma->name,
+				   count, ret);
+		cma_debug_show_areas((struct cma *)cma);
+	}
+}
+
+#undef CMA_ALLOC_FAILED_FORMAT
+
+void rust_helper_cma_trace_alloc_start(const struct cma *cma,
+				       unsigned long count, unsigned int align)
+{
+	trace_cma_alloc_start(cma->name, count, READ_ONCE(cma->available_count),
+			      READ_ONCE(cma->count), align);
+}
+
+void rust_helper_cma_trace_alloc_finish(const struct cma *cma,
+					const struct page *page,
+					unsigned long count, unsigned int align,
+					int ret)
+{
+	trace_cma_alloc_finish(cma->name, page ? page_to_pfn(page) : 0, page,
+			       count, align, ret);
+}
+
+void rust_helper_cma_trace_release(const struct cma *cma, unsigned long pfn,
+				   const struct page *page, unsigned long count)
+{
+	trace_cma_release(cma->name, pfn, page, count);
+}
+
+void rust_helper_cma_account_alloc_success(struct cma *cma, unsigned long count)
+{
+	count_vm_event(CMA_ALLOC_SUCCESS);
+	cma_sysfs_account_success_pages(cma, count);
+}
+
+void rust_helper_cma_account_alloc_fail(struct cma *cma, unsigned long count)
+{
+	count_vm_event(CMA_ALLOC_FAIL);
+	cma_sysfs_account_fail_pages(cma, count);
+}
+
+void rust_helper_cma_account_release(struct cma *cma, unsigned long count)
+{
+	cma_sysfs_account_release_pages(cma, count);
+}
+
+#endif /* CONFIG_RUST_CMA_AREA_STATE */
+
+#ifdef CONFIG_CMA_AREA_STATE_KUNIT_TEST
+void cma_area_state_test_reset(void)
+{
+#ifdef CONFIG_RUST_CMA_AREA_STATE
+	rust_cma_area_state_test_reset();
+#else
+	cma_test_fail_physical = false;
+	cma_test_release_dry_run = false;
+	cma_test_zone_override = -1;
+	atomic_set(&cma_test_failure_count, 0);
+#endif
+}
+
+void cma_area_state_test_fail_next(unsigned int stage)
+{
+#ifdef CONFIG_RUST_CMA_AREA_STATE
+	rust_cma_area_state_test_fail_next(stage);
+#else
+	if (stage == RUST_CMA_STAGE_PHYSICAL_ALLOC)
+		cma_test_fail_physical = true;
+#endif
+}
+
+void cma_area_state_test_fail_always(unsigned int stage)
+{
+#ifdef CONFIG_RUST_CMA_AREA_STATE
+	rust_cma_area_state_test_fail_always(stage);
+#else
+	if (stage == RUST_CMA_STAGE_PHYSICAL_ALLOC)
+		cma_test_fail_physical = true;
+#endif
+}
+
+unsigned int cma_area_state_test_count(unsigned int stage)
+{
+#ifdef CONFIG_RUST_CMA_AREA_STATE
+	return rust_cma_area_state_test_count(stage);
+#else
+	(void)stage;
+	return 0;
+#endif
+}
+
+unsigned int cma_area_state_test_failure_count(void)
+{
+#ifdef CONFIG_RUST_CMA_AREA_STATE
+	return rust_cma_area_state_test_failure_count();
+#else
+	return atomic_read(&cma_test_failure_count);
+#endif
+}
+
+void cma_area_state_test_set_zone_override(int value)
+{
+#ifdef CONFIG_RUST_CMA_AREA_STATE
+	rust_cma_area_state_test_set_zone_override(value + 1);
+#else
+	cma_test_zone_override = value;
+#endif
+}
+
+void cma_area_state_test_set_release_dry_run(bool value)
+{
+#ifdef CONFIG_RUST_CMA_AREA_STATE
+	rust_cma_area_state_test_set_release_dry_run(value);
+#else
+	cma_test_release_dry_run = value;
+#endif
+}
+#endif /* CONFIG_CMA_AREA_STATE_KUNIT_TEST */

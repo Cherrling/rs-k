@@ -17458,11 +17458,14 @@ F:	Documentation/ABI/testing/sysfs-kernel-mm-cma
 F:	Documentation/ABI/testing/sysfs-kernel-mm-numa
 F:	Documentation/admin-guide/mm/
 F:	Documentation/mm/
+F:	Documentation/rust/native-wave6-cma-area-state.rst
 F:	drivers/char/mem.c
+F:	include/linux/cma-area-state-rust.h
 F:	include/linux/cma.h
 F:	include/linux/dmapool.h
 F:	include/linux/ioremap.h
 F:	include/linux/page_idle.h
+F:	lib/tests/test_cma_area_state.c
 F:	mm/backing-dev.c
 F:	mm/cma.c
 F:	mm/cma_debug.c
@@ -17476,6 +17479,7 @@ F:	mm/mapping_dirty_helpers.c
 F:	mm/page_idle.c
 F:	mm/pgalloc-track.h
 F:	mm/process_vm_access.c
+F:	rust/kernel/cma_area_state.rs
 F:	tools/testing/selftests/mm/
 
 MEMORY MANAGEMENT - NUMA MEMBLOCKS AND NUMA EMULATION
@@ -24516,6 +24520,7 @@ F:	Documentation/rust/native-wave5-waitqueue-swait-rcuwait-state.rst
 F:	Documentation/rust/native-wave5-ww-mutex-state.rst
 F:	Documentation/rust/native-wave6-boundary-inventory.rst
 F:	Documentation/rust/native-wave6-buddy-block-selection-state.rst
+F:	Documentation/rust/native-wave6-cma-area-state.rst
 F:	Documentation/rust/native-wave6-memcg-lru-state.rst
 F:	Documentation/rust/native-wave6-memcg-obj-charge-state.rst
 F:	Documentation/rust/native-wave6-memory-hotplug-section-state.rst
@@ -24540,6 +24545,7 @@ F:	include/linux/bio-request-state-rust.h
 F:	include/linux/btree-rust.h
 F:	include/linux/buddy-block-selection-state-rust.h
 F:	include/linux/bus-rust.h
+F:	include/linux/cma-area-state-rust.h
 F:	include/linux/cgroup-exit-sequence-rust.h
 F:	include/linux/class-rust.h
 F:	include/linux/complete-signal-rust.h
@@ -24677,6 +24683,7 @@ F:	lib/tests/task_work_kunit.c
 F:	lib/tests/tasklet_lifecycle_kunit.c
 F:	lib/tests/test_bio_request_state.c
 F:	lib/tests/test_buddy_block_selection_state.c
+F:	lib/tests/test_cma_area_state.c
 F:	lib/tests/xarray_rust_kunit.c
 F:	lib/tests/test_complete_signal.c
 F:	lib/tests/test_copy_mm.c
@@ -24774,6 +24781,7 @@ F:	rust/kernel/bus.rs
 F:	rust/kernel/cgroup_css.rs
 F:	rust/kernel/cgroup_exit_sequence.rs
 F:	rust/kernel/class.rs
+F:	rust/kernel/cma_area_state.rs
 F:	rust/kernel/cpupri_topology.rs
 F:	rust/kernel/dec_and_lock.rs
 F:	rust/kernel/device_core.rs

@@ -104,7 +104,7 @@ Stage H moves allocation and accounting state above the buddy allocator.
      - Complete
    * - ``cma-area-state``
      - CMA reservation, activation, and release state
-     - Pending
+     - Complete
 
 Stage I: process construction and execution
 --------------------------------------------

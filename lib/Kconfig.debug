@@ -5906,6 +5906,20 @@ config SWAP_SLOT_STATE_KUNIT_TEST
 
 	  If unsure, say N.
 
+config CMA_AREA_STATE_KUNIT_TEST
+	bool "KUnit test for CMA area state" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y && CMA
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit tests for CMA area creation, early
+	  reservation, zone validation, allocation rollback, release state,
+	  range intersection, and concurrent rollback.
+
+	  The behavior cases run with either the C implementation or the native
+	  Rust implementation selected.
+
+	  If unsure, say N.
+
 config VMALLOC_AREA_LIFECYCLE_KUNIT_TEST
 	bool "KUnit test for vmalloc area lifecycle" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y && MMU
