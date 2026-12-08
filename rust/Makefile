@@ -1319,6 +1319,16 @@ rust_unexported_symbols := \
 	__kmem_cache_empty \
 	obj_cgroup_charge \
 	obj_cgroup_uncharge \
+	lruvec_page_state \
+	lruvec_page_state_monotonic \
+	lruvec_page_state_local \
+	mod_memcg_lruvec_state \
+	reparent_memcg_lruvec_state_local \
+	mem_cgroup_update_lru_size \
+	rust_memcg_lru_reparent_v2 \
+	reparent_memcg1_lruvec_state_local \
+	lru_gen_reparent_memcg \
+	lru_gen_release_memcg \
 	rust_memcg_obj_consume_stock_locked \
 	rust_memcg_obj_refill_stock_locked \
 	rust_memcg_obj_account_stock \
@@ -1853,6 +1863,14 @@ rust_unexported_symbols := \
 	rust_memcg_obj_charge_state_test_count \
 	rust_memcg_obj_charge_state_test_failure_count \
 	rust_memcg_obj_charge_state_test_fail_next \
+	rust_memcg_lru_state_test_reset \
+	rust_memcg_lru_state_test_count \
+	rust_memcg_lru_state_test_failure_count \
+	rust_memcg_lru_state_test_fail_next \
+	rust_memcg_lru_test_normalize \
+	rust_memcg_lru_test_reparent_pair \
+	rust_memcg_lru_test_reparent_generation \
+	rust_memcg_lru_test_release_one \
 	rust_mhs_test_section_map_get \
 	rust_mhs_test_section_map_set \
 	rust_mhs_test_set_dry_run \

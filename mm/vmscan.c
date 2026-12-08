@@ -39,6 +39,7 @@
 #include <linux/kthread.h>
 #include <linux/freezer.h>
 #include <linux/memcontrol.h>
+#include <linux/memcg-lru-state-rust.h>
 #include <linux/migrate.h>
 #include <linux/delayacct.h>
 #include <linux/sysctl.h>
@@ -4656,6 +4657,7 @@ void lru_gen_offline_memcg(struct mem_cgroup *memcg)
 	}
 }
 
+#ifndef CONFIG_RUST_MEMCG_LRU_STATE
 void lru_gen_release_memcg(struct mem_cgroup *memcg)
 {
 	int gen;
@@ -4681,6 +4683,7 @@ unlock:
 		spin_unlock_irq(&pgdat->memcg_lru.lock);
 	}
 }
+#endif /* !CONFIG_RUST_MEMCG_LRU_STATE */
 
 void lru_gen_soft_reclaim(struct mem_cgroup *memcg, int nid)
 {
@@ -4779,6 +4782,7 @@ void max_lru_gen_memcg(struct mem_cgroup *memcg, int nid)
  * so this compromise method will cause the LRU inversion problem. But as the
  * system runs, this problem will be fixed automatically.
  */
+#ifndef CONFIG_RUST_MEMCG_LRU_STATE
 static void __lru_gen_reparent_memcg(struct lruvec *child_lruvec, struct lruvec *parent_lruvec,
 				     int zone, int type)
 {
@@ -4837,6 +4841,106 @@ void lru_gen_reparent_memcg(struct mem_cgroup *memcg, struct mem_cgroup *parent,
 		}
 	}
 }
+#endif /* !CONFIG_RUST_MEMCG_LRU_STATE */
+
+#ifdef CONFIG_RUST_MEMCG_LRU_STATE
+struct lruvec *rust_helper_memcg_lru_get_lruvec(struct mem_cgroup *memcg,
+						int nid)
+{
+	return get_lruvec(memcg, nid);
+}
+
+bool rust_helper_memcg_lru_zone_managed(struct pglist_data *pgdat, int zid)
+{
+	return managed_zone(&pgdat->node_zones[zid]);
+}
+
+long rust_helper_memcg_lru_gen_pages(struct lruvec *lruvec, int gen, int type,
+				     int zid)
+{
+	return lruvec->lrugen.nr_pages[gen][type][zid];
+}
+
+void rust_helper_memcg_lru_set_gen_pages(struct lruvec *lruvec, int gen,
+					 int type, int zid, long nr_pages)
+{
+	WRITE_ONCE(lruvec->lrugen.nr_pages[gen][type][zid], nr_pages);
+}
+
+bool rust_helper_memcg_lru_gen_active(struct lruvec *lruvec, int gen)
+{
+	return lru_gen_is_active(lruvec, gen);
+}
+
+unsigned long rust_helper_memcg_lru_max_seq(struct lruvec *lruvec)
+{
+	return READ_ONCE(lruvec->lrugen.max_seq);
+}
+
+unsigned long rust_helper_memcg_lru_min_seq(struct lruvec *lruvec, int type)
+{
+	return READ_ONCE(lruvec->lrugen.min_seq[type]);
+}
+
+void rust_helper_memcg_lru_splice(struct lruvec *child, struct lruvec *parent,
+				  int gen, int type, int zid)
+{
+	list_splice_tail_init(&child->lrugen.folios[gen][type][zid],
+			      &parent->lrugen.folios[gen][type][zid]);
+}
+
+void rust_helper_memcg_lru_update_size(struct lruvec *lruvec, enum lru_list lru,
+				       int zid, long nr_pages)
+{
+	__update_lru_size(lruvec, lru, zid, nr_pages);
+}
+
+unsigned long rust_helper_memcg_lru_zone_lru_size(struct lruvec *lruvec,
+						  enum lru_list lru, int zid)
+{
+	return mem_cgroup_get_zone_lru_size(lruvec, lru, zid);
+}
+
+void rust_helper_memcg_lru_lock(struct pglist_data *pgdat)
+{
+	spin_lock_irq(&pgdat->memcg_lru.lock);
+}
+
+void rust_helper_memcg_lru_unlock(struct pglist_data *pgdat)
+{
+	spin_unlock_irq(&pgdat->memcg_lru.lock);
+}
+
+bool rust_helper_memcg_lru_unhashed(struct lruvec *lruvec)
+{
+	return hlist_nulls_unhashed(&lruvec->lrugen.list);
+}
+
+int rust_helper_memcg_lru_gen(struct lruvec *lruvec)
+{
+	return lruvec->lrugen.gen;
+}
+
+void rust_helper_memcg_lru_del_init(struct lruvec *lruvec)
+{
+	hlist_nulls_del_init_rcu(&lruvec->lrugen.list);
+}
+
+int rust_helper_memcg_lru_dec_memcg(struct pglist_data *pgdat, int gen)
+{
+	return --pgdat->memcg_lru.nr_memcgs[gen];
+}
+
+int rust_helper_memcg_lru_seq(struct pglist_data *pgdat)
+{
+	return READ_ONCE(pgdat->memcg_lru.seq);
+}
+
+void rust_helper_memcg_lru_set_seq(struct pglist_data *pgdat, int seq)
+{
+	WRITE_ONCE(pgdat->memcg_lru.seq, seq);
+}
+#endif /* CONFIG_RUST_MEMCG_LRU_STATE */
 
 #endif /* CONFIG_MEMCG */
 

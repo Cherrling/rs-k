@@ -2096,6 +2096,64 @@ Memory-cgroup object charge state
   layout and lock contracts, and a clean focused, adjacent, diagnostic,
   ABI, and symbol matrix.
 
+Memory-cgroup LRU state
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-wave6-memcg-lru-state`.
+
+  Rust directly defines ``lruvec_page_state()``,
+  ``lruvec_page_state_monotonic()``, ``lruvec_page_state_local()``,
+  ``mod_memcg_lruvec_state()``,
+  ``reparent_memcg_lruvec_state_local()``, and
+  ``mem_cgroup_update_lru_size()``. The native configuration also directly
+  defines the v2 statistic-list entry, the v1 LRU-list entry,
+  ``lru_gen_reparent_memcg()``, and ``lru_gen_release_memcg()``. Rust owns
+  statistic lookup and clamping, CPU-pinned update order, rstat page-unit
+  normalization, dying-memcg redirection, v1 and v2 reparent order, zone-size
+  underflow checks, MGLRU generation selection, list splicing, page transfer,
+  active/inactive size correction, release order, and sequence advancement.
+  C retains the memcg, lruvec, per-CPU-stat, node, and MGLRU layouts, per-CPU
+  operations, locks, node and zone iteration, RCU, rstat propagation, page
+  statistics, traces, intrusive lists, diagnostics, and complete fallback.
+  Thirty-two core helpers and eighteen optional MGLRU helpers expose one
+  storage or lower operation each.
+
+  Test: Native, Native CMA, KASAN, KCSAN, and PREEMPT_RT passed six cases on
+  SMP4 and five cases with the expected concurrency skip on SMP1. Fallback
+  and C-only passed four behavior cases on SMP4 and three cases with the
+  concurrency skip on SMP1. An additional Native configuration with
+  ``MEMCG_V1`` and ``LRU_GEN`` passed all eight cases on SMP4 and seven cases
+  with the concurrency skip on SMP1. The 16 focused boots passed 84 cases,
+  skipped eight expected SMP1 concurrency cases, and reported no failures.
+  The suite covers statistic reads and clamping, zone-size transitions,
+  native reparenting, MGLRU generation transfer, list movement,
+  active-size correction, release sequencing, failure recovery, and four
+  concurrent workers. KASAN, KCSAN, and lockdep reported no diagnostics.
+  Production SMP1 and SMP4 reached the expected missing-root-filesystem
+  panic.
+
+  Symbol inspection shows that the Native, Native CMA, KASAN, KCSAN,
+  PREEMPT_RT, and Production images define the seven core entries in
+  ``rust/kernel.o``. The V1 and MGLRU configuration defines all ten
+  conditional and core entries there. Fallback and C-only retain the original
+  C entries in ``mm/memcontrol.o``, ``mm/memcontrol-v1.o``, and
+  ``mm/vmscan.o``. Native core configurations retain 32 helpers. Native
+  ``MEMCG_V1`` and ``LRU_GEN`` retain all 50 helpers. No package symbol
+  entered an export table. The Production image contains no package test
+  control. Disassembly shows direct Rust calls from LRU readers and writers,
+  v1 and v2 reparent paths, zone-size updates, and MGLRU reparent and release
+  paths.
+
+  Risk: A wrong statistic index or unit can corrupt rstat propagation. An
+  unlocked zone-size update can corrupt per-zone LRU accounting. A reparent
+  sign, traversal, or lock-order error can strand accounting in a dying
+  memcg. An MGLRU generation, active-state, list, or page-count error can
+  duplicate folios or split list ownership from size accounting. A release
+  order error can leave a dead memcg hashed or advance the sequence too
+  early. The exit condition is one production definition per entry in every
+  configuration class, unchanged layout and lock contracts, and a clean
+  focused, adjacent, diagnostic, ABI, and symbol matrix.
+
 Folio page-cache classification
   Status: ``migrated``.
 

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 #include <linux/memcontrol.h>
+#include <linux/memcg-lru-state-rust.h>
 #include <linux/swap.h>
 #include <linux/mm_inline.h>
 #include <linux/pagewalk.h>
@@ -2224,6 +2225,7 @@ void reparent_memcg1_state_local(struct mem_cgroup *memcg, struct mem_cgroup *pa
 		reparent_memcg_state_local(memcg, parent, memcg1_stats[i]);
 }
 
+#ifndef CONFIG_RUST_MEMCG_LRU_STATE
 void reparent_memcg1_lruvec_state_local(struct mem_cgroup *memcg, struct mem_cgroup *parent)
 {
 	int i;
@@ -2231,6 +2233,7 @@ void reparent_memcg1_lruvec_state_local(struct mem_cgroup *memcg, struct mem_cgr
 	for (i = 0; i < NR_LRU_LISTS; i++)
 		reparent_memcg_lruvec_state_local(memcg, parent, i);
 }
+#endif
 
 void memcg1_stat_format(struct mem_cgroup *memcg, struct seq_buf *s)
 {

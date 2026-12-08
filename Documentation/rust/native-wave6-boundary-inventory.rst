@@ -695,6 +695,79 @@ drain wrappers, Rust test controls, and KUnit suite also remain unexported.
 The complete C implementation is selected by
 ``CONFIG_RUST_MEMCG_OBJ_CHARGE_STATE=n``.
 
+Memory-cgroup LRU state
+-----------------------
+
+The package document is :doc:`native-wave6-memcg-lru-state`.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - Memcg, per-node, lruvec, and statistic layouts
+     - MM
+     - Shared hierarchy and statistic storage
+     - Focused native and fallback cases
+   * - Per-CPU statistic and rstat propagation
+     - MM
+     - Existing CPU pinning and delayed aggregation contract
+     - Update, concurrency, and diagnostic matrix
+   * - Node and memory-cgroup ancestry
+     - MM
+     - Existing NUMA and dying-memcg lifetime rules
+     - Reparent and diagnostic cases
+   * - Per-lruvec lock and reparent lock order
+     - MM
+     - Existing folio and hierarchy serialization
+     - v1, v2, MGLRU, and lockdep matrix
+   * - Memory-cgroup statistic index and units
+     - MM
+     - Existing compact index and rstat contract
+     - Read, clamp, normalization, and failure cases
+   * - Zone LRU size storage
+     - MM
+     - Existing zone and LRU accounting layout
+     - Size-transition and MGLRU cases
+   * - MGLRU generation lists and counters
+     - MM
+     - Existing multi-generation list and page-count storage
+     - Generation transfer and marker cases
+   * - MGLRU memcg list lock, counters, and sequence
+     - MM
+     - Existing reclaim selection and RCU lifetime rules
+     - Release and diagnostic cases
+   * - Complete C fallback
+     - MM
+     - Disabled and C-only builds
+     - Fallback and C-only suite
+   * - Test-only statistic, zone, generation, and release fixtures
+     - MM
+     - Isolate reader, reparent, and release transitions
+     - Native and fallback focused cases
+
+The layout risk is a statistic, zone-size, generation, or memcg-list offset
+change that makes Rust read or update the wrong field. The accounting risk is
+a wrong index, unit, clamp, sign, or active/inactive correction. The lifetime
+risk is a dying-memcg redirect or reparent outside the original RCU and lru
+lock contract. The MGLRU risk is a wrong generation, list splice, page count,
+or release sequence. The composition risk is a changed per-CPU statistic,
+rstat, trace, zone, or reclaim contract.
+
+The exit condition for each boundary is a clean focused, adjacent, diagnostic,
+ABI, and symbol matrix after a layout or contract change. The helpers must
+retain one layout read, field update, lock operation, per-CPU operation,
+listing operation, lower statistic, diagnostic, or node operation. A helper
+must not choose a statistic, clamp a value, normalize a unit, select a
+reparent path, transfer a generation, or forward a production entry to C.
+
+The seven core entries and three conditional V1 or MGLRU entries remain
+unexported. The 32 core helpers and 18 optional MGLRU helpers, test-only
+fixtures, Rust test controls, and KUnit suite also remain unexported. The
+complete C implementation is selected by ``CONFIG_RUST_MEMCG_LRU_STATE=n``.
+
 Pending boundaries
 ------------------
 

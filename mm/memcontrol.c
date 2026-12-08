@@ -28,6 +28,7 @@
 #include <linux/cgroup-defs.h>
 #include <linux/page_counter.h>
 #include <linux/memcontrol.h>
+#include <linux/memcg-lru-state-rust.h>
 #include <linux/memcg-obj-charge-state-rust.h>
 #include <linux/cgroup.h>
 #include <linux/cpuset.h>
@@ -243,7 +244,9 @@ static void __mem_cgroup_flush_stats(struct mem_cgroup *memcg, bool force);
  * without ever having received the positive base, and its local stats would
  * permanently underflow.
  */
-static void reparent_v2_lruvec_state_local(struct mem_cgroup *memcg, struct mem_cgroup *parent)
+#ifndef CONFIG_RUST_MEMCG_LRU_STATE
+static void reparent_v2_lruvec_state_local(struct mem_cgroup *memcg,
+					   struct mem_cgroup *parent)
 {
 	int i;
 
@@ -253,6 +256,7 @@ static void reparent_v2_lruvec_state_local(struct mem_cgroup *memcg, struct mem_
 	reparent_memcg_lruvec_state_local(memcg, parent, NR_SLAB_RECLAIMABLE_B);
 	reparent_memcg_lruvec_state_local(memcg, parent, NR_SLAB_UNRECLAIMABLE_B);
 }
+#endif
 
 static inline void reparent_state_local(struct mem_cgroup *memcg, struct mem_cgroup *parent)
 {
@@ -265,7 +269,11 @@ static inline void reparent_state_local(struct mem_cgroup *memcg, struct mem_cgr
 	__mem_cgroup_flush_stats(memcg, true);
 
 	if (cgroup_subsys_on_dfl(memory_cgrp_subsys)) {
+#ifdef CONFIG_RUST_MEMCG_LRU_STATE
+		rust_memcg_lru_reparent_v2(memcg, parent);
+#else
 		reparent_v2_lruvec_state_local(memcg, parent);
+#endif
 	} else {
 #ifdef CONFIG_MEMCG_V1
 		/* The following counts are all non-hierarchical and need to be reparented. */
@@ -487,6 +495,10 @@ static inline int memcg_stats_index(int idx)
 	return mem_cgroup_stats_index[idx];
 }
 
+static int memcg_page_state_unit(int item);
+static inline void memcg_rstat_updated(struct mem_cgroup *memcg, long val,
+				       int cpu);
+
 struct lruvec_stats_percpu {
 	/* Local (CPU and cgroup) state */
 	long state[NR_MEMCG_NODE_STAT_ITEMS];
@@ -506,6 +518,7 @@ struct lruvec_stats {
 	long state_pending[NR_MEMCG_NODE_STAT_ITEMS];
 };
 
+#ifndef CONFIG_RUST_MEMCG_LRU_STATE
 unsigned long lruvec_page_state(struct lruvec *lruvec, enum node_stat_item idx)
 {
 	struct mem_cgroup_per_node *pn;
@@ -586,7 +599,9 @@ unsigned long lruvec_page_state_local(struct lruvec *lruvec,
 #endif
 	return x;
 }
+#endif /* !CONFIG_RUST_MEMCG_LRU_STATE */
 
+#ifndef CONFIG_RUST_MEMCG_LRU_STATE
 static void __mod_memcg_lruvec_state(struct mem_cgroup_per_node *pn,
 				     enum node_stat_item idx, long val);
 
@@ -608,6 +623,390 @@ void reparent_memcg_lruvec_state_local(struct mem_cgroup *memcg,
 		__mod_memcg_lruvec_state(parent_pn, idx, value);
 	}
 }
+#endif /* !CONFIG_RUST_MEMCG_LRU_STATE */
+
+#ifdef CONFIG_RUST_MEMCG_LRU_STATE
+bool rust_helper_memcg_lru_disabled(void)
+{
+	return mem_cgroup_disabled();
+}
+
+int rust_helper_memcg_lru_stat_index(enum node_stat_item idx)
+{
+	return memcg_stats_index(idx);
+}
+
+bool rust_helper_memcg_lru_warn_bad_stat(int index, enum node_stat_item idx,
+					 unsigned int kind)
+{
+	switch (kind) {
+	case RUST_MEMCG_LRU_WARN_STATE:
+		return WARN_ONCE(BAD_STAT_IDX(index),
+				 "%s: missing stat item %d\n",
+				 "lruvec_page_state", idx);
+	case RUST_MEMCG_LRU_WARN_MONOTONIC:
+		return WARN_ONCE(BAD_STAT_IDX(index),
+				 "%s: missing stat item %d\n",
+				 "lruvec_page_state_monotonic", idx);
+	case RUST_MEMCG_LRU_WARN_LOCAL:
+		return WARN_ONCE(BAD_STAT_IDX(index),
+				 "%s: missing stat item %d\n",
+				 "lruvec_page_state_local", idx);
+	case RUST_MEMCG_LRU_WARN_MOD:
+		return WARN_ONCE(BAD_STAT_IDX(index),
+				 "%s: missing stat item %d\n",
+				 "__mod_memcg_lruvec_state", idx);
+	default:
+		return WARN_ONCE(BAD_STAT_IDX(index),
+				 "%s: missing stat item %d\n",
+				 "memcg_lru_state", idx);
+	}
+}
+
+unsigned long rust_helper_memcg_lru_node_state(struct pglist_data *pgdat,
+					       enum node_stat_item idx)
+{
+	return node_page_state(pgdat, idx);
+}
+
+unsigned long
+rust_helper_memcg_lru_node_state_monotonic(struct pglist_data *pgdat,
+					   enum node_stat_item idx)
+{
+	return node_page_state_monotonic(pgdat, idx);
+}
+
+long rust_helper_memcg_lru_state(struct lruvec *lruvec, int index)
+{
+	struct mem_cgroup_per_node *pn;
+
+	pn = container_of(lruvec, struct mem_cgroup_per_node, lruvec);
+	return READ_ONCE(pn->lruvec_stats->state[index]);
+}
+
+long rust_helper_memcg_lru_state_local(struct lruvec *lruvec, int index)
+{
+	struct mem_cgroup_per_node *pn;
+
+	pn = container_of(lruvec, struct mem_cgroup_per_node, lruvec);
+	return READ_ONCE(pn->lruvec_stats->state_local[index]);
+}
+
+void rust_helper_memcg_lru_set_state_local(struct lruvec *lruvec, int index,
+					   long value)
+{
+	struct mem_cgroup_per_node *pn;
+
+	pn = container_of(lruvec, struct mem_cgroup_per_node, lruvec);
+	WRITE_ONCE(pn->lruvec_stats->state_local[index], value);
+}
+
+struct mem_cgroup_per_node *rust_helper_memcg_lru_pn(struct lruvec *lruvec)
+{
+	return container_of(lruvec, struct mem_cgroup_per_node, lruvec);
+}
+
+struct mem_cgroup *
+rust_helper_memcg_lru_pn_memcg(struct mem_cgroup_per_node *pn)
+{
+	return pn->memcg;
+}
+
+bool rust_helper_memcg_lru_is_dying(struct mem_cgroup *memcg)
+{
+	return memcg_is_dying(memcg);
+}
+
+struct mem_cgroup *rust_helper_memcg_lru_parent(struct mem_cgroup *memcg)
+{
+	return parent_mem_cgroup(memcg);
+}
+
+void rust_helper_memcg_lru_rcu_read_lock(void)
+{
+	rcu_read_lock();
+}
+
+void rust_helper_memcg_lru_rcu_read_unlock(void)
+{
+	rcu_read_unlock();
+}
+
+struct pglist_data *rust_helper_memcg_lru_pgdat(struct lruvec *lruvec)
+{
+	return lruvec_pgdat(lruvec);
+}
+
+int rust_helper_memcg_lru_pgdat_node(struct lruvec *lruvec)
+{
+	return lruvec_pgdat(lruvec)->node_id;
+}
+
+struct mem_cgroup_per_node *
+rust_helper_memcg_lru_memcg_pn(struct mem_cgroup *memcg, int nid)
+{
+	return memcg->nodeinfo[nid];
+}
+
+int rust_helper_memcg_lru_get_cpu(void)
+{
+	return get_cpu();
+}
+
+void rust_helper_memcg_lru_put_cpu(void)
+{
+	put_cpu();
+}
+
+void rust_helper_memcg_lru_add_state(struct mem_cgroup_per_node *pn, int index,
+				     long value)
+{
+	this_cpu_add(pn->lruvec_stats_percpu->state[index], value);
+}
+
+int rust_helper_memcg_lru_state_unit(int index)
+{
+	return memcg_page_state_unit(index);
+}
+
+void rust_helper_memcg_lru_rstat_updated(struct mem_cgroup *memcg, long value,
+					 int cpu)
+{
+	memcg_rstat_updated(memcg, value, cpu);
+}
+
+void rust_helper_memcg_lru_trace(struct mem_cgroup *memcg,
+				 enum node_stat_item idx, long value)
+{
+	trace_mod_memcg_lruvec_state(memcg, idx, value);
+}
+
+unsigned int rust_helper_memcg_lru_node_count(void)
+{
+	return nr_node_ids;
+}
+
+bool rust_helper_memcg_lru_node_possible(unsigned int nid)
+{
+	return node_possible(nid);
+}
+
+struct pglist_data *rust_helper_memcg_lru_node_data(int nid)
+{
+	return NODE_DATA(nid);
+}
+
+struct lruvec *rust_helper_memcg_lru_memcg_lruvec(struct mem_cgroup *memcg,
+						  struct pglist_data *pgdat)
+{
+	return mem_cgroup_lruvec(memcg, pgdat);
+}
+
+long rust_helper_memcg_lru_zone_size(struct mem_cgroup_per_node *pn,
+				     enum lru_list lru, int zid)
+{
+	return pn->lru_zone_size[zid][lru];
+}
+
+void rust_helper_memcg_lru_set_zone_size(struct mem_cgroup_per_node *pn,
+					 enum lru_list lru, int zid, long value)
+{
+	pn->lru_zone_size[zid][lru] = value;
+}
+
+bool rust_helper_memcg_lru_size_underflow(struct lruvec *lruvec,
+					  enum lru_list lru, long nr_pages,
+					  long size)
+{
+	return WARN_ONCE(size < 0, "%s(%p, %d, %ld): lru_size %ld\n",
+			 "mem_cgroup_update_lru_size", lruvec, lru, nr_pages,
+			 size);
+}
+
+void rust_helper_memcg_lru_size_bug(void)
+{
+	VM_BUG_ON(1);
+}
+#endif /* CONFIG_RUST_MEMCG_LRU_STATE */
+
+#ifdef CONFIG_MEMCG_LRU_STATE_KUNIT_TEST
+struct lruvec *rust_memcg_lru_test_lruvec_alloc(void)
+{
+	struct mem_cgroup_per_node *pn;
+
+	pn = kzalloc_obj(*pn);
+	if (!pn)
+		return NULL;
+
+	pn->lruvec_stats = kzalloc_obj(*pn->lruvec_stats);
+	if (!pn->lruvec_stats) {
+		kfree(pn);
+		return NULL;
+	}
+
+	lruvec_init(&pn->lruvec);
+	return &pn->lruvec;
+}
+
+void rust_memcg_lru_test_lruvec_free(struct lruvec *lruvec)
+{
+	struct mem_cgroup_per_node *pn;
+
+	if (!lruvec)
+		return;
+
+	pn = container_of(lruvec, struct mem_cgroup_per_node, lruvec);
+	kfree(pn->lruvec_stats);
+	kfree(pn);
+}
+
+void rust_memcg_lru_test_set_stats(struct lruvec *lruvec,
+				   enum node_stat_item idx, long state,
+				   long local)
+{
+	struct mem_cgroup_per_node *pn;
+	int index = memcg_stats_index(idx);
+
+	if (BAD_STAT_IDX(index))
+		return;
+
+	pn = container_of(lruvec, struct mem_cgroup_per_node, lruvec);
+	WRITE_ONCE(pn->lruvec_stats->state[index], state);
+	WRITE_ONCE(pn->lruvec_stats->state_local[index], local);
+}
+
+long rust_memcg_lru_test_local(struct lruvec *lruvec, int index)
+{
+	struct mem_cgroup_per_node *pn;
+
+	if (BAD_STAT_IDX(index))
+		return 0;
+
+	pn = container_of(lruvec, struct mem_cgroup_per_node, lruvec);
+	return READ_ONCE(pn->lruvec_stats->state_local[index]);
+}
+
+void rust_memcg_lru_test_set_local(struct lruvec *lruvec, int index, long local)
+{
+	struct mem_cgroup_per_node *pn;
+
+	if (BAD_STAT_IDX(index))
+		return;
+
+	pn = container_of(lruvec, struct mem_cgroup_per_node, lruvec);
+	WRITE_ONCE(pn->lruvec_stats->state_local[index], local);
+}
+
+long rust_memcg_lru_test_zone_size(struct lruvec *lruvec, enum lru_list lru,
+				   int zid)
+{
+	struct mem_cgroup_per_node *pn;
+
+	pn = container_of(lruvec, struct mem_cgroup_per_node, lruvec);
+	return READ_ONCE(pn->lru_zone_size[zid][lru]);
+}
+
+void rust_memcg_lru_test_set_zone_size(struct lruvec *lruvec, enum lru_list lru,
+				       int zid, long size)
+{
+	struct mem_cgroup_per_node *pn;
+
+	pn = container_of(lruvec, struct mem_cgroup_per_node, lruvec);
+	WRITE_ONCE(pn->lru_zone_size[zid][lru], size);
+}
+
+struct lruvec *rust_memcg_lru_test_root_lruvec(int nid)
+{
+	if (!root_mem_cgroup || nid < 0 || nid >= nr_node_ids)
+		return NULL;
+	return &root_mem_cgroup->nodeinfo[nid]->lruvec;
+}
+
+void rust_memcg_lru_test_flush_root(void)
+{
+	if (root_mem_cgroup)
+		__mem_cgroup_flush_stats(root_mem_cgroup, true);
+}
+
+#ifdef CONFIG_LRU_GEN
+void rust_memcg_lru_test_lrugen(struct lruvec *lruvec, unsigned long max_seq,
+				unsigned long min_anon, unsigned long min_file)
+{
+	lruvec->lrugen.max_seq = max_seq;
+	lruvec->lrugen.min_seq[0] = min_anon;
+	lruvec->lrugen.min_seq[1] = min_file;
+}
+
+void rust_memcg_lru_test_set_gen_pages(struct lruvec *lruvec, int gen, int type,
+				       int zid, long nr_pages)
+{
+	WRITE_ONCE(lruvec->lrugen.nr_pages[gen][type][zid], nr_pages);
+}
+
+long rust_memcg_lru_test_gen_pages(struct lruvec *lruvec, int gen, int type,
+				   int zid)
+{
+	return READ_ONCE(lruvec->lrugen.nr_pages[gen][type][zid]);
+}
+
+void rust_memcg_lru_test_set_active_size(struct lruvec *lruvec,
+					 enum lru_list lru, int zid, long size)
+{
+	rust_memcg_lru_test_set_zone_size(lruvec, lru, zid, size);
+}
+
+long rust_memcg_lru_test_active_size(struct lruvec *lruvec, enum lru_list lru,
+				     int zid)
+{
+	return rust_memcg_lru_test_zone_size(lruvec, lru, zid);
+}
+
+void rust_memcg_lru_test_add_marker(struct lruvec *lruvec, int gen, int type,
+				    int zid, struct list_head *item)
+{
+	list_add_tail(item, &lruvec->lrugen.folios[gen][type][zid]);
+}
+
+bool rust_memcg_lru_test_marker_moved(struct lruvec *parent, int gen, int type,
+				      int zid, struct list_head *item)
+{
+	struct list_head *pos;
+
+	list_for_each(pos, &parent->lrugen.folios[gen][type][zid])
+		if (pos == item)
+			return true;
+	return false;
+}
+
+void rust_memcg_lru_test_release_init(struct pglist_data *pgdat,
+				      struct lruvec *lruvec)
+{
+	memset(pgdat, 0, sizeof(*pgdat));
+	spin_lock_init(&pgdat->memcg_lru.lock);
+	pgdat->memcg_lru.seq = MEMCG_NR_GENS + 1;
+	pgdat->memcg_lru.nr_memcgs[1] = 1;
+	INIT_HLIST_NULLS_HEAD(&pgdat->memcg_lru.fifo[1][0], 0);
+	lruvec->lrugen.gen = 1;
+	hlist_nulls_add_head_rcu(&lruvec->lrugen.list,
+				 &pgdat->memcg_lru.fifo[1][0]);
+}
+
+bool rust_memcg_lru_test_unhashed(struct lruvec *lruvec)
+{
+	return hlist_nulls_unhashed(&lruvec->lrugen.list);
+}
+
+int rust_memcg_lru_test_seq(struct pglist_data *pgdat)
+{
+	return READ_ONCE(pgdat->memcg_lru.seq);
+}
+
+int rust_memcg_lru_test_release_count(struct pglist_data *pgdat, int gen)
+{
+	return READ_ONCE(pgdat->memcg_lru.nr_memcgs[gen]);
+}
+#endif /* CONFIG_LRU_GEN */
+#endif /* CONFIG_MEMCG_LRU_STATE_KUNIT_TEST */
 
 /* Subset of vm_event_item to report for memcg event stats */
 static const unsigned int memcg_vm_event_stat[] = {
@@ -684,6 +1083,14 @@ struct memcg_vmstats_percpu {
 	long			state_prev[MEMCG_VMSTAT_SIZE];
 	unsigned long		events_prev[NR_MEMCG_EVENTS];
 } ____cacheline_aligned;
+
+#ifdef CONFIG_RUST_MEMCG_LRU_STATE
+void rust_helper_memcg_lru_add_vmstate(struct mem_cgroup *memcg, int index,
+				       long value)
+{
+	this_cpu_add(memcg->vmstats_percpu->state[index], value);
+}
+#endif
 
 struct memcg_vmstats {
 	/* Aggregated (CPU and subtree) page state & events */
@@ -838,8 +1245,6 @@ bool memcg_stat_item_valid(int idx)
 	return !BAD_STAT_IDX(memcg_stats_index(idx));
 }
 
-static int memcg_page_state_unit(int item);
-
 /*
  * Normalize the value passed into memcg_rstat_updated() to be in pages. Round
  * up non-zero sub-page updates to 1 page as zero page updates are ignored.
@@ -963,6 +1368,7 @@ void reparent_memcg_state_local(struct mem_cgroup *memcg,
 }
 #endif
 
+#ifndef CONFIG_RUST_MEMCG_LRU_STATE
 static void __mod_memcg_lruvec_state(struct mem_cgroup_per_node *pn,
 				     enum node_stat_item idx, long val)
 {
@@ -1004,6 +1410,7 @@ void mod_memcg_lruvec_state(struct lruvec *lruvec,
 
 	get_non_dying_memcg_end(rcu_locked);
 }
+#endif /* !CONFIG_RUST_MEMCG_LRU_STATE */
 
 /**
  * mod_lruvec_state - update lruvec memory statistics
@@ -1533,6 +1940,7 @@ retry:
  * This function must be called under lru_lock, just before a page is added
  * to or just after a page is removed from an lru list.
  */
+#ifndef CONFIG_RUST_MEMCG_LRU_STATE
 void mem_cgroup_update_lru_size(struct lruvec *lruvec, enum lru_list lru,
 				int zid, long nr_pages)
 {
@@ -1560,6 +1968,7 @@ void mem_cgroup_update_lru_size(struct lruvec *lruvec, enum lru_list lru,
 	if (nr_pages > 0)
 		*lru_size += nr_pages;
 }
+#endif /* !CONFIG_RUST_MEMCG_LRU_STATE */
 
 /**
  * mem_cgroup_margin - calculate chargeable space of a memory cgroup

@@ -98,7 +98,7 @@ Stage H moves allocation and accounting state above the buddy allocator.
      - Complete
    * - ``memcg-lru-state``
      - LRU accounting, reparent, and release transitions
-     - Pending
+     - Complete
    * - ``swap-slot-state``
      - Swap slot allocation, reuse, and release state
      - Pending

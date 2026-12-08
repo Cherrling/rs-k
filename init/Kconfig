@@ -3824,6 +3824,25 @@ config RUST_MEMCG_OBJ_CHARGE_STATE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_MEMCG_LRU_STATE
+	bool "Rust implementation of memory-cgroup LRU state"
+	depends on RUST && MEMCG
+	default y
+	help
+	  Use Rust to directly define memory-cgroup LRU statistics, reparent,
+	  zone-size accounting, and MGLRU reparent and release state.
+
+	  Rust owns statistic lookup and clamping, per-CPU update ordering,
+	  rstat normalization, v1 and v2 reparent traversal, zone LRU size
+	  transitions, MGLRU generation transfer, and release sequencing.
+
+	  C retains the memcg, lruvec, per-CPU-stat, and MGLRU layouts, per-CPU
+	  operations, page statistics, rstat propagation, node and zone
+	  iteration, list operations, locks, and the complete fallback.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_VMALLOC_AREA_LIFECYCLE
 	bool "Rust implementation of vmalloc area lifecycle"
 	depends on RUST && MMU

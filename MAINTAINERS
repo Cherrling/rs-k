@@ -6713,15 +6713,19 @@ R:	Muchun Song <muchun.song@linux.dev>
 L:	cgroups@vger.kernel.org
 L:	linux-mm@kvack.org
 S:	Maintained
+F:	Documentation/rust/native-wave6-memcg-lru-state.rst
 F:	Documentation/rust/native-wave6-memcg-obj-charge-state.rst
+F:	include/linux/memcg-lru-state-rust.h
 F:	include/linux/memcg-obj-charge-state-rust.h
 F:	include/linux/memcontrol.h
 F:	include/linux/page_counter.h
+F:	lib/tests/test_memcg_lru_state.c
 F:	lib/tests/test_memcg_obj_charge_state.c
 F:	mm/memcontrol.c
 F:	mm/memcontrol-v1.c
 F:	mm/memcontrol-v1.h
 F:	mm/page_counter.c
+F:	rust/kernel/memcg_lru_state.rs
 F:	rust/kernel/memcg_obj_charge_state.rs
 F:	samples/cgroup/*
 F:	tools/testing/selftests/cgroup/memcg_protection.m
@@ -24508,6 +24512,7 @@ F:	Documentation/rust/native-wave5-waitqueue-swait-rcuwait-state.rst
 F:	Documentation/rust/native-wave5-ww-mutex-state.rst
 F:	Documentation/rust/native-wave6-boundary-inventory.rst
 F:	Documentation/rust/native-wave6-buddy-block-selection-state.rst
+F:	Documentation/rust/native-wave6-memcg-lru-state.rst
 F:	Documentation/rust/native-wave6-memcg-obj-charge-state.rst
 F:	Documentation/rust/native-wave6-memory-hotplug-section-state.rst
 F:	Documentation/rust/native-wave6-pageblock-migratetype-state.rst
@@ -24560,6 +24565,7 @@ F:	include/linux/klist-rust.h
 F:	include/linux/list-lru-memcg-state-rust.h
 F:	include/linux/list_lru-rust.h
 F:	include/linux/lockref-rust.h
+F:	include/linux/memcg-lru-state-rust.h
 F:	include/linux/memcg-obj-charge-state-rust.h
 F:	include/linux/memory-hotplug-section-state-rust.h
 F:	include/linux/mutex-rust.h
@@ -24782,6 +24788,7 @@ F:	rust/kernel/kset.rs
 F:	rust/kernel/llist.rs
 F:	rust/kernel/list_lru.rs
 F:	rust/kernel/lockref.rs
+F:	rust/kernel/memcg_lru_state.rs
 F:	rust/kernel/memcg_obj_charge_state.rs
 F:	rust/kernel/memory_hotplug_section_state.rs
 F:	rust/kernel/mutex_core.rs

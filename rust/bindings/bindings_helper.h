@@ -146,6 +146,7 @@
 #include <linux/lockref-rust.h>
 #include <linux/maple_tree_rust.h>
 #include <linux/mdio.h>
+#include <linux/memcg-lru-state-rust.h>
 #include <linux/memcg-obj-charge-state-rust.h>
 #include <linux/mm.h>
 #include <linux/mm-rust.h>
