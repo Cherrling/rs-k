@@ -181,6 +181,7 @@ more details.
     native-wave6-memcg-obj-charge-state
     native-wave6-memory-hotplug-section-state
     native-wave6-pageblock-migratetype-state
+    native-wave6-pidfd-operation-state
     native-wave6-swap-slot-state
     native-wave6-wait-child-state
     native-wave6-percpu-allocator-state

@@ -131,7 +131,7 @@ process-memory access, and restartable-sequence state.
      - Complete
    * - ``pidfd-operation-state``
      - Pidfd lookup, signal, and poll operation state
-     - Pending
+     - Complete
    * - ``process-vm-access-state``
      - Remote process-memory access and partial-copy state
      - Pending
@@ -139,8 +139,8 @@ process-memory access, and restartable-sequence state.
      - Restartable-sequence registration and execution transitions
      - Pending
 
-Fifteen of the 60 mandatory packages are complete. Stage I has completed
-three of its six packages.
+Sixteen of the 60 mandatory packages are complete. Stage I has completed
+four of its six packages.
 
 Stage J: namespaces, capabilities, keys, security, and audit
 ------------------------------------------------------------

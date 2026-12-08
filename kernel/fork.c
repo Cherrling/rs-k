@@ -115,6 +115,7 @@
 #include <linux/kernel-clone-state-rust.h>
 #include <uapi/linux/pidfd.h>
 #include <linux/pidfs.h>
+#include <linux/pidfd-operation-state-rust.h>
 #include <linux/tick.h>
 #include <linux/unwind_deferred.h>
 #include <linux/pgalloc.h>
@@ -2722,6 +2723,8 @@ static inline void rcu_copy_process(struct task_struct *p)
  *         error, a negative error code is returned from the function and the
  *         last argument remains unchanged.
  */
+#ifndef CONFIG_RUST_PIDFD_OPERATION_STATE
+
 int pidfd_prepare(struct pid *pid, unsigned int flags, struct file **ret_file)
 {
 	struct file *pidfs_file;
@@ -2765,6 +2768,55 @@ int pidfd_prepare(struct pid *pid, unsigned int flags, struct file **ret_file)
 	*ret_file = pidfs_file;
 	return take_fd(pidfd);
 }
+
+#else /* CONFIG_RUST_PIDFD_OPERATION_STATE */
+
+void rust_helper_pidfd_wait_lock(struct pid *pid)
+{
+	spin_lock_irq(&pid->wait_pidfd.lock);
+}
+
+void rust_helper_pidfd_wait_unlock(struct pid *pid)
+{
+	spin_unlock_irq(&pid->wait_pidfd.lock);
+}
+
+bool rust_helper_pidfd_has_task(struct pid *pid, int type)
+{
+	return pid_has_task(pid, (enum pid_type)type);
+}
+
+int rust_helper_pidfd_get_unused_fd(void)
+{
+	return get_unused_fd_flags(O_CLOEXEC);
+}
+
+void rust_helper_pidfd_put_unused_fd(unsigned int fd)
+{
+	put_unused_fd(fd);
+}
+
+struct file *rust_helper_pidfd_alloc_file(struct pid *pid, unsigned int flags)
+{
+	return pidfs_alloc_file(pid, flags);
+}
+
+void rust_helper_pidfd_store_file(struct file **ret_file, struct file *file)
+{
+	*ret_file = file;
+}
+
+void rust_helper_pidfd_put_file(struct file *file)
+{
+	fput(file);
+}
+
+void rust_helper_pidfd_fd_install(unsigned int fd, struct file *file)
+{
+	fd_install(fd, file);
+}
+
+#endif /* CONFIG_RUST_PIDFD_OPERATION_STATE */
 
 static void __delayed_free_task(struct rcu_head *rhp)
 {

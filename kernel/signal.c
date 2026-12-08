@@ -44,6 +44,7 @@
 #include <linux/nsproxy.h>
 #include <linux/user_namespace.h>
 #include <linux/uprobes.h>
+#include <linux/pidfd-operation-state-rust.h>
 #include <linux/compat.h>
 #include <linux/complete-signal-rust.h>
 #include <linux/prepare-signal-rust.h>
@@ -2483,6 +2484,8 @@ static inline void posixtimer_sig_ignore(struct task_struct *tsk, struct sigqueu
 static inline void posixtimer_sig_unignore(struct task_struct *tsk, int sig) { }
 #endif /* !CONFIG_POSIX_TIMERS */
 
+#ifndef CONFIG_RUST_PIDFD_OPERATION_STATE
+
 void do_notify_pidfd(struct task_struct *task)
 {
 	struct pid *pid = task_pid(task);
@@ -2492,6 +2495,21 @@ void do_notify_pidfd(struct task_struct *task)
 	__wake_up(&pid->wait_pidfd, TASK_NORMAL, 0,
 			poll_to_key(EPOLLIN | EPOLLRDNORM));
 }
+
+#else /* CONFIG_RUST_PIDFD_OPERATION_STATE */
+
+void rust_helper_pidfd_warn_not_exited(struct task_struct *task)
+{
+	WARN_ON(task->exit_state == 0);
+}
+
+void rust_helper_pidfd_wake_notify(struct pid *pid)
+{
+	__wake_up(&pid->wait_pidfd, TASK_NORMAL, 0,
+		  poll_to_key(EPOLLIN | EPOLLRDNORM));
+}
+
+#endif /* CONFIG_RUST_PIDFD_OPERATION_STATE */
 
 /*
  * Let a parent know about the death of a child.
@@ -4773,6 +4791,24 @@ SYSCALL_DEFINE2(kill, pid_t, pid, int, sig)
 	return kill_something_info(sig, SEND_SIG_NOINFO, pid);
 }
 
+static int copy_siginfo_from_user_any(kernel_siginfo_t *kinfo,
+				      siginfo_t __user *info)
+{
+#ifdef CONFIG_COMPAT
+	/*
+	 * Avoid hooking up compat syscalls and instead handle necessary
+	 * conversions here. Note, this is a stop-gap measure and should not be
+	 * considered a generic solution.
+	 */
+	if (in_compat_syscall())
+		return copy_siginfo_from_user32(kinfo,
+			(struct compat_siginfo __user *)info);
+#endif
+	return copy_siginfo_from_user(kinfo, info);
+}
+
+#ifndef CONFIG_RUST_PIDFD_OPERATION_STATE
+
 /*
  * Verify that the signaler and signalee either are in the same pid namespace
  * or that the signaler's pid namespace is an ancestor of the signalee's pid
@@ -4792,22 +4828,6 @@ static bool access_pidfd_pidns(struct pid *pid)
 	}
 
 	return true;
-}
-
-static int copy_siginfo_from_user_any(kernel_siginfo_t *kinfo,
-		siginfo_t __user *info)
-{
-#ifdef CONFIG_COMPAT
-	/*
-	 * Avoid hooking up compat syscalls and instead handle necessary
-	 * conversions here. Note, this is a stop-gap measure and should not be
-	 * considered a generic solution.
-	 */
-	if (in_compat_syscall())
-		return copy_siginfo_from_user32(
-			kinfo, (struct compat_siginfo __user *)info);
-#endif
-	return copy_siginfo_from_user(kinfo, info);
 }
 
 static struct pid *pidfd_to_pid(const struct file *file)
@@ -4867,7 +4887,7 @@ static int do_pidfd_send_signal(struct pid *pid, int sig, enum pid_type type,
 }
 
 /**
- * sys_pidfd_send_signal - Signal a process through a pidfd
+ * pidfd_send_signal - Signal a process through a pidfd
  * @pidfd:  file descriptor of the process
  * @sig:    signal to send
  * @info:   signal info
@@ -4880,8 +4900,8 @@ static int do_pidfd_send_signal(struct pid *pid, int sig, enum pid_type type,
  *
  * Return: 0 on success, negative errno on failure
  */
-SYSCALL_DEFINE4(pidfd_send_signal, int, pidfd, int, sig,
-		siginfo_t __user *, info, unsigned int, flags)
+long pidfd_send_signal(int pidfd, int sig, siginfo_t __user *info,
+		       unsigned int flags)
 {
 	struct pid *pid;
 	enum pid_type type;
@@ -4931,6 +4951,70 @@ SYSCALL_DEFINE4(pidfd_send_signal, int, pidfd, int, sig,
 	put_pid(pid);
 
 	return ret;
+}
+
+#else /* CONFIG_RUST_PIDFD_OPERATION_STATE */
+
+struct pid *rust_helper_pidfd_tgid_to_pid(const struct file *file)
+{
+	return tgid_pidfd_to_pid(file);
+}
+
+int rust_helper_pidfd_copy_siginfo(kernel_siginfo_t *kinfo,
+				   siginfo_t __user *info)
+{
+	return copy_siginfo_from_user_any(kinfo, info);
+}
+
+bool rust_helper_pidfd_si_code_reserved(int si_code)
+{
+	return si_code_reserved_to_kernel(si_code);
+}
+
+bool rust_helper_pidfd_current_pid_is(struct pid *pid)
+{
+	return task_pid(current) == pid;
+}
+
+void rust_helper_pidfd_prepare_kill_siginfo(int sig, kernel_siginfo_t *kinfo,
+					    int type)
+{
+	prepare_kill_siginfo(sig, kinfo, (enum pid_type)type);
+}
+
+int rust_helper_pidfd_kill_pgrp_info(int sig, kernel_siginfo_t *kinfo,
+				     struct pid *pid)
+{
+	return kill_pgrp_info(sig, kinfo, pid);
+}
+
+int rust_helper_pidfd_kill_pid_info_type(int sig, kernel_siginfo_t *kinfo,
+					 struct pid *pid, int type)
+{
+	return kill_pid_info_type(sig, kinfo, pid, (enum pid_type)type);
+}
+
+struct pid_namespace *rust_helper_pidfd_active_ns(void)
+{
+	return task_active_pid_ns(current);
+}
+
+struct pid_namespace *rust_helper_pidfd_pid_ns(struct pid *pid)
+{
+	return ns_of_pid(pid);
+}
+
+struct pid_namespace *rust_helper_pidfd_ns_parent(struct pid_namespace *ns)
+{
+	return ns->parent;
+}
+
+#endif /* CONFIG_RUST_PIDFD_OPERATION_STATE */
+
+SYSCALL_DEFINE4(pidfd_send_signal, int, pidfd, int, sig,
+		siginfo_t __user *, info, unsigned int, flags)
+{
+	return pidfd_send_signal(pidfd, sig, info, flags);
 }
 
 static int

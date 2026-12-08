@@ -1152,6 +1152,83 @@ The six production entries remain unexported. The 41 helpers, Rust test
 controls, and KUnit suite also remain unexported. The complete C
 implementation is selected by ``CONFIG_RUST_WAIT_CHILD_STATE=n``.
 
+Pidfd operation state
+---------------------
+
+The package document is :doc:`native-wave6-pidfd-operation-state`.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - File, fd, pid, task, signal-information, namespace, and pidfs layouts
+     - Process
+     - Shared file, process, signal, and namespace storage
+     - Focused native and fallback cases
+   * - Descriptor lookup, reservation, installation, and release
+     - VFS
+     - Existing file-descriptor table contract
+     - Rollback, concurrency, and adjacent caller tests
+   * - Pidfs file allocation and operation tables
+     - Process
+     - Existing pidfs object and callback boundary
+     - Open, lookup, poll, and diagnostic matrix
+   * - PID and task reference operations
+     - Process
+     - Existing process lifetime rules
+     - Lookup, signal, release, and concurrency cases
+   * - Pidfs waitqueue lock and poll registration
+     - Process
+     - Existing readiness synchronization
+     - Poll-before-exit and exit-notification cases
+   * - RCU and task exit-state queries
+     - Process
+     - Existing task lifetime and delayed-leader contract
+     - Poll state and lockdep matrix
+   * - PID namespace ancestor access
+     - Process
+     - Existing namespace hierarchy storage
+     - Signal admission and adjacent namespace review
+   * - User and compat signal-information copy
+     - User access
+     - Existing siginfo ABI and copy primitive
+     - Signal validation and compat build review
+   * - Signal permission and delivery
+     - Signal
+     - Existing task, group, and process-group delivery primitives
+     - Null signal, invalid scope, and adjacent signal suites
+   * - Complete C fallback
+     - Process
+     - Disabled and C-only builds
+     - Fallback and C-only suite
+   * - Test-only failure controls
+     - Process
+     - Observe fourteen native stages and rollback
+     - Native focused suite
+
+The layout risk is a file, fd, pid, task, namespace, or signal-information
+offset change that makes Rust read or update the wrong state. The lifetime
+risk is a missing PID, task, file, or descriptor release on success or
+failure. The selection risk is a wrong PID, thread, process-group, or
+namespace decision. The ordering risk is a poll registration after exit
+inspection or a signal validation after dispatch. The ABI risk is a user or
+compat signal-information mismatch.
+
+The exit condition for each boundary is a clean focused, adjacent,
+diagnostic, ABI, and symbol matrix after a layout or contract change. The
+helpers must retain one layout query, reference operation, descriptor
+operation, lock, RCU section, waitqueue operation, user copy, namespace
+query, or signal operation. A helper must not validate a pidfd request,
+select a signal scope, compute poll readiness, own rollback, or forward a
+production entry to C.
+
+The nine production entries remain unexported. The 39 helpers, Rust test
+controls, and KUnit suite also remain unexported. The complete C
+implementation is selected by ``CONFIG_RUST_PIDFD_OPERATION_STATE=n``.
+
 Pending boundaries
 ------------------
 

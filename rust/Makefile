@@ -1074,6 +1074,20 @@ rust_unexported_symbols := \
 	rust_wait_child_state_test_failure_count \
 	rust_wait_child_state_test_reset \
 	rust_wait_child_state_test_simulate_failure \
+	do_notify_pidfd \
+	pidfd_create \
+	pidfd_get_pid \
+	pidfd_get_task \
+	pidfd_open \
+	pidfd_pid \
+	pidfd_poll \
+	pidfd_prepare \
+	pidfd_send_signal \
+	rust_pidfd_operation_state_test_count \
+	rust_pidfd_operation_state_test_fail_next \
+	rust_pidfd_operation_state_test_failure_count \
+	rust_pidfd_operation_state_test_reset \
+	rust_pidfd_operation_state_test_simulate_failure \
 	kernel_clone \
 	clone3_args_valid \
 	rust_kernel_clone_state_test_reset \

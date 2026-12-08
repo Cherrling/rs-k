@@ -174,6 +174,8 @@ mod execve_loader_state;
 mod execve_transition;
 #[cfg(CONFIG_RUST_WAIT_CHILD_STATE)]
 mod wait_child_state;
+#[cfg(CONFIG_RUST_PIDFD_OPERATION_STATE)]
+mod pidfd_operation_state;
 pub mod faux;
 #[cfg(CONFIG_RUST_FDTABLE_LIFECYCLE)]
 mod fdtable_lifecycle;

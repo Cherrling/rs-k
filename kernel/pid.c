@@ -43,10 +43,12 @@
 #include <linux/proc_ns.h>
 #include <linux/refcount.h>
 #include <linux/anon_inodes.h>
+#include <linux/file.h>
 #include <linux/sched/signal.h>
 #include <linux/sched/task.h>
 #include <linux/idr.h>
 #include <linux/pidfs.h>
+#include <linux/pidfd-operation-state-rust.h>
 #include <net/sock.h>
 #include <uapi/linux/pidfd.h>
 
@@ -650,6 +652,67 @@ struct pid *find_ge_pid(int nr, struct pid_namespace *ns)
 }
 EXPORT_SYMBOL_GPL(find_ge_pid);
 
+#ifdef CONFIG_RUST_PIDFD_OPERATION_STATE
+
+struct file *rust_helper_pidfd_fdget(unsigned int fd, struct fd *out)
+{
+	*out = fdget(fd);
+	return fd_empty(*out) ? NULL : fd_file(*out);
+}
+
+void rust_helper_pidfd_fdput(struct fd *out)
+{
+	fdput(*out);
+}
+
+unsigned int rust_helper_pidfd_file_flags(const struct file *file)
+{
+	return file->f_flags;
+}
+
+struct pid *rust_helper_pidfd_get_pid_ref(struct pid *pid)
+{
+	return get_pid(pid);
+}
+
+struct pid *rust_helper_pidfd_find_get_pid(pid_t pid)
+{
+	return find_get_pid(pid);
+}
+
+struct pid *rust_helper_pidfd_get_task_pid(struct task_struct *task, int type)
+{
+	return get_task_pid(task, (enum pid_type)type);
+}
+
+struct pid *rust_helper_pidfd_task_pid(struct task_struct *task)
+{
+	return task_pid(task);
+}
+
+struct task_struct *rust_helper_pidfd_pid_task(struct pid *pid, int type)
+{
+	return pid_task(pid, (enum pid_type)type);
+}
+
+struct task_struct *
+rust_helper_pidfd_get_pid_task(struct pid *pid, int type)
+{
+	return get_pid_task(pid, (enum pid_type)type);
+}
+
+void rust_helper_pidfd_put_pid(struct pid *pid)
+{
+	put_pid(pid);
+}
+
+struct task_struct *rust_helper_pidfd_current(void)
+{
+	return current;
+}
+
+#else /* !CONFIG_RUST_PIDFD_OPERATION_STATE */
+
 struct pid *pidfd_get_pid(unsigned int fd, unsigned int *flags)
 {
 	CLASS(fd, f)(fd);
@@ -711,6 +774,8 @@ struct task_struct *pidfd_get_task(int pidfd, unsigned int *flags)
 	return task;
 }
 
+#endif /* CONFIG_RUST_PIDFD_OPERATION_STATE */
+
 /**
  * pidfd_create() - Create a new pid file descriptor.
  *
@@ -727,7 +792,9 @@ struct task_struct *pidfd_get_task(int pidfd, unsigned int *flags)
  * Return: On success, a cloexec pidfd is returned.
  *         On error, a negative errno number will be returned.
  */
-static int pidfd_create(struct pid *pid, unsigned int flags)
+#ifndef CONFIG_RUST_PIDFD_OPERATION_STATE
+
+int pidfd_create(struct pid *pid, unsigned int flags)
 {
 	int pidfd;
 	struct file *pidfd_file;
@@ -740,8 +807,10 @@ static int pidfd_create(struct pid *pid, unsigned int flags)
 	return pidfd;
 }
 
+#endif /* !CONFIG_RUST_PIDFD_OPERATION_STATE */
+
 /**
- * sys_pidfd_open() - Open new pid file descriptor.
+ * pidfd_open() - Open new pid file descriptor.
  *
  * @pid:   pid for which to retrieve a pidfd
  * @flags: flags to pass
@@ -753,7 +822,9 @@ static int pidfd_create(struct pid *pid, unsigned int flags)
  * Return: On success, a cloexec pidfd is returned.
  *         On error, a negative errno number will be returned.
  */
-SYSCALL_DEFINE2(pidfd_open, pid_t, pid, unsigned int, flags)
+#ifndef CONFIG_RUST_PIDFD_OPERATION_STATE
+
+int pidfd_open(pid_t pid, unsigned int flags)
 {
 	int fd;
 	struct pid *p;
@@ -772,6 +843,13 @@ SYSCALL_DEFINE2(pidfd_open, pid_t, pid, unsigned int, flags)
 
 	put_pid(p);
 	return fd;
+}
+
+#endif /* !CONFIG_RUST_PIDFD_OPERATION_STATE */
+
+SYSCALL_DEFINE2(pidfd_open, pid_t, pid, unsigned int, flags)
+{
+	return pidfd_open(pid, flags);
 }
 
 #ifdef CONFIG_SYSCTL

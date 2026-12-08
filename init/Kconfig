@@ -2825,6 +2825,31 @@ config RUST_WAIT_CHILD_STATE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_PIDFD_OPERATION_STATE
+	bool "Rust implementation of pidfd operation state"
+	depends on RUST
+	depends on RUST_WAIT_CHILD_STATE
+	default y
+	help
+	  Use Rust to directly define pidfd identification, preparation,
+	  lookup, creation, polling, signal, and notification entries.
+
+	  Rust owns pidfd file validation, PID and task reference acquisition,
+	  unused-descriptor admission, file allocation and installation order,
+	  pidfd-open validation, thread and process selector behavior,
+	  pidfd poll state, signal-scope selection, namespace admission,
+	  user signal-info validation, signal dispatch order, and poll
+	  notification.
+
+	  File, PID, task, waitqueue, RCU, signal-info, and namespace layouts,
+	  descriptor tables, pidfs file allocation, task and PID primitives,
+	  user copying, signal delivery, polling callbacks, and architecture
+	  synchronization remain in C. The complete C pidfd implementation
+	  remains available when this option is disabled.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_TASK_WORK
 	bool "Rust implementation of task work queues"
 	depends on RUST

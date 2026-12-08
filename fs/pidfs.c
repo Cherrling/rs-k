@@ -9,6 +9,7 @@
 #include <linux/mount.h>
 #include <linux/pid.h>
 #include <linux/pidfs.h>
+#include <linux/pidfd-operation-state-rust.h>
 #include <linux/sched/signal.h>
 #include <linux/signal.h>
 #include <linux/pid_namespace.h>
@@ -303,6 +304,8 @@ static void pidfd_show_fdinfo(struct seq_file *m, struct file *f)
 /*
  * Poll support for process exit notification.
  */
+#ifndef CONFIG_RUST_PIDFD_OPERATION_STATE
+
 static __poll_t pidfd_poll(struct file *file, struct poll_table_struct *pts)
 {
 	struct pid *pid = pidfd_pid(file);
@@ -325,6 +328,36 @@ static __poll_t pidfd_poll(struct file *file, struct poll_table_struct *pts)
 
 	return poll_flags;
 }
+
+#else /* CONFIG_RUST_PIDFD_OPERATION_STATE */
+
+void rust_helper_pidfd_poll_wait(struct file *file, struct pid *pid,
+				 struct poll_table_struct *pts)
+{
+	poll_wait(file, &pid->wait_pidfd, pts);
+}
+
+void rust_helper_pidfd_rcu_read_lock(void)
+{
+	rcu_read_lock();
+}
+
+void rust_helper_pidfd_rcu_read_unlock(void)
+{
+	rcu_read_unlock();
+}
+
+int rust_helper_pidfd_task_exit_state(struct task_struct *task)
+{
+	return READ_ONCE(task->exit_state);
+}
+
+bool rust_helper_pidfd_delay_group_leader(struct task_struct *task)
+{
+	return delay_group_leader(task);
+}
+
+#endif /* CONFIG_RUST_PIDFD_OPERATION_STATE */
 
 static inline bool pid_in_current_pidns(const struct pid *pid)
 {
@@ -748,12 +781,28 @@ static const struct file_operations pidfs_file_operations = {
 #endif
 };
 
+#ifndef CONFIG_RUST_PIDFD_OPERATION_STATE
+
 struct pid *pidfd_pid(const struct file *file)
 {
 	if (file->f_op != &pidfs_file_operations)
 		return ERR_PTR(-EBADF);
 	return file_inode(file)->i_private;
 }
+
+#else /* CONFIG_RUST_PIDFD_OPERATION_STATE */
+
+bool rust_helper_pidfd_file_is_pidfs(const struct file *file)
+{
+	return file->f_op == &pidfs_file_operations;
+}
+
+struct pid *rust_helper_pidfd_file_pid(const struct file *file)
+{
+	return file_inode(file)->i_private;
+}
+
+#endif /* CONFIG_RUST_PIDFD_OPERATION_STATE */
 
 /*
  * We're called from release_task(). We know there's at least one

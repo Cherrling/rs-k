@@ -2382,6 +2382,52 @@ Child wait and reap state
   class, unchanged layout and lock contracts, and a clean focused,
   diagnostic, ABI, and symbol matrix.
 
+Pidfd operation state
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-wave6-pidfd-operation-state`.
+
+  Rust directly defines ``pidfd_pid()``, ``pidfd_prepare()``,
+  ``pidfd_get_pid()``, ``pidfd_get_task()``, ``pidfd_create()``,
+  ``pidfd_open()``, ``pidfd_poll()``, ``pidfd_send_signal()``, and
+  ``do_notify_pidfd()``. Rust owns pidfd identification, stale and live
+  admission, descriptor and file rollback, PID and task reference lifetime,
+  thread and process selector validation, namespace admission, signal
+  information validation, signal scope selection, poll readiness, exit
+  notification, and failure observation. C retains the shared layouts,
+  descriptor and pidfs file operations, PID and task reference primitives,
+  waitqueue and RCU operations, namespace queries, user copying, signal
+  delivery, and complete fallback. Thirty-nine narrow helpers expose one
+  lower operation each.
+
+  Test: Native, KASAN, KCSAN, MGLRU, and PREEMPT_RT passed seven cases on
+  SMP1 and seven cases on SMP4. Fallback and C-only passed six behavior
+  cases at each CPU count. The 14 focused boots passed 94 cases with no
+  failures or skips. Native failure controls exercise all 14 stages. Real
+  production paths verify rollback after descriptor, file, installation,
+  lookup, signal, and poll errors. Four workers complete 128 concurrent
+  pidfd cycles. KASAN, lockdep, and focused KCSAN runs reported no package
+  diagnostics. Production SMP1 and SMP4 reached the expected
+  missing-root-filesystem panic with KUnit disabled.
+
+  Symbol inspection shows that native images define all nine entries in
+  ``rust/kernel.o``. Native C objects define the 39 helpers and directly
+  relocate to the Rust entries. The pidfs file-operation table directly
+  references the Rust poll entry. Fallback and C-only retain the original C
+  path and define no package helper. No package production, helper,
+  test-control, or test-suite symbol enters an export table. The Production
+  image contains no package test control.
+
+  Risk: A wrong file identification can select a non-pidfd object. A missing
+  descriptor or file rollback can leak a resource. A wrong PID or thread
+  selector can signal an unrelated task. A missed namespace check can cross
+  a PID namespace boundary. A wrong signal scope can target a thread group
+  instead of one thread or a process group. A poll ordering error can lose
+  an exit wakeup. A missed PID or task release can retain a process object.
+  The exit condition is one production definition per entry in every
+  configuration class, unchanged layout and callback contracts, and a clean
+  focused, diagnostic, ABI, and symbol matrix.
+
 Folio page-cache classification
   Status: ``migrated``.
 

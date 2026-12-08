@@ -3297,6 +3297,20 @@ config WAIT_CHILD_STATE_KUNIT_TEST
 
 	  If unsure, say N.
 
+config PIDFD_OPERATION_STATE_KUNIT_TEST
+	bool "KUnit test for native pidfd operation state" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit coverage for pidfd identification,
+	  preparation, PID and task lookup, descriptor creation, polling,
+	  signal scope, notification, cleanup, and concurrent operations.
+
+	  The behavior cases use real pidfds. Native runs also verify the Rust
+	  stage counters and failure controls.
+
+	  If unsure, say N.
+
 config TASK_TEARDOWN_KUNIT_TEST
 	bool "KUnit test for final task resource teardown" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y

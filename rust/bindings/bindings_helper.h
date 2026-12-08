@@ -261,6 +261,7 @@
 #include <linux/execve-transition-rust.h>
 #include <linux/execve-loader-state-rust.h>
 #include <linux/wait-child-state-rust.h>
+#include <linux/pidfd-operation-state-rust.h>
 #include <linux/signal-delivery-rust.h>
 #include <linux/signal-dequeue-rust.h>
 #include <linux/signal-exit-rust.h>
