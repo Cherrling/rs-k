@@ -265,6 +265,7 @@
 #include <linux/process-vm-access-state-rust.h>
 #include <linux/rseq-transition-state-rust.h>
 #include <linux/securebits.h>
+#include <linux/unshare-setns-state-rust.h>
 #include <linux/user-namespace-state-rust.h>
 #include <linux/signal-delivery-rust.h>
 #include <linux/signal-dequeue-rust.h>

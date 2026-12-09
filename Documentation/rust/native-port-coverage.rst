@@ -2590,6 +2590,59 @@ User namespace lifecycle and ownership state
   contracts, the original export class, and a clean focused, adjacent,
   diagnostic, ABI, and symbol matrix.
 
+Namespace unshare and setns state
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-wave6-unshare-setns-state`.
+
+  Rust directly defines ``ksys_unshare()``, ``check_setns_flags()``,
+  ``prepare_nsset()``, ``validate_nsset()``, ``commit_nsset()``,
+  ``put_nsset()``, and ``ksys_setns()``. Rust owns unshare flag implications,
+  filesystem and file-table preparation, user namespace and namespace proxy
+  preparation, ucount conversion, the complete commit and unwind sequence,
+  setns target selection and snapshot, namespace installation and reference
+  lifetime, the point of no return, and cleanup. C retains the process,
+  credential, filesystem, file-table, namespace proxy, and namespace
+  layouts, syscall and fd shells, locking, namespace copy and install
+  callbacks, capability and ptrace checks, reference operations, subsystem
+  callbacks, and the complete fallback. The 60 narrow helpers expose one
+  compile-time flag query, layout snapshot or publication, reference
+  operation, allocation or free, lock or callback wrapper, or namespace
+  conversion each.
+
+  Test: Native, KASAN, KCSAN, MGLRU, and PREEMPT_RT passed five cases on
+  SMP1 and five cases on SMP4. Fallback and C-only passed four behavior
+  cases at each CPU count. The 14 focused boots passed 66 cases with no
+  failures or skips. Tests cover flag admission, unshare no-op and mount
+  namespace replacement, real UTS namespace file entry, four concurrent
+  setns workers, failure injection, and all 29 native setns and unshare
+  stages. The SMP4 adjacent runs passed the unshare and setns, user
+  namespace, namespace proxy lifecycle, mount namespace, and credential
+  lifecycle suites. No focused or adjacent run reported a ``BUG``,
+  ``WARNING:``, KASAN or KCSAN report, lock dependency diagnosis, Oops, or
+  unexpected panic. Production SMP1 and SMP4 completed the vfork probe with
+  ``VFORK_PROBE_EXIT=0``.
+
+  Symbol inspection shows that native images define all seven entries in
+  ``rust/kernel.o``. Native configurations retain the 60 helpers in
+  ``kernel/fork.o`` and ``kernel/nsproxy.o``. The setns syscall shell
+  directly relocates to the native entry. Fallback and C-only retain the
+  original C path and define no package helper. The Fallback Rust image
+  defines no package production entry. No package production entry, helper,
+  test control, or test suite enters an export table.
+
+  Risk: A wrong unshare implication can admit an invalid clone combination.
+  A wrong preparation or unwind order can leak a filesystem copy, file
+  table, credential, ucount conversion, or namespace proxy. A wrong commit
+  order can publish a file table, namespace proxy, or credential before its
+  prerequisite state. A wrong setns snapshot can use an unreferenced target
+  namespace or release a reference before installation. A wrong install or
+  commit order can publish part of the target namespace set before a later
+  validation failure. The exit condition is one production definition per
+  entry in every configuration class, unchanged layouts and syscall
+  contracts, unchanged error precedence, and a clean focused, adjacent,
+  diagnostic, ABI, and symbol matrix.
+
 Folio page-cache classification
   Status: ``migrated``.
 

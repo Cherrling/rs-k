@@ -31,6 +31,7 @@
 #include <linux/capability.h>
 #include <linux/cred.h>
 #include <linux/nsproxy-rust.h>
+#include <linux/unshare-setns-state-rust.h>
 
 static struct kmem_cache *nsproxy_cachep;
 
@@ -647,7 +648,297 @@ struct nsproxy *nsproxy_test_create(void)
 }
 #endif
 
-static int check_setns_flags(unsigned long flags)
+#ifdef CONFIG_RUST_UNSHARE_SETNS_STATE
+
+unsigned long rust_helper_setns_supported_flags(void)
+{
+	unsigned long flags = CLONE_NEWNS;
+
+#ifdef CONFIG_USER_NS
+	flags |= CLONE_NEWUSER;
+#endif
+#ifdef CONFIG_PID_NS
+	flags |= CLONE_NEWPID;
+#endif
+#ifdef CONFIG_UTS_NS
+	flags |= CLONE_NEWUTS;
+#endif
+#ifdef CONFIG_IPC_NS
+	flags |= CLONE_NEWIPC;
+#endif
+#ifdef CONFIG_CGROUPS
+	flags |= CLONE_NEWCGROUP;
+#endif
+#ifdef CONFIG_NET_NS
+	flags |= CLONE_NEWNET;
+#endif
+#ifdef CONFIG_TIME_NS
+	flags |= CLONE_NEWTIME;
+#endif
+
+	return flags;
+}
+
+unsigned long rust_helper_setns_all_flags(void)
+{
+	return CLONE_NS_ALL;
+}
+
+int rust_helper_setns_file_kind(struct file *file, struct ns_common **ns,
+				struct pid **pid)
+{
+	if (proc_ns_file(file)) {
+		*ns = get_proc_ns(file_inode(file));
+		return RUST_SETNS_FILE_PROC_NS;
+	}
+
+	*pid = pidfd_pid(file);
+	if (!IS_ERR(*pid))
+		return RUST_SETNS_FILE_PIDFD;
+
+	*pid = NULL;
+	return RUST_SETNS_FILE_INVALID;
+}
+
+unsigned int rust_helper_setns_ns_type(const struct ns_common *ns)
+{
+	return ns->ns_type;
+}
+
+void rust_helper_setns_init_nsset(struct nsset *nsset)
+{
+	*nsset = (struct nsset){};
+}
+
+void rust_helper_setns_set_flags(struct nsset *nsset, unsigned int flags)
+{
+	nsset->flags = flags;
+}
+
+unsigned int rust_helper_setns_flags(const struct nsset *nsset)
+{
+	return nsset->flags;
+}
+
+void rust_helper_setns_set_proxy(struct nsset *nsset, struct nsproxy *proxy)
+{
+	nsset->nsproxy = proxy;
+}
+
+struct nsproxy *rust_helper_setns_proxy(const struct nsset *nsset)
+{
+	return nsset->nsproxy;
+}
+
+void rust_helper_setns_set_cred(struct nsset *nsset, const struct cred *cred)
+{
+	nsset->cred = cred;
+}
+
+struct cred *rust_helper_setns_cred(struct nsset *nsset)
+{
+	return nsset_cred(nsset);
+}
+
+void rust_helper_setns_set_fs(struct nsset *nsset, struct fs_struct *fs)
+{
+	nsset->fs = fs;
+}
+
+struct fs_struct *rust_helper_setns_fs(const struct nsset *nsset)
+{
+	return nsset->fs;
+}
+
+struct cred *rust_helper_setns_prepare_creds(void)
+{
+	return prepare_creds();
+}
+
+struct cred *rust_helper_setns_current_cred(void)
+{
+	return (struct cred *)current_cred();
+}
+
+void rust_helper_setns_put_cred(const struct cred *cred)
+{
+	put_cred(cred);
+}
+
+struct fs_struct *rust_helper_setns_current_fs(void)
+{
+	return current->fs;
+}
+
+struct fs_struct *rust_helper_setns_copy_fs(struct fs_struct *fs)
+{
+	return copy_fs_struct(fs);
+}
+
+void rust_helper_setns_free_fs(struct fs_struct *fs)
+{
+	free_fs_struct(fs);
+}
+
+struct task_struct *rust_helper_setns_current(void)
+{
+	return current;
+}
+
+int rust_helper_setns_install(struct nsset *nsset, struct ns_common *ns)
+{
+	return ns->ops->install(nsset, ns);
+}
+
+void rust_helper_setns_rcu_read_lock(void)
+{
+	rcu_read_lock();
+}
+
+void rust_helper_setns_rcu_read_unlock(void)
+{
+	rcu_read_unlock();
+}
+
+struct task_struct *rust_helper_setns_pid_task(struct pid *pid)
+{
+	return pid_task(pid, PIDTYPE_PID);
+}
+
+bool rust_helper_setns_ptrace_may_access(struct task_struct *task)
+{
+	return ptrace_may_access(task, PTRACE_MODE_READ_REALCREDS);
+}
+
+struct nsproxy *rust_helper_setns_get_target_proxy(struct task_struct *task)
+{
+	struct nsproxy *nsproxy;
+
+	task_lock(task);
+	nsproxy = task->nsproxy;
+	if (nsproxy)
+		get_nsproxy(nsproxy);
+	task_unlock(task);
+	return nsproxy;
+}
+
+struct pid_namespace *
+rust_helper_setns_get_target_pid_ns(struct task_struct *task)
+{
+#ifdef CONFIG_PID_NS
+	struct pid_namespace *ns = task_active_pid_ns(task);
+
+	if (ns)
+		get_pid_ns(ns);
+	return ns;
+#else
+	(void)task;
+	return NULL;
+#endif
+}
+
+struct user_namespace *
+rust_helper_setns_get_target_user_ns(struct task_struct *task)
+{
+	return get_user_ns(__task_cred(task)->user_ns);
+}
+
+void rust_helper_setns_put_pid_ns(struct pid_namespace *ns)
+{
+#ifdef CONFIG_PID_NS
+	put_pid_ns(ns);
+#else
+	(void)ns;
+#endif
+}
+
+void rust_helper_setns_put_user_ns(struct user_namespace *ns)
+{
+	put_user_ns(ns);
+}
+
+struct ns_common *rust_helper_setns_mnt_common(struct mnt_namespace *ns)
+{
+	return from_mnt_ns(ns);
+}
+
+struct ns_common *rust_helper_setns_user_common(struct user_namespace *ns)
+{
+	return to_ns_common(ns);
+}
+
+struct ns_common *rust_helper_setns_uts_common(struct uts_namespace *ns)
+{
+	return to_ns_common(ns);
+}
+
+struct ns_common *rust_helper_setns_ipc_common(struct ipc_namespace *ns)
+{
+	return to_ns_common(ns);
+}
+
+struct ns_common *rust_helper_setns_pid_common(struct pid_namespace *ns)
+{
+	return to_ns_common(ns);
+}
+
+struct ns_common *rust_helper_setns_cgroup_common(struct cgroup_namespace *ns)
+{
+	return to_ns_common(ns);
+}
+
+struct ns_common *rust_helper_setns_net_common(struct net *ns)
+{
+	return to_ns_common(ns);
+}
+
+struct ns_common *rust_helper_setns_time_common(struct time_namespace *ns)
+{
+	return to_ns_common(ns);
+}
+
+void rust_helper_setns_commit_creds(struct cred *cred)
+{
+	commit_creds(cred);
+}
+
+void rust_helper_setns_set_fs_root(struct fs_struct *fs,
+				   const struct fs_struct *new_fs)
+{
+	set_fs_root(fs, &new_fs->root);
+}
+
+void rust_helper_setns_set_fs_pwd(struct fs_struct *fs,
+				  const struct fs_struct *new_fs)
+{
+	set_fs_pwd(fs, &new_fs->pwd);
+}
+
+void rust_helper_setns_exit_sem(struct task_struct *task)
+{
+#ifdef CONFIG_IPC_NS
+	exit_sem(task);
+#else
+	(void)task;
+#endif
+}
+
+void rust_helper_setns_timens_commit(struct task_struct *task,
+				     struct time_namespace *ns)
+{
+	timens_commit(task, ns);
+}
+
+void rust_helper_setns_perf_event_namespaces(struct task_struct *task)
+{
+	perf_event_namespaces(task);
+}
+
+#endif /* CONFIG_RUST_UNSHARE_SETNS_STATE */
+
+#ifndef CONFIG_RUST_UNSHARE_SETNS_STATE
+
+int check_setns_flags(unsigned long flags)
 {
 	if (!flags || (flags & ~CLONE_NS_ALL))
 		return -EINVAL;
@@ -915,22 +1206,18 @@ static void commit_nsset(struct nsset *nsset)
 	nsset->nsproxy = NULL;
 }
 
-SYSCALL_DEFINE2(setns, int, fd, int, flags)
+int ksys_setns(struct file *file, int flags)
 {
-	CLASS(fd, f)(fd);
 	struct ns_common *ns = NULL;
 	struct nsset nsset = {};
 	int err = 0;
 
-	if (fd_empty(f))
-		return -EBADF;
-
-	if (proc_ns_file(fd_file(f))) {
-		ns = get_proc_ns(file_inode(fd_file(f)));
+	if (proc_ns_file(file)) {
+		ns = get_proc_ns(file_inode(file));
 		if (flags && (ns->ns_type != flags))
 			err = -EINVAL;
 		flags = ns->ns_type;
-	} else if (!IS_ERR(pidfd_pid(fd_file(f)))) {
+	} else if (!IS_ERR(pidfd_pid(file))) {
 		err = check_setns_flags(flags);
 	} else {
 		err = -EINVAL;
@@ -942,10 +1229,10 @@ SYSCALL_DEFINE2(setns, int, fd, int, flags)
 	if (err)
 		goto out;
 
-	if (proc_ns_file(fd_file(f)))
+	if (proc_ns_file(file))
 		err = validate_ns(&nsset, ns);
 	else
-		err = validate_nsset(&nsset, pidfd_pid(fd_file(f)));
+		err = validate_nsset(&nsset, pidfd_pid(file));
 	if (!err) {
 		commit_nsset(&nsset);
 		perf_event_namespaces(current);
@@ -953,6 +1240,18 @@ SYSCALL_DEFINE2(setns, int, fd, int, flags)
 	put_nsset(&nsset);
 out:
 	return err;
+}
+
+#endif /* !CONFIG_RUST_UNSHARE_SETNS_STATE */
+
+SYSCALL_DEFINE2(setns, int, fd, int, flags)
+{
+	CLASS(fd, f)(fd);
+
+	if (fd_empty(f))
+		return -EBADF;
+
+	return ksys_setns(fd_file(f), flags);
 }
 
 int __init nsproxy_cache_init(void)

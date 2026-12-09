@@ -1121,6 +1121,18 @@ rust_unexported_symbols := \
 	rust_user_namespace_test_failure_count \
 	rust_user_namespace_test_reset \
 	rust_user_namespace_test_simulate_failure \
+	ksys_setns \
+	check_setns_flags \
+	prepare_nsset \
+	validate_nsset \
+	commit_nsset \
+	put_nsset \
+	ksys_unshare \
+	rust_unshare_setns_test_count \
+	rust_unshare_setns_test_fail_next \
+	rust_unshare_setns_test_failure_count \
+	rust_unshare_setns_test_reset \
+	rust_unshare_setns_test_simulate_failure \
 	kernel_clone \
 	clone3_args_valid \
 	rust_kernel_clone_state_test_reset \

@@ -182,6 +182,8 @@ mod process_vm_access_state;
 mod rseq_transition_state;
 #[cfg(CONFIG_RUST_USER_NAMESPACE_STATE)]
 mod user_namespace_state;
+#[cfg(CONFIG_RUST_UNSHARE_SETNS_STATE)]
+mod unshare_setns_state;
 pub mod faux;
 #[cfg(CONFIG_RUST_FDTABLE_LIFECYCLE)]
 mod fdtable_lifecycle;

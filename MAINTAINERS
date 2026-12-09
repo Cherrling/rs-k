@@ -19124,15 +19124,19 @@ R:	Pavel Tikhomirov <ptikhomirov@virtuozzo.com>
 L:	linux-kernel@vger.kernel.org
 S:	Maintained
 F:	Documentation/rust/native-nsproxy-lifecycle.rst
+F:	Documentation/rust/native-wave6-unshare-setns-state.rst
 F:	Documentation/rust/native-wave6-user-namespace-state.rst
 F:	include/linux/nsproxy-rust.h
+F:	include/linux/unshare-setns-state-rust.h
 F:	include/linux/user-namespace-state-rust.h
 F:	kernel/nsproxy.c
 F:	kernel/user_namespace.c
 F:	lib/tests/nsproxy_lifecycle_kunit.c
+F:	lib/tests/test_unshare_setns_state.c
 F:	lib/tests/test_user_namespace_state.c
 F:	rust/kernel/nsproxy_lifecycle.rs
 F:	rust/kernel/pid_namespace.rs
+F:	rust/kernel/unshare_setns_state.rs
 F:	rust/kernel/user_namespace_state.rs
 F:	kernel/pid_namespace.c
 F:	tools/testing/selftests/pid_namespace/
@@ -24568,6 +24572,7 @@ F:	Documentation/rust/native-wave6-stage-g.rst
 F:	Documentation/rust/native-wave6-stage-h.rst
 F:	Documentation/rust/native-wave6-stage-i.rst
 F:	Documentation/rust/native-wave6-swap-slot-state.rst
+F:	Documentation/rust/native-wave6-unshare-setns-state.rst
 F:	Documentation/rust/native-wave6-user-namespace-state.rst
 F:	Documentation/rust/native-wave6-vmalloc-space-state.rst
 F:	Documentation/rust/native-wave6-zone-watermark-state.rst
@@ -24602,6 +24607,7 @@ F:	include/linux/execve-transition-rust.h
 F:	include/linux/pidfd-operation-state-rust.h
 F:	include/linux/process-vm-access-state-rust.h
 F:	include/linux/rseq-transition-state-rust.h
+F:	include/linux/unshare-setns-state-rust.h
 F:	include/linux/user-namespace-state-rust.h
 F:	include/linux/wait-child-state-rust.h
 F:	include/linux/fd-file-rcu-rust.h
@@ -24740,6 +24746,7 @@ F:	lib/tests/test_execve_transition.c
 F:	lib/tests/test_pidfd_operation_state.c
 F:	lib/tests/test_process_vm_access_state.c
 F:	lib/tests/test_rseq_transition_state.c
+F:	lib/tests/test_unshare_setns_state.c
 F:	lib/tests/test_user_namespace_state.c
 F:	lib/tests/test_wait_child_state.c
 F:	lib/tests/test_fd_file_rcu_state.c
@@ -24844,6 +24851,7 @@ F:	rust/kernel/execve_transition.rs
 F:	rust/kernel/pidfd_operation_state.rs
 F:	rust/kernel/process_vm_access_state.rs
 F:	rust/kernel/rseq_transition_state.rs
+F:	rust/kernel/unshare_setns_state.rs
 F:	rust/kernel/user_namespace_state.rs
 F:	rust/kernel/wait_child_state.rs
 F:	rust/kernel/fd_file_rcu_state.rs

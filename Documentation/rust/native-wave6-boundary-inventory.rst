@@ -1482,6 +1482,92 @@ production entries remain unexported. The 57 helpers, Rust test controls, and
 KUnit suite also remain unexported. The complete C implementation is selected
 by ``CONFIG_RUST_USER_NAMESPACE_STATE=n``.
 
+Namespace unshare and setns state
+---------------------------------
+
+The package document is :doc:`native-wave6-unshare-setns-state`.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - Process, credential, filesystem, file-table, and namespace proxy
+       layouts
+     - Core kernel
+     - Shared task and process layouts
+     - Focused native, fallback, C-only, and ABI checks
+   * - Mount, user, UTS, IPC, PID, cgroup, network, and time namespace layouts
+     - Namespaces
+     - Shared namespace and callback layouts
+     - Native, fallback, and C-only behavior cases
+   * - Unshare and setns syscall shells
+     - Syscalls
+     - Existing syscall number and fd ABI
+     - Syscall relocation and focused behavior cases
+   * - Task, namespace proxy, and RCU locking
+     - Core kernel
+     - Existing task and namespace traversal lifetime
+     - Target snapshot, SMP4 concurrency, KCSAN, and lockdep cases
+   * - Filesystem and file-table copy primitives
+     - VFS
+     - Existing process state copy and publication contracts
+     - Unshare success, failure, and cleanup cases
+   * - Credential preparation, ucount conversion, and commit
+     - Credentials
+     - Existing credential ownership and accounting contract
+     - Unshare, setns user namespace, and adjacent credential tests
+   * - Namespace proxy construction, publication, and release
+     - Namespaces
+     - Existing native namespace proxy lifecycle package
+     - Proxy preparation, switch, failure, and adjacent lifecycle tests
+   * - Namespace copy and install callbacks
+     - Namespaces
+     - Existing per-namespace callback ABI
+     - Installation order, success, and failure cases
+   * - Capability and ptrace target admission
+     - Security
+     - Existing process access policy
+     - PID target rejection and namespace installation cases
+   * - Namespace reference operations
+     - Namespaces
+     - Existing PID, user, and proxy reference contracts
+     - Snapshot cleanup, failure, and diagnostic cases
+   * - Semaphore, shared memory, time namespace, and perf callbacks
+     - IPC, Time, and Perf
+     - Existing subsystem commit and notification contracts
+     - Commit-stage simulation and adjacent behavior tests
+   * - Complete C fallback
+     - Namespaces
+     - Disabled and C-only builds
+     - Fallback and C-only suite
+   * - Test-only failure controls
+     - Namespaces
+     - Observe 29 native setns and unshare stages
+     - Native focused suite
+
+The layout risk is an offset or size change in a task, credential, filesystem,
+file table, namespace proxy, or namespace structure. The admission risk is a
+missing unshare flag implication or a setns flag accepted without a built
+namespace type. The ordering risk is credential ucount conversion after
+publication, a namespace proxy switch before installation validation, or
+perf notification before commit. The lifetime risk is a target namespace
+reference released before installation or a prepared resource still owned
+after commit.
+
+The exit condition for each boundary is a clean focused, adjacent,
+diagnostic, ABI, and symbol matrix after a layout or contract change. The
+helpers must retain one compile-time flag query, layout snapshot or
+publication, reference operation, allocation or free, lock or callback
+wrapper, or namespace conversion. A helper must not select flags, order
+preparation or commit, choose a target, or forward a production entry to C.
+
+All seven production entries remain unexported. The 60 helpers, Rust test
+controls, and KUnit suite also remain unexported. The complete C
+implementation is selected by ``CONFIG_RUST_UNSHARE_SETNS_STATE=n``.
+
 Pending boundaries
 ------------------
 

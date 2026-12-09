@@ -2922,6 +2922,33 @@ config RUST_USER_NAMESPACE_STATE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_UNSHARE_SETNS_STATE
+	bool "Rust implementation of unshare and setns state"
+	depends on RUST
+	depends on RUST_USER_NAMESPACE_STATE
+	depends on RUST_NSPROXY_LIFECYCLE
+	depends on USER_NS
+	default y
+	help
+	  Use Rust to directly define namespace unshare orchestration and
+	  setns preparation, validation, commit, and cleanup state.
+
+	  Rust owns unshare flag implications and admission, resource
+	  preparation order, failure unwind, filesystem and mount namespace
+	  commit, user namespace commit, file-table publication, setns target
+	  snapshot, namespace installation order, and the final namespace
+	  switch.
+
+	  Shared process, credential, filesystem, file-table, namespace proxy,
+	  namespace, PID, mount, user, UTS, IPC, cgroup, network, and time
+	  namespace layouts remain in C. C also retains the syscall and fd ABI
+	  shells, allocation and reference primitives, task and RCU locking,
+	  capability and ptrace checks, namespace copy and install callbacks,
+	  and the complete fallback.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_TASK_WORK
 	bool "Rust implementation of task work queues"
 	depends on RUST

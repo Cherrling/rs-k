@@ -49,6 +49,7 @@
 #include <linux/task-rust.h>
 #include <linux/memblock.h>
 #include <linux/nsproxy.h>
+#include <linux/unshare-setns-state-rust.h>
 #include <linux/ns/ns_common_types.h>
 #include <linux/capability.h>
 #include <linux/cpu.h>
@@ -4205,6 +4206,95 @@ static int unshare_fd(unsigned long unshare_flags, struct files_struct **new_fdp
 	return 0;
 }
 
+#ifdef CONFIG_RUST_UNSHARE_SETNS_STATE
+
+int rust_helper_unshare_check_flags(unsigned long flags)
+{
+	return check_unshare_flags(flags);
+}
+
+void rust_helper_unshare_check_fs_state(unsigned long flags)
+{
+	VFS_WARN_ON_ONCE(flags & (CLONE_NEWNS | CLONE_FS) &&
+			 current->fs != current->real_fs);
+}
+
+int rust_helper_unshare_prepare_fs(unsigned long flags, struct fs_struct **new_fs)
+{
+	return unshare_fs(flags, new_fs);
+}
+
+int rust_helper_unshare_prepare_fd(unsigned long flags,
+				   struct files_struct **new_fd)
+{
+	return unshare_fd(flags, new_fd);
+}
+
+int rust_helper_unshare_set_cred_ucounts(struct cred *cred)
+{
+	return set_cred_ucounts(cred);
+}
+
+void rust_helper_unshare_exit_sem(struct task_struct *task)
+{
+	exit_sem(task);
+}
+
+void rust_helper_unshare_exit_shm(struct task_struct *task)
+{
+	exit_shm(task);
+}
+
+void rust_helper_unshare_init_shm(struct task_struct *task)
+{
+	shm_init_task(task);
+}
+
+struct fs_struct *rust_helper_unshare_switch_fs(struct fs_struct *new_fs)
+{
+	return switch_fs_struct(new_fs);
+}
+
+void rust_helper_unshare_free_fs(struct fs_struct *fs)
+{
+	free_fs_struct(fs);
+}
+
+void rust_helper_unshare_switch_files(struct task_struct *task,
+				      struct files_struct **new_files)
+{
+	task_lock(task);
+	swap(task->files, *new_files);
+	task_unlock(task);
+}
+
+void rust_helper_unshare_put_files(struct files_struct *files)
+{
+	put_files_struct(files);
+}
+
+void rust_helper_unshare_commit_creds(struct cred *cred)
+{
+	commit_creds(cred);
+}
+
+void rust_helper_unshare_put_cred(struct cred *cred)
+{
+	put_cred(cred);
+}
+
+void rust_helper_unshare_perf_event_namespaces(struct task_struct *task)
+{
+	perf_event_namespaces(task);
+}
+
+struct task_struct *rust_helper_unshare_current(void)
+{
+	return current;
+}
+
+#endif /* CONFIG_RUST_UNSHARE_SETNS_STATE */
+
 /*
  * unshare allows a process to 'unshare' part of the process
  * context which was originally shared using clone.  copy_*
@@ -4213,6 +4303,7 @@ static int unshare_fd(unsigned long unshare_flags, struct files_struct **new_fdp
  * constructed. Here we are modifying the current, active,
  * task_struct.
  */
+#ifndef CONFIG_RUST_UNSHARE_SETNS_STATE
 int ksys_unshare(unsigned long unshare_flags)
 {
 	struct fs_struct *new_fs = NULL;
@@ -4334,6 +4425,7 @@ bad_unshare_cleanup_fs:
 bad_unshare_out:
 	return err;
 }
+#endif /* !CONFIG_RUST_UNSHARE_SETNS_STATE */
 
 SYSCALL_DEFINE1(unshare, unsigned long, unshare_flags)
 {
