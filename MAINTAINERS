@@ -14635,12 +14635,16 @@ M:	David Howells <dhowells@redhat.com>
 M:	Jarkko Sakkinen <jarkko@kernel.org>
 L:	keyrings@vger.kernel.org
 S:	Maintained
+F:	Documentation/rust/native-wave6-keyring-link-state.rst
 F:	Documentation/security/keys/core.rst
 F:	include/keys/
 F:	include/linux/key-type.h
 F:	include/linux/key.h
 F:	include/linux/keyctl.h
+F:	include/linux/keyring-link-state-rust.h
 F:	include/uapi/linux/keyctl.h
+F:	lib/tests/test_keyring_link_state.c
+F:	rust/kernel/keyring_link_state.rs
 F:	security/keys/
 
 KEYS/KEYRINGS_INTEGRITY
@@ -24561,6 +24565,7 @@ F:	Documentation/rust/native-wave6-capability-transition-state.rst
 F:	Documentation/rust/native-wave6-cma-area-state.rst
 F:	Documentation/rust/native-wave6-execve-loader-state.rst
 F:	Documentation/rust/native-wave6-kernel-clone-state.rst
+F:	Documentation/rust/native-wave6-keyring-link-state.rst
 F:	Documentation/rust/native-wave6-pidfd-operation-state.rst
 F:	Documentation/rust/native-wave6-process-vm-access-state.rst
 F:	Documentation/rust/native-wave6-rseq-transition-state.rst
@@ -24628,6 +24633,7 @@ F:	include/linux/irq-resend-rust.h
 F:	include/linux/irq-work-rust.h
 F:	include/linux/itimer-rust.h
 F:	include/linux/kernel-clone-state-rust.h
+F:	include/linux/keyring-link-state-rust.h
 F:	include/linux/kobject-rust.h
 F:	include/linux/klist-rust.h
 F:	include/linux/list-lru-memcg-state-rust.h
@@ -24869,6 +24875,7 @@ F:	rust/kernel/irq_spurious.rs
 F:	rust/kernel/irq_resend.rs
 F:	rust/kernel/irq_work.rs
 F:	rust/kernel/kernel_clone_state.rs
+F:	rust/kernel/keyring_link_state.rs
 F:	rust/kernel/kobject.rs
 F:	rust/kernel/kref.rs
 F:	rust/kernel/klist.rs

@@ -1142,6 +1142,15 @@ rust_unexported_symbols := \
 	rust_capability_test_failure_count \
 	rust_capability_test_reset \
 	rust_capability_test_simulate_failure \
+	keyctl_keyring_clear \
+	keyctl_keyring_link \
+	keyctl_keyring_move \
+	keyctl_keyring_unlink \
+	rust_keyring_test_count \
+	rust_keyring_test_fail_next \
+	rust_keyring_test_failure_count \
+	rust_keyring_test_reset \
+	rust_keyring_test_simulate_failure \
 	kernel_clone \
 	clone3_args_valid \
 	rust_kernel_clone_state_test_reset \

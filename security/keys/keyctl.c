@@ -19,6 +19,7 @@
 #include <linux/err.h>
 #include <linux/vmalloc.h>
 #include <linux/security.h>
+#include <linux/keyring-link-state-rust.h>
 #include <linux/uio.h>
 #include <linux/uaccess.h>
 #include <keys/request_key_auth-type.h>
@@ -464,6 +465,7 @@ error:
  * The keyring must grant the caller Write permission and not have
  * KEY_FLAG_KEEP set for this to work.  If successful, 0 will be returned.
  */
+#ifndef CONFIG_RUST_KEYRING_LINK_STATE
 long keyctl_keyring_clear(key_serial_t ringid)
 {
 	key_ref_t keyring_ref;
@@ -500,6 +502,7 @@ error_put:
 error:
 	return ret;
 }
+#endif
 
 /*
  * Create a link from a keyring to a key if there's no matching key in the
@@ -512,6 +515,7 @@ error:
  *
  * If successful, 0 will be returned.
  */
+#ifndef CONFIG_RUST_KEYRING_LINK_STATE
 long keyctl_keyring_link(key_serial_t id, key_serial_t ringid)
 {
 	key_ref_t keyring_ref, key_ref;
@@ -537,6 +541,7 @@ error2:
 error:
 	return ret;
 }
+#endif
 
 /*
  * Unlink a key from a keyring.
@@ -549,6 +554,7 @@ error:
  *
  * If successful, 0 will be returned.
  */
+#ifndef CONFIG_RUST_KEYRING_LINK_STATE
 long keyctl_keyring_unlink(key_serial_t id, key_serial_t ringid)
 {
 	key_ref_t keyring_ref, key_ref;
@@ -581,6 +587,7 @@ error2:
 error:
 	return ret;
 }
+#endif
 
 /*
  * Move a link to a key from one keyring to another, displacing any matching
@@ -592,6 +599,7 @@ error:
  *
  * If successful, 0 will be returned.
  */
+#ifndef CONFIG_RUST_KEYRING_LINK_STATE
 long keyctl_keyring_move(key_serial_t id, key_serial_t from_ringid,
 			 key_serial_t to_ringid, unsigned int flags)
 {
@@ -627,6 +635,47 @@ error2:
 	key_ref_put(key_ref);
 	return ret;
 }
+#endif
+
+#ifdef CONFIG_RUST_KEYRING_LINK_STATE
+void rust_helper_keyring_lookup(key_serial_t id, unsigned long flags,
+				enum key_need_perm need_perm,
+				struct rust_keyring_lookup *lookup)
+{
+	key_ref_t key_ref = lookup_user_key(id, flags, need_perm);
+
+	lookup->key_ref = key_ref;
+	lookup->error = IS_ERR(key_ref) ? PTR_ERR(key_ref) : 0;
+	lookup->key = lookup->error ? NULL : key_ref_to_ptr(key_ref);
+}
+
+void rust_helper_keyring_ref_put(key_ref_t key_ref)
+{
+	key_ref_put(key_ref);
+}
+
+bool rust_helper_keyring_is_keep(const struct key *key)
+{
+	return test_bit(KEY_FLAG_KEEP, &key->flags);
+}
+
+bool rust_helper_keyring_both_keep(const struct key *first,
+				   const struct key *second)
+{
+	return test_bit(KEY_FLAG_KEEP, &first->flags) &&
+	       test_bit(KEY_FLAG_KEEP, &second->flags);
+}
+
+bool rust_helper_keyring_capable_sys_admin(void)
+{
+	return capable(CAP_SYS_ADMIN);
+}
+
+bool rust_helper_keyring_root_can_clear(const struct key *key)
+{
+	return test_bit(KEY_FLAG_ROOT_CAN_CLEAR, &key->flags);
+}
+#endif
 
 /*
  * Return a description of a key to userspace.

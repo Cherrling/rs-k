@@ -2976,6 +2976,28 @@ config RUST_CAPABILITY_TRANSITION_STATE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_KEYRING_LINK_STATE
+	bool "Rust implementation of keyring link state"
+	depends on RUST
+	depends on KEYS
+	depends on RUST_CAPABILITY_TRANSITION_STATE
+	default y
+	help
+	  Use Rust to directly define keyring link, unlink, move, and clear
+	  operations.
+
+	  Rust owns user-key lookup sequencing, administrative clear
+	  overrides, KEEP-state admission, move flag validation, exclusive move
+	  selection, reference cleanup, and syscall-visible error precedence.
+
+	  Shared key and keyring layouts, permission checks, user-key lookup,
+	  reference operations, keyring semaphores and link serialization,
+	  associative-array edits, quota accounting, notifications, LSM
+	  callbacks, and the complete fallback remain in C.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_TASK_WORK
 	bool "Rust implementation of task work queues"
 	depends on RUST

@@ -2696,6 +2696,49 @@ Capability transition state
   LSM hook contracts, unchanged error precedence, and a clean focused,
   adjacent, diagnostic, ABI, and symbol matrix.
 
+Keyring link state
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-wave6-keyring-link-state`.
+
+  Rust directly defines ``keyctl_keyring_clear()``,
+  ``keyctl_keyring_link()``, ``keyctl_keyring_move()``, and
+  ``keyctl_keyring_unlink()``. Rust owns lookup and error precedence,
+  administrative clear fallback, KEEP admission, move flag validation,
+  exclusive conflict selection, reference unwind, and syscall return
+  selection. C retains key and keyring layouts, user lookup, permission and
+  LSM checks, reference operations, keyring locks, associative-array edits,
+  cycle detection, quota accounting, notifications, and the complete
+  fallback. Six narrow helpers expose one lookup, reference release, retained
+  flag query, or administrative capability query each.
+
+  Test: Native, KASAN, KCSAN, MGLRU, and PREEMPT_RT passed five cases on SMP1
+  and five cases on SMP4. Fallback and C-only passed four behavior cases at
+  each CPU count. Tests cover link replacement, unlink, clear, cross-ring and
+  same-ring move, exclusive conflict, invalid flags, KEEP rejection, four
+  concurrent workers, failure injection, and all 24 native stages. No focused
+  or adjacent run reported a kernel diagnostic. The SMP4 adjacent runs passed
+  the common capability, credential lifecycle, capability transition, user
+  namespace, and unshare and setns suites with 37 cases. Production SMP1 and
+  SMP4 completed the vfork probe with ``VFORK_PROBE_EXIT=0``.
+
+  Symbol inspection shows that native images define all four entries in
+  ``rust/kernel.o`` and all six helpers in ``security/keys/keyctl.o``.
+  Fallback and C-only retain the original C path and define no package helper.
+  The existing ordinary exports for the lower-level link, unlink, move, and
+  clear primitives retain their class. No package production entry, helper,
+  test control, or test suite enters an export table.
+
+  Risk: A wrong lookup order changes error precedence and may acquire a
+  reference with the wrong permission. A lost reference leaks a key. A doubled
+  release can free an object still in use. A wrong KEEP rule can remove a
+  protected key or ring. A wrong move flag or lock order can displace an
+  exclusive destination or deadlock two nested keyrings. A publication before
+  restriction and cycle checks can install an invalid link. The exit
+  condition is one production definition per entry in every configuration
+  class, unchanged keyctl and export contracts, unchanged error precedence,
+  and a clean focused, adjacent, diagnostic, ABI, and symbol matrix.
+
 Folio page-cache classification
   Status: ``migrated``.
 

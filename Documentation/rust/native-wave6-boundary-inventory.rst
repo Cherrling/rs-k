@@ -1640,6 +1640,80 @@ controls, and KUnit suite also remain unexported. The complete C
 implementation is selected by
 ``CONFIG_RUST_CAPABILITY_TRANSITION_STATE=n``.
 
+Keyring link state
+------------------
+
+The package document is :doc:`native-wave6-keyring-link-state`.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - Key, keyring, and associative-array layouts
+     - Keys and Core kernel
+     - Shared object and index-tree layout
+     - Focused native, fallback, C-only, and ABI checks
+   * - User key lookup, possession, and reference operations
+     - Keys
+     - Existing credential, namespace, and object lifetime contract
+     - Link, unlink, move, clear, and failure cases
+   * - Key permission and LSM callbacks
+     - Security
+     - Existing security policy ABI
+     - KEEP, permission, and adjacent security tests
+   * - Keyring semaphores and link serialization
+     - Keys
+     - Existing nested link and move lock order
+     - SMP4 concurrency and lockdep cases
+   * - Associative-array edits and keyring cycle detection
+     - Keys
+     - Existing replacement, cancellation, and publication contract
+     - Link, move, failure, and same-ring cases
+   * - Per-user key quota
+     - Keys
+     - Existing ownership and accounting contract
+     - Link and move success and conflict cases
+   * - Key change notifications
+     - Keys
+     - Existing watcher ABI
+     - Link, unlink, clear, and adjacent notification coverage
+   * - Administrative capability queries
+     - Security
+     - Existing current credential policy
+     - Root-clear and ordinary clear cases
+   * - Complete C fallback
+     - Keys
+     - Disabled and C-only builds
+     - Fallback and C-only suite
+   * - Test-only failure controls
+     - Keys
+     - Observe 24 native clear, link, unlink, and move stages
+     - Native focused suite
+
+The layout risk is an offset or size change in a key, keyring index, or
+associative-array node. The admission risk is a missing write, link, unlink,
+administration, KEEP, or exclusive-move check. The ordering risk is a
+permission lookup before its containing keyring, a link publication before a
+restriction or cycle check, or a source unlink before destination admission.
+The lifetime risk is a leaked lookup reference, a doubled release, or a
+destination edit cancelled after its source link is removed.
+
+The exit condition for each boundary is a clean focused, adjacent,
+diagnostic, ABI, and symbol matrix after a layout or contract change. The
+helpers must retain one lookup, reference operation, flag query, capability
+query, or underlying link primitive. A helper must not select lookup order,
+KEEP admission, move conflict policy, reference unwind, or forward a
+production entry to C.
+
+All four production entries remain unexported. The six helpers, Rust test
+controls, and KUnit suite also remain unexported. The existing ordinary
+exports of the lower-level link, unlink, move, and clear primitives remain in
+C. The complete C implementation is selected by
+``CONFIG_RUST_KEYRING_LINK_STATE=n``.
+
 Pending boundaries
 ------------------
 

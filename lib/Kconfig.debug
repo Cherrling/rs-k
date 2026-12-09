@@ -3391,6 +3391,21 @@ config CAPABILITY_TRANSITION_STATE_KUNIT_TEST
 
 	  If unsure, say N.
 
+config KEYRING_LINK_STATE_KUNIT_TEST
+	bool "KUnit test for native keyring link state" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y
+	depends on KEYS
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit coverage for keyring link, unlink, move,
+	  and clear operations, KEEP-state admission, error recovery, and
+	  concurrent independent keyring updates.
+
+	  The behavior cases run with the native Rust and C implementations.
+	  Native runs also verify the Rust stage counters and failure controls.
+
+	  If unsure, say N.
+
 config TASK_TEARDOWN_KUNIT_TEST
 	bool "KUnit test for final task resource teardown" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y
