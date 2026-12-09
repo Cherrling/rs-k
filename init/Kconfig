@@ -3024,6 +3024,28 @@ config RUST_SECCOMP_FILTER_STATE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_AUDIT_SYSCALL_STATE
+	bool "Rust implementation of syscall audit state"
+	depends on RUST
+	depends on RUST_SECCOMP_FILTER_STATE
+	depends on AUDITSYSCALL
+	default y
+	help
+	  Use Rust to directly define syscall audit entry and exit.
+
+	  Rust owns context admission, unused-context validation, audit state
+	  selection, dummy and rule-count decisions, audit daemon admission,
+	  entry-field publication, killed-tree handling, return fixup, filter
+	  ordering, record selection, and context reset.
+
+	  Shared audit context, names, auxiliary data, and tree layouts remain
+	  in C. C also retains rule and permission classification, timestamp
+	  source, inode and file filters, record generation, netlink delivery,
+	  reference cleanup, diagnostics, and the complete fallback.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_TASK_WORK
 	bool "Rust implementation of task work queues"
 	depends on RUST

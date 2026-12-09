@@ -1162,6 +1162,13 @@ rust_unexported_symbols := \
 	rust_seccomp_filter_state_test_filter_data \
 	rust_seccomp_filter_state_test_reset \
 	rust_seccomp_filter_state_test_simulate_failure \
+	__audit_syscall_entry \
+	__audit_syscall_exit \
+	rust_audit_syscall_state_test_count \
+	rust_audit_syscall_state_test_fail_next \
+	rust_audit_syscall_state_test_failure_count \
+	rust_audit_syscall_state_test_reset \
+	rust_audit_syscall_state_test_simulate_failure \
 	kernel_clone \
 	clone3_args_valid \
 	rust_kernel_clone_state_test_reset \

@@ -173,6 +173,7 @@ more details.
     native-wave5-route-neighbour-state
     native-wave5-stage-f
     native-wave6-boundary-inventory
+    native-wave6-audit-syscall-state
     native-wave6-buddy-block-selection-state
     native-wave6-capability-transition-state
     native-wave6-cma-area-state

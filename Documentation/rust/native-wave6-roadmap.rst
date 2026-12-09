@@ -172,10 +172,10 @@ Stage J moves process-security state and its failure rollback.
      - Complete
    * - ``audit-syscall-state``
      - Syscall audit admission and record state
-     - Pending
+     - Complete
 
-Twenty-three of the 60 mandatory packages are complete. Stage J has completed
-five of its six packages.
+Twenty-four of the 60 mandatory packages are complete. Stage J has completed
+all six of its packages.
 
 Stage K: address spaces, VFS objects, and file locks
 ----------------------------------------------------

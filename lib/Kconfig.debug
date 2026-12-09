@@ -3423,6 +3423,21 @@ config SECCOMP_FILTER_STATE_KUNIT_TEST
 
 	  If unsure, say N.
 
+config AUDIT_SYSCALL_STATE_KUNIT_TEST
+	bool "KUnit test for native syscall audit state" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y
+	depends on AUDITSYSCALL
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit coverage for syscall audit entry and exit,
+	  audit state selection, dummy records, context reset, failure
+	  recovery, and concurrent independent task contexts.
+
+	  The behavior cases run with the native Rust and C implementations.
+	  Native runs also verify the Rust stage counters and failure controls.
+
+	  If unsure, say N.
+
 config TASK_TEARDOWN_KUNIT_TEST
 	bool "KUnit test for final task resource teardown" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y

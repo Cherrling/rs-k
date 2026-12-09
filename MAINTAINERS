@@ -4356,12 +4356,16 @@ Q:	https://patchwork.kernel.org/project/audit/list
 B:	mailto:audit@vger.kernel.org
 P:	https://github.com/linux-audit/audit-kernel/blob/main/README.md
 T:	git https://git.kernel.org/pub/scm/linux/kernel/git/pcmoore/audit.git
+F:	Documentation/rust/native-wave6-audit-syscall-state.rst
 F:	include/asm-generic/audit_*.h
+F:	include/linux/audit-syscall-state-rust.h
 F:	include/linux/audit.h
 F:	include/linux/audit_arch.h
 F:	include/uapi/linux/audit.h
 F:	kernel/audit*
 F:	lib/*audit.c
+F:	lib/tests/test_audit_syscall_state.c
+F:	rust/kernel/audit_syscall_state.rs
 K:	\baudit_[a-z_0-9]\+\b
 
 AUTOFDO BUILD
@@ -24559,6 +24563,7 @@ F:	Documentation/rust/native-wave5-tcp-option-congestion-state.rst
 F:	Documentation/rust/native-wave5-timer-wheel-state-hotplug.rst
 F:	Documentation/rust/native-wave5-waitqueue-swait-rcuwait-state.rst
 F:	Documentation/rust/native-wave5-ww-mutex-state.rst
+F:	Documentation/rust/native-wave6-audit-syscall-state.rst
 F:	Documentation/rust/native-wave6-boundary-inventory.rst
 F:	Documentation/rust/native-wave6-buddy-block-selection-state.rst
 F:	Documentation/rust/native-wave6-capability-transition-state.rst
@@ -24595,6 +24600,7 @@ F:	Documentation/rust/semaphore.rst
 F:	Documentation/rust/signal-exit.rst
 F:	Documentation/rust/wait-bit.rst
 F:	Documentation/rust/waitqueue.rst
+F:	include/linux/audit-syscall-state-rust.h
 F:	include/linux/bio-request-state-rust.h
 F:	include/linux/btree-rust.h
 F:	include/linux/buddy-block-selection-state-rust.h
@@ -24746,6 +24752,7 @@ F:	lib/tests/plist_kunit.c
 F:	lib/tests/rcuwait_kunit.c
 F:	lib/tests/task_work_kunit.c
 F:	lib/tests/tasklet_lifecycle_kunit.c
+F:	lib/tests/test_audit_syscall_state.c
 F:	lib/tests/test_bio_request_state.c
 F:	lib/tests/test_buddy_block_selection_state.c
 F:	lib/tests/test_cma_area_state.c
@@ -24848,6 +24855,7 @@ F:	rust/helpers/signal_exit.c
 F:	rust/helpers/socket_transport_owner_state.c
 F:	rust/helpers/tcp_option_congestion_state.c
 F:	rust/helpers/task_fork.c
+F:	rust/kernel/audit_syscall_state.rs
 F:	rust/kernel/bio_request_state.rs
 F:	rust/kernel/buddy_block_selection_state.rs
 F:	rust/kernel/btree.rs

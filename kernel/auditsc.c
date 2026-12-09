@@ -43,6 +43,7 @@
 #include <linux/socket.h>
 #include <linux/mqueue.h>
 #include <linux/audit.h>
+#include <linux/audit-syscall-state-rust.h>
 #include <linux/personality.h>
 #include <linux/time.h>
 #include <linux/netlink.h>
@@ -1967,7 +1968,8 @@ out:
 	audit_reset_context(ctx);
 }
 
-/**
+#ifndef CONFIG_RUST_AUDIT_SYSCALL_STATE
+/*
  * __audit_syscall_entry - fill in an audit record at syscall entry
  * @major: major syscall type (function)
  * @a1: additional syscall register 1
@@ -1983,6 +1985,128 @@ out:
  * will only be written if another part of the kernel requests that it
  * be written).
  */
+#endif
+#ifdef CONFIG_RUST_AUDIT_SYSCALL_STATE
+struct audit_context *rust_helper_audit_current_context(void)
+{
+	return audit_context();
+}
+
+bool rust_helper_audit_enabled(void)
+{
+	return audit_enabled;
+}
+
+int rust_helper_audit_context_kind(const struct audit_context *context)
+{
+	return context->context;
+}
+
+unsigned int
+rust_helper_audit_context_name_count(const struct audit_context *context)
+{
+	return context->name_count;
+}
+
+int rust_helper_audit_context_state(const struct audit_context *context)
+{
+	return context->state;
+}
+
+int rust_helper_audit_context_current_state(const struct audit_context *context)
+{
+	return context->current_state;
+}
+
+int rust_helper_audit_rule_count(void)
+{
+	return audit_n_rules;
+}
+
+void rust_helper_audit_context_set_dummy(struct audit_context *context,
+					 bool dummy)
+{
+	context->dummy = dummy;
+}
+
+void rust_helper_audit_context_clear_prio(struct audit_context *context)
+{
+	context->prio = 0;
+}
+
+bool rust_helper_auditd_test_current(void)
+{
+	return auditd_test_task(current);
+}
+
+void rust_helper_audit_invalid_entry(void)
+{
+	struct audit_context *context = audit_context();
+
+	WARN_ON(context->context != AUDIT_CTX_UNUSED);
+	WARN_ON(context->name_count);
+	audit_panic("unrecoverable error in audit_syscall_entry()");
+}
+
+void rust_helper_audit_prepare_entry(struct audit_context *context, int major,
+				     unsigned long a1, unsigned long a2,
+				     unsigned long a3, unsigned long a4,
+				     int state)
+{
+	context->arch = syscall_get_arch(current);
+	context->major = major;
+	context->argv[0] = a1;
+	context->argv[1] = a2;
+	context->argv[2] = a3;
+	context->argv[3] = a4;
+	context->context = AUDIT_CTX_SYSCALL;
+	context->current_state = state;
+	ktime_get_coarse_real_ts64(&context->stamp.ctime);
+}
+
+bool rust_helper_audit_context_dummy(const struct audit_context *context)
+{
+	return context->dummy;
+}
+
+bool rust_helper_audit_context_killed_trees(const struct audit_context *context)
+{
+	return !list_empty(&context->killed_trees);
+}
+
+void rust_helper_audit_kill_trees(struct audit_context *context)
+{
+	audit_kill_trees(context);
+}
+
+void rust_helper_audit_return_fixup(struct audit_context *context, int success,
+				    long return_code)
+{
+	audit_return_fixup(context, success, return_code);
+}
+
+void rust_helper_audit_filter_syscall(struct audit_context *context)
+{
+	audit_filter_syscall(current, context);
+}
+
+void rust_helper_audit_filter_inodes(struct audit_context *context)
+{
+	audit_filter_inodes(current, context);
+}
+
+void rust_helper_audit_log_exit(void)
+{
+	audit_log_exit();
+}
+
+void rust_helper_audit_reset_context(struct audit_context *context)
+{
+	audit_reset_context(context);
+}
+#endif
+
+#ifndef CONFIG_RUST_AUDIT_SYSCALL_STATE
 void __audit_syscall_entry(int major, unsigned long a1, unsigned long a2,
 			   unsigned long a3, unsigned long a4)
 {
@@ -2020,6 +2144,7 @@ void __audit_syscall_entry(int major, unsigned long a1, unsigned long a2,
 	context->current_state  = state;
 	ktime_get_coarse_real_ts64(&context->stamp.ctime);
 }
+#endif
 
 /**
  * __audit_syscall_exit - deallocate audit context after a system call
@@ -2032,6 +2157,7 @@ void __audit_syscall_entry(int major, unsigned long a1, unsigned long a2,
  * message), then write out the syscall information.  In call cases,
  * free the names stored from getname().
  */
+#ifndef CONFIG_RUST_AUDIT_SYSCALL_STATE
 void __audit_syscall_exit(int success, long return_code)
 {
 	struct audit_context *context = audit_context();
@@ -2056,6 +2182,62 @@ void __audit_syscall_exit(int success, long return_code)
 out:
 	audit_reset_context(context);
 }
+#endif
+
+#ifdef CONFIG_AUDIT_SYSCALL_STATE_KUNIT_TEST
+struct audit_context *rust_audit_test_context_new(int state)
+{
+	return audit_alloc_context(state);
+}
+
+void rust_audit_test_context_free(struct audit_context *context)
+{
+	audit_free_context(context);
+}
+
+void rust_audit_test_set_context(struct audit_context *context)
+{
+	audit_set_context(current, context);
+}
+
+struct audit_context *rust_audit_test_get_context(void)
+{
+	return audit_context();
+}
+
+void rust_audit_test_set_enabled(bool enabled)
+{
+	audit_enabled = enabled;
+}
+
+void rust_audit_test_set_rules(int rules)
+{
+	audit_n_rules = rules;
+}
+
+void rust_audit_test_snapshot(const struct audit_context *context,
+			      struct rust_audit_context_snapshot *snapshot)
+{
+	snapshot->kind = context->context;
+	snapshot->state = context->state;
+	snapshot->current_state = context->current_state;
+	snapshot->dummy = context->dummy;
+	snapshot->major = context->major;
+	snapshot->arch = context->arch;
+	memcpy(snapshot->argv, context->argv, sizeof(snapshot->argv));
+	snapshot->prio = context->prio;
+	snapshot->return_code = context->return_code;
+	snapshot->return_valid = context->return_valid;
+	snapshot->name_count = context->name_count;
+	snapshot->stamp_sec = context->stamp.ctime.tv_sec;
+	snapshot->stamp_nsec = context->stamp.ctime.tv_nsec;
+}
+
+void rust_audit_test_context_reset(struct audit_context *context)
+{
+	audit_reset_context(context);
+}
+#endif
 
 static inline void handle_one(const struct inode *inode)
 {

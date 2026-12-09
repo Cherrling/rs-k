@@ -2786,6 +2786,49 @@ Seccomp filter state
   seccomp ABI and error precedence, and a clean focused, adjacent,
   diagnostic, ABI, and symbol matrix.
 
+Syscall audit state
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-wave6-audit-syscall-state`.
+
+  Rust directly defines ``__audit_syscall_entry()`` and
+  ``__audit_syscall_exit()``. Rust owns context admission, unused-context
+  validation, state selection, dummy and rule-count decisions, audit daemon
+  admission, entry-field publication, killed-tree handling, return fixup,
+  filter order, record selection, and context reset. C retains the audit
+  context, name, auxiliary data, tree, timestamp, and reusable-state layouts,
+  context allocation and release, architecture and realtime primitives,
+  audit daemon classification, rule and permission filters, inode and file
+  filters, return normalization, record generation, netlink delivery,
+  diagnostics, and the complete fallback. Twenty narrow helpers expose one
+  layout access, global query, timestamp operation, field publication,
+  filter, record, diagnostic, or cleanup operation each.
+
+  Test: Native, KASAN, KCSAN, MGLRU, and PREEMPT_RT passed six cases on SMP1
+  and six cases on SMP4. Fallback and C-only passed five behavior cases at
+  each CPU count. Tests cover null and disabled contexts, build-context
+  publication, restart-code return fixup, dummy entry and exit, record exit,
+  context reset, four concurrent workers, and all 21 native failure stages.
+  No focused or adjacent run reported a kernel diagnostic. The SMP4 adjacent
+  runs passed commoncap, credential lifecycle, and seccomp filter state with
+  28 cases. Production SMP1 and SMP4 completed the vfork probe with
+  ``VFORK_PROBE_EXIT=0``.
+
+  Symbol inspection shows that Native ``rust/kernel.o`` defines both entries
+  and ``kernel/auditsc.o`` defines all 20 helpers. Fallback and C-only retain
+  the original C path and define no package helper. The Fallback Rust image
+  defines no package production entry. No package production entry, helper,
+  test control, or test suite enters an export table.
+
+  Risk: A wrong admission or state order can audit the wrong syscall, return
+  before reset, or leave a reusable context populated. A dummy or audit
+  daemon decision error can emit a record with the wrong fields or suppress
+  a required record. A wrong killed-tree, return, filter, or record order can
+  change record visibility or expose stale data. The exit condition is one
+  production definition per entry in every configuration class, unchanged
+  audit state and context ABI, unchanged filter and record order, and a clean
+  focused, adjacent, diagnostic, ABI, and symbol matrix.
+
 Folio page-cache classification
   Status: ``migrated``.
 

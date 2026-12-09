@@ -29,6 +29,7 @@
 #include <linux/hrtimer_types.h>
 
 #include <linux/acpi.h>
+#include <linux/audit-syscall-state-rust.h>
 #include <linux/gpu_buddy.h>
 #include <linux/hrtimer_bases.h>
 #include <linux/hrtimer-rust.h>

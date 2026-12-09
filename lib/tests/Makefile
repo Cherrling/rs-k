@@ -78,6 +78,7 @@ obj-$(CONFIG_UNSHARE_SETNS_STATE_KUNIT_TEST) += test_unshare_setns_state.o
 obj-$(CONFIG_CAPABILITY_TRANSITION_STATE_KUNIT_TEST) += test_capability_transition_state.o
 obj-$(CONFIG_KEYRING_LINK_STATE_KUNIT_TEST) += test_keyring_link_state.o
 obj-$(CONFIG_SECCOMP_FILTER_STATE_KUNIT_TEST) += test_seccomp_filter_state.o
+obj-$(CONFIG_AUDIT_SYSCALL_STATE_KUNIT_TEST) += test_audit_syscall_state.o
 obj-$(CONFIG_CRED_LIFECYCLE_KUNIT_TEST) += cred_lifecycle_kunit.o
 obj-$(CONFIG_NSPROXY_LIFECYCLE_KUNIT_TEST) += nsproxy_lifecycle_kunit.o
 obj-$(CONFIG_FILE_LIFECYCLE_KUNIT_TEST) += file_lifecycle_kunit.o

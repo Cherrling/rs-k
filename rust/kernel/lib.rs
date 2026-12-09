@@ -190,6 +190,8 @@ mod capability_transition_state;
 mod keyring_link_state;
 #[cfg(CONFIG_RUST_SECCOMP_FILTER_STATE)]
 mod seccomp_filter_state;
+#[cfg(CONFIG_RUST_AUDIT_SYSCALL_STATE)]
+mod audit_syscall_state;
 pub mod faux;
 #[cfg(CONFIG_RUST_FDTABLE_LIFECYCLE)]
 mod fdtable_lifecycle;

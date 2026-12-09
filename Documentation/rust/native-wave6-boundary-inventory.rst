@@ -1792,6 +1792,85 @@ All four production entries remain unexported. The 42 helpers, Rust test
 controls, and KUnit suite also remain unexported. The complete C
 implementation is selected by ``CONFIG_RUST_SECCOMP_FILTER_STATE=n``.
 
+Syscall audit state
+-------------------
+
+The package document is :doc:`native-wave6-audit-syscall-state`.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - Audit context, name, auxiliary data, tree, timestamp, and reusable-state
+       layouts
+     - Audit
+     - Shared audit lifetime and publication layout
+     - Focused native, fallback, C-only, and ABI checks
+   * - Current task audit context and global audit enablement
+     - Audit
+     - Existing task and audit serialization contract
+     - Null, disabled, and SMP4 cases
+   * - Global audit rule count and audit daemon task classification
+     - Audit
+     - Existing rule and daemon admission policy
+     - Dummy and audit daemon observation cases
+   * - Audit context allocation, release, publication, and tree cleanup
+     - Audit
+     - Existing reusable context and reference lifetime contract
+     - Reset, killed-tree, failure, and KASAN cases
+   * - Syscall architecture lookup and coarse realtime timestamp
+     - Architecture and Timekeeping
+     - Existing syscall and timestamp ABI
+     - Entry publication cases
+   * - Rule, permission, inode, and file filters
+     - Audit
+     - Existing audit selection and filesystem policy
+     - Entry, exit, record, and adjacent audit cases
+   * - Return-code normalization
+     - Audit
+     - Existing syscall exit ABI
+     - Success, error, and restart-code cases
+   * - Record generation, buffering, and netlink delivery
+     - Audit
+     - Existing record and delivery ABI
+     - Record selection, adjacency, and diagnostic builds
+   * - Invalid-context warnings and panic
+     - Audit
+     - Existing unrecoverable invariant diagnostic
+     - Native focused suite
+   * - Complete C fallback
+     - Audit
+     - Disabled and C-only builds
+     - Fallback and C-only suite
+   * - Test-only failure controls
+     - Audit
+     - Observe 21 native entry and exit stages
+     - Native focused suite
+
+The layout risk is an offset or size change in an audit context, name,
+auxiliary data, tree, timestamp, or reusable-state structure. The admission
+risk is a missing null, global disablement, per-context disablement, unused
+context, dummy, rule count, or audit daemon check. The ordering risk is
+publishing entry fields before admission, filtering return data before its
+fixup, selecting a record before both filters, or resetting before cleanup.
+The lifetime risk is a leaked tree reference, a reused populated context, or
+cleanup on a context selected for a concurrent task.
+
+The exit condition for each boundary is a clean focused, adjacent,
+diagnostic, ABI, and symbol matrix after a layout or contract change. The
+helpers must retain one layout access, global query, timestamp operation,
+field publication, filter, record, diagnostic, or cleanup primitive. A
+helper must not select entry admission, dummy policy, filter order, record
+selection, reset order, or forward a production entry to C.
+
+Both production entries remain unexported. The 20 helpers, five Rust test
+controls, C test controls, and KUnit suite also remain unexported. The
+complete C implementation is selected by
+``CONFIG_RUST_AUDIT_SYSCALL_STATE=n``.
+
 Pending boundaries
 ------------------
 
