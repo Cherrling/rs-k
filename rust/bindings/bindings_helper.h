@@ -71,6 +71,7 @@
 #include <linux/btree-rust.h>
 #include <linux/cgroup.h>
 #include <linux/cgroup-exit-sequence-rust.h>
+#include <linux/capability-transition-state-rust.h>
 #include <linux/class-rust.h>
 #include <linux/clk.h>
 #include <linux/cma-area-state-rust.h>
@@ -208,6 +209,7 @@
 #include <linux/objpool-rust.h>
 #include <linux/of_device.h>
 #include <linux/pci.h>
+#include <linux/personality.h>
 #include <linux/phy.h>
 #include <linux/pid.h>
 #include <linux/pid-allocation-rust.h>
@@ -220,6 +222,7 @@
 #include <linux/plist-rust.h>
 #include <linux/pm_opp.h>
 #include <linux/poll.h>
+#include <linux/prctl.h>
 #include <linux/property.h>
 #include <linux/ptrace-stop-continue-rust.h>
 #include <linux/pwm.h>
@@ -243,6 +246,7 @@
 #include <linux/security.h>
 #include <linux/semaphore-rust.h>
 #include <linux/serdev.h>
+#include <linux/securebits.h>
 #include <linux/send-signal-rust.h>
 #include <linux/socket-lifecycle-rust.h>
 #include <linux/socket-bind-connect-rust.h>

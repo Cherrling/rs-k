@@ -1568,6 +1568,78 @@ All seven production entries remain unexported. The 60 helpers, Rust test
 controls, and KUnit suite also remain unexported. The complete C
 implementation is selected by ``CONFIG_RUST_UNSHARE_SETNS_STATE=n``.
 
+Capability transition state
+---------------------------
+
+The package document is :doc:`native-wave6-capability-transition-state`.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - Credential, task, executable, capability, identity, securebits, and
+       prctl layouts
+     - Core kernel
+     - Shared task and process-security layouts
+     - Focused native, fallback, C-only, and ABI checks
+   * - File capability parsing and VFS capability decoding
+     - VFS and Capability
+     - Existing on-disk format, id mapping, and xattr contract
+     - Exec loader, commoncap, and stage simulation tests
+   * - Credential allocation, copy, commit, and abort
+     - Credentials
+     - Existing credential ownership and RCU contract
+     - Capset, setuid, prctl, and adjacent credential tests
+   * - Capability, namespace, and ptrace permission queries
+     - Security
+     - Existing effective-set and namespace ancestry policy
+     - Admission, ptrace, SMP4, and adjacent security tests
+   * - Capability audit and mixed setuid and file capability diagnosis
+     - Audit and Capability
+     - Existing audit record and diagnostic contract
+     - Exec loader, commoncap, and stage simulation tests
+   * - Shared capability bit, identity, and securebits conversion
+     - Capability
+     - Existing layout and bit representation
+     - Native and fallback behavior cases
+   * - LSM hook registration
+     - Security
+     - Fixed capability hook ABI
+     - Native, fallback, C-only, and production boots
+   * - Complete C fallback
+     - Security
+     - Disabled and C-only builds
+     - Fallback and C-only suite
+   * - Test-only failure controls
+     - Capability
+     - Observe 31 native transition stages
+     - Native focused suite
+
+The layout risk is an offset or size change in a credential, executable,
+task, capability, identity, or securebits structure. The admission risk is a
+missing capset subset check, a ptrace downgrade skipped after an identity
+change, or an ambient raise without matching permitted and inheritable
+capabilities. The ordering risk is publishing effective capabilities before
+the permitted set, applying audit after securebits cleanup, or committing a
+credential before all admission checks. The lifetime risk is a prepared
+credential committed on an error path or a borrowed current credential
+released by a transition.
+
+The exit condition for each boundary is a clean focused, adjacent,
+diagnostic, ABI, and symbol matrix after a layout or contract change. The
+helpers must retain one layout snapshot or publication, identity or
+capability conversion, permission query, credential allocation or commit,
+file-capability input, or diagnostic callback. A helper must not select
+admission, order a transition, or forward a production entry to C.
+
+All four production entries remain unexported. The 24 helpers, Rust test
+controls, and KUnit suite also remain unexported. The complete C
+implementation is selected by
+``CONFIG_RUST_CAPABILITY_TRANSITION_STATE=n``.
+
 Pending boundaries
 ------------------
 

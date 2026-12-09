@@ -163,7 +163,7 @@ Stage J moves process-security state and its failure rollback.
      - Complete
    * - ``capability-transition-state``
      - Effective, permitted, inheritable, and ambient transitions
-     - Pending
+     - Complete
    * - ``keyring-link-state``
      - Keyring link, unlink, and permission transitions
      - Pending
@@ -174,8 +174,8 @@ Stage J moves process-security state and its failure rollback.
      - Syscall audit admission and record state
      - Pending
 
-Twenty of the 60 mandatory packages are complete. Stage J has completed
-two of its six packages.
+Twenty-one of the 60 mandatory packages are complete. Stage J has completed
+three of its six packages.
 
 Stage K: address spaces, VFS objects, and file locks
 ----------------------------------------------------

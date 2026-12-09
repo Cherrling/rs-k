@@ -3375,6 +3375,22 @@ config UNSHARE_SETNS_STATE_KUNIT_TEST
 
 	  If unsure, say N.
 
+config CAPABILITY_TRANSITION_STATE_KUNIT_TEST
+	bool "KUnit test for native capability transition state" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y
+	depends on SECURITY
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit coverage for capability set replacement,
+	  exec credential construction, set-user-ID fixup, bounding-set and
+	  ambient prctl behavior, failure recovery, and concurrent independent
+	  credential transitions.
+
+	  The behavior cases run with the native Rust and C implementations.
+	  Native runs also verify the Rust stage counters and failure controls.
+
+	  If unsure, say N.
+
 config TASK_TEARDOWN_KUNIT_TEST
 	bool "KUnit test for final task resource teardown" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y

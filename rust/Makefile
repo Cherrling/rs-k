@@ -1133,6 +1133,15 @@ rust_unexported_symbols := \
 	rust_unshare_setns_test_failure_count \
 	rust_unshare_setns_test_reset \
 	rust_unshare_setns_test_simulate_failure \
+	cap_bprm_creds_from_file \
+	cap_capset \
+	cap_task_fix_setuid \
+	cap_task_prctl \
+	rust_capability_test_count \
+	rust_capability_test_fail_next \
+	rust_capability_test_failure_count \
+	rust_capability_test_reset \
+	rust_capability_test_simulate_failure \
 	kernel_clone \
 	clone3_args_valid \
 	rust_kernel_clone_state_test_reset \

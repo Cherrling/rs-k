@@ -2643,6 +2643,59 @@ Namespace unshare and setns state
   contracts, unchanged error precedence, and a clean focused, adjacent,
   diagnostic, ABI, and symbol matrix.
 
+Capability transition state
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-wave6-capability-transition-state`.
+
+  Rust directly defines ``cap_capset()``,
+  ``cap_bprm_creds_from_file()``, ``cap_task_fix_setuid()``, and
+  ``cap_task_prctl()``. Rust owns capset subset admission, ambient masking,
+  file and root capability combination, exec identity and ptrace downgrade,
+  ambient cancellation, permitted and effective publication, secure-exec
+  selection, set-user-ID and filesystem-user-ID fixup, bounding-set and
+  securebits changes, keep-caps, ambient prctl transitions, and credential
+  prepare and commit selection. C retains credential, task, executable,
+  capability, identity, securebits, and prctl layouts, credential allocation
+  and commit, file capability decoding, id mapping, namespace and ptrace
+  checks, audit and diagnostic callbacks, LSM registration, and the complete
+  fallback. The 24 narrow helpers expose one layout snapshot or publication,
+  identity or capability conversion, permission query, credential
+  allocation or commit, file-capability input, or diagnostic callback each.
+
+  Test: Native, KASAN, KCSAN, MGLRU, and PREEMPT_RT passed five cases on
+  SMP1 and five cases on SMP4. Fallback and C-only passed four behavior
+  cases at each CPU count. The 14 focused boots passed 66 cases with no
+  failures or skips. Tests cover capset admission and ambient masking,
+  set-user-ID and filesystem-user-ID fixup, bounding-set, securebits,
+  keep-caps, and ambient prctl reads and rejection, four concurrent
+  credential transitions, failure injection, and all 31 native stages. The
+  SMP4 adjacent runs passed the common capability, credential lifecycle,
+  exec loader, kernel clone, restartable-sequence, user namespace, and
+  unshare and setns suites. No focused or adjacent run reported a ``BUG``,
+  ``WARNING:``, KASAN or KCSAN report, lock dependency diagnosis, Oops, or
+  unexpected panic. Production SMP1 and SMP4 completed the vfork probe with
+  ``VFORK_PROBE_EXIT=0``.
+
+  Symbol inspection shows that native images define all four entries in
+  ``rust/kernel.o`` and all 24 helpers in ``security/commoncap.o``.
+  Fallback and C-only retain the original C path and define no package
+  helper. The Fallback Rust image defines no package production entry. No
+  package production entry, helper, test control, or test suite enters an
+  export table.
+
+  Risk: A wrong subset check can preserve or grant a capability outside the
+  current credential or bounding set. A wrong exec ordering can publish an
+  identity before its ptrace downgrade, preserve ambient capabilities across
+  a file-capability or identity transition, or apply securebits before the
+  audit decision. A wrong set-user-ID fixup can leak effective filesystem
+  privilege across a uid transition. A wrong prctl admission can bypass a
+  locked securebit or raise an ambient capability without its required
+  permitted and inheritable bits. The exit condition is one production
+  definition per entry in every configuration class, unchanged layouts and
+  LSM hook contracts, unchanged error precedence, and a clean focused,
+  adjacent, diagnostic, ABI, and symbol matrix.
+
 Folio page-cache classification
   Status: ``migrated``.
 

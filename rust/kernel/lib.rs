@@ -184,6 +184,8 @@ mod rseq_transition_state;
 mod user_namespace_state;
 #[cfg(CONFIG_RUST_UNSHARE_SETNS_STATE)]
 mod unshare_setns_state;
+#[cfg(CONFIG_RUST_CAPABILITY_TRANSITION_STATE)]
+mod capability_transition_state;
 pub mod faux;
 #[cfg(CONFIG_RUST_FDTABLE_LIFECYCLE)]
 mod fdtable_lifecycle;

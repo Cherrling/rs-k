@@ -2949,6 +2949,33 @@ config RUST_UNSHARE_SETNS_STATE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_CAPABILITY_TRANSITION_STATE
+	bool "Rust implementation of capability transition state"
+	depends on RUST
+	depends on RUST_UNSHARE_SETNS_STATE
+	depends on SECURITY
+	default y
+	help
+	  Use Rust to directly define capability set replacement, exec
+	  credential construction, set-user-ID fixup, and process-control
+	  transitions.
+
+	  Rust owns capability subset admission, inheritable and permitted
+	  set validation, ambient masking, file and root capability
+	  combination, exec identity and ptrace downgrade order, ambient
+	  cancellation, securebits changes, bounding-set and ambient prctl
+	  transitions, and credential preparation and commit selection.
+
+	  Shared credential, task, file, executable, capability, identity,
+	  securebits, and prctl layouts remain in C. C also retains file
+	  capability decoding, uid and gid encoding, credential allocation and
+	  commit primitives, namespace capability and ptrace checks, audit and
+	  diagnostic callbacks, LSM hook registration, and the complete
+	  fallback.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_TASK_WORK
 	bool "Rust implementation of task work queues"
 	depends on RUST

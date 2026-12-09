@@ -3,6 +3,7 @@
  */
 
 #include <linux/capability.h>
+#include <linux/capability-transition-state-rust.h>
 #include <linux/audit.h>
 #include <linux/init.h>
 #include <linux/kernel.h>
@@ -269,10 +270,9 @@ static inline int cap_inh_is_capped(void)
  * process's capability sets.  The changes are made to the proposed new
  * credentials, and assuming no error, will be committed by the caller of LSM.
  */
-int cap_capset(struct cred *new,
-	       const struct cred *old,
-	       const kernel_cap_t *effective,
-	       const kernel_cap_t *inheritable,
+#ifndef CONFIG_RUST_CAPABILITY_TRANSITION_STATE
+int cap_capset(struct cred *new, const struct cred *old,
+	       const kernel_cap_t *effective, const kernel_cap_t *inheritable,
 	       const kernel_cap_t *permitted)
 {
 	if (cap_inh_is_capped() &&
@@ -311,6 +311,7 @@ int cap_capset(struct cred *new,
 		return -EINVAL;
 	return 0;
 }
+#endif
 
 /**
  * cap_inode_need_killpriv - Determine if inode change affects privileges
@@ -760,6 +761,7 @@ int get_vfs_caps_from_disk(struct mnt_idmap *idmap,
  * its xattrs and, if present, apply them to the proposed credentials being
  * constructed by execve().
  */
+#ifndef CONFIG_RUST_CAPABILITY_TRANSITION_STATE
 static int get_file_caps(struct linux_binprm *bprm, const struct file *file,
 			 bool *effective, bool *has_fcap)
 {
@@ -801,6 +803,7 @@ out:
 
 	return rc;
 }
+#endif
 
 static inline bool root_privileged(void) { return !issecure(SECURE_NOROOT); }
 
@@ -825,6 +828,7 @@ static inline bool __is_suid(kuid_t uid, struct cred *cred)
  * set UID root and nothing is changed.  If we are root, cap_permitted is
  * updated.  If we have become set UID root, the effective bit is set.
  */
+#ifndef CONFIG_RUST_CAPABILITY_TRANSITION_STATE
 static void handle_privileged_root(struct linux_binprm *bprm, bool has_fcap,
 				   bool *effective, kuid_t root_uid)
 {
@@ -858,6 +862,7 @@ static void handle_privileged_root(struct linux_binprm *bprm, bool has_fcap,
 	if (__is_eff(root_uid, new))
 		*effective = true;
 }
+#endif
 
 #define __cap_gained(field, target, source) \
 	!cap_issubset(target->cap_##field, source->cap_##field)
@@ -883,6 +888,7 @@ static void handle_privileged_root(struct linux_binprm *bprm, bool has_fcap,
  * 3) non-setuid root gets fcaps
  * 4) non-setuid root gets ambient
  */
+#ifndef CONFIG_RUST_CAPABILITY_TRANSITION_STATE
 static inline bool nonroot_raised_pE(struct cred *new, const struct cred *old,
 				     kuid_t root, bool has_fcap)
 {
@@ -904,6 +910,7 @@ static inline bool nonroot_raised_pE(struct cred *new, const struct cred *old,
 
 	return ret;
 }
+#endif
 
 /**
  * cap_bprm_creds_from_file - Set up the proposed credentials for execve().
@@ -916,6 +923,7 @@ static inline bool nonroot_raised_pE(struct cred *new, const struct cred *old,
  *
  * Return: 0 if successful, -ve on error.
  */
+#ifndef CONFIG_RUST_CAPABILITY_TRANSITION_STATE
 int cap_bprm_creds_from_file(struct linux_binprm *bprm, const struct file *file)
 {
 	/* Process setpcap binaries and capabilities for uid 0 */
@@ -1007,6 +1015,7 @@ int cap_bprm_creds_from_file(struct linux_binprm *bprm, const struct file *file)
 
 	return 0;
 }
+#endif
 
 /**
  * cap_inode_setxattr - Determine whether an xattr may be altered
@@ -1117,6 +1126,7 @@ int cap_inode_removexattr(struct mnt_idmap *idmap,
  * files..
  * Thanks to Olaf Kirch and Peter Benie for spotting this.
  */
+#ifndef CONFIG_RUST_CAPABILITY_TRANSITION_STATE
 static inline void cap_emulate_setxuid(struct cred *new, const struct cred *old)
 {
 	kuid_t root_uid = make_kuid(old->user_ns, 0);
@@ -1144,6 +1154,7 @@ static inline void cap_emulate_setxuid(struct cred *new, const struct cred *old)
 	if (!uid_eq(old->euid, root_uid) && uid_eq(new->euid, root_uid))
 		new->cap_effective = new->cap_permitted;
 }
+#endif
 
 /**
  * cap_task_fix_setuid - Fix up the results of setuid() call
@@ -1156,6 +1167,7 @@ static inline void cap_emulate_setxuid(struct cred *new, const struct cred *old)
  *
  * Return: 0 to grant the changes, -ve to deny them.
  */
+#ifndef CONFIG_RUST_CAPABILITY_TRANSITION_STATE
 int cap_task_fix_setuid(struct cred *new, const struct cred *old, int flags)
 {
 	switch (flags) {
@@ -1194,6 +1206,7 @@ int cap_task_fix_setuid(struct cred *new, const struct cred *old, int flags)
 
 	return 0;
 }
+#endif
 
 /*
  * Rationale: code calling task_setscheduler, task_setioprio, and
@@ -1267,6 +1280,7 @@ int cap_task_setnice(struct task_struct *p, int nice)
  * Implement PR_CAPBSET_DROP.  Attempt to remove the specified capability from
  * the current task's bounding set.  Returns 0 on success, -ve on error.
  */
+#ifndef CONFIG_RUST_CAPABILITY_TRANSITION_STATE
 static int cap_prctl_drop(unsigned long cap)
 {
 	struct cred *new;
@@ -1282,6 +1296,7 @@ static int cap_prctl_drop(unsigned long cap)
 	cap_lower(new->cap_bset, cap);
 	return commit_creds(new);
 }
+#endif
 
 /**
  * cap_task_prctl - Implement process control functions for this security module
@@ -1298,6 +1313,7 @@ static int cap_prctl_drop(unsigned long cap)
  * here, other -ve on error.  If -ENOSYS is returned, sys_prctl() and other LSM
  * modules will consider performing the function.
  */
+#ifndef CONFIG_RUST_CAPABILITY_TRANSITION_STATE
 int cap_task_prctl(int option, unsigned long arg2, unsigned long arg3,
 		   unsigned long arg4, unsigned long arg5)
 {
@@ -1439,6 +1455,7 @@ int cap_task_prctl(int option, unsigned long arg2, unsigned long arg3,
 		return -ENOSYS;
 	}
 }
+#endif
 
 /**
  * cap_vm_enough_memory - Determine whether a new virtual mapping is permitted
@@ -1479,6 +1496,186 @@ int cap_mmap_addr(unsigned long addr)
 	}
 	return ret;
 }
+
+#ifdef CONFIG_RUST_CAPABILITY_TRANSITION_STATE
+
+void rust_helper_capability_state(const struct cred *cred,
+				  struct rust_capability_state *state)
+{
+	state->effective = cred->cap_effective.val;
+	state->permitted = cred->cap_permitted.val;
+	state->inheritable = cred->cap_inheritable.val;
+	state->ambient = cred->cap_ambient.val;
+	state->bset = cred->cap_bset.val;
+	state->securebits = cred->securebits;
+}
+
+void rust_helper_capability_ids(const struct cred *cred,
+				struct rust_capability_ids *ids)
+{
+	ids->uid = __kuid_val(cred->uid);
+	ids->euid = __kuid_val(cred->euid);
+	ids->suid = __kuid_val(cred->suid);
+	ids->fsuid = __kuid_val(cred->fsuid);
+	ids->gid = __kgid_val(cred->gid);
+	ids->egid = __kgid_val(cred->egid);
+	ids->sgid = __kgid_val(cred->sgid);
+	ids->fsgid = __kgid_val(cred->fsgid);
+}
+
+void rust_helper_capability_set_sets(struct cred *cred, u64 effective,
+				     u64 permitted, u64 inheritable,
+				     u64 ambient)
+{
+	cred->cap_effective.val = effective;
+	cred->cap_permitted.val = permitted;
+	cred->cap_inheritable.val = inheritable;
+	cred->cap_ambient.val = ambient;
+}
+
+void rust_helper_capability_set_bset(struct cred *cred, u64 bset)
+{
+	cred->cap_bset.val = bset;
+}
+
+void rust_helper_capability_set_securebits(struct cred *cred, u32 securebits)
+{
+	cred->securebits = securebits;
+}
+
+void rust_helper_capability_set_ids(struct cred *cred,
+				    const struct rust_capability_ids *ids)
+{
+	cred->uid = KUIDT_INIT(ids->uid);
+	cred->euid = KUIDT_INIT(ids->euid);
+	cred->suid = KUIDT_INIT(ids->suid);
+	cred->fsuid = KUIDT_INIT(ids->fsuid);
+	cred->gid = KGIDT_INIT(ids->gid);
+	cred->egid = KGIDT_INIT(ids->egid);
+	cred->sgid = KGIDT_INIT(ids->sgid);
+	cred->fsgid = KGIDT_INIT(ids->fsgid);
+}
+
+u64 rust_helper_capability_value(const kernel_cap_t *cap)
+{
+	return cap->val;
+}
+
+u32 rust_helper_capability_root_uid(const struct cred *cred)
+{
+	return __kuid_val(make_kuid(cred->user_ns, 0));
+}
+
+bool rust_helper_capability_in_group(u32 kgid)
+{
+	return in_group_p(KGIDT_INIT(kgid));
+}
+
+bool rust_helper_capability_current_has_setpcap(void)
+{
+	return cap_capable(current_cred(), current_user_ns(), CAP_SETPCAP,
+			   CAP_OPT_NONE) == 0;
+}
+
+bool rust_helper_capability_ptracer_capable(const struct cred *cred)
+{
+	return ptracer_capable(current, cred->user_ns);
+}
+
+bool rust_helper_capability_ns_capable_setuid(const struct cred *cred)
+{
+	return ns_capable(cred->user_ns, CAP_SETUID);
+}
+
+const struct cred *rust_helper_capability_current_cred(void)
+{
+	return current_cred();
+}
+
+struct cred *rust_helper_capability_prepare_creds(void)
+{
+	return prepare_creds();
+}
+
+int rust_helper_capability_commit_creds(struct cred *cred)
+{
+	return commit_creds(cred);
+}
+
+void rust_helper_capability_abort_creds(struct cred *cred)
+{
+	abort_creds(cred);
+}
+
+int rust_helper_capability_file_caps(const struct linux_binprm *bprm,
+				     const struct file *file,
+				     struct rust_capability_file_caps *caps)
+{
+	struct cpu_vfs_cap_data vcaps;
+	int rc;
+
+	memset(caps, 0, sizeof(*caps));
+	if (!file_caps_enabled)
+		return 0;
+	if (!mnt_may_suid(file->f_path.mnt))
+		return 0;
+	if (!current_in_userns(file->f_path.mnt->mnt_sb->s_user_ns))
+		return 0;
+
+	rc = get_vfs_caps_from_disk(file_mnt_idmap(file), file->f_path.dentry,
+				    &vcaps);
+	if (rc == -ENODATA)
+		return 0;
+	if (rc == -EINVAL)
+		pr_notice("Invalid argument reading file caps for %s\n",
+			  bprm->filename);
+	if (rc)
+		return rc;
+
+	caps->magic_etc = vcaps.magic_etc;
+	caps->permitted = vcaps.permitted.val;
+	caps->inheritable = vcaps.inheritable.val;
+	return 0;
+}
+
+struct cred *rust_helper_capability_bprm_cred(const struct linux_binprm *bprm)
+{
+	return bprm->cred;
+}
+
+int rust_helper_capability_bprm_unsafe(const struct linux_binprm *bprm)
+{
+	return bprm->unsafe;
+}
+
+void rust_helper_capability_bprm_set_per_clear(struct linux_binprm *bprm)
+{
+	bprm->per_clear |= PER_CLEAR_ON_SETID;
+}
+
+void rust_helper_capability_bprm_set_secureexec(struct linux_binprm *bprm,
+						bool secureexec)
+{
+	bprm->secureexec = secureexec;
+}
+
+void rust_helper_capability_warn_mixed(const struct linux_binprm *bprm)
+{
+	warn_setuid_and_fcaps_mixed(bprm->filename);
+}
+
+int rust_helper_capability_audit(struct linux_binprm *bprm,
+				 const struct cred *new, const struct cred *old)
+{
+	return audit_log_bprm_fcaps(bprm, new, old);
+}
+
+void rust_helper_capability_warn_invariant(void)
+{
+	WARN_ON_ONCE(true);
+}
+
+#endif /* CONFIG_RUST_CAPABILITY_TRANSITION_STATE */
 
 #ifdef CONFIG_SECURITY
 
