@@ -157,7 +157,7 @@ Stage J moves process-security state and its failure rollback.
      - Status
    * - ``user-namespace-state``
      - User namespace ownership and reference transitions
-     - Pending
+     - Complete
    * - ``unshare-setns-state``
      - Namespace unshare and set-namespace commit order
      - Pending
@@ -173,6 +173,9 @@ Stage J moves process-security state and its failure rollback.
    * - ``audit-syscall-state``
      - Syscall audit admission and record state
      - Pending
+
+Nineteen of the 60 mandatory packages are complete. Stage J has completed
+one of its six packages.
 
 Stage K: address spaces, VFS objects, and file locks
 ----------------------------------------------------

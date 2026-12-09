@@ -2535,6 +2535,61 @@ Restartable-sequence transition state
   passed 557, skipped seven expected SMP1 concurrency cases, and reported no
   failure. Stage I is recorded in :doc:`native-wave6-stage-i`.
 
+User namespace lifecycle and ownership state
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-wave6-user-namespace-state`.
+
+  Rust directly defines ``create_user_ns()``, ``unshare_userns()``,
+  ``__put_user_ns()``, ``user_namespace_release()``, ``userns_get()``,
+  ``userns_put()``, ``userns_install()``, ``userns_owner()``, and
+  ``ns_get_owner()``. Rust owns creation depth, quota, chroot, mapping, and
+  security admission order, common initialization, identity and limit
+  publication, flag and keyring setup, sysctl and credential commit,
+  namespace-tree publication, failure unwind, unshare credential
+  preparation, delayed recursive release, installation validation, and
+  owner ancestry selection. C retains the randomized shared layouts, ucount
+  accounting, mutex and RCU primitives, allocation, id-map release,
+  namespace-tree operations, security and capability callbacks, key and
+  sysctl primitives, workqueue operations, and the complete fallback. The 57
+  narrow helpers expose one layout snapshot or publication, quota operation,
+  policy query, allocation or free, credential field operation,
+  namespace-tree operation, workqueue operation, or subsystem callback each.
+
+  Test: Native, KASAN, KCSAN, MGLRU, and PREEMPT_RT passed four cases on SMP1
+  and four cases on SMP4. Fallback and C-only passed three behavior cases at
+  each CPU count. The 14 focused boots passed 52 cases with no failures or
+  skips. Tests cover creation admission, identity, limits, flags, sysctls,
+  credentials, child ucount ownership, delayed recursive release, unshare,
+  proc-namespace callbacks, failure injection and recovery, and four
+  concurrent creators. The SMP4 adjacent boot passed the credential
+  lifecycle, namespace proxy lifecycle, common capability, and mount
+  namespace suites with 40 cases and no failures. No focused or adjacent run
+  reported a ``BUG``, ``WARNING:``, KASAN or KCSAN report, lock dependency
+  diagnosis, Oops, or unexpected panic. Production SMP1 and SMP4 completed
+  the vfork probe with ``VFORK_PROBE_EXIT=0``.
+
+  Symbol inspection shows that native images define all nine entries in
+  ``rust/kernel.o``. Native configurations retain the 57 helpers in
+  ``kernel/user_namespace.o``. The C table ``userns_operations`` directly
+  references the Rust callbacks. Fallback and C-only retain the original C
+  path and define no package helper. The Fallback Rust image defines no
+  package production entry. ``vmlinux.symvers`` contains only
+  ``__put_user_ns`` as a normal ``EXPORT_SYMBOL``. The other production
+  entries, all helpers, and all test controls remain unexported.
+
+  Risk: A wrong admission order can reserve quota before a depth rejection
+  or expose a namespace after a failed initialization. A wrong credential
+  publication order can leave a namespace without a valid reference or
+  inherited creator observation. A missed release step can retain id maps,
+  sysctls, keys, common state, an RCU view, quota, or a parent namespace. A
+  wrong install order can replace the credential namespace before privilege
+  validation. A wrong owner walk can escape the current hierarchy or return
+  an unreferenced owner. The exit condition is one production definition per
+  entry in every configuration class, unchanged layout and callback
+  contracts, the original export class, and a clean focused, adjacent,
+  diagnostic, ABI, and symbol matrix.
+
 Folio page-cache classification
   Status: ``migrated``.
 

@@ -1390,6 +1390,98 @@ The five production entries remain unexported. The 15 helpers, Rust test
 controls, and KUnit suite also remain unexported. The complete C
 implementation is selected by ``CONFIG_RUST_RSEQ_TRANSITION_STATE=n``.
 
+User namespace lifecycle and ownership state
+--------------------------------------------
+
+The package document is :doc:`native-wave6-user-namespace-state`.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - User namespace, credential, ucount, namespace, work, id-map, key, and
+       sysctl layouts
+     - Namespaces
+     - Shared randomized kernel and process layouts
+     - Focused native, fallback, and ABI checks
+   * - User namespace ucount accounting
+     - Namespaces
+     - Existing quota ownership and restore contract
+     - Admission, failure, release, and quota recovery cases
+   * - Namespace state mutex
+     - Namespaces
+     - Existing parent flag synchronization
+     - Creation and SMP4 concurrency cases
+   * - Task credential RCU lookup and namespace RCU free
+     - Namespaces
+     - Existing task and namespace traversal lifetime
+     - Get, install, release, and diagnostic cases
+   * - Namespace-tree add, remove, and parent reference operations
+     - Namespaces
+     - Existing tree ordering and recursive parent ownership
+     - Publication, release, and failure cases
+   * - User namespace cache and id-map allocation and release
+     - Memory
+     - Existing allocator and object-size contracts
+     - Failure, rollback, and symbol review
+   * - Security and capability policy callbacks
+     - Security
+     - Existing LSM and capability admission contracts
+     - Security failure, mapping, install, and owner cases
+   * - Credential field conversion
+     - Credentials
+     - Existing securebits, capability, key-auth, and namespace layout
+     - Creation, unshare, install, and adjacent credential tests
+   * - User namespace keyring and key cleanup
+     - Keys
+     - Existing key registration, semaphore, and release primitives
+     - Key-enabled creation and delayed release reviews
+   * - User namespace and persistent keyring sysctls
+     - Sysctl
+     - Existing setup, retirement, and persistent register ownership
+     - Successful creation and sysctl failure rollback
+   * - Work initialization and schedule operations
+     - Workqueue
+     - Existing delayed release execution contract
+     - Delayed release and quota restoration cases
+   * - Proc-namespace callback table
+     - Namespaces
+     - Existing proc-namespace ABI and callback argument contract
+     - Get, put, install, and owner cases
+   * - Complete C fallback
+     - Namespaces
+     - Disabled and C-only builds
+     - Fallback and C-only suite
+   * - Test-only failure controls
+     - Namespaces
+     - Observe 24 native creation, release, install, and owner stages
+     - Native focused suite
+
+The layout risk is an offset or size change in a user namespace, credential,
+ucount, namespace, work, id-map, key, or sysctl structure. The admission risk
+is quota before depth, a missing mapping or chroot check, or a discarded
+security result. The ordering risk is credential conversion before sysctl
+setup, tree publication before credential ownership, or RCU free before the
+last namespace reader leaves. The lifetime risk is a release path that drops
+quota without freeing the namespace or frees a parent before its final child
+reference.
+
+The exit condition for each boundary is a clean focused, adjacent,
+diagnostic, ABI, and symbol matrix after a layout or contract change. The
+helpers must retain one layout snapshot or publication, quota operation,
+policy query, allocation or free, credential field operation, namespace-tree
+operation, workqueue operation, or subsystem callback. A helper must not
+select admission, order publication, collect a parent, or forward a
+production entry to C.
+
+``__put_user_ns()`` remains a normal ``EXPORT_SYMBOL`` entry. The other eight
+production entries remain unexported. The 57 helpers, Rust test controls, and
+KUnit suite also remain unexported. The complete C implementation is selected
+by ``CONFIG_RUST_USER_NAMESPACE_STATE=n``.
+
 Pending boundaries
 ------------------
 

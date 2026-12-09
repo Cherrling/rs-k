@@ -22,6 +22,7 @@
 #include <linux/bsearch.h>
 #include <linux/sort.h>
 #include <linux/nstree.h>
+#include <linux/user-namespace-state-rust.h>
 
 static struct kmem_cache *user_ns_cachep __ro_after_init;
 static DEFINE_MUTEX(userns_state_mutex);
@@ -29,7 +30,11 @@ static DEFINE_MUTEX(userns_state_mutex);
 static bool new_idmap_permitted(const struct file *file,
 				struct user_namespace *ns, int cap_setid,
 				struct uid_gid_map *map);
+#ifndef CONFIG_RUST_USER_NAMESPACE_STATE
 static void free_user_ns(struct work_struct *work);
+#endif
+
+#ifndef CONFIG_RUST_USER_NAMESPACE_STATE
 
 static struct ucounts *inc_user_namespaces(struct user_namespace *ns, kuid_t uid)
 {
@@ -235,6 +240,365 @@ void __put_user_ns(struct user_namespace *ns)
 {
 	schedule_work(&ns->work);
 }
+
+#else /* CONFIG_RUST_USER_NAMESPACE_STATE */
+
+void rust_helper_userns_parent_snapshot(const struct cred *cred,
+					struct rust_userns_parent *snapshot)
+{
+	snapshot->parent = cred->user_ns;
+	snapshot->level = cred->user_ns->level;
+	snapshot->owner = cred->euid;
+	snapshot->group = cred->egid;
+}
+
+struct ucounts *
+rust_helper_userns_inc_user_namespaces(struct user_namespace *parent,
+				       kuid_t owner)
+{
+	return inc_ucount(parent, owner, UCOUNT_USER_NAMESPACES);
+}
+
+bool rust_helper_userns_current_chrooted(void)
+{
+	return current_chrooted();
+}
+
+bool rust_helper_userns_kuid_has_mapping(struct user_namespace *parent,
+					 kuid_t owner)
+{
+	return kuid_has_mapping(parent, owner);
+}
+
+bool rust_helper_userns_kgid_has_mapping(struct user_namespace *parent,
+					 kgid_t group)
+{
+	return kgid_has_mapping(parent, group);
+}
+
+int rust_helper_userns_security_create(struct cred *cred)
+{
+	return security_create_user_ns(cred);
+}
+
+struct user_namespace *rust_helper_userns_alloc(void)
+{
+	return kmem_cache_zalloc(user_ns_cachep, GFP_KERNEL);
+}
+
+bool rust_helper_userns_cred_has_setfcap(const struct cred *cred)
+{
+	return cap_raised(cred->cap_effective, CAP_SETFCAP);
+}
+
+void rust_helper_userns_set_parent_could_setfcap(struct user_namespace *ns,
+						 bool value)
+{
+	ns->parent_could_setfcap = value;
+}
+
+int rust_helper_userns_common_init(struct user_namespace *ns)
+{
+	return ns_common_init(ns);
+}
+
+void rust_helper_userns_set_identity(struct user_namespace *ns,
+				     const struct rust_userns_parent *snapshot)
+{
+	ns->parent = snapshot->parent;
+	ns->level = snapshot->level + 1;
+	ns->owner = snapshot->owner;
+	ns->group = snapshot->group;
+}
+
+void rust_helper_userns_init_work(struct user_namespace *ns,
+				  void (*release)(struct work_struct *work))
+{
+	INIT_WORK(&ns->work, release);
+}
+
+void rust_helper_userns_init_ucount_max(struct user_namespace *ns)
+{
+	int i;
+
+	for (i = 0; i < UCOUNT_COUNTS; i++)
+		ns->ucount_max[i] = INT_MAX;
+}
+
+unsigned long rust_helper_userns_rlimit(int type)
+{
+	return rlimit(type);
+}
+
+unsigned int rust_helper_userns_current_uid(void)
+{
+	return __kuid_val(current_uid());
+}
+
+struct user_namespace *rust_helper_userns_current_user_ns(void)
+{
+	return current_user_ns();
+}
+
+struct user_namespace *rust_helper_userns_init_user_ns(void)
+{
+	return &init_user_ns;
+}
+
+void rust_helper_userns_set_rlimit_max(struct user_namespace *ns,
+				       enum rlimit_type type,
+				       unsigned long value)
+{
+	set_userns_rlimit_max(ns, type, value);
+}
+
+void rust_helper_userns_set_ucounts(struct user_namespace *ns,
+				    struct ucounts *ucounts)
+{
+	ns->ucounts = ucounts;
+}
+
+unsigned long
+rust_helper_userns_inherit_flags(const struct user_namespace *parent)
+{
+	unsigned long flags;
+
+	mutex_lock(&userns_state_mutex);
+	flags = parent->flags;
+	mutex_unlock(&userns_state_mutex);
+	return flags;
+}
+
+void rust_helper_userns_set_flags(struct user_namespace *ns,
+				  unsigned long flags)
+{
+	ns->flags = flags;
+}
+
+void rust_helper_userns_init_keyrings(struct user_namespace *ns)
+{
+#ifdef CONFIG_KEYS
+	INIT_LIST_HEAD(&ns->keyring_name_list);
+	init_rwsem(&ns->keyring_sem);
+#else
+	(void)ns;
+#endif
+}
+
+bool rust_helper_userns_setup_sysctls(struct user_namespace *ns)
+{
+	return setup_userns_sysctls(ns);
+}
+
+void rust_helper_userns_schedule_release(struct user_namespace *ns)
+{
+	schedule_work(&ns->work);
+}
+
+void rust_helper_userns_tree_add(struct user_namespace *ns)
+{
+	ns_tree_add(ns);
+}
+
+unsigned int rust_helper_userns_cred_securebits(const struct cred *cred)
+{
+	return cred->securebits;
+}
+
+void rust_helper_userns_set_cred_securebits(struct cred *cred,
+					    unsigned int securebits)
+{
+	cred->securebits = securebits;
+}
+
+void rust_helper_userns_set_cred_capabilities(struct cred *cred)
+{
+	cred->cap_inheritable = CAP_EMPTY_SET;
+	cred->cap_permitted = CAP_FULL_SET;
+	cred->cap_effective = CAP_FULL_SET;
+	cred->cap_ambient = CAP_EMPTY_SET;
+	cred->cap_bset = CAP_FULL_SET;
+}
+
+void rust_helper_userns_drop_request_key_auth(struct cred *cred)
+{
+#ifdef CONFIG_KEYS
+	key_put(cred->request_key_auth);
+	cred->request_key_auth = NULL;
+#else
+	(void)cred;
+#endif
+}
+
+void rust_helper_userns_set_cred_user_ns(struct cred *cred,
+					 struct user_namespace *ns)
+{
+	cred->user_ns = ns;
+}
+
+struct user_namespace *rust_helper_userns_cred_user_ns(const struct cred *cred)
+{
+	return cred->user_ns;
+}
+
+void rust_helper_userns_put_persistent_register(struct user_namespace *ns)
+{
+#ifdef CONFIG_PERSISTENT_KEYRINGS
+	key_put(ns->persistent_keyring_register);
+#else
+	(void)ns;
+#endif
+}
+
+void rust_helper_userns_free_common(struct user_namespace *ns)
+{
+	ns_common_free(ns);
+}
+
+void rust_helper_userns_free_cache(struct user_namespace *ns)
+{
+	kmem_cache_free(user_ns_cachep, ns);
+}
+
+void rust_helper_userns_dec_user_namespaces(struct ucounts *ucounts)
+{
+	dec_ucount(ucounts, UCOUNT_USER_NAMESPACES);
+}
+
+struct user_namespace *rust_helper_userns_from_work(struct work_struct *work)
+{
+	return container_of(work, struct user_namespace, work);
+}
+
+struct user_namespace *
+rust_helper_userns_parent(const struct user_namespace *ns)
+{
+	return ns->parent;
+}
+
+struct ucounts *rust_helper_userns_ucounts(const struct user_namespace *ns)
+{
+	return ns->ucounts;
+}
+
+void rust_helper_userns_tree_remove(struct user_namespace *ns)
+{
+	ns_tree_remove(ns);
+}
+
+void rust_helper_userns_free_maps(struct user_namespace *ns)
+{
+	if (ns->gid_map.nr_extents > UID_GID_MAP_MAX_BASE_EXTENTS) {
+		kfree(ns->gid_map.forward);
+		kfree(ns->gid_map.reverse);
+	}
+	if (ns->uid_map.nr_extents > UID_GID_MAP_MAX_BASE_EXTENTS) {
+		kfree(ns->uid_map.forward);
+		kfree(ns->uid_map.reverse);
+	}
+	if (ns->projid_map.nr_extents > UID_GID_MAP_MAX_BASE_EXTENTS) {
+		kfree(ns->projid_map.forward);
+		kfree(ns->projid_map.reverse);
+	}
+}
+
+void rust_helper_userns_free_binfmt_misc(struct user_namespace *ns)
+{
+#if IS_ENABLED(CONFIG_BINFMT_MISC)
+	kfree(ns->binfmt_misc);
+#else
+	(void)ns;
+#endif
+}
+
+void rust_helper_userns_retire_sysctls(struct user_namespace *ns)
+{
+	retire_userns_sysctls(ns);
+}
+
+void rust_helper_userns_key_free(struct user_namespace *ns)
+{
+	key_free_user_ns(ns);
+}
+
+void rust_helper_userns_free_rcu(struct user_namespace *ns)
+{
+	/* Concurrent namespace-tree traversal depends on a grace period. */
+	kfree_rcu(ns, ns.ns_rcu);
+}
+
+bool rust_helper_userns_put_parent(struct user_namespace *parent)
+{
+	return ns_ref_put(parent);
+}
+
+struct user_namespace *rust_helper_userns_from_common(struct ns_common *ns)
+{
+	return to_user_ns(ns);
+}
+
+struct ns_common *rust_helper_userns_to_common(struct user_namespace *ns)
+{
+	return &ns->ns;
+}
+
+bool rust_helper_userns_thread_group_empty(void)
+{
+	return thread_group_empty(current);
+}
+
+bool rust_helper_userns_current_fs_single_user(void)
+{
+	return current->fs->users == 1;
+}
+
+bool rust_helper_userns_ns_capable_admin(struct user_namespace *ns)
+{
+	return ns_capable(ns, CAP_SYS_ADMIN);
+}
+
+struct cred *rust_helper_userns_nsset_cred(struct nsset *nsset)
+{
+	return nsset_cred(nsset);
+}
+
+struct user_namespace *rust_helper_userns_get(struct user_namespace *ns)
+{
+	return get_user_ns(ns);
+}
+
+void rust_helper_userns_put(struct user_namespace *ns)
+{
+	put_user_ns(ns);
+}
+
+int rust_helper_userns_set_cred_ucounts(struct cred *cred)
+{
+	return set_cred_ucounts(cred);
+}
+
+struct user_namespace *rust_helper_userns_task_get(struct task_struct *task)
+{
+	struct user_namespace *ns;
+
+	rcu_read_lock();
+	ns = get_user_ns(__task_cred(task)->user_ns);
+	rcu_read_unlock();
+	return ns;
+}
+
+struct user_namespace *rust_helper_userns_owner_callback(struct ns_common *ns)
+{
+	return ns->ops->owner(ns);
+}
+
+struct ns_common *rust_helper_userns_error_permission(void)
+{
+	return ERR_PTR(-EPERM);
+}
+
+#endif /* CONFIG_RUST_USER_NAMESPACE_STATE */
+
 EXPORT_SYMBOL(__put_user_ns);
 
 /*
@@ -1327,6 +1691,8 @@ bool current_in_userns(const struct user_namespace *target_ns)
 }
 EXPORT_SYMBOL(current_in_userns);
 
+#ifndef CONFIG_RUST_USER_NAMESPACE_STATE
+
 static struct ns_common *userns_get(struct task_struct *task)
 {
 	struct user_namespace *user_ns;
@@ -1399,6 +1765,8 @@ static struct user_namespace *userns_owner(struct ns_common *ns)
 {
 	return to_user_ns(ns)->parent;
 }
+
+#endif /* !CONFIG_RUST_USER_NAMESPACE_STATE */
 
 const struct proc_ns_operations userns_operations = {
 	.name		= "user",

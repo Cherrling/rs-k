@@ -180,6 +180,8 @@ mod pidfd_operation_state;
 mod process_vm_access_state;
 #[cfg(CONFIG_RUST_RSEQ_TRANSITION_STATE)]
 mod rseq_transition_state;
+#[cfg(CONFIG_RUST_USER_NAMESPACE_STATE)]
+mod user_namespace_state;
 pub mod faux;
 #[cfg(CONFIG_RUST_FDTABLE_LIFECYCLE)]
 mod fdtable_lifecycle;

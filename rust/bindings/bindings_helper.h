@@ -264,6 +264,8 @@
 #include <linux/pidfd-operation-state-rust.h>
 #include <linux/process-vm-access-state-rust.h>
 #include <linux/rseq-transition-state-rust.h>
+#include <linux/securebits.h>
+#include <linux/user-namespace-state-rust.h>
 #include <linux/signal-delivery-rust.h>
 #include <linux/signal-dequeue-rust.h>
 #include <linux/signal-exit-rust.h>
@@ -416,6 +418,12 @@ const unsigned long RUST_CONST_HELPER_GPU_BUDDY_TRIM_DISABLE = GPU_BUDDY_TRIM_DI
 
 const unsigned int RUST_CONST_HELPER_SB_FREEZE_LEVELS = SB_FREEZE_LEVELS;
 const unsigned long RUST_CONST_HELPER_SB_DEAD = SB_DEAD;
+
+const unsigned int RUST_CONST_HELPER_UCOUNT_RLIMIT_NPROC = UCOUNT_RLIMIT_NPROC;
+const unsigned int RUST_CONST_HELPER_UCOUNT_RLIMIT_MSGQUEUE = UCOUNT_RLIMIT_MSGQUEUE;
+const unsigned int RUST_CONST_HELPER_UCOUNT_RLIMIT_SIGPENDING = UCOUNT_RLIMIT_SIGPENDING;
+const unsigned int RUST_CONST_HELPER_UCOUNT_RLIMIT_MEMLOCK = UCOUNT_RLIMIT_MEMLOCK;
+const unsigned int RUST_CONST_HELPER_SECURE_ALL_UNPRIVILEGED = SECURE_ALL_UNPRIVILEGED;
 
 #if IS_ENABLED(CONFIG_ANDROID_BINDER_IPC_RUST)
 #include "../../drivers/android/binder/rust_binder.h"

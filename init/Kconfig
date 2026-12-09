@@ -2897,6 +2897,31 @@ config RUST_RSEQ_TRANSITION_STATE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_USER_NAMESPACE_STATE
+	bool "Rust implementation of user namespace state"
+	depends on RUST
+	depends on RUST_RSEQ_TRANSITION_STATE
+	depends on USER_NS
+	default y
+	help
+	  Use Rust to directly define user namespace creation,
+	  credential-transition, delayed-release, ownership, and proc-namespace
+	  operation state.
+
+	  Rust owns admission, quota acquisition, policy checks, object
+	  initialization, field publication, sysctl and credential commit,
+	  namespace-tree publication, failure unwind, recursive delayed release,
+	  installation validation, and owner ancestry selection.
+
+	  Shared credential, user namespace, id-map, ucount, namespace, work,
+	  key, and sysctl layouts, quota accounting, locks, RCU, allocation,
+	  security callbacks, capability checks, sysctl setup, key cleanup, and
+	  process-namespace callbacks remain in C. The complete C implementation
+	  remains available when this option is disabled.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_TASK_WORK
 	bool "Rust implementation of task work queues"
 	depends on RUST

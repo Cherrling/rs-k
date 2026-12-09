@@ -3343,6 +3343,22 @@ config RSEQ_TRANSITION_STATE_KUNIT_TEST
 
 	  If unsure, say N.
 
+config USER_NAMESPACE_STATE_KUNIT_TEST
+	bool "KUnit test for native user namespace state" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y
+	depends on USER_NS
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit coverage for user namespace creation,
+	  unshare credential preparation, namespace-tree publication, delayed
+	  recursive release, proc-namespace callbacks, owner lookup, failure
+	  recovery, and concurrent creation.
+
+	  The behavior cases run with the native Rust and C implementations.
+	  Native runs also verify the Rust stage counters and failure controls.
+
+	  If unsure, say N.
+
 config TASK_TEARDOWN_KUNIT_TEST
 	bool "KUnit test for final task resource teardown" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y

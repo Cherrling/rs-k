@@ -73,6 +73,7 @@ obj-$(CONFIG_WAIT_CHILD_STATE_KUNIT_TEST) += test_wait_child_state.o
 obj-$(CONFIG_PIDFD_OPERATION_STATE_KUNIT_TEST) += test_pidfd_operation_state.o
 obj-$(CONFIG_PROCESS_VM_ACCESS_STATE_KUNIT_TEST) += test_process_vm_access_state.o
 obj-$(CONFIG_RSEQ_TRANSITION_STATE_KUNIT_TEST) += test_rseq_transition_state.o
+obj-$(CONFIG_USER_NAMESPACE_STATE_KUNIT_TEST) += test_user_namespace_state.o
 obj-$(CONFIG_CRED_LIFECYCLE_KUNIT_TEST) += cred_lifecycle_kunit.o
 obj-$(CONFIG_NSPROXY_LIFECYCLE_KUNIT_TEST) += nsproxy_lifecycle_kunit.o
 obj-$(CONFIG_FILE_LIFECYCLE_KUNIT_TEST) += file_lifecycle_kunit.o

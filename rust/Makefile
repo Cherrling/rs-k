@@ -564,6 +564,7 @@ $(obj)/helpers/helpers.bc $(obj)/helpers/helpers_module.bc: $(src)/helpers/helpe
 # their EXPORT_SYMBOL() metadata, so the automatic Rust exporter must skip
 # them to avoid duplicate GPL exports.
 rust_non_gpl_exports := \
+	__put_user_ns \
 	task_cpu \
 	task_is_runnable \
 	set_tsk_need_resched \
@@ -1107,6 +1108,19 @@ rust_unexported_symbols := \
 	rust_rseq_transition_test_failure_count \
 	rust_rseq_transition_test_reset \
 	rust_rseq_transition_test_simulate_failure \
+	create_user_ns \
+	unshare_userns \
+	user_namespace_release \
+	userns_get \
+	userns_install \
+	userns_owner \
+	userns_put \
+	ns_get_owner \
+	rust_user_namespace_test_count \
+	rust_user_namespace_test_fail_next \
+	rust_user_namespace_test_failure_count \
+	rust_user_namespace_test_reset \
+	rust_user_namespace_test_simulate_failure \
 	kernel_clone \
 	clone3_args_valid \
 	rust_kernel_clone_state_test_reset \
