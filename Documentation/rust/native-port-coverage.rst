@@ -2739,6 +2739,53 @@ Keyring link state
   class, unchanged keyctl and export contracts, unchanged error precedence,
   and a clean focused, adjacent, diagnostic, ABI, and symbol matrix.
 
+Seccomp filter state
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-wave6-seccomp-filter-state`.
+
+  Rust directly defines ``__seccomp_permit_syscall()``, ``do_seccomp()``,
+  ``prctl_get_seccomp()``, and ``prctl_set_seccomp()``. Rust owns operation
+  and flag admission, native and compat filter-copy length and privilege
+  ordering, strict and filter mode selection, listener and thread
+  synchronization admission, filter path limits, publication and mode order,
+  action priority, errno truncation, trace rechecking, and skip selection. C
+  retains task, signal, seccomp, filter, listener, and BPF layouts, user
+  copying, capability queries, BPF construction and execution, locks,
+  registers, ptrace and signal delivery, audit, notifications, descriptor
+  operations, architecture side effects, and the complete fallback. Forty-two
+  narrow helpers expose one retained operation each.
+
+  Test: Native, KASAN, KCSAN, MGLRU, and PREEMPT_RT passed five cases on SMP1
+  and five cases on SMP4. Fallback and C-only passed four behavior cases at
+  each CPU count. Tests cover operation admission, strict mode and
+  ``TIF_NOTSC``, repeated filter and listener installation, duplicate
+  listeners, four concurrent installers, action classification, errno
+  truncation, failure injection, and all 50 native stages. The userspace
+  action probe passed errno, trace, trap, log, allow, user notification, both
+  kill actions, priority, and strict-mode ``SIGKILL``. No focused or adjacent
+  run reported a kernel diagnostic. The SMP4 adjacent runs passed commoncap,
+  credential lifecycle, capability transition, user namespace, unshare and
+  setns, and keyring link state with 42 cases. Production SMP1 and SMP4
+  completed the vfork probe with ``VFORK_PROBE_EXIT=0``.
+
+  Symbol inspection shows that native images define all four entries in
+  ``rust/kernel.o`` and all 42 helpers in ``kernel/seccomp.o``. Fallback and
+  C-only retain the original C path and define no package helper. The
+  Fallback Rust image defines no package production entry. No package
+  production entry, helper, test control, or test suite enters an export
+  table.
+
+  Risk: A wrong copy, length, or privilege order changes ``EFAULT``,
+  ``EINVAL``, and ``EACCES`` precedence. A missing strict-mode side effect
+  leaves user TSC access enabled. A wrong listener, synchronization, or
+  publication order can leak a descriptor or expose an invalid filter chain.
+  A wrong action priority or errno cap changes syscall results, and a wrong
+  trace recheck can evaluate stale syscall data. The exit condition is one
+  production definition per entry in every configuration class, unchanged
+  seccomp ABI and error precedence, and a clean focused, adjacent,
+  diagnostic, ABI, and symbol matrix.
+
 Folio page-cache classification
   Status: ``migrated``.
 

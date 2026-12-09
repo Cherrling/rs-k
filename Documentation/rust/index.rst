@@ -186,6 +186,7 @@ more details.
     native-wave6-pidfd-operation-state
     native-wave6-process-vm-access-state
     native-wave6-rseq-transition-state
+    native-wave6-seccomp-filter-state
     native-wave6-swap-slot-state
     native-wave6-wait-child-state
     native-wave6-percpu-allocator-state

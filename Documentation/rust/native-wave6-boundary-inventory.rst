@@ -1714,6 +1714,84 @@ exports of the lower-level link, unlink, move, and clear primitives remain in
 C. The complete C implementation is selected by
 ``CONFIG_RUST_KEYRING_LINK_STATE=n``.
 
+Seccomp filter state
+--------------------
+
+The package document is :doc:`native-wave6-seccomp-filter-state`.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - Task, signal, credential, seccomp, filter, listener, and notification
+       layouts
+     - Core kernel
+     - Shared process-security and lifetime layout
+     - Focused native, fallback, C-only, and ABI checks
+   * - Signal-handler and credential-guard locks
+     - Core kernel
+     - Existing interrupt and credential serialization contract
+     - Strict, TSYNC, SMP4, and lockdep cases
+   * - Native and compat ``sock_fprog`` copies
+     - Syscall ABI
+     - Existing 32-bit and 64-bit user-memory contract
+     - Invalid, empty, and filter-install cases
+   * - No-new-privileges and user-namespace capability queries
+     - Security
+     - Existing current credential and namespace policy
+     - Privilege and fallback cases
+   * - BPF allocation, validation, action cache, execution, and release
+     - BPF and Seccomp
+     - Existing classic BPF object and execution contract
+     - Filter, action, failure, and adjacent suites
+   * - Syscall register, ptrace, signal, audit, and process-exit operations
+     - Architecture, Core kernel, and Audit
+     - Existing syscall-entry and delivery ABI
+     - Action probe and diagnostic builds
+   * - Notification waits, files, descriptors, and user copying
+     - Seccomp
+     - Existing listener and notification ABI
+     - Listener, user notification, cleanup, and KASAN cases
+   * - Strict-mode syscall tables and TSC side effect
+     - Architecture and Seccomp
+     - Existing architecture primitive
+     - Strict mode and ``TIF_NOTSC`` cases
+   * - Thread-synchronization application
+     - Core kernel
+     - Existing task iteration and publication contract
+     - TSYNC success, error, and SMP4 cases
+   * - Complete C fallback
+     - Seccomp
+     - Disabled and C-only builds
+     - Fallback and C-only suite
+   * - Test-only failure controls
+     - Seccomp
+     - Observe 50 native operation and action stages
+     - Native focused suite
+
+The layout risk is an offset or size change in a task, seccomp, filter,
+listener, or BPF structure. The admission risk is a skipped no-new-privileges
+or capability check, an invalid flag combination, a duplicate listener, or an
+oversized filter path. The ordering risk is acquiring a lock before input
+admission, publishing a filter before its chain and flags are valid, assigning
+a mode before synchronization, or committing a listener on a failed
+transition. The action risk is a wrong priority, errno cap, trace recheck,
+signal, notification, audit, or skip decision.
+
+The exit condition for each boundary is a clean focused, adjacent,
+diagnostic, ABI, and symbol matrix after a layout or contract change. The
+helpers must retain one layout access, lock, user copy, capability query,
+allocation or release, BPF operation, register access, callback, or
+architecture primitive. A helper must not select operation, flags, action
+priority, trace recheck, publication order, or another production decision.
+
+All four production entries remain unexported. The 42 helpers, Rust test
+controls, and KUnit suite also remain unexported. The complete C
+implementation is selected by ``CONFIG_RUST_SECCOMP_FILTER_STATE=n``.
+
 Pending boundaries
 ------------------
 

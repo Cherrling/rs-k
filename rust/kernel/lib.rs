@@ -188,6 +188,8 @@ mod unshare_setns_state;
 mod capability_transition_state;
 #[cfg(CONFIG_RUST_KEYRING_LINK_STATE)]
 mod keyring_link_state;
+#[cfg(CONFIG_RUST_SECCOMP_FILTER_STATE)]
+mod seccomp_filter_state;
 pub mod faux;
 #[cfg(CONFIG_RUST_FDTABLE_LIFECYCLE)]
 mod fdtable_lifecycle;

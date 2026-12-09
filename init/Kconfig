@@ -2998,6 +2998,32 @@ config RUST_KEYRING_LINK_STATE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_SECCOMP_FILTER_STATE
+	bool "Rust implementation of seccomp filter state"
+	depends on RUST
+	depends on RUST_KEYRING_LINK_STATE
+	depends on SECCOMP_FILTER
+	depends on HAVE_ARCH_SECCOMP_FILTER
+	default y
+	help
+	  Use Rust to directly define seccomp operation dispatch, filter
+	  installation, mode transitions, and syscall-action selection.
+
+	  Rust owns operation and flag admission, no-new-privileges and
+	  capability preparation order, filter path limits, TSYNC error
+	  selection, filter flags and chain publication, mode assignment,
+	  action priority, errno truncation, trace rechecking, and skip
+	  selection.
+
+	  Shared task, signal, seccomp, filter, notification, and BPF layouts
+	  remain in C. C also retains signal and credential locks, BPF creation
+	  and execution, register access, capability checks, signal and ptrace
+	  delivery, audit output, notification waits, descriptor and file ABI,
+	  user copying, and the complete fallback.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_TASK_WORK
 	bool "Rust implementation of task work queues"
 	depends on RUST

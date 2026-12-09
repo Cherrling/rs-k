@@ -1151,6 +1151,17 @@ rust_unexported_symbols := \
 	rust_keyring_test_failure_count \
 	rust_keyring_test_reset \
 	rust_keyring_test_simulate_failure \
+	__seccomp_permit_syscall \
+	do_seccomp \
+	prctl_get_seccomp \
+	prctl_set_seccomp \
+	rust_seccomp_filter_state_test_classify \
+	rust_seccomp_filter_state_test_count \
+	rust_seccomp_filter_state_test_fail_next \
+	rust_seccomp_filter_state_test_failure_count \
+	rust_seccomp_filter_state_test_filter_data \
+	rust_seccomp_filter_state_test_reset \
+	rust_seccomp_filter_state_test_simulate_failure \
 	kernel_clone \
 	clone3_args_valid \
 	rust_kernel_clone_state_test_reset \

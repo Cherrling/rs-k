@@ -244,6 +244,7 @@
 #include <linux/sched/topology-rust.h>
 #include <linux/sched/rt.h>
 #include <linux/sched/wake_q.h>
+#include <linux/seccomp-filter-state-rust.h>
 #include <linux/security.h>
 #include <linux/semaphore-rust.h>
 #include <linux/serdev.h>

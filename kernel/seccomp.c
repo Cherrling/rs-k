@@ -25,6 +25,7 @@
 #include <linux/sched.h>
 #include <linux/sched/task_stack.h>
 #include <linux/seccomp.h>
+#include <linux/seccomp-filter-state-rust.h>
 #include <linux/slab.h>
 #include <linux/syscalls.h>
 #include <linux/sysctl.h>
@@ -462,6 +463,47 @@ static inline void seccomp_assign_mode(struct task_struct *task,
 	set_task_syscall_work(task, SECCOMP);
 }
 
+#ifdef CONFIG_RUST_SECCOMP_FILTER_STATE
+void rust_helper_seccomp_sighand_lock(void)
+{
+	spin_lock_irq(&current->sighand->siglock);
+}
+
+void rust_helper_seccomp_sighand_unlock(void)
+{
+	spin_unlock_irq(&current->sighand->siglock);
+}
+
+bool rust_helper_seccomp_may_assign_mode(unsigned long seccomp_mode)
+{
+	return seccomp_may_assign_mode(seccomp_mode);
+}
+
+void rust_helper_seccomp_assign_mode(unsigned long seccomp_mode,
+				     unsigned long flags)
+{
+	seccomp_assign_mode(current, seccomp_mode, flags);
+}
+
+void rust_helper_seccomp_assign_strict_mode(void)
+{
+#ifdef TIF_NOTSC
+	disable_TSC();
+#endif
+	seccomp_assign_mode(current, SECCOMP_MODE_STRICT, 0);
+}
+
+int rust_helper_seccomp_cred_guard_lock(void)
+{
+	return mutex_lock_killable(&current->signal->cred_guard_mutex);
+}
+
+void rust_helper_seccomp_cred_guard_unlock(void)
+{
+	mutex_unlock(&current->signal->cred_guard_mutex);
+}
+#endif
+
 #ifdef CONFIG_SECCOMP_FILTER
 /* Returns 1 if the parent is an ancestor of the child. */
 static int is_ancestor(struct seccomp_filter *parent,
@@ -660,13 +702,36 @@ static inline void seccomp_sync_threads(unsigned long flags)
 	}
 }
 
-/**
- * seccomp_prepare_filter: Prepares a seccomp filter for use.
- * @fprog: BPF program to install
- *
- * Returns filter on success or an ERR_PTR on failure.
- */
-static struct seccomp_filter *seccomp_prepare_filter(struct sock_fprog *fprog)
+#ifdef CONFIG_RUST_SECCOMP_FILTER_STATE
+long rust_helper_seccomp_can_sync_threads(void)
+{
+	return seccomp_can_sync_threads();
+}
+
+void rust_helper_seccomp_sync_threads(unsigned long flags)
+{
+	seccomp_sync_threads(flags);
+}
+#endif
+
+#ifndef CONFIG_RUST_SECCOMP_FILTER_STATE
+static int seccomp_filter_length_check(const struct sock_fprog *fprog)
+{
+	if (fprog->len == 0 || fprog->len > BPF_MAXINSNS)
+		return -EINVAL;
+
+	return 0;
+}
+#endif
+
+static bool seccomp_filter_allowed(void)
+{
+	return task_no_new_privs(current) ||
+	       ns_capable_noaudit(current_user_ns(), CAP_SYS_ADMIN);
+}
+
+static struct seccomp_filter *
+seccomp_prepare_filter_unchecked(struct sock_fprog *fprog)
 {
 	struct seccomp_filter *sfilter;
 	int ret;
@@ -676,21 +741,6 @@ static struct seccomp_filter *seccomp_prepare_filter(struct sock_fprog *fprog)
 #else
 		false;
 #endif
-
-	if (fprog->len == 0 || fprog->len > BPF_MAXINSNS)
-		return ERR_PTR(-EINVAL);
-
-	BUG_ON(INT_MAX / fprog->len < sizeof(struct sock_filter));
-
-	/*
-	 * Installing a seccomp filter requires that the task has
-	 * CAP_SYS_ADMIN in its namespace or be running with no_new_privs.
-	 * This avoids scenarios where unprivileged tasks can affect the
-	 * behavior of privileged children.
-	 */
-	if (!task_no_new_privs(current) &&
-			!ns_capable_noaudit(current_user_ns(), CAP_SYS_ADMIN))
-		return ERR_PTR(-EACCES);
 
 	/* Allocate a new seccomp_filter */
 	sfilter = kzalloc_obj(*sfilter, GFP_KERNEL | __GFP_NOWARN);
@@ -712,33 +762,133 @@ static struct seccomp_filter *seccomp_prepare_filter(struct sock_fprog *fprog)
 	return sfilter;
 }
 
+#ifndef CONFIG_RUST_SECCOMP_FILTER_STATE
+/**
+ * seccomp_prepare_filter: Prepares a seccomp filter for use.
+ * @fprog: BPF program to install
+ *
+ * Returns filter on success or an ERR_PTR on failure.
+ */
+static struct seccomp_filter *seccomp_prepare_filter(struct sock_fprog *fprog)
+{
+	int ret = seccomp_filter_length_check(fprog);
+
+	if (ret)
+		return ERR_PTR(ret);
+
+	/*
+	 * Installing a seccomp filter requires that the task has
+	 * CAP_SYS_ADMIN in its namespace or be running with no_new_privs.
+	 * This avoids scenarios where unprivileged tasks can affect the
+	 * behavior of privileged children.
+	 */
+	if (!seccomp_filter_allowed())
+		return ERR_PTR(-EACCES);
+
+	return seccomp_prepare_filter_unchecked(fprog);
+}
+#endif
+
+static int seccomp_copy_user_filter(const char __user *user_filter,
+				    struct sock_fprog *fprog)
+{
+#ifdef CONFIG_COMPAT
+	if (in_compat_syscall()) {
+		struct compat_sock_fprog fprog32;
+
+		if (copy_from_user(&fprog32, user_filter, sizeof(fprog32)))
+			return -EFAULT;
+		fprog->len = fprog32.len;
+		fprog->filter = compat_ptr(fprog32.filter);
+		return 0;
+	}
+#endif
+	if (copy_from_user(fprog, user_filter, sizeof(*fprog)))
+		return -EFAULT;
+	return 0;
+}
+
 /**
  * seccomp_prepare_user_filter - prepares a user-supplied sock_fprog
  * @user_filter: pointer to the user data containing a sock_fprog.
  *
- * Returns 0 on success and non-zero otherwise.
+ * Returns the prepared filter or an ERR_PTR on failure.
  */
+#ifndef CONFIG_RUST_SECCOMP_FILTER_STATE
 static struct seccomp_filter *
 seccomp_prepare_user_filter(const char __user *user_filter)
 {
 	struct sock_fprog fprog;
-	struct seccomp_filter *filter = ERR_PTR(-EFAULT);
+	int ret = seccomp_copy_user_filter(user_filter, &fprog);
 
-#ifdef CONFIG_COMPAT
-	if (in_compat_syscall()) {
-		struct compat_sock_fprog fprog32;
-		if (copy_from_user(&fprog32, user_filter, sizeof(fprog32)))
-			goto out;
-		fprog.len = fprog32.len;
-		fprog.filter = compat_ptr(fprog32.filter);
-	} else /* falls through to the if below. */
-#endif
-	if (copy_from_user(&fprog, user_filter, sizeof(fprog)))
-		goto out;
-	filter = seccomp_prepare_filter(&fprog);
-out:
-	return filter;
+	if (ret)
+		return ERR_PTR(ret);
+	return seccomp_prepare_filter(&fprog);
 }
+#endif
+
+#ifdef CONFIG_RUST_SECCOMP_FILTER_STATE
+int rust_helper_seccomp_copy_user_filter(const char __user *user_filter,
+					 struct sock_fprog *fprog)
+{
+	return seccomp_copy_user_filter(user_filter, fprog);
+}
+
+bool rust_helper_seccomp_filter_allowed(void)
+{
+	return seccomp_filter_allowed();
+}
+
+void rust_helper_seccomp_build_filter(struct sock_fprog *fprog,
+				      struct rust_seccomp_filter_result *result)
+{
+	struct seccomp_filter *filter;
+
+	filter = seccomp_prepare_filter_unchecked(fprog);
+	result->error = IS_ERR(filter) ? PTR_ERR(filter) : 0;
+	result->filter = result->error ? NULL : filter;
+}
+
+void rust_helper_seccomp_free_filter(struct seccomp_filter *filter)
+{
+	seccomp_filter_free(filter);
+}
+
+u32 rust_helper_seccomp_filter_program_len(const struct seccomp_filter *filter)
+{
+	return filter->prog->len;
+}
+
+struct seccomp_filter *rust_helper_seccomp_current_filter(void)
+{
+	return current->seccomp.filter;
+}
+
+struct seccomp_filter *
+rust_helper_seccomp_filter_prev(const struct seccomp_filter *filter)
+{
+	return filter->prev;
+}
+
+void rust_helper_seccomp_filter_set_flags(struct seccomp_filter *filter,
+					  bool log,
+					  bool wait_killable_recv)
+{
+	filter->log = log;
+	filter->wait_killable_recv = wait_killable_recv;
+}
+
+void rust_helper_seccomp_filter_attach_cancel(struct seccomp_filter *filter)
+{
+	filter->prev = NULL;
+}
+
+void rust_helper_seccomp_filter_publish(struct seccomp_filter *filter)
+{
+	current->seccomp.filter = filter;
+	atomic_inc(&current->seccomp.filter_count);
+}
+#endif
 
 #ifdef SECCOMP_ARCH_NATIVE
 static bool seccomp_uprobe_exception(struct seccomp_data *sd)
@@ -906,6 +1056,15 @@ static void seccomp_cache_prepare(struct seccomp_filter *sfilter)
 }
 #endif /* SECCOMP_ARCH_NATIVE */
 
+#ifdef CONFIG_RUST_SECCOMP_FILTER_STATE
+void rust_helper_seccomp_filter_attach_prepare(struct seccomp_filter *filter,
+					       struct seccomp_filter *prev)
+{
+	filter->prev = prev;
+	seccomp_cache_prepare(filter);
+}
+#endif
+
 /**
  * seccomp_attach_filter: validate and attach filter
  * @flags:  flags to change filter behavior
@@ -918,6 +1077,7 @@ static void seccomp_cache_prepare(struct seccomp_filter *sfilter)
  *     seccomp mode or did not have an ancestral seccomp filter
  *   - in NEW_LISTENER mode: the fd of the new listener
  */
+#ifndef CONFIG_RUST_SECCOMP_FILTER_STATE
 static long seccomp_attach_filter(unsigned int flags,
 				  struct seccomp_filter *filter)
 {
@@ -969,6 +1129,7 @@ static long seccomp_attach_filter(unsigned int flags,
 
 	return 0;
 }
+#endif
 
 static void __get_seccomp_filter(struct seccomp_filter *filter)
 {
@@ -1101,6 +1262,7 @@ void secure_computing_strict(int this_syscall)
 		BUG();
 }
 
+#ifndef CONFIG_RUST_SECCOMP_FILTER_STATE
 bool __seccomp_permit_syscall(void)
 {
 	int this_syscall = syscall_get_nr(current, current_pt_regs());
@@ -1108,6 +1270,7 @@ bool __seccomp_permit_syscall(void)
 	secure_computing_strict(this_syscall);
 	return true;
 }
+#endif
 #else
 
 #ifdef CONFIG_SECCOMP_FILTER
@@ -1257,6 +1420,7 @@ out:
 	return -1;
 }
 
+#ifndef CONFIG_RUST_SECCOMP_FILTER_STATE
 static bool __seccomp_filter(int this_syscall, const bool recheck_after_trace)
 {
 	u32 filter_ret, action;
@@ -1374,6 +1538,121 @@ skip:
 	seccomp_log(this_syscall, 0, action, match ? match->log : false);
 	return false;
 }
+#endif
+
+#ifdef CONFIG_RUST_SECCOMP_FILTER_STATE
+bool rust_helper_seccomp_ptrace_suspended(void)
+{
+	return IS_ENABLED(CONFIG_CHECKPOINT_RESTORE) &&
+	       unlikely(current->ptrace & PT_SUSPEND_SECCOMP);
+}
+
+int rust_helper_seccomp_mode(void)
+{
+	return current->seccomp.mode;
+}
+
+int rust_helper_seccomp_syscall_number(void)
+{
+	return syscall_get_nr(current, current_pt_regs());
+}
+
+void rust_helper_seccomp_read_barrier(void)
+{
+	/* Pairs with filter publication before syscall entry. */
+	smp_rmb();
+}
+
+void rust_helper_seccomp_populate_data(struct seccomp_data *sd)
+{
+	populate_seccomp_data(sd);
+}
+
+u32 rust_helper_seccomp_run_filters(const struct seccomp_data *sd,
+				    struct seccomp_filter **match)
+{
+	return seccomp_run_filters(sd, match);
+}
+
+void rust_helper_seccomp_set_errno(u32 data)
+{
+	syscall_set_return_value(current, current_pt_regs(), -(long)data, 0);
+}
+
+void rust_helper_seccomp_force_trap(int this_syscall, u32 data)
+{
+	syscall_rollback(current, current_pt_regs());
+	force_sig_seccomp(this_syscall, data, false);
+}
+
+int rust_helper_seccomp_trace(int this_syscall, u32 data,
+			      int *next_syscall)
+{
+	if (!ptrace_event_enabled(current, PTRACE_EVENT_SECCOMP)) {
+		/* Seccomp trace uses ENOSYS when no tracer handles the event. */
+		syscall_set_return_value(current, current_pt_regs(),
+					 RUST_SECCOMP_TRACE_ENOSYS, 0);
+		return RUST_SECCOMP_TRACE_SKIP;
+	}
+
+	ptrace_event(PTRACE_EVENT_SECCOMP, data);
+	if (fatal_signal_pending(current))
+		return RUST_SECCOMP_TRACE_SKIP;
+
+	*next_syscall = syscall_get_nr(current, current_pt_regs());
+	if (*next_syscall < 0)
+		return RUST_SECCOMP_TRACE_SKIP;
+
+	return RUST_SECCOMP_TRACE_RECHECK;
+}
+
+int rust_helper_seccomp_user_notification(int this_syscall,
+					  struct seccomp_filter *match,
+					  const struct seccomp_data *sd)
+{
+	return seccomp_do_user_notification(this_syscall, match, sd);
+}
+
+void rust_helper_seccomp_log(int this_syscall, long signr, u32 action,
+			     bool requested)
+{
+	seccomp_log(this_syscall, signr, action, requested);
+}
+
+bool rust_helper_seccomp_filter_log(const struct seccomp_filter *filter)
+{
+	return filter->log;
+}
+
+void rust_helper_seccomp_kill(int this_syscall, u32 data, u32 action)
+{
+	current->seccomp.mode = SECCOMP_MODE_DEAD;
+	seccomp_log(this_syscall, SIGSYS, action, true);
+	if (action != SECCOMP_RET_KILL_THREAD ||
+	    (atomic_read(&current->signal->live) == 1)) {
+		syscall_rollback(current, current_pt_regs());
+		force_sig_seccomp(this_syscall, data, true);
+	} else {
+		do_exit(SIGSYS);
+	}
+}
+
+void rust_helper_seccomp_strict(int this_syscall)
+{
+	__secure_computing_strict(this_syscall);
+}
+
+void __noreturn rust_helper_seccomp_dead_mode(void)
+{
+	WARN_ON_ONCE(1);
+	do_exit(SIGKILL);
+}
+
+void __noreturn rust_helper_seccomp_invalid_mode(void)
+{
+	BUG();
+}
+#endif
 #else
 static bool __seccomp_filter(int this_syscall, const bool recheck_after_trace)
 {
@@ -1383,6 +1662,7 @@ static bool __seccomp_filter(int this_syscall, const bool recheck_after_trace)
 }
 #endif
 
+#ifndef CONFIG_RUST_SECCOMP_FILTER_STATE
 bool __seccomp_permit_syscall(void)
 {
 	int mode = current->seccomp.mode;
@@ -1409,12 +1689,15 @@ bool __seccomp_permit_syscall(void)
 		BUG();
 	}
 }
+#endif
 #endif /* CONFIG_HAVE_ARCH_SECCOMP_FILTER */
 
+#ifndef CONFIG_RUST_SECCOMP_FILTER_STATE
 long prctl_get_seccomp(void)
 {
 	return current->seccomp.mode;
 }
+#endif
 
 /**
  * seccomp_set_mode_strict: internal function for setting strict seccomp
@@ -1423,6 +1706,7 @@ long prctl_get_seccomp(void)
  *
  * Returns 0 on success or -EINVAL on failure.
  */
+#ifndef CONFIG_RUST_SECCOMP_FILTER_STATE
 static long seccomp_set_mode_strict(void)
 {
 	const unsigned long seccomp_mode = SECCOMP_MODE_STRICT;
@@ -1444,6 +1728,7 @@ out:
 
 	return ret;
 }
+#endif
 
 #ifdef CONFIG_SECCOMP_FILTER
 static void seccomp_notify_free(struct seccomp_filter *filter)
@@ -1916,6 +2201,51 @@ out:
 	return ret;
 }
 
+#ifdef CONFIG_RUST_SECCOMP_FILTER_STATE
+void rust_helper_seccomp_prepare_listener(struct seccomp_filter *filter,
+					  struct rust_seccomp_listener *listener)
+{
+	struct file *file;
+	int fd;
+
+	fd = get_unused_fd_flags(O_CLOEXEC);
+	if (fd < 0) {
+		listener->error = fd;
+		listener->fd = -1;
+		listener->file = NULL;
+		return;
+	}
+
+	file = init_listener(filter);
+	if (IS_ERR(file)) {
+		put_unused_fd(fd);
+		listener->error = PTR_ERR(file);
+		listener->fd = -1;
+		listener->file = NULL;
+		return;
+	}
+
+	listener->error = 0;
+	listener->fd = fd;
+	listener->file = file;
+}
+
+void rust_helper_seccomp_abort_listener(struct rust_seccomp_listener *listener,
+					struct seccomp_filter *filter)
+{
+	listener->file->private_data = NULL;
+	fput(listener->file);
+	put_unused_fd(listener->fd);
+	seccomp_notify_detach(filter);
+}
+
+long rust_helper_seccomp_commit_listener(struct rust_seccomp_listener *listener)
+{
+	fd_install(listener->fd, listener->file);
+	return listener->fd;
+}
+#endif
+
 /*
  * Does @new_child have a listener while an ancestor also has a listener?
  * If so, we'll want to reject this filter.
@@ -1924,7 +2254,7 @@ out:
  * Note that @new_child is not hooked up to its parent at this point yet, so
  * we use current->seccomp.filter.
  */
-static bool has_duplicate_listener(struct seccomp_filter *new_child)
+static bool has_duplicate_listener(const struct seccomp_filter *new_child)
 {
 	struct seccomp_filter *cur;
 
@@ -1941,6 +2271,13 @@ static bool has_duplicate_listener(struct seccomp_filter *new_child)
 	return false;
 }
 
+#ifdef CONFIG_RUST_SECCOMP_FILTER_STATE
+bool rust_helper_seccomp_duplicate_listener(const struct seccomp_filter *filter)
+{
+	return has_duplicate_listener(filter);
+}
+#endif
+
 /**
  * seccomp_set_mode_filter: internal function for setting seccomp filter
  * @flags:  flags to change filter behavior
@@ -1954,6 +2291,7 @@ static bool has_duplicate_listener(struct seccomp_filter *new_child)
  *
  * Returns 0 on success or -EINVAL on failure.
  */
+#ifndef CONFIG_RUST_SECCOMP_FILTER_STATE
 static long seccomp_set_mode_filter(unsigned int flags,
 				    const char __user *filter)
 {
@@ -2052,6 +2390,7 @@ out_free:
 	seccomp_filter_free(prepared);
 	return ret;
 }
+#endif
 #else
 static inline long seccomp_set_mode_filter(unsigned int flags,
 					   const char __user *filter)
@@ -2098,7 +2437,20 @@ static long seccomp_get_notif_sizes(void __user *usizes)
 	return 0;
 }
 
+#ifdef CONFIG_RUST_SECCOMP_FILTER_STATE
+long rust_helper_seccomp_get_action_avail(const void __user *uaction)
+{
+	return seccomp_get_action_avail(uaction);
+}
+
+long rust_helper_seccomp_get_notif_sizes(void __user *usizes)
+{
+	return seccomp_get_notif_sizes(usizes);
+}
+#endif
+
 /* Common entry point for both prctl and syscall. */
+#ifndef CONFIG_RUST_SECCOMP_FILTER_STATE
 static long do_seccomp(unsigned int op, unsigned int flags,
 		       void __user *uargs)
 {
@@ -2123,6 +2475,7 @@ static long do_seccomp(unsigned int op, unsigned int flags,
 		return -EINVAL;
 	}
 }
+#endif
 
 SYSCALL_DEFINE3(seccomp, unsigned int, op, unsigned int, flags,
 			 void __user *, uargs)
@@ -2137,6 +2490,7 @@ SYSCALL_DEFINE3(seccomp, unsigned int, op, unsigned int, flags,
  *
  * Returns 0 on success or -EINVAL on failure.
  */
+#ifndef CONFIG_RUST_SECCOMP_FILTER_STATE
 long prctl_set_seccomp(unsigned long seccomp_mode, void __user *filter)
 {
 	unsigned int op;
@@ -2163,6 +2517,7 @@ long prctl_set_seccomp(unsigned long seccomp_mode, void __user *filter)
 	/* prctl interface doesn't have flags, so they are always zero. */
 	return do_seccomp(op, 0, uargs);
 }
+#endif
 
 #if defined(CONFIG_SECCOMP_FILTER) && defined(CONFIG_CHECKPOINT_RESTORE)
 static struct seccomp_filter *get_nth_filter(struct task_struct *task,
