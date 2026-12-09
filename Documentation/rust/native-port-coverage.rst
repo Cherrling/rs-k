@@ -2829,6 +2829,12 @@ Syscall audit state
   audit state and context ABI, unchanged filter and record order, and a clean
   focused, adjacent, diagnostic, ABI, and symbol matrix.
 
+  The integrated Stage J gate reran all six Stage J suites in Native,
+  Fallback, C-only, KASAN, KCSAN, MGLRU, and PREEMPT_RT configurations.
+  Each configuration ran at SMP1 and SMP4. The 14 boots selected 400 Stage J
+  cases, passed all 400, and skipped none. The adjacent security matrix passed
+  28 cases. Stage J is recorded in :doc:`native-wave6-stage-j`.
+
 Folio page-cache classification
   Status: ``migrated``.
 

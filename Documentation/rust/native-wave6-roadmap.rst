@@ -177,6 +177,8 @@ Stage J moves process-security state and its failure rollback.
 Twenty-four of the 60 mandatory packages are complete. Stage J has completed
 all six of its packages.
 
+The integrated Stage J gate is recorded in :doc:`native-wave6-stage-j`.
+
 Stage K: address spaces, VFS objects, and file locks
 ----------------------------------------------------
 
