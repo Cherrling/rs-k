@@ -1229,6 +1229,86 @@ The nine production entries remain unexported. The 39 helpers, Rust test
 controls, and KUnit suite also remain unexported. The complete C
 implementation is selected by ``CONFIG_RUST_PIDFD_OPERATION_STATE=n``.
 
+Remote process-memory access state
+----------------------------------
+
+The package document is :doc:`native-wave6-process-vm-access-state`.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - Iovec, iterator, task, mm, page, and VMA layouts
+     - MM
+     - Shared process, memory, and user-copy storage
+     - Focused native and fallback cases
+   * - User iovec import and compat conversion
+     - User access
+     - Existing iovec and compatibility ABI
+     - Validation and compat build review
+   * - Iovec and temporary page-array allocation
+     - Allocator
+     - Existing kernel allocation primitive and failure contract
+     - Heap-boundary and failure cases
+   * - Task lookup and reference lifetime
+     - Process
+     - Existing process lifetime rules
+     - Lookup, cleanup, and concurrency cases
+   * - Address-space access and mm reference lifetime
+     - Process
+     - Existing ptrace and mm lifetime rules
+     - Access, cleanup, and diagnostic matrix
+   * - Mmap read locking
+     - MM
+     - Existing address-space synchronization
+     - KCSAN, lockdep, and SMP4 cases
+   * - Remote page pinning and dirty publication
+     - MM
+     - Existing GUP and remote-memory contract
+     - Read, write, partial-copy, and batch cases
+   * - Page-copy iterator primitives
+     - User access
+     - Existing page and iterator copy contract
+     - Content, partial, and adjacent iov tests
+   * - Remote page unpinning
+     - MM
+     - Existing pinned-page release contract
+     - Native failure control and diagnostic matrix
+   * - Syscall ABI wrappers
+     - Syscall
+     - Existing readv and writev compatibility entry points
+     - Native ABI, fallback, and C-only symbol checks
+   * - Complete C fallback
+     - MM
+     - Disabled and C-only builds
+     - Fallback and C-only suite
+   * - Test-only failure controls
+     - MM
+     - Observe 13 native stages and cleanup order
+     - Native focused suite
+
+The layout risk is an iovec, iterator, task, mm, page, or VMA offset change
+that makes Rust read or update the wrong state. The size risk is a wrong page
+count or temporary-array capacity. The lifetime risk is a missing task or mm
+release, leaked page array, or retained pinned page. The ordering risk is a
+copy after unlock with an invalid mapping, dirty publication before copy, or
+unpin before dirty publication. The ABI risk is a local or remote iovec
+length, direction, or compatibility mismatch.
+
+The exit condition for each boundary is a clean focused, adjacent,
+diagnostic, ABI, and symbol matrix after a layout or contract change. The
+helpers must retain one iterator query, lock, compatibility query, or task
+reference operation. A helper must not import vectors, choose a page batch,
+own a reference, copy a page, publish dirtiness, convert a result, or forward
+a production entry to C.
+
+The four production entries remain unexported. The five helpers, Rust test
+controls, and KUnit suite also remain unexported. The complete C
+implementation is selected by ``CONFIG_RUST_PROCESS_VM_ACCESS_STATE=n``.
+
 Pending boundaries
 ------------------
 

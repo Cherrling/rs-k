@@ -2428,6 +2428,55 @@ Pidfd operation state
   configuration class, unchanged layout and callback contracts, and a clean
   focused, diagnostic, ABI, and symbol matrix.
 
+Remote process-memory access state
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-wave6-process-vm-access-state`.
+
+  Rust directly defines ``process_vm_rw_pages()``,
+  ``process_vm_rw_single_vec()``, ``process_vm_rw_core()``, and
+  ``process_vm_rw()``. Rust owns request validation, local and remote iovec
+  import order, page-count selection, stack and temporary page-array
+  lifetime, task and mm reference ownership, remote-vector traversal,
+  mmap-lock scope, page-pinning batches, copy direction, dirty publication,
+  unpinning, partial-result conversion, failure observation, and cleanup
+  order. C retains the iovec, iterator, task, mm, page, and VMA layouts,
+  user and compat iovec copying, local iterator construction, task and mm
+  lookup primitives, mmap locking, remote pinning, page copying, dirty
+  unpinning, the syscall wrappers, and the complete fallback. Five narrow
+  helpers expose the iterator count, mmap read lock, mmap read unlock,
+  compatibility query, and task release.
+
+  Test: Native, KASAN, KCSAN, MGLRU, and PREEMPT_RT passed six cases on SMP1
+  and six cases on SMP4. Fallback and C-only passed five behavior cases at
+  each CPU count. The 14 focused boots passed 80 cases with no failures or
+  skips. Tests cover reads, writes, partial copies, invalid requests, legacy
+  oversized iovec handling, a 1025-page temporary-array boundary, failure
+  injection at all 13 native stages, and four concurrent workers. KASAN,
+  lockdep, and focused KCSAN runs reported no package diagnostics.
+  Adjacent Native SMP4 runs passed ``mm_lifetime`` 6 of 6, ``dup_mmap``
+  2 of 2, and ``vma_state`` 9 of 9 cases.
+  Production SMP1 and SMP4 reached the expected missing-root-filesystem
+  panic with KUnit disabled.
+
+  Symbol inspection shows that native images define all four entries in
+  ``rust/kernel.o``. Native configurations retain the five helpers in
+  ``mm/process_vm_access.o``. The x86-64 and compat syscall wrappers directly
+  relocate to the native entry. Fallback and C-only retain the original C
+  path and define no package helper. No package production, helper,
+  test-control, or test-suite symbol enters an export table. The Production
+  image contains no package test control.
+
+  Risk: A wrong iovec order can copy in the wrong direction. A wrong page
+  count or temporary-array size can overrun storage. A missing task or mm
+  reference can access a freed address space. A wrong mmap-lock scope or pin
+  batch can race address-space changes. A missed dirty publication can lose
+  remote writes. A missed unpin can retain pages. A wrong partial-result rule
+  can hide copied bytes or report uncopied bytes. The exit condition is one
+  production definition per entry in every configuration class, unchanged
+  layout and callback contracts, and a clean focused, diagnostic, ABI, and
+  symbol matrix.
+
 Folio page-cache classification
   Status: ``migrated``.
 

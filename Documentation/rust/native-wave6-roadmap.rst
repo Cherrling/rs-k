@@ -134,13 +134,13 @@ process-memory access, and restartable-sequence state.
      - Complete
    * - ``process-vm-access-state``
      - Remote process-memory access and partial-copy state
-     - Pending
+     - Complete
    * - ``rseq-transition-state``
      - Restartable-sequence registration and execution transitions
      - Pending
 
-Sixteen of the 60 mandatory packages are complete. Stage I has completed
-four of its six packages.
+Seventeen of the 60 mandatory packages are complete. Stage I has completed
+five of its six packages.
 
 Stage J: namespaces, capabilities, keys, security, and audit
 ------------------------------------------------------------

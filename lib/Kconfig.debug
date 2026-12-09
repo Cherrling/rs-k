@@ -3311,6 +3311,22 @@ config PIDFD_OPERATION_STATE_KUNIT_TEST
 
 	  If unsure, say N.
 
+config PROCESS_VM_ACCESS_STATE_KUNIT_TEST
+	bool "KUnit test for native process memory access state" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y
+	depends on CROSS_MEMORY_ATTACH
+	depends on MMU
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit coverage for process_vm_readv(),
+	  process_vm_writev(), remote-page pinning, partial copies, cleanup,
+	  failure recovery, and concurrent operations.
+
+	  The behavior cases use user mappings in the current process. Native
+	  runs also verify the Rust stage counters and failure controls.
+
+	  If unsure, say N.
+
 config TASK_TEARDOWN_KUNIT_TEST
 	bool "KUnit test for final task resource teardown" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y

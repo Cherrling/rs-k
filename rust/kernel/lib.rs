@@ -176,6 +176,8 @@ mod execve_transition;
 mod wait_child_state;
 #[cfg(CONFIG_RUST_PIDFD_OPERATION_STATE)]
 mod pidfd_operation_state;
+#[cfg(CONFIG_RUST_PROCESS_VM_ACCESS_STATE)]
+mod process_vm_access_state;
 pub mod faux;
 #[cfg(CONFIG_RUST_FDTABLE_LIFECYCLE)]
 mod fdtable_lifecycle;

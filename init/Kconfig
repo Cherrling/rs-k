@@ -2850,6 +2850,31 @@ config RUST_PIDFD_OPERATION_STATE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_PROCESS_VM_ACCESS_STATE
+	bool "Rust implementation of process memory access state"
+	depends on RUST
+	depends on RUST_PIDFD_OPERATION_STATE
+	depends on CROSS_MEMORY_ATTACH
+	default y
+	help
+	  Use Rust to directly define process_vm_readv() and
+	  process_vm_writev() request validation, remote-page access,
+	  partial-copy, and cleanup state.
+
+	  Rust owns local and remote iovec import order, page-count selection,
+	  temporary page-array allocation, task and mm reference lifetime,
+	  remote vector traversal, page pinning, copy direction, dirty
+	  publication, unpinning, and partial-result conversion.
+
+	  The iovec, task, mm, page, and iterator layouts, user copying,
+	  iovec import and allocation, mmap locking, remote page pinning, page
+	  copying, dirty unpinning, task and mm references, compatibility
+	  selection, and complete C implementation remain in C when this
+	  option is disabled.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_TASK_WORK
 	bool "Rust implementation of task work queues"
 	depends on RUST

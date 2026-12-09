@@ -1088,6 +1088,15 @@ rust_unexported_symbols := \
 	rust_pidfd_operation_state_test_failure_count \
 	rust_pidfd_operation_state_test_reset \
 	rust_pidfd_operation_state_test_simulate_failure \
+	process_vm_rw \
+	process_vm_rw_core \
+	process_vm_rw_pages \
+	process_vm_rw_single_vec \
+	rust_process_vm_access_test_count \
+	rust_process_vm_access_test_fail_next \
+	rust_process_vm_access_test_failure_count \
+	rust_process_vm_access_test_reset \
+	rust_process_vm_access_test_simulate_failure \
 	kernel_clone \
 	clone3_args_valid \
 	rust_kernel_clone_state_test_reset \

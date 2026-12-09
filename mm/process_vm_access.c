@@ -14,6 +14,9 @@
 #include <linux/ptrace.h>
 #include <linux/slab.h>
 #include <linux/syscalls.h>
+#include <linux/process-vm-access-state-rust.h>
+
+#ifndef CONFIG_RUST_PROCESS_VM_ACCESS_STATE
 
 /**
  * process_vm_rw_pages - read/write pages from task specified
@@ -24,11 +27,11 @@
  * @vm_write: 0 means copy from, 1 means copy to
  * Returns 0 on success, error code otherwise
  */
-static int process_vm_rw_pages(struct page **pages,
-			       unsigned offset,
-			       size_t len,
-			       struct iov_iter *iter,
-			       int vm_write)
+int process_vm_rw_pages(struct page **pages,
+			unsigned int offset,
+			size_t len,
+			struct iov_iter *iter,
+			int vm_write)
 {
 	/* Do the copy for each page */
 	while (len && iov_iter_count(iter)) {
@@ -70,13 +73,13 @@ static int process_vm_rw_pages(struct page **pages,
  * @vm_write: 0 means copy from, 1 means copy to
  * Returns 0 on success or on failure error code
  */
-static int process_vm_rw_single_vec(unsigned long addr,
-				    unsigned long len,
-				    struct iov_iter *iter,
-				    struct page **process_pages,
-				    struct mm_struct *mm,
-				    struct task_struct *task,
-				    int vm_write)
+int process_vm_rw_single_vec(unsigned long addr,
+			     unsigned long len,
+			     struct iov_iter *iter,
+			     struct page **process_pages,
+			     struct mm_struct *mm,
+			     struct task_struct *task,
+			     int vm_write)
 {
 	unsigned long pa = addr & PAGE_MASK;
 	unsigned long start_offset = addr - pa;
@@ -148,10 +151,10 @@ static int process_vm_rw_single_vec(unsigned long addr,
  *  return less bytes than expected if an error occurs during the copying
  *  process.
  */
-static ssize_t process_vm_rw_core(pid_t pid, struct iov_iter *iter,
-				  const struct iovec *rvec,
-				  unsigned long riovcnt,
-				  unsigned long flags, int vm_write)
+ssize_t process_vm_rw_core(pid_t pid, struct iov_iter *iter,
+			   const struct iovec *rvec,
+			   unsigned long riovcnt,
+			   unsigned long flags, int vm_write)
 {
 	struct task_struct *task;
 	struct page *pp_stack[PVM_MAX_PP_ARRAY_COUNT];
@@ -251,12 +254,12 @@ free_proc_pages:
  *  return less bytes than expected if an error occurs during the copying
  *  process.
  */
-static ssize_t process_vm_rw(pid_t pid,
-			     const struct iovec __user *lvec,
-			     unsigned long liovcnt,
-			     const struct iovec __user *rvec,
-			     unsigned long riovcnt,
-			     unsigned long flags, int vm_write)
+ssize_t process_vm_rw(pid_t pid,
+		      const struct iovec __user *lvec,
+		      unsigned long liovcnt,
+		      const struct iovec __user *rvec,
+		      unsigned long riovcnt,
+		      unsigned long flags, int vm_write)
 {
 	struct iovec iovstack_l[UIO_FASTIOV];
 	struct iovec iovstack_r[UIO_FASTIOV];
@@ -288,6 +291,37 @@ free_iov_l:
 	kfree(iov_l);
 	return rc;
 }
+
+#endif /* !CONFIG_RUST_PROCESS_VM_ACCESS_STATE */
+
+#ifdef CONFIG_RUST_PROCESS_VM_ACCESS_STATE
+
+size_t rust_helper_process_vm_iov_iter_count(const struct iov_iter *iter)
+{
+	return iov_iter_count(iter);
+}
+
+void rust_helper_process_vm_mmap_read_lock(struct mm_struct *mm)
+{
+	mmap_read_lock(mm);
+}
+
+void rust_helper_process_vm_mmap_read_unlock(struct mm_struct *mm)
+{
+	mmap_read_unlock(mm);
+}
+
+bool rust_helper_process_vm_in_compat_syscall(void)
+{
+	return in_compat_syscall();
+}
+
+void rust_helper_process_vm_put_task_struct(struct task_struct *task)
+{
+	put_task_struct(task);
+}
+
+#endif /* CONFIG_RUST_PROCESS_VM_ACCESS_STATE */
 
 SYSCALL_DEFINE6(process_vm_readv, pid_t, pid, const struct iovec __user *, lvec,
 		unsigned long, liovcnt, const struct iovec __user *, rvec,

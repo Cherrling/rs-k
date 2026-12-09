@@ -9837,6 +9837,7 @@ T:	git git://git.kernel.org/pub/scm/linux/kernel/git/kees/linux.git for-next/exe
 F:	Documentation/rust/native-wave6-execve-loader-state.rst
 F:	Documentation/rust/native-wave6-kernel-clone-state.rst
 F:	Documentation/rust/native-wave6-pidfd-operation-state.rst
+F:	Documentation/rust/native-wave6-process-vm-access-state.rst
 F:	Documentation/rust/native-wave6-wait-child-state.rst
 F:	Documentation/userspace-api/ELF.rst
 F:	fs/*binfmt_*.c
@@ -9849,6 +9850,7 @@ F:	include/linux/elf.h
 F:	include/linux/execve-loader-state-rust.h
 F:	include/linux/kernel-clone-state-rust.h
 F:	include/linux/pidfd-operation-state-rust.h
+F:	include/linux/process-vm-access-state-rust.h
 F:	include/linux/wait-child-state-rust.h
 F:	include/uapi/linux/auxvec.h
 F:	include/uapi/linux/binfmts.h
@@ -9857,11 +9859,13 @@ F:	kernel/fork.c
 F:	lib/tests/test_execve_loader_state.c
 F:	lib/tests/test_kernel_clone_state.c
 F:	lib/tests/test_pidfd_operation_state.c
+F:	lib/tests/test_process_vm_access_state.c
 F:	lib/tests/test_wait_child_state.c
 F:	mm/vma_exec.c
 F:	rust/kernel/execve_loader_state.rs
 F:	rust/kernel/kernel_clone_state.rs
 F:	rust/kernel/pidfd_operation_state.rs
+F:	rust/kernel/process_vm_access_state.rs
 F:	rust/kernel/wait_child_state.rs
 F:	tools/testing/selftests/exec/
 N:	asm/elf.h
@@ -24540,6 +24544,7 @@ F:	Documentation/rust/native-wave6-cma-area-state.rst
 F:	Documentation/rust/native-wave6-execve-loader-state.rst
 F:	Documentation/rust/native-wave6-kernel-clone-state.rst
 F:	Documentation/rust/native-wave6-pidfd-operation-state.rst
+F:	Documentation/rust/native-wave6-process-vm-access-state.rst
 F:	Documentation/rust/native-wave6-wait-child-state.rst
 F:	Documentation/rust/native-wave6-memcg-lru-state.rst
 F:	Documentation/rust/native-wave6-memcg-obj-charge-state.rst
@@ -24583,6 +24588,7 @@ F:	include/linux/eventpoll-ready-list-rust.h
 F:	include/linux/execve-loader-state-rust.h
 F:	include/linux/execve-transition-rust.h
 F:	include/linux/pidfd-operation-state-rust.h
+F:	include/linux/process-vm-access-state-rust.h
 F:	include/linux/wait-child-state-rust.h
 F:	include/linux/fd-file-rcu-rust.h
 F:	include/linux/futex-rust.h
@@ -24718,6 +24724,7 @@ F:	lib/tests/test_dup_task_struct.c
 F:	lib/tests/test_execve_loader_state.c
 F:	lib/tests/test_execve_transition.c
 F:	lib/tests/test_pidfd_operation_state.c
+F:	lib/tests/test_process_vm_access_state.c
 F:	lib/tests/test_wait_child_state.c
 F:	lib/tests/test_fd_file_rcu_state.c
 F:	lib/tests/test_futex_robust_list_exit.c
@@ -24819,6 +24826,7 @@ F:	rust/kernel/eventpoll_ready_list.rs
 F:	rust/kernel/execve_loader_state.rs
 F:	rust/kernel/execve_transition.rs
 F:	rust/kernel/pidfd_operation_state.rs
+F:	rust/kernel/process_vm_access_state.rs
 F:	rust/kernel/wait_child_state.rs
 F:	rust/kernel/fd_file_rcu_state.rs
 F:	rust/kernel/futex_wait_wake.rs
