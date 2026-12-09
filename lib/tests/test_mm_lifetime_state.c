@@ -25,6 +25,16 @@ static bool mm_lifetime_state_test_wait_for(atomic_t *counter, int target)
 	return atomic_read(counter) >= target;
 }
 
+static void mm_lifetime_state_test_idle_until_stopped(void)
+{
+	while (!kthread_should_stop()) {
+		set_current_state(TASK_IDLE);
+		if (!kthread_should_stop())
+			schedule();
+	}
+	__set_current_state(TASK_RUNNING);
+}
+
 static struct mm_struct *mm_lifetime_state_test_alloc(struct kunit *test)
 {
 	struct mm_struct *mm = mm_alloc();
@@ -176,6 +186,7 @@ static int mm_flags_toggle_worker(void *data)
 	}
 
 	atomic_inc(&worker->done);
+	mm_lifetime_state_test_idle_until_stopped();
 	return 0;
 }
 
@@ -279,21 +290,26 @@ static int mm_flags_exchange_worker(void *data)
 
 		atomic_inc(worker->ready);
 		if (!mm_lifetime_state_test_wait_for(worker->ready,
-						     MM_FLAGS_TEST_WORKERS))
+						     MM_FLAGS_TEST_WORKERS)) {
+			mm_lifetime_state_test_idle_until_stopped();
 			return -EINTR;
+		}
 
 		if (!mm_flags_test_and_set(MMF_UNSTABLE, worker->mm))
 			atomic_inc(worker->set_wins);
 		atomic_inc(worker->set_done);
 		if (!mm_lifetime_state_test_wait_for(worker->set_done,
-						     MM_FLAGS_TEST_WORKERS))
+						     MM_FLAGS_TEST_WORKERS)) {
+			mm_lifetime_state_test_idle_until_stopped();
 			return -EINTR;
+		}
 
 		if (mm_flags_test_and_clear(MMF_UNSTABLE, worker->mm))
 			atomic_inc(worker->clear_wins);
 		atomic_inc(worker->round_done);
 	}
 
+	mm_lifetime_state_test_idle_until_stopped();
 	return 0;
 }
 
