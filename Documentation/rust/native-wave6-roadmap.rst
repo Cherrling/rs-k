@@ -142,6 +142,8 @@ process-memory access, and restartable-sequence state.
 Eighteen of the 60 mandatory packages are complete. Stage I has completed
 all six of its packages.
 
+The integrated Stage I gate is recorded in :doc:`native-wave6-stage-i`.
+
 Stage J: namespaces, capabilities, keys, security, and audit
 ------------------------------------------------------------
 

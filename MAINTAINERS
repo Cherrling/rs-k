@@ -24561,6 +24561,7 @@ F:	Documentation/rust/native-wave6-slab-cache-shrink-state.rst
 F:	Documentation/rust/native-wave6-slab-sheaf-state.rst
 F:	Documentation/rust/native-wave6-stage-g.rst
 F:	Documentation/rust/native-wave6-stage-h.rst
+F:	Documentation/rust/native-wave6-stage-i.rst
 F:	Documentation/rust/native-wave6-swap-slot-state.rst
 F:	Documentation/rust/native-wave6-vmalloc-space-state.rst
 F:	Documentation/rust/native-wave6-zone-watermark-state.rst

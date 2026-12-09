@@ -2529,6 +2529,12 @@ Restartable-sequence transition state
   layout and syscall contracts, and a clean focused, diagnostic, ABI, and
   symbol matrix.
 
+  The integrated Stage I gate reran all six Stage I suites in Native,
+  Fallback, C-only, KASAN, KCSAN, MGLRU, and PREEMPT_RT configurations.
+  Each configuration ran at SMP1 and SMP4. The 14 boots selected 564 cases,
+  passed 557, skipped seven expected SMP1 concurrency cases, and reported no
+  failure. Stage I is recorded in :doc:`native-wave6-stage-i`.
+
 Folio page-cache classification
   Status: ``migrated``.
 

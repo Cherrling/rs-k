@@ -192,6 +192,7 @@ more details.
     native-wave6-slab-sheaf-state
     native-wave6-stage-g
     native-wave6-stage-h
+    native-wave6-stage-i
     native-wave6-vmalloc-space-state
     native-wave6-zone-watermark-state
     native-port-coverage
