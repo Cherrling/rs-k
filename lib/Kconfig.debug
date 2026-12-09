@@ -3327,6 +3327,22 @@ config PROCESS_VM_ACCESS_STATE_KUNIT_TEST
 
 	  If unsure, say N.
 
+config RSEQ_TRANSITION_STATE_KUNIT_TEST
+	bool "KUnit test for native restartable-sequence transition state" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y
+	depends on RSEQ
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit coverage for restartable-sequence
+	  registration, re-registration, unregistration, ABI version and
+	  feature selection, reset, failure recovery, and concurrent
+	  per-task transitions.
+
+	  The behavior cases run with the native Rust and C implementations.
+	  Native runs also verify the Rust stage counters and failure controls.
+
+	  If unsure, say N.
+
 config TASK_TEARDOWN_KUNIT_TEST
 	bool "KUnit test for final task resource teardown" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y

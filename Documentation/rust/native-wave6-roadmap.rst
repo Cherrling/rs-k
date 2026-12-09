@@ -137,10 +137,10 @@ process-memory access, and restartable-sequence state.
      - Complete
    * - ``rseq-transition-state``
      - Restartable-sequence registration and execution transitions
-     - Pending
+     - Complete
 
-Seventeen of the 60 mandatory packages are complete. Stage I has completed
-five of its six packages.
+Eighteen of the 60 mandatory packages are complete. Stage I has completed
+all six of its packages.
 
 Stage J: namespaces, capabilities, keys, security, and audit
 ------------------------------------------------------------

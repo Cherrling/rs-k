@@ -2875,6 +2875,28 @@ config RUST_PROCESS_VM_ACCESS_STATE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_RSEQ_TRANSITION_STATE
+	bool "Rust implementation of restartable-sequence transition state"
+	depends on RUST
+	depends on RUST_PROCESS_VM_ACCESS_STATE
+	depends on RSEQ
+	default y
+	help
+	  Use Rust to directly define restartable-sequence registration,
+	  unregistration, re-registration, length validation, and syscall
+	  dispatch state.
+
+	  Rust owns registration ordering, ABI version selection, time-slice
+	  feature selection, user-area initialization, task-state publication,
+	  reset ordering, and error recovery.
+
+	  The rseq and task layouts, user access, signal delivery, event
+	  primitives, time-slice extension, and complete C implementation
+	  remain in C when this option is disabled.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_TASK_WORK
 	bool "Rust implementation of task work queues"
 	depends on RUST

@@ -76,6 +76,7 @@
 #include <linux/prctl.h>
 #include <linux/ratelimit.h>
 #include <linux/rseq_entry.h>
+#include <linux/rseq-transition-state-rust.h>
 #include <linux/sched.h>
 #include <linux/syscalls.h>
 #include <linux/uaccess.h>
@@ -387,6 +388,8 @@ void rseq_syscall(struct pt_regs *regs)
 }
 #endif
 
+#ifndef CONFIG_RUST_RSEQ_TRANSITION_STATE
+
 static bool rseq_reset_ids(void)
 {
 	struct rseq __user *rseq = current->rseq.usrptr;
@@ -541,10 +544,8 @@ static bool rseq_length_valid(struct rseq __user *rseq, unsigned int rseq_len)
 
 #define RSEQ_FLAGS_SUPPORTED	(RSEQ_FLAG_SLICE_EXT_DEFAULT_ON)
 
-/*
- * sys_rseq - Register or unregister restartable sequences for the caller thread.
- */
-SYSCALL_DEFINE4(rseq, struct rseq __user *, rseq, u32, rseq_len, int, flags, u32, sig)
+long rseq_transition_operation(struct rseq __user *rseq, u32 rseq_len,
+			       int flags, u32 sig)
 {
 	if (flags & RSEQ_FLAG_UNREGISTER)
 		return rseq_unregister(rseq, rseq_len, flags, sig);
@@ -560,6 +561,128 @@ SYSCALL_DEFINE4(rseq, struct rseq __user *, rseq, u32, rseq_len, int, flags, u32
 
 	return rseq_register(rseq, rseq_len, flags, sig);
 }
+
+#endif /* !CONFIG_RUST_RSEQ_TRANSITION_STATE */
+
+/*
+ * sys_rseq - Register or unregister restartable sequences for the caller thread.
+ */
+SYSCALL_DEFINE4(rseq, struct rseq __user *, rseq, u32, rseq_len, int, flags, u32, sig)
+{
+	return rseq_transition_operation(rseq, rseq_len, flags, sig);
+}
+
+#ifdef CONFIG_RUST_RSEQ_TRANSITION_STATE
+
+struct task_struct *rust_helper_rseq_current(void)
+{
+	return current;
+}
+
+bool rust_helper_rseq_access_ok(const struct rseq __user *rseq, u32 rseq_len)
+{
+	return access_ok(rseq, rseq_len);
+}
+
+bool rust_helper_rseq_initialize_user(struct rseq __user *rseq,
+				      u32 feature_flags, u8 version)
+{
+	scoped_user_write_access(rseq, efault) {
+		unsafe_put_user(0UL, &rseq->rseq_cs, efault);
+		unsafe_put_user(feature_flags, &rseq->flags, efault);
+		unsafe_put_user(RSEQ_CPU_ID_UNINITIALIZED,
+				&rseq->cpu_id_start, efault);
+		unsafe_put_user(RSEQ_CPU_ID_UNINITIALIZED, &rseq->cpu_id,
+				efault);
+		unsafe_put_user(0U, &rseq->node_id, efault);
+		unsafe_put_user(0U, &rseq->mm_cid, efault);
+		if (version > 1 && IS_ENABLED(CONFIG_RSEQ_SLICE_EXTENSION))
+			unsafe_put_user(0U, &rseq->slice_ctrl.all, efault);
+	}
+	return true;
+
+efault:
+	return false;
+}
+
+bool rust_helper_rseq_reset_ids(struct rseq __user *rseq)
+{
+	scoped_user_rw_access(rseq, efault) {
+		unsafe_put_user(0, &rseq->cpu_id_start, efault);
+		unsafe_put_user(RSEQ_CPU_ID_UNINITIALIZED, &rseq->cpu_id,
+				efault);
+		unsafe_put_user(0, &rseq->node_id, efault);
+		unsafe_put_user(0, &rseq->mm_cid, efault);
+	}
+	return true;
+
+efault:
+	return false;
+}
+
+void rust_helper_rseq_force_sigsegv(void)
+{
+	force_sig(SIGSEGV);
+}
+
+void rust_helper_rseq_get_registration(struct rust_rseq_registration *reg)
+{
+	reg->usrptr = current->rseq.usrptr;
+	reg->len = current->rseq.len;
+	reg->sig = current->rseq.sig;
+	reg->version = current->rseq.event.has_rseq;
+}
+
+void rust_helper_rseq_set_registration(const struct rust_rseq_registration *reg)
+{
+	current->rseq.usrptr = reg->usrptr;
+	current->rseq.len = reg->len;
+	current->rseq.sig = reg->sig;
+}
+
+void rust_helper_rseq_set_version(struct task_struct *task, u8 version)
+{
+	task->rseq.event.has_rseq = version;
+}
+
+void rust_helper_rseq_reset(struct task_struct *task)
+{
+	rseq_reset(task);
+}
+
+void rust_helper_rseq_force_update(void)
+{
+	rseq_force_update();
+}
+
+bool rust_helper_rseq_generic_irq_entry(void)
+{
+	return IS_ENABLED(CONFIG_GENERIC_IRQ_ENTRY);
+}
+
+bool rust_helper_rseq_slice_extension_enabled(void)
+{
+	return rseq_slice_extension_enabled();
+}
+
+void rust_helper_rseq_set_slice_enabled(struct task_struct *task, bool enabled)
+{
+#ifdef CONFIG_RSEQ_SLICE_EXTENSION
+	task->rseq.slice.state.enabled = enabled;
+#endif
+}
+
+unsigned int rust_helper_rseq_alloc_align(void)
+{
+	return rseq_alloc_align();
+}
+
+unsigned int rust_helper_rseq_feature_size(void)
+{
+	return offsetof(struct rseq, end);
+}
+
+#endif /* CONFIG_RUST_RSEQ_TRANSITION_STATE */
 
 #ifdef CONFIG_RSEQ_SLICE_EXTENSION
 struct slice_timer {

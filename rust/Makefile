@@ -1097,6 +1097,16 @@ rust_unexported_symbols := \
 	rust_process_vm_access_test_failure_count \
 	rust_process_vm_access_test_reset \
 	rust_process_vm_access_test_simulate_failure \
+	rseq_register \
+	rseq_reregister \
+	rseq_length_valid \
+	rseq_transition_operation \
+	rseq_unregister \
+	rust_rseq_transition_test_count \
+	rust_rseq_transition_test_fail_next \
+	rust_rseq_transition_test_failure_count \
+	rust_rseq_transition_test_reset \
+	rust_rseq_transition_test_simulate_failure \
 	kernel_clone \
 	clone3_args_valid \
 	rust_kernel_clone_state_test_reset \

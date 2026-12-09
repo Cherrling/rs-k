@@ -1309,6 +1309,87 @@ The four production entries remain unexported. The five helpers, Rust test
 controls, and KUnit suite also remain unexported. The complete C
 implementation is selected by ``CONFIG_RUST_PROCESS_VM_ACCESS_STATE=n``.
 
+Restartable-sequence transition state
+-------------------------------------
+
+The package document is :doc:`native-wave6-rseq-transition-state`.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - Rseq, event, ID, and task layouts
+     - Process
+     - Shared syscall, task, and user-area storage
+     - Focused native, fallback, and ABI checks
+   * - User rseq field initialization and ID reset
+     - User access
+     - Existing bounded user-write contract
+     - Validation, unregister, and fault cases
+   * - User-access fault-region selection
+     - User access
+     - Existing exception-table control flow
+     - Native failure control and symbol review
+   * - Unrecoverable user-area signal delivery
+     - Signal
+     - Existing SIGSEGV termination primitive
+     - Unregister reset-fault review
+   * - Generic IRQ and time-slice compile-time selection
+     - Architecture
+     - Existing build-time ABI and feature gates
+     - Native, KASAN, KCSAN, MGLRU, and RT matrix
+   * - Time-slice runtime static key
+     - Scheduler
+     - Existing feature availability state
+     - Feature-on and feature-off registrations
+   * - Registration, slice, and version publication
+     - Process
+     - Existing current-task state storage
+     - Publication-order and SMP4 cases
+   * - IRQ-protected task-state reset
+     - Process
+     - Existing task teardown primitive
+     - Unregister, failure, and diagnostic cases
+   * - Exit-to-user update activation
+     - Process
+     - Existing return-to-user event contract
+     - Registration and adjacent return-path checks
+   * - Syscall ABI wrappers
+     - Syscall
+     - Existing native and compat rseq entry points
+     - Native, fallback, C-only, and disassembly checks
+   * - Complete C fallback
+     - Process
+     - Disabled and C-only builds
+     - Fallback and C-only suite
+   * - Test-only failure controls
+     - Process
+     - Observe nine native stages and recovery
+     - Native focused suite
+
+The layout risk is an rseq, event, ID, task, or publication-field offset
+change that makes Rust read or update the wrong state. The ABI risk is a
+wrong flag precedence, length, alignment, version, or feature rule. The
+ordering risk is a user field after task publication, version before pointer
+or slice state, task reset before user IDs, or a missed exit update. The
+lifetime risk is a retained task registration after successful unregister or
+an unsafe reset after a user-access fault.
+
+The exit condition for each boundary is a clean focused, adjacent,
+diagnostic, ABI, and symbol matrix after a layout or contract change. The
+helpers must retain one layout query, user-access operation, registration
+snapshot or publication, signal operation, compile-time selection, runtime
+feature query, reset, or exit-update operation. A helper must not select a
+transition, validate flags or lengths, choose a version, order a reset,
+convert a failure result, or forward a production entry to C.
+
+The five production entries remain unexported. The 15 helpers, Rust test
+controls, and KUnit suite also remain unexported. The complete C
+implementation is selected by ``CONFIG_RUST_RSEQ_TRANSITION_STATE=n``.
+
 Pending boundaries
 ------------------
 

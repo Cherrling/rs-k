@@ -2477,6 +2477,58 @@ Remote process-memory access state
   layout and callback contracts, and a clean focused, diagnostic, ABI, and
   symbol matrix.
 
+Restartable-sequence transition state
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-wave6-rseq-transition-state`.
+
+  Rust directly defines ``rseq_transition_operation()``,
+  ``rseq_register()``, ``rseq_unregister()``, ``rseq_reregister()``, and
+  ``rseq_length_valid()``. Rust owns register, unregister, and re-registration
+  dispatch order, flag validation, user-area admission, original and extended
+  ABI length and alignment checks, ABI version selection, time-slice feature
+  selection, user-area initialization order, registration and version
+  publication, exit-update activation, registration lookup, error selection,
+  user ID reset order, task reset order, and failure recovery. C retains the
+  rseq, event, ID, and task layouts, user copying and fault regions, signal
+  delivery, generic IRQ and time-slice compile-time selection, the runtime
+  time-slice key, IRQ-protected task reset, exit-to-user event raising, the
+  syscall wrappers, and the complete fallback. Fifteen narrow helpers expose
+  one current-task query, user-access operation, field snapshot or
+  publication, signal operation, layout value, compile-time selection, or
+  runtime feature query each.
+
+  Test: Native, KASAN, KCSAN, MGLRU, and PREEMPT_RT passed four cases on SMP1
+  and four cases on SMP4. Fallback and C-only passed three behavior cases at
+  each CPU count. The 14 focused boots passed 52 cases with no failures or
+  skips. Tests cover registration, re-registration, unregistration, original
+  and extended areas, validation precedence, ABI version and time-slice
+  advertisement, failure controls at all nine native stages, recovery, and
+  four concurrent registrations. Native, KASAN, and PREEMPT_RT exercised the
+  time-slice extension. KCSAN and MGLRU exercised extended registration with
+  the feature disabled. Focused KCSAN runs used ``nohz=off``. KASAN, KCSAN,
+  and lockdep runs reported no package diagnostics. Production SMP1 and SMP4
+  reached the expected missing-root-filesystem panic with KUnit disabled.
+
+  Symbol inspection shows that native images define all five entries in
+  ``rust/kernel.o``. Native configurations retain the 15 helpers in
+  ``kernel/rseq.o``. The x86-64 and compat rseq syscall wrappers directly
+  relocate to the native transition entry. Fallback and C-only retain the
+  original C path and define no package helper. No package production,
+  helper, test-control, or test-suite symbol enters an export table. The
+  Production image contains no package test control.
+
+  Risk: A wrong flag precedence can make an unregister request take the
+  ordinary registration path. A wrong length or alignment rule can admit an
+  invalid user area. A wrong user initialization order can expose stale
+  fields. A publication before pointer, length, signature, slice, or version
+  can make a partial registration visible. A missed exit update can leave
+  user IDs stale. A wrong reset order can write through an invalid pointer or
+  retain task state after a clean user reset. The exit condition is one
+  production definition per entry in every configuration class, unchanged
+  layout and syscall contracts, and a clean focused, diagnostic, ABI, and
+  symbol matrix.
+
 Folio page-cache classification
   Status: ``migrated``.
 

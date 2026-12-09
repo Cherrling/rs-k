@@ -263,6 +263,7 @@
 #include <linux/wait-child-state-rust.h>
 #include <linux/pidfd-operation-state-rust.h>
 #include <linux/process-vm-access-state-rust.h>
+#include <linux/rseq-transition-state-rust.h>
 #include <linux/signal-delivery-rust.h>
 #include <linux/signal-dequeue-rust.h>
 #include <linux/signal-exit-rust.h>
