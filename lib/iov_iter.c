@@ -12,6 +12,248 @@
 #include <linux/scatterlist.h>
 #include <linux/instrumented.h>
 #include <linux/iov_iter.h>
+#include <linux/iov-iter-state-rust.h>
+
+#ifdef CONFIG_RUST_IOV_ITER_STATE
+void rust_helper_iov_iter_init(struct iov_iter *i, unsigned int direction,
+			       const struct iovec *iov, unsigned long nr_segs,
+			       size_t count)
+{
+	WARN_ON(direction & ~(READ | WRITE));
+	*i = (struct iov_iter){
+		.iter_type = ITER_IOVEC,
+		.nofault = false,
+		.data_source = direction,
+		.__iov = iov,
+		.nr_segs = nr_segs,
+		.iov_offset = 0,
+		.count = count,
+	};
+}
+
+void rust_helper_iov_iter_init_kvec(struct iov_iter *i, unsigned int direction,
+				    const struct kvec *kvec,
+				    unsigned long nr_segs, size_t count)
+{
+	WARN_ON(direction & ~(READ | WRITE));
+	*i = (struct iov_iter){
+		.iter_type = ITER_KVEC,
+		.data_source = direction,
+		.kvec = kvec,
+		.nr_segs = nr_segs,
+		.iov_offset = 0,
+		.count = count,
+	};
+}
+
+void rust_helper_iov_iter_init_bvec(struct iov_iter *i, unsigned int direction,
+				    const struct bio_vec *bvec,
+				    unsigned long nr_segs, size_t count)
+{
+	WARN_ON(direction & ~(READ | WRITE));
+	*i = (struct iov_iter){
+		.iter_type = ITER_BVEC,
+		.data_source = direction,
+		.bvec = bvec,
+		.nr_segs = nr_segs,
+		.iov_offset = 0,
+		.count = count,
+	};
+}
+
+void rust_helper_iov_iter_init_folioq(struct iov_iter *i,
+				      unsigned int direction,
+				      const struct folio_queue *folioq,
+				      unsigned int first_slot,
+				      unsigned int offset, size_t count)
+{
+	BUG_ON(direction & ~1);
+	*i = (struct iov_iter){
+		.iter_type = ITER_FOLIOQ,
+		.data_source = direction,
+		.folioq = folioq,
+		.folioq_slot = first_slot,
+		.count = count,
+		.iov_offset = offset,
+	};
+}
+
+void rust_helper_iov_iter_init_xarray(struct iov_iter *i,
+				      unsigned int direction,
+				      struct xarray *xarray, loff_t start,
+				      size_t count)
+{
+	BUG_ON(direction & ~1);
+	*i = (struct iov_iter){
+		.iter_type = ITER_XARRAY,
+		.data_source = direction,
+		.xarray = xarray,
+		.xarray_start = start,
+		.count = count,
+		.iov_offset = 0,
+	};
+}
+
+void rust_helper_iov_iter_init_discard(struct iov_iter *i,
+				       unsigned int direction, size_t count)
+{
+	BUG_ON(direction != READ);
+	*i = (struct iov_iter){
+		.iter_type = ITER_DISCARD,
+		.data_source = false,
+		.count = count,
+		.iov_offset = 0,
+	};
+}
+
+void rust_helper_iov_iter_init_ubuf(struct iov_iter *i, unsigned int direction,
+				    void __user *buf, size_t count)
+{
+	iov_iter_ubuf(i, direction, buf, count);
+}
+
+bool rust_helper_iov_iter_access_ok(const void __user *buf, size_t len)
+{
+	return access_ok(buf, len);
+}
+
+size_t rust_helper_iov_iter_max_rw_count(void)
+{
+	return MAX_RW_COUNT;
+}
+
+size_t rust_helper_iov_iter_vec_len(const struct iov_iter *i,
+				    unsigned long index)
+{
+	switch (i->iter_type) {
+	case ITER_IOVEC:
+	case ITER_KVEC:
+		return iter_iov(i)[index].iov_len;
+	case ITER_BVEC:
+		return i->bvec[index].bv_len;
+	default:
+		BUG();
+		return 0;
+	}
+}
+
+void rust_helper_iov_iter_vec_select(struct iov_iter *i, unsigned long index,
+				     size_t offset)
+{
+	if (i->iter_type == ITER_BVEC)
+		i->bvec += index;
+	else
+		i->__iov += index;
+	i->nr_segs -= index;
+	i->iov_offset = offset;
+}
+
+size_t rust_helper_iov_iter_vec_prev_len(const struct iov_iter *i)
+{
+	switch (i->iter_type) {
+	case ITER_IOVEC:
+	case ITER_KVEC:
+		return (iter_iov(i) - 1)->iov_len;
+	case ITER_BVEC:
+		return (i->bvec - 1)->bv_len;
+	default:
+		BUG();
+		return 0;
+	}
+}
+
+void rust_helper_iov_iter_vec_select_prev(struct iov_iter *i, size_t offset)
+{
+	if (i->iter_type == ITER_BVEC)
+		i->bvec--;
+	else
+		i->__iov--;
+	i->nr_segs++;
+	i->iov_offset = offset;
+}
+
+void rust_helper_iov_iter_folioq_advance_start(struct iov_iter *i)
+{
+	const struct folio_queue *folioq = i->folioq;
+	unsigned int slot = i->folioq_slot;
+
+	if (slot >= folioq_nr_slots(folioq)) {
+		folioq = folioq->next;
+		slot = 0;
+	}
+	i->folioq = folioq;
+	i->folioq_slot = slot;
+}
+
+size_t rust_helper_iov_iter_folioq_size(const struct iov_iter *i)
+{
+	return folioq_folio_size(i->folioq, i->folioq_slot);
+}
+
+void rust_helper_iov_iter_folioq_advance_slot(struct iov_iter *i)
+{
+	const struct folio_queue *folioq = i->folioq;
+	unsigned int slot = i->folioq_slot;
+
+	slot++;
+	if (slot >= folioq_nr_slots(folioq) && folioq->next) {
+		folioq = folioq->next;
+		slot = 0;
+	}
+	i->folioq = folioq;
+	i->folioq_slot = slot;
+}
+
+size_t rust_helper_iov_iter_folioq_revert_slot(struct iov_iter *i)
+{
+	const struct folio_queue *folioq = i->folioq;
+	unsigned int slot = i->folioq_slot;
+
+	if (slot == 0) {
+		folioq = folioq->prev;
+		slot = folioq_nr_slots(folioq);
+	}
+	slot--;
+	i->folioq = folioq;
+	i->folioq_slot = slot;
+	return folioq_folio_size(folioq, slot);
+}
+
+bool rust_helper_iov_iter_revert_limit_ok(size_t unroll)
+{
+	return !WARN_ON(unroll > MAX_RW_COUNT);
+}
+
+void rust_helper_iov_iter_revert_bug(void)
+{
+	BUG();
+}
+
+bool rust_helper_iov_iter_restore_type_ok(const struct iov_iter *i)
+{
+	if (WARN_ON_ONCE(!iov_iter_is_bvec(i) && !iter_is_iovec(i) &&
+			 !iter_is_ubuf(i)) &&
+	    !iov_iter_is_kvec(i))
+		return false;
+	return true;
+}
+
+void rust_helper_iov_iter_restore_apply(struct iov_iter *i,
+					const struct iov_iter_state *state)
+{
+	i->iov_offset = state->iov_offset;
+	i->count = state->count;
+	if (iter_is_ubuf(i))
+		return;
+
+	BUILD_BUG_ON(sizeof(struct iovec) != sizeof(struct kvec));
+	if (iov_iter_is_bvec(i))
+		i->bvec -= state->nr_segs - i->nr_segs;
+	else
+		i->__iov -= state->nr_segs - i->nr_segs;
+	i->nr_segs = state->nr_segs;
+}
+#endif
 
 static __always_inline
 size_t copy_to_user_iter(void __user *iter_to, size_t progress,
@@ -171,9 +413,9 @@ size_t fault_in_iov_iter_writeable(const struct iov_iter *i, size_t size)
 }
 EXPORT_SYMBOL(fault_in_iov_iter_writeable);
 
+#ifndef CONFIG_RUST_IOV_ITER_STATE
 void iov_iter_init(struct iov_iter *i, unsigned int direction,
-			const struct iovec *iov, unsigned long nr_segs,
-			size_t count)
+		   const struct iovec *iov, unsigned long nr_segs, size_t count)
 {
 	WARN_ON(direction & ~(READ | WRITE));
 	*i = (struct iov_iter) {
@@ -186,6 +428,7 @@ void iov_iter_init(struct iov_iter *i, unsigned int direction,
 		.count = count
 	};
 }
+#endif
 EXPORT_SYMBOL(iov_iter_init);
 
 size_t _copy_to_iter(const void *addr, size_t bytes, struct iov_iter *i)
@@ -499,6 +742,7 @@ size_t copy_folio_from_iter_atomic(struct folio *folio, size_t offset,
 }
 EXPORT_SYMBOL(copy_folio_from_iter_atomic);
 
+#ifndef CONFIG_RUST_IOV_ITER_STATE
 static void iov_iter_bvec_advance(struct iov_iter *i, size_t size)
 {
 	const struct bio_vec *bvec, *end;
@@ -570,7 +814,9 @@ static void iov_iter_folioq_advance(struct iov_iter *i, size_t size)
 	i->folioq_slot = slot;
 	i->folioq = folioq;
 }
+#endif
 
+#ifndef CONFIG_RUST_IOV_ITER_STATE
 void iov_iter_advance(struct iov_iter *i, size_t size)
 {
 	if (unlikely(i->count < size))
@@ -589,8 +835,10 @@ void iov_iter_advance(struct iov_iter *i, size_t size)
 		i->count -= size;
 	}
 }
+#endif
 EXPORT_SYMBOL(iov_iter_advance);
 
+#ifndef CONFIG_RUST_IOV_ITER_STATE
 static void iov_iter_folioq_revert(struct iov_iter *i, size_t unroll)
 {
 	const struct folio_queue *folioq = i->folioq;
@@ -616,7 +864,9 @@ static void iov_iter_folioq_revert(struct iov_iter *i, size_t unroll)
 	i->folioq_slot = slot;
 	i->folioq = folioq;
 }
+#endif
 
+#ifndef CONFIG_RUST_IOV_ITER_STATE
 void iov_iter_revert(struct iov_iter *i, size_t unroll)
 {
 	if (!unroll)
@@ -665,11 +915,13 @@ void iov_iter_revert(struct iov_iter *i, size_t unroll)
 		}
 	}
 }
+#endif
 EXPORT_SYMBOL(iov_iter_revert);
 
 /*
  * Return the count of just the current iov_iter segment.
  */
+#ifndef CONFIG_RUST_IOV_ITER_STATE
 size_t iov_iter_single_seg_count(const struct iov_iter *i)
 {
 	if (i->nr_segs > 1) {
@@ -683,8 +935,10 @@ size_t iov_iter_single_seg_count(const struct iov_iter *i)
 			umin(folioq_folio_size(i->folioq, i->folioq_slot), i->count);
 	return i->count;
 }
+#endif
 EXPORT_SYMBOL(iov_iter_single_seg_count);
 
+#ifndef CONFIG_RUST_IOV_ITER_STATE
 void iov_iter_kvec(struct iov_iter *i, unsigned int direction,
 			const struct kvec *kvec, unsigned long nr_segs,
 			size_t count)
@@ -699,8 +953,10 @@ void iov_iter_kvec(struct iov_iter *i, unsigned int direction,
 		.count = count
 	};
 }
+#endif
 EXPORT_SYMBOL(iov_iter_kvec);
 
+#ifndef CONFIG_RUST_IOV_ITER_STATE
 void iov_iter_bvec(struct iov_iter *i, unsigned int direction,
 			const struct bio_vec *bvec, unsigned long nr_segs,
 			size_t count)
@@ -715,6 +971,7 @@ void iov_iter_bvec(struct iov_iter *i, unsigned int direction,
 		.count = count
 	};
 }
+#endif
 EXPORT_SYMBOL(iov_iter_bvec);
 
 /**
@@ -731,9 +988,11 @@ EXPORT_SYMBOL(iov_iter_bvec);
  * from evaporation, either by taking a ref on them or locking them by the
  * caller.
  */
+#ifndef CONFIG_RUST_IOV_ITER_STATE
 void iov_iter_folio_queue(struct iov_iter *i, unsigned int direction,
-			  const struct folio_queue *folioq, unsigned int first_slot,
-			  unsigned int offset, size_t count)
+			  const struct folio_queue *folioq,
+			  unsigned int first_slot, unsigned int offset,
+			  size_t count)
 {
 	BUG_ON(direction & ~1);
 	*i = (struct iov_iter) {
@@ -745,6 +1004,7 @@ void iov_iter_folio_queue(struct iov_iter *i, unsigned int direction,
 		.iov_offset = offset,
 	};
 }
+#endif
 EXPORT_SYMBOL(iov_iter_folio_queue);
 
 /**
@@ -760,6 +1020,7 @@ EXPORT_SYMBOL(iov_iter_folio_queue);
  * from evaporation, either by taking a ref on them or locking them by the
  * caller.
  */
+#ifndef CONFIG_RUST_IOV_ITER_STATE
 void iov_iter_xarray(struct iov_iter *i, unsigned int direction,
 		     struct xarray *xarray, loff_t start, size_t count)
 {
@@ -773,6 +1034,7 @@ void iov_iter_xarray(struct iov_iter *i, unsigned int direction,
 		.iov_offset = 0
 	};
 }
+#endif
 EXPORT_SYMBOL(iov_iter_xarray);
 
 /**
@@ -784,6 +1046,7 @@ EXPORT_SYMBOL(iov_iter_xarray);
  * Set up an I/O iterator that just discards everything that's written to it.
  * It's only available as a READ iterator.
  */
+#ifndef CONFIG_RUST_IOV_ITER_STATE
 void iov_iter_discard(struct iov_iter *i, unsigned int direction, size_t count)
 {
 	BUG_ON(direction != READ);
@@ -794,6 +1057,7 @@ void iov_iter_discard(struct iov_iter *i, unsigned int direction, size_t count)
 		.iov_offset = 0
 	};
 }
+#endif
 EXPORT_SYMBOL(iov_iter_discard);
 
 static unsigned long iov_iter_alignment_iovec(const struct iov_iter *i)
@@ -1446,6 +1710,7 @@ ssize_t import_iovec(int type, const struct iovec __user *uvec,
 }
 EXPORT_SYMBOL(import_iovec);
 
+#ifndef CONFIG_RUST_IOV_ITER_STATE
 int import_ubuf(int rw, void __user *buf, size_t len, struct iov_iter *i)
 {
 	if (len > MAX_RW_COUNT)
@@ -1456,6 +1721,7 @@ int import_ubuf(int rw, void __user *buf, size_t len, struct iov_iter *i)
 	iov_iter_ubuf(i, rw, buf, len);
 	return 0;
 }
+#endif
 EXPORT_SYMBOL_GPL(import_ubuf);
 
 /**
@@ -1470,6 +1736,7 @@ EXPORT_SYMBOL_GPL(import_ubuf);
  *
  * Note: only works on ITER_IOVEC, ITER_BVEC, and ITER_KVEC
  */
+#ifndef CONFIG_RUST_IOV_ITER_STATE
 void iov_iter_restore(struct iov_iter *i, struct iov_iter_state *state)
 {
 	if (WARN_ON_ONCE(!iov_iter_is_bvec(i) && !iter_is_iovec(i) &&
@@ -1495,6 +1762,7 @@ void iov_iter_restore(struct iov_iter *i, struct iov_iter_state *state)
 		i->__iov -= state->nr_segs - i->nr_segs;
 	i->nr_segs = state->nr_segs;
 }
+#endif
 EXPORT_SYMBOL_FOR_MODULES(iov_iter_restore, "vmw_vsock_virtio_transport_common");
 
 /*

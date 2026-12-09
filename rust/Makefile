@@ -1169,6 +1169,22 @@ rust_unexported_symbols := \
 	rust_audit_syscall_state_test_failure_count \
 	rust_audit_syscall_state_test_reset \
 	rust_audit_syscall_state_test_simulate_failure \
+	rust_iov_iter_state_test_count \
+	rust_iov_iter_state_test_fail_next \
+	rust_iov_iter_state_test_failure_count \
+	rust_iov_iter_state_test_reset \
+	rust_iov_iter_state_test_simulate_failure \
+	iov_iter_init \
+	iov_iter_kvec \
+	iov_iter_bvec \
+	iov_iter_folio_queue \
+	iov_iter_xarray \
+	iov_iter_discard \
+	import_ubuf \
+	iov_iter_advance \
+	iov_iter_revert \
+	iov_iter_single_seg_count \
+	iov_iter_restore \
 	kernel_clone \
 	clone3_args_valid \
 	rust_kernel_clone_state_test_reset \

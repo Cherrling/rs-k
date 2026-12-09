@@ -3438,6 +3438,20 @@ config AUDIT_SYSCALL_STATE_KUNIT_TEST
 
 	  If unsure, say N.
 
+config IOV_ITER_STATE_KUNIT_TEST
+	bool "KUnit test for native I/O iterator state" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit coverage for I/O iterator initialization,
+	  UBUF import, advance, revert, completion, restore, failure recovery,
+	  and concurrent independent iterators.
+
+	  The behavior cases run with the native Rust and C implementations.
+	  Native runs also verify the Rust stage counters and failure controls.
+
+	  If unsure, say N.
+
 config TASK_TEARDOWN_KUNIT_TEST
 	bool "KUnit test for final task resource teardown" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y

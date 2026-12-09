@@ -192,6 +192,8 @@ mod keyring_link_state;
 mod seccomp_filter_state;
 #[cfg(CONFIG_RUST_AUDIT_SYSCALL_STATE)]
 mod audit_syscall_state;
+#[cfg(CONFIG_RUST_IOV_ITER_STATE)]
+mod iov_iter_state;
 pub mod faux;
 #[cfg(CONFIG_RUST_FDTABLE_LIFECYCLE)]
 mod fdtable_lifecycle;

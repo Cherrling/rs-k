@@ -1871,6 +1871,75 @@ controls, C test controls, and KUnit suite also remain unexported. The
 complete C implementation is selected by
 ``CONFIG_RUST_AUDIT_SYSCALL_STATE=n``.
 
+I/O iterator state
+------------------
+
+The package document is :doc:`native-wave6-iov-iter-state`.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - Iterator, I/O vector, kernel vector, block vector, folio-queue, and
+       xarray layouts
+     - VFS
+     - Shared I/O layout and field ABI
+     - Native, fallback, C-only, ABI, and KASAN checks
+   * - Iterator initialization and count access
+     - VFS
+     - Shared anonymous-union layout
+     - Initializer and count-transition cases
+   * - User-address checks and maximum read and write count
+     - Architecture and VFS
+     - Existing user-copy admission contract
+     - UBUF clamp and ``EFAULT`` cases
+   * - Vector segment length, pointer, and segment-count operations
+     - VFS
+     - Shared vector layout and one-past-end pointer rules
+     - IOVEC, KVEC, BVEC, exact-end, and SMP4 cases
+   * - Folio-queue slot, folio size, and adjacent queue operations
+     - VFS
+     - Existing folio-queue layout and slot lifetime contract
+     - FOLIOQ advance and revert cases
+   * - Direction, range, and impossible-restore invariants
+     - VFS
+     - Existing unrecoverable and diagnostic contract
+     - Native invariant cases and focused suite
+   * - Iterator export metadata
+     - VFS and Modules
+     - Existing ordinary, GPL, and for-modules classes
+     - Symbol and external-module ABI checks
+   * - Complete C fallback
+     - VFS
+     - Disabled and C-only builds
+     - Fallback and C-only suite
+   * - Test-only failure controls
+     - VFS
+     - Observe 36 native iterator stages
+     - Native focused suite
+
+The layout risk is an offset or size change in an iterator, vector,
+block-vector, folio-queue, or xarray structure. The transition risk is a
+wrong exact-end pointer, skipped segment, lost offset, wrong remaining count,
+or incorrect restore pointer. The admission risk is a missing
+``MAX_RW_COUNT`` clamp, invalid user range, direction check, or restore type
+check. The export risk is a changed ordinary, GPL, or module-restricted
+symbol.
+
+The exit condition for each boundary is a clean focused, adjacent,
+diagnostic, ABI, and symbol matrix after a layout or contract change. The
+helpers must retain one layout operation, user check, segment access,
+folio-queue operation, or invariant diagnostic. A helper must not select
+advance, revert, completion, or restore order.
+
+The 11 production entries retain nine ordinary exports, one GPL export, and
+one for-modules export. The 21 helpers, five Rust test controls, C test
+controls, and KUnit suite remain unexported. The complete C implementation is
+selected by ``CONFIG_RUST_IOV_ITER_STATE=n``.
+
 Pending boundaries
 ------------------
 

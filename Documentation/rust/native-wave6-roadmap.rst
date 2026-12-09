@@ -192,7 +192,7 @@ Stage K moves central filesystem state and object-lifetime decisions.
      - Status
    * - ``iov-iter-state``
      - I/O-vector import, advance, revert, and completion state
-     - Pending
+     - Complete
    * - ``address-space-state``
      - Address-space invalidation and range publication state
      - Pending
@@ -208,6 +208,9 @@ Stage K moves central filesystem state and object-lifetime decisions.
    * - ``file-lock-state``
      - File-lock lookup, conflict, insert, and removal state
      - Pending
+
+Twenty-five of the 60 mandatory packages are complete. Stage K has completed
+one of its six packages.
 
 Stage L: block I/O state
 ------------------------

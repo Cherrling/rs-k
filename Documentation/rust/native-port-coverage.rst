@@ -10682,6 +10682,36 @@ admission, four concurrent workers, all 45 stage counters, and 45 failure
 checkpoints. All ten production boots reach the expected
 missing-root-filesystem panic.
 
+Native I/O iterator state
+-------------------------
+
+Status: ``migrated``.
+
+Evidence: :doc:`native-wave6-iov-iter-state`.
+
+Rust directly defines ``iov_iter_init()``, ``iov_iter_kvec()``,
+``iov_iter_bvec()``, ``iov_iter_folio_queue()``, ``iov_iter_xarray()``,
+``iov_iter_discard()``, ``import_ubuf()``, ``iov_iter_advance()``,
+``iov_iter_revert()``, ``iov_iter_single_seg_count()``, and
+``iov_iter_restore()``. Rust owns admission, exact-end traversal, segment and
+slot transitions, completion selection, restore ordering, and failure
+recovery.
+
+C retains iterator and vector layouts, user-address checks, segment and
+folio-queue primitives, direction and range invariants, and complete
+fallbacks. Nine entries retain ordinary exports, ``import_ubuf()`` remains
+GPL-only, and ``iov_iter_restore()`` remains restricted to
+``vmw_vsock_virtio_transport_common``.
+
+Test: Native, KASAN, KCSAN, MGLRU, and PREEMPT_RT with lockdep runs pass
+seven cases on SMP1 and SMP4. Fallback and C-only runs pass six behavior
+cases on SMP1 and SMP4. The adjacent upstream suite passes 17 cases on SMP1
+and SMP4. Coverage includes exact-end completion, cross-segment transitions,
+folio-queue and xarray movement, UBUF clamp and ``EFAULT``, restore, 36
+failure stages, and four concurrent workers. Production passes the SMP1 and
+SMP4 vfork probes. Ordinary, GPL, and for-modules external modules load and
+run their ABI probes.
+
 Pending inventory
 -----------------
 

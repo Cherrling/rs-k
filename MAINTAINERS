@@ -24569,6 +24569,7 @@ F:	Documentation/rust/native-wave6-buddy-block-selection-state.rst
 F:	Documentation/rust/native-wave6-capability-transition-state.rst
 F:	Documentation/rust/native-wave6-cma-area-state.rst
 F:	Documentation/rust/native-wave6-execve-loader-state.rst
+F:	Documentation/rust/native-wave6-iov-iter-state.rst
 F:	Documentation/rust/native-wave6-kernel-clone-state.rst
 F:	Documentation/rust/native-wave6-keyring-link-state.rst
 F:	Documentation/rust/native-wave6-pidfd-operation-state.rst
@@ -24623,6 +24624,7 @@ F:	include/linux/dup-task-struct-rust.h
 F:	include/linux/eventpoll-ready-list-rust.h
 F:	include/linux/execve-loader-state-rust.h
 F:	include/linux/execve-transition-rust.h
+F:	include/linux/iov-iter-state-rust.h
 F:	include/linux/pidfd-operation-state-rust.h
 F:	include/linux/process-vm-access-state-rust.h
 F:	include/linux/rseq-transition-state-rust.h
@@ -24765,6 +24767,7 @@ F:	lib/tests/test_dup_mmap.c
 F:	lib/tests/test_dup_task_struct.c
 F:	lib/tests/test_execve_loader_state.c
 F:	lib/tests/test_execve_transition.c
+F:	lib/tests/test_iov_iter_state.c
 F:	lib/tests/test_pidfd_operation_state.c
 F:	lib/tests/test_process_vm_access_state.c
 F:	lib/tests/test_rseq_transition_state.c
@@ -24872,6 +24875,7 @@ F:	rust/kernel/driver_core.rs
 F:	rust/kernel/eventpoll_ready_list.rs
 F:	rust/kernel/execve_loader_state.rs
 F:	rust/kernel/execve_transition.rs
+F:	rust/kernel/iov_iter_state.rs
 F:	rust/kernel/pidfd_operation_state.rs
 F:	rust/kernel/process_vm_access_state.rs
 F:	rust/kernel/rseq_transition_state.rs
@@ -29530,8 +29534,12 @@ M:	Alexander Viro <viro@zeniv.linux.org.uk>
 L:	linux-block@vger.kernel.org
 L:	linux-fsdevel@vger.kernel.org
 S:	Maintained
+F:	Documentation/rust/native-wave6-iov-iter-state.rst
+F:	include/linux/iov-iter-state-rust.h
 F:	include/linux/uio.h
+F:	lib/tests/test_iov_iter_state.c
 F:	lib/iov_iter.c
+F:	rust/kernel/iov_iter_state.rs
 
 USERSPACE DMA BUFFER DRIVER
 M:	Gerd Hoffmann <kraxel@redhat.com>

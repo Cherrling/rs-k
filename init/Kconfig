@@ -3046,6 +3046,26 @@ config RUST_AUDIT_SYSCALL_STATE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_IOV_ITER_STATE
+	bool "Rust implementation of I/O iterator state"
+	depends on RUST
+	depends on RUST_AUDIT_SYSCALL_STATE
+	default y
+	help
+	  Use Rust to directly define I/O iterator initialization, UBUF
+	  import, advance, revert, single-segment completion, and restore.
+
+	  Rust owns iterator type selection, segment traversal, offset and
+	  count transitions, completion selection, and state restoration.
+
+	  Shared iterator, vector, block-vector, folio-queue, and xarray
+	  layouts remain in C. C also retains user-address checks, folio-queue
+	  slot access, direction and range invariants, and the complete
+	  fallback.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_TASK_WORK
 	bool "Rust implementation of task work queues"
 	depends on RUST

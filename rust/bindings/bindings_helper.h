@@ -31,6 +31,7 @@
 #include <linux/acpi.h>
 #include <linux/audit-syscall-state-rust.h>
 #include <linux/gpu_buddy.h>
+#include <linux/iov-iter-state-rust.h>
 #include <linux/hrtimer_bases.h>
 #include <linux/hrtimer-rust.h>
 #include <drm/drm_device.h>
