@@ -3452,6 +3452,22 @@ config IOV_ITER_STATE_KUNIT_TEST
 
 	  If unsure, say N.
 
+config ADDRESS_SPACE_STATE_KUNIT_TEST
+	bool "KUnit test for native address-space state" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y
+	depends on MMU
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit coverage for address-space initialization,
+	  mapped range publication, page-cache truncation, final truncation,
+	  inode size transitions, range invalidation, failure recovery, and
+	  concurrent independent mappings.
+
+	  The behavior cases run with the native Rust and C implementations.
+	  Native runs also verify the Rust stage counters and failure controls.
+
+	  If unsure, say N.
+
 config TASK_TEARDOWN_KUNIT_TEST
 	bool "KUnit test for final task resource teardown" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y

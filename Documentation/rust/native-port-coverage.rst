@@ -10712,6 +10712,37 @@ failure stages, and four concurrent workers. Production passes the SMP1 and
 SMP4 vfork probes. Ordinary, GPL, and for-modules external modules load and
 run their ABI probes.
 
+Native address-space state
+--------------------------
+
+Status: ``migrated``.
+
+Evidence: :doc:`native-wave6-address-space-state`.
+
+Rust directly defines ``address_space_init_once()``,
+``unmap_mapping_pages()``, ``unmap_mapping_range()``,
+``truncate_inode_pages()``, ``truncate_inode_pages_final()``,
+``invalidate_inode_pages2()``, ``truncate_pagecache()``,
+``truncate_setsize()``, and ``truncate_pagecache_range()``. Rust owns
+initialization order, page-index normalization and saturation, mapped-range
+publication, final-exit ordering, page-cache truncation order, inode-size
+transition, hole-punch contraction, and failure recovery.
+
+C retains address-space, inode, xarray, maple-tree, and folio layouts. C also
+retains lock construction, reverse-map traversal, page-cache removal and
+invalidation, filesystem callbacks, writeback, DAX, shared-memory handling,
+and complete fallbacks. Seven entries retain ordinary exports and
+``unmap_mapping_pages()`` and ``invalidate_inode_pages2()`` remain GPL-only.
+
+Test: Native, KASAN, KCSAN, MGLRU, and PREEMPT_RT with lockdep runs pass
+seven cases on SMP1 and SMP4. Fallback and C-only runs pass six behavior
+cases on SMP1 and SMP4. The adjacent ``filemap_page_cache`` suite passes 14
+cases on SMP1 and SMP4. A proprietary module imports all seven ordinary
+entries and a GPL module imports both GPL-only entries. Coverage includes
+page-cache and final truncation, invalidation, inode-size changes, hole
+punching, actual page-table unmaps, four concurrent mappings, and 35 failure
+stages.
+
 Pending inventory
 -----------------
 

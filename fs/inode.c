@@ -20,6 +20,7 @@
 #include <linux/ratelimit.h>
 #include <linux/list_lru.h>
 #include <linux/iversion.h>
+#include <linux/address-space-state-rust.h>
 #include <linux/dentry-inode-lock-state-rust.h>
 #include <linux/inode-rust.h>
 #include <linux/sched.h>
@@ -481,7 +482,8 @@ void inc_nlink(struct inode *inode)
 }
 EXPORT_SYMBOL(inc_nlink);
 
-static void __address_space_init_once(struct address_space *mapping)
+static void __maybe_unused
+__address_space_init_once(struct address_space *mapping)
 {
 	xa_init_flags(&mapping->i_pages, XA_FLAGS_LOCK_IRQ | XA_FLAGS_ACCOUNT);
 	init_rwsem(&mapping->i_mmap_rwsem);
@@ -489,11 +491,56 @@ static void __address_space_init_once(struct address_space *mapping)
 	mapping->i_mmap = RB_ROOT_CACHED;
 }
 
+#ifdef CONFIG_RUST_ADDRESS_SPACE_STATE
+void rust_helper_address_space_clear(struct address_space *mapping)
+{
+	memset(mapping, 0, sizeof(*mapping));
+}
+
+void rust_helper_address_space_init_xarray(struct address_space *mapping)
+{
+	xa_init_flags(&mapping->i_pages, XA_FLAGS_LOCK_IRQ | XA_FLAGS_ACCOUNT);
+}
+
+void rust_helper_address_space_init_mmap_rwsem(struct address_space *mapping)
+{
+	init_rwsem(&mapping->i_mmap_rwsem);
+}
+
+void rust_helper_address_space_init_private_lock(struct address_space *mapping)
+{
+	spin_lock_init(&mapping->i_private_lock);
+}
+
+void rust_helper_address_space_init_i_mmap(struct address_space *mapping)
+{
+	mapping->i_mmap = RB_ROOT_CACHED;
+}
+
+struct address_space *
+rust_helper_address_space_inode_mapping(const struct inode *inode)
+{
+	return inode->i_mapping;
+}
+
+loff_t rust_helper_address_space_i_size_read(const struct inode *inode)
+{
+	return inode->i_size;
+}
+
+void rust_helper_address_space_i_size_write(struct inode *inode, loff_t size)
+{
+	i_size_write(inode, size);
+}
+#endif
+
+#ifndef CONFIG_RUST_ADDRESS_SPACE_STATE
 void address_space_init_once(struct address_space *mapping)
 {
 	memset(mapping, 0, sizeof(*mapping));
 	__address_space_init_once(mapping);
 }
+#endif
 EXPORT_SYMBOL(address_space_init_once);
 
 /*
@@ -510,7 +557,7 @@ void inode_init_once(struct inode *inode)
 	INIT_LIST_HEAD(&inode->i_wb_list);
 	INIT_LIST_HEAD(&inode->i_lru);
 	INIT_LIST_HEAD(&inode->i_sb_list);
-	__address_space_init_once(&inode->i_data);
+	address_space_init_once(&inode->i_data);
 	i_size_ordered_init(inode);
 }
 EXPORT_SYMBOL(inode_init_once);

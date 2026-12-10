@@ -10139,6 +10139,7 @@ F:	Documentation/rust/native-unmount-propagation.rst
 F:	Documentation/rust/native-vfs-io.rst
 F:	Documentation/rust/native-vfsmount-lifecycle.rst
 F:	fs/*
+F:	include/linux/address-space-state-rust.h
 F:	include/linux/dentry-inode-lock-state-rust.h
 F:	include/linux/dentry-rust.h
 F:	include/linux/fdtable-rust.h
@@ -24563,6 +24564,7 @@ F:	Documentation/rust/native-wave5-tcp-option-congestion-state.rst
 F:	Documentation/rust/native-wave5-timer-wheel-state-hotplug.rst
 F:	Documentation/rust/native-wave5-waitqueue-swait-rcuwait-state.rst
 F:	Documentation/rust/native-wave5-ww-mutex-state.rst
+F:	Documentation/rust/native-wave6-address-space-state.rst
 F:	Documentation/rust/native-wave6-audit-syscall-state.rst
 F:	Documentation/rust/native-wave6-boundary-inventory.rst
 F:	Documentation/rust/native-wave6-buddy-block-selection-state.rst
@@ -24755,6 +24757,7 @@ F:	lib/tests/plist_kunit.c
 F:	lib/tests/rcuwait_kunit.c
 F:	lib/tests/task_work_kunit.c
 F:	lib/tests/tasklet_lifecycle_kunit.c
+F:	lib/tests/test_address_space_state.c
 F:	lib/tests/test_audit_syscall_state.c
 F:	lib/tests/test_bio_request_state.c
 F:	lib/tests/test_buddy_block_selection_state.c
@@ -24859,6 +24862,7 @@ F:	rust/helpers/signal_exit.c
 F:	rust/helpers/socket_transport_owner_state.c
 F:	rust/helpers/tcp_option_congestion_state.c
 F:	rust/helpers/task_fork.c
+F:	rust/kernel/address_space_state.rs
 F:	rust/kernel/audit_syscall_state.rs
 F:	rust/kernel/bio_request_state.rs
 F:	rust/kernel/buddy_block_selection_state.rs

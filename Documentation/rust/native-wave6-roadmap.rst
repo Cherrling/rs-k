@@ -195,7 +195,7 @@ Stage K moves central filesystem state and object-lifetime decisions.
      - Complete
    * - ``address-space-state``
      - Address-space invalidation and range publication state
-     - Pending
+     - Complete
    * - ``splice-pipe-state``
      - Pipe buffer movement and splice completion state
      - Pending
@@ -209,8 +209,8 @@ Stage K moves central filesystem state and object-lifetime decisions.
      - File-lock lookup, conflict, insert, and removal state
      - Pending
 
-Twenty-five of the 60 mandatory packages are complete. Stage K has completed
-one of its six packages.
+Twenty-six of the 60 mandatory packages are complete. Stage K has completed
+two of its six packages.
 
 Stage L: block I/O state
 ------------------------

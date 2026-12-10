@@ -1940,6 +1940,74 @@ one for-modules export. The 21 helpers, five Rust test controls, C test
 controls, and KUnit suite remain unexported. The complete C implementation is
 selected by ``CONFIG_RUST_IOV_ITER_STATE=n``.
 
+Address-space state
+-------------------
+
+The package document is :doc:`native-wave6-address-space-state`.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - Address-space, inode, xarray, maple-tree, and folio layouts
+     - MM and VFS
+     - Shared object layout and field ABI
+     - Native, fallback, C-only, ABI, and KASAN checks
+   * - Xarray, read-write semaphore, spinlock, and reverse-map tree
+       initialization
+     - MM and VFS
+     - Existing lock and storage construction primitives
+     - Initialization and concurrency cases
+   * - Address-space exiting and empty-state access
+     - MM and VFS
+     - Existing flag and page-count contract
+     - Final truncation and invalidation cases
+   * - Reverse-map range lock and traversal
+     - MM
+     - Existing mapped-range tree and locking primitive
+     - Actual page-table unmap cases
+   * - Range truncation and range invalidation engines
+     - MM and VFS
+     - Existing page-cache lookup, removal, and callback boundary
+     - Truncation, invalidation, and hole-punch cases
+   * - Page-cache extension handling
+     - MM and VFS
+     - Existing folio dirty, writeback, and filesystem callback contract
+     - Inode-size extension cases
+   * - Address-space export metadata
+     - MM and Modules
+     - Existing ordinary and GPL export classes
+     - Symbol and external-module ABI checks
+   * - Complete C fallback
+     - MM and VFS
+     - Disabled and C-only builds
+     - Fallback and C-only suite
+   * - Test-only failure controls
+     - MM and VFS
+     - Observe 35 native address-space stages
+     - Native focused suite
+
+The layout risk is an offset or size change in an address space, inode,
+xarray, reverse-map tree, or folio. The range risk is a wrong inclusive end,
+missing saturation, or changed mapped-page result. The teardown risk is a
+missing exiting flag, xarray lock cycle, or final truncate. The truncation
+risk is a skipped unmap, wrong truncate order, or incorrect page-cache
+extension handler. The export risk is a changed ordinary or GPL symbol.
+
+The exit condition for each boundary is a clean focused, adjacent, diagnostic,
+ABI, and symbol matrix after a layout or contract change. The helpers must
+retain one layout operation, initializer, state query, lock cycle, or tree
+traversal. A helper must not select range normalization, final teardown,
+truncation order, inode-size transition, or hole-punch policy.
+
+The nine production entries retain seven ordinary and two GPL exports. The 13
+helpers, five Rust test controls, C test controls, and KUnit suite remain
+unexported. The complete C implementation is selected by
+``CONFIG_RUST_ADDRESS_SPACE_STATE=n``.
+
 Pending boundaries
 ------------------
 

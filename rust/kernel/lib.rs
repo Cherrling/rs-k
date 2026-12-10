@@ -194,6 +194,8 @@ mod seccomp_filter_state;
 mod audit_syscall_state;
 #[cfg(CONFIG_RUST_IOV_ITER_STATE)]
 mod iov_iter_state;
+#[cfg(CONFIG_RUST_ADDRESS_SPACE_STATE)]
+mod address_space_state;
 pub mod faux;
 #[cfg(CONFIG_RUST_FDTABLE_LIFECYCLE)]
 mod fdtable_lifecycle;

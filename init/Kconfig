@@ -3066,6 +3066,28 @@ config RUST_IOV_ITER_STATE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_ADDRESS_SPACE_STATE
+	bool "Rust implementation of address-space state"
+	depends on RUST
+	depends on MMU
+	depends on RUST_IOV_ITER_STATE
+	default y
+	help
+	  Use Rust to directly define address-space initialization, mapped
+	  range publication, page-cache truncation, final truncation, and
+	  range invalidation.
+
+	  Rust owns range normalization, teardown publication order, inode
+	  size transitions, unmap and truncate ordering, and failure recovery.
+
+	  Shared address-space, inode, xarray, maple-tree, and folio layouts
+	  remain in C. C also retains unmap-tree traversal, page-cache lookup
+	  and removal, folio splitting and invalidation, filesystem callbacks,
+	  locks, references, and the complete fallback.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_TASK_WORK
 	bool "Rust implementation of task work queues"
 	depends on RUST

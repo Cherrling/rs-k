@@ -21,7 +21,32 @@
 #include <linux/task_io_accounting_ops.h>
 #include <linux/shmem_fs.h>
 #include <linux/rmap.h>
+#include <linux/address-space-state-rust.h>
 #include "internal.h"
+
+#ifdef CONFIG_RUST_ADDRESS_SPACE_STATE
+void rust_helper_address_space_set_exiting(struct address_space *mapping)
+{
+	mapping_set_exiting(mapping);
+}
+
+bool rust_helper_address_space_is_empty(const struct address_space *mapping)
+{
+	return mapping_empty(mapping);
+}
+
+void rust_helper_address_space_cycle_xarray_lock(struct address_space *mapping)
+{
+	xa_lock_irq(&mapping->i_pages);
+	xa_unlock_irq(&mapping->i_pages);
+}
+
+void rust_helper_address_space_pagecache_isize_extended(struct inode *inode,
+							loff_t from, loff_t to)
+{
+	pagecache_isize_extended(inode, from, to);
+}
+#endif
 
 static void clear_shadow_entries(struct address_space *mapping,
 				 unsigned long start, unsigned long max)
@@ -482,10 +507,12 @@ EXPORT_SYMBOL(truncate_inode_pages_range);
  * mapping->nrpages can be non-zero when this function returns even after
  * truncation of the whole mapping.
  */
+#ifndef CONFIG_RUST_ADDRESS_SPACE_STATE
 void truncate_inode_pages(struct address_space *mapping, loff_t lstart)
 {
 	truncate_inode_pages_range(mapping, lstart, (loff_t)-1);
 }
+#endif
 EXPORT_SYMBOL(truncate_inode_pages);
 
 /**
@@ -497,6 +524,7 @@ EXPORT_SYMBOL(truncate_inode_pages);
  * Filesystems have to use this in the .evict_inode path to inform the
  * VM that this is the final truncate and the inode is going away.
  */
+#ifndef CONFIG_RUST_ADDRESS_SPACE_STATE
 void truncate_inode_pages_final(struct address_space *mapping)
 {
 	/*
@@ -521,6 +549,7 @@ void truncate_inode_pages_final(struct address_space *mapping)
 
 	truncate_inode_pages(mapping, 0);
 }
+#endif
 EXPORT_SYMBOL(truncate_inode_pages_final);
 
 /**
@@ -761,10 +790,12 @@ EXPORT_SYMBOL_GPL(invalidate_inode_pages2_range);
  *
  * Return: -EBUSY if any pages could not be invalidated.
  */
+#ifndef CONFIG_RUST_ADDRESS_SPACE_STATE
 int invalidate_inode_pages2(struct address_space *mapping)
 {
 	return invalidate_inode_pages2_range(mapping, 0, -1);
 }
+#endif
 EXPORT_SYMBOL_GPL(invalidate_inode_pages2);
 
 /**
@@ -782,6 +813,7 @@ EXPORT_SYMBOL_GPL(invalidate_inode_pages2);
  * situations such as writepage being called for a page that has already
  * had its underlying blocks deallocated.
  */
+#ifndef CONFIG_RUST_ADDRESS_SPACE_STATE
 void truncate_pagecache(struct inode *inode, loff_t newsize)
 {
 	struct address_space *mapping = inode->i_mapping;
@@ -800,6 +832,7 @@ void truncate_pagecache(struct inode *inode, loff_t newsize)
 	truncate_inode_pages(mapping, newsize);
 	unmap_mapping_range(mapping, holebegin, 0, 1);
 }
+#endif
 EXPORT_SYMBOL(truncate_pagecache);
 
 /**
@@ -815,6 +848,7 @@ EXPORT_SYMBOL(truncate_pagecache);
  * i_rwsem but e.g. xfs uses a different lock) and before all filesystem
  * specific block truncation has been performed.
  */
+#ifndef CONFIG_RUST_ADDRESS_SPACE_STATE
 void truncate_setsize(struct inode *inode, loff_t newsize)
 {
 	loff_t oldsize = inode->i_size;
@@ -824,6 +858,7 @@ void truncate_setsize(struct inode *inode, loff_t newsize)
 		pagecache_isize_extended(inode, oldsize, newsize);
 	truncate_pagecache(inode, newsize);
 }
+#endif
 EXPORT_SYMBOL(truncate_setsize);
 
 /**
@@ -902,6 +937,7 @@ EXPORT_SYMBOL(pagecache_isize_extended);
  * situations such as writepage being called for a page that has already
  * had its underlying blocks deallocated.
  */
+#ifndef CONFIG_RUST_ADDRESS_SPACE_STATE
 void truncate_pagecache_range(struct inode *inode, loff_t lstart, loff_t lend)
 {
 	struct address_space *mapping = inode->i_mapping;
@@ -925,4 +961,5 @@ void truncate_pagecache_range(struct inode *inode, loff_t lstart, loff_t lend)
 				    1 + unmap_end - unmap_start, 0);
 	truncate_inode_pages_range(mapping, lstart, lend);
 }
+#endif
 EXPORT_SYMBOL(truncate_pagecache_range);

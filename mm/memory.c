@@ -43,6 +43,7 @@
 #include <linux/mm.h>
 #include <linux/mm_inline.h>
 #include <linux/sched/mm.h>
+#include <linux/address-space-state-rust.h>
 #include <linux/sched/numa_balancing.h>
 #include <linux/sched/task.h>
 #include <linux/hugetlb.h>
@@ -4965,6 +4966,21 @@ void unmap_mapping_folio(struct folio *folio)
 	i_mmap_unlock_read(mapping);
 }
 
+#ifdef CONFIG_RUST_ADDRESS_SPACE_STATE
+void rust_helper_address_space_unmap_pages(struct address_space *mapping,
+					   unsigned long first,
+					   unsigned long last, bool skip_cows)
+{
+	struct zap_details details = {};
+
+	details.skip_cows = skip_cows;
+	i_mmap_lock_read(mapping);
+	if (unlikely(mapping_mapped(mapping)))
+		unmap_mapping_range_tree(mapping, first, last, &details);
+	i_mmap_unlock_read(mapping);
+}
+#endif
+
 /**
  * unmap_mapping_pages() - Unmap pages from processes.
  * @mapping: The address space containing pages to be unmapped.
@@ -4977,6 +4993,7 @@ void unmap_mapping_folio(struct folio *folio)
  * a file is being truncated, but not when invalidating pages from the page
  * cache.
  */
+#ifndef CONFIG_RUST_ADDRESS_SPACE_STATE
 void unmap_mapping_pages(struct address_space *mapping, pgoff_t start,
 		pgoff_t nr, bool even_cows)
 {
@@ -4994,6 +5011,7 @@ void unmap_mapping_pages(struct address_space *mapping, pgoff_t start,
 					 last_index, &details);
 	i_mmap_unlock_read(mapping);
 }
+#endif
 EXPORT_SYMBOL_GPL(unmap_mapping_pages);
 
 /**
@@ -5013,6 +5031,7 @@ EXPORT_SYMBOL_GPL(unmap_mapping_pages);
  * @even_cows: 1 when truncating a file, unmap even private COWed pages;
  * but 0 when invalidating pagecache, don't throw away private data.
  */
+#ifndef CONFIG_RUST_ADDRESS_SPACE_STATE
 void unmap_mapping_range(struct address_space *mapping,
 		loff_t const holebegin, loff_t const holelen, int even_cows)
 {
@@ -5029,6 +5048,7 @@ void unmap_mapping_range(struct address_space *mapping,
 
 	unmap_mapping_pages(mapping, hba, hlen, even_cows);
 }
+#endif
 EXPORT_SYMBOL(unmap_mapping_range);
 
 /*

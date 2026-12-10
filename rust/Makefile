@@ -1185,6 +1185,20 @@ rust_unexported_symbols := \
 	iov_iter_revert \
 	iov_iter_single_seg_count \
 	iov_iter_restore \
+	rust_address_space_test_count \
+	rust_address_space_test_fail_next \
+	rust_address_space_test_failure_count \
+	rust_address_space_test_reset \
+	rust_address_space_test_simulate_failure \
+	address_space_init_once \
+	unmap_mapping_pages \
+	unmap_mapping_range \
+	truncate_inode_pages \
+	truncate_inode_pages_final \
+	invalidate_inode_pages2 \
+	truncate_pagecache \
+	truncate_setsize \
+	truncate_pagecache_range \
 	kernel_clone \
 	clone3_args_valid \
 	rust_kernel_clone_state_test_reset \
