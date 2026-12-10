@@ -3088,6 +3088,26 @@ config RUST_ADDRESS_SPACE_STATE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_SPLICE_PIPE_STATE
+	bool "Rust implementation of splice and pipe-buffer state"
+	depends on RUST
+	depends on RUST_IOV_ITER_STATE
+	default y
+	help
+	  Use Rust to directly define pipe-buffer publication, splice actor
+	  progress, direct splice, VFS splice routing, and tee duplication.
+
+	  Rust owns pipe occupancy transitions, buffer completion, actor
+	  retry and wakeup order, direct-pipe reuse, file-offset publication,
+	  nonblocking admission, and failure recovery.
+
+	  Shared pipe and splice layouts, wait and lock primitives, page and
+	  vector allocation, file callbacks, fsnotify, signal delivery, and
+	  the complete C fallback remain in C.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_TASK_WORK
 	bool "Rust implementation of task work queues"
 	depends on RUST

@@ -24578,6 +24578,7 @@ F:	Documentation/rust/native-wave6-pidfd-operation-state.rst
 F:	Documentation/rust/native-wave6-process-vm-access-state.rst
 F:	Documentation/rust/native-wave6-rseq-transition-state.rst
 F:	Documentation/rust/native-wave6-seccomp-filter-state.rst
+F:	Documentation/rust/native-wave6-splice-pipe-state.rst
 F:	Documentation/rust/native-wave6-wait-child-state.rst
 F:	Documentation/rust/native-wave6-memcg-lru-state.rst
 F:	Documentation/rust/native-wave6-memcg-obj-charge-state.rst
@@ -24631,6 +24632,7 @@ F:	include/linux/pidfd-operation-state-rust.h
 F:	include/linux/process-vm-access-state-rust.h
 F:	include/linux/rseq-transition-state-rust.h
 F:	include/linux/seccomp-filter-state-rust.h
+F:	include/linux/splice-pipe-state-rust.h
 F:	include/linux/unshare-setns-state-rust.h
 F:	include/linux/user-namespace-state-rust.h
 F:	include/linux/wait-child-state-rust.h
@@ -24774,6 +24776,7 @@ F:	lib/tests/test_iov_iter_state.c
 F:	lib/tests/test_pidfd_operation_state.c
 F:	lib/tests/test_process_vm_access_state.c
 F:	lib/tests/test_rseq_transition_state.c
+F:	lib/tests/test_splice_pipe_state.c
 F:	lib/tests/test_unshare_setns_state.c
 F:	lib/tests/test_user_namespace_state.c
 F:	lib/tests/test_wait_child_state.c
@@ -24883,6 +24886,7 @@ F:	rust/kernel/iov_iter_state.rs
 F:	rust/kernel/pidfd_operation_state.rs
 F:	rust/kernel/process_vm_access_state.rs
 F:	rust/kernel/rseq_transition_state.rs
+F:	rust/kernel/splice_pipe_state.rs
 F:	rust/kernel/unshare_setns_state.rs
 F:	rust/kernel/user_namespace_state.rs
 F:	rust/kernel/wait_child_state.rs

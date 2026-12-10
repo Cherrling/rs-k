@@ -36,6 +36,7 @@
 #include <linux/net.h>
 #include <linux/socket.h>
 #include <linux/sched/signal.h>
+#include <linux/splice-pipe-state-rust.h>
 
 #include "internal.h"
 
@@ -194,6 +195,7 @@ static void wakeup_pipe_readers(struct pipe_inode_info *pipe)
  *    function will link that data to the pipe.
  *
  */
+#ifndef CONFIG_RUST_SPLICE_PIPE_STATE
 ssize_t splice_to_pipe(struct pipe_inode_info *pipe,
 		       struct splice_pipe_desc *spd)
 {
@@ -240,8 +242,10 @@ out:
 
 	return ret;
 }
+#endif
 EXPORT_SYMBOL_GPL(splice_to_pipe);
 
+#ifndef CONFIG_RUST_SPLICE_PIPE_STATE
 ssize_t add_to_pipe(struct pipe_inode_info *pipe, struct pipe_buffer *buf)
 {
 	unsigned int head = pipe->head;
@@ -261,6 +265,7 @@ ssize_t add_to_pipe(struct pipe_inode_info *pipe, struct pipe_buffer *buf)
 	pipe_buf_release(pipe, buf);
 	return ret;
 }
+#endif
 EXPORT_SYMBOL(add_to_pipe);
 
 /*
@@ -315,6 +320,7 @@ void splice_shrink_spd(struct splice_pipe_desc *spd)
  * if the pipe has insufficient space, we reach the end of the data or we hit a
  * hole.
  */
+#ifndef CONFIG_RUST_SPLICE_PIPE_STATE
 ssize_t copy_splice_read(struct file *in, loff_t *ppos,
 			 struct pipe_inode_info *pipe,
 			 size_t len, unsigned int flags)
@@ -396,6 +402,7 @@ ssize_t copy_splice_read(struct file *in, loff_t *ppos,
 	kfree(bv);
 	return ret;
 }
+#endif
 EXPORT_SYMBOL(copy_splice_read);
 
 const struct pipe_buf_operations default_pipe_buf_ops = {
@@ -439,6 +446,7 @@ static void wakeup_pipe_writers(struct pipe_inode_info *pipe)
  *    locking is required around copying the pipe buffers to the
  *    destination.
  */
+#ifndef CONFIG_RUST_SPLICE_PIPE_STATE
 static int splice_from_pipe_feed(struct pipe_inode_info *pipe, struct splice_desc *sd,
 			  splice_actor *actor)
 {
@@ -579,6 +587,7 @@ static void splice_from_pipe_end(struct pipe_inode_info *pipe, struct splice_des
 	if (sd->need_wakeup)
 		wakeup_pipe_writers(pipe);
 }
+#endif
 
 /**
  * __splice_from_pipe - splice data from a pipe to given actor
@@ -593,6 +602,7 @@ static void splice_from_pipe_end(struct pipe_inode_info *pipe, struct splice_des
  *    pipe_to_user.
  *
  */
+#ifndef CONFIG_RUST_SPLICE_PIPE_STATE
 ssize_t __splice_from_pipe(struct pipe_inode_info *pipe, struct splice_desc *sd,
 			   splice_actor *actor)
 {
@@ -609,6 +619,7 @@ ssize_t __splice_from_pipe(struct pipe_inode_info *pipe, struct splice_desc *sd,
 
 	return sd->num_spliced ? sd->num_spliced : ret;
 }
+#endif
 EXPORT_SYMBOL(__splice_from_pipe);
 
 /**
@@ -658,6 +669,7 @@ ssize_t splice_from_pipe(struct pipe_inode_info *pipe, struct file *out,
  *    This one is ->write_iter-based.
  *
  */
+#ifndef CONFIG_RUST_SPLICE_PIPE_STATE
 ssize_t
 iter_file_splice_write(struct pipe_inode_info *pipe, struct file *out,
 			  loff_t *ppos, size_t len, unsigned int flags)
@@ -775,6 +787,7 @@ done:
 
 	return ret;
 }
+#endif
 
 EXPORT_SYMBOL(iter_file_splice_write);
 
@@ -951,6 +964,7 @@ static void do_splice_eof(struct splice_desc *sd)
  * Callers already called rw_verify_area() on the entire range.
  * No need to call it for sub ranges.
  */
+#ifndef CONFIG_RUST_SPLICE_PIPE_STATE
 static ssize_t do_splice_read(struct file *in, loff_t *ppos,
 			      struct pipe_inode_info *pipe, size_t len,
 			      unsigned int flags)
@@ -979,6 +993,7 @@ static ssize_t do_splice_read(struct file *in, loff_t *ppos,
 		return copy_splice_read(in, ppos, pipe, len, flags);
 	return in->f_op->splice_read(in, ppos, pipe, len, flags);
 }
+#endif
 
 /**
  * vfs_splice_read - Read data from a file and splice it into a pipe
@@ -995,6 +1010,7 @@ static ssize_t do_splice_read(struct file *in, loff_t *ppos,
  * If successful, it returns the amount of data spliced, 0 if it hit the EOF or
  * a hole and a negative error code otherwise.
  */
+#ifndef CONFIG_RUST_SPLICE_PIPE_STATE
 ssize_t vfs_splice_read(struct file *in, loff_t *ppos,
 			struct pipe_inode_info *pipe, size_t len,
 			unsigned int flags)
@@ -1007,6 +1023,7 @@ ssize_t vfs_splice_read(struct file *in, loff_t *ppos,
 
 	return do_splice_read(in, ppos, pipe, len, flags);
 }
+#endif
 EXPORT_SYMBOL_GPL(vfs_splice_read);
 
 /**
@@ -1022,6 +1039,7 @@ EXPORT_SYMBOL_GPL(vfs_splice_read);
  *    that process.
  *
  */
+#ifndef CONFIG_RUST_SPLICE_PIPE_STATE
 ssize_t splice_direct_to_actor(struct file *in, struct splice_desc *sd,
 			       splice_direct_actor *actor)
 {
@@ -1147,6 +1165,7 @@ out_release:
 
 	goto done;
 }
+#endif
 EXPORT_SYMBOL(splice_direct_to_actor);
 
 static int direct_splice_actor(struct pipe_inode_info *pipe,
@@ -1177,6 +1196,7 @@ static void direct_file_splice_eof(struct splice_desc *sd)
 		file->f_op->splice_eof(file);
 }
 
+#ifndef CONFIG_RUST_SPLICE_PIPE_STATE
 static ssize_t do_splice_direct_actor(struct file *in, loff_t *ppos,
 				      struct file *out, loff_t *opos,
 				      size_t len, unsigned int flags,
@@ -1205,6 +1225,7 @@ static ssize_t do_splice_direct_actor(struct file *in, loff_t *ppos,
 
 	return ret;
 }
+#endif
 /**
  * do_splice_direct - splices data directly between two files
  * @in:		file to splice from
@@ -1222,12 +1243,14 @@ static ssize_t do_splice_direct_actor(struct file *in, loff_t *ppos,
  *
  * Callers already called rw_verify_area() on the entire range.
  */
+#ifndef CONFIG_RUST_SPLICE_PIPE_STATE
 ssize_t do_splice_direct(struct file *in, loff_t *ppos, struct file *out,
 			 loff_t *opos, size_t len, unsigned int flags)
 {
 	return do_splice_direct_actor(in, ppos, out, opos, len, flags,
 				      direct_splice_actor);
 }
+#endif
 EXPORT_SYMBOL(do_splice_direct);
 
 /**
@@ -1245,6 +1268,7 @@ EXPORT_SYMBOL(do_splice_direct);
  *
  * Callers already called rw_verify_area() on the entire range.
  */
+#ifndef CONFIG_RUST_SPLICE_PIPE_STATE
 ssize_t splice_file_range(struct file *in, loff_t *ppos, struct file *out,
 			  loff_t *opos, size_t len)
 {
@@ -1254,6 +1278,7 @@ ssize_t splice_file_range(struct file *in, loff_t *ppos, struct file *out,
 				      min_t(size_t, len, MAX_RW_COUNT),
 				      0, splice_file_range_actor);
 }
+#endif
 EXPORT_SYMBOL(splice_file_range);
 
 static int wait_for_space(struct pipe_inode_info *pipe, unsigned flags)
@@ -1273,6 +1298,7 @@ static int wait_for_space(struct pipe_inode_info *pipe, unsigned flags)
 	}
 }
 
+#ifndef CONFIG_RUST_SPLICE_PIPE_STATE
 static int splice_pipe_to_pipe(struct pipe_inode_info *ipipe,
 			       struct pipe_inode_info *opipe,
 			       size_t len, unsigned int flags);
@@ -1293,10 +1319,12 @@ ssize_t splice_file_to_pipe(struct file *in,
 		wakeup_pipe_readers(opipe);
 	return ret;
 }
+#endif
 
 /*
  * Determine where to splice to/from.
  */
+#ifndef CONFIG_RUST_SPLICE_PIPE_STATE
 ssize_t do_splice(struct file *in, loff_t *off_in, struct file *out,
 		  loff_t *off_out, size_t len, unsigned int flags)
 {
@@ -1393,6 +1421,7 @@ ssize_t do_splice(struct file *in, loff_t *off_in, struct file *out,
 
 	return ret;
 }
+#endif
 
 static ssize_t __do_splice(struct file *in, loff_t __user *off_in,
 			   struct file *out, loff_t __user *off_out,
@@ -1639,6 +1668,7 @@ SYSCALL_DEFINE6(splice, int, fd_in, loff_t __user *, off_in,
  * Make sure there's data to read. Wait for input if we can, otherwise
  * return an appropriate error.
  */
+#ifndef CONFIG_RUST_SPLICE_PIPE_STATE
 static int ipipe_prep(struct pipe_inode_info *pipe, unsigned int flags)
 {
 	int ret;
@@ -1843,10 +1873,12 @@ retry:
 
 	return ret;
 }
+#endif
 
 /*
  * Link contents of ipipe to opipe.
  */
+#ifndef CONFIG_RUST_SPLICE_PIPE_STATE
 static ssize_t link_pipe(struct pipe_inode_info *ipipe,
 			 struct pipe_inode_info *opipe,
 			 size_t len, unsigned int flags)
@@ -1928,6 +1960,7 @@ static ssize_t link_pipe(struct pipe_inode_info *ipipe,
 
 	return ret;
 }
+#endif
 
 /*
  * This is a tee(1) implementation that works on pipes. It doesn't copy
@@ -1935,6 +1968,7 @@ static ssize_t link_pipe(struct pipe_inode_info *ipipe,
  * The 'flags' used are the SPLICE_F_* variants, currently the only
  * applicable one is SPLICE_F_NONBLOCK.
  */
+#ifndef CONFIG_RUST_SPLICE_PIPE_STATE
 ssize_t do_tee(struct file *in, struct file *out, size_t len,
 	       unsigned int flags)
 {
@@ -1973,6 +2007,7 @@ ssize_t do_tee(struct file *in, struct file *out, size_t len,
 
 	return ret;
 }
+#endif
 
 SYSCALL_DEFINE4(tee, int, fdin, int, fdout, size_t, len, unsigned int, flags)
 {
@@ -1992,3 +2027,286 @@ SYSCALL_DEFINE4(tee, int, fdin, int, fdout, size_t, len, unsigned int, flags)
 
 	return do_tee(fd_file(in), fd_file(out), len, flags);
 }
+
+#ifdef CONFIG_RUST_SPLICE_PIPE_STATE
+
+unsigned int rust_helper_splice_pipe_head(const struct pipe_inode_info *pipe)
+{
+	return pipe->head;
+}
+
+unsigned int rust_helper_splice_pipe_tail(const struct pipe_inode_info *pipe)
+{
+	return pipe->tail;
+}
+
+void rust_helper_splice_pipe_set_head(struct pipe_inode_info *pipe,
+				      unsigned int head)
+{
+	pipe->head = head;
+}
+
+void rust_helper_splice_pipe_set_tail(struct pipe_inode_info *pipe,
+				      unsigned int tail)
+{
+	pipe->tail = tail;
+}
+
+struct pipe_buffer *rust_helper_splice_pipe_buffer(struct pipe_inode_info *pipe,
+						   unsigned int slot)
+{
+	return pipe_buf(pipe, slot);
+}
+
+int rust_helper_splice_pipe_buf_confirm(struct pipe_inode_info *pipe,
+					struct pipe_buffer *buf)
+{
+	return pipe_buf_confirm(pipe, buf);
+}
+
+bool rust_helper_splice_pipe_buf_get(struct pipe_inode_info *pipe,
+				     struct pipe_buffer *buf)
+{
+	return pipe_buf_get(pipe, buf);
+}
+
+void rust_helper_splice_pipe_buf_release(struct pipe_inode_info *pipe,
+					 struct pipe_buffer *buf)
+{
+	pipe_buf_release(pipe, buf);
+}
+
+const struct pipe_buf_operations *rust_helper_splice_default_pipe_ops(void)
+{
+	return &default_pipe_buf_ops;
+}
+
+void rust_helper_splice_wakeup_readers(struct pipe_inode_info *pipe)
+{
+	wakeup_pipe_readers(pipe);
+}
+
+void rust_helper_splice_wakeup_writers(struct pipe_inode_info *pipe)
+{
+	wakeup_pipe_writers(pipe);
+}
+
+void rust_helper_splice_send_sigpipe(void)
+{
+	send_sig(SIGPIPE, current, 0);
+}
+
+bool rust_helper_splice_signal_pending(void)
+{
+	return signal_pending(current);
+}
+
+void rust_helper_splice_clear_nowait(struct file *file)
+{
+	pipe_clear_nowait(file);
+}
+
+bool rust_helper_splice_file_readable(const struct file *file)
+{
+	return file->f_mode & FMODE_READ;
+}
+
+bool rust_helper_splice_file_writable(const struct file *file)
+{
+	return file->f_mode & FMODE_WRITE;
+}
+
+bool rust_helper_splice_file_seekable(const struct file *file)
+{
+	return file->f_mode & FMODE_LSEEK;
+}
+
+bool rust_helper_splice_file_pread(const struct file *file)
+{
+	return file->f_mode & FMODE_PREAD;
+}
+
+bool rust_helper_splice_file_pwrite(const struct file *file)
+{
+	return file->f_mode & FMODE_PWRITE;
+}
+
+bool rust_helper_splice_file_has_splice_read(const struct file *file)
+{
+	return file->f_op->splice_read;
+}
+
+bool rust_helper_splice_file_has_write_iter(const struct file *file)
+{
+	return file->f_op->write_iter;
+}
+
+bool rust_helper_splice_file_requires_copy(const struct file *file)
+{
+	return (file->f_flags & O_DIRECT) || IS_DAX(file->f_mapping->host);
+}
+
+ssize_t rust_helper_splice_call_splice_read(struct file *file, loff_t *ppos,
+					    struct pipe_inode_info *pipe,
+					    size_t len, unsigned int flags)
+{
+	return file->f_op->splice_read(file, ppos, pipe, len, flags);
+}
+
+ssize_t rust_helper_splice_call_read_iter(struct file *file,
+					  struct kiocb *kiocb,
+					  struct iov_iter *iter)
+{
+	return file->f_op->read_iter(kiocb, iter);
+}
+
+ssize_t rust_helper_splice_call_write_iter(struct file *file,
+					   struct kiocb *kiocb,
+					   struct iov_iter *iter)
+{
+	return file->f_op->write_iter(kiocb, iter);
+}
+
+ssize_t rust_helper_splice_write_from_pipe(struct pipe_inode_info *pipe,
+					   struct file *out, loff_t *ppos,
+					   size_t len, unsigned int flags)
+{
+	return do_splice_from(pipe, out, ppos, len, flags);
+}
+
+ssize_t rust_helper_splice_warn_unsupported(struct file *file, const char *op)
+{
+	return warn_unsupported(file, op);
+}
+
+void rust_helper_splice_file_start_write(struct file *file)
+{
+	file_start_write(file);
+}
+
+void rust_helper_splice_file_end_write(struct file *file)
+{
+	file_end_write(file);
+}
+
+void rust_helper_splice_assert_file_write_started(struct file *file)
+{
+	lockdep_assert(file_write_started(file));
+}
+
+void rust_helper_splice_file_accessed(struct file *file)
+{
+	file_accessed(file);
+}
+
+void rust_helper_splice_fsnotify_access(struct file *file)
+{
+	fsnotify_access(file);
+}
+
+void rust_helper_splice_fsnotify_modify(struct file *file)
+{
+	fsnotify_modify(file);
+}
+
+struct bio_vec *rust_helper_splice_alloc_bvec(unsigned int count)
+{
+	return kzalloc_objs(struct bio_vec, count);
+}
+
+struct page **rust_helper_splice_alloc_pages(unsigned int count)
+{
+	return kzalloc_objs(struct page *, count);
+}
+
+unsigned int rust_helper_splice_alloc_bulk_pages(struct page **pages,
+						 unsigned int count)
+{
+	return alloc_pages_bulk(GFP_USER, count, pages);
+}
+
+void rust_helper_splice_release_pages(struct page **pages, unsigned int count)
+{
+	release_pages(pages, count);
+}
+
+void rust_helper_splice_free(const void *ptr)
+{
+	kfree(ptr);
+}
+
+void rust_helper_splice_bvec_set_page(struct bio_vec *bvec, struct page *page,
+				      size_t len, size_t offset)
+{
+	bvec_set_page(bvec, page, len, offset);
+}
+
+void rust_helper_splice_init_sync_kiocb(struct kiocb *kiocb, struct file *file)
+{
+	init_sync_kiocb(kiocb, file);
+}
+
+void rust_helper_splice_warn_exceeded(ssize_t ret, size_t total, size_t left)
+{
+	WARN_ONCE(ret > total - left,
+		  "Splice Exceeded! ret=%zd tot=%zu left=%zu\n", ret, total,
+		  left);
+}
+
+void rust_helper_splice_cond_resched(void)
+{
+	cond_resched();
+}
+
+struct pipe_inode_info *rust_helper_splice_current_pipe(void)
+{
+	return current->splice_pipe;
+}
+
+void rust_helper_splice_set_current_pipe(struct pipe_inode_info *pipe)
+{
+	current->splice_pipe = pipe;
+}
+
+int rust_helper_splice_call_actor(splice_actor *actor,
+				  struct pipe_inode_info *pipe,
+				  struct pipe_buffer *buf,
+				  struct splice_desc *sd)
+{
+	return actor(pipe, buf, sd);
+}
+
+int rust_helper_splice_call_direct_actor(splice_direct_actor *actor,
+					 struct pipe_inode_info *pipe,
+					 struct splice_desc *sd)
+{
+	return actor(pipe, sd);
+}
+
+splice_direct_actor *rust_helper_splice_direct_file_actor(void)
+{
+	return direct_splice_actor;
+}
+
+splice_direct_actor *rust_helper_splice_file_range_actor(void)
+{
+	return splice_file_range_actor;
+}
+
+void rust_helper_splice_set_direct_eof(struct splice_desc *sd)
+{
+	sd->splice_eof = direct_file_splice_eof;
+}
+
+void rust_helper_splice_call_eof(struct splice_desc *sd)
+{
+	do_splice_eof(sd);
+}
+
+void rust_helper_splice_release_spd(struct splice_pipe_desc *spd,
+				    unsigned int index)
+{
+	spd->spd_release(spd, index);
+}
+
+#endif /* CONFIG_RUST_SPLICE_PIPE_STATE */

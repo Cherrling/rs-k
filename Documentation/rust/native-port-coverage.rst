@@ -10743,6 +10743,40 @@ page-cache and final truncation, invalidation, inode-size changes, hole
 punching, actual page-table unmaps, four concurrent mappings, and 35 failure
 stages.
 
+Native splice and pipe-buffer state
+-----------------------------------
+
+Status: ``migrated``.
+
+Evidence: :doc:`native-wave6-splice-pipe-state`.
+
+Rust directly defines ``splice_to_pipe()``, ``add_to_pipe()``,
+``copy_splice_read()``, ``__splice_from_pipe()``,
+``iter_file_splice_write()``, ``vfs_splice_read()``,
+``splice_direct_to_actor()``, ``do_splice_direct()``,
+``splice_file_range()``, ``splice_file_to_pipe()``, ``do_splice()``, and
+``do_tee()``. Rust owns pipe occupancy transitions, buffer publication and
+release, copied-page ownership, actor progress, vectored writes, direct-pipe
+reuse, offset publication, nonblocking admission, pipe linking, event
+notification, and failure recovery.
+
+C retains pipe, buffer, splice, file, iterator, vector, and page layouts. C also
+retains ring access, locks, waits, wakeups, page and vector allocation, file
+callbacks, write contexts, fsnotify, signal delivery, scheduling progress, and
+complete fallbacks. Seven entries retain ordinary exports,
+``splice_to_pipe()`` and ``vfs_splice_read()`` remain GPL-only, and
+``splice_file_to_pipe()``, ``do_splice()``, and ``do_tee()`` remain
+unexported.
+
+Test: Native, KASAN, KCSAN, and PREEMPT_RT with lockdep runs pass ten cases
+on SMP1 and SMP4. Fallback and C-only runs pass nine behavior cases on SMP1
+and SMP4. The adjacent ``iov_iter`` suite passes 17 cases on SMP1 and SMP4.
+Production SMP1 and SMP4 load the ordinary and GPL ABI modules and complete
+the vfork probe. Coverage includes descriptor publication, copied reads,
+actor progress, vectored writes, direct and file-range splice, routing, tee,
+a real allocation failure and retry, four concurrent workers, and 65 failure
+stages.
+
 Pending inventory
 -----------------
 

@@ -188,10 +188,12 @@ unsafe fn alloc_inode_internal(sb: *mut SuperBlock) -> *mut Inode {
         record_init_failure();
         // SAFETY: Failed initialization transfers cleanup ownership here.
         if unsafe { bindings::rust_helper_inode_has_destroy(inode) } {
+            // SAFETY: This decision must precede the destroy callback because
+            // the callback may release the inode.
+            let has_free = unsafe { bindings::rust_helper_inode_has_free(inode) };
             // SAFETY: The superblock advertises a destroy callback.
             unsafe { bindings::rust_helper_inode_call_destroy(inode) };
-            // SAFETY: The callback returned and the allocation is still live.
-            if !unsafe { bindings::rust_helper_inode_has_free(inode) } {
+            if !has_free {
                 return ptr::null_mut();
             }
         }
@@ -321,10 +323,12 @@ unsafe fn destroy_inode_internal(inode: *mut Inode) {
     unsafe { bindings::rust_helper_inode_destroy_common(inode) };
     // SAFETY: The inode remains allocated while its superblock is live.
     if unsafe { bindings::rust_helper_inode_has_destroy(inode) } {
+        // SAFETY: This decision must precede the destroy callback because the
+        // callback may release the inode.
+        let has_free = unsafe { bindings::rust_helper_inode_has_free(inode) };
         // SAFETY: The superblock advertises a destroy callback.
         unsafe { bindings::rust_helper_inode_call_destroy(inode) };
-        // SAFETY: The callback returned and the object is still live.
-        if !unsafe { bindings::rust_helper_inode_has_free(inode) } {
+        if !has_free {
             return;
         }
     }

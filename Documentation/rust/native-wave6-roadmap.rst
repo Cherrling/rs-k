@@ -198,7 +198,7 @@ Stage K moves central filesystem state and object-lifetime decisions.
      - Complete
    * - ``splice-pipe-state``
      - Pipe buffer movement and splice completion state
-     - Pending
+     - Complete
    * - ``fsnotify-event-state``
      - Event allocation, merge, queue, and delivery state
      - Pending
@@ -209,8 +209,8 @@ Stage K moves central filesystem state and object-lifetime decisions.
      - File-lock lookup, conflict, insert, and removal state
      - Pending
 
-Twenty-six of the 60 mandatory packages are complete. Stage K has completed
-two of its six packages.
+Twenty-seven of the 60 mandatory packages are complete. Stage K has completed
+three of its six packages.
 
 Stage L: block I/O state
 ------------------------

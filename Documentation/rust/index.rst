@@ -176,6 +176,7 @@ more details.
     native-wave6-audit-syscall-state
     native-wave6-iov-iter-state
     native-wave6-address-space-state
+    native-wave6-splice-pipe-state
     native-wave6-buddy-block-selection-state
     native-wave6-capability-transition-state
     native-wave6-cma-area-state

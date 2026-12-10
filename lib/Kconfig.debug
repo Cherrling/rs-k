@@ -3468,6 +3468,20 @@ config ADDRESS_SPACE_STATE_KUNIT_TEST
 
 	  If unsure, say N.
 
+config SPLICE_PIPE_STATE_KUNIT_TEST
+	bool "KUnit test for native splice and pipe-buffer state" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit coverage for pipe-buffer publication,
+	  splice actor progress, direct splice, VFS splice routing, tee
+	  duplication, failure recovery, and concurrent workers.
+
+	  The behavior cases run with the native Rust and C implementations.
+	  Native runs also verify the Rust stage counters and failure controls.
+
+	  If unsure, say N.
+
 config TASK_TEARDOWN_KUNIT_TEST
 	bool "KUnit test for final task resource teardown" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y

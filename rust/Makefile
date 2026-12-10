@@ -1199,6 +1199,23 @@ rust_unexported_symbols := \
 	truncate_pagecache \
 	truncate_setsize \
 	truncate_pagecache_range \
+	rust_splice_pipe_test_count \
+	rust_splice_pipe_test_fail_next \
+	rust_splice_pipe_test_failure_count \
+	rust_splice_pipe_test_reset \
+	rust_splice_pipe_test_simulate_failure \
+	splice_to_pipe \
+	add_to_pipe \
+	copy_splice_read \
+	__splice_from_pipe \
+	iter_file_splice_write \
+	vfs_splice_read \
+	splice_direct_to_actor \
+	do_splice_direct \
+	splice_file_range \
+	splice_file_to_pipe \
+	do_splice \
+	do_tee \
 	kernel_clone \
 	clone3_args_valid \
 	rust_kernel_clone_state_test_reset \

@@ -2008,6 +2008,77 @@ helpers, five Rust test controls, C test controls, and KUnit suite remain
 unexported. The complete C implementation is selected by
 ``CONFIG_RUST_ADDRESS_SPACE_STATE=n``.
 
+Splice and pipe-buffer state
+----------------------------
+
+The package document is :doc:`native-wave6-splice-pipe-state`.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - Pipe, pipe-buffer, splice, direct, file, iterator, vector, and page
+       layouts
+     - VFS
+     - Shared object layout and field ABI
+     - Native, fallback, C-only, ABI, and KASAN checks
+   * - Pipe ring access, occupancy fields, locks, waits, and wakeups
+     - VFS
+     - Existing ring lifetime and lock contract
+     - Add, publication, wait, and SMP4 cases
+   * - Pipe-buffer confirmation, references, release, and default operations
+     - VFS
+     - Existing page ownership and callback contract
+     - Actor, routing, tee, and failure cases
+   * - Page and vector allocation, bulk-page filling, and release
+     - MM and VFS
+     - Existing allocation and page-reference ownership
+     - Real allocation failure and retry
+   * - File mode, callback, kiocb, write-context, and fsnotify operations
+     - VFS
+     - Existing VFS and filesystem callback ABI
+     - Copy, vectored-write, direct, routing, and tee cases
+   * - Signal and scheduler progress primitives
+     - VFS and Scheduler
+     - Existing task and wait contract
+     - Reader, signal, nonblocking, and wakeup cases
+   * - Splice export metadata
+     - VFS and Modules
+     - Existing ordinary, GPL, and unexported classes
+     - Symbol and external-module ABI checks
+   * - Complete C fallback
+     - VFS
+     - Disabled and C-only builds
+     - Fallback and C-only suite
+   * - Test-only failure controls
+     - VFS
+     - Observe 65 native splice stages
+     - Native focused suite
+
+The layout risk is an offset or size change in a pipe, pipe buffer, splice
+descriptor, file, iterator, vector, or page. The ownership risk is a duplicate
+page, lost reference, released unpublished descriptor, or retained descriptor.
+The ordering risk is a wrong confirmation, actor, tail, wakeup, output-position,
+or filesystem write-context order. The admission risk is a missing reader check,
+full-pipe check, nonblocking check, offset restriction, range verification, or
+append rejection. The export risk is a changed ordinary, GPL, or unexported
+symbol.
+
+The exit condition for each boundary is a clean focused, adjacent, diagnostic,
+ABI, and symbol matrix after a layout or contract change. The helpers must
+retain one layout access, lock or wait operation, allocation operation,
+callback, signal or scheduler primitive, or fsnotify operation. A helper must
+not select publication, actor progress, direct-pipe reuse, routing, linking,
+tee, or completion order.
+
+The 12 production entries retain seven ordinary, two GPL, and three unexported
+classes. The 51 helpers, five Rust test controls, C test controls, and KUnit
+suite remain unexported. The complete C implementation is selected by
+``CONFIG_RUST_SPLICE_PIPE_STATE=n``.
+
 Pending boundaries
 ------------------
 
