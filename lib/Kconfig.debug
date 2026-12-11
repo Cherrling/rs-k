@@ -3648,6 +3648,22 @@ config DCACHE_SHRINK_STATE_KUNIT_TEST
 
 	  If unsure, say N.
 
+config FILE_LOCK_STATE_KUNIT_TEST
+	bool "KUnit test for file lock state" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y
+	depends on FILE_LOCKING
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit tests for POSIX lock conflict, merge,
+	  replacement, split, blocked-request removal, VFS callback dispatch,
+	  inode lock presence, failure recovery, and concurrent lock changes.
+
+	  The failure-injection and stage-counter cases run only with the
+	  native Rust implementation selected. The behavior cases run with
+	  either the C implementation or the native Rust implementation.
+
+	  If unsure, say N.
+
 config INODE_LIFECYCLE_KUNIT_TEST
 	bool "KUnit test for inode lifecycle" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y

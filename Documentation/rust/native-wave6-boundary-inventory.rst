@@ -2219,6 +2219,79 @@ The 25 helpers, four Rust test controls, C test controls, and KUnit suite
 remain unexported. The complete C implementation is selected by
 ``CONFIG_RUST_DCACHE_SHRINK_STATE=n``.
 
+File-lock state
+---------------
+
+The package document is :doc:`native-wave6-file-lock-state`.
+
+.. list-table::
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - File-lock, file-lock-core, file-lock-context, inode, and file layouts
+     - VFS
+     - Shared object layout and field ABI
+     - Native, fallback, C-only, ABI, and KASAN checks
+   * - Per-context lock, global file-lock read lock, and global blocked lock
+     - VFS
+     - Existing lock order and wait lifetime contract
+     - Test, apply, removal, VFS, and SMP4 checks
+   * - POSIX, flock, lease, and global lock lists
+     - VFS
+     - Existing intrusive-list and hash ownership contract
+     - Insert, merge, split, removal, and SMP4 checks
+   * - POSIX owner, conflict, expirability, expiration, and deadlock helpers
+     - VFS
+     - Existing owner and callback ABI
+     - Conflict, split, blocked, and deadlock checks
+   * - Lock allocation, copying, global-list insertion, deletion, and disposal
+     - VFS and MM
+     - Existing allocation and reference ownership
+     - Merge, split, failure, and cleanup checks
+   * - Waitqueue wake operations and the blocked-request chain
+     - VFS and Scheduler
+     - Existing wait and wake contract
+     - Blocked removal, deadlock, and SMP4 checks
+   * - File-operation lock callbacks, diagnostics, and tracing
+     - VFS
+     - Existing callback and diagnostic ABI
+     - VFS dispatch and focused checks
+   * - File-lock ordinary and GPL export metadata
+     - VFS and Modules
+     - Existing ordinary and GPL-only classes
+     - Symbol and external-module ABI checks
+   * - Complete C fallback
+     - VFS
+     - Disabled and C-only builds
+     - Fallback and C-only suite
+   * - Test-only failure controls
+     - VFS
+     - Observe 28 native file-lock stages
+     - Native focused suite
+
+The layout risk is an offset or size change in a file lock, lock core, lock
+context, inode, or file. The lifetime risk is a double free, lost temporary
+lock, allocated lock published twice, blocked waiter released under the wrong
+lock, or expired lock retained in the context list. The ordering risk is a
+wrong context, global read, blocked, wake, unlink, merge, split, callback, or
+disposal order. The admission risk is a missed conflict, same-owner
+mistake, missing deadlock check, or wrong deferred result. The export risk is
+a changed ordinary or GPL-only symbol.
+
+The exit condition for each boundary is a clean focused, adjacent, diagnostic,
+ABI, and symbol matrix after a layout or contract change. The helpers must
+retain one layout access, lock operation, list or hash operation, allocation
+or copy operation, callback adapter, wait or wake operation, or diagnostic. A
+helper must not select conflict handling, merge, replacement, split, deferred
+admission, dispatch, or cleanup order.
+
+The seven production entries retain three ordinary and four GPL-only classes.
+The 49 C helpers, Rust internal bridge, four Rust test controls, C test
+controls, and KUnit suite remain unexported. The complete C implementation is
+selected by ``CONFIG_RUST_FILE_LOCK_STATE=n``.
+
 Pending boundaries
 ------------------
 

@@ -10833,6 +10833,35 @@ references, superblock LRU shrinking, positive and negative invalidation,
 real unmount teardown, four concurrent lookup and shrink workers, and failure
 recovery.
 
+Native file-lock state
+----------------------
+
+Status: ``migrated``.
+
+Evidence: :doc:`native-wave6-file-lock-state`.
+
+Rust directly defines ``posix_test_lock()``, ``posix_lock_file()``,
+``locks_delete_block()``, ``vfs_test_lock()``, ``vfs_lock_file()``,
+``vfs_cancel_lock()``, and ``vfs_inode_has_locks()``. Rust owns POSIX
+conflict handling, expirable-lock retry, blocked admission, deadlock
+rejection, same-owner merge, replacement, split, deferred removal ordering,
+VFS callback dispatch, and final cleanup.
+
+C retains file-lock, context, inode, and file layouts. C also retains context
+and global locks, global lock lists, owner and conflict primitives, deadlock
+detection, allocation, list operations, wait and wake primitives, callbacks,
+diagnostics, tracing, and complete fallbacks. The three ordinary entries
+remain exported and the four VFS entries remain GPL-only.
+
+Test: Native, KASAN, KCSAN, and PREEMPT_RT with lockdep runs pass seven cases
+on SMP1 and SMP4. Fallback and C-only runs pass six behavior cases on SMP1
+and SMP4. Coverage includes read and write conflicts, merge, split,
+blocked-request removal, deadlock admission, VFS callback dispatch, inode lock
+presence, entry failure recovery, and four concurrent workers. Adjacent
+dentry and inode-lock state passes four cases and adjacent VFS I/O passes 20
+cases. Production SMP1 and SMP4 load the ordinary and GPL ABI modules and
+reject the unexported bridge at modpost and runtime.
+
 Pending inventory
 -----------------
 

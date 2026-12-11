@@ -655,6 +655,9 @@ rust_non_gpl_exports := \
 	fput \
 	__fput_sync \
 	close_fd \
+	posix_test_lock \
+	posix_lock_file \
+	locks_delete_block \
 	fd_install \
 	fdget \
 	fget \
@@ -1232,6 +1235,11 @@ rust_unexported_symbols := \
 	rust_dcache_shrink_test_fail_next \
 	rust_dcache_shrink_test_failure_count \
 	rust_dcache_shrink_test_reset \
+	rust_file_lock_state_test_count \
+	rust_file_lock_state_test_fail_next \
+	rust_file_lock_state_test_failure_count \
+	rust_file_lock_state_test_reset \
+	rust_helper_file_lock_posix_lock_inode \
 	shrink_dcache_sb \
 	shrink_dcache_parent \
 	shrink_dcache_for_umount \
@@ -2455,7 +2463,11 @@ rust_c_gpl_exports := \
 
 rust_c_gpl_exports += \
 	sched_numa_find_nth_cpu \
-	kfree_nolock
+	kfree_nolock \
+	vfs_test_lock \
+	vfs_lock_file \
+	vfs_cancel_lock \
+	vfs_inode_has_locks
 
 # Preserve the ordinary export class of these Rust-defined networking
 # entries.

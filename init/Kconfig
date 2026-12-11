@@ -3490,6 +3490,27 @@ config RUST_DCACHE_SHRINK_STATE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_FILE_LOCK_STATE
+	bool "Rust implementation of file lock state"
+	depends on RUST
+	depends on FILE_LOCKING
+	default y
+	help
+	  Use Rust to directly define POSIX lock testing and application,
+	  blocked-request removal, VFS lock dispatch, and inode lock presence
+	  checks.
+
+	  Rust owns conflict handling, waiting admission, same-owner merge,
+	  replacement, split, deferred request ordering, callback dispatch,
+	  and final lock cleanup.
+
+	  C retains the lock layouts, context and global locks, global lock
+	  lists, deadlock walk, callback interfaces, allocation, wait and wake
+	  primitives, diagnostics, and the complete fallback.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_INODE_LIFECYCLE
 	bool "Rust implementation of inode lifecycle"
 	depends on RUST

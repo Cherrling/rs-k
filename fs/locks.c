@@ -63,6 +63,7 @@
 #include <linux/hashtable.h>
 #include <linux/percpu.h>
 #include <linux/sysctl.h>
+#include <linux/file-lock-state-rust.h>
 
 #define CREATE_TRACE_POINTS
 #include <trace/events/filelock.h>
@@ -826,6 +827,8 @@ static int __locks_delete_block(struct file_lock_core *waiter)
 	return status;
 }
 
+#ifndef CONFIG_RUST_FILE_LOCK_STATE
+
 /**
  *	locks_delete_block - stop waiting for a file lock
  *	@waiter: the lock which was waiting
@@ -837,6 +840,7 @@ int locks_delete_block(struct file_lock *waiter)
 	return __locks_delete_block(&waiter->c);
 }
 EXPORT_SYMBOL(locks_delete_block);
+#endif /* !CONFIG_RUST_FILE_LOCK_STATE */
 
 /* Insert waiter into blocker's block list.
  * We use a circular list so that processes can be easily woken up in
@@ -1007,6 +1011,7 @@ static bool flock_locks_conflict(struct file_lock_core *caller_flc,
 	return locks_conflict(caller_flc, sys_flc);
 }
 
+#ifndef CONFIG_RUST_FILE_LOCK_STATE
 void
 posix_test_lock(struct file *filp, struct file_lock *fl)
 {
@@ -1046,6 +1051,7 @@ out:
 	return;
 }
 EXPORT_SYMBOL(posix_test_lock);
+#endif /* !CONFIG_RUST_FILE_LOCK_STATE */
 
 /*
  * Deadlock detection:
@@ -1202,6 +1208,7 @@ out:
 	return error;
 }
 
+#ifndef CONFIG_RUST_FILE_LOCK_STATE
 static int posix_lock_inode(struct inode *inode, struct file_lock *request,
 			    struct file_lock *conflock)
 {
@@ -1440,6 +1447,7 @@ retry:
 
 	return error;
 }
+#endif /* !CONFIG_RUST_FILE_LOCK_STATE */
 
 /**
  * posix_lock_file - Apply a POSIX-style lock to a file
@@ -1455,12 +1463,14 @@ retry:
  * whether or not a lock was successfully freed by testing the return
  * value for -ENOENT.
  */
+#ifndef CONFIG_RUST_FILE_LOCK_STATE
 int posix_lock_file(struct file *filp, struct file_lock *fl,
-			struct file_lock *conflock)
+		    struct file_lock *conflock)
 {
 	return posix_lock_inode(file_inode(filp), fl, conflock);
 }
 EXPORT_SYMBOL(posix_lock_file);
+#endif /* !CONFIG_RUST_FILE_LOCK_STATE */
 
 /**
  * posix_lock_inode_wait - Apply a POSIX-style lock to a file
@@ -1474,7 +1484,11 @@ static int posix_lock_inode_wait(struct inode *inode, struct file_lock *fl)
 	int error;
 	might_sleep ();
 	for (;;) {
+#ifdef CONFIG_RUST_FILE_LOCK_STATE
+		error = rust_helper_file_lock_posix_lock_inode(inode, fl, NULL);
+#else
 		error = posix_lock_inode(inode, fl, NULL);
+#endif
 		if (error != FILE_LOCK_DEFERRED)
 			break;
 		error = wait_event_interruptible(fl->c.flc_wait,
@@ -2342,6 +2356,7 @@ SYSCALL_DEFINE2(flock, unsigned int, fd, unsigned int, cmd)
  * If vfs_test_lock() does find a lock and return it, the caller must
  * use locks_free_lock() or locks_release_private() on the returned lock.
  */
+#ifndef CONFIG_RUST_FILE_LOCK_STATE
 int vfs_test_lock(struct file *filp, struct file_lock *fl)
 {
 	int error = 0;
@@ -2363,6 +2378,7 @@ int vfs_test_lock(struct file *filp, struct file_lock *fl)
 	return error;
 }
 EXPORT_SYMBOL_GPL(vfs_test_lock);
+#endif /* !CONFIG_RUST_FILE_LOCK_STATE */
 
 /**
  * locks_translate_pid - translate a file_lock's fl_pid number into a namespace
@@ -2510,7 +2526,9 @@ out:
  * ->lm_grant() before returning to the caller with a FILE_LOCK_DEFERRED
  * return code.
  */
-int vfs_lock_file(struct file *filp, unsigned int cmd, struct file_lock *fl, struct file_lock *conf)
+#ifndef CONFIG_RUST_FILE_LOCK_STATE
+int vfs_lock_file(struct file *filp, unsigned int cmd, struct file_lock *fl,
+		  struct file_lock *conf)
 {
 	WARN_ON_ONCE(filp != fl->c.flc_file);
 	if (filp->f_op->lock)
@@ -2519,6 +2537,7 @@ int vfs_lock_file(struct file *filp, unsigned int cmd, struct file_lock *fl, str
 		return posix_lock_file(filp, fl, conf);
 }
 EXPORT_SYMBOL_GPL(vfs_lock_file);
+#endif /* !CONFIG_RUST_FILE_LOCK_STATE */
 
 static int do_lock_file_wait(struct file *filp, unsigned int cmd,
 			     struct file_lock *fl)
@@ -2877,6 +2896,7 @@ void locks_remove_file(struct file *filp)
  *
  * Used by lock managers to cancel blocked requests
  */
+#ifndef CONFIG_RUST_FILE_LOCK_STATE
 int vfs_cancel_lock(struct file *filp, struct file_lock *fl)
 {
 	WARN_ON_ONCE(filp != fl->c.flc_file);
@@ -2885,6 +2905,7 @@ int vfs_cancel_lock(struct file *filp, struct file_lock *fl)
 	return 0;
 }
 EXPORT_SYMBOL_GPL(vfs_cancel_lock);
+#endif /* !CONFIG_RUST_FILE_LOCK_STATE */
 
 /**
  * vfs_inode_has_locks - are any file locks held on @inode?
@@ -2893,6 +2914,7 @@ EXPORT_SYMBOL_GPL(vfs_cancel_lock);
  * Return true if there are any FL_POSIX or FL_FLOCK locks currently
  * set on @inode.
  */
+#ifndef CONFIG_RUST_FILE_LOCK_STATE
 bool vfs_inode_has_locks(struct inode *inode)
 {
 	struct file_lock_context *ctx;
@@ -2908,6 +2930,303 @@ bool vfs_inode_has_locks(struct inode *inode)
 	return ret;
 }
 EXPORT_SYMBOL_GPL(vfs_inode_has_locks);
+#endif /* !CONFIG_RUST_FILE_LOCK_STATE */
+
+#ifdef CONFIG_RUST_FILE_LOCK_STATE
+
+struct inode *rust_helper_file_lock_inode(struct file *file)
+{
+	return file_inode(file);
+}
+
+struct file_lock_context *rust_helper_file_lock_context(struct inode *inode)
+{
+	return locks_inode_context(inode);
+}
+
+struct file_lock_context *rust_helper_file_lock_get_context(struct inode *inode,
+							    unsigned int type)
+{
+	return locks_get_lock_context(inode, type);
+}
+
+struct file_lock *
+rust_helper_file_lock_posix_first(struct file_lock_context *ctx)
+{
+	return list_first_entry_or_null(&ctx->flc_posix, struct file_lock,
+					c.flc_list);
+}
+
+struct file_lock *rust_helper_file_lock_next(struct file_lock_context *ctx,
+					     struct file_lock *fl)
+{
+	if (list_is_last(&fl->c.flc_list, &ctx->flc_posix))
+		return NULL;
+	return list_next_entry(fl, c.flc_list);
+}
+
+bool rust_helper_file_lock_same_owner(struct file_lock *first,
+				      struct file_lock *second)
+{
+	return posix_same_owner(&first->c, &second->c);
+}
+
+bool rust_helper_file_lock_posix_conflict(struct file_lock *first,
+					  struct file_lock *second)
+{
+	return posix_locks_conflict(&first->c, &second->c);
+}
+
+bool rust_helper_file_lock_posix_test_conflict(struct file_lock *first,
+					       struct file_lock *second)
+{
+	return posix_test_locks_conflict(first, second);
+}
+
+bool rust_helper_file_lock_expirable(struct file_lock *fl)
+{
+	return fl->fl_lmops && fl->fl_lmops->lm_lock_expirable &&
+	       (*fl->fl_lmops->lm_lock_expirable)(fl);
+}
+
+void rust_helper_file_lock_expire(struct file_lock *fl)
+{
+	void *owner = fl->fl_lmops->lm_mod_owner;
+	void (*func)(void) = fl->fl_lmops->lm_expire_lock;
+
+	__module_get(owner);
+	(*func)();
+	module_put(owner);
+}
+
+struct file_lock *rust_helper_file_lock_alloc(void)
+{
+	return locks_alloc_lock();
+}
+
+void rust_helper_file_lock_free(struct file_lock *fl)
+{
+	locks_free_lock(fl);
+}
+
+void rust_helper_file_lock_copy(struct file_lock *dst, struct file_lock *src)
+{
+	locks_copy_lock(dst, src);
+}
+
+void rust_helper_file_lock_copy_conflock(struct file_lock *dst,
+					 struct file_lock *src)
+{
+	locks_copy_conflock(dst, src);
+}
+
+void rust_helper_file_lock_move_blocks(struct file_lock *dst,
+				       struct file_lock *src)
+{
+	locks_move_blocks(dst, src);
+}
+
+void rust_helper_file_lock_dispose_init(struct list_head *dispose)
+{
+	INIT_LIST_HEAD(dispose);
+}
+
+void rust_helper_file_lock_insert_before(struct file_lock *fl,
+					 struct file_lock *before)
+{
+	locks_insert_lock_ctx(&fl->c, &before->c.flc_list);
+}
+
+void rust_helper_file_lock_insert_tail(struct file_lock_context *ctx,
+				       struct file_lock *fl)
+{
+	locks_insert_lock_ctx(&fl->c, &ctx->flc_posix);
+}
+
+void rust_helper_file_lock_delete(struct file_lock *fl,
+				  struct list_head *dispose)
+{
+	locks_delete_lock_ctx(&fl->c, dispose);
+}
+
+void rust_helper_file_lock_dispose(struct list_head *dispose)
+{
+	locks_dispose_list(dispose);
+}
+
+void rust_helper_file_lock_wake_blocks(struct file_lock *fl)
+{
+	locks_wake_up_blocks(&fl->c);
+}
+
+void rust_helper_file_lock_ctx_lock(struct file_lock_context *ctx)
+{
+	spin_lock(&ctx->flc_lock);
+}
+
+void rust_helper_file_lock_ctx_unlock(struct file_lock_context *ctx)
+{
+	spin_unlock(&ctx->flc_lock);
+}
+
+void rust_helper_file_lock_rwsem_down(void)
+{
+	percpu_down_read(&file_rwsem);
+}
+
+void rust_helper_file_lock_rwsem_up(void)
+{
+	percpu_up_read(&file_rwsem);
+}
+
+bool rust_helper_file_lock_posix_empty_careful(struct file_lock_context *ctx)
+{
+	return list_empty_careful(&ctx->flc_posix);
+}
+
+bool rust_helper_file_lock_has_locks(struct file_lock_context *ctx)
+{
+	return !list_empty(&ctx->flc_posix) || !list_empty(&ctx->flc_flock);
+}
+
+struct file_lock_core *
+rust_helper_file_lock_blocker_acquire(struct file_lock *fl)
+{
+	/* Pairs with the release store in blocker_release(). */
+	return smp_load_acquire(&fl->c.flc_blocker);
+}
+
+void rust_helper_file_lock_blocker_release(struct file_lock *fl,
+					   struct file_lock_core *blocker)
+{
+	/* Pairs with the acquire load in blocker_acquire(). */
+	smp_store_release(&fl->c.flc_blocker, blocker);
+}
+
+bool rust_helper_file_lock_blocked_requests_empty(struct file_lock *fl)
+{
+	return list_empty(&fl->c.flc_blocked_requests);
+}
+
+void rust_helper_file_lock_blocked_lock(void)
+{
+	spin_lock(&blocked_lock_lock);
+}
+
+void rust_helper_file_lock_blocked_unlock(void)
+{
+	spin_unlock(&blocked_lock_lock);
+}
+
+void rust_helper_file_lock_wake_blocked(struct file_lock *fl)
+{
+	__locks_wake_up_blocks(&fl->c);
+}
+
+void rust_helper_file_lock_unlink_block(struct file_lock *fl)
+{
+	__locks_unlink_block(&fl->c);
+}
+
+bool rust_helper_file_lock_deadlock(struct file_lock *request,
+				    struct file_lock *blocker)
+{
+	return posix_locks_deadlock(request, blocker);
+}
+
+void rust_helper_file_lock_insert_block(struct file_lock *blocker,
+					struct file_lock *waiter)
+{
+	__locks_insert_block(&blocker->c, &waiter->c, posix_locks_conflict);
+}
+
+unsigned int rust_helper_file_lock_type(struct file_lock *fl)
+{
+	return fl->c.flc_type;
+}
+
+void rust_helper_file_lock_set_type(struct file_lock *fl, unsigned int type)
+{
+	fl->c.flc_type = type;
+}
+
+unsigned int rust_helper_file_lock_flags(struct file_lock *fl)
+{
+	return fl->c.flc_flags;
+}
+
+loff_t rust_helper_file_lock_start(struct file_lock *fl)
+{
+	return fl->fl_start;
+}
+
+void rust_helper_file_lock_set_start(struct file_lock *fl, loff_t start)
+{
+	fl->fl_start = start;
+}
+
+loff_t rust_helper_file_lock_end(struct file_lock *fl)
+{
+	return fl->fl_end;
+}
+
+void rust_helper_file_lock_set_end(struct file_lock *fl, loff_t end)
+{
+	fl->fl_end = end;
+}
+
+bool rust_helper_file_lock_has_op(struct file *file)
+{
+	return file->f_op->lock;
+}
+
+int rust_helper_file_lock_call(struct file *file, unsigned int cmd,
+			       struct file_lock *fl)
+{
+	return file->f_op->lock(file, cmd, fl);
+}
+
+void rust_helper_file_lock_warn_test(struct file *file, struct file_lock *fl)
+{
+	WARN_ON_ONCE(fl->fl_ops || fl->fl_lmops);
+	WARN_ON_ONCE(file != fl->c.flc_file);
+}
+
+void rust_helper_file_lock_warn_mismatch(struct file *file,
+					 struct file_lock *fl)
+{
+	WARN_ON_ONCE(file != fl->c.flc_file);
+}
+
+void rust_helper_file_lock_warn_deferred(int error)
+{
+	WARN_ON_ONCE(error == FILE_LOCK_DEFERRED);
+}
+
+void rust_helper_file_lock_trace_posix(struct inode *inode,
+				       struct file_lock *fl, int error)
+{
+	trace_posix_lock_inode(inode, fl, error);
+}
+
+/*
+ * Rust defines these production entries. Keep their original ordinary and
+ * GPL-only export metadata here for loadable modules.
+ */
+#define EXPORT_FILE_LOCK_ORDINARY(symbol) EXPORT_SYMBOL(symbol)
+EXPORT_FILE_LOCK_ORDINARY(posix_test_lock);
+EXPORT_FILE_LOCK_ORDINARY(posix_lock_file);
+EXPORT_FILE_LOCK_ORDINARY(locks_delete_block);
+#undef EXPORT_FILE_LOCK_ORDINARY
+
+#define EXPORT_FILE_LOCK_GPL(symbol) EXPORT_SYMBOL_GPL(symbol)
+EXPORT_FILE_LOCK_GPL(vfs_test_lock);
+EXPORT_FILE_LOCK_GPL(vfs_lock_file);
+EXPORT_FILE_LOCK_GPL(vfs_cancel_lock);
+EXPORT_FILE_LOCK_GPL(vfs_inode_has_locks);
+#undef EXPORT_FILE_LOCK_GPL
+
+#endif /* CONFIG_RUST_FILE_LOCK_STATE */
 
 #ifdef CONFIG_PROC_FS
 #include <linux/proc_fs.h>

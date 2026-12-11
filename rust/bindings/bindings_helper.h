@@ -114,6 +114,7 @@
 #include <linux/fdtable.h>
 #include <linux/fdtable-rust.h>
 #include <linux/file.h>
+#include <linux/file-lock-state-rust.h>
 #include <linux/file-lifecycle-rust.h>
 #include <linux/firmware.h>
 #include <linux/fsnotify-event-state-rust.h>
