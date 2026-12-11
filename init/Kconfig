@@ -4819,6 +4819,25 @@ config RUST_BIO_REQUEST_STATE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_BIO_VECTOR_STATE
+	bool "Rust implementation of BIO vector state"
+	depends on RUST && BLOCK
+	depends on RUST_IOV_ITER_STATE
+	default y
+	help
+	  Use Rust to directly define BIO page, folio, direct-mapping, and
+	  vmalloc vector publication. Rust also owns iterator-backed vector
+	  construction, page extraction and alignment, vector copying, page
+	  release and dirty checking, and BIO advancement.
+
+	  C retains BIO, vector, iterator, page, and folio layouts. C also
+	  retains mapping and allocation primitives, locking, reference and
+	  dirty-state operations, workqueue delivery, integrity and crypto
+	  advancement, diagnostics, and the complete fallback.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_BLOCK_REQUEST_QUEUE_STATE
 	bool "Rust implementation of request-queue entry state"
 	depends on RUST && BLOCK

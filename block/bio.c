@@ -22,6 +22,7 @@
 
 #include <trace/events/block.h>
 #include <linux/bio-block-lifecycle-rust.h>
+#include <linux/bio-vector-state-rust.h>
 #include "blk.h"
 #include "blk-rq-qos.h"
 #include "blk-cgroup.h"
@@ -1018,6 +1019,7 @@ bool bvec_try_merge_hw_page(struct request_queue *q, struct bio_vec *bv,
  * Add the data at @page + @off to @bio as a new bvec.  The caller must ensure
  * that @bio has space for another bvec.
  */
+#ifndef CONFIG_RUST_BIO_VECTOR_STATE
 void __bio_add_page(struct bio *bio, struct page *page,
 		unsigned int len, unsigned int off)
 {
@@ -1031,6 +1033,7 @@ void __bio_add_page(struct bio *bio, struct page *page,
 	bio->bi_iter.bi_size += len;
 	bio->bi_vcnt++;
 }
+#endif
 EXPORT_SYMBOL_GPL(__bio_add_page);
 
 /**
@@ -1043,10 +1046,12 @@ EXPORT_SYMBOL_GPL(__bio_add_page);
  * is available for the added data.  No merging into an existing segment
  * will be performed.
  */
+#ifndef CONFIG_RUST_BIO_VECTOR_STATE
 void bio_add_virt_nofail(struct bio *bio, void *vaddr, unsigned len)
 {
 	__bio_add_page(bio, virt_to_page(vaddr), len, offset_in_page(vaddr));
 }
+#endif
 EXPORT_SYMBOL_GPL(bio_add_virt_nofail);
 
 /**
@@ -1059,6 +1064,7 @@ EXPORT_SYMBOL_GPL(bio_add_virt_nofail);
  *	Attempt to add page(s) to the bio_vec maplist. This will only fail
  *	if either bio->bi_vcnt == bio->bi_max_vecs or it's a cloned bio.
  */
+#ifndef CONFIG_RUST_BIO_VECTOR_STATE
 int bio_add_page(struct bio *bio, struct page *page,
 		 unsigned int len, unsigned int offset)
 {
@@ -1086,8 +1092,10 @@ int bio_add_page(struct bio *bio, struct page *page,
 	__bio_add_page(bio, page, len, offset);
 	return len;
 }
+#endif
 EXPORT_SYMBOL(bio_add_page);
 
+#ifndef CONFIG_RUST_BIO_VECTOR_STATE
 void bio_add_folio_nofail(struct bio *bio, struct folio *folio, size_t len,
 			  size_t off)
 {
@@ -1096,6 +1104,7 @@ void bio_add_folio_nofail(struct bio *bio, struct folio *folio, size_t len,
 	WARN_ON_ONCE(len > BIO_MAX_SIZE);
 	__bio_add_page(bio, folio_page(folio, nr), len, off % PAGE_SIZE);
 }
+#endif
 EXPORT_SYMBOL_GPL(bio_add_folio_nofail);
 
 /**
@@ -1112,6 +1121,7 @@ EXPORT_SYMBOL_GPL(bio_add_folio_nofail);
  *
  * Return: Whether the addition was successful.
  */
+#ifndef CONFIG_RUST_BIO_VECTOR_STATE
 bool bio_add_folio(struct bio *bio, struct folio *folio, size_t len,
 		   size_t off)
 {
@@ -1121,6 +1131,7 @@ bool bio_add_folio(struct bio *bio, struct folio *folio, size_t len,
 		return false;
 	return bio_add_page(bio, folio_page(folio, nr), len, off % PAGE_SIZE) > 0;
 }
+#endif
 EXPORT_SYMBOL(bio_add_folio);
 
 /**
@@ -1137,6 +1148,7 @@ EXPORT_SYMBOL(bio_add_folio);
  * the caller still needs to manually call invalidate_kernel_vmap_range() in
  * the completion handler.
  */
+#ifndef CONFIG_RUST_BIO_VECTOR_STATE
 unsigned int bio_add_vmalloc_chunk(struct bio *bio, void *vaddr, unsigned len)
 {
 	unsigned int offset = offset_in_page(vaddr);
@@ -1148,6 +1160,7 @@ unsigned int bio_add_vmalloc_chunk(struct bio *bio, void *vaddr, unsigned len)
 		flush_kernel_vmap_range(vaddr, len);
 	return len;
 }
+#endif
 EXPORT_SYMBOL_GPL(bio_add_vmalloc_chunk);
 
 /**
@@ -1163,6 +1176,7 @@ EXPORT_SYMBOL_GPL(bio_add_vmalloc_chunk);
  * the caller still needs to manually call invalidate_kernel_vmap_range() in
  * the completion handler.
  */
+#ifndef CONFIG_RUST_BIO_VECTOR_STATE
 bool bio_add_vmalloc(struct bio *bio, void *vaddr, unsigned int len)
 {
 	do {
@@ -1176,8 +1190,10 @@ bool bio_add_vmalloc(struct bio *bio, void *vaddr, unsigned int len)
 
 	return true;
 }
+#endif
 EXPORT_SYMBOL_GPL(bio_add_vmalloc);
 
+#ifndef CONFIG_RUST_BIO_VECTOR_STATE
 void __bio_release_pages(struct bio *bio, bool mark_dirty)
 {
 	struct folio_iter fi;
@@ -1195,8 +1211,10 @@ void __bio_release_pages(struct bio *bio, bool mark_dirty)
 		unpin_user_folio(fi.folio, nr_pages);
 	}
 }
+#endif
 EXPORT_SYMBOL_GPL(__bio_release_pages);
 
+#ifndef CONFIG_RUST_BIO_VECTOR_STATE
 bool bio_iov_iter_set(struct bio *bio, const struct iov_iter *iter)
 {
 	if (!iov_iter_is_bvec(iter))
@@ -1211,6 +1229,7 @@ bool bio_iov_iter_set(struct bio *bio, const struct iov_iter *iter)
 	bio_set_flag(bio, BIO_CLONED);
 	return true;
 }
+#endif
 
 /*
  * Aligns the bio size to the len_align_mask, releasing excessive bio vecs that
@@ -1296,6 +1315,7 @@ static inline bool bio_iov_bvec_aligned(const struct bio *bio,
  * MM encounters an error pinning the requested pages, it stops. Error
  * is returned only if 0 pages could be pinned.
  */
+#ifndef CONFIG_RUST_BIO_VECTOR_STATE
 int bio_iov_iter_get_pages(struct bio *bio, struct iov_iter *iter,
 			   unsigned mem_align_mask, unsigned len_align_mask)
 {
@@ -1348,6 +1368,7 @@ int bio_iov_iter_get_pages(struct bio *bio, struct iov_iter *iter,
 	return bio_iov_iter_align_down(bio, iter,
 			&bio->bi_io_vec[bio->bi_vcnt - 1], len_align_mask);
 }
+#endif
 
 static struct folio *folio_alloc_greedy(gfp_t gfp, size_t *size,
 		size_t minsize)
@@ -1667,6 +1688,7 @@ int bdev_rw_virt(struct block_device *bdev, sector_t sector, void *data,
 }
 EXPORT_SYMBOL_GPL(bdev_rw_virt);
 
+#ifndef CONFIG_RUST_BIO_VECTOR_STATE
 void __bio_advance(struct bio *bio, unsigned bytes)
 {
 	if (bio_integrity(bio))
@@ -1675,6 +1697,7 @@ void __bio_advance(struct bio *bio, unsigned bytes)
 	bio_crypt_advance(bio, bytes);
 	bio_advance_iter(bio, &bio->bi_iter, bytes);
 }
+#endif
 EXPORT_SYMBOL(__bio_advance);
 
 
@@ -1686,6 +1709,7 @@ EXPORT_SYMBOL(__bio_advance);
  * Stops when it reaches the end of either @src or @dst - that is, copies
  * min(src->bi_size, dst->bi_size) bytes (or the equivalent for lists of bios).
  */
+#ifndef CONFIG_RUST_BIO_VECTOR_STATE
 void bio_copy_data(struct bio *dst, struct bio *src)
 {
 	struct bvec_iter src_iter = src->bi_iter;
@@ -1707,8 +1731,10 @@ void bio_copy_data(struct bio *dst, struct bio *src)
 		bio_advance_iter_single(dst, &dst_iter, bytes);
 	}
 }
+#endif
 EXPORT_SYMBOL(bio_copy_data);
 
+#ifndef CONFIG_RUST_BIO_VECTOR_STATE
 void bio_free_pages(struct bio *bio)
 {
 	struct bio_vec *bvec;
@@ -1717,6 +1743,7 @@ void bio_free_pages(struct bio *bio)
 	bio_for_each_segment_all(bvec, bio, iter_all)
 		__free_page(bvec->bv_page);
 }
+#endif
 EXPORT_SYMBOL(bio_free_pages);
 
 /*
@@ -1742,6 +1769,7 @@ EXPORT_SYMBOL(bio_free_pages);
 /*
  * bio_set_pages_dirty() will mark all the bio's pages as dirty.
  */
+#ifndef CONFIG_RUST_BIO_VECTOR_STATE
 void bio_set_pages_dirty(struct bio *bio)
 {
 	struct folio_iter fi;
@@ -1752,6 +1780,7 @@ void bio_set_pages_dirty(struct bio *bio)
 		folio_unlock(fi.folio);
 	}
 }
+#endif
 
 /*
  * bio_check_pages_dirty() will check that all the BIO's pages are still dirty.
@@ -1790,6 +1819,7 @@ static void bio_dirty_fn(struct work_struct *work)
 	}
 }
 
+#ifndef CONFIG_RUST_BIO_VECTOR_STATE
 void bio_check_pages_dirty(struct bio *bio)
 {
 	struct folio_iter fi;
@@ -1810,6 +1840,7 @@ defer:
 	spin_unlock_irqrestore(&bio_dirty_lock, flags);
 	schedule_work(&bio_dirty_work);
 }
+#endif
 
 /*
  * Infrastructure for deferring bio completions to task-context via a per-CPU
@@ -2625,6 +2656,242 @@ static int bio_complete_batch_cpu_dead(unsigned int cpu)
 
 	return 0;
 }
+
+#ifdef CONFIG_RUST_BIO_VECTOR_STATE
+
+bool rust_helper_bio_vector_is_cloned(const struct bio *bio)
+{
+	return bio_flagged(bio, BIO_CLONED);
+}
+
+bool rust_helper_bio_vector_is_full(const struct bio *bio, unsigned int len)
+{
+	return bio_full((struct bio *)bio, len);
+}
+
+void rust_helper_bio_vector_set_page(struct bio_vec *bv, struct page *page,
+				     unsigned int len, unsigned int offset)
+{
+	bvec_set_page(bv, page, len, offset);
+}
+
+struct bio_vec *rust_helper_bio_vector_bvec(struct bio *bio, unsigned int index)
+{
+	return &bio->bi_io_vec[index];
+}
+
+bool rust_helper_bio_vector_pages_compatible(struct page *first,
+					     struct page *second)
+{
+	return zone_device_pages_compatible(first, second);
+}
+
+bool rust_helper_bio_vector_same_pgmap(struct page *first, struct page *second)
+{
+	return zone_device_pages_have_same_pgmap(first, second);
+}
+
+bool rust_helper_bio_vector_try_merge_page(struct bio_vec *bv,
+					   struct page *page, unsigned int len,
+					   unsigned int offset)
+{
+	return bvec_try_merge_page(bv, page, len, offset);
+}
+
+bool rust_helper_bio_vector_page_is_p2pdma(struct page *page)
+{
+	return is_pci_p2pdma_page(page);
+}
+
+void rust_helper_bio_vector_set_nomerge(struct bio *bio)
+{
+	bio->bi_opf |= REQ_NOMERGE;
+}
+
+struct page *rust_helper_bio_vector_folio_page(struct folio *folio,
+					       size_t offset)
+{
+	return folio_page(folio, offset / PAGE_SIZE);
+}
+
+struct page *rust_helper_bio_vector_virt_page(void *vaddr)
+{
+	return virt_to_page(vaddr);
+}
+
+struct page *rust_helper_bio_vector_vmalloc_page(void *vaddr)
+{
+	return vmalloc_to_page(vaddr);
+}
+
+void rust_helper_bio_vector_flush_vmap(void *vaddr, unsigned int len)
+{
+	flush_kernel_vmap_range(vaddr, len);
+}
+
+bool rust_helper_bio_vector_op_is_write(struct bio *bio)
+{
+	return op_is_write(bio_op(bio));
+}
+
+struct folio *rust_helper_bio_vector_bvec_folio(struct bio_vec *bv)
+{
+	return bvec_folio(bv);
+}
+
+void rust_helper_bio_vector_folio_mark_dirty_lock(struct folio *folio)
+{
+	folio_mark_dirty_lock(folio);
+}
+
+bool rust_helper_bio_vector_folio_test_dirty(struct folio *folio)
+{
+	return folio_test_dirty(folio);
+}
+
+void rust_helper_bio_vector_unpin_user_folio(struct folio *folio,
+					     size_t nr_pages)
+{
+	unpin_user_folio(folio, nr_pages);
+}
+
+void rust_helper_bio_vector_free_page(struct page *page)
+{
+	__free_page(page);
+}
+
+void rust_helper_bio_vector_defer_dirty(struct bio *bio)
+{
+	unsigned long flags;
+
+	spin_lock_irqsave(&bio_dirty_lock, flags);
+	bio->bi_private = bio_dirty_list;
+	bio_dirty_list = bio;
+	spin_unlock_irqrestore(&bio_dirty_lock, flags);
+	schedule_work(&bio_dirty_work);
+}
+
+bool rust_helper_bio_vector_iov_iter_is_bvec(const struct iov_iter *iter)
+{
+	return iov_iter_is_bvec(iter);
+}
+
+const struct bio_vec *
+rust_helper_bio_vector_iov_iter_bvec(const struct iov_iter *iter)
+{
+	return iter->bvec;
+}
+
+size_t rust_helper_bio_vector_iov_iter_count(const struct iov_iter *iter)
+{
+	return iov_iter_count(iter);
+}
+
+void rust_helper_bio_vector_iov_iter_advance(struct iov_iter *iter,
+					     size_t bytes)
+{
+	iov_iter_advance(iter, bytes);
+}
+
+void rust_helper_bio_vector_iov_iter_revert(struct iov_iter *iter, size_t bytes)
+{
+	iov_iter_revert(iter, bytes);
+}
+
+bool rust_helper_bio_vector_iov_extract_will_pin(const struct iov_iter *iter)
+{
+	return iov_iter_extract_will_pin(iter);
+}
+
+bool rust_helper_bio_vector_queue_p2pdma(struct bio *bio)
+{
+	return bio->bi_bdev &&
+	       blk_queue_pci_p2pdma(bio->bi_bdev->bd_disk->queue);
+}
+
+iov_iter_extraction_t rust_helper_bio_vector_p2pdma_flag(void)
+{
+	return ITER_ALLOW_P2PDMA;
+}
+
+ssize_t rust_helper_bio_vector_extract(struct iov_iter *iter,
+				       struct bio_vec *bvecs, size_t max_size,
+				       unsigned short *nr_vecs,
+				       unsigned short max_vecs,
+				       unsigned int mem_align_mask,
+				       iov_iter_extraction_t flags)
+{
+	return iov_iter_extract_bvecs(iter, bvecs, max_size, nr_vecs, max_vecs,
+				      mem_align_mask, flags);
+}
+
+bool rust_helper_bio_vector_bvec_aligned(const struct bio *bio,
+					 unsigned int mem_align_mask)
+{
+	return bio_iov_bvec_aligned(bio, mem_align_mask);
+}
+
+void rust_helper_bio_vector_release_pages(struct bio *bio, bool mark_dirty)
+{
+	bio_release_pages(bio, mark_dirty);
+}
+
+void rust_helper_bio_vector_clear_pinned(struct bio *bio)
+{
+	bio_clear_flag(bio, BIO_PAGE_PINNED);
+}
+
+void rust_helper_bio_vector_unpin_user_page(struct page *page)
+{
+	unpin_user_page(page);
+}
+
+bool rust_helper_bio_vector_first_bvec_is_p2pdma(struct bio *bio)
+{
+	return is_pci_p2pdma_page(bio->bi_io_vec[0].bv_page);
+}
+
+unsigned int rust_helper_bio_vector_copy_step(struct bio *dst, struct bio *src,
+					      struct bvec_iter *dst_iter,
+					      struct bvec_iter *src_iter)
+{
+	struct bio_vec dst_bv = bio_iter_iovec(dst, *dst_iter);
+	struct bio_vec src_bv = bio_iter_iovec(src, *src_iter);
+	unsigned int bytes = min(dst_bv.bv_len, src_bv.bv_len);
+	void *dst_buf = bvec_kmap_local(&dst_bv);
+	void *src_buf = bvec_kmap_local(&src_bv);
+
+	memcpy(dst_buf, src_buf, bytes);
+	kunmap_local(dst_buf);
+	kunmap_local(src_buf);
+	bio_advance_iter_single(dst, dst_iter, bytes);
+	bio_advance_iter_single(src, src_iter, bytes);
+
+	return bytes;
+}
+
+bool rust_helper_bio_vector_has_integrity(struct bio *bio)
+{
+	return bio_integrity(bio);
+}
+
+void rust_helper_bio_vector_advance_integrity(struct bio *bio,
+					      unsigned int bytes)
+{
+	bio_integrity_advance(bio, bytes);
+}
+
+void rust_helper_bio_vector_advance_crypt(struct bio *bio, unsigned int bytes)
+{
+	bio_crypt_advance(bio, bytes);
+}
+
+void rust_helper_bio_vector_advance_iter(struct bio *bio, unsigned int bytes)
+{
+	bio_advance_iter(bio, &bio->bi_iter, bytes);
+}
+
+#endif /* CONFIG_RUST_BIO_VECTOR_STATE */
 
 static void __init bio_complete_batch_init(int cpu)
 {

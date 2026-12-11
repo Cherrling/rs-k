@@ -47,6 +47,7 @@
 #include <linux/bitmap.h>
 #include <linux/bio-block-lifecycle-rust.h>
 #include <linux/bio-request-state-rust.h>
+#include <linux/bio-vector-state-rust.h>
 #include <linux/buddy-zone-allocator-state-rust.h>
 #include <linux/buddy-block-selection-state-rust.h>
 #include <linux/pageblock-migratetype-state-rust.h>

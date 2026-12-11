@@ -68,6 +68,8 @@ pub mod auxiliary;
 mod bio_block_lifecycle;
 #[cfg(CONFIG_RUST_BIO_REQUEST_STATE)]
 mod bio_request_state;
+#[cfg(CONFIG_RUST_BIO_VECTOR_STATE)]
+mod bio_vector_state;
 #[cfg(CONFIG_RUST_BLOCK_REQUEST_QUEUE_STATE)]
 mod block_request_queue_state;
 #[cfg(CONFIG_RUST_IPV6_TRANSPORT_STATE)]

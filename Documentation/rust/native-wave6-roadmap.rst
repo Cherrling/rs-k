@@ -213,6 +213,8 @@ Thirty of the 60 mandatory packages are complete. Stage K has completed
 all six of its packages.
 
 The integrated Stage K gate is recorded in :doc:`native-wave6-stage-k`.
+The first Stage L package is recorded in
+:doc:`native-wave6-bio-vector-state`.
 
 Stage L: block I/O state
 ------------------------
@@ -226,8 +228,8 @@ Stage L moves bio and request state below the filesystem layer.
      - Primary production state
      - Status
    * - ``bio-vector-state``
-     - Bio vector append, split, and cleanup state
-     - Pending
+     - Bio vector append, extraction, and cleanup state
+     - Complete
    * - ``bio-split-state``
      - Split-boundary calculation and completion state
      - Pending

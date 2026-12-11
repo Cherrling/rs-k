@@ -1177,6 +1177,11 @@ rust_unexported_symbols := \
 	rust_iov_iter_state_test_failure_count \
 	rust_iov_iter_state_test_reset \
 	rust_iov_iter_state_test_simulate_failure \
+	rust_bio_vector_test_reset \
+	rust_bio_vector_test_count \
+	rust_bio_vector_test_failure_count \
+	rust_bio_vector_test_fail_next \
+	rust_bio_vector_test_simulate_failure \
 	iov_iter_init \
 	iov_iter_kvec \
 	iov_iter_bvec \
@@ -1587,6 +1592,10 @@ rust_unexported_symbols := \
 	bio_chain_endio \
 	rust_bio_wait_endio \
 	rust_bio_endio_cb \
+	bio_iov_iter_set \
+	bio_iov_iter_get_pages \
+	bio_set_pages_dirty \
+	bio_check_pages_dirty \
 	alloc_netdev_dummy \
 	unregister_netdevice_many_notify \
 	__napi_poll \
@@ -2467,7 +2476,13 @@ rust_c_gpl_exports += \
 	vfs_test_lock \
 	vfs_lock_file \
 	vfs_cancel_lock \
-	vfs_inode_has_locks
+	vfs_inode_has_locks \
+	__bio_add_page \
+	bio_add_virt_nofail \
+	bio_add_folio_nofail \
+	bio_add_vmalloc_chunk \
+	bio_add_vmalloc \
+	__bio_release_pages
 
 # Preserve the ordinary export class of these Rust-defined networking
 # entries.
@@ -2495,6 +2510,14 @@ rust_non_gpl_exports += \
 	nf_unregister_net_hook \
 	nf_register_net_hooks \
 	nf_unregister_net_hooks
+
+# Preserve the ordinary export class of native BIO vector entries.
+rust_non_gpl_exports += \
+	bio_add_page \
+	bio_add_folio \
+	bio_copy_data \
+	bio_free_pages \
+	__bio_advance
 
 rust_exports = $(NM) -p --defined-only $(1) | awk '$$2~/(T|R|D|B)/ && $$3!~/__(pfx|cfi|odr_asan)/ { printf $(2),$$3 }'
 rust_auto_export_skip := $(rust_non_gpl_exports) $(rust_c_gpl_exports) \

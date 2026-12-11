@@ -4427,6 +4427,21 @@ config BIO_REQUEST_STATE_KUNIT_TEST
 
 	  If unsure, say N.
 
+config BIO_VECTOR_STATE_KUNIT_TEST
+	bool "KUnit test for BIO vector state" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y && BLOCK
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit tests for BIO page, folio, direct-mapping,
+	  and vmalloc publication, iterator-backed vectors, copy, page release,
+	  dirty checking, advancement, failure recovery, and concurrent use.
+
+	  The failure-injection and stage-observation cases run only with the
+	  native Rust implementation. The behavior cases run with either the C
+	  implementation or the native Rust implementation selected.
+
+	  If unsure, say N.
+
 config BLOCK_REQUEST_QUEUE_STATE_KUNIT_TEST
 	bool "KUnit test for request-queue entry state" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y && BLOCK

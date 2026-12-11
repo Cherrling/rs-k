@@ -10870,6 +10870,36 @@ passed 73 SMP4 cases. Production loaded 12 positive ABI modules and rejected
 six negative modules at modpost and runtime. Stage K is recorded in
 :doc:`native-wave6-stage-k`.
 
+Native BIO vector state
+-----------------------
+
+Status: ``migrated``.
+
+Evidence: :doc:`native-wave6-bio-vector-state`.
+
+Rust directly defines ``__bio_add_page()``, ``bio_add_virt_nofail()``,
+``bio_add_page()``, ``bio_add_folio_nofail()``, ``bio_add_folio()``,
+``bio_add_vmalloc_chunk()``, ``bio_add_vmalloc()``, ``__bio_release_pages()``,
+``bio_iov_iter_set()``, ``bio_iov_iter_get_pages()``, ``bio_copy_data()``,
+``bio_free_pages()``, ``bio_set_pages_dirty()``,
+``bio_check_pages_dirty()``, and ``__bio_advance()``. Rust owns page, folio,
+direct-mapping, and vmalloc publication, merge and append selection,
+iterator-backed vector construction, page extraction and alignment rollback,
+copy, release, dirty checking, and advancement.
+
+C retains BIO, vector, iterator, page, and folio layouts. C also retains vector
+field and merge primitives, mapping and allocation operations, iterator
+operations, page and folio operations, dirty workqueue publication, integrity
+and crypto advancement, and complete fallbacks. Five entries remain ordinary
+exports, six remain GPL-only, and four remain unexported.
+
+Test: Native, KASAN, KCSAN, and PREEMPT_RT with lockdep runs pass eight cases
+on SMP1 and SMP4. Fallback and C-only runs pass six behavior cases on SMP1 and
+SMP4. The adjacent ``bio_block_lifecycle`` suite passes ten cases and
+``bio_request_state`` passes five cases on SMP4. Production SMP1 and SMP4 load
+the ordinary and GPL ABI modules and reject four unexported entries at modpost
+and runtime.
+
 Pending inventory
 -----------------
 

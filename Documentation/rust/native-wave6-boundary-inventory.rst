@@ -2292,6 +2292,83 @@ The 49 C helpers, Rust internal bridge, four Rust test controls, C test
 controls, and KUnit suite remain unexported. The complete C implementation is
 selected by ``CONFIG_RUST_FILE_LOCK_STATE=n``.
 
+BIO vector state
+----------------
+
+The package document is :doc:`native-wave6-bio-vector-state`.
+
+.. list-table::
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - BIO, BIO vector, block-vector iterator, I/O iterator, page, and folio layouts
+     - Block and MM
+     - Shared object layout and field ABI
+     - Native, fallback, C-only, ABI, KASAN, and KCSAN checks
+   * - BIO flags, vector count, maximum-vector count, size, and request flags
+     - Block
+     - Existing publication and flag contract
+     - Append, merge, clone, advance, and SMP4 checks
+   * - Page compatibility, page map, merge, page, offset, and length operations
+     - MM
+     - Existing page and segment contract
+     - Page, folio, vmalloc, and concurrent checks
+   * - Direct-mapping and vmalloc address translation and flush
+     - MM
+     - Existing virtual-memory mapping contract
+     - Virt and vmalloc checks
+   * - Iterator type, segment, count, advance, revert, and extraction operations
+     - I/O iterator
+     - Existing iterator and pinning contract
+     - Bvec, extraction, alignment, failure, and SMP4 checks
+   * - Page pin, unpin, allocation, release, dirty, and folio lock operations
+     - MM
+     - Existing page and folio lifetime contract
+     - Release, dirty, free, KASAN, and failure checks
+   * - Dirty workqueue lock, list, scheduling, and deferred release
+     - Block and Workqueue
+     - Existing interrupt-context to task-context handoff
+     - Dirty check, KCSAN, lockdep, and SMP4 checks
+   * - Integrity and crypto advancement operations
+     - Block
+     - Existing integrity and crypto order contract
+     - Advance and adjacent BIO checks
+   * - BIO vector ordinary, GPL-only, and unexported classes
+     - Block and Modules
+     - Existing module ABI
+     - Symbol and external-module checks
+   * - Complete C fallback
+     - Block
+     - Disabled and C-only builds
+     - Fallback and C-only suite
+   * - Test-only failure controls
+     - Block
+     - Observe 18 native BIO vector stages
+     - Native focused suite
+
+The layout risk is a change in a BIO, vector, iterator, page, or folio offset,
+size, alignment, or ownership field. The lifetime risk is a lost or duplicate
+page pin, allocated-page release, folio dirty publication, deferred BIO
+reference, or vector slot. The ordering risk is a wrong merge, append,
+extraction, rollback, copy, release, dirty, workqueue, integrity, crypto, or
+iterator advance order. The admission risk is a clone, length, capacity,
+page-map, alignment, or partial-progress mistake. The export risk is a changed
+ordinary, GPL-only, or unexported symbol.
+
+The exit condition for each boundary is a clean focused, adjacent, diagnostic,
+ABI, and symbol matrix after a layout or contract change. The helpers must
+retain one layout access, page or folio operation, iterator operation, mapping
+operation, workqueue publication, integrity operation, or diagnostic. A helper
+must not select page admission, merge, append, extraction, rollback,
+alignment, copy, release, dirty, or advance order.
+
+The 15 production entries retain five ordinary, six GPL-only, and four
+unexported classes. The 39 helpers, five Rust test controls, C test controls,
+and KUnit suite remain unexported. The complete C implementation is selected
+by ``CONFIG_RUST_BIO_VECTOR_STATE=n``.
+
 Pending boundaries
 ------------------
 
@@ -2300,6 +2377,8 @@ The Stage H gate passed and is recorded in :doc:`native-wave6-stage-h`.
 The Stage I gate passed and is recorded in :doc:`native-wave6-stage-i`.
 The Stage J gate passed and is recorded in :doc:`native-wave6-stage-j`.
 The Stage K gate passed and is recorded in :doc:`native-wave6-stage-k`.
+The first Stage L package is recorded in
+:doc:`native-wave6-bio-vector-state`.
 Stage L through Stage P follow the package order in
 :doc:`native-wave6-roadmap`. A pending package has no ownership claim in
 this inventory.
