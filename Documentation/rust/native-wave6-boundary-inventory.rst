@@ -2434,6 +2434,70 @@ unexported classes. The 21 helpers, five lifecycle bridges, five Rust test
 controls, C test controls, and KUnit suite remain unexported. The complete C
 implementation is selected by ``CONFIG_RUST_BIO_SPLIT_STATE=n``.
 
+BIO integrity state
+-------------------
+
+The package document is :doc:`native-wave6-bio-integrity-state`.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - BIO, vector, iterator, page, device, queue, profile, payload, metadata, and memory-pool layouts
+     - Block
+     - Shared object layout and field ABI
+     - Native, fallback, C-only, ABI, KASAN, and KCSAN checks
+   * - T10 checksum generation and verification
+     - Block
+     - Existing protection-information algorithms
+     - Auto, filesystem, completion, and diagnostic checks
+   * - User iterator extraction, pinning, coalescing, copying, and release
+     - Block
+     - Existing user-copy and physical-page primitives
+     - Mapping, native failure, KASAN, and KCSAN checks
+   * - Flexible payload allocation and metadata buffer pools
+     - Block
+     - Existing allocation and reclaim ownership
+     - Payload, auto, filesystem, failure, and diagnostic checks
+   * - Deferred verification workqueue delivery
+     - Block
+     - Existing workqueue and completion ABI
+     - Auto completion, lockdep, and SMP4 checks
+   * - Integrity ordinary, GPL-only, and unexported classes
+     - Block and Modules
+     - Existing module ABI
+     - Symbol, Module.symvers, and external-module checks
+   * - Complete C fallback
+     - Block
+     - Disabled and C-only builds
+     - Fallback and C-only suites
+   * - Test-only failure controls
+     - Block
+     - Observe 20 native BIO integrity stages
+     - Native focused suite
+
+The layout risk is a change in a BIO, vector, iterator, page, device, queue,
+integrity profile, payload, app tag, integrity action, or memory-pool field.
+The ordering risk is a wrong action, allocation, mapping, pin transfer, page
+merge, clone, trim, generate, verify, or completion order. The lifetime risk
+is a payload released before verification, a lost bounce-buffer owner, or a
+pin transferred twice. The export risk is a changed ordinary, GPL-only, or
+unexported symbol.
+
+The exit condition for each boundary is a clean focused, adjacent, diagnostic,
+ABI, and symbol matrix after a layout or contract change. The 44 helpers must
+retain one layout access, page or vector operation, extraction operation,
+allocation operation, workqueue operation, or error conversion. A helper must
+not select integrity state or forward a production entry to C.
+
+The 21 production entries retain four ordinary, two GPL-only, and 15
+unexported classes. The 44 helpers, five Rust test controls, C test controls,
+and KUnit suite remain unexported. The complete C implementation is selected
+by ``CONFIG_RUST_BIO_INTEGRITY_STATE=n``.
+
 Pending boundaries
 ------------------
 
@@ -2442,9 +2506,9 @@ The Stage H gate passed and is recorded in :doc:`native-wave6-stage-h`.
 The Stage I gate passed and is recorded in :doc:`native-wave6-stage-i`.
 The Stage J gate passed and is recorded in :doc:`native-wave6-stage-j`.
 The Stage K gate passed and is recorded in :doc:`native-wave6-stage-k`.
-The first two Stage L packages are recorded in
-:doc:`native-wave6-bio-vector-state` and
-:doc:`native-wave6-bio-split-state`.
+The first three Stage L packages are recorded in
+:doc:`native-wave6-bio-vector-state`, :doc:`native-wave6-bio-split-state`, and
+:doc:`native-wave6-bio-integrity-state`.
 Stage L through Stage P follow the package order in
 :doc:`native-wave6-roadmap`. A pending package has no ownership claim in
 this inventory.

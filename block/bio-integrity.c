@@ -8,6 +8,7 @@
 
 #include <linux/blk-integrity.h>
 #include <linux/t10-pi.h>
+#include <linux/bio-integrity-state-rust.h>
 #include "blk.h"
 
 struct bio_integrity_alloc {
@@ -17,11 +18,14 @@ struct bio_integrity_alloc {
 
 static mempool_t integrity_buf_pool;
 
+#ifndef CONFIG_RUST_BIO_INTEGRITY_STATE
 static bool bi_offload_capable(struct blk_integrity *bi)
 {
 	return bi->metadata_size == bi->pi_tuple_size;
 }
+#endif
 
+#ifndef CONFIG_RUST_BIO_INTEGRITY_STATE
 unsigned int __bio_integrity_action(struct bio *bio)
 {
 	struct blk_integrity *bi = blk_get_integrity(bio->bi_bdev->bd_disk);
@@ -63,8 +67,10 @@ unsigned int __bio_integrity_action(struct bio *bio)
 		return 0;
 	}
 }
+#endif
 EXPORT_SYMBOL_GPL(__bio_integrity_action);
 
+#ifndef CONFIG_RUST_BIO_INTEGRITY_STATE
 void bio_integrity_alloc_buf(struct bio *bio, gfp_t gfp, bool zero_buffer)
 {
 	struct blk_integrity *bi = blk_get_integrity(bio->bi_bdev->bd_disk);
@@ -99,7 +105,9 @@ void bio_integrity_free_buf(struct bio_integrity_payload *bip)
 	else
 		kfree(bvec_virt(bv));
 }
+#endif
 
+#ifndef CONFIG_RUST_BIO_INTEGRITY_STATE
 void bio_integrity_setup_default(struct bio *bio)
 {
 	struct blk_integrity *bi = blk_get_integrity(bio->bi_bdev->bd_disk);
@@ -115,6 +123,7 @@ void bio_integrity_setup_default(struct bio *bio)
 	if (bi->flags & BLK_INTEGRITY_REF_TAG)
 		bip->bip_flags |= BIP_CHECK_REFTAG;
 }
+#endif
 
 /**
  * bio_integrity_free - Free bio integrity payload
@@ -122,13 +131,16 @@ void bio_integrity_setup_default(struct bio *bio)
  *
  * Description: Free the integrity portion of a bio.
  */
+#ifndef CONFIG_RUST_BIO_INTEGRITY_STATE
 void bio_integrity_free(struct bio *bio)
 {
 	kfree(bio_integrity(bio));
 	bio->bi_integrity = NULL;
 	bio->bi_opf &= ~REQ_INTEGRITY;
 }
+#endif
 
+#ifndef CONFIG_RUST_BIO_INTEGRITY_STATE
 void bio_integrity_init(struct bio *bio, struct bio_integrity_payload *bip,
 		struct bio_vec *bvecs, unsigned int nr_vecs)
 {
@@ -140,6 +152,7 @@ void bio_integrity_init(struct bio *bio, struct bio_integrity_payload *bip,
 	bio->bi_integrity = bip;
 	bio->bi_opf |= REQ_INTEGRITY;
 }
+#endif
 
 /**
  * bio_integrity_alloc - Allocate integrity payload and attach it to bio
@@ -151,6 +164,7 @@ void bio_integrity_init(struct bio *bio, struct bio_integrity_payload *bip,
  * metadata.  nr_vecs specifies the maximum number of pages containing
  * integrity metadata that can be attached.
  */
+#ifndef CONFIG_RUST_BIO_INTEGRITY_STATE
 struct bio_integrity_payload *bio_integrity_alloc(struct bio *bio,
 						  gfp_t gfp_mask,
 						  unsigned int nr_vecs)
@@ -166,6 +180,7 @@ struct bio_integrity_payload *bio_integrity_alloc(struct bio *bio,
 	bio_integrity_init(bio, &bia->bip, bia->bvecs, nr_vecs);
 	return &bia->bip;
 }
+#endif
 EXPORT_SYMBOL(bio_integrity_alloc);
 
 static void bio_integrity_unpin_bvec(struct bio_vec *bv, int nr_vecs)
@@ -198,6 +213,7 @@ static void bio_integrity_uncopy_user(struct bio_integrity_payload *bip)
  *
  * Unmap the user mapped integrity portion of a bio.
  */
+#ifndef CONFIG_RUST_BIO_INTEGRITY_STATE
 void bio_integrity_unmap_user(struct bio *bio)
 {
 	struct bio_integrity_payload *bip = bio_integrity(bio);
@@ -211,6 +227,7 @@ void bio_integrity_unmap_user(struct bio *bio)
 
 	bio_integrity_unpin_bvec(bip->bip_vec, bip->bip_max_vcnt);
 }
+#endif
 
 /**
  * bio_integrity_add_page - Attach integrity metadata
@@ -221,6 +238,7 @@ void bio_integrity_unmap_user(struct bio *bio)
  *
  * Description: Attach a page containing integrity metadata to bio.
  */
+#ifndef CONFIG_RUST_BIO_INTEGRITY_STATE
 int bio_integrity_add_page(struct bio *bio, struct page *page,
 			   unsigned int len, unsigned int offset)
 {
@@ -256,8 +274,10 @@ int bio_integrity_add_page(struct bio *bio, struct page *page,
 
 	return len;
 }
+#endif
 EXPORT_SYMBOL(bio_integrity_add_page);
 
+#ifndef CONFIG_RUST_BIO_INTEGRITY_STATE
 static int bio_integrity_copy_user(struct bio *bio, struct bio_vec *bvec,
 				   int nr_vecs, unsigned int len)
 {
@@ -329,6 +349,7 @@ static int bio_integrity_init_user(struct bio *bio, struct bio_vec *bvec,
 	bip->bip_vcnt = nr_vecs;
 	return 0;
 }
+#endif
 
 static unsigned int bvec_from_pages(struct bio_vec *bvec, struct page **pages,
 				    int nr_vecs, ssize_t bytes, ssize_t offset,
@@ -364,6 +385,298 @@ static unsigned int bvec_from_pages(struct bio_vec *bvec, struct page **pages,
 	return nr_bvecs;
 }
 
+#ifdef CONFIG_RUST_BIO_INTEGRITY_STATE
+
+const struct blk_integrity *
+rust_helper_bio_integrity_profile(const struct bio *bio)
+{
+	return blk_get_integrity(bio->bi_bdev->bd_disk);
+}
+
+bool rust_helper_bio_integrity_has_crypt(const struct bio *bio)
+{
+	return bio_has_crypt_ctx((struct bio *)bio);
+}
+
+unsigned int rust_helper_bio_integrity_op(const struct bio *bio)
+{
+	return bio_op((struct bio *)bio);
+}
+
+unsigned int rust_helper_bio_integrity_sectors(const struct bio *bio)
+{
+	return bio_sectors((struct bio *)bio);
+}
+
+struct bio_integrity_payload *
+rust_helper_bio_integrity_payload(const struct bio *bio)
+{
+	return bio_integrity((struct bio *)bio);
+}
+
+unsigned int rust_helper_bio_integrity_intervals(const struct blk_integrity *bi,
+						 unsigned int sectors)
+{
+	return bio_integrity_intervals((struct blk_integrity *)bi, sectors);
+}
+
+unsigned int rust_helper_bio_integrity_bytes(const struct blk_integrity *bi,
+					     unsigned int sectors)
+{
+	return bio_integrity_bytes((struct blk_integrity *)bi, sectors);
+}
+
+unsigned int rust_helper_bio_integrity_max_hw_sectors(const struct bio *bio)
+{
+	return queue_max_hw_sectors(bdev_get_queue(bio->bi_bdev));
+}
+
+unsigned short rust_helper_bio_integrity_max_segments(const struct bio *bio)
+{
+	return queue_max_integrity_segments(bdev_get_queue(bio->bi_bdev));
+}
+
+gfp_t rust_helper_bio_integrity_gfp_noio(void)
+{
+	return GFP_NOIO;
+}
+
+gfp_t rust_helper_bio_integrity_gfp_nofs(void)
+{
+	return GFP_NOFS;
+}
+
+void *rust_helper_bio_integrity_buffer_alloc(unsigned int len, gfp_t gfp,
+					     bool zero, struct page **page,
+					     unsigned int *offset)
+{
+	void *buf;
+
+	buf = kmalloc(len, gfp | __GFP_NOWARN | (zero ? __GFP_ZERO : 0));
+	if (unlikely(!buf)) {
+		*page = mempool_alloc(&integrity_buf_pool, gfp);
+		if (zero)
+			memset(page_address(*page), 0, len);
+		*offset = 0;
+	} else {
+		*page = virt_to_page(buf);
+		*offset = offset_in_page(buf);
+	}
+	return buf;
+}
+
+void rust_helper_bio_integrity_buffer_free(struct page *page, void *ptr,
+					   bool pooled)
+{
+	if (pooled)
+		mempool_free(page, &integrity_buf_pool);
+	else
+		kfree(ptr);
+}
+
+struct bio_integrity_payload *
+rust_helper_bio_integrity_payload_alloc(gfp_t gfp, unsigned int nr_vecs,
+					struct bio_vec **bvecs)
+{
+	struct bio_integrity_alloc *bia;
+
+	bia = kmalloc_flex(*bia, bvecs, nr_vecs, gfp);
+	if (!bia)
+		return NULL;
+	*bvecs = bia->bvecs;
+	return &bia->bip;
+}
+
+void rust_helper_bio_integrity_payload_free(struct bio_integrity_payload *bip)
+{
+	kfree(bip);
+}
+
+void rust_helper_bio_integrity_bvec_set_page(struct bio_vec *bv,
+					     struct page *page,
+					     unsigned int len,
+					     unsigned int offset)
+{
+	bvec_set_page(bv, page, len, offset);
+}
+
+void *rust_helper_bio_integrity_bvec_virt(const struct bio_vec *bv)
+{
+	return bvec_virt((struct bio_vec *)bv);
+}
+
+bool rust_helper_bio_integrity_pages_compatible(struct page *first,
+						struct page *second)
+{
+	return zone_device_pages_compatible(first, second);
+}
+
+bool rust_helper_bio_integrity_same_pgmap(struct page *first,
+					  struct page *second)
+{
+	return zone_device_pages_have_same_pgmap(first, second);
+}
+
+bool rust_helper_bio_integrity_merge_page(struct bio *bio, struct bio_vec *bv,
+					  struct page *page, unsigned int len,
+					  unsigned int offset)
+{
+	return bvec_try_merge_hw_page(bdev_get_queue(bio->bi_bdev), bv, page,
+				      len, offset);
+}
+
+bool rust_helper_bio_integrity_gap_to_prev(const struct bio *bio,
+					   struct bio_vec *prev,
+					   unsigned int offset)
+{
+	return bvec_gap_to_prev(&bdev_get_queue(bio->bi_bdev)->limits, prev,
+				offset);
+}
+
+void rust_helper_bio_integrity_bvec_advance(struct bio_integrity_payload *bip,
+					    unsigned int bytes)
+{
+	bvec_iter_advance(bip->bip_vec, &bip->bip_iter, bytes);
+}
+
+size_t rust_helper_bio_integrity_iov_count(const struct iov_iter *iter)
+{
+	return iov_iter_count(iter);
+}
+
+void rust_helper_bio_integrity_iov_set_count(struct iov_iter *iter,
+					     size_t count)
+{
+	iter->count = count;
+}
+
+void rust_helper_bio_integrity_meta_iter_copy(const struct uio_meta *meta,
+					      struct iov_iter *iter)
+{
+	*iter = meta->iter;
+}
+
+int rust_helper_bio_integrity_extract_iov(struct bio *bio,
+					  struct iov_iter *iter,
+					  struct bio_vec **bvecs,
+					  unsigned int *nr_bvecs, bool *copy,
+					  bool *is_p2p)
+{
+	struct request_queue *q = bdev_get_queue(bio->bi_bdev);
+	iov_iter_extraction_t extraction_flags = 0;
+	struct bio_vec *allocated_bvecs;
+	struct page *stack_pages[UIO_FASTIOV], **pages = stack_pages;
+	size_t offset, bytes = iov_iter_count(iter);
+	unsigned int count;
+	int ret, nr_vecs;
+
+	nr_vecs = iov_iter_npages(iter, BIO_MAX_VECS + 1);
+	if (nr_vecs > BIO_MAX_VECS)
+		return -E2BIG;
+	allocated_bvecs =
+		kcalloc(max(nr_vecs, 1), sizeof(*allocated_bvecs), GFP_KERNEL);
+	if (!allocated_bvecs)
+		return -ENOMEM;
+	if (nr_vecs > UIO_FASTIOV)
+		pages = NULL;
+	*copy = iov_iter_alignment(iter) &
+		blk_lim_dma_alignment_and_pad(&q->limits);
+	if (blk_queue_pci_p2pdma(q))
+		extraction_flags |= ITER_ALLOW_P2PDMA;
+
+	ret = iov_iter_extract_pages(iter, &pages, bytes, nr_vecs,
+				     extraction_flags, &offset);
+	if (unlikely(ret < 0))
+		goto free_arrays;
+	if (user_backed_iter(iter) && unlikely(ret != bytes)) {
+		if (ret > 0) {
+			int npinned = DIV_ROUND_UP(offset + ret, PAGE_SIZE);
+			int i;
+
+			for (i = 0; i < npinned; i++)
+				unpin_user_page(pages[i]);
+		}
+		ret = -EFAULT;
+		goto free_arrays;
+	}
+
+	*is_p2p = false;
+	count = bvec_from_pages(allocated_bvecs, pages, nr_vecs, bytes, offset,
+				is_p2p);
+	if (count > queue_max_integrity_segments(q))
+		*copy = true;
+	*bvecs = allocated_bvecs;
+	*nr_bvecs = count;
+	if (pages != stack_pages)
+		kvfree(pages);
+	return 0;
+
+free_arrays:
+	if (pages != stack_pages)
+		kvfree(pages);
+	kfree(allocated_bvecs);
+	return ret;
+}
+
+void rust_helper_bio_integrity_unpin_bvec(struct bio_vec *bvecs,
+					  unsigned int nr_vecs)
+{
+	bio_integrity_unpin_bvec(bvecs, nr_vecs);
+}
+
+void *rust_helper_bio_integrity_kmalloc(unsigned int len)
+{
+	return kmalloc(len, GFP_KERNEL);
+}
+
+void rust_helper_bio_integrity_kfree(void *ptr)
+{
+	kfree(ptr);
+}
+
+struct page *rust_helper_bio_integrity_virt_page(void *ptr)
+{
+	return virt_to_page(ptr);
+}
+
+bool rust_helper_bio_integrity_copy_from_iov(struct bio_vec *bvecs,
+					     unsigned int nr_vecs,
+					     unsigned int len, void *buf)
+{
+	struct iov_iter iter;
+
+	iov_iter_bvec(&iter, ITER_SOURCE, bvecs, nr_vecs, len);
+	return copy_from_iter_full(buf, len, &iter);
+}
+
+void rust_helper_bio_integrity_uncopy_user(struct bio_integrity_payload *bip)
+{
+	bio_integrity_uncopy_user(bip);
+}
+
+void rust_helper_bio_integrity_set_nomerge(struct bio *bio)
+{
+	bio->bi_opf |= REQ_NOMERGE;
+}
+
+void *rust_helper_bio_integrity_err_ptr(int error)
+{
+	return ERR_PTR(error);
+}
+
+bool rust_helper_bio_integrity_is_error(const void *ptr)
+{
+	return IS_ERR(ptr);
+}
+
+int rust_helper_bio_integrity_ptr_err(const void *ptr)
+{
+	return PTR_ERR(ptr);
+}
+
+#endif /* CONFIG_RUST_BIO_INTEGRITY_STATE */
+
+#ifndef CONFIG_RUST_BIO_INTEGRITY_STATE
 int bio_integrity_map_user(struct bio *bio, struct iov_iter *iter)
 {
 	struct request_queue *q = bdev_get_queue(bio->bi_bdev);
@@ -446,7 +759,9 @@ free_bvec:
 		kfree(bvec);
 	return ret;
 }
+#endif
 
+#ifndef CONFIG_RUST_BIO_INTEGRITY_STATE
 static void bio_uio_meta_to_bip(struct bio *bio, struct uio_meta *meta)
 {
 	struct bio_integrity_payload *bip = bio_integrity(bio);
@@ -460,7 +775,9 @@ static void bio_uio_meta_to_bip(struct bio *bio, struct uio_meta *meta)
 
 	bip->app_tag = meta->app_tag;
 }
+#endif
 
+#ifndef CONFIG_RUST_BIO_INTEGRITY_STATE
 int bio_integrity_map_iter(struct bio *bio, struct uio_meta *meta)
 {
 	struct blk_integrity *bi = blk_get_integrity(bio->bi_bdev->bd_disk);
@@ -495,6 +812,7 @@ int bio_integrity_map_iter(struct bio *bio, struct uio_meta *meta)
 	}
 	return ret;
 }
+#endif
 
 /**
  * bio_integrity_advance - Advance integrity vector
@@ -505,6 +823,7 @@ int bio_integrity_map_iter(struct bio *bio, struct uio_meta *meta)
  * number of completed data bytes correspond to and advances the
  * integrity vector accordingly.
  */
+#ifndef CONFIG_RUST_BIO_INTEGRITY_STATE
 void bio_integrity_advance(struct bio *bio, unsigned int bytes_done)
 {
 	struct bio_integrity_payload *bip = bio_integrity(bio);
@@ -514,6 +833,7 @@ void bio_integrity_advance(struct bio *bio, unsigned int bytes_done)
 	bip->bip_iter.bi_sector += bio_integrity_intervals(bi, bytes_done >> 9);
 	bvec_iter_advance(bip->bip_vec, &bip->bip_iter, bytes);
 }
+#endif
 
 /**
  * bio_integrity_trim - Trim integrity vector
@@ -521,6 +841,7 @@ void bio_integrity_advance(struct bio *bio, unsigned int bytes_done)
  *
  * Description: Used to trim the integrity vector in a cloned bio.
  */
+#ifndef CONFIG_RUST_BIO_INTEGRITY_STATE
 void bio_integrity_trim(struct bio *bio)
 {
 	struct bio_integrity_payload *bip = bio_integrity(bio);
@@ -528,6 +849,7 @@ void bio_integrity_trim(struct bio *bio)
 
 	bip->bip_iter.bi_size = bio_integrity_bytes(bi, bio_sectors(bio));
 }
+#endif
 EXPORT_SYMBOL(bio_integrity_trim);
 
 /**
@@ -538,6 +860,7 @@ EXPORT_SYMBOL(bio_integrity_trim);
  *
  * Description:	Called to allocate a bip when cloning a bio
  */
+#ifndef CONFIG_RUST_BIO_INTEGRITY_STATE
 int bio_integrity_clone(struct bio *bio, struct bio *bio_src,
 			gfp_t gfp_mask)
 {
@@ -557,6 +880,7 @@ int bio_integrity_clone(struct bio *bio, struct bio *bio_src,
 
 	return 0;
 }
+#endif
 
 static int __init bio_integrity_initfn(void)
 {

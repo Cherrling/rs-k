@@ -4,6 +4,7 @@
  */
 #include <linux/blk-integrity.h>
 #include <linux/bio-integrity.h>
+#include <linux/bio-integrity-state-rust.h>
 #include "blk.h"
 
 struct fs_bio_integrity_buf {
@@ -14,6 +15,7 @@ struct fs_bio_integrity_buf {
 static struct kmem_cache *fs_bio_integrity_cache;
 static mempool_t fs_bio_integrity_pool;
 
+#ifndef CONFIG_RUST_BIO_INTEGRITY_STATE
 unsigned int fs_bio_integrity_alloc(struct bio *bio)
 {
 	struct fs_bio_integrity_buf *iib;
@@ -31,7 +33,9 @@ unsigned int fs_bio_integrity_alloc(struct bio *bio)
 		bio_integrity_setup_default(bio);
 	return action;
 }
+#endif
 
+#ifndef CONFIG_RUST_BIO_INTEGRITY_STATE
 void fs_bio_integrity_free(struct bio *bio)
 {
 	struct bio_integrity_payload *bip = bio_integrity(bio);
@@ -43,15 +47,19 @@ void fs_bio_integrity_free(struct bio *bio)
 	bio->bi_integrity = NULL;
 	bio->bi_opf &= ~REQ_INTEGRITY;
 }
+#endif
 
+#ifndef CONFIG_RUST_BIO_INTEGRITY_STATE
 void fs_bio_integrity_generate(struct bio *bio)
 {
 	if (fs_bio_integrity_alloc(bio) &&
 	    (bio_integrity(bio)->bip_flags & BIP_CHECK_FLAGS))
 		bio_integrity_generate(bio);
 }
+#endif
 EXPORT_SYMBOL_GPL(fs_bio_integrity_generate);
 
+#ifndef CONFIG_RUST_BIO_INTEGRITY_STATE
 int fs_bio_integrity_verify(struct bio *bio, sector_t sector, unsigned int size)
 {
 	struct blk_integrity *bi = blk_get_integrity(bio->bi_bdev->bd_disk);
@@ -75,6 +83,30 @@ int fs_bio_integrity_verify(struct bio *bio, sector_t sector, unsigned int size)
 	bip->bip_iter.bi_size = bio_integrity_bytes(bi, size >> SECTOR_SHIFT);
 	return blk_status_to_errno(bio_integrity_verify(bio, &data_iter));
 }
+#endif
+
+#ifdef CONFIG_RUST_BIO_INTEGRITY_STATE
+
+void *rust_helper_fs_bio_integrity_alloc(struct bio_integrity_payload **bip,
+					 struct bio_vec **bvecs)
+{
+	struct fs_bio_integrity_buf *iib;
+
+	iib = mempool_alloc(&fs_bio_integrity_pool, GFP_NOFS);
+	*bip = &iib->bip;
+	*bvecs = &iib->bvec;
+	return iib;
+}
+
+void rust_helper_fs_bio_integrity_free(struct bio_integrity_payload *bip)
+{
+	struct fs_bio_integrity_buf *state =
+		container_of(bip, struct fs_bio_integrity_buf, bip);
+
+	mempool_free(state, &fs_bio_integrity_pool);
+}
+
+#endif /* CONFIG_RUST_BIO_INTEGRITY_STATE */
 
 static int __init fs_bio_integrity_init(void)
 {

@@ -10929,6 +10929,40 @@ lifecycle, request-state, vector, and split suites pass 10, 5, 8, and 11 cases.
 Production SMP1 and SMP4 load the ordinary and GPL ABI modules and reject all
 five unexported entries at modpost.
 
+Native BIO integrity state
+--------------------------
+
+Status: ``migrated``.
+
+Evidence: :doc:`native-wave6-bio-integrity-state`.
+
+Rust directly defines ``__bio_integrity_action()``,
+``bio_integrity_alloc_buf()``, ``bio_integrity_free_buf()``,
+``bio_integrity_setup_default()``, ``bio_integrity_free()``,
+``bio_integrity_init()``, ``bio_integrity_alloc()``,
+``bio_integrity_add_page()``, ``bio_integrity_map_user()``,
+``bio_integrity_map_iter()``, ``bio_integrity_unmap_user()``,
+``bio_integrity_advance()``, ``bio_integrity_trim()``,
+``bio_integrity_clone()``, ``bio_integrity_prep()``,
+``__bio_integrity_endio()``, ``blk_flush_integrity()``,
+``fs_bio_integrity_alloc()``, ``fs_bio_integrity_free()``,
+``fs_bio_integrity_generate()``, and ``fs_bio_integrity_verify()``.
+Rust owns action selection, payload allocation and attachment, metadata page
+admission, user mapping ownership, bounce-buffer selection, seed and check
+flags, advancement, trimming, cloning, deferred completion, metadata
+generation selection, verification scheduling, and filesystem payloads.
+
+C retains the shared layouts, T10 checksum algorithms, user extraction and
+copy operations, physical-page coalescing, memory pools, workqueue delivery,
+and the complete C fallback. Four entries remain ordinary exports, two remain
+GPL-only, and 15 remain unexported.
+
+Test: Native, KASAN, KCSAN, and PREEMPT_RT with lockdep pass 10 cases on SMP1
+and SMP4. Fallback and C-only pass eight behavior cases. The SMP4 adjacent BIO
+lifecycle, request-state, vector, split, and integrity suites pass 10, 5, 8,
+11, and 10 cases. Production SMP1 and SMP4 load the ordinary and GPL ABI
+modules and reject all 15 unexported entries at modpost.
+
 Pending inventory
 -----------------
 

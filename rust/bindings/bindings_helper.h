@@ -46,6 +46,7 @@
 #include <linux/auxiliary_bus.h>
 #include <linux/bitmap.h>
 #include <linux/bio-block-lifecycle-rust.h>
+#include <linux/bio-integrity-state-rust.h>
 #include <linux/bio-request-state-rust.h>
 #include <linux/bio-split-state-rust.h>
 #include <linux/bio-vector-state-rust.h>

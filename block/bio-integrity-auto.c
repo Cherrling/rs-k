@@ -11,6 +11,7 @@
 #include <linux/blk-integrity.h>
 #include <linux/t10-pi.h>
 #include <linux/workqueue.h>
+#include <linux/bio-integrity-state-rust.h>
 #include "blk.h"
 
 struct bio_integrity_data {
@@ -53,6 +54,7 @@ static void bio_integrity_verify_fn(struct work_struct *work)
  *
  * This function postpones completion accordingly.
  */
+#ifndef CONFIG_RUST_BIO_INTEGRITY_STATE
 bool __bio_integrity_endio(struct bio *bio)
 {
 	struct bio_integrity_payload *bip = bio_integrity(bio);
@@ -69,6 +71,7 @@ bool __bio_integrity_endio(struct bio *bio)
 	bio_integrity_finish(bid);
 	return true;
 }
+#endif
 
 /**
  * bio_integrity_prep - Prepare bio for integrity I/O
@@ -80,6 +83,7 @@ bool __bio_integrity_endio(struct bio *bio)
  *
  * This is used for bios that do not have user integrity payloads attached.
  */
+#ifndef CONFIG_RUST_BIO_INTEGRITY_STATE
 void bio_integrity_prep(struct bio *bio, unsigned int action)
 {
 	struct bio_integrity_data *bid;
@@ -98,12 +102,67 @@ void bio_integrity_prep(struct bio *bio, unsigned int action)
 	else
 		bid->saved_bio_iter = bio->bi_iter;
 }
+#endif
 EXPORT_SYMBOL(bio_integrity_prep);
 
+#ifndef CONFIG_RUST_BIO_INTEGRITY_STATE
 void blk_flush_integrity(void)
 {
 	flush_workqueue(kintegrityd_wq);
 }
+#endif
+
+#ifdef CONFIG_RUST_BIO_INTEGRITY_STATE
+
+void *rust_helper_bio_integrity_auto_alloc(struct bio_integrity_payload **bip,
+					   struct bio_vec **bvecs)
+{
+	struct bio_integrity_data *bid;
+
+	bid = mempool_alloc(&bid_pool, GFP_NOIO);
+	*bip = &bid->bip;
+	*bvecs = &bid->bvec;
+	return bid;
+}
+
+void rust_helper_bio_integrity_auto_set_bio(void *state, struct bio *bio)
+{
+	struct bio_integrity_data *bid = state;
+
+	bid->bio = bio;
+}
+
+void rust_helper_bio_integrity_auto_save_iter(void *state,
+					      const struct bvec_iter *iter)
+{
+	struct bio_integrity_data *bid = state;
+
+	bid->saved_bio_iter = *iter;
+}
+
+void rust_helper_bio_integrity_auto_queue(struct bio_integrity_payload *bip)
+{
+	struct bio_integrity_data *bid =
+		container_of(bip, struct bio_integrity_data, bip);
+
+	INIT_WORK(&bid->work, bio_integrity_verify_fn);
+	queue_work(kintegrityd_wq, &bid->work);
+}
+
+void rust_helper_bio_integrity_auto_finish(struct bio_integrity_payload *bip)
+{
+	struct bio_integrity_data *bid =
+		container_of(bip, struct bio_integrity_data, bip);
+
+	bio_integrity_finish(bid);
+}
+
+void rust_helper_bio_integrity_flush(void)
+{
+	flush_workqueue(kintegrityd_wq);
+}
+
+#endif /* CONFIG_RUST_BIO_INTEGRITY_STATE */
 
 static int __init blk_integrity_auto_init(void)
 {

@@ -4458,6 +4458,22 @@ config BIO_SPLIT_STATE_KUNIT_TEST
 
 	  If unsure, say N.
 
+config BIO_INTEGRITY_STATE_KUNIT_TEST
+	bool "KUnit test for BIO integrity state" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y && BLK_DEV_INTEGRITY
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit tests for BIO integrity action selection,
+	  payload allocation and attachment, metadata publication, mapping,
+	  iterator progression, cloning, deferred completion, and filesystem
+	  payloads.
+
+	  The native failure-injection and stage-observation cases run only with
+	  the native Rust implementation. The behavior cases run with either the C
+	  implementation or the native Rust implementation selected.
+
+	  If unsure, say N.
+
 config BLOCK_REQUEST_QUEUE_STATE_KUNIT_TEST
 	bool "KUnit test for request-queue entry state" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y && BLOCK

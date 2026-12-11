@@ -4858,6 +4858,25 @@ config RUST_BIO_SPLIT_STATE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_BIO_INTEGRITY_STATE
+	bool "Rust implementation of BIO integrity state"
+	depends on RUST && BLOCK && BLK_DEV_INTEGRITY
+	depends on RUST_BIO_BLOCK_LIFECYCLE && RUST_BIO_VECTOR_STATE
+	default y
+	help
+	  Use Rust to directly define BIO integrity action selection, payload
+	  allocation and attachment, iterator mapping, buffer ownership, page
+	  publication, advancement, trimming, cloning, deferred completion, and
+	  filesystem payloads.
+
+	  C retains BIO, vector, iterator, device, queue, payload, and integrity
+	  layouts. C also retains T10 checksum generation and verification, page
+	  extraction, user copying, memory pools, workqueue delivery, and the
+	  complete C fallback.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_BLOCK_REQUEST_QUEUE_STATE
 	bool "Rust implementation of request-queue entry state"
 	depends on RUST && BLOCK

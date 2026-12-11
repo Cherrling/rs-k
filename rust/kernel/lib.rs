@@ -66,6 +66,8 @@ pub mod alloc;
 pub mod auxiliary;
 #[cfg(CONFIG_RUST_BIO_BLOCK_LIFECYCLE)]
 mod bio_block_lifecycle;
+#[cfg(CONFIG_RUST_BIO_INTEGRITY_STATE)]
+mod bio_integrity_state;
 #[cfg(CONFIG_RUST_BIO_REQUEST_STATE)]
 mod bio_request_state;
 #[cfg(CONFIG_RUST_BIO_SPLIT_STATE)]

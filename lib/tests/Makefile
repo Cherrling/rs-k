@@ -156,6 +156,7 @@ obj-$(CONFIG_BIO_BLOCK_LIFECYCLE_KUNIT_TEST) += bio_block_lifecycle_kunit.o
 obj-$(CONFIG_BIO_REQUEST_STATE_KUNIT_TEST) += test_bio_request_state.o
 obj-$(CONFIG_BIO_VECTOR_STATE_KUNIT_TEST) += test_bio_vector_state.o
 obj-$(CONFIG_BIO_SPLIT_STATE_KUNIT_TEST) += test_bio_split_state.o
+obj-$(CONFIG_BIO_INTEGRITY_STATE_KUNIT_TEST) += test_bio_integrity_state.o
 obj-$(CONFIG_BLOCK_REQUEST_QUEUE_STATE_KUNIT_TEST) += test_block_request_queue_state.o
 obj-$(CONFIG_IPV6_TRANSPORT_STATE_KUNIT_TEST) += test_ipv6_transport_state.o
 obj-$(CONFIG_NETFILTER_HOOK_STATE_KUNIT_TEST) += test_netfilter_hook_state.o
