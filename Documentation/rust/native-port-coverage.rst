@@ -10806,6 +10806,33 @@ Production loads the GPL ABI module and completes the vfork probe. Coverage
 includes cookie ordering, merge, overflow, shutdown, a real wake, flush, four
 concurrent workers, and 25 failure stages.
 
+Native dcache shrink state
+--------------------------
+
+Status: ``migrated``.
+
+Evidence: :doc:`native-wave6-dcache-shrink-state`.
+
+Rust directly defines ``shrink_dcache_sb()``, ``shrink_dcache_parent()``,
+``shrink_dcache_for_umount()``, and ``d_invalidate()``. Rust owns
+unused-dentry selection, persistent-reference removal, shrink-list creation,
+lockref-dead victim waiting, primary and secondary unmount-root teardown,
+submount discovery, mount detachment, and invalidation ordering.
+
+C retains dentry, superblock, completion, shrink-list, LRU, mount, and inode
+layouts. C also retains dentry and superblock locks, secondary-root locking,
+RCU sections, LRU and list primitives, the dentry kill primitive, reference
+release, mount detachment, diagnostics, and complete fallbacks. The three
+ordinary entries remain exported and ``shrink_dcache_for_umount()`` remains
+unexported.
+
+Test: Native, KASAN, KCSAN, and PREEMPT_RT with lockdep runs pass nine cases
+on SMP1 and SMP4. Fallback and C-only runs pass eight behavior cases on SMP1
+and SMP4. Coverage includes parent collection, a busy child, persistent
+references, superblock LRU shrinking, positive and negative invalidation,
+real unmount teardown, four concurrent lookup and shrink workers, and failure
+recovery.
+
 Pending inventory
 -----------------
 

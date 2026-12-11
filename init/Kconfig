@@ -3470,6 +3470,26 @@ config RUST_DENTRY_LIFECYCLE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_DCACHE_SHRINK_STATE
+	bool "Rust implementation of dcache shrink state"
+	depends on RUST
+	depends on RUST_DENTRY_LIFECYCLE
+	default y
+	help
+	  Use Rust to directly define superblock LRU shrinking, parent-tree
+	  collection, eviction waiting, unmount teardown, and invalidation.
+
+	  Rust owns unused-dentry selection, persistent-reference removal,
+	  disposal order, victim waiting, root-tree teardown, secondary-root
+	  traversal, submount discovery, and invalidation ordering.
+
+	  C retains dentry-tree traversal, locks, RCU, intrusive lists,
+	  mount detachment, reference-drop primitives, diagnostics, and the
+	  complete fallback.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_INODE_LIFECYCLE
 	bool "Rust implementation of inode lifecycle"
 	depends on RUST

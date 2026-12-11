@@ -204,13 +204,13 @@ Stage K moves central filesystem state and object-lifetime decisions.
      - Complete
    * - ``dcache-shrink-state``
      - Dentry shrink, isolate, and release state
-     - Pending
+     - Complete
    * - ``file-lock-state``
      - File-lock lookup, conflict, insert, and removal state
      - Pending
 
-Twenty-eight of the 60 mandatory packages are complete. Stage K has completed
-four of its six packages.
+Twenty-nine of the 60 mandatory packages are complete. Stage K has completed
+five of its six packages.
 
 Stage L: block I/O state
 ------------------------

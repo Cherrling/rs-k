@@ -128,6 +128,8 @@ mod dec_and_lock;
 mod dentry_inode_lock_state;
 #[cfg(CONFIG_RUST_DENTRY_LIFECYCLE)]
 mod dentry_lifecycle;
+#[cfg(CONFIG_RUST_DCACHE_SHRINK_STATE)]
+mod dcache_shrink_state;
 pub mod device;
 #[cfg(CONFIG_RUST_DEVICE)]
 mod device_core;

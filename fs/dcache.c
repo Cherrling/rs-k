@@ -32,6 +32,7 @@
 #include <linux/bit_spinlock.h>
 #include <linux/rculist_bl.h>
 #include <linux/list_lru.h>
+#include <linux/dcache-shrink-state-rust.h>
 #include <linux/dentry-inode-lock-state-rust.h>
 #include <linux/dentry-rust.h>
 #include "internal.h"
@@ -625,11 +626,6 @@ void d_drop(struct dentry *dentry)
 }
 EXPORT_SYMBOL(d_drop);
 
-struct completion_list {
-	struct completion_list *next;
-	struct completion completion;
-};
-
 /*
  *  shrink_dcache_tree() needs to be notified when dentry in process of
  *  being evicted finally gets unlisted.  Such dentries are
@@ -641,6 +637,7 @@ struct completion_list {
  *  Use ->waiters for a single-linked list of struct completion_list of
  *  waiters.
  */
+#ifndef CONFIG_RUST_DCACHE_SHRINK_STATE
 static inline bool d_add_waiter(struct dentry *dentry, struct completion_list *p)
 {
 	if (unlikely(dentry->d_flags & DCACHE_DENTRY_KILLED))
@@ -650,6 +647,7 @@ static inline bool d_add_waiter(struct dentry *dentry, struct completion_list *p
 	dentry->waiters = p;
 	return true;
 }
+#endif
 
 static inline void d_complete_waiters(struct dentry *dentry)
 {
@@ -1458,6 +1456,7 @@ static enum lru_status dentry_lru_isolate_shrink(struct list_head *item,
  * Shrink the dcache for the specified super block. This is used to free
  * the dcache before unmounting a file system.
  */
+#ifndef CONFIG_RUST_DCACHE_SHRINK_STATE
 void shrink_dcache_sb(struct super_block *sb)
 {
 	do {
@@ -1469,6 +1468,7 @@ void shrink_dcache_sb(struct super_block *sb)
 	} while (list_lru_count(&sb->s_dentry_lru) > 0);
 }
 EXPORT_SYMBOL(shrink_dcache_sb);
+#endif /* !CONFIG_RUST_DCACHE_SHRINK_STATE */
 
 #ifdef CONFIG_RUST_DENTRY_LIFECYCLE
 void rust_helper_dentry_might_sleep(void)
@@ -1894,6 +1894,7 @@ out:
 	return ret;
 }
 
+#ifndef CONFIG_RUST_DCACHE_SHRINK_STATE
 /*
  * Search the dentry child list of the specified parent,
  * and move any unused dentries to the end of the unused
@@ -2169,6 +2170,181 @@ void d_invalidate(struct dentry *dentry)
 	}
 }
 EXPORT_SYMBOL(d_invalidate);
+#endif /* !CONFIG_RUST_DCACHE_SHRINK_STATE */
+
+#ifdef CONFIG_RUST_DCACHE_SHRINK_STATE
+
+struct dcache_walk_adapter {
+	void *data;
+	int (*enter)(void *data, struct dentry *dentry);
+};
+
+static enum d_walk_ret dcache_walk_adapter_callback(void *data,
+						    struct dentry *dentry)
+{
+	struct dcache_walk_adapter *adapter = data;
+
+	return adapter->enter(adapter->data, dentry);
+}
+
+void rust_helper_dcache_shrink_list_init(struct list_head *head)
+{
+	INIT_LIST_HEAD(head);
+}
+
+bool rust_helper_dcache_shrink_list_empty(const struct list_head *head)
+{
+	return list_empty(head);
+}
+
+bool rust_helper_dcache_shrink_need_resched(void)
+{
+	return need_resched();
+}
+
+void rust_helper_dcache_shrink_cond_resched(void)
+{
+	cond_resched();
+}
+
+unsigned long rust_helper_dcache_lru_walk(struct super_block *sb,
+					  rust_dcache_lru_isolate_fn isolate,
+					  void *arg, unsigned long nr_to_walk)
+{
+	return list_lru_walk(&sb->s_dentry_lru, isolate, arg, nr_to_walk);
+}
+
+unsigned long rust_helper_dcache_shrink_lru_count(struct super_block *sb)
+{
+	return list_lru_count(&sb->s_dentry_lru);
+}
+
+void rust_helper_dcache_shrink_walk(struct dentry *parent, void *data,
+				    int (*enter)(void *, struct dentry *))
+{
+	struct dcache_walk_adapter adapter = {
+		.data = data,
+		.enter = enter,
+	};
+
+	d_walk(parent, &adapter, dcache_walk_adapter_callback);
+}
+
+bool rust_helper_dcache_shrink_children_empty(const struct dentry *dentry)
+{
+	return hlist_empty(&dentry->d_children);
+}
+
+bool rust_helper_dcache_shrink_mountpoint(const struct dentry *dentry)
+{
+	return d_mountpoint(dentry);
+}
+
+bool rust_helper_dcache_shrink_no_inode(const struct dentry *dentry)
+{
+	return !dentry->d_inode;
+}
+
+void rust_helper_dcache_shrink_warn_busy(const struct dentry *dentry)
+{
+	WARN(1,
+	     "BUG: Dentry %p{i=%llx,n=%pd} still in use (%d) [unmount of %s %s]\n",
+	     dentry, dentry->d_inode ? dentry->d_inode->i_ino : (u64)0, dentry,
+	     dentry->d_lockref.count, dentry->d_sb->s_type->name,
+	     dentry->d_sb->s_id);
+}
+
+bool rust_helper_dcache_shrink_lockref_dead(const struct dentry *dentry)
+{
+	return lockref_is_dead(&dentry->d_lockref);
+}
+
+bool rust_helper_dcache_shrink_waiter_push(struct dentry *dentry,
+					   struct completion_list *waiter)
+{
+	if (unlikely(dentry->d_flags & DCACHE_DENTRY_KILLED))
+		return false;
+	init_completion(&waiter->completion);
+	waiter->next = dentry->waiters;
+	dentry->waiters = waiter;
+	return true;
+}
+
+void rust_helper_dcache_shrink_waiter_wait(struct completion_list *waiter)
+{
+	wait_for_completion(&waiter->completion);
+}
+
+void rust_helper_dcache_shrink_clear_persistent(struct dentry *dentry)
+{
+	WARN_ON(!(dentry->d_flags & DCACHE_PERSISTENT));
+	dentry->d_flags &= ~DCACHE_PERSISTENT;
+	dentry->d_lockref.count--;
+}
+
+struct dentry *rust_helper_dcache_shrink_dget_dlock(struct dentry *dentry)
+{
+	dget_dlock(dentry);
+	return dentry;
+}
+
+void rust_helper_dcache_shrink_detach_mounts(struct dentry *dentry)
+{
+	detach_mounts(dentry);
+}
+
+void rust_helper_dcache_shrink_assert_umount_write(struct super_block *sb)
+{
+	rwsem_assert_held_write(&sb->s_umount);
+}
+
+struct dentry *rust_helper_dcache_shrink_root(struct super_block *sb)
+{
+	return sb->s_root;
+}
+
+void rust_helper_dcache_shrink_set_root_null(struct super_block *sb)
+{
+	sb->s_root = NULL;
+}
+
+void rust_helper_dcache_shrink_roots_lock(struct super_block *sb)
+{
+	spin_lock(&sb->s_roots_lock);
+}
+
+void rust_helper_dcache_shrink_roots_unlock(struct super_block *sb)
+{
+	spin_unlock(&sb->s_roots_lock);
+}
+
+struct dentry *
+rust_helper_dcache_shrink_first_secondary_root(struct super_block *sb)
+{
+	return hlist_entry_safe(sb->s_roots.first, struct dentry, d_sib);
+}
+
+bool rust_helper_dcache_secondary_root_unhashed(const struct dentry *dentry)
+{
+	return hlist_unhashed(&dentry->d_sib);
+}
+
+void rust_helper_dcache_shrink_unlink_secondary_root(struct dentry *dentry)
+{
+	unlink_secondary_root(dentry);
+}
+
+/*
+ * Rust defines these production entries. Keep their ordinary export metadata
+ * here so loadable modules retain the original symbol class.
+ */
+#define EXPORT_DCACHE_SHRINK_ABI(symbol) EXPORT_SYMBOL(symbol)
+EXPORT_DCACHE_SHRINK_ABI(shrink_dcache_sb);
+EXPORT_DCACHE_SHRINK_ABI(shrink_dcache_parent);
+EXPORT_DCACHE_SHRINK_ABI(d_invalidate);
+#undef EXPORT_DCACHE_SHRINK_ABI
+
+#endif /* CONFIG_RUST_DCACHE_SHRINK_STATE */
 
 /**
  * __d_alloc - allocate a dcache entry

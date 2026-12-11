@@ -92,6 +92,7 @@
 #include <linux/cred.h>
 #include <linux/cred-rust.h>
 #include <linux/dcache.h>
+#include <linux/dcache-shrink-state-rust.h>
 #include <linux/debugfs.h>
 #include <linux/dec-and-lock-rust.h>
 #include <linux/dentry-inode-lock-state-rust.h>

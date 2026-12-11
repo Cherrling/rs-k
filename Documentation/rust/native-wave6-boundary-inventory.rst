@@ -2141,6 +2141,84 @@ The 20 helpers, five Rust test controls, C test controls, and KUnit suite
 remain unexported. The complete C implementation is selected by
 ``CONFIG_RUST_FSNOTIFY_EVENT_STATE=n``.
 
+Dcache shrink state
+-------------------
+
+The package document is :doc:`native-wave6-dcache-shrink-state`.
+
+.. list-table::
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - Dentry, superblock, completion, shrink-list, LRU, mount, and inode
+       layouts
+     - VFS and MM
+     - Shared object layout and dentry-lifetime ABI
+     - Native, fallback, C-only, ABI, and KASAN checks
+   * - Dentry and superblock locks, secondary-root lock, and RCU sections
+     - VFS
+     - Existing lock order and RCU lifetime contract
+     - Parent, unmount, invalidation, and SMP4 checks
+   * - LRU count and walk primitives
+     - VFS and MM
+     - Existing LRU isolation contract
+     - Superblock shrink and concurrent checks
+   * - Private shrink-list movement and processing
+     - VFS
+     - Existing dentry eviction contract
+     - Parent, invalidation, and failure checks
+   * - Dentry lifecycle kill primitive
+     - VFS
+     - Existing dentry-lock and reference ownership
+     - Parent, persistent, and unmount checks
+   * - Dentry reference acquisition, release, and completion waits
+     - VFS
+     - Existing reference and waiter lifetime
+     - Busy, unmount, and concurrent checks
+   * - Mount discovery, mount detachment, and secondary-root removal
+     - VFS
+     - Existing mount and superblock ownership
+     - Invalidation and unmount checks
+   * - Dentries-in-use diagnostics
+     - VFS
+     - Existing warning representation
+     - Busy and diagnostic checks
+   * - Dcache shrink export metadata
+     - VFS and Modules
+     - Existing ordinary and unexported classes
+     - Symbol and external-module ABI checks
+   * - Complete C fallback
+     - VFS
+     - Disabled and C-only builds
+     - Fallback and C-only suite
+   * - Test-only failure controls
+     - VFS
+     - Observe 24 native dcache-shrink stages
+     - Native focused suite
+
+The layout risk is an offset or size change in a dentry, superblock,
+completion waiter, shrink-list node, LRU node, mount, or inode. The lifetime
+risk is a lost or duplicate dentry reference, a waiter attached after the kill
+point, a freed victim during an RCU bridge, or a retained secondary root. The
+ordering risk is a wrong lock, reschedule, shrink-list, mount-detach, or
+root-teardown order. The admission risk is a dead-versus-killed mismatch or
+an ordinary negative test for a whiteout or fallthrough entry. The export risk
+is a changed ordinary or unexported symbol.
+
+The exit condition for each boundary is a clean focused, adjacent, diagnostic,
+ABI, and symbol matrix after a layout or contract change. The helpers must
+retain one layout access, lock or RCU operation, LRU or list operation,
+callback adapter, wait operation, reference operation, or diagnostic. A helper
+must not select parent shrinking, unmount root traversal, mount detachment, or
+invalidation order.
+
+The four production entries retain three ordinary and one unexported classes.
+The 25 helpers, four Rust test controls, C test controls, and KUnit suite
+remain unexported. The complete C implementation is selected by
+``CONFIG_RUST_DCACHE_SHRINK_STATE=n``.
+
 Pending boundaries
 ------------------
 

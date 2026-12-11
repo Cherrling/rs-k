@@ -1228,6 +1228,14 @@ rust_unexported_symbols := \
 	fsnotify_peek_first_event \
 	fsnotify_remove_first_event \
 	fsnotify_flush_notify \
+	rust_dcache_shrink_test_count \
+	rust_dcache_shrink_test_fail_next \
+	rust_dcache_shrink_test_failure_count \
+	rust_dcache_shrink_test_reset \
+	shrink_dcache_sb \
+	shrink_dcache_parent \
+	shrink_dcache_for_umount \
+	d_invalidate \
 	kernel_clone \
 	clone3_args_valid \
 	rust_kernel_clone_state_test_reset \

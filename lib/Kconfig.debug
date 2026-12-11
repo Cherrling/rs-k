@@ -3633,6 +3633,21 @@ config DENTRY_LIFECYCLE_KUNIT_TEST
 
 	  If unsure, say N.
 
+config DCACHE_SHRINK_STATE_KUNIT_TEST
+	bool "KUnit test for dcache shrink state" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit tests for superblock LRU shrinking,
+	  parent-tree collection, persistent references, unmount teardown,
+	  invalidation, failure recovery, and concurrent shrink operations.
+
+	  The failure-injection and stage-counter cases run only with the
+	  native Rust implementation selected. The behavior cases run with
+	  either the C implementation or the native Rust implementation.
+
+	  If unsure, say N.
+
 config INODE_LIFECYCLE_KUNIT_TEST
 	bool "KUnit test for inode lifecycle" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y
