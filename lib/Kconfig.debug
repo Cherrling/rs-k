@@ -3482,6 +3482,21 @@ config SPLICE_PIPE_STATE_KUNIT_TEST
 
 	  If unsure, say N.
 
+config FSNOTIFY_EVENT_STATE_KUNIT_TEST
+	bool "KUnit test for native fsnotify event state" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y
+	depends on FSNOTIFY
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit coverage for fsnotify event insertion,
+	  merge, overflow, shutdown, removal, peeking, flushing, wakeup,
+	  failure recovery, and concurrent independent groups.
+
+	  The behavior cases run with the native Rust and C implementations.
+	  Native runs also verify the Rust stage counters and failure controls.
+
+	  If unsure, say N.
+
 config TASK_TEARDOWN_KUNIT_TEST
 	bool "KUnit test for final task resource teardown" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y

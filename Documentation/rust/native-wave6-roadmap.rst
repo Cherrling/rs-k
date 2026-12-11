@@ -201,7 +201,7 @@ Stage K moves central filesystem state and object-lifetime decisions.
      - Complete
    * - ``fsnotify-event-state``
      - Event allocation, merge, queue, and delivery state
-     - Pending
+     - Complete
    * - ``dcache-shrink-state``
      - Dentry shrink, isolate, and release state
      - Pending
@@ -209,8 +209,8 @@ Stage K moves central filesystem state and object-lifetime decisions.
      - File-lock lookup, conflict, insert, and removal state
      - Pending
 
-Twenty-seven of the 60 mandatory packages are complete. Stage K has completed
-three of its six packages.
+Twenty-eight of the 60 mandatory packages are complete. Stage K has completed
+four of its six packages.
 
 Stage L: block I/O state
 ------------------------

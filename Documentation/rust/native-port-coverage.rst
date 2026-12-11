@@ -10777,6 +10777,35 @@ actor progress, vectored writes, direct and file-range splice, routing, tee,
 a real allocation failure and retry, four concurrent workers, and 65 failure
 stages.
 
+Native fsnotify notification-queue state
+----------------------------------------
+
+Status: ``migrated``.
+
+Evidence: :doc:`native-wave6-fsnotify-event-state`.
+
+Rust directly defines ``fsnotify_get_cookie()``, ``fsnotify_destroy_event()``,
+``fsnotify_insert_event()``, ``fsnotify_remove_queued_event()``,
+``fsnotify_peek_first_event()``, ``fsnotify_remove_first_event()``, and
+``fsnotify_flush_notify()``. Rust owns cookie allocation, shutdown admission,
+overflow replacement and deduplication, merge selection, queue length
+transitions, tail publication, insert callback order, waitqueue wake order,
+SIGIO order, removal diagnostics, event destruction, and flush ownership
+transfer.
+
+C retains fsnotify group, event, callback, waitqueue, and fasync layouts. C
+also retains the notification lock, list access, queue fields, overflow
+identity and queued-event tests, callback invocation, wait and signal
+primitives, and complete fallbacks. ``fsnotify_get_cookie()`` remains GPL-only
+and the other six production entries remain unexported.
+
+Test: Native, KASAN, KCSAN, and PREEMPT_RT with lockdep runs pass ten cases on
+SMP1 and SMP4. Fallback and C-only runs pass nine behavior cases on SMP1 and
+SMP4. A real inotify and fanotify syscall probe passes on SMP1 and SMP4.
+Production loads the GPL ABI module and completes the vfork probe. Coverage
+includes cookie ordering, merge, overflow, shutdown, a real wake, flush, four
+concurrent workers, and 25 failure stages.
+
 Pending inventory
 -----------------
 

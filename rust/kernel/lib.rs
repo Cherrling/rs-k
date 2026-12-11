@@ -198,6 +198,8 @@ mod iov_iter_state;
 mod address_space_state;
 #[cfg(CONFIG_RUST_SPLICE_PIPE_STATE)]
 mod splice_pipe_state;
+#[cfg(CONFIG_RUST_FSNOTIFY_EVENT_STATE)]
+mod fsnotify_event_state;
 pub mod faux;
 #[cfg(CONFIG_RUST_FDTABLE_LIFECYCLE)]
 mod fdtable_lifecycle;

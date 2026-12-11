@@ -24571,6 +24571,7 @@ F:	Documentation/rust/native-wave6-buddy-block-selection-state.rst
 F:	Documentation/rust/native-wave6-capability-transition-state.rst
 F:	Documentation/rust/native-wave6-cma-area-state.rst
 F:	Documentation/rust/native-wave6-execve-loader-state.rst
+F:	Documentation/rust/native-wave6-fsnotify-event-state.rst
 F:	Documentation/rust/native-wave6-iov-iter-state.rst
 F:	Documentation/rust/native-wave6-kernel-clone-state.rst
 F:	Documentation/rust/native-wave6-keyring-link-state.rst
@@ -24772,6 +24773,7 @@ F:	lib/tests/test_dup_mmap.c
 F:	lib/tests/test_dup_task_struct.c
 F:	lib/tests/test_execve_loader_state.c
 F:	lib/tests/test_execve_transition.c
+F:	lib/tests/test_fsnotify_event_state.c
 F:	lib/tests/test_iov_iter_state.c
 F:	lib/tests/test_pidfd_operation_state.c
 F:	lib/tests/test_process_vm_access_state.c

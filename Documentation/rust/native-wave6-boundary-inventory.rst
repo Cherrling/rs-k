@@ -2079,6 +2079,68 @@ classes. The 51 helpers, five Rust test controls, C test controls, and KUnit
 suite remain unexported. The complete C implementation is selected by
 ``CONFIG_RUST_SPLICE_PIPE_STATE=n``.
 
+Fsnotify event state
+--------------------
+
+The package document is :doc:`native-wave6-fsnotify-event-state`.
+
+.. list-table::
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - Fsnotify group, event, backend operation, waitqueue, and fasync layouts
+     - VFS
+     - Shared object layout and callback ABI
+     - Native, fallback, C-only, ABI, and KASAN checks
+   * - Notification spinlock, list access, and queue fields
+     - VFS
+     - Existing lock and intrusive-list contract
+     - Insertion, removal, flush, and SMP4 checks
+   * - Overflow identity and queued-event tests
+     - VFS
+     - Existing overflow-event ownership contract
+     - Overflow, destroy, and failure checks
+   * - Merge, insert, and backend free callback invocation
+     - VFS
+     - Existing backend callback ABI
+     - Merge, insertion, destruction, and flush checks
+   * - Waitqueue wakeup, fasync delivery, and SIGIO
+     - VFS and Scheduler
+     - Existing wait and signal contract
+     - Real wake, adjacent inotify, and adjacent fanotify checks
+   * - Fsnotify export metadata
+     - VFS and Modules
+     - Existing GPL-only and unexported classes
+     - Symbol and external-module ABI checks
+   * - Complete C fallback
+     - VFS
+     - Disabled and C-only builds
+     - Fallback and C-only suite
+   * - Test-only failure controls
+     - VFS
+     - Observe 25 native fsnotify stages
+     - Native focused suite
+
+The layout risk is an offset or size change in a fsnotify group, event,
+backend operation, waitqueue, or fasync state. The ordering risk is a wrong
+shutdown admission, overflow replacement, merge result, tail publication,
+insert callback, wake, or SIGIO order. The lifetime risk is a double free,
+lost event, overflow destruction, or backend release under the notification
+lock. The export risk is a changed GPL-only or unexported symbol.
+
+The exit condition for each boundary is a clean focused, adjacent, diagnostic,
+ABI, and symbol matrix after a layout or contract change. The helpers must
+retain one layout access, lock operation, list operation, callback invocation,
+wait operation, or signal operation. A helper must not select shutdown,
+overflow, merge, publication, destruction, or flush order.
+
+The seven production entries retain one GPL-only and six unexported classes.
+The 20 helpers, five Rust test controls, C test controls, and KUnit suite
+remain unexported. The complete C implementation is selected by
+``CONFIG_RUST_FSNOTIFY_EVENT_STATE=n``.
+
 Pending boundaries
 ------------------
 

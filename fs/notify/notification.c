@@ -33,8 +33,10 @@
 #include <linux/atomic.h>
 
 #include <linux/fsnotify_backend.h>
+#include <linux/fsnotify-event-state-rust.h>
 #include "fsnotify.h"
 
+#ifndef CONFIG_RUST_FSNOTIFY_EVENT_STATE
 static atomic_t fsnotify_sync_cookie = ATOMIC_INIT(0);
 
 /**
@@ -45,8 +47,10 @@ u32 fsnotify_get_cookie(void)
 {
 	return atomic_inc_return(&fsnotify_sync_cookie);
 }
+#endif
 EXPORT_SYMBOL_GPL(fsnotify_get_cookie);
 
+#ifndef CONFIG_RUST_FSNOTIFY_EVENT_STATE
 void fsnotify_destroy_event(struct fsnotify_group *group,
 			    struct fsnotify_event *event)
 {
@@ -191,3 +195,121 @@ void fsnotify_flush_notify(struct fsnotify_group *group)
 	}
 	spin_unlock(&group->notification_lock);
 }
+#endif
+
+#ifdef CONFIG_RUST_FSNOTIFY_EVENT_STATE
+
+void rust_helper_fsnotify_group_lock(struct fsnotify_group *group)
+{
+	spin_lock(&group->notification_lock);
+}
+
+void rust_helper_fsnotify_group_unlock(struct fsnotify_group *group)
+{
+	spin_unlock(&group->notification_lock);
+}
+
+void rust_helper_fsnotify_assert_group_locked(struct fsnotify_group *group)
+{
+	assert_spin_locked(&group->notification_lock);
+}
+
+bool rust_helper_fsnotify_group_shutdown(struct fsnotify_group *group)
+{
+	return group->shutdown;
+}
+
+unsigned int rust_helper_fsnotify_q_len(struct fsnotify_group *group)
+{
+	return group->q_len;
+}
+
+unsigned int rust_helper_fsnotify_max_events(struct fsnotify_group *group)
+{
+	return group->max_events;
+}
+
+void rust_helper_fsnotify_q_len_inc(struct fsnotify_group *group)
+{
+	group->q_len++;
+}
+
+void rust_helper_fsnotify_q_len_dec(struct fsnotify_group *group)
+{
+	group->q_len--;
+}
+
+bool rust_helper_fsnotify_is_overflow_event(struct fsnotify_group *group,
+					    struct fsnotify_event *event)
+{
+	return event == group->overflow_event;
+}
+
+bool rust_helper_fsnotify_event_is_queued(struct fsnotify_event *event)
+{
+	return !list_empty(&event->list);
+}
+
+bool rust_helper_fsnotify_queue_is_empty(struct fsnotify_group *group)
+{
+	return list_empty(&group->notification_list);
+}
+
+struct fsnotify_event *
+rust_helper_fsnotify_peek_first_event(struct fsnotify_group *group)
+{
+	return list_first_entry(&group->notification_list,
+				struct fsnotify_event, list);
+}
+
+void rust_helper_fsnotify_queue_tail(struct fsnotify_group *group,
+				     struct fsnotify_event *event)
+{
+	list_add_tail(&event->list, &group->notification_list);
+}
+
+void rust_helper_fsnotify_remove_queued_event(struct fsnotify_event *event)
+{
+	list_del_init(&event->list);
+}
+
+void rust_helper_fsnotify_warn_if_queued(struct fsnotify_group *group,
+					 struct fsnotify_event *event)
+{
+	WARN_ON(!list_empty(&event->list));
+}
+
+int rust_helper_fsnotify_call_merge(struct fsnotify_group *group,
+				    struct fsnotify_event *event,
+				    int (*merge)(struct fsnotify_group *,
+						 struct fsnotify_event *))
+{
+	return merge ? merge(group, event) : 0;
+}
+
+void rust_helper_fsnotify_call_insert(struct fsnotify_group *group,
+				      struct fsnotify_event *event,
+				      void (*insert)(struct fsnotify_group *,
+						     struct fsnotify_event *))
+{
+	if (insert)
+		insert(group, event);
+}
+
+void rust_helper_fsnotify_call_free_event(struct fsnotify_group *group,
+					  struct fsnotify_event *event)
+{
+	group->ops->free_event(group, event);
+}
+
+void rust_helper_fsnotify_wake(struct fsnotify_group *group)
+{
+	wake_up(&group->notification_waitq);
+}
+
+void rust_helper_fsnotify_kill_fasync(struct fsnotify_group *group)
+{
+	kill_fasync(&group->fsn_fa, SIGIO, POLL_IN);
+}
+
+#endif /* CONFIG_RUST_FSNOTIFY_EVENT_STATE */

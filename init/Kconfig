@@ -3108,6 +3108,29 @@ config RUST_SPLICE_PIPE_STATE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_FSNOTIFY_EVENT_STATE
+	bool "Rust implementation of fsnotify event state"
+	depends on RUST
+	depends on RUST_SPLICE_PIPE_STATE
+	depends on FSNOTIFY
+	default y
+	help
+	  Use Rust to directly define fsnotify cookie allocation, event
+	  destruction, queue insertion, overflow selection, merge dispatch,
+	  shutdown admission, removal, peeking, and group flushing.
+
+	  Rust owns queue admission order, overflow replacement, merge
+	  selection, event publication, waitqueue and fasync notification
+	  order, and destroy ownership transfer.
+
+	  Shared group and event layouts remain in C. C also retains the
+	  notification spinlock, list operations, waitqueue and fasync
+	  delivery, backend allocation and free callbacks, and the complete
+	  fallback.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_TASK_WORK
 	bool "Rust implementation of task work queues"
 	depends on RUST

@@ -1216,6 +1216,18 @@ rust_unexported_symbols := \
 	splice_file_to_pipe \
 	do_splice \
 	do_tee \
+	rust_fsnotify_event_test_count \
+	rust_fsnotify_event_test_fail_next \
+	rust_fsnotify_event_test_failure_count \
+	rust_fsnotify_event_test_reset \
+	rust_fsnotify_event_test_simulate_failure \
+	fsnotify_get_cookie \
+	fsnotify_destroy_event \
+	fsnotify_insert_event \
+	fsnotify_remove_queued_event \
+	fsnotify_peek_first_event \
+	fsnotify_remove_first_event \
+	fsnotify_flush_notify \
 	kernel_clone \
 	clone3_args_valid \
 	rust_kernel_clone_state_test_reset \
