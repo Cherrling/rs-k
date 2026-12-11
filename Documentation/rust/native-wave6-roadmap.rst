@@ -212,6 +212,8 @@ Stage K moves central filesystem state and object-lifetime decisions.
 Thirty of the 60 mandatory packages are complete. Stage K has completed
 all six of its packages.
 
+The integrated Stage K gate is recorded in :doc:`native-wave6-stage-k`.
+
 Stage L: block I/O state
 ------------------------
 

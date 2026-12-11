@@ -10862,6 +10862,14 @@ dentry and inode-lock state passes four cases and adjacent VFS I/O passes 20
 cases. Production SMP1 and SMP4 load the ordinary and GPL ABI modules and
 reject the unexported bridge at modpost and runtime.
 
+The integrated Stage K gate reran all six Stage K suites in Native, Fallback,
+C-only, KASAN, KCSAN, MGLRU, and PREEMPT_RT with lockdep. Each configuration
+ran at SMP1 and SMP4. The 14 boots selected 676 Stage K cases and passed all
+676. Adjacent iterator, page-cache, dentry, mount, path, and VFS I/O suites
+passed 73 SMP4 cases. Production loaded 12 positive ABI modules and rejected
+six negative modules at modpost and runtime. Stage K is recorded in
+:doc:`native-wave6-stage-k`.
+
 Pending inventory
 -----------------
 

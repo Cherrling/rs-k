@@ -24595,6 +24595,7 @@ F:	Documentation/rust/native-wave6-stage-g.rst
 F:	Documentation/rust/native-wave6-stage-h.rst
 F:	Documentation/rust/native-wave6-stage-i.rst
 F:	Documentation/rust/native-wave6-stage-j.rst
+F:	Documentation/rust/native-wave6-stage-k.rst
 F:	Documentation/rust/native-wave6-swap-slot-state.rst
 F:	Documentation/rust/native-wave6-unshare-setns-state.rst
 F:	Documentation/rust/native-wave6-user-namespace-state.rst
