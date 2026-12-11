@@ -12,6 +12,8 @@
 
 #include <trace/events/block.h>
 
+#include <linux/bio-split-state-rust.h>
+
 #include "blk.h"
 #include "blk-mq-sched.h"
 #include "blk-rq-qos.h"
@@ -98,11 +100,13 @@ static inline bool req_gap_front_merge(struct request *req, struct bio *bio)
  * The maximum size that a bio can fit has to be aligned down to the
  * logical block size, which is the minimum accepted unit by hardware.
  */
+#ifndef CONFIG_RUST_BIO_SPLIT_STATE
 static unsigned int bio_allowed_max_sectors(const struct queue_limits *lim)
 {
 	return round_down(BIO_MAX_SIZE, lim->logical_block_size) >>
 			SECTOR_SHIFT;
 }
+#endif
 
 /*
  * bio_submit_split_bioset - Submit a bio, splitting it at a designated sector
@@ -116,6 +120,7 @@ static unsigned int bio_allowed_max_sectors(const struct queue_limits *lim)
  * If succeed, the newly allocated bio representing the initial part will be
  * returned, on failure NULL will be returned and original bio will fail.
  */
+#ifndef CONFIG_RUST_BIO_SPLIT_STATE
 struct bio *bio_submit_split_bioset(struct bio *bio, unsigned int split_sectors,
 				    struct bio_set *bs)
 {
@@ -137,8 +142,10 @@ struct bio *bio_submit_split_bioset(struct bio *bio, unsigned int split_sectors,
 
 	return split;
 }
+#endif
 EXPORT_SYMBOL_GPL(bio_submit_split_bioset);
 
+#ifndef CONFIG_RUST_BIO_SPLIT_STATE
 static struct bio *bio_submit_split(struct bio *bio, int split_sectors)
 {
 	if (unlikely(split_sectors < 0)) {
@@ -204,6 +211,7 @@ struct bio *bio_split_discard(struct bio *bio, const struct queue_limits *lim,
 
 	return __bio_split_discard(bio, lim, nsegs, max_sectors);
 }
+#endif
 
 static inline unsigned int blk_boundary_sectors(const struct queue_limits *lim,
 						bool is_atomic)
@@ -305,6 +313,7 @@ static bool bvec_split_segs(const struct queue_limits *lim,
 	return len > 0 || bv->bv_len > max_len;
 }
 
+#ifndef CONFIG_RUST_BIO_SPLIT_STATE
 static unsigned int bio_split_alignment(struct bio *bio,
 		const struct queue_limits *lim)
 {
@@ -312,6 +321,7 @@ static unsigned int bio_split_alignment(struct bio *bio,
 		return lim->zone_write_granularity;
 	return lim->logical_block_size;
 }
+#endif
 
 static inline unsigned int bvec_seg_gap(struct bio_vec *bvprv,
 					struct bio_vec *bv)
@@ -332,6 +342,7 @@ static inline unsigned int bvec_seg_gap(struct bio_vec *bvprv,
  * split, 0 if the bio doesn't have to be split, or a positive sector offset if
  * @bio needs to be split.
  */
+#ifndef CONFIG_RUST_BIO_SPLIT_STATE
 int bio_split_io_at(struct bio *bio, const struct queue_limits *lim,
 		unsigned *segs, unsigned max_bytes, unsigned len_align_mask)
 {
@@ -416,8 +427,10 @@ split:
 	bio->bi_bvec_gap_bit = ffs(gaps);
 	return bytes >> SECTOR_SHIFT;
 }
+#endif
 EXPORT_SYMBOL_GPL(bio_split_io_at);
 
+#ifndef CONFIG_RUST_BIO_SPLIT_STATE
 struct bio *bio_split_rw(struct bio *bio, const struct queue_limits *lim,
 		unsigned *nr_segs)
 {
@@ -464,6 +477,7 @@ struct bio *bio_split_write_zeroes(struct bio *bio,
 		return bio;
 	return bio_submit_split(bio, max_sectors);
 }
+#endif
 
 /**
  * bio_split_to_limits - split a bio to fit the queue limits
@@ -476,13 +490,141 @@ struct bio *bio_split_write_zeroes(struct bio *bio,
  * The split bio is allocated from @q->bio_split, which is provided by the
  * block layer.
  */
+#ifndef CONFIG_RUST_BIO_SPLIT_STATE
 struct bio *bio_split_to_limits(struct bio *bio)
 {
 	unsigned int nr_segs;
 
 	return __bio_split_to_limits(bio, bdev_limits(bio->bi_bdev), &nr_segs);
 }
+#endif
 EXPORT_SYMBOL(bio_split_to_limits);
+
+#ifdef CONFIG_RUST_BIO_SPLIT_STATE
+
+void rust_helper_bio_split_cursor_init(const struct bio *bio,
+				       struct rust_bio_split_cursor *cursor)
+{
+	cursor->iter = bio->bi_iter;
+}
+
+bool rust_helper_bio_split_cursor_next(const struct bio *bio,
+				       struct rust_bio_split_cursor *cursor)
+{
+	if (!cursor->iter.bi_size)
+		return false;
+
+	cursor->bv = mp_bvec_iter_bvec(bio->bi_io_vec, cursor->iter);
+	bio_advance_iter_single(bio, &cursor->iter, cursor->bv.bv_len);
+	return true;
+}
+
+unsigned int rust_helper_bio_split_crypto_mask(struct bio *bio)
+{
+	const struct bio_crypt_ctx *bc = bio_crypt_ctx(bio);
+
+	if (!bc)
+		return 0;
+	return bc->bc_key->crypto_cfg.data_unit_size - 1;
+}
+
+bool rust_helper_bio_split_gap_to_prev(const struct queue_limits *lim,
+				       struct bio_vec *prev,
+				       unsigned int next_offset)
+{
+	return bvec_gap_to_prev(lim, prev, next_offset);
+}
+
+phys_addr_t rust_helper_bio_split_bvec_phys(const struct bio_vec *bv)
+{
+	return bvec_phys(bv);
+}
+
+unsigned int
+rust_helper_bio_split_max_segment_size(const struct queue_limits *lim,
+				       phys_addr_t paddr, unsigned int len)
+{
+	return get_max_segment_size(lim, paddr, len);
+}
+
+bool rust_helper_bio_split_op_is_write(const struct bio *bio)
+{
+	return op_is_write(bio_op(bio));
+}
+
+void rust_helper_bio_split_trace(struct bio *split, struct bio *bio)
+{
+	trace_block_split(split, bio->bi_iter.bi_sector);
+}
+
+bool rust_helper_bio_split_zone_plugging(struct bio *bio)
+{
+	return bio_zone_write_plugging(bio);
+}
+
+bool rust_helper_bio_split_should_fail(struct bio *bio)
+{
+	return should_fail_bio(bio);
+}
+
+bool rust_helper_bio_split_throttle(struct bio *bio)
+{
+	return blk_throtl_bio(bio);
+}
+
+void rust_helper_bio_split_submit_noacct(struct bio *bio)
+{
+	submit_bio_noacct_nocheck(bio, true);
+}
+
+const struct queue_limits *
+rust_helper_bio_split_bdev_limits(const struct bio *bio)
+{
+	return bdev_limits(bio->bi_bdev);
+}
+
+struct bio_set *rust_helper_bio_split_standard_bioset(struct bio *bio)
+{
+	return &bio->bi_bdev->bd_disk->bio_split;
+}
+
+bool rust_helper_bio_split_may_need(const struct bio *bio,
+				    const struct queue_limits *lim)
+{
+	return bio_may_need_split((struct bio *)bio, lim);
+}
+
+bool rust_helper_bio_split_is_error(const struct bio *split)
+{
+	return IS_ERR(split);
+}
+
+blk_status_t rust_helper_bio_split_error_status(const struct bio *split)
+{
+	return errno_to_blk_status(PTR_ERR(split));
+}
+
+blk_status_t rust_helper_bio_split_errno_status(int error)
+{
+	return errno_to_blk_status(error);
+}
+
+gfp_t rust_helper_bio_split_gfp_noio(void)
+{
+	return GFP_NOIO;
+}
+
+void rust_helper_bio_split_set_nomerge(struct bio *bio)
+{
+	bio->bi_opf |= REQ_NOMERGE;
+}
+
+void rust_helper_bio_split_clear_polled(struct bio *bio)
+{
+	bio_clear_polled(bio);
+}
+
+#endif
 
 unsigned int blk_recalc_rq_segments(struct request *rq)
 {

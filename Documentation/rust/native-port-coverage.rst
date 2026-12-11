@@ -10900,6 +10900,35 @@ SMP4. The adjacent ``bio_block_lifecycle`` suite passes ten cases and
 the ordinary and GPL ABI modules and reject four unexported entries at modpost
 and runtime.
 
+Native BIO split state
+----------------------
+
+Status: ``migrated``.
+
+Evidence: :doc:`native-wave6-bio-split-state`.
+
+Rust directly defines ``bio_submit_split_bioset()``, ``bio_split_io_at()``,
+``bio_split_to_limits()``, ``__bio_split_to_limits()``, ``bio_split_discard()``,
+``bio_split_rw()``, ``bio_split_zone_append()``, and
+``bio_split_write_zeroes()``. Rust owns queue chunk and atomic boundaries,
+vector alignment and scatter-gather gaps, segment and byte limits, discard and
+write-zeroes limits, zone-append validation, split allocation, chaining,
+tracing, throttling, dispatch, and completion handoff.
+
+The existing native BIO lifecycle package retains ownership of ``bio_split()``.
+Five crate-internal bridges connect the split state to lifecycle allocation,
+chaining, completion, operation lookup, and sector-count lookup. C retains the
+shared layouts, vector cursor and physical-address operations, allocation,
+completion, trace, throttle, and submission primitives, and the complete C
+fallback. One entry remains an ordinary export, two remain GPL-only, and five
+remain unexported.
+
+Test: Native, KASAN, KCSAN, and PREEMPT_RT with lockdep pass 11 cases on SMP1
+and SMP4. Fallback and C-only pass nine behavior cases. The SMP4 adjacent BIO
+lifecycle, request-state, vector, and split suites pass 10, 5, 8, and 11 cases.
+Production SMP1 and SMP4 load the ordinary and GPL ABI modules and reject all
+five unexported entries at modpost.
+
 Pending inventory
 -----------------
 

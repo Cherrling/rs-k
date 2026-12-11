@@ -43,17 +43,17 @@ const BIO_COMPLETE_IN_TASK: c_uint = bindings::BIO_COMPLETE_IN_TASK;
 const REQ_SYNC: BlkOpf = 1 << 11;
 const REQ_FUA: BlkOpf = 1 << 17;
 const REQ_PREFLUSH: BlkOpf = 1 << 18;
-const REQ_NOWAIT: BlkOpf = 1 << 21;
+pub(crate) const REQ_NOWAIT: BlkOpf = 1 << 21;
 const REQ_ALLOC_CACHE: BlkOpf = 1 << 23;
-const REQ_ATOMIC: BlkOpf = 1 << 27;
+pub(crate) const REQ_ATOMIC: BlkOpf = 1 << 27;
 
-const REQ_OP_READ: c_uint = bindings::req_op_REQ_OP_READ;
-const REQ_OP_WRITE: c_uint = bindings::req_op_REQ_OP_WRITE;
+pub(crate) const REQ_OP_READ: c_uint = bindings::req_op_REQ_OP_READ;
+pub(crate) const REQ_OP_WRITE: c_uint = bindings::req_op_REQ_OP_WRITE;
 const REQ_OP_FLUSH: c_uint = bindings::req_op_REQ_OP_FLUSH;
-const REQ_OP_DISCARD: c_uint = bindings::req_op_REQ_OP_DISCARD;
-const REQ_OP_SECURE_ERASE: c_uint = bindings::req_op_REQ_OP_SECURE_ERASE;
-const REQ_OP_ZONE_APPEND: c_uint = bindings::req_op_REQ_OP_ZONE_APPEND;
-const REQ_OP_WRITE_ZEROES: c_uint = bindings::req_op_REQ_OP_WRITE_ZEROES;
+pub(crate) const REQ_OP_DISCARD: c_uint = bindings::req_op_REQ_OP_DISCARD;
+pub(crate) const REQ_OP_SECURE_ERASE: c_uint = bindings::req_op_REQ_OP_SECURE_ERASE;
+pub(crate) const REQ_OP_ZONE_APPEND: c_uint = bindings::req_op_REQ_OP_ZONE_APPEND;
+pub(crate) const REQ_OP_WRITE_ZEROES: c_uint = bindings::req_op_REQ_OP_WRITE_ZEROES;
 const REQ_OP_ZONE_OPEN: c_uint = bindings::req_op_REQ_OP_ZONE_OPEN;
 const REQ_OP_ZONE_CLOSE: c_uint = bindings::req_op_REQ_OP_ZONE_CLOSE;
 const REQ_OP_ZONE_FINISH: c_uint = bindings::req_op_REQ_OP_ZONE_FINISH;
@@ -62,7 +62,7 @@ const REQ_OP_ZONE_RESET_ALL: c_uint = bindings::req_op_REQ_OP_ZONE_RESET_ALL;
 
 const BLK_STS_OK: BlkStatus = bindings::BLK_STS_OK as BlkStatus;
 const BLK_STS_NOTSUPP: BlkStatus = 1;
-const BLK_STS_IOERR: BlkStatus = 10;
+pub(crate) const BLK_STS_IOERR: BlkStatus = 10;
 const BLK_QC_T_NONE: u32 = bindings::BLK_QC_T_NONE as u32;
 const BLKDEV_ZERO_KILLABLE: c_uint = bindings::BLKDEV_ZERO_KILLABLE;
 
@@ -128,6 +128,21 @@ fn endio_status(bio: *mut Bio, status: BlkStatus) {
         (*bio).bi_status = status;
         bio_endio(bio);
     }
+}
+
+#[cfg(CONFIG_RUST_BIO_SPLIT_STATE)]
+pub(crate) fn endio_with_status(bio: *mut Bio, status: BlkStatus) {
+    endio_status(bio, status);
+}
+
+#[cfg(CONFIG_RUST_BIO_SPLIT_STATE)]
+pub(crate) fn operation(bio: *const Bio) -> c_uint {
+    bio_op(bio)
+}
+
+#[cfg(CONFIG_RUST_BIO_SPLIT_STATE)]
+pub(crate) fn sector_count(bio: *const Bio) -> c_uint {
+    sectors(bio)
 }
 
 /// Initializes the unconditional and configuration-dependent layout fields.
@@ -532,6 +547,17 @@ unsafe extern "C" fn bio_chain(bio: *mut Bio, parent: *mut Bio) {
         (*bio).bi_end_io = Some(bio_chain_endio);
         bindings::rust_helper_bio_inc_remaining(parent);
     }
+}
+
+#[cfg(CONFIG_RUST_BIO_SPLIT_STATE)]
+/// Chains one BIO completion into its parent.
+///
+/// # Safety
+///
+/// Both BIOs must be live and `bio` must not already have a callback.
+pub(crate) unsafe fn chain_bio(bio: *mut Bio, parent: *mut Bio) {
+    // SAFETY: Forward the caller's chaining ownership.
+    unsafe { bio_chain(bio, parent) };
 }
 
 /// Chains and submits the previous BIO, then returns the new BIO.
@@ -963,6 +989,22 @@ unsafe extern "C" fn bio_split(
         }
     }
     split
+}
+
+#[cfg(CONFIG_RUST_BIO_SPLIT_STATE)]
+/// Splits the leading part from a BIO.
+///
+/// # Safety
+///
+/// The BIO and BIO set must remain live until the split part completes.
+pub(crate) unsafe fn split_bio(
+    bio: *mut Bio,
+    split_sectors: c_int,
+    gfp: Gfp,
+    bs: *mut BioSet,
+) -> *mut Bio {
+    // SAFETY: Forward the caller's split ownership.
+    unsafe { bio_split(bio, split_sectors, gfp, bs) }
 }
 
 /// Trims a cloned BIO to a sector offset and size.

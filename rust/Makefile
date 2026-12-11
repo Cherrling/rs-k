@@ -1182,6 +1182,11 @@ rust_unexported_symbols := \
 	rust_bio_vector_test_failure_count \
 	rust_bio_vector_test_fail_next \
 	rust_bio_vector_test_simulate_failure \
+	rust_bio_split_test_reset \
+	rust_bio_split_test_count \
+	rust_bio_split_test_failure_count \
+	rust_bio_split_test_fail_next \
+	rust_bio_split_test_simulate_failure \
 	iov_iter_init \
 	iov_iter_kvec \
 	iov_iter_bvec \
@@ -1596,6 +1601,11 @@ rust_unexported_symbols := \
 	bio_iov_iter_get_pages \
 	bio_set_pages_dirty \
 	bio_check_pages_dirty \
+	bio_split_discard \
+	bio_split_rw \
+	bio_split_zone_append \
+	bio_split_write_zeroes \
+	__bio_split_to_limits \
 	alloc_netdev_dummy \
 	unregister_netdevice_many_notify \
 	__napi_poll \
@@ -2482,7 +2492,9 @@ rust_c_gpl_exports += \
 	bio_add_folio_nofail \
 	bio_add_vmalloc_chunk \
 	bio_add_vmalloc \
-	__bio_release_pages
+	__bio_release_pages \
+	bio_submit_split_bioset \
+	bio_split_io_at
 
 # Preserve the ordinary export class of these Rust-defined networking
 # entries.
@@ -2517,7 +2529,8 @@ rust_non_gpl_exports += \
 	bio_add_folio \
 	bio_copy_data \
 	bio_free_pages \
-	__bio_advance
+	__bio_advance \
+	bio_split_to_limits
 
 rust_exports = $(NM) -p --defined-only $(1) | awk '$$2~/(T|R|D|B)/ && $$3!~/__(pfx|cfi|odr_asan)/ { printf $(2),$$3 }'
 rust_auto_export_skip := $(rust_non_gpl_exports) $(rust_c_gpl_exports) \

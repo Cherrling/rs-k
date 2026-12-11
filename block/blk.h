@@ -426,6 +426,11 @@ static inline bool bio_may_need_split(struct bio *bio,
  * The split bio is allocated from @q->bio_split, which is provided by the
  * block layer.
  */
+#ifdef CONFIG_RUST_BIO_SPLIT_STATE
+struct bio *__bio_split_to_limits(struct bio *bio,
+				  const struct queue_limits *lim,
+				  unsigned int *nr_segs);
+#else
 static inline struct bio *__bio_split_to_limits(struct bio *bio,
 		const struct queue_limits *lim, unsigned int *nr_segs)
 {
@@ -449,6 +454,7 @@ static inline struct bio *__bio_split_to_limits(struct bio *bio,
 		return bio;
 	}
 }
+#endif
 
 /**
  * get_max_segment_size() - maximum number of bytes to add as a single segment

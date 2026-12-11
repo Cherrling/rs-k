@@ -2369,6 +2369,71 @@ unexported classes. The 39 helpers, five Rust test controls, C test controls,
 and KUnit suite remain unexported. The complete C implementation is selected
 by ``CONFIG_RUST_BIO_VECTOR_STATE=n``.
 
+BIO split state
+---------------
+
+The package document is :doc:`native-wave6-bio-split-state`.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - BIO, vector, iterator, limit, device, queue, BIO-set, crypto, integrity, trace, and throttle layouts
+     - Block
+     - Shared object layout and field ABI
+     - Native, fallback, C-only, ABI, KASAN, and KCSAN checks
+   * - Vector cursor, physical address, maximum segment size, and scatter-gather gap operations
+     - Block
+     - Existing vector and segment primitives
+     - Alignment, gap, segment, failure, and concurrent checks
+   * - Split allocation, chaining, and status completion
+     - Block lifecycle
+     - Existing allocation and completion ownership
+     - Split, chain, completion, KASAN, and adjacent checks
+   * - Trace, fault, throttle, and no-account submission operations
+     - Block
+     - Existing diagnostic and dispatch ABI
+     - Dispatch, native failure, lockdep, and SMP4 checks
+   * - Five lifecycle bridges
+     - Block lifecycle
+     - Crate-internal ownership handoff
+     - Focused and adjacent lifecycle suites
+   * - BIO split ordinary, GPL-only, and unexported classes
+     - Block and Modules
+     - Existing module ABI
+     - Symbol, Module.symvers, and external-module checks
+   * - Complete C fallback
+     - Block
+     - Disabled and C-only builds
+     - Fallback and C-only suites
+   * - Test-only failure controls
+     - Block
+     - Observe 23 native BIO split stages
+     - Native focused suite
+
+The layout risk is a change in a BIO, vector, iterator, limit, device, queue,
+BIO-set, crypto, integrity, trace, error conversion, or throttle field. The
+ordering risk is a wrong boundary, gap, segment, alignment, allocation,
+chaining, trace, throttle, or submission order. The admission risk is a
+missing atomic, no-wait, zone-append, discard, or write-zeroes restriction.
+The lifetime risk is a lost parent completion reference or a split submitted
+without its chain. The export risk is a changed ordinary, GPL-only, or
+unexported symbol.
+
+The exit condition for each boundary is a clean focused, adjacent, diagnostic,
+ABI, and symbol matrix after a layout or contract change. The 21 helpers must
+retain one layout access, vector calculation, allocation mode, trace operation,
+or dispatch primitive. A helper must not select a split boundary or forward a
+production entry to C.
+
+The eight production entries retain one ordinary, two GPL-only, and five
+unexported classes. The 21 helpers, five lifecycle bridges, five Rust test
+controls, C test controls, and KUnit suite remain unexported. The complete C
+implementation is selected by ``CONFIG_RUST_BIO_SPLIT_STATE=n``.
+
 Pending boundaries
 ------------------
 
@@ -2377,8 +2442,9 @@ The Stage H gate passed and is recorded in :doc:`native-wave6-stage-h`.
 The Stage I gate passed and is recorded in :doc:`native-wave6-stage-i`.
 The Stage J gate passed and is recorded in :doc:`native-wave6-stage-j`.
 The Stage K gate passed and is recorded in :doc:`native-wave6-stage-k`.
-The first Stage L package is recorded in
-:doc:`native-wave6-bio-vector-state`.
+The first two Stage L packages are recorded in
+:doc:`native-wave6-bio-vector-state` and
+:doc:`native-wave6-bio-split-state`.
 Stage L through Stage P follow the package order in
 :doc:`native-wave6-roadmap`. A pending package has no ownership claim in
 this inventory.

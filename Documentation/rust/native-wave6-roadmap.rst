@@ -209,12 +209,13 @@ Stage K moves central filesystem state and object-lifetime decisions.
      - File-lock lookup, conflict, insert, and removal state
      - Complete
 
-Thirty of the 60 mandatory packages are complete. Stage K has completed
-all six of its packages.
+Thirty-one of the 60 mandatory packages are complete. Stage K has completed
+all six of its packages. Stage L has completed two of its six packages.
 
 The integrated Stage K gate is recorded in :doc:`native-wave6-stage-k`.
-The first Stage L package is recorded in
-:doc:`native-wave6-bio-vector-state`.
+The first two Stage L packages are recorded in
+:doc:`native-wave6-bio-vector-state` and
+:doc:`native-wave6-bio-split-state`.
 
 Stage L: block I/O state
 ------------------------
@@ -232,7 +233,7 @@ Stage L moves bio and request state below the filesystem layer.
      - Complete
    * - ``bio-split-state``
      - Split-boundary calculation and completion state
-     - Pending
+     - Complete
    * - ``bio-integrity-state``
      - Integrity payload generation and verification state
      - Pending

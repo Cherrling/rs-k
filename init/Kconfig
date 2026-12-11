@@ -4838,6 +4838,26 @@ config RUST_BIO_VECTOR_STATE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_BIO_SPLIT_STATE
+	bool "Rust implementation of BIO split state"
+	depends on RUST && BLOCK
+	depends on RUST_BIO_BLOCK_LIFECYCLE && RUST_BIO_VECTOR_STATE
+	default y
+	help
+	  Use Rust to directly define BIO split-boundary calculation, request
+	  segment accounting, discard and write-zeroes boundaries, zone append
+	  validation, queue-limit dispatch, split allocation, chaining, tracing,
+	  throttling, and submission.
+
+	  C retains BIO, vector, iterator, queue-limit, device, queue, bio-set,
+	  crypto, integrity, trace, and throttle layouts. C also retains bvec
+	  iteration, physical-address and segment-size primitives, allocation,
+	  chaining, completion, tracing, throttling, and dispatch primitives.
+	  The complete C fallback remains available.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_BLOCK_REQUEST_QUEUE_STATE
 	bool "Rust implementation of request-queue entry state"
 	depends on RUST && BLOCK

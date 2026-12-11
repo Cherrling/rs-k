@@ -24566,6 +24566,7 @@ F:	Documentation/rust/native-wave5-waitqueue-swait-rcuwait-state.rst
 F:	Documentation/rust/native-wave5-ww-mutex-state.rst
 F:	Documentation/rust/native-wave6-address-space-state.rst
 F:	Documentation/rust/native-wave6-audit-syscall-state.rst
+F:	Documentation/rust/native-wave6-bio-split-state.rst
 F:	Documentation/rust/native-wave6-bio-vector-state.rst
 F:	Documentation/rust/native-wave6-boundary-inventory.rst
 F:	Documentation/rust/native-wave6-buddy-block-selection-state.rst
@@ -24612,6 +24613,7 @@ F:	Documentation/rust/wait-bit.rst
 F:	Documentation/rust/waitqueue.rst
 F:	include/linux/audit-syscall-state-rust.h
 F:	include/linux/bio-request-state-rust.h
+F:	include/linux/bio-split-state-rust.h
 F:	include/linux/bio-vector-state-rust.h
 F:	include/linux/btree-rust.h
 F:	include/linux/buddy-block-selection-state-rust.h
@@ -24770,6 +24772,7 @@ F:	lib/tests/tasklet_lifecycle_kunit.c
 F:	lib/tests/test_address_space_state.c
 F:	lib/tests/test_audit_syscall_state.c
 F:	lib/tests/test_bio_request_state.c
+F:	lib/tests/test_bio_split_state.c
 F:	lib/tests/test_bio_vector_state.c
 F:	lib/tests/test_buddy_block_selection_state.c
 F:	lib/tests/test_cma_area_state.c
@@ -24880,6 +24883,7 @@ F:	rust/helpers/task_fork.c
 F:	rust/kernel/address_space_state.rs
 F:	rust/kernel/audit_syscall_state.rs
 F:	rust/kernel/bio_request_state.rs
+F:	rust/kernel/bio_split_state.rs
 F:	rust/kernel/bio_vector_state.rs
 F:	rust/kernel/buddy_block_selection_state.rs
 F:	rust/kernel/btree.rs
