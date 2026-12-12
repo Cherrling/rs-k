@@ -13,6 +13,7 @@
 #include <trace/events/block.h>
 
 #include <linux/bio-split-state-rust.h>
+#include <linux/blk-merge-state-rust.h>
 
 #include "blk.h"
 #include "blk-mq-sched.h"
@@ -1034,6 +1035,8 @@ bool blk_attempt_req_merge(struct request_queue *q, struct request *rq,
 	return attempt_merge(q, rq, next);
 }
 
+#ifndef CONFIG_RUST_BLOCK_REQUEST_MERGE_STATE
+
 bool blk_rq_merge_ok(struct request *rq, struct bio *bio)
 {
 	if (!rq_mergeable(rq) || !bio_mergeable(bio))
@@ -1070,6 +1073,8 @@ enum elv_merge blk_try_merge(struct request *rq, struct bio *bio)
 		return ELEVATOR_FRONT_MERGE;
 	return ELEVATOR_NO_MERGE;
 }
+
+#endif /* CONFIG_RUST_BLOCK_REQUEST_MERGE_STATE */
 
 static void blk_account_io_merge_bio(struct request *req)
 {
@@ -1221,8 +1226,10 @@ static enum bio_merge_status blk_attempt_bio_merge(struct request_queue *q,
  *
  * Caller must ensure !blk_queue_nomerges(q) beforehand.
  */
+#ifndef CONFIG_RUST_BLOCK_REQUEST_MERGE_STATE
+
 bool blk_attempt_plug_merge(struct request_queue *q, struct bio *bio,
-		unsigned int nr_segs)
+			    unsigned int nr_segs)
 {
 	struct blk_plug *plug = current->plug;
 	struct request *rq;
@@ -1248,10 +1255,14 @@ bool blk_attempt_plug_merge(struct request_queue *q, struct bio *bio,
 	return false;
 }
 
+#endif /* CONFIG_RUST_BLOCK_REQUEST_MERGE_STATE */
+
 /*
  * Iterate list of requests and see if we can merge this bio with any
  * of them.
  */
+#ifndef CONFIG_RUST_BLOCK_REQUEST_MERGE_STATE
+
 bool blk_bio_list_merge(struct request_queue *q, struct list_head *list,
 			struct bio *bio, unsigned int nr_segs)
 {
@@ -1275,10 +1286,15 @@ bool blk_bio_list_merge(struct request_queue *q, struct list_head *list,
 
 	return false;
 }
+
+#endif /* CONFIG_RUST_BLOCK_REQUEST_MERGE_STATE */
 EXPORT_SYMBOL_GPL(blk_bio_list_merge);
 
+#ifndef CONFIG_RUST_BLOCK_REQUEST_MERGE_STATE
+
 bool blk_mq_sched_try_merge(struct request_queue *q, struct bio *bio,
-		unsigned int nr_segs, struct request **merged_request)
+			    unsigned int nr_segs,
+			    struct request **merged_request)
 {
 	struct request *rq;
 
@@ -1307,4 +1323,141 @@ bool blk_mq_sched_try_merge(struct request_queue *q, struct bio *bio,
 		return false;
 	}
 }
+
+#endif /* CONFIG_RUST_BLOCK_REQUEST_MERGE_STATE */
 EXPORT_SYMBOL_GPL(blk_mq_sched_try_merge);
+
+#ifdef CONFIG_RUST_BLOCK_REQUEST_MERGE_STATE
+
+bool rust_helper_blk_rq_mergeable(const struct request *rq)
+{
+	return rq_mergeable((struct request *)rq);
+}
+
+bool rust_helper_blk_bio_mergeable(const struct bio *bio)
+{
+	return bio_mergeable((struct bio *)bio);
+}
+
+unsigned int rust_helper_blk_bio_op(const struct bio *bio)
+{
+	return bio_op((struct bio *)bio);
+}
+
+unsigned int rust_helper_blk_request_op(const struct request *rq)
+{
+	return req_op((struct request *)rq);
+}
+
+sector_t rust_helper_blk_request_pos(const struct request *rq)
+{
+	return blk_rq_pos((struct request *)rq);
+}
+
+unsigned int rust_helper_blk_request_sectors(const struct request *rq)
+{
+	return blk_rq_sectors((struct request *)rq);
+}
+
+unsigned int rust_helper_blk_bio_sectors(const struct bio *bio)
+{
+	return bio_sectors((struct bio *)bio);
+}
+
+bool rust_helper_blk_cgroup_mergeable(struct request *rq, struct bio *bio)
+{
+	return blk_cgroup_mergeable(rq, bio);
+}
+
+bool rust_helper_blk_integrity_merge_bio(struct request_queue *q,
+					 struct request *rq, struct bio *bio)
+{
+	return blk_integrity_merge_bio(q, rq, bio);
+}
+
+bool rust_helper_bio_crypt_rq_ctx_compatible(struct request *rq,
+					     struct bio *bio)
+{
+	return bio_crypt_rq_ctx_compatible(rq, bio);
+}
+
+bool rust_helper_blk_atomic_write_mergeable_rq_bio(struct request *rq,
+						   struct bio *bio)
+{
+	return blk_atomic_write_mergeable_rq_bio(rq, bio);
+}
+
+bool rust_helper_blk_discard_mergable(struct request *rq)
+{
+	return blk_discard_mergable(rq);
+}
+
+bool rust_helper_blk_queue_nomerges(const struct request_queue *q)
+{
+	return blk_queue_nomerges((struct request_queue *)q);
+}
+
+bool rust_helper_blk_queue_noxmerges(const struct request_queue *q)
+{
+	return blk_queue_noxmerges((struct request_queue *)q);
+}
+
+struct blk_plug *rust_helper_blk_current_plug(void)
+{
+	return current->plug;
+}
+
+unsigned int rust_helper_blk_attempt_bio_merge(struct request_queue *q,
+					       struct request *rq,
+					       struct bio *bio,
+					       unsigned int nr_segs,
+					       bool sched_allow_merge)
+{
+	return blk_attempt_bio_merge(q, rq, bio, nr_segs, sched_allow_merge);
+}
+
+struct request *rust_helper_blk_queuelist_entry(struct list_head *node)
+{
+	return container_of(node, struct request, queuelist);
+}
+
+bool rust_helper_blk_mq_sched_allow_merge(struct request_queue *q,
+					  struct request *rq, struct bio *bio)
+{
+	return blk_mq_sched_allow_merge(q, rq, bio);
+}
+
+unsigned int rust_helper_bio_attempt_back_merge(struct request *rq,
+						struct bio *bio,
+						unsigned int nr_segs)
+{
+	return bio_attempt_back_merge(rq, bio, nr_segs);
+}
+
+unsigned int rust_helper_bio_attempt_front_merge(struct request *rq,
+						 struct bio *bio,
+						 unsigned int nr_segs)
+{
+	return bio_attempt_front_merge(rq, bio, nr_segs);
+}
+
+unsigned int rust_helper_bio_attempt_discard_merge(struct request_queue *q,
+						   struct request *rq,
+						   struct bio *bio)
+{
+	return bio_attempt_discard_merge(q, rq, bio);
+}
+
+struct request *rust_helper_attempt_back_merge(struct request_queue *q,
+					       struct request *rq)
+{
+	return attempt_back_merge(q, rq);
+}
+
+struct request *rust_helper_attempt_front_merge(struct request_queue *q,
+						struct request *rq)
+{
+	return attempt_front_merge(q, rq);
+}
+
+#endif /* CONFIG_RUST_BLOCK_REQUEST_MERGE_STATE */

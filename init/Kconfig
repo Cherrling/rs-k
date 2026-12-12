@@ -4877,6 +4877,23 @@ config RUST_BIO_INTEGRITY_STATE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_BLOCK_REQUEST_MERGE_STATE
+	bool "Rust implementation of block request merge state"
+	depends on RUST && BLOCK
+	default y
+	help
+	  Use Rust to directly define request and BIO merge eligibility,
+	  merge-type selection, elevator merge order, plug and software-queue
+	  scans, and scheduler merge dispatch.
+
+	  C retains request and BIO layouts, cgroup, integrity, crypto, and
+	  atomic-write checks, physical BIO merge operations, request-list
+	  storage, elevator callbacks and hash lookup, tracing, statistics,
+	  and the complete fallback.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_BLOCK_REQUEST_QUEUE_STATE
 	bool "Rust implementation of request-queue entry state"
 	depends on RUST && BLOCK

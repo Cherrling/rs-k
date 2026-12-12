@@ -52,12 +52,19 @@
 #include <linux/bio-vector-state-rust.h>
 #include <linux/buddy-zone-allocator-state-rust.h>
 #include <linux/buddy-block-selection-state-rust.h>
+#include <linux/blk-merge-state-rust.h>
 #include <linux/pageblock-migratetype-state-rust.h>
 #include <linux/percpu-allocator-state-rust.h>
 #include <linux/netdev-lifecycle-rust.h>
 #include <linux/netfilter-hook-state-rust.h>
 #include <linux/netfilter.h>
 #include <linux/napi-lifecycle-rust.h>
+
+#ifdef CONFIG_RUST_BLOCK_REQUEST_MERGE_STATE
+#include "../../block/blk.h"
+#include "../../block/blk-mq-sched.h"
+#include "../../block/elevator.h"
+#endif
 #include <linux/network-rx-dispatch-rust.h>
 #include <linux/network-tx-qdisc-rust.h>
 #include <linux/route-neigh-lifecycle-rust.h>

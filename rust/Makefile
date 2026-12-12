@@ -1626,6 +1626,15 @@ rust_unexported_symbols := \
 	fs_bio_integrity_alloc \
 	fs_bio_integrity_free \
 	fs_bio_integrity_verify \
+	blk_rq_merge_ok \
+	blk_try_merge \
+	elv_merge \
+	blk_attempt_plug_merge \
+	rust_request_merge_test_reset \
+	rust_request_merge_test_count \
+	rust_request_merge_test_failure_count \
+	rust_request_merge_test_fail_next \
+	rust_request_merge_test_simulate_failure \
 	alloc_netdev_dummy \
 	unregister_netdevice_many_notify \
 	__napi_poll \
@@ -2516,7 +2525,9 @@ rust_c_gpl_exports += \
 	bio_submit_split_bioset \
 	bio_split_io_at \
 	__bio_integrity_action \
-	fs_bio_integrity_generate
+	fs_bio_integrity_generate \
+	blk_bio_list_merge \
+	blk_mq_sched_try_merge
 
 # Preserve the ordinary export class of these Rust-defined networking
 # entries.
@@ -2556,7 +2567,8 @@ rust_non_gpl_exports += \
 	bio_integrity_alloc \
 	bio_integrity_add_page \
 	bio_integrity_trim \
-	bio_integrity_prep
+	bio_integrity_prep \
+	elv_bio_merge_ok
 
 rust_exports = $(NM) -p --defined-only $(1) | awk '$$2~/(T|R|D|B)/ && $$3!~/__(pfx|cfi|odr_asan)/ { printf $(2),$$3 }'
 rust_auto_export_skip := $(rust_non_gpl_exports) $(rust_c_gpl_exports) \

@@ -38,6 +38,8 @@
 
 #include <trace/events/block.h>
 
+#include <linux/blk-merge-state-rust.h>
+
 #include "elevator.h"
 #include "blk.h"
 #include "blk-mq-sched.h"
@@ -71,6 +73,8 @@ static bool elv_iosched_allow_bio_merge(struct request *rq, struct bio *bio)
 /*
  * can we safely merge with this request?
  */
+#ifndef CONFIG_RUST_BLOCK_REQUEST_MERGE_STATE
+
 bool elv_bio_merge_ok(struct request *rq, struct bio *bio)
 {
 	if (!blk_rq_merge_ok(rq, bio))
@@ -81,6 +85,7 @@ bool elv_bio_merge_ok(struct request *rq, struct bio *bio)
 
 	return true;
 }
+#endif /* CONFIG_RUST_BLOCK_REQUEST_MERGE_STATE */
 EXPORT_SYMBOL(elv_bio_merge_ok);
 
 /**
@@ -265,8 +270,10 @@ struct request *elv_rb_find(struct rb_root *root, sector_t sector)
 }
 EXPORT_SYMBOL(elv_rb_find);
 
+#ifndef CONFIG_RUST_BLOCK_REQUEST_MERGE_STATE
+
 enum elv_merge elv_merge(struct request_queue *q, struct request **req,
-		struct bio *bio)
+			 struct bio *bio)
 {
 	struct elevator_queue *e = q->elevator;
 	struct request *__rq;
@@ -312,6 +319,8 @@ enum elv_merge elv_merge(struct request_queue *q, struct request **req,
 
 	return ELEVATOR_NO_MERGE;
 }
+
+#endif /* CONFIG_RUST_BLOCK_REQUEST_MERGE_STATE */
 
 /*
  * Attempt to do an insertion back merge. Only check for the case where
@@ -889,6 +898,38 @@ struct request *elv_rb_latter_request(struct request_queue *q,
 	return NULL;
 }
 EXPORT_SYMBOL(elv_rb_latter_request);
+
+#ifdef CONFIG_RUST_BLOCK_REQUEST_MERGE_STATE
+
+bool rust_helper_elv_iosched_allow_bio_merge(struct request *rq,
+					     struct bio *bio)
+{
+	return elv_iosched_allow_bio_merge(rq, bio);
+}
+
+struct request *rust_helper_elv_rqhash_find(struct request_queue *q,
+					    sector_t sector)
+{
+	return elv_rqhash_find(q, sector);
+}
+
+unsigned int rust_helper_elv_request_merge(struct request_queue *q,
+					   struct request **rq, struct bio *bio)
+{
+	struct elevator_queue *e = q->elevator;
+
+	if (e->type->ops.request_merge)
+		return e->type->ops.request_merge(q, rq, bio);
+	return ELEVATOR_NO_MERGE;
+}
+
+void rust_helper_elv_merged_request(struct request_queue *q, struct request *rq,
+				    unsigned int type)
+{
+	elv_merged_request(q, rq, type);
+}
+
+#endif /* CONFIG_RUST_BLOCK_REQUEST_MERGE_STATE */
 
 static int __init elevator_setup(char *str)
 {

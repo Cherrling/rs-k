@@ -24582,6 +24582,7 @@ F:	Documentation/rust/native-wave6-kernel-clone-state.rst
 F:	Documentation/rust/native-wave6-keyring-link-state.rst
 F:	Documentation/rust/native-wave6-pidfd-operation-state.rst
 F:	Documentation/rust/native-wave6-process-vm-access-state.rst
+F:	Documentation/rust/native-wave6-request-merge-state.rst
 F:	Documentation/rust/native-wave6-rseq-transition-state.rst
 F:	Documentation/rust/native-wave6-seccomp-filter-state.rst
 F:	Documentation/rust/native-wave6-splice-pipe-state.rst
@@ -24617,6 +24618,7 @@ F:	include/linux/bio-integrity-state-rust.h
 F:	include/linux/bio-request-state-rust.h
 F:	include/linux/bio-split-state-rust.h
 F:	include/linux/bio-vector-state-rust.h
+F:	include/linux/blk-merge-state-rust.h
 F:	include/linux/btree-rust.h
 F:	include/linux/buddy-block-selection-state-rust.h
 F:	include/linux/bus-rust.h
@@ -24779,6 +24781,7 @@ F:	lib/tests/test_bio_split_state.c
 F:	lib/tests/test_bio_vector_state.c
 F:	lib/tests/test_buddy_block_selection_state.c
 F:	lib/tests/test_cma_area_state.c
+F:	lib/tests/test_request_merge_state.c
 F:	lib/tests/test_dcache_shrink_state.c
 F:	lib/tests/test_file_lock_state.c
 F:	lib/tests/xarray_rust_kunit.c
@@ -24908,6 +24911,7 @@ F:	rust/kernel/execve_transition.rs
 F:	rust/kernel/iov_iter_state.rs
 F:	rust/kernel/pidfd_operation_state.rs
 F:	rust/kernel/process_vm_access_state.rs
+F:	rust/kernel/request_merge_state.rs
 F:	rust/kernel/rseq_transition_state.rs
 F:	rust/kernel/splice_pipe_state.rs
 F:	rust/kernel/unshare_setns_state.rs

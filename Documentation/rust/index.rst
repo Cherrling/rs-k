@@ -179,6 +179,7 @@ more details.
     native-wave6-bio-vector-state
     native-wave6-bio-split-state
     native-wave6-bio-integrity-state
+    native-wave6-request-merge-state
     native-wave6-splice-pipe-state
     native-wave6-fsnotify-event-state
     native-wave6-dcache-shrink-state

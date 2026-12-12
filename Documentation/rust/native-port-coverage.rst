@@ -10963,6 +10963,32 @@ lifecycle, request-state, vector, split, and integrity suites pass 10, 5, 8,
 11, and 10 cases. Production SMP1 and SMP4 load the ordinary and GPL ABI
 modules and reject all 15 unexported entries at modpost.
 
+Native request merge state
+--------------------------
+
+Status: ``migrated``.
+
+Evidence: :doc:`native-wave6-request-merge-state`.
+
+Rust directly defines ``blk_rq_merge_ok()``, ``blk_try_merge()``,
+``elv_bio_merge_ok()``, ``elv_merge()``, ``blk_attempt_plug_merge()``,
+``blk_bio_list_merge()``, and ``blk_mq_sched_try_merge()``. Rust owns request
+and BIO eligibility, merge type selection, elevator one-hit and hash order,
+plug and software-queue scans, scheduler merge dispatch, and merge transition
+selection.
+
+C retains the shared layouts, cgroup, integrity, crypto, and atomic-write
+checks, physical BIO merge operations, request-list storage, elevator callbacks
+and hash lookup, tracing, statistics, and the complete C fallback. One entry
+remains an ordinary export, two remain GPL-only, and four remain unexported.
+
+Test: Native, KASAN, KCSAN, and PREEMPT_RT with lockdep pass 10 cases on SMP1
+and SMP4. Fallback and C-only pass eight behavior cases. The adjacent BIO
+lifecycle, request-state, vector, split, integrity, and request-merge suites
+pass 10, 5, 8, 11, 10, and 10 cases on SMP4. SMP1 has one design skip in the
+request-state suite. Production SMP1 and SMP4 load the ordinary and GPL ABI
+modules and reject all four unexported entries at modpost.
+
 Pending inventory
 -----------------
 

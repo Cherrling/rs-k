@@ -2498,6 +2498,64 @@ unexported classes. The 44 helpers, five Rust test controls, C test controls,
 and KUnit suite remain unexported. The complete C implementation is selected
 by ``CONFIG_RUST_BIO_INTEGRITY_STATE=n``.
 
+Request merge state
+-------------------
+
+The package document is :doc:`native-wave6-request-merge-state`.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - Request, BIO, queue, elevator, plug, and list layouts
+     - Block
+     - Shared object and linked-list storage
+     - Native, fallback, C-only, ABI, and diagnostic checks
+   * - Cgroup, integrity, crypto, atomic-write, and queue checks
+     - Block
+     - Existing compatibility and queue primitives
+     - Eligibility, merge type, failure, and SMP4 checks
+   * - Physical BIO back, front, and discard merges
+     - Block
+     - Existing request storage, tracing, and statistics
+     - Plug, list, scheduler, and adjacent checks
+   * - Elevator callback and hash lookup
+     - Block
+     - Existing scheduler callback ABI
+     - Elevator selection and lockdep checks
+   * - Request merge ordinary, GPL-only, and unexported classes
+     - Block and Modules
+     - Existing module ABI
+     - Symbol, Module.symvers, and external-module checks
+   * - Complete C fallback
+     - Block
+     - Disabled and C-only builds
+     - Fallback and C-only suites
+   * - Test-only failure controls
+     - Block
+     - Observe seven merge stages
+     - Native focused suite
+
+The layout risk is a change in a request, BIO, queue, elevator, plug, or list
+field. The ordering risk is a wrong eligibility, cache, callback, plug, hash,
+or scheduler order. The lifetime risk is a request released after a scheduler
+merge or a merge published with the wrong adjacent request. The export risk is
+a changed ordinary, GPL-only, or unexported symbol.
+
+The exit condition for each boundary is a clean focused, adjacent, diagnostic,
+ABI, and symbol matrix after a layout or contract change. The 27 helpers must
+retain one layout access, compatibility check, linked-list operation, callback,
+hash lookup, physical merge operation, or error conversion. A helper must not
+select merge state or forward a production entry to C.
+
+The seven production entries retain one ordinary, two GPL-only, and four
+unexported classes. The 27 helpers, five Rust test controls, and KUnit suite
+remain unexported. The complete C implementation is selected by
+``CONFIG_RUST_BLOCK_REQUEST_MERGE_STATE=n``.
+
 Pending boundaries
 ------------------
 
@@ -2506,9 +2564,10 @@ The Stage H gate passed and is recorded in :doc:`native-wave6-stage-h`.
 The Stage I gate passed and is recorded in :doc:`native-wave6-stage-i`.
 The Stage J gate passed and is recorded in :doc:`native-wave6-stage-j`.
 The Stage K gate passed and is recorded in :doc:`native-wave6-stage-k`.
-The first three Stage L packages are recorded in
-:doc:`native-wave6-bio-vector-state`, :doc:`native-wave6-bio-split-state`, and
-:doc:`native-wave6-bio-integrity-state`.
+The first four Stage L packages are recorded in
+:doc:`native-wave6-bio-vector-state`, :doc:`native-wave6-bio-split-state`,
+:doc:`native-wave6-bio-integrity-state`, and
+:doc:`native-wave6-request-merge-state`.
 Stage L through Stage P follow the package order in
 :doc:`native-wave6-roadmap`. A pending package has no ownership claim in
 this inventory.

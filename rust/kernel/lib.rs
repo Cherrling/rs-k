@@ -76,6 +76,8 @@ mod bio_split_state;
 mod bio_vector_state;
 #[cfg(CONFIG_RUST_BLOCK_REQUEST_QUEUE_STATE)]
 mod block_request_queue_state;
+#[cfg(CONFIG_RUST_BLOCK_REQUEST_MERGE_STATE)]
+mod request_merge_state;
 #[cfg(CONFIG_RUST_IPV6_TRANSPORT_STATE)]
 mod ipv6_transport_state;
 pub mod bitfield;
