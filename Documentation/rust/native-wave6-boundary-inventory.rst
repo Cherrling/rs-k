@@ -2689,13 +2689,14 @@ The Stage H gate passed and is recorded in :doc:`native-wave6-stage-h`.
 The Stage I gate passed and is recorded in :doc:`native-wave6-stage-i`.
 The Stage J gate passed and is recorded in :doc:`native-wave6-stage-j`.
 The Stage K gate passed and is recorded in :doc:`native-wave6-stage-k`.
+The Stage L gate passed and is recorded in :doc:`native-wave6-stage-l`.
 The six Stage L packages are recorded in
 :doc:`native-wave6-bio-vector-state`, :doc:`native-wave6-bio-split-state`,
 :doc:`native-wave6-bio-integrity-state`,
-:doc:`native-wave6-request-merge-state`, and
+:doc:`native-wave6-request-merge-state`,
 :doc:`native-wave6-blk-mq-tag-state`, and
 :doc:`native-wave6-writeback-io-state`.
-Stage L through Stage P follow the package order in
+Stage M through Stage P follow the package order in
 :doc:`native-wave6-roadmap`. A pending package has no ownership claim in
 this inventory.
 

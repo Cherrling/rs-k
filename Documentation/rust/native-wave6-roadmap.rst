@@ -209,14 +209,15 @@ Stage K moves central filesystem state and object-lifetime decisions.
      - File-lock lookup, conflict, insert, and removal state
      - Complete
 
-Thirty-five of the 60 mandatory packages are complete. Stage K has completed
-all six of its packages. Stage L has completed all six of its packages.
+Thirty-six of the 60 mandatory packages are complete. Stage K and Stage L
+have completed all six packages in each stage.
 
 The integrated Stage K gate is recorded in :doc:`native-wave6-stage-k`.
+The integrated Stage L gate is recorded in :doc:`native-wave6-stage-l`.
 The six Stage L packages are recorded in
 :doc:`native-wave6-bio-vector-state`, :doc:`native-wave6-bio-split-state`,
 :doc:`native-wave6-bio-integrity-state`,
-:doc:`native-wave6-request-merge-state`, and
+:doc:`native-wave6-request-merge-state`,
 :doc:`native-wave6-blk-mq-tag-state`, and
 :doc:`native-wave6-writeback-io-state`.
 

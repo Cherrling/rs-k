@@ -67,10 +67,11 @@ static void writeback_io_fixture_init(struct kunit *test,
 	for (fixture->stats_initialized = 0;
 	     fixture->stats_initialized < NR_WB_STAT_ITEMS;
 	     fixture->stats_initialized++) {
-		int ret = percpu_counter_init(
-			&fixture->wb->stat[fixture->stats_initialized], 0,
-			GFP_KERNEL);
+		struct percpu_counter *counter;
+		int ret;
 
+		counter = &fixture->wb->stat[fixture->stats_initialized];
+		ret = percpu_counter_init(counter, 0, GFP_KERNEL);
 		KUNIT_ASSERT_EQ(test, 0, ret);
 	}
 	list_add_tail(&fixture->wb->bdi_node, &fixture->bdi.wb_list);
@@ -103,6 +104,7 @@ static void writeback_io_test_completion_immediate(struct kunit *test)
 
 	wb_wait_for_completion(&done);
 	KUNIT_EXPECT_EQ(test, 0, atomic_read(&done.cnt));
+	/* Completion must not leave a waiter queued. */
 	KUNIT_EXPECT_TRUE(test, !waitqueue_active(&waitq));
 }
 
@@ -118,10 +120,9 @@ static void writeback_io_test_background_start(struct kunit *test)
 					 fixture));
 
 	wb_start_background_writeback(fixture->wb);
+	KUNIT_EXPECT_FALSE(test, test_bit(WB_start_all, &fixture->wb->state));
 	KUNIT_EXPECT_FALSE(test,
-			  test_bit(WB_start_all, &fixture->wb->state));
-	KUNIT_EXPECT_FALSE(test,
-			  test_bit(WB_writeback_running, &fixture->wb->state));
+			   test_bit(WB_writeback_running, &fixture->wb->state));
 }
 
 static void writeback_io_test_workfn(struct kunit *test)
@@ -146,7 +147,7 @@ static void writeback_io_test_workfn(struct kunit *test)
 	KUNIT_EXPECT_TRUE(test, list_empty(&fixture->wb->work_list));
 	KUNIT_EXPECT_EQ(test, 1, atomic_read(&fixture->done.cnt));
 	KUNIT_EXPECT_FALSE(test,
-			  test_bit(WB_writeback_running, &fixture->wb->state));
+			   test_bit(WB_writeback_running, &fixture->wb->state));
 
 	wb_wait_for_completion(&fixture->done);
 	KUNIT_EXPECT_EQ(test, 0, atomic_read(&fixture->done.cnt));
@@ -202,10 +203,10 @@ static void writeback_io_test_concurrent(struct kunit *test)
 	struct task_struct *tasks[WRITEBACK_IO_TEST_WORKERS] = {};
 	bool timed_out = false;
 	unsigned int index;
+	size_t workers_size;
 
-	workers = kunit_kzalloc(test,
-				sizeof(*workers) * WRITEBACK_IO_TEST_WORKERS,
-				GFP_KERNEL);
+	workers_size = sizeof(*workers) * WRITEBACK_IO_TEST_WORKERS;
+	workers = kunit_kzalloc(test, workers_size, GFP_KERNEL);
 	KUNIT_ASSERT_NOT_NULL(test, workers);
 	for (index = 0; index < WRITEBACK_IO_TEST_WORKERS; index++) {
 		struct writeback_io_worker *worker = &workers[index];
@@ -256,8 +257,7 @@ static void writeback_io_test_start_policy(struct kunit *test)
 					 fixture));
 
 	wb_start_writeback(fixture->wb, WB_REASON_SYNC);
-	KUNIT_EXPECT_FALSE(test,
-			  test_bit(WB_start_all, &fixture->wb->state));
+	KUNIT_EXPECT_FALSE(test, test_bit(WB_start_all, &fixture->wb->state));
 
 	set_bit(WB_has_dirty_io, &fixture->wb->state);
 	atomic_long_set(&fixture->bdi.tot_write_bandwidth, 1);
@@ -336,7 +336,7 @@ static void writeback_io_test_do_writeback(struct kunit *test)
 	KUNIT_EXPECT_TRUE(test, list_empty(&fixture->wb->work_list));
 	KUNIT_EXPECT_EQ(test, 1, atomic_read(&fixture->done.cnt));
 	KUNIT_EXPECT_FALSE(test,
-			  test_bit(WB_writeback_running, &fixture->wb->state));
+			   test_bit(WB_writeback_running, &fixture->wb->state));
 }
 
 #endif /* CONFIG_RUST_WRITEBACK_IO_STATE */

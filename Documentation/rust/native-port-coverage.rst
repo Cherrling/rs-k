@@ -11049,6 +11049,14 @@ nine, fourteen, eight, and ten cases on both CPU counts. Production SMP1 and
 SMP4 load the ordinary ABI module and reject all nine unexported entries at
 modpost.
 
+The integrated Stage L gate reran all six Stage L suites in Native, Fallback,
+C-only, KASAN, KCSAN, MGLRU, and PREEMPT_RT with lockdep. Each configuration
+ran at SMP1 and SMP4. The 14 boots selected 756 Stage L cases and passed all
+756. Adjacent BIO, request, tag, and writeback suites passed 72 SMP1 cases
+with one design skip and 73 SMP4 cases. Production loaded 10 positive ABI
+modules and rejected nine negative modules at modpost and runtime. Stage L is
+recorded in :doc:`native-wave6-stage-l`.
+
 Pending inventory
 -----------------
 

@@ -18,16 +18,16 @@ struct wb_writeback_work {
 	long nr_pages;
 	struct super_block *sb;
 	enum writeback_sync_modes sync_mode;
-	unsigned int tagged_writepages:1;
-	unsigned int for_kupdate:1;
-	unsigned int range_cyclic:1;
-	unsigned int for_background:1;
-	unsigned int for_sync:1;	/* sync(2) WB_SYNC_ALL writeback */
-	unsigned int auto_free:1;	/* free on completion */
-	enum wb_reason reason;		/* why was writeback initiated? */
+	unsigned int tagged_writepages : 1;
+	unsigned int for_kupdate : 1;
+	unsigned int range_cyclic : 1;
+	unsigned int for_background : 1;
+	unsigned int for_sync : 1; /* sync(2) WB_SYNC_ALL writeback */
+	unsigned int auto_free : 1; /* free on completion */
+	enum wb_reason reason; /* why was writeback initiated? */
 
-	struct list_head list;		/* pending work list */
-	struct wb_completion *done;	/* set if the caller waits */
+	struct list_head list; /* pending work list */
+	struct wb_completion *done; /* set if the caller waits */
 };
 
 #ifdef CONFIG_RUST_WRITEBACK_IO_STATE
@@ -67,14 +67,13 @@ void rust_helper_wb_io_clear_running(struct bdi_writeback *wb);
 void rust_helper_wb_io_trace_exec(struct bdi_writeback *wb,
 				  struct wb_writeback_work *work);
 long rust_helper_wb_io_execute_work(struct bdi_writeback *wb,
-				   struct wb_writeback_work *work);
+				    struct wb_writeback_work *work);
 long rust_helper_wb_io_check_start_all(struct bdi_writeback *wb);
 long rust_helper_wb_io_check_start_dontcache(struct bdi_writeback *wb);
 long rust_helper_wb_io_check_old_data(struct bdi_writeback *wb);
 long rust_helper_wb_io_check_background(struct bdi_writeback *wb);
 
-struct bdi_writeback *
-rust_helper_wb_io_wb_from_work(struct work_struct *work);
+struct bdi_writeback *rust_helper_wb_io_wb_from_work(struct work_struct *work);
 void rust_helper_wb_io_set_worker_desc(const struct bdi_writeback *wb);
 bool rust_helper_wb_io_current_is_rescuer(void);
 bool rust_helper_wb_io_registered(const struct bdi_writeback *wb);
@@ -90,9 +89,8 @@ void rust_helper_wb_io_set_start_reason(struct bdi_writeback *wb,
 					enum wb_reason reason);
 
 bool rust_helper_wb_io_bdi_has_dirty_io(struct backing_dev_info *bdi);
-struct bdi_writeback *
-rust_helper_wb_io_next_wb(struct backing_dev_info *bdi,
-			  struct bdi_writeback *previous);
+struct bdi_writeback *rust_helper_wb_io_next_wb(struct backing_dev_info *bdi,
+						struct bdi_writeback *previous);
 struct backing_dev_info *
 rust_helper_wb_io_next_bdi(struct backing_dev_info *previous);
 void rust_helper_wb_io_rcu_read_lock(void);
@@ -100,8 +98,7 @@ void rust_helper_wb_io_rcu_read_unlock(void);
 void rust_helper_wb_io_flush_plug(void);
 
 bool rust_helper_wb_io_mapping_can_writeback(struct inode *inode);
-enum writeback_sync_modes
-rust_helper_wb_io_sync_mode(bool synchronous);
+enum writeback_sync_modes rust_helper_wb_io_sync_mode(bool synchronous);
 void rust_helper_wb_io_might_sleep(void);
 int rust_helper_wb_io_writeback_single_inode(struct inode *inode,
 					     struct writeback_control *wbc);

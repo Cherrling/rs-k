@@ -24601,6 +24601,7 @@ F:	Documentation/rust/native-wave6-stage-h.rst
 F:	Documentation/rust/native-wave6-stage-i.rst
 F:	Documentation/rust/native-wave6-stage-j.rst
 F:	Documentation/rust/native-wave6-stage-k.rst
+F:	Documentation/rust/native-wave6-stage-l.rst
 F:	Documentation/rust/native-wave6-swap-slot-state.rst
 F:	Documentation/rust/native-wave6-unshare-setns-state.rst
 F:	Documentation/rust/native-wave6-user-namespace-state.rst
@@ -24620,8 +24621,8 @@ F:	include/linux/bio-integrity-state-rust.h
 F:	include/linux/bio-request-state-rust.h
 F:	include/linux/bio-split-state-rust.h
 F:	include/linux/bio-vector-state-rust.h
-F:	include/linux/blk-mq-tag-state-rust.h
 F:	include/linux/blk-merge-state-rust.h
+F:	include/linux/blk-mq-tag-state-rust.h
 F:	include/linux/btree-rust.h
 F:	include/linux/buddy-block-selection-state-rust.h
 F:	include/linux/bus-rust.h

@@ -9,9 +9,9 @@
 
 use crate::bindings;
 use crate::bio_block_lifecycle::{
-    chain_bio, endio_with_status, operation, sector_count, split_bio, BLK_STS_IOERR, REQ_ATOMIC,
-    REQ_NOWAIT, REQ_OP_DISCARD, REQ_OP_READ, REQ_OP_SECURE_ERASE, REQ_OP_WRITE,
-    REQ_OP_WRITE_ZEROES, REQ_OP_ZONE_APPEND,
+    BLK_STS_IOERR, REQ_ATOMIC, REQ_NOWAIT, REQ_OP_DISCARD, REQ_OP_READ, REQ_OP_SECURE_ERASE,
+    REQ_OP_WRITE, REQ_OP_WRITE_ZEROES, REQ_OP_ZONE_APPEND, chain_bio, endio_with_status, operation,
+    sector_count, split_bio,
 };
 use crate::ffi::{c_int, c_uint};
 use core::cmp::min;

@@ -270,11 +270,7 @@ unsafe extern "C" fn __bio_integrity_action(bio: *mut Bio) -> c_uint {
     match op(bio) {
         REQ_OP_READ => {
             if flags & BLK_INTEGRITY_NOVERIFY != 0 {
-                if offload {
-                    0
-                } else {
-                    BI_ACT_BUFFER
-                }
+                if offload { 0 } else { BI_ACT_BUFFER }
             } else {
                 BI_ACT_BUFFER | BI_ACT_CHECK
             }
