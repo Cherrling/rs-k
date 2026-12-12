@@ -812,6 +812,7 @@ int rust_helper_futex_pi_owner_cmpxchg(u32 __user *uaddr, u32 expected, u32 new,
 /*
  * Caller must hold a reference on @pi_state.
  */
+#ifndef CONFIG_RUST_FUTEX_PI_STATE
 static int wake_futex_pi(u32 __user *uaddr, u32 uval,
 			 struct futex_pi_state *pi_state,
 			 struct rt_mutex_waiter *top_waiter)
@@ -870,6 +871,7 @@ out_unlock:
 
 	return ret;
 }
+#endif /* CONFIG_RUST_FUTEX_PI_STATE */
 
 static int __fixup_pi_state_owner(u32 __user *uaddr, struct futex_q *q,
 				  struct task_struct *argowner)
@@ -1120,6 +1122,7 @@ int fixup_pi_owner(u32 __user *uaddr, struct futex_q *q, int locked)
  *
  * Also serves as futex trylock_pi()'ing, and due semantics.
  */
+#ifndef CONFIG_RUST_FUTEX_PI_STATE
 int futex_lock_pi(u32 __user *uaddr, unsigned int flags, ktime_t *time, int trylock)
 {
 	struct hrtimer_sleeper timeout, *to;
@@ -1504,3 +1507,264 @@ int futex_unlock_pi(u32 __user *uaddr, unsigned int flags, void __user *pop)
 
 	return 0;
 }
+#endif /* CONFIG_RUST_FUTEX_PI_STATE */
+
+#ifdef CONFIG_RUST_FUTEX_PI_STATE
+
+static_assert(sizeof(struct rt_mutex_waiter) <=
+	      RUST_FUTEX_PI_STATE_RT_MUTEX_WAITER_SIZE);
+static_assert(__alignof__(struct rt_mutex_waiter) <= 16);
+
+bool rust_helper_futex_pi_state_capable(void)
+{
+	return IS_ENABLED(CONFIG_FUTEX_PI);
+}
+
+int rust_helper_futex_pi_state_refill(void)
+{
+	return refill_pi_state_cache();
+}
+
+void rust_helper_futex_pi_state_key_init(union futex_key *key)
+{
+	*key = FUTEX_KEY_INIT;
+}
+
+int rust_helper_futex_pi_state_get_key(u32 __user *uaddr, unsigned int flags,
+				       union futex_key *key)
+{
+	return get_futex_key(uaddr, flags, key, FUTEX_WRITE);
+}
+
+union futex_key *rust_helper_futex_pi_state_q_key(struct futex_q *q)
+{
+	return &q->key;
+}
+
+void rust_helper_futex_pi_state_bucket_get(struct futex_bucket_ref *bucket,
+					   union futex_key *key)
+{
+	*bucket = futex_hash(key);
+}
+
+void rust_helper_futex_pi_state_bucket_put(struct futex_bucket_ref *bucket)
+{
+	if (bucket->fph)
+		futex_private_hash_put(bucket->fph);
+}
+
+struct futex_hash_bucket *
+rust_helper_futex_pi_state_bucket_hb(struct futex_bucket_ref *bucket)
+{
+	return bucket->hb;
+}
+
+void rust_helper_futex_pi_state_bucket_put_fph(struct futex_bucket_ref *bucket)
+{
+	futex_private_hash_put(no_free_ptr(bucket->fph));
+}
+
+void rust_helper_futex_pi_state_bucket_lock(struct futex_hash_bucket *hb)
+{
+	spin_lock(&hb->lock);
+}
+
+void rust_helper_futex_pi_state_bucket_unlock(struct futex_hash_bucket *hb)
+{
+	spin_unlock(&hb->lock);
+}
+
+void rust_helper_futex_pi_state_q_init(struct futex_q *q)
+{
+	*q = futex_q_init;
+}
+
+void rust_helper_futex_pi_state_q_lock(struct futex_q *q,
+				       struct futex_hash_bucket *hb)
+{
+	futex_q_lock(q, hb);
+}
+
+void rust_helper_futex_pi_state_q_unlock(struct futex_hash_bucket *hb)
+{
+	futex_q_unlock(hb);
+}
+
+void rust_helper_futex_pi_state_q_lockptr_lock(struct futex_q *q)
+{
+	futex_q_lockptr_lock(q);
+}
+
+void rust_helper_futex_pi_state_q_lockptr_unlock(struct futex_q *q)
+{
+	spin_unlock(q->lock_ptr);
+}
+
+void rust_helper_futex_pi_state_q_queue(struct futex_q *q,
+					struct futex_hash_bucket *hb,
+					struct task_struct *task)
+{
+	__futex_queue(q, hb, task);
+}
+
+struct futex_pi_state **
+rust_helper_futex_pi_state_q_pi_state_ptr(struct futex_q *q)
+{
+	return &q->pi_state;
+}
+
+void rust_helper_futex_pi_state_q_set_drop_fph(struct futex_q *q,
+					       union futex_key *key)
+{
+	if (futex_key_is_private(key))
+		q->drop_fph = futex_private_hash(key->private.mm);
+}
+
+void rust_helper_futex_pi_state_q_put_drop_fph(struct futex_q *q)
+{
+	futex_private_hash_put(q->drop_fph);
+}
+
+void rust_helper_futex_pi_state_q_unqueue_pi(struct futex_q *q)
+{
+	futex_unqueue_pi(q);
+}
+
+void rust_helper_futex_pi_state_wait_owner(int ret, struct task_struct *exiting)
+{
+	wait_for_owner_exiting(ret, exiting);
+}
+
+void rust_helper_futex_pi_state_cond_resched(void)
+{
+	cond_resched();
+}
+
+int rust_helper_futex_pi_state_fault_in_writeable(u32 __user *uaddr)
+{
+	return fault_in_user_writeable(uaddr);
+}
+
+struct hrtimer_sleeper *
+rust_helper_futex_pi_state_timer(ktime_t *time, struct hrtimer_sleeper *timeout,
+				 unsigned int flags)
+{
+	return futex_setup_timer(time, timeout, flags, 0);
+}
+
+void rust_helper_futex_pi_state_destroy_timer(struct hrtimer_sleeper *timeout)
+{
+	hrtimer_cancel(&timeout->timer);
+	destroy_hrtimer_on_stack(&timeout->timer);
+}
+
+void rust_helper_futex_pi_state_start_timer(struct hrtimer_sleeper *timeout)
+{
+	hrtimer_sleeper_start_expires(timeout, HRTIMER_MODE_ABS);
+}
+
+void rust_helper_futex_pi_state_rt_waiter_init(struct rt_mutex_waiter *waiter)
+{
+	rt_mutex_init_waiter(waiter);
+}
+
+int rust_helper_futex_pi_state_proxy_start(struct futex_pi_state *pi_state,
+					   struct rt_mutex_waiter *waiter,
+					   struct task_struct *task)
+{
+	DEFINE_WAKE_Q(wake_q);
+	int ret;
+
+	ret = __rt_mutex_start_proxy_lock(&pi_state->pi_mutex, waiter, task,
+					  &wake_q);
+	raw_spin_unlock_irq_wake(&pi_state->pi_mutex.wait_lock, &wake_q);
+	return ret;
+}
+
+int rust_helper_futex_pi_state_wait_proxy(struct futex_pi_state *pi_state,
+					  struct hrtimer_sleeper *timeout,
+					  struct rt_mutex_waiter *waiter)
+{
+	return rt_mutex_wait_proxy_lock(&pi_state->pi_mutex, timeout, waiter);
+}
+
+bool rust_helper_futex_pi_state_cleanup_proxy(struct futex_pi_state *pi_state,
+					      struct rt_mutex_waiter *waiter)
+{
+	return rt_mutex_cleanup_proxy_lock(&pi_state->pi_mutex, waiter);
+}
+
+void rust_helper_futex_pi_state_wait_lock(struct futex_pi_state *pi_state)
+{
+	raw_spin_lock_irq(&pi_state->pi_mutex.wait_lock);
+}
+
+void rust_helper_futex_pi_state_wait_unlock(struct futex_pi_state *pi_state)
+{
+	raw_spin_unlock_irq(&pi_state->pi_mutex.wait_lock);
+}
+
+void rust_helper_futex_pi_state_finish_handoff(struct futex_pi_state *pi_state,
+					       struct task_struct *new_owner)
+{
+	DEFINE_RT_WAKE_Q(wqh);
+	bool postunlock;
+
+	pi_state_update_owner(pi_state, new_owner);
+	postunlock = __rt_mutex_futex_unlock(&pi_state->pi_mutex, &wqh);
+	raw_spin_unlock_irq(&pi_state->pi_mutex.wait_lock);
+	if (postunlock)
+		rt_mutex_postunlock(&wqh);
+}
+
+struct rt_mutex_waiter *
+rust_helper_futex_pi_state_rt_top_waiter(struct futex_pi_state *pi_state)
+{
+	return rt_mutex_top_waiter(&pi_state->pi_mutex);
+}
+
+struct task_struct *
+rust_helper_futex_pi_state_rt_owner(struct futex_pi_state *pi_state)
+{
+	return rt_mutex_owner(&pi_state->pi_mutex);
+}
+
+struct task_struct *
+rust_helper_futex_pi_state_rt_waiter_task(struct rt_mutex_waiter *waiter)
+{
+	return waiter->task;
+}
+
+int rust_helper_futex_pi_state_rt_trylock(struct futex_pi_state *pi_state)
+{
+	return rt_mutex_futex_trylock(&pi_state->pi_mutex);
+}
+
+int rust_helper_futex_pi_state_trylock_held(struct futex_pi_state *pi_state)
+{
+	return __rt_mutex_futex_trylock(&pi_state->pi_mutex);
+}
+
+void rust_helper_futex_pi_state_update_owner(struct futex_pi_state *pi_state,
+					     struct task_struct *new_owner)
+{
+	pi_state_update_owner(pi_state, new_owner);
+}
+
+int rust_helper_futex_pi_state_read_user(u32 __user *uaddr, u32 *value)
+{
+	return get_user(*value, uaddr) ? -EFAULT : 0;
+}
+
+void rust_helper_futex_pi_state_warn_once(void)
+{
+	WARN_ON_ONCE(1);
+}
+
+bool rust_helper_futex_pi_state_robust_clear(void __user *pop,
+					     unsigned int flags)
+{
+	return futex_robust_list_clear_pending(pop, flags);
+}
+
+#endif /* CONFIG_RUST_FUTEX_PI_STATE */

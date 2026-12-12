@@ -1405,6 +1405,46 @@ Futex PI owner
   configuration class, a clean focused and diagnostic matrix, and matching
   owner, lifecycle, exit-race, PI-state publication, and return order.
 
+Futex PI lock and unlock
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-wave6-futex-pi-state`.
+
+  Rust directly defines the production ``futex_lock_pi()`` and
+  ``futex_unlock_pi()`` entries. Rust owns PI-state cache preparation, fixed
+  waiter and timer setup, atomic owner acquisition, blocking and trylock
+  selection, proxy startup and wait cleanup, PI owner repair, stale-waiter
+  removal, unlock handoff, direct TID-to-zero release, user-fault and contention
+  retry, and robust-unlock completion. C retains futex keys and matching, hash
+  buckets, queue and plist layout, PI-state and task layout, bucket and rtmutex
+  locks, user access, task and PI-state references, rtmutex proxy operations,
+  timers, wake callbacks, private-hash references, and the complete fallback.
+  Forty-three narrow helpers expose one key, bucket, queue, lock, timer, rtmutex,
+  user-access, reference, callback, or error operation each.
+
+  Test: Native, KASAN, KCSAN, and lockdep pass twelve focused cases at SMP4
+  and SMP1. Fallback passes ten cases. C-only passes the eight real locking
+  cases. The cases cover uncontended PI lock and unlock, deadlock,
+  missing-owner and kernel-thread rejection, contended trylock, first-waiter and
+  existing-PI-state handoff, eight repeated cycles, owner decisions, and native
+  failure and handoff checks. Every run completes the configured KUnit
+  shutdown. KASAN and KCSAN produce no report, and PREEMPT_RT lockdep produces
+  no dependency warning.
+
+  Symbol inspection shows both entries in native ``rust/kernel.o``. Native
+  ``kernel/futex/built-in.a`` defines neither entry and retains the helper
+  boundary. Fallback and C-only retain their C definitions and no Rust
+  production definitions. Automatic Rust export metadata excludes both entries
+  and test helpers. Modpost rejects an external reference to either entry.
+
+  Risk: A wrong proxy order can deadlock PREEMPT_RT or leave a stale queue
+  entry. A wrong owner repair can corrupt the PI-state owner or user TID. A
+  wrong unlock handoff can lose the next owner or double-release a PI-state
+  reference. A wrong direct unlock retry can turn terminal user contention into
+  an endless loop. The exit condition is one production definition for each
+  entry in every configuration class, a clean diagnostic matrix, and matching
+  bucket, PI wait-lock, rtmutex, owner, queue, and wake order.
+
 RT-mutex PI transition
   Status: ``migrated``.
 

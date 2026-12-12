@@ -187,6 +187,7 @@ more details.
     native-wave6-dcache-shrink-state
     native-wave6-file-lock-state
     native-wave6-futex-requeue-state
+    native-wave6-futex-pi-state
     native-wave6-futex-wait-wake-state
     native-wave6-buddy-block-selection-state
     native-wave6-capability-transition-state
@@ -293,6 +294,7 @@ more details.
     native-futex-wait-wake
     native-futex-requeue
     native-futex-pi-owner
+    native-futex-pi-state
     native-robust-list-exit-cleanup
     native-rtmutex-pi-transition
     native-workqueue-pool-lifecycle

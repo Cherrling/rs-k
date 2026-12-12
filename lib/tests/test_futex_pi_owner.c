@@ -506,6 +506,44 @@ static void futex_pi_owner_test_failure_injection(struct kunit *test)
 }
 #endif
 
+#ifdef CONFIG_RUST_FUTEX_PI_STATE
+static void futex_pi_state_test_failure_injection(struct kunit *test)
+{
+	unsigned long address;
+	unsigned int count;
+	unsigned int stage;
+
+	address = futex_pi_owner_test_map(test, 0);
+	rust_futex_pi_state_test_reset();
+	rust_futex_pi_state_test_fail_next(RUST_FUTEX_PI_STATE_LOCK_VALIDATE);
+	KUNIT_EXPECT_EQ(test, -EAGAIN,
+			futex_lock_pi((u32 __user *)address, FUTEX_PRIVATE_FLAG,
+				      NULL, 0));
+	KUNIT_EXPECT_EQ(test, 1, rust_futex_pi_state_test_failure_count());
+	count = rust_futex_pi_state_test_count(RUST_FUTEX_PI_STATE_LOCK_ENTRY);
+	KUNIT_EXPECT_EQ(test, 1, count);
+	stage = RUST_FUTEX_PI_STATE_LOCK_VALIDATE;
+	count = rust_futex_pi_state_test_count(stage);
+	KUNIT_EXPECT_EQ(test, 1, count);
+	count = rust_futex_pi_state_test_count(RUST_FUTEX_PI_STATE_STAGE_COUNT);
+	KUNIT_EXPECT_EQ(test, 0, count);
+}
+
+static void futex_pi_state_test_handoff_action(struct kunit *test)
+{
+	unsigned int action;
+
+	action = rust_futex_pi_state_test_handoff_action(FUTEX_WAITERS | 7,
+							 FUTEX_WAITERS | 7);
+	KUNIT_EXPECT_EQ(test, RUST_FUTEX_PI_STATE_HANDOFF_OK, action);
+	action = rust_futex_pi_state_test_handoff_action(FUTEX_WAITERS | 7, 7);
+	KUNIT_EXPECT_EQ(test, RUST_FUTEX_PI_STATE_HANDOFF_RETRY, action);
+	action = rust_futex_pi_state_test_handoff_action(FUTEX_OWNER_DIED | 8,
+							 7);
+	KUNIT_EXPECT_EQ(test, RUST_FUTEX_PI_STATE_HANDOFF_INVALID, action);
+}
+#endif
+
 static struct kunit_case futex_pi_owner_test_cases[] = {
 	KUNIT_CASE(futex_pi_owner_test_lock_unlock),
 	KUNIT_CASE(futex_pi_owner_test_deadlock),
@@ -518,6 +556,10 @@ static struct kunit_case futex_pi_owner_test_cases[] = {
 #ifdef CONFIG_RUST_FUTEX_PI_OWNER
 	KUNIT_CASE(futex_pi_owner_test_decisions),
 	KUNIT_CASE(futex_pi_owner_test_failure_injection),
+#endif
+#ifdef CONFIG_RUST_FUTEX_PI_STATE
+	KUNIT_CASE(futex_pi_state_test_failure_injection),
+	KUNIT_CASE(futex_pi_state_test_handoff_action),
 #endif
 	{}
 };

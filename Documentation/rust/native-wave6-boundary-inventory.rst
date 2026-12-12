@@ -2798,6 +2798,68 @@ Both production entries remain unexported. The 63 helpers, Rust test
 controls, and KUnit suite remain unexported. The complete C implementation is
 selected by ``CONFIG_RUST_FUTEX_REQUEUE=n``.
 
+Futex PI lock and unlock
+------------------------
+
+The package document is :doc:`native-wave6-futex-pi-state`.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - Futex key, bucket, queue, plist, and PI-state layout
+     - Futex
+     - Shared hashed waiter and PI owner storage
+     - Native, fallback, C-only, and diagnostic checks
+   * - Fixed rtmutex waiter storage
+     - Futex and Locking
+     - Opaque rtmutex waiter layout and alignment
+     - Build assertion, real PI, and diagnostic checks
+   * - Bucket, PI wait, and rtmutex lock order
+     - Futex and Locking
+     - Existing proxy and owner publication order
+     - Contended, signal, fault, retry, and lockdep checks
+   * - PI-state and task references
+     - Futex and Scheduler
+     - Existing owner and waiter lifetime contract
+     - Handoff, stale waiter, repeat, and failure checks
+   * - Timers, user access, and wake callbacks
+     - Futex, Time, and Architecture
+     - Existing timeout, fault, and dependent wake contract
+     - Real wait, fault, and diagnostic checks
+   * - Production export classes
+     - Futex and Modules
+     - Existing internal-symbol boundary
+     - Symbol, Module.symvers, and modpost checks
+   * - Complete C fallback
+     - Futex
+     - Disabled and C-only builds
+     - Fallback and C-only suites
+
+The layout risk is a change in a futex key, queue, plist node, PI state, task,
+rtmutex waiter, timer, or private-hash reference. The ordering risk is a wrong
+bucket lock, PI wait lock, proxy startup, owner publication, queue removal, or
+dependent wake. The lifetime risk is a PI-state reference lost during stale
+waiter removal or handoff. The export risk is an unexported lock or unlock
+entry becoming accessible.
+
+The fixed-wait storage is 256 bytes with 16-byte alignment. C static
+assertions check the real rtmutex waiter size and alignment. The exit condition
+for each boundary is a clean focused, diagnostic, ABI, and symbol matrix after
+a layout or contract change.
+
+The 43 helpers must retain one key, bucket, queue, lock, timer, rtmutex,
+user-access, reference, callback, or error operation. A helper must select no
+lock, unlock, retry, or handoff policy and must not forward a production entry
+to C.
+
+Both production entries remain unexported. The 43 helpers, Rust test controls,
+and KUnit suite remain unexported. The complete C implementation is selected by
+``CONFIG_RUST_FUTEX_PI_STATE=n``.
+
 Pending boundaries
 ------------------
 

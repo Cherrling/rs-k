@@ -1613,6 +1613,24 @@ config RUST_FUTEX_PI_OWNER
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_FUTEX_PI_STATE
+	bool "Rust implementation of futex PI lock and unlock state"
+	depends on RUST_FUTEX_PI_OWNER
+	default y
+	help
+	  Use Rust to directly define the production futex_lock_pi() and
+	  futex_unlock_pi() entries. Rust owns blocking and trylock
+	  selection, atomic acquisition, waiter queueing, proxy wait cleanup,
+	  PI owner repair, unlock handoff, stale-waiter removal, fault and
+	  contention retry, and robust-unlock completion.
+
+	  Futex keys, hash buckets, queue and PI-state layout, locks, task
+	  and rtmutex references, user access, timers, callbacks, and the
+	  complete fallback definitions remain in C.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_FUTEX_ROBUST_LIST_EXIT
 	bool "Rust implementation of robust-list exit cleanup"
 	depends on RUST && FUTEX && MMU

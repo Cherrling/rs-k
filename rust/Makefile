@@ -2393,6 +2393,8 @@ rust_unexported_symbols := \
 	futex_requeue \
 	futex_wait_requeue_pi \
 	futex_lock_pi_atomic \
+	futex_lock_pi \
+	futex_unlock_pi \
 	rust_rtmutex_try_to_take_transition \
 	rust_workqueue_get_unbound_pool \
 	rust_workqueue_put_unbound_pool \
@@ -2423,6 +2425,11 @@ rust_unexported_symbols := \
 	rust_futex_pi_owner_test_count \
 	rust_futex_pi_owner_test_failure_count \
 	rust_futex_pi_owner_test_fail_next \
+	rust_futex_pi_state_test_handoff_action \
+	rust_futex_pi_state_test_reset \
+	rust_futex_pi_state_test_count \
+	rust_futex_pi_state_test_failure_count \
+	rust_futex_pi_state_test_fail_next \
 	exit_robust_list \
 	compat_exit_robust_list \
 	rust_futex_robust_test_plan \

@@ -32,6 +32,9 @@ int futex_wait_requeue_pi(u32 __user *uaddr, unsigned int flags, u32 val,
 int futex_requeue(u32 __user *uaddr1, unsigned int flags1, u32 __user *uaddr2,
 		  unsigned int flags2, int nr_wake, int nr_requeue, u32 *cmpval,
 		  int requeue_pi);
+int futex_lock_pi(u32 __user *uaddr, unsigned int flags, ktime_t *time,
+		  int trylock);
+int futex_unlock_pi(u32 __user *uaddr, unsigned int flags, void __user *pop);
 #endif
 
 #ifdef CONFIG_RUST_FUTEX_WAIT_WAKE
@@ -392,6 +395,127 @@ void rust_futex_pi_owner_test_fail_next(unsigned int stage);
 #endif
 
 #endif /* CONFIG_RUST_FUTEX_PI_OWNER */
+
+#ifdef CONFIG_RUST_FUTEX_PI_STATE
+
+#define RUST_FUTEX_PI_STATE_RT_MUTEX_WAITER_SIZE 256
+
+#define RUST_FUTEX_PI_STATE_FLAG_SHARED 0x0010
+#define RUST_FUTEX_PI_STATE_FLAG_ROBUST_UNLOCK 0x0400
+
+#define RUST_FUTEX_PI_STATE_HANDOFF_OK 0
+#define RUST_FUTEX_PI_STATE_HANDOFF_RETRY 1
+#define RUST_FUTEX_PI_STATE_HANDOFF_INVALID 2
+
+#define RUST_FUTEX_PI_STATE_LOCK_ENTRY 0
+#define RUST_FUTEX_PI_STATE_LOCK_VALIDATE 1
+#define RUST_FUTEX_PI_STATE_LOCK_CACHE 2
+#define RUST_FUTEX_PI_STATE_LOCK_TIMER 3
+#define RUST_FUTEX_PI_STATE_LOCK_KEY 4
+#define RUST_FUTEX_PI_STATE_LOCK_BUCKET 5
+#define RUST_FUTEX_PI_STATE_LOCK_ATOMIC 6
+#define RUST_FUTEX_PI_STATE_LOCK_ACQUIRE 7
+#define RUST_FUTEX_PI_STATE_LOCK_QUEUE 8
+#define RUST_FUTEX_PI_STATE_LOCK_TRYLOCK 9
+#define RUST_FUTEX_PI_STATE_LOCK_WAITER 10
+#define RUST_FUTEX_PI_STATE_LOCK_PROXY 11
+#define RUST_FUTEX_PI_STATE_LOCK_WAIT 12
+#define RUST_FUTEX_PI_STATE_LOCK_CLEANUP 13
+#define RUST_FUTEX_PI_STATE_LOCK_FIXUP 14
+#define RUST_FUTEX_PI_STATE_LOCK_RELEASE 15
+#define RUST_FUTEX_PI_STATE_LOCK_FAULT 16
+#define RUST_FUTEX_PI_STATE_LOCK_RETRY 17
+#define RUST_FUTEX_PI_STATE_UNLOCK_ENTRY 18
+#define RUST_FUTEX_PI_STATE_UNLOCK_READ 19
+#define RUST_FUTEX_PI_STATE_UNLOCK_KEY 20
+#define RUST_FUTEX_PI_STATE_UNLOCK_BUCKET 21
+#define RUST_FUTEX_PI_STATE_UNLOCK_TOP 22
+#define RUST_FUTEX_PI_STATE_UNLOCK_STATE 23
+#define RUST_FUTEX_PI_STATE_UNLOCK_WAIT 24
+#define RUST_FUTEX_PI_STATE_UNLOCK_STALE 25
+#define RUST_FUTEX_PI_STATE_UNLOCK_HANDOFF 26
+#define RUST_FUTEX_PI_STATE_UNLOCK_MODE 27
+#define RUST_FUTEX_PI_STATE_UNLOCK_RETRY 28
+#define RUST_FUTEX_PI_STATE_UNLOCK_FAULT 29
+#define RUST_FUTEX_PI_STATE_UNLOCK_ROBUST 30
+#define RUST_FUTEX_PI_STATE_UNLOCK_COMPLETE 31
+#define RUST_FUTEX_PI_STATE_STAGE_COUNT 32
+
+bool rust_helper_futex_pi_state_capable(void);
+int rust_helper_futex_pi_state_refill(void);
+void rust_helper_futex_pi_state_key_init(union futex_key *key);
+int rust_helper_futex_pi_state_get_key(u32 __user *uaddr, unsigned int flags,
+				       union futex_key *key);
+union futex_key *rust_helper_futex_pi_state_q_key(struct futex_q *q);
+void rust_helper_futex_pi_state_bucket_get(struct futex_bucket_ref *bucket,
+					   union futex_key *key);
+void rust_helper_futex_pi_state_bucket_put(struct futex_bucket_ref *bucket);
+struct futex_hash_bucket *
+rust_helper_futex_pi_state_bucket_hb(struct futex_bucket_ref *bucket);
+void rust_helper_futex_pi_state_bucket_put_fph(struct futex_bucket_ref *bucket);
+void rust_helper_futex_pi_state_bucket_lock(struct futex_hash_bucket *hb);
+void rust_helper_futex_pi_state_bucket_unlock(struct futex_hash_bucket *hb);
+void rust_helper_futex_pi_state_q_init(struct futex_q *q);
+void rust_helper_futex_pi_state_q_lock(struct futex_q *q,
+				       struct futex_hash_bucket *hb);
+void rust_helper_futex_pi_state_q_unlock(struct futex_hash_bucket *hb);
+void rust_helper_futex_pi_state_q_lockptr_lock(struct futex_q *q);
+void rust_helper_futex_pi_state_q_lockptr_unlock(struct futex_q *q);
+void rust_helper_futex_pi_state_q_queue(struct futex_q *q,
+					struct futex_hash_bucket *hb,
+					struct task_struct *task);
+struct futex_pi_state **
+rust_helper_futex_pi_state_q_pi_state_ptr(struct futex_q *q);
+void rust_helper_futex_pi_state_q_set_drop_fph(struct futex_q *q,
+					       union futex_key *key);
+void rust_helper_futex_pi_state_q_put_drop_fph(struct futex_q *q);
+void rust_helper_futex_pi_state_q_unqueue_pi(struct futex_q *q);
+void rust_helper_futex_pi_state_wait_owner(int ret,
+					   struct task_struct *exiting);
+void rust_helper_futex_pi_state_cond_resched(void);
+int rust_helper_futex_pi_state_fault_in_writeable(u32 __user *uaddr);
+struct hrtimer_sleeper *
+rust_helper_futex_pi_state_timer(ktime_t *time, struct hrtimer_sleeper *timeout,
+				 unsigned int flags);
+void rust_helper_futex_pi_state_destroy_timer(struct hrtimer_sleeper *timeout);
+void rust_helper_futex_pi_state_start_timer(struct hrtimer_sleeper *timeout);
+void rust_helper_futex_pi_state_rt_waiter_init(struct rt_mutex_waiter *waiter);
+int rust_helper_futex_pi_state_proxy_start(struct futex_pi_state *pi_state,
+					   struct rt_mutex_waiter *waiter,
+					   struct task_struct *task);
+int rust_helper_futex_pi_state_wait_proxy(struct futex_pi_state *pi_state,
+					  struct hrtimer_sleeper *timeout,
+					  struct rt_mutex_waiter *waiter);
+bool rust_helper_futex_pi_state_cleanup_proxy(struct futex_pi_state *pi_state,
+					      struct rt_mutex_waiter *waiter);
+void rust_helper_futex_pi_state_wait_lock(struct futex_pi_state *pi_state);
+void rust_helper_futex_pi_state_wait_unlock(struct futex_pi_state *pi_state);
+void rust_helper_futex_pi_state_finish_handoff(struct futex_pi_state *pi_state,
+					       struct task_struct *new_owner);
+struct rt_mutex_waiter *
+rust_helper_futex_pi_state_rt_top_waiter(struct futex_pi_state *pi_state);
+struct task_struct *
+rust_helper_futex_pi_state_rt_owner(struct futex_pi_state *pi_state);
+struct task_struct *
+rust_helper_futex_pi_state_rt_waiter_task(struct rt_mutex_waiter *waiter);
+int rust_helper_futex_pi_state_rt_trylock(struct futex_pi_state *pi_state);
+int rust_helper_futex_pi_state_trylock_held(struct futex_pi_state *pi_state);
+void rust_helper_futex_pi_state_update_owner(struct futex_pi_state *pi_state,
+					     struct task_struct *new_owner);
+int rust_helper_futex_pi_state_read_user(u32 __user *uaddr, u32 *value);
+void rust_helper_futex_pi_state_warn_once(void);
+bool rust_helper_futex_pi_state_robust_clear(void __user *pop,
+					     unsigned int flags);
+
+#ifdef CONFIG_FUTEX_PI_OWNER_KUNIT_TEST
+unsigned int rust_futex_pi_state_test_handoff_action(u32 curval, u32 uval);
+void rust_futex_pi_state_test_reset(void);
+unsigned int rust_futex_pi_state_test_count(unsigned int stage);
+unsigned int rust_futex_pi_state_test_failure_count(void);
+void rust_futex_pi_state_test_fail_next(unsigned int stage);
+#endif
+
+#endif /* CONFIG_RUST_FUTEX_PI_STATE */
 
 #ifdef CONFIG_RUST_FUTEX_ROBUST_LIST_EXIT
 
