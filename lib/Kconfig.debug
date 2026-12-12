@@ -2708,6 +2708,22 @@ config TIMERFD_STATE_KUNIT_TEST
 
 	  If unsure, say N.
 
+config ALARMTIMER_STATE_KUNIT_TEST
+	bool "KUnit test for alarm timer state" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y && POSIX_TIMERS && RTC_CLASS
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit tests for alarm initialization, start,
+	  cancellation, expiry, forwarding, remaining time, clock mapping,
+	  POSIX timer creation, arming, concurrent replacement, stage
+	  counters, and failure injection.
+
+	  The behavior tests run with either the C implementation or the
+	  native Rust implementation selected. The native implementation adds
+	  decision, transition, stage-counter, and failure cases.
+
+	  If unsure, say N.
+
 config HRTIMER_KUNIT_TEST
 	bool "KUnit test for hrtimer queue state" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y

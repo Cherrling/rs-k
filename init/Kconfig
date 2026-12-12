@@ -5754,6 +5754,24 @@ config RUST_TIMERFD_STATE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_ALARMTIMER_STATE
+	bool "Rust implementation of alarm timer state"
+	depends on RUST && POSIX_TIMERS && RTC_CLASS
+	default y
+	help
+	  Use Rust to directly define alarm initialization, ordered queue
+	  transitions, relative expiry conversion, cancellation, delivery,
+	  forwarding, remaining time, clock mapping, POSIX timer creation,
+	  and arming.
+
+	  Alarm and base layouts, spinlocks, hrtimer and timerqueue
+	  primitives, RTC and suspend handling, tracepoints, POSIX signal
+	  delivery, task sleep scheduling, and the complete fallback remain
+	  in C.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_POSIX_ITIMER_STATE
 	bool "Rust implementation of POSIX interval timer state"
 	depends on RUST_ITIMER

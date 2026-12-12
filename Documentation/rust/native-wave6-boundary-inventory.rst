@@ -3137,6 +3137,80 @@ All fourteen production entries remain unexported. The helpers, Rust test
 controls, and KUnit suite remain unexported. The complete C implementation is
 selected by ``CONFIG_RUST_TIMERFD_STATE=n``.
 
+Alarm timer state
+-----------------
+
+The package document is :doc:`native-wave6-alarmtimer-state`.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - Alarm, base, hrtimer, timerqueue, task, and POSIX timer layouts
+     - Time, Scheduler, and POSIX
+     - Shared timer, callback, sleep, and signal storage
+     - Focused, adjacent, and diagnostic matrices
+   * - Alarm base spinlock
+     - Time and Locking
+     - Existing queue and hrtimer ordering
+     - Start, expiry, cancellation, and lockdep cases
+   * - Hrtimer and timerqueue primitives
+     - Time
+     - Existing timer queue, setup, start, and cancellation operations
+     - Expiry, replacement, and concurrent cases
+   * - RTC selection and suspend handling
+     - Time and RTC
+     - Existing hardware alarm and suspend wakeup contract
+     - RTC-backed clock and POSIX creation cases
+   * - Alarm tracepoints
+     - Tracing and Time
+     - Existing tracepoint ABI and callback ordering
+     - Start, expiry, cancellation, and diagnostic cases
+   * - POSIX signal lock and delivery
+     - POSIX and Time
+     - Existing timer callback and signal queue contract
+     - POSIX creation, arming, and adjacent cases
+   * - Task sleep scheduling and stack hrtimer setup
+     - Scheduler and Time
+     - Existing sleep, restart, and stack lifetime contract
+     - Fallback, adjacent, and compile matrices
+   * - C POSIX callback wrappers and public exports
+     - Time and POSIX
+     - Existing POSIX operation ABI and GPL export class
+     - Native, fallback, C-only, and ABI checks
+   * - Complete C fallback
+     - Time
+     - Disabled and C-only builds
+     - Fallback and C-only suites
+   * - Native test controls and KUnit suite
+     - Time
+     - Observe decisions and consume injected failures
+     - Native focused suite
+
+The layout risk is an alarm, base, timerqueue node, hrtimer, task, or POSIX
+timer offset mismatch. The queue risk is a duplicate insertion, missing removal,
+or removal while the callback still runs. The start risk is a relative expiry
+treated as absolute or a queue transition without the matching hrtimer.
+
+The forwarding risk is an undercount at an exact interval boundary or a
+remaining-time sign error. The POSIX risk is a missing RTC or capability check,
+a no-signal timer placed on the queue, or a signal delivered from the wrong
+lock context.
+
+The thirty-two helpers must retain one layout read, field update, lock operation,
+timerqueue operation, hrtimer operation, time read, callback handoff, RTC check,
+or POSIX timer operation. A helper must not select start validity,
+cancellation policy, overrun accounting, clock mapping, timer creation policy,
+or arming policy.
+
+The seven public alarm API entries remain GPL-exported. The six clock, POSIX
+timer, and delivery entries remain unexported. The helpers, Rust test controls,
+and KUnit suite remain unexported. The complete C implementation is selected
+by ``CONFIG_RUST_ALARMTIMER_STATE=n``.
+
 Pending boundaries
 ------------------
 

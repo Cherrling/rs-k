@@ -2492,6 +2492,27 @@ rust_unexported_symbols := \
 	rust_timerfd_state_test_cancel_state \
 	rust_timerfd_state_test_read \
 	rust_timerfd_state_test_observe_all \
+	alarm_init \
+	alarm_start_timer \
+	alarm_try_to_cancel \
+	alarm_cancel \
+	alarm_forward \
+	alarm_forward_now \
+	alarm_expires_remaining \
+	alarmtimer_fired \
+	alarm_clock_getres \
+	alarm_clock_get_ktime \
+	alarm_clock_timespec \
+	alarm_timer_create \
+	alarm_timer_arm \
+	rust_alarmtimer_state_test_reset \
+	rust_alarmtimer_state_test_count \
+	rust_alarmtimer_state_test_failure_count \
+	rust_alarmtimer_state_test_fail_next \
+	rust_alarmtimer_state_test_clock_type \
+	rust_alarmtimer_state_test_type_valid \
+	rust_alarmtimer_state_test_arm \
+	rust_alarmtimer_state_test_observe_all \
 	futex_wake \
 	futex_wake_op \
 	__futex_wait \

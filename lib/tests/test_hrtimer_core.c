@@ -24,6 +24,7 @@ struct hrtimer_core_test {
 
 struct hrtimer_core_test_cancel_wait {
 	struct hrtimer_clock_base *base;
+	struct completion start;
 	struct completion exit;
 };
 
@@ -130,6 +131,7 @@ static int hrtimer_core_test_release_callback(void *data)
 	struct hrtimer_core_test_cancel_wait *cancel_wait = data;
 	unsigned long flags;
 
+	wait_for_completion(&cancel_wait->start);
 	msleep(20);
 	raw_spin_lock_irqsave(&cancel_wait->base->cpu_base->lock, flags);
 	cancel_wait->base->running = NULL;
@@ -1644,7 +1646,13 @@ static void hrtimer_core_test_cancel_wait(struct kunit *test)
 	struct hrtimer_clock_base *base;
 	unsigned long flags;
 
-	hrtimer_core_test_start_pinned(&timer, ktime_add_ms(ktime_get(), 100000));
+	if (num_online_cpus() < 2) {
+		kunit_skip(test, "cancel wait needs two online CPUs");
+		return;
+	}
+
+	hrtimer_core_test_start_pinned(&timer,
+				       ktime_add_ms(ktime_get(), 100000));
 	KUNIT_ASSERT_TRUE(test, hrtimer_is_queued(&timer.timer));
 	KUNIT_EXPECT_EQ(test, hrtimer_cancel(&timer.timer), 1);
 	KUNIT_EXPECT_FALSE(test, hrtimer_is_queued(&timer.timer));
@@ -1655,13 +1663,8 @@ static void hrtimer_core_test_cancel_wait(struct kunit *test)
 	KUNIT_ASSERT_TRUE(test, hrtimer_is_queued(&timer.timer));
 	base = timer.timer.base;
 
-	raw_spin_lock_irqsave(&base->cpu_base->lock, flags);
-	base->running = &timer.timer;
-	raw_spin_unlock_irqrestore(&base->cpu_base->lock, flags);
-
-	KUNIT_EXPECT_EQ(test, hrtimer_try_to_cancel(&timer.timer), -1);
-
 	cancel_wait.base = base;
+	init_completion(&cancel_wait.start);
 	init_completion(&cancel_wait.exit);
 	task = kthread_run(hrtimer_core_test_release_callback, &cancel_wait,
 			   "hrtimer-cancel-release");
@@ -1675,7 +1678,15 @@ static void hrtimer_core_test_cancel_wait(struct kunit *test)
 		return;
 	}
 
+	local_irq_disable();
+	raw_spin_lock(&base->cpu_base->lock);
+	base->running = &timer.timer;
+	raw_spin_unlock(&base->cpu_base->lock);
+
+	KUNIT_EXPECT_EQ(test, hrtimer_try_to_cancel(&timer.timer), -1);
+	complete(&cancel_wait.start);
 	KUNIT_EXPECT_EQ(test, hrtimer_cancel(&timer.timer), 1);
+	local_irq_enable();
 	wait_for_completion(&cancel_wait.exit);
 	KUNIT_EXPECT_FALSE(test, hrtimer_is_queued(&timer.timer));
 	destroy_hrtimer_on_stack(&timer.timer);

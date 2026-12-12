@@ -193,6 +193,7 @@ more details.
     native-wave6-sched-rt-group-state
     native-wave6-sched-uclamp-state
     native-wave6-timerfd-state
+    native-wave6-alarmtimer-state
     native-wave6-buddy-block-selection-state
     native-wave6-capability-transition-state
     native-wave6-cma-area-state

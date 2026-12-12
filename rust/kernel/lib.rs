@@ -306,6 +306,8 @@ mod eventpoll_ready_list;
 mod itimer_core;
 #[cfg(CONFIG_RUST_TIMERFD_STATE)]
 mod timerfd_state;
+#[cfg(CONFIG_RUST_ALARMTIMER_STATE)]
+mod alarmtimer_state;
 pub mod jump_label;
 #[cfg(CONFIG_RUST_KFIFO)]
 mod kfifo;

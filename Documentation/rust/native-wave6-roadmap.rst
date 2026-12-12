@@ -310,7 +310,7 @@ Stage N moves timer delivery and timekeeping read paths.
      - Complete
    * - ``alarmtimer-state``
      - Alarm timer selection, delivery, and cancellation state
-     - Pending
+     - Complete
    * - ``posix-cpu-timer-state``
      - CPU timer accounting, expiry, and signal state
      - Pending
@@ -324,8 +324,9 @@ Stage N moves timer delivery and timekeeping read paths.
      - Time snapshot, sequence, and fallback read state
      - Pending
 
-Forty-three of the 60 mandatory packages are complete. The first Stage N
-package is recorded in :doc:`native-wave6-timerfd-state`.
+Forty-four of the 60 mandatory packages are complete. The first two Stage N
+packages are recorded in :doc:`native-wave6-timerfd-state` and
+:doc:`native-wave6-alarmtimer-state`.
 
 Stage O: socket and transport state
 -----------------------------------

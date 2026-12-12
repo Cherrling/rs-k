@@ -1621,6 +1621,46 @@ Native timerfd state
   every configuration class and a clean focused, adjacent, diagnostic, ABI,
   and symbol matrix.
 
+Native alarm timer state
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-wave6-alarmtimer-state`.
+
+  Rust directly defines ``alarm_init()``, ``alarmtimer_fired()``,
+  ``alarm_start_timer()``, ``alarm_try_to_cancel()``, ``alarm_cancel()``,
+  ``alarm_forward()``, ``alarm_forward_now()``,
+  ``alarm_expires_remaining()``, ``alarm_clock_getres()``,
+  ``alarm_clock_get_ktime()``, ``alarm_clock_timespec()``,
+  ``alarm_timer_create()``, and ``alarm_timer_arm()``. Rust owns ordered
+  queue transitions, cancellation retry, overrun accounting, delivery,
+  relative expiry conversion, clock mapping, POSIX timer creation, and arming.
+  C retains the shared layouts, base spinlock, hrtimer and timerqueue
+  primitives, RTC and suspend handling, tracepoints, POSIX signal delivery,
+  task sleep scheduling, and the complete fallback. Thirty-two narrow helpers
+  expose one low-level operation each.
+
+  Test: Native, KASAN, KCSAN, and PREEMPT_RT with lockdep pass twelve
+  focused cases at SMP4 and SMP1. Fallback and C-only configurations pass
+  seven lifecycle and concurrency cases. Coverage includes real RTC clock and
+  POSIX timer creation, start and cancel, expiry, remaining time, 64 repeated
+  replacements, four concurrent workers, overflow saturation, failure
+  injection, and stage counters.
+
+  Symbol inspection shows all thirteen production entries in native
+  ``rust/kernel.o``. Native ``kernel/time/built-in.a`` defines none of them
+  and retains the helper boundary. Fallback and C-only retain the C
+  definitions and no Rust production definitions. The seven public API entries
+  remain GPL-exported. Automatic Rust export metadata excludes the clock,
+  POSIX timer, delivery, helper, and test entries.
+
+  Risk: A start error can separate the queue and hrtimer states or use the
+  wrong relative time. A cancellation error can remove a running queue node or
+  leave a callback after cancel. A forwarding error can undercount an exact
+  boundary. A POSIX error can miss capability or RTC checks or treat a relative
+  expiry as absolute. The exit condition is one production definition for
+  each entry in every configuration class and a clean focused, adjacent,
+  diagnostic, ABI, and symbol matrix.
+
 RT-mutex PI transition
   Status: ``migrated``.
 

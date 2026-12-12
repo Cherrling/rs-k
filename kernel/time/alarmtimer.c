@@ -19,6 +19,7 @@
 #include <linux/sched/signal.h>
 #include <linux/sched/debug.h>
 #include <linux/alarmtimer.h>
+#include <linux/alarmtimer-state-rust.h>
 #include <linux/mutex.h>
 #include <linux/platform_device.h>
 #include <linux/posix-timers.h>
@@ -132,11 +133,14 @@ static void alarmtimer_rtc_interface_remove(void)
 	class_interface_unregister(&alarmtimer_rtc_interface);
 }
 #else
+/* clang-format off */
 static inline int alarmtimer_rtc_interface_setup(void) { return 0; }
 static inline void alarmtimer_rtc_interface_remove(void) { }
 static inline void alarmtimer_rtc_timer_init(void) { }
+/* clang-format on */
 #endif
 
+#ifndef CONFIG_RUST_ALARMTIMER_STATE
 /**
  * alarmtimer_enqueue - Adds an alarm timer to an alarm_base timerqueue
  * @base: pointer to the base where the timer is being run
@@ -197,12 +201,15 @@ static enum hrtimer_restart alarmtimer_fired(struct hrtimer *timer)
 	trace_alarmtimer_fired(alarm, base->get_ktime());
 	return HRTIMER_NORESTART;
 }
+#endif /* !CONFIG_RUST_ALARMTIMER_STATE */
 
+#ifndef CONFIG_RUST_ALARMTIMER_STATE
 ktime_t alarm_expires_remaining(const struct alarm *alarm)
 {
 	struct alarm_base *base = &alarm_bases[alarm->type];
 	return ktime_sub(alarm->node.expires, base->get_ktime());
 }
+#endif /* !CONFIG_RUST_ALARMTIMER_STATE */
 EXPORT_SYMBOL_GPL(alarm_expires_remaining);
 
 #ifdef CONFIG_RTC_CLASS
@@ -321,6 +328,182 @@ __alarm_init(struct alarm *alarm, enum alarmtimer_type type,
 	alarm->state = ALARMTIMER_STATE_INACTIVE;
 }
 
+#ifdef CONFIG_RUST_ALARMTIMER_STATE
+struct alarm_base *rust_helper_alarmtimer_base(enum alarmtimer_type type)
+{
+	if (type >= ALARM_NUMTYPE)
+		return NULL;
+
+	return &alarm_bases[type];
+}
+
+ktime_t rust_helper_alarmtimer_base_ktime(struct alarm_base *base)
+{
+	return base->get_ktime();
+}
+
+void rust_helper_alarmtimer_base_timespec(struct alarm_base *base,
+					  struct timespec64 *tp)
+{
+	base->get_timespec(tp);
+}
+
+clockid_t rust_helper_alarmtimer_base_clockid(struct alarm_base *base)
+{
+	return base->base_clockid;
+}
+
+void rust_helper_alarmtimer_lock(struct alarm_base *base, unsigned long *flags)
+{
+	spin_lock_irqsave(&base->lock, *flags);
+}
+
+void rust_helper_alarmtimer_unlock(struct alarm_base *base, unsigned long flags)
+{
+	spin_unlock_irqrestore(&base->lock, flags);
+}
+
+void rust_helper_alarmtimer_assert_locked(struct alarm_base *base)
+{
+	lockdep_assert_held(&base->lock);
+}
+
+struct hrtimer *rust_helper_alarmtimer_timer(struct alarm *alarm)
+{
+	return &alarm->timer;
+}
+
+void rust_helper_alarmtimer_init_node(struct alarm *alarm)
+{
+	timerqueue_init(&alarm->node);
+}
+
+struct timerqueue_head *rust_helper_alarmtimer_queue(struct alarm_base *base)
+{
+	return &base->timerqueue;
+}
+
+bool rust_helper_alarmtimer_queue_add(struct alarm_base *base,
+				      struct alarm *alarm)
+{
+	return timerqueue_add(&base->timerqueue, &alarm->node);
+}
+
+bool rust_helper_alarmtimer_queue_del(struct alarm_base *base,
+				      struct alarm *alarm)
+{
+	return timerqueue_del(&base->timerqueue, &alarm->node);
+}
+
+void *rust_helper_alarmtimer_data(struct alarm *alarm)
+{
+	return alarm->data;
+}
+
+void rust_helper_alarmtimer_set_data(struct alarm *alarm, void *data)
+{
+	alarm->data = data;
+}
+
+enum alarmtimer_type rust_helper_alarmtimer_type(struct alarm *alarm)
+{
+	return alarm->type;
+}
+
+void rust_helper_alarmtimer_set_type(struct alarm *alarm,
+				     enum alarmtimer_type type)
+{
+	alarm->type = type;
+}
+
+void rust_helper_alarmtimer_set_function(struct alarm *alarm,
+					 void (*function)(struct alarm *,
+							  ktime_t))
+{
+	alarm->function = function;
+}
+
+int rust_helper_alarmtimer_state(struct alarm *alarm)
+{
+	return alarm->state;
+}
+
+void rust_helper_alarmtimer_set_state(struct alarm *alarm, int state)
+{
+	alarm->state = state;
+}
+
+ktime_t rust_helper_alarmtimer_expires(struct alarm *alarm)
+{
+	return alarm->node.expires;
+}
+
+void rust_helper_alarmtimer_set_expires(struct alarm *alarm, ktime_t expires)
+{
+	alarm->node.expires = expires;
+}
+
+s64 rust_helper_alarmtimer_divns(ktime_t kt, s64 div)
+{
+	return ktime_divns(kt, div);
+}
+
+struct alarm *rust_helper_alarmtimer_from_timer(struct hrtimer *timer)
+{
+	return container_of(timer, struct alarm, timer);
+}
+
+void rust_helper_alarmtimer_call(struct alarm *alarm, ktime_t now)
+{
+	if (alarm->function)
+		alarm->function(alarm, now);
+}
+
+void rust_helper_alarmtimer_trace_start(struct alarm *alarm, ktime_t now)
+{
+	trace_alarmtimer_start(alarm, now);
+}
+
+void rust_helper_alarmtimer_trace_fired(struct alarm *alarm, ktime_t now)
+{
+	trace_alarmtimer_fired(alarm, now);
+}
+
+void rust_helper_alarmtimer_trace_cancel(struct alarm *alarm, ktime_t now)
+{
+	trace_alarmtimer_cancel(alarm, now);
+}
+
+bool rust_helper_alarmtimer_rtc_available(void)
+{
+	return alarmtimer_get_rtcdev();
+}
+
+struct alarm *rust_helper_alarmtimer_itimer_alarm(struct k_itimer *timr)
+{
+	return &timr->it.alarm.alarmtimer;
+}
+
+clockid_t rust_helper_alarmtimer_itimer_clock(struct k_itimer *timr)
+{
+	return timr->it_clock;
+}
+
+struct k_itimer *rust_helper_alarmtimer_posix_timer(struct alarm *alarm)
+{
+	return container_of(alarm, struct k_itimer, it.alarm.alarmtimer);
+}
+
+void rust_helper_alarmtimer_queue_signal(struct k_itimer *timr)
+{
+	guard(spinlock_irqsave)
+		(&timr->it_lock);
+
+	posix_timer_queue_signal(timr);
+}
+#endif /* CONFIG_RUST_ALARMTIMER_STATE */
+
+#ifndef CONFIG_RUST_ALARMTIMER_STATE
 /**
  * alarm_init - Initialize an alarm structure
  * @alarm: ptr to alarm to be initialized
@@ -330,12 +513,14 @@ __alarm_init(struct alarm *alarm, enum alarmtimer_type type,
 void alarm_init(struct alarm *alarm, enum alarmtimer_type type,
 		void (*function)(struct alarm *, ktime_t))
 {
-	hrtimer_setup(&alarm->timer, alarmtimer_fired, alarm_bases[type].base_clockid,
-		      HRTIMER_MODE_ABS);
+	hrtimer_setup(&alarm->timer, alarmtimer_fired,
+		      alarm_bases[type].base_clockid, HRTIMER_MODE_ABS);
 	__alarm_init(alarm, type, function);
 }
+#endif /* !CONFIG_RUST_ALARMTIMER_STATE */
 EXPORT_SYMBOL_GPL(alarm_init);
 
+#ifndef CONFIG_RUST_ALARMTIMER_STATE
 /**
  * alarm_start_timer - Sets an alarm to fire
  * @alarm:	Pointer to alarm to set
@@ -362,8 +547,10 @@ bool alarm_start_timer(struct alarm *alarm, ktime_t expires, bool relative)
 	}
 	return true;
 }
+#endif /* !CONFIG_RUST_ALARMTIMER_STATE */
 EXPORT_SYMBOL_GPL(alarm_start_timer);
 
+#ifndef CONFIG_RUST_ALARMTIMER_STATE
 /**
  * alarm_try_to_cancel - Tries to cancel an alarm timer
  * @alarm: ptr to alarm to be canceled
@@ -385,9 +572,10 @@ int alarm_try_to_cancel(struct alarm *alarm)
 	trace_alarmtimer_cancel(alarm, base->get_ktime());
 	return ret;
 }
+#endif /* !CONFIG_RUST_ALARMTIMER_STATE */
 EXPORT_SYMBOL_GPL(alarm_try_to_cancel);
 
-
+#ifndef CONFIG_RUST_ALARMTIMER_STATE
 /**
  * alarm_cancel - Spins trying to cancel an alarm timer until it is done
  * @alarm: ptr to alarm to be canceled
@@ -403,9 +591,10 @@ int alarm_cancel(struct alarm *alarm)
 		hrtimer_cancel_wait_running(&alarm->timer);
 	}
 }
+#endif /* !CONFIG_RUST_ALARMTIMER_STATE */
 EXPORT_SYMBOL_GPL(alarm_cancel);
 
-
+#ifndef CONFIG_RUST_ALARMTIMER_STATE
 u64 alarm_forward(struct alarm *alarm, ktime_t now, ktime_t interval)
 {
 	u64 overrun = 1;
@@ -436,14 +625,17 @@ u64 alarm_forward(struct alarm *alarm, ktime_t now, ktime_t interval)
 	alarm->node.expires = ktime_add_safe(alarm->node.expires, interval);
 	return overrun;
 }
+#endif /* !CONFIG_RUST_ALARMTIMER_STATE */
 EXPORT_SYMBOL_GPL(alarm_forward);
 
+#ifndef CONFIG_RUST_ALARMTIMER_STATE
 u64 alarm_forward_now(struct alarm *alarm, ktime_t interval)
 {
 	struct alarm_base *base = &alarm_bases[alarm->type];
 
 	return alarm_forward(alarm, base->get_ktime(), interval);
 }
+#endif /* !CONFIG_RUST_ALARMTIMER_STATE */
 EXPORT_SYMBOL_GPL(alarm_forward_now);
 
 #ifdef CONFIG_POSIX_TIMERS
@@ -497,13 +689,17 @@ static enum alarmtimer_type clock2alarm(clockid_t clockid)
  *
  * Posix timer callback for expired alarm timers.
  */
+#ifndef CONFIG_RUST_ALARMTIMER_STATE
 static void alarm_handle_timer(struct alarm *alarm, ktime_t now)
 {
-	struct k_itimer *ptr = container_of(alarm, struct k_itimer, it.alarm.alarmtimer);
+	struct k_itimer *ptr =
+		container_of(alarm, struct k_itimer, it.alarm.alarmtimer);
 
-	guard(spinlock_irqsave)(&ptr->it_lock);
+	guard(spinlock_irqsave)
+		(&ptr->it_lock);
 	posix_timer_queue_signal(ptr);
 }
+#endif /* !CONFIG_RUST_ALARMTIMER_STATE */
 
 /**
  * alarm_timer_rearm - Posix timer callback for rearming timer
@@ -563,6 +759,7 @@ static void alarm_timer_wait_running(struct k_itimer *timr)
 	hrtimer_cancel_wait_running(&timr->it.alarm.alarmtimer.timer);
 }
 
+#ifndef CONFIG_RUST_ALARMTIMER_STATE
 /**
  * alarm_timer_arm - Posix timer callback to arm a timer
  * @timr:	Pointer to the posixtimer data struct
@@ -608,13 +805,13 @@ static int alarm_clock_getres(const clockid_t which_clock, struct timespec64 *tp
 }
 
 /**
- * alarm_clock_get_timespec - posix clock_get_timespec interface
+ * alarm_clock_timespec - posix clock_get_timespec interface
  * @which_clock: clockid
  * @tp: timespec to fill.
  *
  * Provides the underlying alarm base time in a tasks time namespace.
  */
-static int alarm_clock_get_timespec(clockid_t which_clock, struct timespec64 *tp)
+static int alarm_clock_timespec(clockid_t which_clock, struct timespec64 *tp)
 {
 	struct alarm_base *base = &alarm_bases[clock2alarm(which_clock)];
 
@@ -662,6 +859,7 @@ static int alarm_timer_create(struct k_itimer *new_timer)
 	alarm_init(&new_timer->it.alarm.alarmtimer, type, alarm_handle_timer);
 	return 0;
 }
+#endif /* !CONFIG_RUST_ALARMTIMER_STATE */
 
 /**
  * alarmtimer_nsleep_wakeup - Wakeup function for alarm_timer_nsleep
@@ -806,10 +1004,11 @@ static int alarm_timer_nsleep(const clockid_t which_clock, int flags,
 	return ret;
 }
 
+/* clang-format off */
 const struct k_clock alarm_clock = {
 	.clock_getres		= alarm_clock_getres,
 	.clock_get_ktime	= alarm_clock_get_ktime,
-	.clock_get_timespec	= alarm_clock_get_timespec,
+	.clock_get_timespec	= alarm_clock_timespec,
 	.timer_create		= alarm_timer_create,
 	.timer_set		= common_timer_set,
 	.timer_del		= common_timer_del,
@@ -822,8 +1021,10 @@ const struct k_clock alarm_clock = {
 	.timer_wait_running	= alarm_timer_wait_running,
 	.nsleep			= alarm_timer_nsleep,
 };
-#endif /* CONFIG_POSIX_TIMERS */
 
+/* clang-format on */
+
+#endif /* CONFIG_POSIX_TIMERS */
 
 /* Suspend hook structures */
 static const struct dev_pm_ops alarmtimer_pm_ops = {

@@ -30,6 +30,7 @@
 
 #include <linux/acpi.h>
 #include <linux/address-space-state-rust.h>
+#include <linux/alarmtimer-state-rust.h>
 #include <linux/audit-syscall-state-rust.h>
 #include <linux/gpu_buddy.h>
 #include <linux/iov-iter-state-rust.h>
