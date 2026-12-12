@@ -2618,6 +2618,69 @@ The 11 production entries retain one ordinary and ten unexported classes. The
 21 helpers, six Rust test controls, and KUnit suite remain unexported. The
 complete C implementation is selected by ``CONFIG_RUST_BLOCK_MQ_TAG_STATE=n``.
 
+Writeback work state
+--------------------
+
+The package document is :doc:`native-wave6-writeback-io-state`.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - Writeback, inode, superblock, work, completion, and BDI layouts
+     - Writeback
+     - Shared queue, lifetime, and error state
+     - Native, fallback, C-only, ABI, and diagnostic checks
+   * - Work and inode locks, intrusive lists, and state bits
+     - Writeback
+     - Existing lock and atomic-bit contracts
+     - FIFO, completion, start, and SMP4 checks
+   * - Workqueue wake, delayed wake, RCU, and plug operations
+     - Writeback
+     - Existing scheduler and callback boundary
+     - Worker, background, flusher, and lockdep checks
+   * - Page and inode writeback execution
+     - Writeback and Filesystems
+     - Existing IO engine and filesystem callbacks
+     - Explicit work, inode sync, adjacent, and diagnostic checks
+   * - Dirty thresholds, periodic state, and accounting
+     - Writeback
+     - Existing global and per-BDI policy
+     - Native policy order and fallback checks
+   * - Trace events and writeback errors
+     - Writeback
+     - Existing observability and error propagation
+     - Boot, failure, and external-module checks
+   * - Ordinary inode-sync exports
+     - Writeback and Modules
+     - Existing module ABI
+     - Symbol, Module.symvers, and external-module checks
+   * - Complete C fallback
+     - Writeback
+     - Disabled and C-only builds
+     - Fallback and C-only suites
+
+The layout risk is a change in a writeback, inode, work, completion, or BDI
+field. The ordering risk is a wrong FIFO removal, completion publication,
+running bit, explicit and policy check order, or wakeup. The lifetime risk is
+an auto-freed work item accessed after release or a completion pointer used
+after its final decrement. The export risk is a changed ordinary or
+unexported symbol.
+
+The exit condition for each boundary is a clean focused, adjacent, diagnostic,
+ABI, and symbol matrix after a layout or contract change. The 44 helpers must
+retain one layout access, lock operation, list operation, state bit, RCU
+critical section, workqueue operation, threshold check, trace event, or error
+conversion. A helper must not select work policy or forward a production entry
+to C.
+
+The 11 production entries retain two ordinary and nine unexported classes. The
+44 helpers and KUnit suite remain unexported. The complete C implementation is
+selected by ``CONFIG_RUST_WRITEBACK_IO_STATE=n``.
+
 Pending boundaries
 ------------------
 
@@ -2626,11 +2689,12 @@ The Stage H gate passed and is recorded in :doc:`native-wave6-stage-h`.
 The Stage I gate passed and is recorded in :doc:`native-wave6-stage-i`.
 The Stage J gate passed and is recorded in :doc:`native-wave6-stage-j`.
 The Stage K gate passed and is recorded in :doc:`native-wave6-stage-k`.
-The first five Stage L packages are recorded in
+The six Stage L packages are recorded in
 :doc:`native-wave6-bio-vector-state`, :doc:`native-wave6-bio-split-state`,
 :doc:`native-wave6-bio-integrity-state`,
 :doc:`native-wave6-request-merge-state`, and
-:doc:`native-wave6-blk-mq-tag-state`.
+:doc:`native-wave6-blk-mq-tag-state`, and
+:doc:`native-wave6-writeback-io-state`.
 Stage L through Stage P follow the package order in
 :doc:`native-wave6-roadmap`. A pending package has no ownership claim in
 this inventory.

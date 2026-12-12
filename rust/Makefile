@@ -1646,6 +1646,15 @@ rust_unexported_symbols := \
 	rust_blk_mq_tag_state_test_fail_next \
 	rust_blk_mq_tag_state_test_wait_mode \
 	rust_blk_mq_tag_state_test_wait_count \
+	finish_writeback_work \
+	get_next_work_item \
+	wb_do_writeback \
+	wb_workfn \
+	wb_start_writeback \
+	wb_start_background_writeback \
+	wb_wait_for_completion \
+	wakeup_flusher_threads_bdi \
+	wakeup_flusher_threads \
 	rust_request_merge_test_reset \
 	rust_request_merge_test_count \
 	rust_request_merge_test_failure_count \
@@ -2586,6 +2595,11 @@ rust_non_gpl_exports += \
 	bio_integrity_prep \
 	elv_bio_merge_ok \
 	blk_mq_unique_tag
+
+# Preserve the ordinary export class of native writeback I/O entries.
+rust_non_gpl_exports += \
+	sync_inode_metadata \
+	write_inode_now
 
 rust_exports = $(NM) -p --defined-only $(1) | awk '$$2~/(T|R|D|B)/ && $$3!~/__(pfx|cfi|odr_asan)/ { printf $(2),$$3 }'
 rust_auto_export_skip := $(rust_non_gpl_exports) $(rust_c_gpl_exports) \

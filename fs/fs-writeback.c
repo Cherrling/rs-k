@@ -31,26 +31,8 @@
 #include <linux/device.h>
 #include <linux/memcontrol.h>
 #include <linux/writeback-flusher-rust.h>
+#include <linux/writeback-io-state-rust.h>
 #include "internal.h"
-
-/*
- * Passed into wb_writeback(), essentially a subset of writeback_control
- */
-struct wb_writeback_work {
-	long nr_pages;
-	struct super_block *sb;
-	enum writeback_sync_modes sync_mode;
-	unsigned int tagged_writepages:1;
-	unsigned int for_kupdate:1;
-	unsigned int range_cyclic:1;
-	unsigned int for_background:1;
-	unsigned int for_sync:1;	/* sync(2) WB_SYNC_ALL writeback */
-	unsigned int auto_free:1;	/* free on completion */
-	enum wb_reason reason;		/* why was writeback initiated? */
-
-	struct list_head list;		/* pending work list */
-	struct wb_completion *done;	/* set if the caller waits */
-};
 
 /*
  * If an inode is constantly having its pages dirtied, but then the
@@ -78,6 +60,242 @@ static inline struct inode *wb_inode(struct list_head *head)
 #include <trace/events/writeback.h>
 
 EXPORT_TRACEPOINT_SYMBOL_GPL(wbc_writepage);
+
+#ifdef CONFIG_RUST_WRITEBACK_IO_STATE
+
+static void wb_wakeup(struct bdi_writeback *wb);
+static void wb_wakeup_delayed(struct bdi_writeback *wb);
+
+bool rust_helper_wb_io_work_auto_free(const struct wb_writeback_work *work)
+{
+	return work->auto_free;
+}
+
+void rust_helper_wb_io_free_work(struct wb_writeback_work *work)
+{
+	kfree(work);
+}
+
+struct wb_completion *
+rust_helper_wb_io_work_done(const struct wb_writeback_work *work)
+{
+	return work->done;
+}
+
+bool rust_helper_wb_io_completion_dec(struct wb_completion *done)
+{
+	return atomic_dec_and_test(&done->cnt);
+}
+
+void rust_helper_wb_io_completion_wake(struct wb_completion *done)
+{
+	wake_up_all(done->waitq);
+}
+
+void rust_helper_wb_io_completion_begin(struct wb_completion *done)
+{
+	done->wait_start = jiffies;
+	atomic_dec(&done->cnt);
+}
+
+static bool rust_wb_io_wait_for_completion_cb(struct wb_completion *done)
+{
+	unsigned long timeout = sysctl_hung_task_timeout_secs;
+	unsigned long waited_secs = (jiffies - done->wait_start) / HZ;
+
+	done->progress_stamp = jiffies;
+	if (timeout && waited_secs > timeout)
+		pr_info("INFO: The task %s:%d has been waiting for writeback completion for more than %lu seconds.",
+			current->comm, current->pid, waited_secs);
+
+	return !atomic_read(&done->cnt);
+}
+
+void rust_helper_wb_io_completion_wait(struct wb_completion *done)
+{
+	wait_event(*done->waitq, rust_wb_io_wait_for_completion_cb(done));
+}
+
+void rust_helper_wb_io_lock_work_list(struct bdi_writeback *wb)
+{
+	spin_lock_irq(&wb->work_lock);
+}
+
+void rust_helper_wb_io_unlock_work_list(struct bdi_writeback *wb)
+{
+	spin_unlock_irq(&wb->work_lock);
+}
+
+bool rust_helper_wb_io_work_list_empty(const struct bdi_writeback *wb)
+{
+	return list_empty(&wb->work_list);
+}
+
+struct list_head *rust_helper_wb_io_work_list_first(struct bdi_writeback *wb)
+{
+	if (list_empty(&wb->work_list))
+		return NULL;
+
+	return wb->work_list.next;
+}
+
+void rust_helper_wb_io_list_del_init(struct list_head *node)
+{
+	list_del_init(node);
+}
+
+struct wb_writeback_work *
+rust_helper_wb_io_work_from_list(struct list_head *node)
+{
+	return list_entry(node, struct wb_writeback_work, list);
+}
+
+void rust_helper_wb_io_set_running(struct bdi_writeback *wb)
+{
+	set_bit(WB_writeback_running, &wb->state);
+}
+
+void rust_helper_wb_io_clear_running(struct bdi_writeback *wb)
+{
+	clear_bit(WB_writeback_running, &wb->state);
+}
+
+void rust_helper_wb_io_trace_exec(struct bdi_writeback *wb,
+				  struct wb_writeback_work *work)
+{
+	trace_writeback_exec(wb, work);
+}
+
+struct bdi_writeback *rust_helper_wb_io_wb_from_work(struct work_struct *work)
+{
+	return container_of(to_delayed_work(work), struct bdi_writeback, dwork);
+}
+
+void rust_helper_wb_io_set_worker_desc(const struct bdi_writeback *wb)
+{
+	set_worker_desc("flush-%s", bdi_dev_name(wb->bdi));
+}
+
+bool rust_helper_wb_io_current_is_rescuer(void)
+{
+	return current_is_workqueue_rescuer();
+}
+
+bool rust_helper_wb_io_registered(const struct bdi_writeback *wb)
+{
+	return test_bit(WB_registered, &wb->state);
+}
+
+void rust_helper_wb_io_trace_pages_written(long pages)
+{
+	trace_writeback_pages_written(pages);
+}
+
+void rust_helper_wb_io_wakeup(struct bdi_writeback *wb)
+{
+	wb_wakeup(wb);
+}
+
+void rust_helper_wb_io_wakeup_delayed(struct bdi_writeback *wb)
+{
+	wb_wakeup_delayed(wb);
+}
+
+void rust_helper_wb_io_trace_wake_background(struct bdi_writeback *wb)
+{
+	trace_writeback_wake_background(wb);
+}
+
+bool rust_helper_wb_io_has_dirty_io(struct bdi_writeback *wb)
+{
+	return wb_has_dirty_io(wb);
+}
+
+bool rust_helper_wb_io_dirty_interval_enabled(void)
+{
+	return dirty_writeback_interval;
+}
+
+bool rust_helper_wb_io_start_all_pending_or_set(struct bdi_writeback *wb)
+{
+	return test_bit(WB_start_all, &wb->state) ||
+	       test_and_set_bit(WB_start_all, &wb->state);
+}
+
+void rust_helper_wb_io_set_start_reason(struct bdi_writeback *wb,
+					enum wb_reason reason)
+{
+	wb->start_all_reason = reason;
+}
+
+bool rust_helper_wb_io_bdi_has_dirty_io(struct backing_dev_info *bdi)
+{
+	return bdi_has_dirty_io(bdi);
+}
+
+struct bdi_writeback *rust_helper_wb_io_next_wb(struct backing_dev_info *bdi,
+						struct bdi_writeback *previous)
+{
+	struct list_head *node;
+
+	if (previous)
+		node = previous->bdi_node.next;
+	else
+		node = bdi->wb_list.next;
+
+	if (node == &bdi->wb_list)
+		return NULL;
+
+	return list_entry(node, struct bdi_writeback, bdi_node);
+}
+
+struct backing_dev_info *
+rust_helper_wb_io_next_bdi(struct backing_dev_info *previous)
+{
+	struct list_head *node;
+
+	if (previous)
+		node = previous->bdi_list.next;
+	else
+		node = bdi_list.next;
+
+	if (node == &bdi_list)
+		return NULL;
+
+	return list_entry(node, struct backing_dev_info, bdi_list);
+}
+
+void rust_helper_wb_io_rcu_read_lock(void)
+{
+	rcu_read_lock();
+}
+
+void rust_helper_wb_io_rcu_read_unlock(void)
+{
+	rcu_read_unlock();
+}
+
+void rust_helper_wb_io_flush_plug(void)
+{
+	blk_flush_plug(current->plug, true);
+}
+
+bool rust_helper_wb_io_mapping_can_writeback(struct inode *inode)
+{
+	return mapping_can_writeback(inode->i_mapping);
+}
+
+enum writeback_sync_modes rust_helper_wb_io_sync_mode(bool synchronous)
+{
+	return synchronous ? WB_SYNC_ALL : WB_SYNC_NONE;
+}
+
+void rust_helper_wb_io_might_sleep(void)
+{
+	might_sleep();
+}
+
+#endif /* CONFIG_RUST_WRITEBACK_IO_STATE */
 
 static bool wb_io_lists_populated(struct bdi_writeback *wb)
 {
@@ -163,6 +381,8 @@ static void wb_wakeup_delayed(struct bdi_writeback *wb)
 	spin_unlock_irq(&wb->work_lock);
 }
 
+#ifndef CONFIG_RUST_WRITEBACK_IO_STATE
+
 static void finish_writeback_work(struct wb_writeback_work *work)
 {
 	struct wb_completion *done = work->done;
@@ -177,6 +397,8 @@ static void finish_writeback_work(struct wb_writeback_work *work)
 			wake_up_all(waitq);
 	}
 }
+
+#endif /* !CONFIG_RUST_WRITEBACK_IO_STATE */
 
 static void wb_queue_work(struct bdi_writeback *wb,
 			  struct wb_writeback_work *work)
@@ -196,6 +418,8 @@ static void wb_queue_work(struct bdi_writeback *wb,
 
 	spin_unlock_irq(&wb->work_lock);
 }
+
+#ifndef CONFIG_RUST_WRITEBACK_IO_STATE
 
 static bool wb_wait_for_completion_cb(struct wb_completion *done)
 {
@@ -228,6 +452,8 @@ void wb_wait_for_completion(struct wb_completion *done)
 	wait_event(*done->waitq, wb_wait_for_completion_cb(done));
 }
 
+#endif /* !CONFIG_RUST_WRITEBACK_IO_STATE */
+
 #ifdef CONFIG_CGROUP_WRITEBACK
 
 /*
@@ -249,19 +475,19 @@ void wb_wait_for_completion(struct wb_completion *done)
  * to 16 slots.  To avoid tiny writes from swinging the decision too much,
  * writes smaller than 1/8 of avg size are ignored.
  */
-#define WB_FRN_TIME_SHIFT	13	/* 1s = 2^13, upto 8 secs w/ 16bit */
-#define WB_FRN_TIME_AVG_SHIFT	3	/* avg = avg * 7/8 + new * 1/8 */
-#define WB_FRN_TIME_CUT_DIV	8	/* ignore rounds < avg / 8 */
-#define WB_FRN_TIME_PERIOD	(2 * (1 << WB_FRN_TIME_SHIFT))	/* 2s */
+#define WB_FRN_TIME_SHIFT 13 /* 1s = 2^13, up to 8 secs w/ 16bit */
+#define WB_FRN_TIME_AVG_SHIFT 3 /* avg = avg * 7/8 + new * 1/8 */
+#define WB_FRN_TIME_CUT_DIV 8 /* ignore rounds < avg / 8 */
+#define WB_FRN_TIME_PERIOD (2 * (1 << WB_FRN_TIME_SHIFT)) /* 2s */
 
-#define WB_FRN_HIST_SLOTS	16	/* inode->i_wb_frn_history is 16bit */
-#define WB_FRN_HIST_UNIT	(WB_FRN_TIME_PERIOD / WB_FRN_HIST_SLOTS)
-					/* each slot's duration is 2s / 16 */
-#define WB_FRN_HIST_THR_SLOTS	(WB_FRN_HIST_SLOTS / 2)
-					/* if foreign slots >= 8, switch */
-#define WB_FRN_HIST_MAX_SLOTS	(WB_FRN_HIST_THR_SLOTS / 2 + 1)
-					/* one round can affect upto 5 slots */
-#define WB_FRN_MAX_IN_FLIGHT	1024	/* don't queue too many concurrently */
+#define WB_FRN_HIST_SLOTS 16 /* inode->i_wb_frn_history is 16bit */
+#define WB_FRN_HIST_UNIT (WB_FRN_TIME_PERIOD / WB_FRN_HIST_SLOTS)
+/* each slot's duration is 2s / 16 */
+#define WB_FRN_HIST_THR_SLOTS (WB_FRN_HIST_SLOTS / 2)
+/* if foreign slots >= 8, switch */
+#define WB_FRN_HIST_MAX_SLOTS (WB_FRN_HIST_THR_SLOTS / 2 + 1)
+/* one round can affect up to 5 slots */
+#define WB_FRN_MAX_IN_FLIGHT 1024 /* don't queue too many concurrently */
 
 /*
  * Maximum inodes per isw.  A specific value has been chosen to make
@@ -1358,9 +1584,10 @@ static inline void wbc_attach_and_unlock_inode(struct writeback_control *wbc,
  */
 static unsigned long get_nr_dirty_pages(void)
 {
-	return global_node_page_state(NR_FILE_DIRTY) +
-		get_nr_dirty_inodes();
+	return global_node_page_state(NR_FILE_DIRTY) + get_nr_dirty_inodes();
 }
+
+#ifndef CONFIG_RUST_WRITEBACK_IO_STATE
 
 static void wb_start_writeback(struct bdi_writeback *wb, enum wb_reason reason)
 {
@@ -1383,6 +1610,8 @@ static void wb_start_writeback(struct bdi_writeback *wb, enum wb_reason reason)
 	wb_wakeup(wb);
 }
 
+#endif /* !CONFIG_RUST_WRITEBACK_IO_STATE */
+
 /**
  * wb_start_background_writeback - start background writeback
  * @wb: bdi_writback to write from
@@ -1393,6 +1622,8 @@ static void wb_start_writeback(struct bdi_writeback *wb, enum wb_reason reason)
  *   some IO is happening if we are over background dirty threshold.
  *   Caller need not hold sb s_umount semaphore.
  */
+#ifndef CONFIG_RUST_WRITEBACK_IO_STATE
+
 void wb_start_background_writeback(struct bdi_writeback *wb)
 {
 	/*
@@ -1402,6 +1633,8 @@ void wb_start_background_writeback(struct bdi_writeback *wb)
 	trace_writeback_wake_background(wb);
 	wb_wakeup(wb);
 }
+
+#endif /* !CONFIG_RUST_WRITEBACK_IO_STATE */
 
 /*
  * Remove the inode from the writeback list it is on.
@@ -2090,8 +2323,19 @@ out:
 	return ret;
 }
 
+#ifdef CONFIG_RUST_WRITEBACK_IO_STATE
+
+int rust_helper_wb_io_writeback_single_inode(struct inode *inode,
+					     struct writeback_control *wbc)
+{
+	return writeback_single_inode(inode, wbc);
+}
+
+#endif /* CONFIG_RUST_WRITEBACK_IO_STATE */
+
 static long writeback_chunk_size(struct super_block *sb,
-		struct bdi_writeback *wb, struct wb_writeback_work *work)
+				 struct bdi_writeback *wb,
+				 struct wb_writeback_work *work)
 {
 	long pages;
 
@@ -2339,6 +2583,15 @@ static long writeback_inodes_wb(struct bdi_writeback *wb, long nr_pages,
 	return nr_pages - work.nr_pages;
 }
 
+#ifdef CONFIG_RUST_WRITEBACK_IO_STATE
+
+long rust_helper_wb_io_rescue(struct bdi_writeback *wb)
+{
+	return writeback_inodes_wb(wb, 1024, WB_REASON_FORKER_THREAD);
+}
+
+#endif /* CONFIG_RUST_WRITEBACK_IO_STATE */
+
 /*
  * Explicit flushing or periodic writeback of "old" data.
  *
@@ -2454,9 +2707,21 @@ static long wb_writeback(struct bdi_writeback *wb,
 	return nr_pages - work->nr_pages;
 }
 
+#ifdef CONFIG_RUST_WRITEBACK_IO_STATE
+
+long rust_helper_wb_io_execute_work(struct bdi_writeback *wb,
+				    struct wb_writeback_work *work)
+{
+	return wb_writeback(wb, work);
+}
+
+#endif /* CONFIG_RUST_WRITEBACK_IO_STATE */
+
 /*
  * Return the next wb_writeback_work struct that hasn't been processed yet.
  */
+#ifndef CONFIG_RUST_WRITEBACK_IO_STATE
+
 static struct wb_writeback_work *get_next_work_item(struct bdi_writeback *wb)
 {
 	struct wb_writeback_work *work = NULL;
@@ -2471,16 +2736,17 @@ static struct wb_writeback_work *get_next_work_item(struct bdi_writeback *wb)
 	return work;
 }
 
+#endif /* !CONFIG_RUST_WRITEBACK_IO_STATE */
+
 static long wb_check_background_flush(struct bdi_writeback *wb)
 {
 	if (wb_over_bg_thresh(wb)) {
-
 		struct wb_writeback_work work = {
-			.nr_pages	= LONG_MAX,
-			.sync_mode	= WB_SYNC_NONE,
-			.for_background	= 1,
-			.range_cyclic	= 1,
-			.reason		= WB_REASON_BACKGROUND,
+			.nr_pages = LONG_MAX,
+			.sync_mode = WB_SYNC_NONE,
+			.for_background = 1,
+			.range_cyclic = 1,
+			.reason = WB_REASON_BACKGROUND,
 		};
 
 		return wb_writeback(wb, &work);
@@ -2488,6 +2754,15 @@ static long wb_check_background_flush(struct bdi_writeback *wb)
 
 	return 0;
 }
+
+#ifdef CONFIG_RUST_WRITEBACK_IO_STATE
+
+long rust_helper_wb_io_check_background(struct bdi_writeback *wb)
+{
+	return wb_check_background_flush(wb);
+}
+
+#endif /* CONFIG_RUST_WRITEBACK_IO_STATE */
 
 static long wb_check_old_data_flush(struct bdi_writeback *wb)
 {
@@ -2523,6 +2798,15 @@ static long wb_check_old_data_flush(struct bdi_writeback *wb)
 	return 0;
 }
 
+#ifdef CONFIG_RUST_WRITEBACK_IO_STATE
+
+long rust_helper_wb_io_check_old_data(struct bdi_writeback *wb)
+{
+	return wb_check_old_data_flush(wb);
+}
+
+#endif /* CONFIG_RUST_WRITEBACK_IO_STATE */
+
 static long wb_check_start_all(struct bdi_writeback *wb)
 {
 	long nr_pages;
@@ -2546,6 +2830,15 @@ static long wb_check_start_all(struct bdi_writeback *wb)
 	return nr_pages;
 }
 
+#ifdef CONFIG_RUST_WRITEBACK_IO_STATE
+
+long rust_helper_wb_io_check_start_all(struct bdi_writeback *wb)
+{
+	return wb_check_start_all(wb);
+}
+
+#endif /* CONFIG_RUST_WRITEBACK_IO_STATE */
+
 static long wb_check_start_dontcache(struct bdi_writeback *wb)
 {
 	long nr_pages;
@@ -2568,9 +2861,20 @@ static long wb_check_start_dontcache(struct bdi_writeback *wb)
 	return nr_pages;
 }
 
+#ifdef CONFIG_RUST_WRITEBACK_IO_STATE
+
+long rust_helper_wb_io_check_start_dontcache(struct bdi_writeback *wb)
+{
+	return wb_check_start_dontcache(wb);
+}
+
+#endif /* CONFIG_RUST_WRITEBACK_IO_STATE */
+
 /*
  * Retrieve work items and do the writeback they describe
  */
+#ifndef CONFIG_RUST_WRITEBACK_IO_STATE
+
 static long wb_do_writeback(struct bdi_writeback *wb)
 {
 	struct wb_writeback_work *work;
@@ -2603,10 +2907,14 @@ static long wb_do_writeback(struct bdi_writeback *wb)
 	return wrote;
 }
 
+#endif /* !CONFIG_RUST_WRITEBACK_IO_STATE */
+
 /*
  * Handle writeback of dirty data for the device backed by this bdi. Also
  * reschedules periodically and does kupdated style flushing.
  */
+#ifndef CONFIG_RUST_WRITEBACK_IO_STATE
+
 void wb_workfn(struct work_struct *work)
 {
 	struct bdi_writeback *wb = container_of(to_delayed_work(work),
@@ -2644,9 +2952,13 @@ void wb_workfn(struct work_struct *work)
 		wb_wakeup_delayed(wb);
 }
 
+#endif /* !CONFIG_RUST_WRITEBACK_IO_STATE */
+
 /*
  * Start writeback of all dirty pages on this bdi.
  */
+#ifndef CONFIG_RUST_WRITEBACK_IO_STATE
+
 static void __wakeup_flusher_threads_bdi(struct backing_dev_info *bdi,
 					 enum wb_reason reason)
 {
@@ -2666,6 +2978,8 @@ void wakeup_flusher_threads_bdi(struct backing_dev_info *bdi,
 	__wakeup_flusher_threads_bdi(bdi, reason);
 	rcu_read_unlock();
 }
+
+#endif /* !CONFIG_RUST_WRITEBACK_IO_STATE */
 
 /**
  * filemap_dontcache_kick_writeback - kick flusher for IOCB_DONTCACHE writes
@@ -2707,6 +3021,8 @@ EXPORT_SYMBOL_GPL(filemap_dontcache_kick_writeback);
 /*
  * Wakeup the flusher threads to start writeback of all currently dirty pages
  */
+#ifndef CONFIG_RUST_WRITEBACK_IO_STATE
+
 void wakeup_flusher_threads(enum wb_reason reason)
 {
 	struct backing_dev_info *bdi;
@@ -2721,6 +3037,8 @@ void wakeup_flusher_threads(enum wb_reason reason)
 		__wakeup_flusher_threads_bdi(bdi, reason);
 	rcu_read_unlock();
 }
+
+#endif /* !CONFIG_RUST_WRITEBACK_IO_STATE */
 
 /*
  * Wake up bdi's periodically to make sure dirtytime inodes gets
@@ -3194,6 +3512,8 @@ EXPORT_SYMBOL(sync_inodes_sb);
  *
  * The caller must either have a ref on the inode or must have set I_WILL_FREE.
  */
+#ifndef CONFIG_RUST_WRITEBACK_IO_STATE
+
 int write_inode_now(struct inode *inode, int sync)
 {
 	struct writeback_control wbc = {
@@ -3209,6 +3529,9 @@ int write_inode_now(struct inode *inode, int sync)
 	might_sleep();
 	return writeback_single_inode(inode, &wbc);
 }
+
+#endif /* !CONFIG_RUST_WRITEBACK_IO_STATE */
+
 EXPORT_SYMBOL(write_inode_now);
 
 /**
@@ -3220,6 +3543,8 @@ EXPORT_SYMBOL(write_inode_now);
  *
  * Note: only writes the actual inode, no associated data or other metadata.
  */
+#ifndef CONFIG_RUST_WRITEBACK_IO_STATE
+
 int sync_inode_metadata(struct inode *inode, int wait)
 {
 	struct writeback_control wbc = {
@@ -3229,4 +3554,7 @@ int sync_inode_metadata(struct inode *inode, int wait)
 
 	return writeback_single_inode(inode, &wbc);
 }
+
+#endif /* !CONFIG_RUST_WRITEBACK_IO_STATE */
+
 EXPORT_SYMBOL(sync_inode_metadata);

@@ -202,6 +202,7 @@
 #include <linux/folio-writeback-rust.h>
 #include <linux/reclaim-migration-writeback-state-rust-helpers.h>
 #include <linux/writeback-flusher-rust.h>
+#include <linux/writeback-io-state-rust.h>
 #include <linux/page-fault-core-rust.h>
 #include <linux/page-frag-lifecycle-rust.h>
 #include <linux/pcp-page-lifecycle-rust.h>

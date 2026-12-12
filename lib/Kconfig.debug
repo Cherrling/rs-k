@@ -2663,6 +2663,20 @@ config WRITEBACK_FLUSHER_KUNIT_TEST
 
 	  If unsure, say N.
 
+config WRITEBACK_IO_STATE_KUNIT_TEST
+	bool "KUnit test for writeback work state" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y && SHMEM
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit tests for writeback work completion,
+	  FIFO selection, policy order, worker draining, background starts,
+	  flusher wakeups, inode sync errors, and concurrent workers.
+
+	  The same tests run with either the C implementation or the native
+	  Rust implementation selected.
+
+	  If unsure, say N.
+
 config ITIMER_KUNIT_TEST
 	bool "KUnit test for interval timers" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y && POSIX_TIMERS

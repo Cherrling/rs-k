@@ -24605,6 +24605,7 @@ F:	Documentation/rust/native-wave6-swap-slot-state.rst
 F:	Documentation/rust/native-wave6-unshare-setns-state.rst
 F:	Documentation/rust/native-wave6-user-namespace-state.rst
 F:	Documentation/rust/native-wave6-vmalloc-space-state.rst
+F:	Documentation/rust/native-wave6-writeback-io-state.rst
 F:	Documentation/rust/native-wave6-zone-watermark-state.rst
 F:	Documentation/rust/native-workqueue-pool-lifecycle.rst
 F:	Documentation/rust/native-workqueue-work-lifecycle.rst
@@ -24680,6 +24681,7 @@ F:	include/linux/slab-cache-shrink-state-rust.h
 F:	include/linux/slab-sheaf-state-rust.h
 F:	include/linux/swap-slot-state-rust.h
 F:	include/linux/vmalloc-space-state-rust.h
+F:	include/linux/writeback-io-state-rust.h
 F:	include/linux/percpu-refcount-rust.h
 F:	include/linux/pid-allocation-rust.h
 F:	include/linux/pid-association-rust.h
@@ -24822,6 +24824,7 @@ F:	lib/tests/test_seccomp_filter_state.c
 F:	lib/tests/test_slab_sheaf_state.c
 F:	lib/tests/test_swap_slot_state.c
 F:	lib/tests/test_vmalloc_space_state.c
+F:	lib/tests/test_writeback_io_state.c
 F:	lib/tests/test_percpu_refcount.c
 F:	lib/tests/test_pid_allocation.c
 F:	lib/tests/test_pid_association.c
@@ -24948,6 +24951,7 @@ F:	rust/kernel/percpu_allocator_state.rs
 F:	rust/kernel/slab_sheaf_state.rs
 F:	rust/kernel/swap_slot_state.rs
 F:	rust/kernel/vmalloc_space_state.rs
+F:	rust/kernel/writeback_io_state.rs
 F:	rust/kernel/percpu_refcount.rs
 F:	rust/kernel/ptrace_stop_continue.rs
 F:	rust/kernel/rcu_callback_lifecycle.rs

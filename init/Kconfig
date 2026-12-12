@@ -4495,6 +4495,25 @@ config RUST_WRITEBACK_FLUSHER
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_WRITEBACK_IO_STATE
+	bool "Rust implementation of writeback work state"
+	depends on RUST && RUST_WRITEBACK_FLUSHER
+	default y
+	help
+	  Use Rust to define writeback work selection, completion, execution
+	  order, running state, background starts, flusher wakeups, and inode
+	  sync entries.
+
+	  C retains writeback layouts, intrusive lists, locks, workqueues,
+	  inode and page execution, filesystem callbacks, accounting,
+	  tracepoints, and the complete fallback.
+
+	  The complete C implementation remains available when this option is
+	  disabled.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_FOLIO_WRITEBACK
 	bool "Rust implementation of folio dirty and writeback state"
 	depends on RUST && MMU

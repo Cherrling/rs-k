@@ -231,6 +231,8 @@ mod folio_page_cache_state;
 mod reclaim_migration_writeback_state;
 #[cfg(CONFIG_RUST_WRITEBACK_FLUSHER)]
 mod writeback_flusher;
+#[cfg(CONFIG_RUST_WRITEBACK_IO_STATE)]
+mod writeback_io_state;
 #[cfg(CONFIG_RUST_FOLIO_WRITEBACK)]
 mod folio_writeback;
 #[cfg(CONFIG_RUST_FIND_BIT)]

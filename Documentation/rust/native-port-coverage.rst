@@ -11018,6 +11018,37 @@ shared resize, driver tag, unique tag, failure recovery, deterministic wait
 wakeup, and four shared hardware queues. Production SMP1 and SMP4 load the
 ordinary ABI module and reject the unexported entries at modpost.
 
+Native writeback work state
+---------------------------
+
+Status: ``migrated``.
+
+Evidence: :doc:`native-wave6-writeback-io-state`.
+
+Rust directly defines ``finish_writeback_work()``, ``get_next_work_item()``,
+``wb_do_writeback()``, ``wb_workfn()``, ``wb_start_writeback()``,
+``wb_start_background_writeback()``, ``wb_wait_for_completion()``,
+``wakeup_flusher_threads_bdi()``, ``wakeup_flusher_threads()``,
+``write_inode_now()``, and ``sync_inode_metadata()``. Rust owns FIFO work
+selection, completion publication, auto-free ordering, execution order,
+running state, start-all admission, background starts, flusher traversal,
+rescue selection, delayed wakeups, and inode error propagation.
+
+C retains writeback, inode, work, completion, and BDI layouts. C also retains
+intrusive lists, locks, workqueues, RCU, page and inode execution, filesystem
+callbacks, dirty thresholds, accounting, tracing, and the complete C fallback.
+Two entries remain ordinary exports and nine remain unexported.
+
+Test: Native, KASAN, KCSAN, and PREEMPT_RT with lockdep pass ten cases on SMP1
+and SMP4. Fallback and C-only pass six behavior cases. Coverage includes
+completion waits, FIFO draining, running-bit cleanup, start-all admission,
+background and flusher starts, clean inode writes, metadata sync errors, empty
+BDI traversal, and four concurrent workers. Adjacent dirty-inode selection,
+folio writeback, page-cache, readahead, and writeback-work suites pass seven,
+nine, fourteen, eight, and ten cases on both CPU counts. Production SMP1 and
+SMP4 load the ordinary ABI module and reject all nine unexported entries at
+modpost.
+
 Pending inventory
 -----------------
 
