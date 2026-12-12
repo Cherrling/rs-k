@@ -24611,6 +24611,7 @@ F:	Documentation/rust/native-wave6-stage-k.rst
 F:	Documentation/rust/native-wave6-stage-l.rst
 F:	Documentation/rust/native-wave6-stage-m.rst
 F:	Documentation/rust/native-wave6-swap-slot-state.rst
+F:	Documentation/rust/native-wave6-timerfd-state.rst
 F:	Documentation/rust/native-wave6-unshare-setns-state.rst
 F:	Documentation/rust/native-wave6-user-namespace-state.rst
 F:	Documentation/rust/native-wave6-vmalloc-space-state.rst

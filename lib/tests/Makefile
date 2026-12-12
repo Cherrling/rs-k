@@ -29,6 +29,7 @@ obj-$(CONFIG_FILEMAP_READAHEAD_KUNIT_TEST) += filemap_readahead_kunit.o
 obj-$(CONFIG_WRITEBACK_FLUSHER_KUNIT_TEST) += writeback_flusher_kunit.o
 obj-$(CONFIG_WRITEBACK_IO_STATE_KUNIT_TEST) += test_writeback_io_state.o
 obj-$(CONFIG_ITIMER_KUNIT_TEST) += test_itimer.o
+obj-$(CONFIG_TIMERFD_STATE_KUNIT_TEST) += test_timerfd_state.o
 obj-$(CONFIG_HRTIMER_KUNIT_TEST) += test_hrtimer_core.o
 obj-$(CONFIG_SCHED_WAKE_KUNIT_TEST) += test_sched_wake.o
 obj-$(CONFIG_SCHED_RQ_LOCK_KUNIT_TEST) += test_sched_rq_lock.o

@@ -23,10 +23,14 @@
 #include <linux/hrtimer.h>
 #include <linux/anon_inodes.h>
 #include <linux/timerfd.h>
+#include <linux/timerfd-state-rust.h>
 #include <linux/syscalls.h>
 #include <linux/compat.h>
 #include <linux/rcupdate.h>
 #include <linux/time_namespace.h>
+#ifdef CONFIG_TIMERFD_STATE_KUNIT_TEST
+#include <linux/hrtimer_bases.h>
+#endif
 
 struct timerfd_ctx {
 	union {
@@ -55,6 +59,7 @@ static inline bool isalarm(struct timerfd_ctx *ctx)
 		ctx->clockid == CLOCK_BOOTTIME_ALARM;
 }
 
+#ifndef CONFIG_RUST_TIMERFD_STATE
 static void __timerfd_triggered(struct timerfd_ctx *ctx)
 {
 	lockdep_assert_held(&ctx->wqh.lock);
@@ -74,6 +79,7 @@ static void timerfd_triggered(struct timerfd_ctx *ctx)
 	guard(spinlock_irqsave)(&ctx->wqh.lock);
 	__timerfd_triggered(ctx);
 }
+#endif /* !CONFIG_RUST_TIMERFD_STATE */
 
 static enum hrtimer_restart timerfd_tmrproc(struct hrtimer *htmr)
 {
@@ -143,6 +149,7 @@ static void __timerfd_remove_cancel(struct timerfd_ctx *ctx)
 	}
 }
 
+#ifndef CONFIG_RUST_TIMERFD_STATE
 static void timerfd_remove_cancel(struct timerfd_ctx *ctx)
 {
 	spin_lock(&ctx->cancel_lock);
@@ -266,7 +273,9 @@ static int timerfd_setup(struct timerfd_ctx *ctx, int flags,
 	ctx->settime_flags = flags & TFD_SETTIME_FLAGS;
 	return 0;
 }
+#endif /* !CONFIG_RUST_TIMERFD_STATE */
 
+#ifndef CONFIG_RUST_TIMERFD_STATE
 static int timerfd_release(struct inode *inode, struct file *file)
 {
 	struct timerfd_ctx *ctx = file->private_data;
@@ -280,7 +289,9 @@ static int timerfd_release(struct inode *inode, struct file *file)
 	kfree_rcu(ctx, rcu);
 	return 0;
 }
+#endif /* !CONFIG_RUST_TIMERFD_STATE */
 
+#ifndef CONFIG_RUST_TIMERFD_STATE
 static __poll_t timerfd_poll(struct file *file, poll_table *wait)
 {
 	struct timerfd_ctx *ctx = file->private_data;
@@ -347,6 +358,7 @@ static ssize_t timerfd_read_iter(struct kiocb *iocb, struct iov_iter *to)
 	}
 	return res;
 }
+#endif /* !CONFIG_RUST_TIMERFD_STATE */
 
 #ifdef CONFIG_PROC_FS
 static void timerfd_show(struct seq_file *m, struct file *file)
@@ -421,14 +433,13 @@ static const struct file_operations timerfd_fops = {
 	.unlocked_ioctl	= timerfd_ioctl,
 };
 
-SYSCALL_DEFINE2(timerfd_create, int, clockid, int, flags)
+static long timerfd_create_entry(int clockid, int flags)
 {
+#ifdef CONFIG_RUST_TIMERFD_STATE
+	return rust_timerfd_create(clockid, flags);
+#else
 	struct timerfd_ctx *ctx __free(kfree) = NULL;
 	int ret;
-
-	/* Check the TFD_* constants for consistency.  */
-	BUILD_BUG_ON(TFD_CLOEXEC != O_CLOEXEC);
-	BUILD_BUG_ON(TFD_NONBLOCK != O_NONBLOCK);
 
 	if ((flags & ~TFD_CREATE_FLAGS) ||
 	    (clockid != CLOCK_MONOTONIC &&
@@ -468,8 +479,19 @@ SYSCALL_DEFINE2(timerfd_create, int, clockid, int, flags)
 	if (ret >= 0)
 		retain_and_null_ptr(ctx);
 	return ret;
+#endif
 }
 
+SYSCALL_DEFINE2(timerfd_create, int, clockid, int, flags)
+{
+	/* Check the TFD_* constants for consistency.  */
+	BUILD_BUG_ON(TFD_CLOEXEC != O_CLOEXEC);
+	BUILD_BUG_ON(TFD_NONBLOCK != O_NONBLOCK);
+
+	return timerfd_create_entry(clockid, flags);
+}
+
+#ifndef CONFIG_RUST_TIMERFD_STATE
 static int do_timerfd_settime(int ufd, int flags, 
 		const struct itimerspec64 *new,
 		struct itimerspec64 *old)
@@ -563,11 +585,15 @@ static int do_timerfd_gettime(int ufd, struct itimerspec64 *t)
 	spin_unlock_irq(&ctx->wqh.lock);
 	return 0;
 }
+#endif /* !CONFIG_RUST_TIMERFD_STATE */
 
-SYSCALL_DEFINE4(timerfd_settime, int, ufd, int, flags,
-		const struct __kernel_itimerspec __user *, utmr,
-		struct __kernel_itimerspec __user *, otmr)
+static long timerfd_settime_entry(int ufd, int flags,
+				  const struct __kernel_itimerspec __user *utmr,
+				  struct __kernel_itimerspec __user *otmr)
 {
+#ifdef CONFIG_RUST_TIMERFD_STATE
+	return rust_timerfd_settime(ufd, flags, utmr, otmr);
+#else
 	struct itimerspec64 new, old;
 	int ret;
 
@@ -578,17 +604,36 @@ SYSCALL_DEFINE4(timerfd_settime, int, ufd, int, flags,
 		return ret;
 	if (otmr && put_itimerspec64(&old, otmr))
 		return -EFAULT;
-
 	return ret;
+#endif
 }
 
-SYSCALL_DEFINE2(timerfd_gettime, int, ufd, struct __kernel_itimerspec __user *, otmr)
+static long timerfd_gettime_entry(int ufd,
+				  struct __kernel_itimerspec __user *otmr)
 {
-	struct itimerspec64 kotmr;
-	int ret = do_timerfd_gettime(ufd, &kotmr);
+#ifdef CONFIG_RUST_TIMERFD_STATE
+	return rust_timerfd_gettime(ufd, otmr);
+#else
+	struct itimerspec64 value;
+	int ret = do_timerfd_gettime(ufd, &value);
+
 	if (ret)
 		return ret;
-	return put_itimerspec64(&kotmr, otmr) ? -EFAULT : 0;
+	return put_itimerspec64(&value, otmr) ? -EFAULT : 0;
+#endif
+}
+
+SYSCALL_DEFINE4(timerfd_settime, int, ufd, int, flags,
+		const struct __kernel_itimerspec __user *, utmr,
+		struct __kernel_itimerspec __user *, otmr)
+{
+	return timerfd_settime_entry(ufd, flags, utmr, otmr);
+}
+
+SYSCALL_DEFINE2(timerfd_gettime, int, ufd, struct __kernel_itimerspec __user *,
+		otmr)
+{
+	return timerfd_gettime_entry(ufd, otmr);
 }
 
 #ifdef CONFIG_COMPAT_32BIT_TIME
@@ -619,3 +664,347 @@ SYSCALL_DEFINE2(timerfd_gettime32, int, ufd,
 	return put_old_itimerspec32(&kotmr, otmr) ? -EFAULT : 0;
 }
 #endif
+
+#ifdef CONFIG_RUST_TIMERFD_STATE
+
+struct file *rust_helper_timerfd_fdget(unsigned int ufd, struct fd *out)
+{
+	*out = fdget(ufd);
+	return fd_file(*out);
+}
+
+void rust_helper_timerfd_fdput(struct fd *out)
+{
+	fdput(*out);
+}
+
+bool rust_helper_timerfd_file_is_ctx(struct file *file)
+{
+	return file && file->f_op == &timerfd_fops;
+}
+
+struct timerfd_ctx *rust_helper_timerfd_file_ctx(struct file *file)
+{
+	return file->private_data;
+}
+
+unsigned int rust_helper_timerfd_file_flags(struct file *file)
+{
+	return file->f_flags;
+}
+
+unsigned int rust_helper_timerfd_iocb_flags(struct kiocb *iocb)
+{
+	return iocb->ki_flags;
+}
+
+size_t rust_helper_timerfd_iter_count(struct iov_iter *iter)
+{
+	return iov_iter_count(iter);
+}
+
+size_t rust_helper_timerfd_copy_to_iter(const void *src, size_t size,
+					struct iov_iter *iter)
+{
+	return copy_to_iter(src, size, iter);
+}
+
+bool rust_helper_timerfd_itimer_valid(const struct itimerspec64 *ktmr)
+{
+	return itimerspec64_valid(ktmr);
+}
+
+int rust_helper_timerfd_get_itimerspec64(struct itimerspec64 *dst,
+					 const void __user *src)
+{
+	return get_itimerspec64(dst, src);
+}
+
+int rust_helper_timerfd_put_itimerspec64(const struct itimerspec64 *src,
+					 void __user *dst)
+{
+	return put_itimerspec64(src, dst);
+}
+
+ktime_t rust_helper_timerfd_timespec_to_ktime(const struct timespec64 *ts)
+{
+	return timespec64_to_ktime(*ts);
+}
+
+void rust_helper_timerfd_ktime_to_timespec(struct timespec64 *ts, ktime_t value)
+{
+	*ts = ktime_to_timespec64(value);
+}
+
+ktime_t rust_helper_timerfd_mono_to_real(void)
+{
+	return ktime_mono_to_real(0);
+}
+
+ktime_t rust_helper_timerfd_timens_to_host(int clockid, ktime_t value)
+{
+	return timens_ktime_to_host(clockid, value);
+}
+
+int rust_helper_timerfd_create_install(int clockid, unsigned int flags)
+{
+	struct timerfd_ctx *ctx;
+	int ret;
+
+	ctx = kzalloc_obj(*ctx);
+	if (!ctx)
+		return -ENOMEM;
+
+	init_waitqueue_head(&ctx->wqh);
+	spin_lock_init(&ctx->cancel_lock);
+	ctx->clockid = clockid;
+	ctx->moffs = ktime_mono_to_real(0);
+
+	if (isalarm(ctx))
+		alarm_init(&ctx->t.alarm,
+			   clockid == CLOCK_REALTIME_ALARM ? ALARM_REALTIME :
+							     ALARM_BOOTTIME,
+			   timerfd_alarmproc);
+	else
+		hrtimer_setup(&ctx->t.tmr, timerfd_tmrproc, clockid,
+			      HRTIMER_MODE_ABS);
+
+	ret = FD_ADD(flags & TFD_SHARED_FCNTL_FLAGS,
+		     anon_inode_getfile_fmode("[timerfd]", &timerfd_fops, ctx,
+					      O_RDWR | (flags &
+							TFD_SHARED_FCNTL_FLAGS),
+					      FMODE_NOWAIT));
+	if (ret < 0)
+		kfree(ctx);
+	else
+		retain_and_null_ptr(ctx);
+
+	return ret;
+}
+
+void rust_helper_timerfd_lock(struct timerfd_ctx *ctx, unsigned long *flags)
+{
+	spin_lock_irqsave(&ctx->wqh.lock, *flags);
+}
+
+void rust_helper_timerfd_unlock(struct timerfd_ctx *ctx, unsigned long flags)
+{
+	spin_unlock_irqrestore(&ctx->wqh.lock, flags);
+}
+
+void rust_helper_timerfd_assert_locked(struct timerfd_ctx *ctx)
+{
+	lockdep_assert_held(&ctx->wqh.lock);
+}
+
+int rust_helper_timerfd_wait_locked(struct timerfd_ctx *ctx)
+{
+	return wait_event_interruptible_locked_irq(ctx->wqh, ctx->ticks);
+}
+
+void rust_helper_timerfd_poll_wait(struct file *file, struct timerfd_ctx *ctx,
+				   poll_table *wait)
+{
+	poll_wait(file, &ctx->wqh, wait);
+}
+
+void rust_helper_timerfd_wake_locked(struct timerfd_ctx *ctx)
+{
+	wake_up_locked_poll(&ctx->wqh, EPOLLIN);
+}
+
+int rust_helper_timerfd_clockid(struct timerfd_ctx *ctx)
+{
+	return ctx->clockid;
+}
+
+bool rust_helper_timerfd_is_alarm(struct timerfd_ctx *ctx)
+{
+	return isalarm(ctx);
+}
+
+u64 rust_helper_timerfd_ticks(struct timerfd_ctx *ctx)
+{
+	return ctx->ticks;
+}
+
+void rust_helper_timerfd_set_ticks(struct timerfd_ctx *ctx, u64 ticks)
+{
+	ctx->ticks = ticks;
+}
+
+u16 rust_helper_timerfd_expired(struct timerfd_ctx *ctx)
+{
+	return ctx->expired;
+}
+
+void rust_helper_timerfd_set_expired(struct timerfd_ctx *ctx, u16 expired)
+{
+	ctx->expired = expired;
+}
+
+ktime_t rust_helper_timerfd_interval(struct timerfd_ctx *ctx)
+{
+	return ctx->tintv;
+}
+
+void rust_helper_timerfd_set_interval(struct timerfd_ctx *ctx, ktime_t value)
+{
+	ctx->tintv = value;
+}
+
+ktime_t rust_helper_timerfd_moffs(struct timerfd_ctx *ctx)
+{
+	return ctx->moffs;
+}
+
+void rust_helper_timerfd_set_moffs(struct timerfd_ctx *ctx, ktime_t value)
+{
+	ctx->moffs = value;
+}
+
+void rust_helper_timerfd_set_settime_flags(struct timerfd_ctx *ctx, u16 flags)
+{
+	ctx->settime_flags = flags;
+}
+
+bool rust_helper_timerfd_might_cancel(struct timerfd_ctx *ctx)
+{
+	return ctx->might_cancel;
+}
+
+void rust_helper_timerfd_update_cancel(struct timerfd_ctx *ctx, bool cancel)
+{
+	spin_lock(&ctx->cancel_lock);
+	if (cancel) {
+		if (!ctx->might_cancel) {
+			ctx->might_cancel = true;
+			spin_lock(&cancel_lock);
+			list_add_rcu(&ctx->clist, &cancel_list);
+			spin_unlock(&cancel_lock);
+		}
+	} else {
+		__timerfd_remove_cancel(ctx);
+	}
+	spin_unlock(&ctx->cancel_lock);
+}
+
+void rust_helper_timerfd_timer_init(struct timerfd_ctx *ctx, bool relative)
+{
+	if (isalarm(ctx))
+		alarm_init(&ctx->t.alarm,
+			   ctx->clockid == CLOCK_REALTIME_ALARM ?
+				   ALARM_REALTIME :
+				   ALARM_BOOTTIME,
+			   timerfd_alarmproc);
+	else
+		hrtimer_setup(&ctx->t.tmr, timerfd_tmrproc, ctx->clockid,
+			      relative ? HRTIMER_MODE_REL : HRTIMER_MODE_ABS);
+}
+
+bool rust_helper_timerfd_timer_start(struct timerfd_ctx *ctx, ktime_t expires,
+				     bool relative)
+{
+	if (isalarm(ctx))
+		return alarm_start_timer(&ctx->t.alarm, expires, relative);
+
+	return hrtimer_start_range_ns_user(&ctx->t.tmr, expires, 0,
+					   relative ? HRTIMER_MODE_REL :
+						      HRTIMER_MODE_ABS);
+}
+
+int rust_helper_timerfd_timer_try_cancel(struct timerfd_ctx *ctx)
+{
+	if (isalarm(ctx))
+		return alarm_try_to_cancel(&ctx->t.alarm);
+	return hrtimer_try_to_cancel(&ctx->t.tmr);
+}
+
+void rust_helper_timerfd_timer_cancel_wait(struct timerfd_ctx *ctx)
+{
+	if (isalarm(ctx))
+		hrtimer_cancel_wait_running(&ctx->t.alarm.timer);
+	else
+		hrtimer_cancel_wait_running(&ctx->t.tmr);
+}
+
+void rust_helper_timerfd_timer_cancel(struct timerfd_ctx *ctx)
+{
+	if (isalarm(ctx))
+		alarm_cancel(&ctx->t.alarm);
+	else
+		hrtimer_cancel(&ctx->t.tmr);
+}
+
+u64 rust_helper_timerfd_timer_forward(struct timerfd_ctx *ctx, ktime_t value)
+{
+	if (isalarm(ctx))
+		return alarm_forward_now(&ctx->t.alarm, value);
+	return hrtimer_forward_now(&ctx->t.tmr, value);
+}
+
+ktime_t rust_helper_timerfd_timer_remaining(struct timerfd_ctx *ctx)
+{
+	if (isalarm(ctx))
+		return alarm_expires_remaining(&ctx->t.alarm);
+	return hrtimer_expires_remaining_adjusted(&ctx->t.tmr);
+}
+
+ktime_t rust_helper_timerfd_timer_expires(struct timerfd_ctx *ctx)
+{
+	if (isalarm(ctx))
+		return alarm_get_expires(&ctx->t.alarm);
+	return hrtimer_get_expires(&ctx->t.tmr);
+}
+
+void rust_helper_timerfd_free(struct timerfd_ctx *ctx)
+{
+	kfree_rcu(ctx, rcu);
+}
+
+#endif /* CONFIG_RUST_TIMERFD_STATE */
+
+#ifdef CONFIG_TIMERFD_STATE_KUNIT_TEST
+
+long timerfd_state_test_create(int clockid, int flags)
+{
+	return timerfd_create_entry(clockid, flags);
+}
+
+int timerfd_state_test_settime(int ufd, int flags,
+			       const struct itimerspec64 *new,
+			       struct itimerspec64 *old)
+{
+	return do_timerfd_settime(ufd, flags, new, old);
+}
+
+int timerfd_state_test_gettime(int ufd, struct itimerspec64 *value)
+{
+	return do_timerfd_gettime(ufd, value);
+}
+
+int timerfd_state_test_timer_clockid(int ufd)
+{
+	CLASS(fd, f)(ufd);
+
+	if (fd_empty(f))
+		return -EBADF;
+	if (fd_file(f)->f_op != &timerfd_fops)
+		return -EINVAL;
+
+	return ((struct timerfd_ctx *)fd_file(f)->private_data)
+		->t.tmr.base->clockid;
+}
+
+long timerfd_test_settime_user(int ufd, int flags, const void __user *utmr,
+			       void __user *otmr)
+{
+	return timerfd_settime_entry(ufd, flags, utmr, otmr);
+}
+
+long timerfd_test_gettime_user(int ufd, void __user *otmr)
+{
+	return timerfd_gettime_entry(ufd, otmr);
+}
+
+#endif /* CONFIG_TIMERFD_STATE_KUNIT_TEST */

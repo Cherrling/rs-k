@@ -307,7 +307,7 @@ Stage N moves timer delivery and timekeeping read paths.
      - Status
    * - ``timerfd-state``
      - Timerfd expiration, read, and reprogram state
-     - Pending
+     - Complete
    * - ``alarmtimer-state``
      - Alarm timer selection, delivery, and cancellation state
      - Pending
@@ -323,6 +323,9 @@ Stage N moves timer delivery and timekeeping read paths.
    * - ``timekeeping-read-state``
      - Time snapshot, sequence, and fallback read state
      - Pending
+
+Forty-three of the 60 mandatory packages are complete. The first Stage N
+package is recorded in :doc:`native-wave6-timerfd-state`.
 
 Stage O: socket and transport state
 -----------------------------------

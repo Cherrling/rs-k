@@ -304,6 +304,8 @@ mod tasklet_lifecycle;
 mod eventpoll_ready_list;
 #[cfg(CONFIG_RUST_ITIMER)]
 mod itimer_core;
+#[cfg(CONFIG_RUST_TIMERFD_STATE)]
+mod timerfd_state;
 pub mod jump_label;
 #[cfg(CONFIG_RUST_KFIFO)]
 mod kfifo;

@@ -1583,6 +1583,44 @@ Native scheduler utilization clamp state
   each entry in every configuration class and a clean focused, adjacent,
   diagnostic, ABI, and symbol matrix.
 
+Native timerfd state
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-wave6-timerfd-state`.
+
+  Rust directly defines ``timerfd_triggered()``, ``timerfd_setup_cancel()``,
+  ``timerfd_canceled()``, ``timerfd_get_remaining()``,
+  ``timerfd_restart()``, ``timerfd_setup()``, ``timerfd_release()``,
+  ``timerfd_poll()``, ``timerfd_read_iter()``, ``do_timerfd_settime()``,
+  ``do_timerfd_gettime()``, ``rust_timerfd_create()``,
+  ``rust_timerfd_settime()``, and ``rust_timerfd_gettime()``. Rust owns
+  create validation, cancellation registration, expiration accounting,
+  restart selection, timer setup, poll, read, release, settime, and gettime
+  transitions. C retains the shared layouts, waitqueue and cancellation-list
+  locks, hrtimer and alarm primitives, descriptor installation, user copies,
+  callbacks, architecture syscall wrappers, and the complete fallback.
+  Forty-four narrow helpers expose one low-level operation each.
+
+  Test: Native, KASAN, KCSAN, and PREEMPT_RT with lockdep pass thirteen
+  focused cases at SMP4 and SMP1. Fallback and C-only configurations pass
+  nine descriptor and concurrency cases. Coverage includes relative realtime
+  clock-base selection, direct user copies, one-shot and periodic expiration,
+  read and poll, replacement, cancellation, failure injection, stage counters,
+  and four concurrent workers.
+
+  Symbol inspection shows all fourteen production entries in native
+  ``rust/kernel.o``. Native ``fs/built-in.a`` defines none of them and
+  retains the helper boundary. Fallback and C-only retain the C definitions
+  and no Rust production definitions. Automatic Rust export metadata excludes
+  the production entries and test helpers.
+
+  Risk: A create error can accept an invalid clock or miss an alarm
+  capability check. A restart error can lose a periodic tick or use the wrong
+  timer mode. A read error can copy under the timerfd lock or rearm a canceled
+  wait. The exit condition is one production definition for each entry in
+  every configuration class and a clean focused, adjacent, diagnostic, ABI,
+  and symbol matrix.
+
 RT-mutex PI transition
   Status: ``migrated``.
 

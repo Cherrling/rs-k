@@ -5737,6 +5737,23 @@ config RUST_ITIMER
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_TIMERFD_STATE
+	bool "Rust implementation of timerfd state"
+	depends on RUST && TIMERFD
+	default y
+	help
+	  Use Rust to directly define timerfd creation, cancellation,
+	  expiration accounting, rearming, polling, read, settime, gettime,
+	  and release state. Rust owns the timerfd state machine and all
+	  descriptor operations.
+
+	  Timer, waitqueue, and cancellation-list layouts, locks, timer and
+	  alarm primitives, descriptor installation, user copies, callbacks,
+	  and the complete fallback remain in C.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_POSIX_ITIMER_STATE
 	bool "Rust implementation of POSIX interval timer state"
 	depends on RUST_ITIMER

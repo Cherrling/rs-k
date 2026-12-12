@@ -2692,6 +2692,22 @@ config ITIMER_KUNIT_TEST
 
 	  If unsure, say N.
 
+config TIMERFD_STATE_KUNIT_TEST
+	bool "KUnit test for timerfd state" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y && TIMERFD
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit tests for timerfd creation, settime,
+	  gettime, expiration, read, poll, periodic rearming, cancellation,
+	  repeated replacement, concurrent descriptor operations, stage
+	  counters, and failure injection.
+
+	  The behavior tests run with either the C implementation or the
+	  native Rust implementation selected. The native implementation adds
+	  decision, transition, stage-counter, and failure cases.
+
+	  If unsure, say N.
+
 config HRTIMER_KUNIT_TEST
 	bool "KUnit test for hrtimer queue state" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y

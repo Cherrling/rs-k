@@ -2468,6 +2468,30 @@ rust_unexported_symbols := \
 	hrtimer_get_next_event \
 	hrtimer_next_event_without \
 	hrtimer_cancel_wait_running \
+	timerfd_triggered \
+	timerfd_setup_cancel \
+	timerfd_canceled \
+	timerfd_get_remaining \
+	timerfd_restart \
+	timerfd_setup \
+	timerfd_release \
+	timerfd_poll \
+	timerfd_read_iter \
+	do_timerfd_settime \
+	do_timerfd_gettime \
+	rust_timerfd_create \
+	rust_timerfd_settime \
+	rust_timerfd_gettime \
+	rust_timerfd_state_test_reset \
+	rust_timerfd_state_test_count \
+	rust_timerfd_state_test_failure_count \
+	rust_timerfd_state_test_fail_next \
+	rust_timerfd_state_test_create \
+	rust_timerfd_state_test_cancel \
+	rust_timerfd_state_test_trigger \
+	rust_timerfd_state_test_cancel_state \
+	rust_timerfd_state_test_read \
+	rust_timerfd_state_test_observe_all \
 	futex_wake \
 	futex_wake_op \
 	__futex_wait \

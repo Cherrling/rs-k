@@ -3072,6 +3072,71 @@ All twenty-one production entries remain unexported. The helpers, Rust test
 controls, and KUnit suite remain unexported. The complete C implementation is
 selected by ``CONFIG_RUST_SCHED_UCLAMP_STATE=n``.
 
+Timerfd state
+-------------
+
+The package document is :doc:`native-wave6-timerfd-state`.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - Timerfd, hrtimer, alarm, file, iterator, and itimerspec layouts
+     - Time and VFS
+     - Shared descriptor, timer, callback, and user-copy storage
+     - Focused, adjacent, and diagnostic matrices
+   * - Waitqueue and cancellation-list locks
+     - Time and Locking
+     - Existing expiration and clock-change lock order
+     - Read, settime, cancellation, and lockdep cases
+   * - Hrtimer and alarm operations
+     - Time
+     - Existing clock-base, expiration, cancellation, and forward primitives
+     - One-shot, periodic, and realtime cases
+   * - Descriptor installation and release
+     - VFS
+     - Existing file descriptor and RCU lifetime contract
+     - Lifecycle, concurrent, and production checks
+   * - User itimerspec copies
+     - Time and VFS
+     - Existing user-access and compatibility-format boundary
+     - Invalid input, output, and 32-bit compatibility checks
+   * - Timer callbacks and file operations
+     - Time and VFS
+     - Existing callback and file-operation ABI
+     - Expiration, poll, read, release, and adjacent cases
+   * - Architecture syscall wrappers
+     - Architecture
+     - Existing syscall ABI and compatibility convention
+     - Native, fallback, C-only, and ABI checks
+   * - Complete C fallback
+     - Time
+     - Disabled and C-only builds
+     - Fallback and C-only suites
+   * - Native test controls and KUnit suite
+     - Time
+     - Observe decisions and consume injected failures
+     - Native focused suite
+
+The layout risk is a timerfd, hrtimer, alarm, file, iterator, or itimerspec
+offset mismatch. The cancellation risk is a stale list entry, missed clock
+change, or canceled read that rearms. The timer risk is a lost periodic tick,
+double expiration, or the wrong relative or absolute mode. The read risk is a
+tick copied under the waitqueue lock or a canceled read that consumes state.
+
+The forty-four helpers must retain one layout read, field update, lock
+operation, time conversion, user copy, descriptor operation, timer operation,
+callback handoff, or release operation. A helper must not select create
+validity, cancellation policy, restart policy, poll readiness, read accounting,
+timer replacement, or release order.
+
+All fourteen production entries remain unexported. The helpers, Rust test
+controls, and KUnit suite remain unexported. The complete C implementation is
+selected by ``CONFIG_RUST_TIMERFD_STATE=n``.
+
 Pending boundaries
 ------------------
 
