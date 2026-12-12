@@ -108,6 +108,10 @@ static int futex_requeue_test_pi_waiter_fn(void *data)
 			waiter->uaddr2, FUTEX_UNLOCK_PI | FUTEX_PRIVATE_FLAG, 0,
 			NULL, NULL, 0, 0);
 	complete(&waiter->done);
+
+	/* Release PI state while the private futex address space is attached. */
+	futex_exit_exec_release(current);
+	futex_exec_done(current);
 	kthread_unuse_mm(waiter->mm);
 
 	while (!kthread_should_stop())

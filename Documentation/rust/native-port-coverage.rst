@@ -11243,6 +11243,15 @@ with one design skip and 73 SMP4 cases. Production loaded 10 positive ABI
 modules and rejected nine negative modules at modpost and runtime. Stage L is
 recorded in :doc:`native-wave6-stage-l`.
 
+The integrated Stage M gate reran all six Stage M suites in Native, Fallback,
+C-only, KASAN, KCSAN, and PREEMPT_RT with lockdep. Each configuration ran at
+SMP1 and SMP4. The 12 configuration and CPU cells selected 668 Stage M cases
+and passed all 668. The RT gate exposed and fixed a test-only PI requeue waiter
+lifetime defect. The corrected suite passed three consecutive SMP1 runs and
+the SMP4 run. KASAN retained only the known pre-scheduler x86
+interrupt-controller boot report. KCSAN and lockdep reported no diagnostic.
+Stage M is recorded in :doc:`native-wave6-stage-m`.
+
 Pending inventory
 -----------------
 
