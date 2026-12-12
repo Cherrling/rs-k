@@ -12,6 +12,7 @@ struct sched_class;
 struct sched_domain;
 struct sched_entity;
 struct cfs_rq;
+struct cfs_bandwidth;
 struct sched_attr;
 struct sched_dl_entity;
 struct dl_bw;
@@ -910,6 +911,198 @@ bool rust_sched_fair_runtime_test_should_fail(u32 stage);
 #endif
 
 #endif /* CONFIG_RUST_SCHED_FAIR_RUNTIME_ACCOUNTING */
+
+#ifdef CONFIG_RUST_SCHED_CFS_BANDWIDTH_STATE
+
+#define RUST_SCHED_CFS_BANDWIDTH_RUNTIME_INF ((u64)U64_MAX)
+#define RUST_SCHED_CFS_BANDWIDTH_MIN_RQ_RUNTIME ((u64)1000000ULL)
+#define RUST_SCHED_CFS_BANDWIDTH_MIN_EXPIRATION ((u64)2000000ULL)
+#define RUST_SCHED_CFS_BANDWIDTH_SLACK_PERIOD ((u64)5000000ULL)
+
+#define RUST_SCHED_CFS_BANDWIDTH_ASSIGN_START 0x01
+#define RUST_SCHED_CFS_BANDWIDTH_ASSIGN_CONSUME 0x02
+#define RUST_SCHED_CFS_BANDWIDTH_ASSIGN_INFINITE 0x04
+
+#define RUST_SCHED_CFS_BANDWIDTH_PERIOD_REFILL 0x01
+#define RUST_SCHED_CFS_BANDWIDTH_PERIOD_DEACTIVATE 0x02
+#define RUST_SCHED_CFS_BANDWIDTH_PERIOD_IDLE 0x04
+#define RUST_SCHED_CFS_BANDWIDTH_PERIOD_DISTRIBUTE 0x08
+
+#define RUST_SCHED_CFS_BANDWIDTH_RETURN_LOCK 0x01
+#define RUST_SCHED_CFS_BANDWIDTH_RETURN_BURST 0x02
+#define RUST_SCHED_CFS_BANDWIDTH_RETURN_SLACK 0x04
+
+#define RUST_SCHED_CFS_BANDWIDTH_STAGE_REFILL_ENTRY 0
+#define RUST_SCHED_CFS_BANDWIDTH_STAGE_REFILL_QUOTA 1
+#define RUST_SCHED_CFS_BANDWIDTH_STAGE_REFILL_ADD 2
+#define RUST_SCHED_CFS_BANDWIDTH_STAGE_REFILL_SNAP 3
+#define RUST_SCHED_CFS_BANDWIDTH_STAGE_REFILL_CLAMP 4
+#define RUST_SCHED_CFS_BANDWIDTH_STAGE_ASSIGN_ENTRY 5
+#define RUST_SCHED_CFS_BANDWIDTH_STAGE_ASSIGN_AMOUNT 6
+#define RUST_SCHED_CFS_BANDWIDTH_STAGE_ASSIGN_START 7
+#define RUST_SCHED_CFS_BANDWIDTH_STAGE_ASSIGN_COMPLETE 8
+#define RUST_SCHED_CFS_BANDWIDTH_STAGE_ACCOUNT_ENTRY 9
+#define RUST_SCHED_CFS_BANDWIDTH_STAGE_ACCOUNT_DOCK 10
+#define RUST_SCHED_CFS_BANDWIDTH_STAGE_ACCOUNT_THROTTLE 11
+#define RUST_SCHED_CFS_BANDWIDTH_STAGE_THROTTLE_ENTRY 12
+#define RUST_SCHED_CFS_BANDWIDTH_STAGE_THROTTLE_TARGET 13
+#define RUST_SCHED_CFS_BANDWIDTH_STAGE_THROTTLE_ASSIGN 14
+#define RUST_SCHED_CFS_BANDWIDTH_STAGE_THROTTLE_LIST 15
+#define RUST_SCHED_CFS_BANDWIDTH_STAGE_THROTTLE_HIERARCHY 16
+#define RUST_SCHED_CFS_BANDWIDTH_STAGE_THROTTLE_COMMIT 17
+#define RUST_SCHED_CFS_BANDWIDTH_STAGE_UNTHROTTLE_ENTRY 18
+#define RUST_SCHED_CFS_BANDWIDTH_STAGE_UNTHROTTLE_RUNTIME 19
+#define RUST_SCHED_CFS_BANDWIDTH_STAGE_UNTHROTTLE_LIST 20
+#define RUST_SCHED_CFS_BANDWIDTH_STAGE_UNTHROTTLE_HIERARCHY 21
+#define RUST_SCHED_CFS_BANDWIDTH_STAGE_UNTHROTTLE_FINISH 22
+#define RUST_SCHED_CFS_BANDWIDTH_STAGE_PERIOD_ENTRY 23
+#define RUST_SCHED_CFS_BANDWIDTH_STAGE_PERIOD_REFILL 24
+#define RUST_SCHED_CFS_BANDWIDTH_STAGE_PERIOD_DISTRIBUTE 25
+#define RUST_SCHED_CFS_BANDWIDTH_STAGE_PERIOD_COMPLETE 26
+#define RUST_SCHED_CFS_BANDWIDTH_STAGE_SLACK_ENTRY 27
+#define RUST_SCHED_CFS_BANDWIDTH_STAGE_SLACK_REFRESH 28
+#define RUST_SCHED_CFS_BANDWIDTH_STAGE_SLACK_DISTRIBUTE 29
+#define RUST_SCHED_CFS_BANDWIDTH_STAGE_RETURN_ENTRY 30
+#define RUST_SCHED_CFS_BANDWIDTH_STAGE_RETURN_LOCK 31
+#define RUST_SCHED_CFS_BANDWIDTH_STAGE_RETURN_SLACK 32
+#define RUST_SCHED_CFS_BANDWIDTH_STAGE_START_ENTRY 33
+#define RUST_SCHED_CFS_BANDWIDTH_STAGE_START_TIMER 34
+#define RUST_SCHED_CFS_BANDWIDTH_STAGE_COUNT 35
+
+void __refill_cfs_bandwidth_runtime(struct cfs_bandwidth *cfs_b);
+void start_cfs_bandwidth(struct cfs_bandwidth *cfs_b);
+bool account_cfs_rq_runtime(struct cfs_rq *cfs_rq, u64 delta_exec);
+bool throttle_cfs_rq(struct cfs_rq *cfs_rq);
+void unthrottle_cfs_rq(struct cfs_rq *cfs_rq);
+int do_sched_cfs_period_timer(struct cfs_bandwidth *cfs_b, int overrun,
+			      unsigned long flags);
+void do_sched_cfs_slack_timer(struct cfs_bandwidth *cfs_b);
+void return_cfs_rq_runtime(struct cfs_rq *cfs_rq);
+
+bool rust_helper_cfsb_used(void);
+u64 rust_helper_cfsb_slice(void);
+struct cfs_bandwidth *rust_helper_cfsb_instance(struct cfs_rq *cfs_rq);
+u64 rust_helper_cfsb_quota(struct cfs_bandwidth *cfs_b);
+u64 rust_helper_cfsb_runtime(struct cfs_bandwidth *cfs_b);
+void rust_helper_cfsb_set_runtime(struct cfs_bandwidth *cfs_b, u64 runtime);
+u64 rust_helper_cfsb_burst(struct cfs_bandwidth *cfs_b);
+u64 rust_helper_cfsb_runtime_snap(struct cfs_bandwidth *cfs_b);
+void rust_helper_cfsb_set_runtime_snap(struct cfs_bandwidth *cfs_b,
+				       u64 runtime_snap);
+u64 rust_helper_cfsb_burst_time(struct cfs_bandwidth *cfs_b);
+void rust_helper_cfsb_set_burst_time(struct cfs_bandwidth *cfs_b,
+				     u64 burst_time);
+int rust_helper_cfsb_nr_burst(struct cfs_bandwidth *cfs_b);
+void rust_helper_cfsb_set_nr_burst(struct cfs_bandwidth *cfs_b, int nr_burst);
+int rust_helper_cfsb_nr_periods(struct cfs_bandwidth *cfs_b);
+void rust_helper_cfsb_set_nr_periods(struct cfs_bandwidth *cfs_b,
+				     int nr_periods);
+int rust_helper_cfsb_nr_throttled(struct cfs_bandwidth *cfs_b);
+void rust_helper_cfsb_set_nr_throttled(struct cfs_bandwidth *cfs_b,
+				       int nr_throttled);
+void rust_helper_cfsb_add_throttled_time(struct cfs_bandwidth *cfs_b,
+					 u64 delta);
+u8 rust_helper_cfsb_idle(struct cfs_bandwidth *cfs_b);
+void rust_helper_cfsb_set_idle(struct cfs_bandwidth *cfs_b, u8 idle);
+u8 rust_helper_cfsb_period_active(struct cfs_bandwidth *cfs_b);
+void rust_helper_cfsb_set_period_active(struct cfs_bandwidth *cfs_b, u8 active);
+u8 rust_helper_cfsb_slack_started(struct cfs_bandwidth *cfs_b);
+void rust_helper_cfsb_set_slack_started(struct cfs_bandwidth *cfs_b,
+					u8 started);
+void rust_helper_cfsb_lock(struct cfs_bandwidth *cfs_b);
+void rust_helper_cfsb_unlock(struct cfs_bandwidth *cfs_b);
+void rust_helper_cfsb_lock_irqsave(struct cfs_bandwidth *cfs_b,
+				   unsigned long *flags);
+void rust_helper_cfsb_unlock_irqrestore(struct cfs_bandwidth *cfs_b,
+					unsigned long flags);
+void rust_helper_cfsb_start_period_timer(struct cfs_bandwidth *cfs_b);
+bool rust_helper_cfsb_period_timer_running(struct cfs_bandwidth *cfs_b);
+s64 rust_helper_cfsb_period_timer_remaining(struct cfs_bandwidth *cfs_b);
+void rust_helper_cfsb_start_slack_timer(struct cfs_bandwidth *cfs_b);
+bool rust_helper_cfsb_list_empty(struct cfs_bandwidth *cfs_b);
+void rust_helper_cfsb_throttle_list_add(struct cfs_bandwidth *cfs_b,
+					struct cfs_rq *cfs_rq);
+void rust_helper_cfsb_throttle_list_del(struct cfs_bandwidth *cfs_b,
+					struct cfs_rq *cfs_rq);
+bool rust_helper_cfsb_distribute(struct cfs_bandwidth *cfs_b);
+bool rust_helper_cfsb_distribute_cycle(struct cfs_bandwidth *cfs_b,
+				       unsigned long *flags);
+bool rust_helper_cfsb_runtime_enabled(struct cfs_rq *cfs_rq);
+s64 rust_helper_cfsb_runtime_remaining(struct cfs_rq *cfs_rq);
+void rust_helper_cfsb_set_runtime_remaining(struct cfs_rq *cfs_rq,
+					    s64 remaining);
+bool rust_helper_cfsb_throttled(struct cfs_rq *cfs_rq);
+void rust_helper_cfsb_set_throttled(struct cfs_rq *cfs_rq, bool throttled);
+bool rust_helper_cfsb_h_curr_on_rq(struct cfs_rq *cfs_rq);
+void rust_helper_cfsb_update_curr(struct cfs_rq *cfs_rq);
+void rust_helper_cfsb_walk_throttle(struct cfs_rq *cfs_rq);
+void rust_helper_cfsb_walk_unthrottle(struct cfs_rq *cfs_rq);
+void rust_helper_cfsb_throttle_setup_work(struct cfs_rq *cfs_rq);
+void rust_helper_cfsb_warn_throttle_clock(struct cfs_rq *cfs_rq);
+u64 rust_helper_cfsb_throttle_clock(struct cfs_rq *cfs_rq);
+void rust_helper_cfsb_clear_throttle_clock(struct cfs_rq *cfs_rq);
+u64 rust_helper_cfsb_rq_clock(struct cfs_rq *cfs_rq);
+bool rust_helper_cfsb_load_empty(struct cfs_rq *cfs_rq);
+bool rust_helper_cfsb_on_list(struct cfs_rq *cfs_rq);
+void rust_helper_cfsb_add_unthrottle_leaf(struct cfs_rq *cfs_rq);
+void rust_helper_cfsb_finish_unthrottle(struct cfs_rq *cfs_rq);
+int rust_helper_cfsb_nr_queued(struct cfs_rq *cfs_rq);
+
+#ifdef CONFIG_KUNIT
+struct rust_sched_cfs_bandwidth_refill_result {
+	u64 runtime;
+	u64 runtime_snap;
+	u64 burst_time;
+	int nr_burst;
+};
+
+struct rust_sched_cfs_bandwidth_assign_result {
+	u64 runtime;
+	s64 runtime_remaining;
+	u32 actions;
+};
+
+struct rust_sched_cfs_bandwidth_period_result {
+	u32 actions;
+	int nr_periods;
+	int nr_throttled;
+	u8 idle;
+};
+
+struct rust_sched_cfs_bandwidth_return_result {
+	u64 runtime;
+	s64 runtime_remaining;
+	u32 actions;
+};
+
+struct rust_sched_cfs_bandwidth_refill_result
+rust_cfsb_test_refill(u64 quota, u64 runtime, u64 runtime_snap, u64 burst,
+		      u64 burst_time, int nr_burst);
+struct rust_sched_cfs_bandwidth_assign_result
+rust_cfsb_test_assign(u64 quota, u64 runtime, u64 target_runtime,
+		      s64 runtime_remaining);
+s64 rust_cfsb_test_account(s64 runtime_remaining, u64 delta_exec,
+			   bool throttled);
+struct rust_sched_cfs_bandwidth_period_result
+rust_cfsb_test_period(u64 quota, bool throttled, bool idle, int overrun,
+		      int nr_periods, int nr_throttled);
+bool rust_cfsb_test_period_distribute(bool throttled, u64 runtime);
+u32 rust_cfsb_test_slack(u64 quota, u64 runtime, u64 slice, bool refresh,
+			 bool slack_started);
+struct rust_sched_cfs_bandwidth_return_result
+rust_cfsb_test_return(u64 quota, u64 runtime, s64 runtime_remaining, u64 slice,
+		      bool list_empty, bool refresh_soon, bool slack_started);
+bool rust_cfsb_test_start(bool period_active);
+u32 rust_cfsb_test_leaf(bool load_empty, bool on_list);
+void rust_cfsb_test_observe_all(void);
+void rust_cfsb_test_reset(void);
+unsigned int rust_cfsb_test_count(unsigned int stage);
+unsigned int rust_cfsb_test_failure_count(void);
+void rust_cfsb_test_fail_next(unsigned int stage);
+bool rust_cfsb_test_should_fail(unsigned int stage);
+#endif
+
+#endif /* CONFIG_RUST_SCHED_CFS_BANDWIDTH_STATE */
 
 #ifdef CONFIG_RUST_SCHED_FAIR_WAKE_AFFINE
 

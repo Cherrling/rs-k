@@ -2860,6 +2860,82 @@ Both production entries remain unexported. The 43 helpers, Rust test controls,
 and KUnit suite remain unexported. The complete C implementation is selected by
 ``CONFIG_RUST_FUTEX_PI_STATE=n``.
 
+CFS bandwidth state
+-------------------
+
+The package document is
+:doc:`native-wave6-sched-cfs-bandwidth-state`.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - Bandwidth and fair-runqueue layouts
+     - Scheduler
+     - Shared runtime, throttle, timer, and accounting storage
+     - Focused, adjacent, and diagnostic matrices
+   * - Static bandwidth-use key and slice sysctl
+     - Scheduler
+     - Compile-time fast path and global policy read
+     - Runtime accounting and return cases
+   * - Raw spinlocks and interrupt-save flags
+     - Scheduler and Locking
+     - Existing runqueue and bandwidth lock order
+     - Period, slack, throttle, and lockdep cases
+   * - RCU throttle list
+     - Scheduler
+     - Existing list lifetime and hierarchy ownership
+     - Throttle, unthrottle, and distribution cases
+   * - Hierarchy and task-work callbacks
+     - Scheduler
+     - Existing group walk and proxy execution contract
+     - Throttle, unthrottle, and concurrency cases
+   * - Runtime distribution and IPI mechanics
+     - Scheduler
+     - Existing lock juggling, remote unthrottle, and leaf repair
+     - Period, slack, and concurrent task cases
+   * - Hrtimer operations
+     - Time and Scheduler
+     - Existing period and slack timer contract
+     - Period, slack, and startup cases
+   * - Reschedule operation
+     - Scheduler
+     - Existing idle CPU wake primitive
+     - Unthrottle and real-task cases
+   * - Complete C fallback
+     - Scheduler
+     - Disabled and C-only builds
+     - Fallback and C-only suites
+   * - Native test controls and KUnit suite
+     - Scheduler
+     - Observe state decisions and failure consumption
+     - Native focused suite
+
+The layout risk is a bandwidth or fair-runqueue offset change that makes Rust
+read or update the wrong runtime, clock, list, or hierarchy state. The ordering
+risk is a throttle-list addition, hierarchy freeze, flag publication, or donor
+work setup in the wrong order. The unthrottle risk is skipped runtime catch-up,
+an inverted load check, missing throttled-time accounting, or an unrepaired
+leaf list. The timer risk is an idle or refresh-boundary decision that starts
+distribution without valid runtime. The return risk is a missing reservation,
+an early slack timer, or a tuple update outside the bandwidth lock.
+
+The exit condition for each boundary is a clean focused, adjacent, diagnostic,
+ABI, and symbol matrix after a layout or contract change.
+
+The 56 helpers must retain one layout read, field update, lock operation, list
+operation, hierarchy walk, task-work operation, hrtimer operation,
+distribution primitive, or reschedule operation. A helper must not select a
+refill, throttle, unthrottle, period, slack, or runtime-return transition and
+must not forward a production entry to C.
+
+All eight production entries remain unexported. The 56 helpers, Rust test
+controls, and KUnit suite remain unexported. The complete C implementation is
+selected by ``CONFIG_RUST_SCHED_CFS_BANDWIDTH_STATE=n``.
+
 Pending boundaries
 ------------------
 

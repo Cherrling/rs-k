@@ -1999,6 +1999,29 @@ rust_unexported_symbols := \
 	rust_sched_fair_runtime_test_failure_count \
 	rust_sched_fair_runtime_test_fail_next \
 	rust_sched_fair_runtime_test_should_fail \
+	__refill_cfs_bandwidth_runtime \
+	start_cfs_bandwidth \
+	account_cfs_rq_runtime \
+	throttle_cfs_rq \
+	unthrottle_cfs_rq \
+	do_sched_cfs_period_timer \
+	do_sched_cfs_slack_timer \
+	return_cfs_rq_runtime \
+	rust_cfsb_test_refill \
+	rust_cfsb_test_assign \
+	rust_cfsb_test_account \
+	rust_cfsb_test_period \
+	rust_cfsb_test_period_distribute \
+	rust_cfsb_test_slack \
+	rust_cfsb_test_return \
+	rust_cfsb_test_start \
+	rust_cfsb_test_leaf \
+	rust_cfsb_test_observe_all \
+	rust_cfsb_test_reset \
+	rust_cfsb_test_count \
+	rust_cfsb_test_failure_count \
+	rust_cfsb_test_fail_next \
+	rust_cfsb_test_should_fail \
 	wake_wide \
 	wake_affine \
 	rust_sched_fair_wake_test_wide \

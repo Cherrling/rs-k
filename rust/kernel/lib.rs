@@ -531,6 +531,8 @@ mod sched_fair_enqueue;
 mod sched_fair_entity;
 #[cfg(CONFIG_RUST_SCHED_FAIR_RUNTIME_ACCOUNTING)]
 mod sched_fair_runtime;
+#[cfg(CONFIG_RUST_SCHED_CFS_BANDWIDTH_STATE)]
+mod sched_cfs_bandwidth;
 #[cfg(CONFIG_RUST_SCHED_FAIR_IDLE_SIBLING)]
 mod sched_fair_idle;
 #[cfg(CONFIG_RUST_SCHED_FAIR_WAKE_AFFINE)]

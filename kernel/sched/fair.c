@@ -495,8 +495,12 @@ static int se_is_idle(struct sched_entity *se)
 
 #endif /* !CONFIG_FAIR_GROUP_SCHED */
 
-static __always_inline
+#ifdef CONFIG_RUST_SCHED_CFS_BANDWIDTH_STATE
 bool account_cfs_rq_runtime(struct cfs_rq *cfs_rq, u64 delta_exec);
+#else
+static __always_inline bool account_cfs_rq_runtime(struct cfs_rq *cfs_rq,
+						   u64 delta_exec);
+#endif
 
 /**************************************************************
  * Scheduling class tree data structure manipulation methods:
@@ -6675,7 +6679,11 @@ static void clear_buddies(struct cfs_rq *cfs_rq, struct sched_entity *se)
 		cfs_rq->next = NULL;
 }
 
+#ifdef CONFIG_RUST_SCHED_CFS_BANDWIDTH_STATE
+void return_cfs_rq_runtime(struct cfs_rq *cfs_rq);
+#else
 static __always_inline void return_cfs_rq_runtime(struct cfs_rq *cfs_rq);
+#endif
 
 static void set_delayed(struct sched_entity *se)
 {
@@ -6931,6 +6939,7 @@ static inline u64 sched_cfs_bandwidth_slice(void)
  *
  * requires cfs_b->lock
  */
+#ifndef CONFIG_RUST_SCHED_CFS_BANDWIDTH_STATE
 void __refill_cfs_bandwidth_runtime(struct cfs_bandwidth *cfs_b)
 {
 	s64 runtime;
@@ -6948,6 +6957,7 @@ void __refill_cfs_bandwidth_runtime(struct cfs_bandwidth *cfs_b)
 	cfs_b->runtime = min(cfs_b->runtime, cfs_b->quota + cfs_b->burst);
 	cfs_b->runtime_snap = cfs_b->runtime;
 }
+#endif /* CONFIG_RUST_SCHED_CFS_BANDWIDTH_STATE */
 
 static inline struct cfs_bandwidth *tg_cfs_bandwidth(struct task_group *tg)
 {
@@ -6955,6 +6965,7 @@ static inline struct cfs_bandwidth *tg_cfs_bandwidth(struct task_group *tg)
 }
 
 /* returns 0 on failure to allocate runtime */
+#ifndef CONFIG_RUST_SCHED_CFS_BANDWIDTH_STATE
 static int __assign_cfs_rq_runtime(struct cfs_bandwidth *cfs_b,
 				   struct cfs_rq *cfs_rq, u64 target_runtime)
 {
@@ -7009,6 +7020,7 @@ bool account_cfs_rq_runtime(struct cfs_rq *cfs_rq, u64 delta_exec)
 
 	return __account_cfs_rq_runtime(cfs_rq, delta_exec);
 }
+#endif /* CONFIG_RUST_SCHED_CFS_BANDWIDTH_STATE */
 
 static inline int cfs_rq_throttled(struct cfs_rq *cfs_rq)
 {
@@ -7297,6 +7309,7 @@ static int tg_throttle_down(struct task_group *tg, void *data)
 	return 0;
 }
 
+#ifndef CONFIG_RUST_SCHED_CFS_BANDWIDTH_STATE
 static bool throttle_cfs_rq(struct cfs_rq *cfs_rq)
 {
 	struct cfs_bandwidth *cfs_b = tg_cfs_bandwidth(cfs_rq->tg);
@@ -7361,7 +7374,9 @@ static bool throttle_cfs_rq(struct cfs_rq *cfs_rq)
 
 	return true;
 }
+#endif /* CONFIG_RUST_SCHED_CFS_BANDWIDTH_STATE */
 
+#ifndef CONFIG_RUST_SCHED_CFS_BANDWIDTH_STATE
 void unthrottle_cfs_rq(struct cfs_rq *cfs_rq)
 {
 	struct rq *rq = rq_of(cfs_rq);
@@ -7418,6 +7433,7 @@ void unthrottle_cfs_rq(struct cfs_rq *cfs_rq)
 	if (rq->curr == rq->idle && rq->cfs.h_nr_queued)
 		resched_curr(rq);
 }
+#endif /* CONFIG_RUST_SCHED_CFS_BANDWIDTH_STATE */
 
 static void __cfsb_csd_unthrottle(void *arg)
 {
@@ -7575,6 +7591,7 @@ static bool distribute_cfs_runtime(struct cfs_bandwidth *cfs_b)
  * period the timer is deactivated until scheduling resumes; cfs_b->idle is
  * used to track this state.
  */
+#ifndef CONFIG_RUST_SCHED_CFS_BANDWIDTH_STATE
 static int do_sched_cfs_period_timer(struct cfs_bandwidth *cfs_b, int overrun, unsigned long flags)
 	__must_hold(&cfs_b->lock)
 {
@@ -7629,7 +7646,9 @@ static int do_sched_cfs_period_timer(struct cfs_bandwidth *cfs_b, int overrun, u
 out_deactivate:
 	return 1;
 }
+#endif /* CONFIG_RUST_SCHED_CFS_BANDWIDTH_STATE */
 
+#ifndef CONFIG_RUST_SCHED_CFS_BANDWIDTH_STATE
 /* a cfs_rq won't donate quota below this amount */
 static const u64 min_cfs_rq_runtime = 1 * NSEC_PER_MSEC;
 /* minimum remaining period time to redistribute slack quota */
@@ -7738,6 +7757,7 @@ static void do_sched_cfs_slack_timer(struct cfs_bandwidth *cfs_b)
 
 	distribute_cfs_runtime(cfs_b);
 }
+#endif /* CONFIG_RUST_SCHED_CFS_BANDWIDTH_STATE */
 
 /*
  * When a group wakes up we want to make sure that its quota is not already
@@ -7884,6 +7904,7 @@ static void init_cfs_rq_runtime(struct cfs_rq *cfs_rq)
 	INIT_LIST_HEAD(&cfs_rq->throttled_limbo_list);
 }
 
+#ifndef CONFIG_RUST_SCHED_CFS_BANDWIDTH_STATE
 void start_cfs_bandwidth(struct cfs_bandwidth *cfs_b)
 {
 	lockdep_assert_held(&cfs_b->lock);
@@ -7895,6 +7916,7 @@ void start_cfs_bandwidth(struct cfs_bandwidth *cfs_b)
 	hrtimer_forward_now(&cfs_b->period_timer, cfs_b->period);
 	hrtimer_start_expires(&cfs_b->period_timer, HRTIMER_MODE_ABS_PINNED);
 }
+#endif /* CONFIG_RUST_SCHED_CFS_BANDWIDTH_STATE */
 
 static void destroy_cfs_bandwidth(struct cfs_bandwidth *cfs_b)
 {
@@ -8917,6 +8939,321 @@ static bool dequeue_task_fair(struct rq *rq, struct task_struct *p, int flags)
 }
 
 #endif /* CONFIG_RUST_SCHED_FAIR_DEQUEUE */
+
+#ifdef CONFIG_RUST_SCHED_CFS_BANDWIDTH_STATE
+
+bool rust_helper_cfsb_used(void)
+{
+	return cfs_bandwidth_used();
+}
+
+u64 rust_helper_cfsb_slice(void)
+{
+	return sched_cfs_bandwidth_slice();
+}
+
+struct cfs_bandwidth *rust_helper_cfsb_instance(struct cfs_rq *cfs_rq)
+{
+	return tg_cfs_bandwidth(cfs_rq->tg);
+}
+
+u64 rust_helper_cfsb_quota(struct cfs_bandwidth *cfs_b)
+{
+	return cfs_b->quota;
+}
+
+u64 rust_helper_cfsb_runtime(struct cfs_bandwidth *cfs_b)
+{
+	return cfs_b->runtime;
+}
+
+void rust_helper_cfsb_set_runtime(struct cfs_bandwidth *cfs_b, u64 runtime)
+{
+	cfs_b->runtime = runtime;
+}
+
+u64 rust_helper_cfsb_burst(struct cfs_bandwidth *cfs_b)
+{
+	return cfs_b->burst;
+}
+
+u64 rust_helper_cfsb_runtime_snap(struct cfs_bandwidth *cfs_b)
+{
+	return cfs_b->runtime_snap;
+}
+
+void rust_helper_cfsb_set_runtime_snap(struct cfs_bandwidth *cfs_b,
+				       u64 runtime_snap)
+{
+	cfs_b->runtime_snap = runtime_snap;
+}
+
+u64 rust_helper_cfsb_burst_time(struct cfs_bandwidth *cfs_b)
+{
+	return cfs_b->burst_time;
+}
+
+void rust_helper_cfsb_set_burst_time(struct cfs_bandwidth *cfs_b,
+				     u64 burst_time)
+{
+	cfs_b->burst_time = burst_time;
+}
+
+int rust_helper_cfsb_nr_burst(struct cfs_bandwidth *cfs_b)
+{
+	return cfs_b->nr_burst;
+}
+
+void rust_helper_cfsb_set_nr_burst(struct cfs_bandwidth *cfs_b, int nr_burst)
+{
+	cfs_b->nr_burst = nr_burst;
+}
+
+int rust_helper_cfsb_nr_periods(struct cfs_bandwidth *cfs_b)
+{
+	return cfs_b->nr_periods;
+}
+
+void rust_helper_cfsb_set_nr_periods(struct cfs_bandwidth *cfs_b,
+				     int nr_periods)
+{
+	cfs_b->nr_periods = nr_periods;
+}
+
+int rust_helper_cfsb_nr_throttled(struct cfs_bandwidth *cfs_b)
+{
+	return cfs_b->nr_throttled;
+}
+
+void rust_helper_cfsb_set_nr_throttled(struct cfs_bandwidth *cfs_b,
+				       int nr_throttled)
+{
+	cfs_b->nr_throttled = nr_throttled;
+}
+
+void rust_helper_cfsb_add_throttled_time(struct cfs_bandwidth *cfs_b, u64 delta)
+{
+	cfs_b->throttled_time += delta;
+}
+
+u8 rust_helper_cfsb_idle(struct cfs_bandwidth *cfs_b)
+{
+	return cfs_b->idle;
+}
+
+void rust_helper_cfsb_set_idle(struct cfs_bandwidth *cfs_b, u8 idle)
+{
+	cfs_b->idle = idle;
+}
+
+u8 rust_helper_cfsb_period_active(struct cfs_bandwidth *cfs_b)
+{
+	return cfs_b->period_active;
+}
+
+void rust_helper_cfsb_set_period_active(struct cfs_bandwidth *cfs_b, u8 active)
+{
+	cfs_b->period_active = active;
+}
+
+u8 rust_helper_cfsb_slack_started(struct cfs_bandwidth *cfs_b)
+{
+	return cfs_b->slack_started;
+}
+
+void rust_helper_cfsb_set_slack_started(struct cfs_bandwidth *cfs_b, u8 started)
+{
+	cfs_b->slack_started = started;
+}
+
+void rust_helper_cfsb_lock(struct cfs_bandwidth *cfs_b)
+{
+	raw_spin_lock(&cfs_b->lock);
+}
+
+void rust_helper_cfsb_unlock(struct cfs_bandwidth *cfs_b)
+{
+	raw_spin_unlock(&cfs_b->lock);
+}
+
+void rust_helper_cfsb_lock_irqsave(struct cfs_bandwidth *cfs_b,
+				   unsigned long *flags)
+{
+	raw_spin_lock_irqsave(&cfs_b->lock, *flags);
+}
+
+void rust_helper_cfsb_unlock_irqrestore(struct cfs_bandwidth *cfs_b,
+					unsigned long flags)
+{
+	raw_spin_unlock_irqrestore(&cfs_b->lock, flags);
+}
+
+void rust_helper_cfsb_start_period_timer(struct cfs_bandwidth *cfs_b)
+{
+	hrtimer_forward_now(&cfs_b->period_timer, cfs_b->period);
+	hrtimer_start_expires(&cfs_b->period_timer, HRTIMER_MODE_ABS_PINNED);
+}
+
+bool rust_helper_cfsb_period_timer_running(struct cfs_bandwidth *cfs_b)
+{
+	return hrtimer_callback_running(&cfs_b->period_timer);
+}
+
+s64 rust_helper_cfsb_period_timer_remaining(struct cfs_bandwidth *cfs_b)
+{
+	return ktime_to_ns(hrtimer_expires_remaining(&cfs_b->period_timer));
+}
+
+void rust_helper_cfsb_start_slack_timer(struct cfs_bandwidth *cfs_b)
+{
+	hrtimer_start(&cfs_b->slack_timer,
+		      ns_to_ktime(RUST_SCHED_CFS_BANDWIDTH_SLACK_PERIOD),
+		      HRTIMER_MODE_REL);
+}
+
+bool rust_helper_cfsb_list_empty(struct cfs_bandwidth *cfs_b)
+{
+	return list_empty(&cfs_b->throttled_cfs_rq);
+}
+
+void rust_helper_cfsb_throttle_list_add(struct cfs_bandwidth *cfs_b,
+					struct cfs_rq *cfs_rq)
+{
+	list_add_tail_rcu(&cfs_rq->throttled_list, &cfs_b->throttled_cfs_rq);
+}
+
+void rust_helper_cfsb_throttle_list_del(struct cfs_bandwidth *cfs_b,
+					struct cfs_rq *cfs_rq)
+{
+	list_del_rcu(&cfs_rq->throttled_list);
+}
+
+bool rust_helper_cfsb_distribute(struct cfs_bandwidth *cfs_b)
+{
+	return distribute_cfs_runtime(cfs_b);
+}
+
+bool rust_helper_cfsb_distribute_cycle(struct cfs_bandwidth *cfs_b,
+				       unsigned long *flags)
+{
+	bool throttled;
+
+	raw_spin_unlock_irqrestore(&cfs_b->lock, *flags);
+	throttled = distribute_cfs_runtime(cfs_b);
+	raw_spin_lock_irqsave(&cfs_b->lock, *flags);
+	return throttled;
+}
+
+bool rust_helper_cfsb_runtime_enabled(struct cfs_rq *cfs_rq)
+{
+	return cfs_rq->runtime_enabled;
+}
+
+s64 rust_helper_cfsb_runtime_remaining(struct cfs_rq *cfs_rq)
+{
+	return cfs_rq->runtime_remaining;
+}
+
+void rust_helper_cfsb_set_runtime_remaining(struct cfs_rq *cfs_rq,
+					    s64 remaining)
+{
+	cfs_rq->runtime_remaining = remaining;
+}
+
+bool rust_helper_cfsb_throttled(struct cfs_rq *cfs_rq)
+{
+	return cfs_rq->throttled;
+}
+
+void rust_helper_cfsb_set_throttled(struct cfs_rq *cfs_rq, bool throttled)
+{
+	cfs_rq->throttled = throttled;
+}
+
+bool rust_helper_cfsb_h_curr_on_rq(struct cfs_rq *cfs_rq)
+{
+	return cfs_rq->h_curr && cfs_rq->h_curr->on_rq;
+}
+
+void rust_helper_cfsb_update_curr(struct cfs_rq *cfs_rq)
+{
+	update_curr(cfs_rq);
+}
+
+void rust_helper_cfsb_walk_throttle(struct cfs_rq *cfs_rq)
+{
+	scoped_guard(rcu)
+		walk_tg_tree_from(cfs_rq->tg, tg_throttle_down, tg_nop,
+				  rq_of(cfs_rq));
+}
+
+void rust_helper_cfsb_walk_unthrottle(struct cfs_rq *cfs_rq)
+{
+	walk_tg_tree_from(cfs_rq->tg, tg_nop, tg_unthrottle_up, rq_of(cfs_rq));
+}
+
+void rust_helper_cfsb_throttle_setup_work(struct cfs_rq *cfs_rq)
+{
+	task_throttle_setup_work(rq_of(cfs_rq)->donor);
+}
+
+void rust_helper_cfsb_warn_throttle_clock(struct cfs_rq *cfs_rq)
+{
+	WARN_ON_ONCE(cfs_rq->throttled_clock);
+}
+
+u64 rust_helper_cfsb_throttle_clock(struct cfs_rq *cfs_rq)
+{
+	return cfs_rq->throttled_clock;
+}
+
+void rust_helper_cfsb_clear_throttle_clock(struct cfs_rq *cfs_rq)
+{
+	cfs_rq->throttled_clock = 0;
+}
+
+u64 rust_helper_cfsb_rq_clock(struct cfs_rq *cfs_rq)
+{
+	return rq_clock(rq_of(cfs_rq));
+}
+
+bool rust_helper_cfsb_load_empty(struct cfs_rq *cfs_rq)
+{
+	return !cfs_rq->load.weight;
+}
+
+bool rust_helper_cfsb_on_list(struct cfs_rq *cfs_rq)
+{
+	return cfs_rq->on_list;
+}
+
+void rust_helper_cfsb_add_unthrottle_leaf(struct cfs_rq *cfs_rq)
+{
+	struct sched_entity *se = cfs_rq_se(cfs_rq);
+
+	/* clang-format off */
+	for_each_sched_entity(se) {
+		if (list_add_leaf_cfs_rq(cfs_rq_of(se)))
+			break;
+	}
+	/* clang-format on */
+}
+
+void rust_helper_cfsb_finish_unthrottle(struct cfs_rq *cfs_rq)
+{
+	struct rq *rq = rq_of(cfs_rq);
+
+	assert_list_leaf_cfs_rq(rq);
+	if (rq->curr == rq->idle && rq->cfs.h_nr_queued)
+		resched_curr(rq);
+}
+
+int rust_helper_cfsb_nr_queued(struct cfs_rq *cfs_rq)
+{
+	return cfs_rq->nr_queued;
+}
+
+#endif /* CONFIG_RUST_SCHED_CFS_BANDWIDTH_STATE */
 
 #ifdef CONFIG_RUST_SCHED_FAIR_RUNTIME_ACCOUNTING
 

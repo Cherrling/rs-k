@@ -1445,6 +1445,52 @@ Futex PI lock and unlock
   entry in every configuration class, a clean diagnostic matrix, and matching
   bucket, PI wait-lock, rtmutex, owner, queue, and wake order.
 
+Native CFS bandwidth state
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-wave6-sched-cfs-bandwidth-state`.
+
+  Rust directly defines ``__refill_cfs_bandwidth_runtime()``,
+  ``start_cfs_bandwidth()``, ``account_cfs_rq_runtime()``,
+  ``throttle_cfs_rq()``, ``unthrottle_cfs_rq()``,
+  ``do_sched_cfs_period_timer()``, ``do_sched_cfs_slack_timer()``, and
+  ``return_cfs_rq_runtime()``. Rust owns quota refill, burst adjustment,
+  runtime assignment and accounting, throttle admission, hierarchy freeze,
+  unthrottle recovery, period replenishment, lock-releasing distribution
+  decisions, slack refresh, minimum runtime reservation, and runtime return.
+  C retains the shared layouts, static key and slice reads, raw locks, RCU
+  throttle list, hierarchy and donor task-work callbacks, runtime distribution
+  and IPI mechanics, hrtimer operations, rescheduling, and the complete
+  fallback. Fifty-six narrow helpers expose one storage, lock, list, callback,
+  timer, distribution, or reschedule operation each.
+
+  Test: Native, KASAN, KCSAN, and PREEMPT_RT with lockdep pass twelve focused
+  cases at SMP4 and SMP1. Fallback and C-only pass three real scheduling cases
+  at both CPU counts. The cases cover refill and burst clamping, assignment,
+  accounting, period and slack transitions, runtime return, timer startup,
+  stage coverage, failure injection, one real task, four concurrent tasks, and
+  four repeated task cycles. KASAN and KCSAN produce no report, and PREEMPT_RT
+  lockdep produces no dependency warning.
+
+  The adjacent fair-runtime, fair-enqueue, fair-dequeue, fair-wake, and RT/DL
+  runtime suites pass 38 cases at SMP4 and 38 cases at SMP1.
+
+  Symbol inspection shows all eight entries in native ``rust/kernel.o``.
+  Native ``kernel/sched/built-in.a`` defines none of them and retains the
+  helper boundary. Fallback and C-only retain their C definitions and no Rust
+  production definitions. Automatic Rust export metadata excludes the
+  production entries and test helpers. Modpost rejects an external reference
+  to any production or test entry.
+
+  Risk: An inverted empty-load check can skip leaf repair or return too early.
+  A stale distribution result can repeat after the throttle list becomes
+  empty. A missing catch-up can unthrottle with no runtime. A missing refresh
+  or started check can advance a deferred slack timer. A wrong local queue
+  count can return runtime while local entities remain queued. The exit
+  condition is one production definition for each entry in every
+  configuration class, a clean diagnostic matrix, and matching refill,
+  throttle, unthrottle, period, slack, and return order.
+
 RT-mutex PI transition
   Status: ``migrated``.
 

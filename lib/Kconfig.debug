@@ -2807,6 +2807,22 @@ config SCHED_FAIR_RUNTIME_KUNIT_TEST
 
 	  If unsure, say N.
 
+config SCHED_CFS_BANDWIDTH_KUNIT_TEST
+	bool "KUnit test for CFS bandwidth runtime state" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y && CFS_BANDWIDTH
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit tests for CFS bandwidth quota refill,
+	  runtime assignment and accounting, throttling, runtime return,
+	  period replenishment, slack distribution, timer startup, failure
+	  injection, and real fair-task scheduling.
+
+	  The native Rust implementation adds decision, stage-counter, and
+	  failure cases. The real task, repeat, and concurrent cases run with
+	  either the C implementation or the native Rust implementation.
+
+	  If unsure, say N.
+
 config SCHED_FAIR_ENTITY_HIERARCHY_KUNIT_TEST
 	bool "KUnit test for fair-entity hierarchy state" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y

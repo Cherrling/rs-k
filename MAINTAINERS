@@ -24589,6 +24589,7 @@ F:	Documentation/rust/native-wave6-pidfd-operation-state.rst
 F:	Documentation/rust/native-wave6-process-vm-access-state.rst
 F:	Documentation/rust/native-wave6-request-merge-state.rst
 F:	Documentation/rust/native-wave6-rseq-transition-state.rst
+F:	Documentation/rust/native-wave6-sched-cfs-bandwidth-state.rst
 F:	Documentation/rust/native-wave6-seccomp-filter-state.rst
 F:	Documentation/rust/native-wave6-splice-pipe-state.rst
 F:	Documentation/rust/native-wave6-wait-child-state.rst

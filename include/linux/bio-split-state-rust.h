@@ -19,6 +19,8 @@ struct rust_bio_split_cursor {
 	struct bio_vec bv;
 };
 
+#ifdef CONFIG_RUST_BIO_SPLIT_STATE
+
 struct bio *bio_submit_split_bioset(struct bio *bio, unsigned int split_sectors,
 				    struct bio_set *bs);
 int bio_split_io_at(struct bio *bio, const struct queue_limits *lim,
@@ -38,8 +40,6 @@ struct bio *__bio_split_to_limits(struct bio *bio,
 				  const struct queue_limits *lim,
 				  unsigned int *nr_segs);
 struct bio *bio_split_to_limits(struct bio *bio);
-
-#ifdef CONFIG_RUST_BIO_SPLIT_STATE
 
 void rust_helper_bio_split_cursor_init(const struct bio *bio,
 				       struct rust_bio_split_cursor *cursor);

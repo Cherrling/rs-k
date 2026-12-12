@@ -1434,6 +1434,23 @@ config RUST_SCHED_FAIR_RUNTIME_ACCOUNTING
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_SCHED_CFS_BANDWIDTH_STATE
+	bool "Rust implementation of CFS bandwidth runtime state"
+	depends on RUST && CFS_BANDWIDTH
+	default y
+	help
+	  Use Rust to directly define CFS bandwidth runtime refill,
+	  assignment, accounting, throttling, unthrottling, return, period
+	  replenishment, slack distribution, and period-timer startup.
+
+	  The shared bandwidth and fair-runqueue layout, raw locks, RCU
+	  throttle list, hierarchy and task-work callbacks, hrtimer and IPI
+	  mechanics, distribution, and complete fallback definitions remain
+	  in C.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_SCHED_FAIR_WAKE_AFFINE
 	bool "Rust implementation of fair-class wake affinity"
 	depends on RUST

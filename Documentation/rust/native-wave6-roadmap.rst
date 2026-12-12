@@ -209,9 +209,9 @@ Stage K moves central filesystem state and object-lifetime decisions.
      - File-lock lookup, conflict, insert, and removal state
      - Complete
 
-Thirty-nine of the 60 mandatory packages are complete. Stage K and Stage L
-have completed all six packages in each stage. Stage M has completed its first
-three packages.
+Forty of the 60 mandatory packages are complete. Stage K and Stage L have
+completed all six packages in each stage. Stage M has completed its first four
+packages.
 
 The integrated Stage K gate is recorded in :doc:`native-wave6-stage-k`.
 The integrated Stage L gate is recorded in :doc:`native-wave6-stage-l`.
@@ -227,6 +227,8 @@ The second Stage M package is recorded in
 :doc:`native-wave6-futex-requeue-state`.
 The third Stage M package is recorded in
 :doc:`native-wave6-futex-pi-state`.
+The fourth Stage M package is recorded in
+:doc:`native-wave6-sched-cfs-bandwidth-state`.
 
 Stage L: block I/O state
 ------------------------
@@ -280,7 +282,7 @@ Stage M moves central scheduler policy state and futex arbitration.
      - Complete
    * - ``sched-cfs-bandwidth-state``
      - CFS quota, period, throttle, and unthrottle state
-     - Pending
+     - Complete
    * - ``sched-rt-group-state``
      - RT group runtime, replenishment, and admission state
      - Pending
