@@ -1919,9 +1919,10 @@ static struct uclamp_se uclamp_default[UCLAMP_CNT];
  */
 DEFINE_STATIC_KEY_FALSE(sched_uclamp_used);
 
-static inline unsigned int
-uclamp_idle_value(struct rq *rq, enum uclamp_id clamp_id,
-		  unsigned int clamp_value)
+#ifndef CONFIG_RUST_SCHED_UCLAMP_STATE
+static inline unsigned int uclamp_idle_value(struct rq *rq,
+					     enum uclamp_id clamp_id,
+					     unsigned int clamp_value)
 {
 	/*
 	 * Avoid blocked utilization pushing up the frequency when we go
@@ -1966,7 +1967,9 @@ unsigned int uclamp_rq_max_value(struct rq *rq, enum uclamp_id clamp_id,
 	/* No tasks -- default clamp values */
 	return uclamp_idle_value(rq, clamp_id, clamp_value);
 }
+#endif /* !CONFIG_RUST_SCHED_UCLAMP_STATE */
 
+#ifndef CONFIG_RUST_SCHED_UCLAMP_STATE
 static void __uclamp_update_util_min_rt_default(struct task_struct *p)
 {
 	unsigned int default_util_min;
@@ -2265,10 +2268,11 @@ uclamp_update_active(struct task_struct *p)
 
 	task_rq_unlock(rq, p, &rf);
 }
+#endif /* !CONFIG_RUST_SCHED_UCLAMP_STATE */
 
 #ifdef CONFIG_UCLAMP_TASK_GROUP
-static inline void
-uclamp_update_active_tasks(struct cgroup_subsys_state *css)
+#ifndef CONFIG_RUST_SCHED_UCLAMP_STATE
+static inline void uclamp_update_active_tasks(struct cgroup_subsys_state *css)
 {
 	struct css_task_iter it;
 	struct task_struct *p;
@@ -2280,6 +2284,7 @@ uclamp_update_active_tasks(struct cgroup_subsys_state *css)
 }
 
 static void cpu_util_update_eff(struct cgroup_subsys_state *css);
+#endif /* !CONFIG_RUST_SCHED_UCLAMP_STATE */
 #endif
 
 #ifdef CONFIG_SYSCTL
@@ -2389,6 +2394,7 @@ undo:
 }
 #endif /* CONFIG_SYSCTL */
 
+#ifndef CONFIG_RUST_SCHED_UCLAMP_STATE
 static void uclamp_fork(struct task_struct *p)
 {
 	enum uclamp_id clamp_id;
@@ -2452,13 +2458,333 @@ static void __init init_uclamp(void)
 #endif
 	}
 }
+#else /* CONFIG_RUST_SCHED_UCLAMP_STATE */
+
+unsigned int rust_helper_uclamp_attr_flags(const struct sched_attr *attr)
+{
+	return attr->sched_flags;
+}
+
+int rust_helper_uclamp_attr_min(const struct sched_attr *attr)
+{
+	return attr->sched_util_min;
+}
+
+int rust_helper_uclamp_attr_max(const struct sched_attr *attr)
+{
+	return attr->sched_util_max;
+}
+
+struct uclamp_se *rust_helper_uclamp_task_req(struct task_struct *task,
+					      unsigned int clamp_id)
+{
+	return &task->uclamp_req[clamp_id];
+}
+
+struct uclamp_se *rust_helper_uclamp_task_eff(struct task_struct *task,
+					      unsigned int clamp_id)
+{
+	return &task->uclamp[clamp_id];
+}
+
+#ifdef CONFIG_UCLAMP_TASK_GROUP
+struct uclamp_se *rust_helper_uclamp_tg_req(struct task_group *tg,
+					    unsigned int clamp_id)
+{
+	return &tg->uclamp_req[clamp_id];
+}
+
+struct uclamp_se *rust_helper_uclamp_tg_eff(struct task_group *tg,
+					    unsigned int clamp_id)
+{
+	return &tg->uclamp[clamp_id];
+}
+
+struct uclamp_se *rust_helper_uclamp_tg_parent_eff(struct task_group *tg,
+						   unsigned int clamp_id)
+{
+	return tg->parent ? &tg->parent->uclamp[clamp_id] : NULL;
+}
+#endif /* CONFIG_UCLAMP_TASK_GROUP */
+
+unsigned int rust_helper_uclamp_se_value(const struct uclamp_se *uc_se)
+{
+	return uc_se->value;
+}
+
+unsigned int rust_helper_uclamp_se_bucket(const struct uclamp_se *uc_se)
+{
+	return uc_se->bucket_id;
+}
+
+bool rust_helper_uclamp_se_active(const struct uclamp_se *uc_se)
+{
+	return uc_se->active;
+}
+
+bool rust_helper_uclamp_se_user_defined(const struct uclamp_se *uc_se)
+{
+	return uc_se->user_defined;
+}
+
+void rust_helper_uclamp_se_set(struct uclamp_se *uc_se, unsigned int value,
+			       bool user_defined)
+{
+	uclamp_se_set(uc_se, value, user_defined);
+}
+
+void rust_helper_uclamp_se_set_value(struct uclamp_se *uc_se,
+				     unsigned int value)
+{
+	uc_se->value = value;
+	uc_se->bucket_id = uclamp_bucket_id(value);
+}
+
+void rust_helper_uclamp_se_set_active(struct uclamp_se *uc_se, bool active)
+{
+	uc_se->active = active;
+}
+
+bool rust_helper_uclamp_used(void)
+{
+	return uclamp_is_used();
+}
+
+void rust_helper_uclamp_enable(void)
+{
+	sched_uclamp_enable();
+}
+
+bool rust_helper_uclamp_class_enabled(struct task_struct *task)
+{
+	return task->sched_class->uclamp_enabled;
+}
+
+bool rust_helper_uclamp_task_delayed(struct task_struct *task)
+{
+	return task->se.sched_delayed;
+}
+
+bool rust_helper_uclamp_reset_on_fork(struct task_struct *task)
+{
+	return task->sched_reset_on_fork;
+}
+
+bool rust_helper_uclamp_task_is_rt(struct task_struct *task)
+{
+	return rt_task(task);
+}
+
+#ifdef CONFIG_UCLAMP_TASK_GROUP
+struct task_group *rust_helper_uclamp_task_group(struct task_struct *task)
+{
+	return task_group(task);
+}
+
+bool rust_helper_uclamp_group_is_autogroup(struct task_group *tg)
+{
+	return task_group_is_autogroup(tg);
+}
+
+bool rust_helper_uclamp_group_is_root(struct task_group *tg)
+{
+	return tg == &root_task_group;
+}
+#endif /* CONFIG_UCLAMP_TASK_GROUP */
+
+unsigned int rust_helper_uclamp_default_value(unsigned int clamp_id)
+{
+	return uclamp_default[clamp_id].value;
+}
+
+void rust_helper_uclamp_set_default(unsigned int clamp_id, unsigned int value)
+{
+	uclamp_se_set(&uclamp_default[clamp_id], value, false);
+}
+
+unsigned int rust_helper_uclamp_min_rt_default(void)
+{
+	return sysctl_sched_uclamp_util_min_rt_default;
+}
+
+unsigned int rust_helper_uclamp_rq_value(struct rq *rq, unsigned int clamp_id)
+{
+	return uclamp_rq_get(rq, clamp_id);
+}
+
+void rust_helper_uclamp_rq_set_value(struct rq *rq, unsigned int clamp_id,
+				     unsigned int value)
+{
+	uclamp_rq_set(rq, clamp_id, value);
+}
+
+bool rust_helper_uclamp_rq_is_idle(struct rq *rq)
+{
+	return rq->uclamp_flags & UCLAMP_FLAG_IDLE;
+}
+
+void rust_helper_uclamp_set_rq_idle(struct rq *rq, bool idle)
+{
+	if (idle)
+		rq->uclamp_flags |= UCLAMP_FLAG_IDLE;
+	else
+		rq->uclamp_flags &= ~UCLAMP_FLAG_IDLE;
+}
+
+unsigned int rust_helper_uclamp_bucket_tasks(struct rq *rq,
+					     unsigned int clamp_id,
+					     unsigned int bucket_id)
+{
+	return rq->uclamp[clamp_id].bucket[bucket_id].tasks;
+}
+
+void rust_helper_uclamp_bucket_set_tasks(struct rq *rq, unsigned int clamp_id,
+					 unsigned int bucket_id,
+					 unsigned int tasks)
+{
+	rq->uclamp[clamp_id].bucket[bucket_id].tasks = tasks;
+}
+
+unsigned int rust_helper_uclamp_bucket_value(struct rq *rq,
+					     unsigned int clamp_id,
+					     unsigned int bucket_id)
+{
+	return rq->uclamp[clamp_id].bucket[bucket_id].value;
+}
+
+void rust_helper_uclamp_bucket_set_value(struct rq *rq, unsigned int clamp_id,
+					 unsigned int bucket_id,
+					 unsigned int value)
+{
+	rq->uclamp[clamp_id].bucket[bucket_id].value = value;
+}
+
+void rust_helper_uclamp_assert_rq_held(struct rq *rq)
+{
+	lockdep_assert_rq_held(rq);
+}
+
+void rust_helper_uclamp_assert_pi_lock(struct task_struct *task)
+{
+	lockdep_assert_held(&task->pi_lock);
+}
+
+void rust_helper_uclamp_warn_empty_bucket(void)
+{
+	WARN_ON_ONCE(1);
+}
+
+void rust_helper_uclamp_warn_bucket_above_rq(void)
+{
+	WARN_ON_ONCE(1);
+}
+
+struct rq *rust_helper_uclamp_task_rq_lock(struct task_struct *task,
+					   struct rq_flags *rf)
+{
+	return task_rq_lock(task, rf);
+}
+
+void rust_helper_uclamp_task_rq_unlock(struct rq *rq, struct task_struct *task,
+				       struct rq_flags *rf)
+{
+	task_rq_unlock(rq, task, rf);
+}
+
+int rust_helper_uclamp_cpumask_first(void)
+{
+	int cpu = cpumask_first(cpu_possible_mask);
+
+	return cpu < nr_cpu_ids ? cpu : -1;
+}
+
+int rust_helper_uclamp_cpumask_next(int cpu)
+{
+	cpu = cpumask_next(cpu, cpu_possible_mask);
+	return cpu < nr_cpu_ids ? cpu : -1;
+}
+
+struct rq *rust_helper_uclamp_rq_of_cpu(int cpu)
+{
+	return cpu_rq(cpu);
+}
+
+struct task_struct *rust_helper_uclamp_init_task(void)
+{
+	return &init_task;
+}
+
+#ifdef CONFIG_UCLAMP_TASK_GROUP
+struct cgroup_subsys_state *rust_helper_uclamp_root_css(void)
+{
+	return &root_task_group.css;
+}
+
+struct task_group *rust_helper_uclamp_tg_of_css(struct cgroup_subsys_state *css)
+{
+	return css_tg(css);
+}
+
+struct cgroup_subsys_state *
+rust_helper_uclamp_css_first_descendant(struct cgroup_subsys_state *css)
+{
+	return css_next_descendant_pre(NULL, css);
+}
+
+struct cgroup_subsys_state *
+rust_helper_uclamp_css_next_descendant(struct cgroup_subsys_state *css,
+				       struct cgroup_subsys_state *top)
+{
+	return css_next_descendant_pre(css, top);
+}
+
+struct cgroup_subsys_state *
+rust_helper_uclamp_css_rightmost_descendant(struct cgroup_subsys_state *css)
+{
+	return css_rightmost_descendant(css);
+}
+
+void rust_helper_uclamp_group_assert_locked(void)
+{
+	lockdep_assert_held(&uclamp_mutex);
+	WARN_ON_ONCE(!rcu_read_lock_held());
+}
+
+void rust_helper_uclamp_active_tasks_walk(struct cgroup_subsys_state *css)
+{
+	struct css_task_iter it;
+	struct task_struct *p;
+
+	css_task_iter_start(css, 0, &it);
+	while ((p = css_task_iter_next(&it)))
+		uclamp_update_active(p);
+	css_task_iter_end(&it);
+}
+#endif /* CONFIG_UCLAMP_TASK_GROUP */
+
+#endif /* CONFIG_RUST_SCHED_UCLAMP_STATE */
 
 #else /* !CONFIG_UCLAMP_TASK: */
-static inline void uclamp_rq_inc(struct rq *rq, struct task_struct *p, int flags) { }
-static inline void uclamp_rq_dec(struct rq *rq, struct task_struct *p) { }
-static inline void uclamp_fork(struct task_struct *p) { }
-static inline void uclamp_post_fork(struct task_struct *p) { }
-static inline void init_uclamp(void) { }
+static inline void uclamp_rq_inc(struct rq *rq, struct task_struct *p,
+				 int flags)
+{
+}
+
+static inline void uclamp_rq_dec(struct rq *rq, struct task_struct *p)
+{
+}
+
+static inline void uclamp_fork(struct task_struct *p)
+{
+}
+
+static inline void uclamp_post_fork(struct task_struct *p)
+{
+}
+
+static inline void init_uclamp(void)
+{
+}
 #endif /* !CONFIG_UCLAMP_TASK */
 
 #ifndef CONFIG_RUST_SCHED_RQ_LOCK_PREEMPTION_STATE
@@ -10563,6 +10889,7 @@ struct task_struct *curr_task(int cpu)
 /* task_group_lock serializes the addition/removal of task groups */
 static DEFINE_SPINLOCK(task_group_lock);
 
+#ifndef CONFIG_RUST_SCHED_UCLAMP_STATE
 static inline void alloc_uclamp_sched_group(struct task_group *tg,
 					    struct task_group *parent)
 {
@@ -10576,6 +10903,7 @@ static inline void alloc_uclamp_sched_group(struct task_group *tg,
 	}
 #endif
 }
+#endif /* !CONFIG_RUST_SCHED_UCLAMP_STATE */
 
 static void sched_free_group(struct task_group *tg)
 {
@@ -10835,6 +11163,7 @@ static void cpu_cgroup_cancel_attach(struct cgroup_taskset *tset)
 }
 
 #ifdef CONFIG_UCLAMP_TASK_GROUP
+#ifndef CONFIG_RUST_SCHED_UCLAMP_STATE
 static void cpu_util_update_eff(struct cgroup_subsys_state *css)
 {
 	struct cgroup_subsys_state *top_css = css;
@@ -10882,6 +11211,7 @@ static void cpu_util_update_eff(struct cgroup_subsys_state *css)
 		uclamp_update_active_tasks(css);
 	}
 }
+#endif /* !CONFIG_RUST_SCHED_UCLAMP_STATE */
 
 /*
  * Integer 10^N with a given N exponent by casting to integer the literal "1eN"

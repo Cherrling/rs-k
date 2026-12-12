@@ -21,6 +21,8 @@ struct sched_dl_entity;
 struct dl_bw;
 struct wake_q_head;
 struct wake_q_node;
+struct uclamp_se;
+struct cgroup_subsys_state;
 
 void resched_curr(struct rq *rq);
 
@@ -1792,5 +1794,200 @@ bool rust_rtg_test_should_fail(unsigned int stage);
 #endif
 
 #endif /* CONFIG_RUST_SCHED_RT_GROUP_STATE */
+
+#ifdef CONFIG_RUST_SCHED_UCLAMP_STATE
+
+#define RUST_UCLAMP_MIN 0
+#define RUST_UCLAMP_MAX 1
+#define RUST_UCLAMP_CNT 2
+#define RUST_UCLAMP_CAPACITY_SCALE 1024
+#define RUST_UCLAMP_BUCKETS CONFIG_UCLAMP_BUCKETS_COUNT
+#define RUST_UCLAMP_ENQUEUE_DELAYED 0x20
+
+#define RUST_UCLAMP_STAGE_VALIDATE_ENTRY 0
+#define RUST_UCLAMP_STAGE_VALIDATE_RANGE 1
+#define RUST_UCLAMP_STAGE_VALIDATE_ORDER 2
+#define RUST_UCLAMP_STAGE_VALIDATE_ENABLE 3
+#define RUST_UCLAMP_STAGE_REQUEST_RESET 4
+#define RUST_UCLAMP_STAGE_REQUEST_SET 5
+#define RUST_UCLAMP_STAGE_DEFAULT_ENTRY 6
+#define RUST_UCLAMP_STAGE_DEFAULT_UPDATE 7
+#define RUST_UCLAMP_STAGE_EFFECTIVE_RESTRICT 8
+#define RUST_UCLAMP_STAGE_EFFECTIVE_DEFAULT 9
+#define RUST_UCLAMP_STAGE_RQ_INC_ENTRY 10
+#define RUST_UCLAMP_STAGE_RQ_INC_BUCKET 11
+#define RUST_UCLAMP_STAGE_RQ_INC_AGGREGATE 12
+#define RUST_UCLAMP_STAGE_RQ_DEC_ENTRY 13
+#define RUST_UCLAMP_STAGE_RQ_DEC_INACTIVE 14
+#define RUST_UCLAMP_STAGE_RQ_DEC_RELEASE 15
+#define RUST_UCLAMP_STAGE_RQ_DEC_REFRESH 16
+#define RUST_UCLAMP_STAGE_RQ_OUTER 17
+#define RUST_UCLAMP_STAGE_ACTIVE_REINC 18
+#define RUST_UCLAMP_STAGE_FORK_RESET 19
+#define RUST_UCLAMP_STAGE_INIT_RQ 20
+#define RUST_UCLAMP_STAGE_INIT_TASK 21
+#define RUST_UCLAMP_STAGE_INIT_DEFAULT 22
+#define RUST_UCLAMP_STAGE_GROUP_EFFECTIVE 23
+#define RUST_UCLAMP_STAGE_GROUP_ACTIVE 24
+#define RUST_UCLAMP_STAGE_GROUP_ALLOC 25
+#define RUST_UCLAMP_STAGE_COUNT 26
+
+int uclamp_validate(struct task_struct *p, const struct sched_attr *attr);
+bool uclamp_reset(const struct sched_attr *attr, unsigned int clamp_id,
+		  struct uclamp_se *uc_se);
+void __setscheduler_uclamp(struct task_struct *p,
+			   const struct sched_attr *attr);
+unsigned int uclamp_idle_value(struct rq *rq, unsigned int clamp_id,
+			       unsigned int clamp_value);
+unsigned int uclamp_rq_max_value(struct rq *rq, unsigned int clamp_id,
+				 unsigned int clamp_value);
+void __uclamp_update_util_min_rt_default(struct task_struct *p);
+void uclamp_update_util_min_rt_default(struct task_struct *p);
+unsigned long uclamp_eff_value(struct task_struct *p, unsigned int clamp_id);
+void uclamp_rq_inc_id(struct rq *rq, struct task_struct *p,
+		      unsigned int clamp_id);
+void uclamp_rq_dec_id(struct rq *rq, struct task_struct *p,
+		      unsigned int clamp_id);
+void uclamp_rq_inc(struct rq *rq, struct task_struct *p, int flags);
+void uclamp_rq_dec(struct rq *rq, struct task_struct *p);
+void uclamp_rq_reinc_id(struct rq *rq, struct task_struct *p,
+			unsigned int clamp_id);
+void uclamp_update_active(struct task_struct *p);
+void uclamp_fork(struct task_struct *p);
+void uclamp_post_fork(struct task_struct *p);
+void init_uclamp_rq(struct rq *rq);
+void init_uclamp(void);
+
+#ifdef CONFIG_UCLAMP_TASK_GROUP
+void uclamp_update_active_tasks(struct cgroup_subsys_state *css);
+void cpu_util_update_eff(struct cgroup_subsys_state *css);
+void alloc_uclamp_sched_group(struct task_group *tg, struct task_group *parent);
+#endif
+
+unsigned int rust_helper_uclamp_attr_flags(const struct sched_attr *attr);
+int rust_helper_uclamp_attr_min(const struct sched_attr *attr);
+int rust_helper_uclamp_attr_max(const struct sched_attr *attr);
+struct uclamp_se *rust_helper_uclamp_task_req(struct task_struct *task,
+					      unsigned int clamp_id);
+struct uclamp_se *rust_helper_uclamp_task_eff(struct task_struct *task,
+					      unsigned int clamp_id);
+struct uclamp_se *rust_helper_uclamp_tg_req(struct task_group *tg,
+					    unsigned int clamp_id);
+struct uclamp_se *rust_helper_uclamp_tg_eff(struct task_group *tg,
+					    unsigned int clamp_id);
+struct uclamp_se *rust_helper_uclamp_tg_parent_eff(struct task_group *tg,
+						   unsigned int clamp_id);
+unsigned int rust_helper_uclamp_se_value(const struct uclamp_se *uc_se);
+unsigned int rust_helper_uclamp_se_bucket(const struct uclamp_se *uc_se);
+bool rust_helper_uclamp_se_active(const struct uclamp_se *uc_se);
+bool rust_helper_uclamp_se_user_defined(const struct uclamp_se *uc_se);
+void rust_helper_uclamp_se_set(struct uclamp_se *uc_se, unsigned int value,
+			       bool user_defined);
+void rust_helper_uclamp_se_set_value(struct uclamp_se *uc_se,
+				     unsigned int value);
+void rust_helper_uclamp_se_set_active(struct uclamp_se *uc_se, bool active);
+bool rust_helper_uclamp_used(void);
+void rust_helper_uclamp_enable(void);
+bool rust_helper_uclamp_class_enabled(struct task_struct *task);
+bool rust_helper_uclamp_task_delayed(struct task_struct *task);
+bool rust_helper_uclamp_reset_on_fork(struct task_struct *task);
+bool rust_helper_uclamp_task_is_rt(struct task_struct *task);
+struct task_group *rust_helper_uclamp_task_group(struct task_struct *task);
+bool rust_helper_uclamp_group_is_autogroup(struct task_group *tg);
+bool rust_helper_uclamp_group_is_root(struct task_group *tg);
+unsigned int rust_helper_uclamp_default_value(unsigned int clamp_id);
+void rust_helper_uclamp_set_default(unsigned int clamp_id, unsigned int value);
+unsigned int rust_helper_uclamp_min_rt_default(void);
+unsigned int rust_helper_uclamp_rq_value(struct rq *rq, unsigned int clamp_id);
+void rust_helper_uclamp_rq_set_value(struct rq *rq, unsigned int clamp_id,
+				     unsigned int value);
+bool rust_helper_uclamp_rq_is_idle(struct rq *rq);
+void rust_helper_uclamp_set_rq_idle(struct rq *rq, bool idle);
+unsigned int rust_helper_uclamp_bucket_tasks(struct rq *rq,
+					     unsigned int clamp_id,
+					     unsigned int bucket_id);
+void rust_helper_uclamp_bucket_set_tasks(struct rq *rq, unsigned int clamp_id,
+					 unsigned int bucket_id,
+					 unsigned int tasks);
+unsigned int rust_helper_uclamp_bucket_value(struct rq *rq,
+					     unsigned int clamp_id,
+					     unsigned int bucket_id);
+void rust_helper_uclamp_bucket_set_value(struct rq *rq, unsigned int clamp_id,
+					 unsigned int bucket_id,
+					 unsigned int value);
+void rust_helper_uclamp_assert_rq_held(struct rq *rq);
+void rust_helper_uclamp_assert_pi_lock(struct task_struct *task);
+void rust_helper_uclamp_warn_empty_bucket(void);
+void rust_helper_uclamp_warn_bucket_above_rq(void);
+struct rq *rust_helper_uclamp_task_rq_lock(struct task_struct *task,
+					   struct rq_flags *rf);
+void rust_helper_uclamp_task_rq_unlock(struct rq *rq, struct task_struct *task,
+				       struct rq_flags *rf);
+int rust_helper_uclamp_cpumask_first(void);
+int rust_helper_uclamp_cpumask_next(int cpu);
+struct rq *rust_helper_uclamp_rq_of_cpu(int cpu);
+struct task_struct *rust_helper_uclamp_init_task(void);
+#ifdef CONFIG_UCLAMP_TASK_GROUP
+struct cgroup_subsys_state *rust_helper_uclamp_root_css(void);
+struct task_group *
+rust_helper_uclamp_tg_of_css(struct cgroup_subsys_state *css);
+struct cgroup_subsys_state *
+rust_helper_uclamp_css_first_descendant(struct cgroup_subsys_state *css);
+struct cgroup_subsys_state *
+rust_helper_uclamp_css_next_descendant(struct cgroup_subsys_state *css,
+				       struct cgroup_subsys_state *top);
+struct cgroup_subsys_state *
+rust_helper_uclamp_css_rightmost_descendant(struct cgroup_subsys_state *css);
+void rust_helper_uclamp_group_assert_locked(void);
+void rust_helper_uclamp_active_tasks_walk(struct cgroup_subsys_state *css);
+#endif
+
+#ifdef CONFIG_KUNIT
+struct rust_uclamp_effective_result {
+	unsigned int value;
+	unsigned int bucket_id;
+	bool user_defined;
+};
+
+struct rust_uclamp_bucket_result {
+	unsigned int value;
+	unsigned int bucket_tasks;
+	unsigned int bucket_value;
+	bool idle;
+};
+
+int rust_uclamp_test_validate(int util_min, int util_max, unsigned int flags,
+			      int attr_min, int attr_max);
+bool rust_uclamp_test_reset(unsigned int flags, unsigned int clamp_id,
+			    bool user_defined, int attr_value);
+unsigned int rust_uclamp_test_request(unsigned int clamp_id, bool rt,
+				      bool reset, unsigned int current_value,
+				      int attr_value);
+struct rust_uclamp_effective_result
+rust_uclamp_test_effective(unsigned int value, bool user_defined,
+			   bool group_restricts, unsigned int tg_min,
+			   unsigned int tg_max, unsigned int default_max);
+struct rust_uclamp_bucket_result
+rust_uclamp_test_bucket_add(unsigned int clamp_id, bool idle,
+			    unsigned int tasks, unsigned int bucket_value,
+			    unsigned int rq_value, unsigned int task_value);
+/* clang-format off */
+struct rust_uclamp_bucket_result
+rust_uclamp_test_bucket_remove(unsigned int clamp_id, unsigned int tasks,
+			       unsigned int bucket_value, unsigned int rq_value,
+			       unsigned int task_value,
+			       unsigned int next_bucket_tasks,
+			       unsigned int next_bucket_value);
+/* clang-format on */
+void rust_uclamp_test_enable(void);
+void rust_uclamp_test_observe_all(void);
+void rust_uclamp_test_reset_counters(void);
+unsigned int rust_uclamp_test_count(unsigned int stage);
+unsigned int rust_uclamp_test_failure_count(void);
+void rust_uclamp_test_fail_next(unsigned int stage);
+bool rust_uclamp_test_should_fail(unsigned int stage);
+#endif
+
+#endif /* CONFIG_RUST_SCHED_UCLAMP_STATE */
 
 #endif /* _LINUX_SCHED_RUST_H */

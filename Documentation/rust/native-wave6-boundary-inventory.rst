@@ -3002,6 +3002,76 @@ All fourteen production entries remain unexported. The helpers, Rust test
 controls, and KUnit suite remain unexported. The complete C implementation is
 selected by ``CONFIG_RUST_SCHED_RT_GROUP_STATE=n``.
 
+Scheduler utilization clamp state
+---------------------------------
+
+The package document is
+:doc:`native-wave6-sched-uclamp-state`.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - Task, runqueue, task-group, clamp, and bucket layouts
+     - Scheduler
+     - Shared request, effective, and accounting storage
+     - Focused, adjacent, and diagnostic matrices
+   * - Utilization clamp static branch
+     - Scheduler
+     - Existing monotonic fast-path activation contract
+     - Request and real-task cases
+   * - Raw task and runqueue locks
+     - Scheduler and Locking
+     - Existing active-task accounting lock order
+     - Reaccount, concurrent, and lockdep cases
+   * - RCU and CSS hierarchy traversal
+     - Scheduler and Cgroups
+     - Existing descendant and task membership contract
+     - Group propagation and diagnostic cases
+   * - Task group parent and effective storage
+     - Scheduler
+     - Existing group lifetime and hierarchy ownership
+     - Effective value and group initialization cases
+   * - Scheduler attribute and task class reads
+     - Scheduler
+     - Shared policy and delayed-task classification
+     - Request and task lifecycle cases
+   * - Bucket bitfields and warning mechanics
+     - Scheduler
+     - Existing compact runqueue storage and defensive contract
+     - Aggregation, refresh, and diagnostic cases
+   * - Sysctl and cgroup request storage
+     - Scheduler
+     - Existing policy input and exact percent storage
+     - Request, adjacent, and production checks
+   * - Complete C fallback
+     - Scheduler
+     - Disabled and C-only builds
+     - Fallback and C-only suites
+   * - Native test controls and KUnit suite
+     - Scheduler
+     - Observe decisions and consume injected failures
+     - Native focused suite
+
+The layout risk is a task, runqueue, task group, clamp, bucket, or scheduler
+attribute offset mismatch. The request risk is an accepted reversed or
+out-of-range request, or static branch activation before validation. The
+effective risk is a group cap applied after the system default or a stale
+user-defined bit. The accounting risk is a double decrement, empty-bucket
+overflow, stale aggregate maximum, or lost idle retention.
+
+The fifty-two helpers must retain one layout read, field update, lock
+operation, iterator operation, task walk, static branch operation, or warning
+operation. A helper must not select a request reset, effective value, bucket
+aggregation, reaccounting, initialization, or group propagation transition.
+
+All twenty-one production entries remain unexported. The helpers, Rust test
+controls, and KUnit suite remain unexported. The complete C implementation is
+selected by ``CONFIG_RUST_SCHED_UCLAMP_STATE=n``.
+
 Pending boundaries
 ------------------
 

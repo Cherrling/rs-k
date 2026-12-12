@@ -1540,6 +1540,49 @@ Native real-time group bandwidth state
   production definition for each entry in every configuration class and a
   clean focused, adjacent, diagnostic, ABI, and symbol matrix.
 
+Native scheduler utilization clamp state
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-wave6-sched-uclamp-state`.
+
+  Rust directly defines ``uclamp_validate()``, ``uclamp_reset()``,
+  ``__setscheduler_uclamp()``, ``uclamp_idle_value()``,
+  ``uclamp_rq_max_value()``, ``__uclamp_update_util_min_rt_default()``,
+  ``uclamp_update_util_min_rt_default()``, ``uclamp_eff_value()``,
+  ``uclamp_rq_inc_id()``, ``uclamp_rq_dec_id()``, ``uclamp_rq_inc()``,
+  ``uclamp_rq_dec()``, ``uclamp_rq_reinc_id()``,
+  ``uclamp_update_active()``, ``uclamp_update_active_tasks()``,
+  ``uclamp_fork()``, ``uclamp_post_fork()``, ``init_uclamp_rq()``,
+  ``init_uclamp()``, ``cpu_util_update_eff()``, and
+  ``alloc_uclamp_sched_group()``. Rust owns request validation, reset policy,
+  explicit replacement, RT default synchronization, effective value
+  aggregation, bucket accounting, active reaccounting, initialization, and
+  group propagation. C retains the shared layouts, static branch, locks, RCU
+  and CSS traversal, hierarchy, field access, warnings, sysctl storage, cgroup
+  request parsing, and the complete fallback. Fifty-two narrow helpers expose
+  one low-level operation each.
+
+  Test: Native configurations pass nine focused cases at SMP4 and SMP1.
+  Coverage includes fair and RT task lifecycle, four concurrent tasks, four
+  repeated cycles, request validation, effective values, bucket aggregation,
+  stage coverage, and failure injection. The remaining validation matrix is
+  recorded in the package document.
+
+  Symbol inspection shows all twenty-one entries in native
+  ``rust/kernel.o``. Native ``kernel/sched/built-in.a`` defines none of them
+  and retains the helper boundary. Fallback and C-only retain the C
+  definitions and no Rust production definitions. Automatic Rust export
+  metadata excludes the production entries and test helpers.
+
+  Risk: A request error can accept a reversed range or enable the static
+  branch too early. An effective error can apply the task group cap after the
+  system default or retain a stale user-defined flag. An accounting error can
+  double-decrement a bucket, retain a stale aggregate maximum, or replace the
+  idle maximum. A group error can apply the wrong parent cap or leave active
+  tasks in an old bucket. The exit condition is one production definition for
+  each entry in every configuration class and a clean focused, adjacent,
+  diagnostic, ABI, and symbol matrix.
+
 RT-mutex PI transition
   Status: ``migrated``.
 

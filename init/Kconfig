@@ -1468,6 +1468,25 @@ config RUST_SCHED_RT_GROUP_STATE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_SCHED_UCLAMP_STATE
+	bool "Rust implementation of scheduler utilization clamp state"
+	depends on RUST && UCLAMP_TASK
+	default y
+	help
+	  Use Rust to directly define task utilization-clamp request
+	  validation, scheduler request replacement, default RT minimum
+	  synchronization, effective-value aggregation, per-runqueue bucket
+	  accounting, active-task reaccounting, fork and initialization state,
+	  and task-group effective-value propagation.
+
+	  The task, runqueue, task-group, and clamp layouts, static branch,
+	  raw locks, RCU and CSS traversal, task-group hierarchy, attribute
+	  reads, warning mechanics, and complete fallback definitions remain
+	  in C.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_SCHED_FAIR_WAKE_AFFINE
 	bool "Rust implementation of fair-class wake affinity"
 	depends on RUST

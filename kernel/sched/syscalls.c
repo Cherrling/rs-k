@@ -317,8 +317,8 @@ static inline void __setscheduler_dl_pi(int newprio, int policy,
 
 #ifdef CONFIG_UCLAMP_TASK
 
-static int uclamp_validate(struct task_struct *p,
-			   const struct sched_attr *attr)
+#ifndef CONFIG_RUST_SCHED_UCLAMP_STATE
+static int uclamp_validate(struct task_struct *p, const struct sched_attr *attr)
 {
 	int util_min = p->uclamp_req[UCLAMP_MIN].value;
 	int util_max = p->uclamp_req[UCLAMP_MAX].value;
@@ -413,10 +413,11 @@ static void __setscheduler_uclamp(struct task_struct *p,
 
 	if (attr->sched_flags & SCHED_FLAG_UTIL_CLAMP_MAX &&
 	    attr->sched_util_max != -1) {
-		uclamp_se_set(&p->uclamp_req[UCLAMP_MAX],
-			      attr->sched_util_max, true);
+		uclamp_se_set(&p->uclamp_req[UCLAMP_MAX], attr->sched_util_max,
+			      true);
 	}
 }
+#endif /* !CONFIG_RUST_SCHED_UCLAMP_STATE */
 
 #else /* !CONFIG_UCLAMP_TASK: */
 

@@ -535,6 +535,8 @@ mod sched_fair_runtime;
 mod sched_cfs_bandwidth;
 #[cfg(CONFIG_RUST_SCHED_RT_GROUP_STATE)]
 mod sched_rt_group;
+#[cfg(CONFIG_RUST_SCHED_UCLAMP_STATE)]
+mod sched_uclamp;
 #[cfg(CONFIG_RUST_SCHED_FAIR_IDLE_SIBLING)]
 mod sched_fair_idle;
 #[cfg(CONFIG_RUST_SCHED_FAIR_WAKE_AFFINE)]

@@ -2839,6 +2839,24 @@ config SCHED_RT_GROUP_KUNIT_TEST
 
 	  If unsure, say N.
 
+config SCHED_UCLAMP_KUNIT_TEST
+	bool "KUnit test for scheduler utilization clamp state" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y && UCLAMP_TASK
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit tests for utilization-clamp request
+	  validation, request replacement, effective-value aggregation,
+	  runqueue bucket accounting, active-task reaccounting, task-group
+	  propagation, real fair and RT scheduling, stage counters, and
+	  failure injection.
+
+	  The native Rust implementation adds request, effective-value,
+	  bucket, stage-counter, and failure cases. The real task, repeat,
+	  and concurrent cases run with either the C implementation or the
+	  native Rust implementation.
+
+	  If unsure, say N.
+
 config SCHED_FAIR_ENTITY_HIERARCHY_KUNIT_TEST
 	bool "KUnit test for fair-entity hierarchy state" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y

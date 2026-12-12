@@ -2047,6 +2047,40 @@ rust_unexported_symbols := \
 	rust_rtg_test_failure_count \
 	rust_rtg_test_fail_next \
 	rust_rtg_test_should_fail \
+	uclamp_validate \
+	uclamp_reset \
+	__setscheduler_uclamp \
+	uclamp_idle_value \
+	uclamp_rq_max_value \
+	__uclamp_update_util_min_rt_default \
+	uclamp_update_util_min_rt_default \
+	uclamp_eff_value \
+	uclamp_rq_inc_id \
+	uclamp_rq_dec_id \
+	uclamp_rq_inc \
+	uclamp_rq_dec \
+	uclamp_rq_reinc_id \
+	uclamp_update_active \
+	uclamp_update_active_tasks \
+	cpu_util_update_eff \
+	alloc_uclamp_sched_group \
+	uclamp_fork \
+	uclamp_post_fork \
+	init_uclamp_rq \
+	init_uclamp \
+	rust_uclamp_test_validate \
+	rust_uclamp_test_reset \
+	rust_uclamp_test_request \
+	rust_uclamp_test_effective \
+	rust_uclamp_test_bucket_add \
+	rust_uclamp_test_bucket_remove \
+	rust_uclamp_test_enable \
+	rust_uclamp_test_observe_all \
+	rust_uclamp_test_reset_counters \
+	rust_uclamp_test_count \
+	rust_uclamp_test_failure_count \
+	rust_uclamp_test_fail_next \
+	rust_uclamp_test_should_fail \
 	wake_wide \
 	wake_affine \
 	rust_sched_fair_wake_test_wide \
