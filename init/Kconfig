@@ -4915,6 +4915,22 @@ config RUST_BLOCK_REQUEST_QUEUE_STATE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_BLOCK_MQ_TAG_STATE
+	bool "Rust implementation of block-mq tag state"
+	depends on RUST && BLOCK
+	default y
+	help
+	  Use Rust to directly define shared-queue active state, ordinary and
+	  reserved tag allocation, batch tag allocation, tag release, tag-map
+	  resize transitions, unique-tag encoding, and driver tag allocation.
+
+	  C retains sbitmap storage and allocation, locks, wait queues, queue
+	  dispatch, request counts, tracing, tag-map iteration, and the complete
+	  fallback.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_IPV6_TRANSPORT_STATE
 	bool "Rust implementation of IPv6 transport dispatcher state"
 	depends on RUST && IPV6

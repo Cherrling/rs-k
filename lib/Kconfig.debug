@@ -4505,6 +4505,22 @@ config BLOCK_REQUEST_QUEUE_STATE_KUNIT_TEST
 
 	  If unsure, say N.
 
+config BLK_MQ_TAG_STATE_KUNIT_TEST
+	bool "KUnit test for block-mq tag state" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y && BLOCK
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit tests for shared-queue active state, ordinary
+	  and reserved tag allocation, batch allocation, release, resize
+	  transitions, driver tag allocation, wait wakeups, failure recovery,
+	  and concurrent allocation.
+
+	  The failure-injection and deterministic wait cases run only with the
+	  native Rust implementation. The allocation and release cases run with
+	  either the C implementation or the native Rust implementation selected.
+
+	  If unsure, say N.
+
 config IPV6_TRANSPORT_STATE_KUNIT_TEST
 	bool "KUnit test for IPv6 transport dispatcher state" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y && IPV6

@@ -10989,6 +10989,35 @@ pass 10, 5, 8, 11, 10, and 10 cases on SMP4. SMP1 has one design skip in the
 request-state suite. Production SMP1 and SMP4 load the ordinary and GPL ABI
 modules and reject all four unexported entries at modpost.
 
+Native block-mq tag state
+-------------------------
+
+Status: ``migrated``.
+
+Evidence: :doc:`native-wave6-blk-mq-tag-state`.
+
+Rust directly defines ``__blk_mq_tag_busy()``, ``blk_mq_tag_wakeup_all()``,
+``__blk_mq_tag_idle()``, ``blk_mq_get_tags()``, ``blk_mq_get_tag()``,
+``blk_mq_put_tag()``, ``blk_mq_put_tags()``,
+``blk_mq_tag_resize_shared_tags()``,
+``blk_mq_tag_update_sched_shared_tags()``, ``blk_mq_unique_tag()``, and
+``__blk_mq_alloc_driver_tag()``. Rust owns active-user transitions,
+wake-batch selection, ordinary and reserved tag selection, batch allocation,
+tag release, wait-loop ordering, queue remapping, inactive rollback, shared
+resize, unique-tag encoding, and driver-tag admission.
+
+C retains the tag-map and sbitmap storage, allocation and clear operations,
+locks, waitqueue primitives, queue dispatch, scheduler mapping, active-request
+counts, tracing, tag-map initialization and iteration, and the complete C
+fallback. One entry remains an ordinary export and ten remain unexported.
+
+Test: Native configurations pass nine cases on SMP1 and SMP4. Fallback and
+C-only configurations pass seven behavior cases on SMP1 and SMP4. Coverage
+includes ordinary, reserved, exhausted, no-wait, batch, shared active and idle,
+shared resize, driver tag, unique tag, failure recovery, deterministic wait
+wakeup, and four shared hardware queues. Production SMP1 and SMP4 load the
+ordinary ABI module and reject the unexported entries at modpost.
+
 Pending inventory
 -----------------
 

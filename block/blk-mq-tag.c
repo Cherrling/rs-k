@@ -14,9 +14,176 @@
 
 #include <linux/delay.h>
 #include <trace/events/block.h>
+#include <linux/blk-mq-tag-state-rust.h>
 #include "blk.h"
 #include "blk-mq.h"
 #include "blk-mq-sched.h"
+
+#ifdef CONFIG_RUST_BLOCK_MQ_TAG_STATE
+
+bool rust_helper_blk_mq_tag_is_reserved(struct blk_mq_tags *tags,
+					unsigned int tag)
+{
+	return blk_mq_tag_is_reserved(tags, tag);
+}
+
+struct blk_mq_tags *
+rust_helper_blk_mq_tags_from_data(struct blk_mq_alloc_data *data)
+{
+	return blk_mq_tags_from_data(data);
+}
+
+bool rust_helper_blk_mq_tag_sched(struct blk_mq_alloc_data *data)
+{
+	return data->rq_flags & RQF_SCHED_TAGS;
+}
+
+bool rust_helper_blk_mq_hctx_may_queue(struct blk_mq_hw_ctx *hctx,
+				       struct sbitmap_queue *bt)
+{
+	return hctx_may_queue(hctx, bt);
+}
+
+bool rust_helper_blk_mq_tag_mark_active(struct blk_mq_hw_ctx *hctx)
+{
+	if (blk_mq_is_shared_tags(hctx->flags)) {
+		struct request_queue *q = hctx->queue;
+
+		if (test_bit(QUEUE_FLAG_HCTX_ACTIVE, &q->queue_flags) ||
+		    test_and_set_bit(QUEUE_FLAG_HCTX_ACTIVE, &q->queue_flags))
+			return false;
+	} else {
+		if (test_bit(BLK_MQ_S_TAG_ACTIVE, &hctx->state) ||
+		    test_and_set_bit(BLK_MQ_S_TAG_ACTIVE, &hctx->state))
+			return false;
+	}
+
+	return true;
+}
+
+bool rust_helper_blk_mq_tag_clear_active(struct blk_mq_hw_ctx *hctx)
+{
+	if (blk_mq_is_shared_tags(hctx->flags))
+		return test_and_clear_bit(QUEUE_FLAG_HCTX_ACTIVE,
+					  &hctx->queue->queue_flags);
+
+	return test_and_clear_bit(BLK_MQ_S_TAG_ACTIVE, &hctx->state);
+}
+
+unsigned int rust_helper_blk_mq_tag_add_user(struct blk_mq_tags *tags)
+{
+	unsigned int users;
+
+	spin_lock_irq(&tags->lock);
+	users = tags->active_queues + 1;
+	WRITE_ONCE(tags->active_queues, users);
+	sbitmap_queue_recalculate_wake_batch(&tags->bitmap_tags, users);
+	sbitmap_queue_recalculate_wake_batch(&tags->breserved_tags, users);
+	spin_unlock_irq(&tags->lock);
+	return users;
+}
+
+unsigned int rust_helper_blk_mq_tag_del_user(struct blk_mq_tags *tags)
+{
+	unsigned int users;
+
+	spin_lock_irq(&tags->lock);
+	users = tags->active_queues - 1;
+	WRITE_ONCE(tags->active_queues, users);
+	if (users) {
+		sbitmap_queue_recalculate_wake_batch(&tags->bitmap_tags, users);
+		sbitmap_queue_recalculate_wake_batch(&tags->breserved_tags,
+						     users);
+	}
+	spin_unlock_irq(&tags->lock);
+	return users;
+}
+
+bool rust_helper_blk_mq_tag_inactive(struct blk_mq_hw_ctx *hctx)
+{
+	return test_bit(BLK_MQ_S_INACTIVE, &hctx->state);
+}
+
+int rust_helper_blk_mq_tag_try_get(struct sbitmap_queue *bt,
+				   unsigned int shallow_depth)
+{
+	if (shallow_depth)
+		return sbitmap_queue_get_shallow(bt, shallow_depth);
+
+	return __sbitmap_queue_get(bt);
+}
+
+unsigned long rust_helper_blk_mq_tag_try_get_batch(struct sbitmap_queue *bt,
+						   int nr_tags,
+						   unsigned int *offset)
+{
+	return __sbitmap_queue_get_batch(bt, nr_tags, offset);
+}
+
+void rust_helper_blk_mq_tag_sbq_wait_init(struct sbq_wait *wait)
+{
+	wait->sbq = NULL;
+	wait->wait.private = current;
+	wait->wait.func = autoremove_wake_function;
+	wait->wait.flags = 0;
+	INIT_LIST_HEAD(&wait->wait.entry);
+}
+
+struct sbq_wait_state *
+rust_helper_blk_mq_tag_bt_wait_ptr(struct sbitmap_queue *bt,
+				   struct blk_mq_hw_ctx *hctx)
+{
+	return bt_wait_ptr(bt, hctx);
+}
+
+void rust_helper_blk_mq_tag_prepare_wait(struct sbitmap_queue *bt,
+					 struct sbq_wait_state *ws,
+					 struct sbq_wait *wait)
+{
+	sbitmap_prepare_to_wait(bt, ws, wait, TASK_UNINTERRUPTIBLE);
+}
+
+void rust_helper_blk_mq_tag_run_hw_queue(struct blk_mq_hw_ctx *hctx)
+{
+	blk_mq_run_hw_queue(hctx, false);
+}
+
+struct blk_mq_ctx *rust_helper_blk_mq_tag_get_ctx(struct request_queue *q)
+{
+	return blk_mq_get_ctx(q);
+}
+
+struct blk_mq_hw_ctx *rust_helper_blk_mq_tag_map_queue(unsigned int cmd_flags,
+						       struct blk_mq_ctx *ctx)
+{
+	return blk_mq_map_queue(cmd_flags, ctx);
+}
+
+void rust_helper_blk_mq_tag_inc_active_requests(struct blk_mq_hw_ctx *hctx)
+{
+	blk_mq_inc_active_requests(hctx);
+}
+
+void rust_helper_blk_mq_tag_trace_wait(struct request_queue *q,
+				       struct blk_mq_hw_ctx *hctx,
+				       bool sched_tags, unsigned int flags)
+{
+	trace_block_rq_tag_wait(q, hctx, sched_tags, flags);
+}
+
+bool rust_helper_blk_mq_tag_invalid_tag(bool condition)
+{
+	return WARN_ON_ONCE(condition);
+}
+
+void rust_helper_blk_mq_tag_warn_once(void)
+{
+	WARN_ON_ONCE(1);
+}
+
+#endif /* CONFIG_RUST_BLOCK_MQ_TAG_STATE */
+
+#ifndef CONFIG_RUST_BLOCK_MQ_TAG_STATE
 
 /*
  * Recalculate wakeup batch when tag is shared by hctx.
@@ -247,8 +414,10 @@ void blk_mq_put_tag(struct blk_mq_tags *tags, struct blk_mq_ctx *ctx,
 void blk_mq_put_tags(struct blk_mq_tags *tags, int *tag_array, int nr_tags)
 {
 	sbitmap_queue_clear_batch(&tags->bitmap_tags, tags->nr_reserved_tags,
-					tag_array, nr_tags);
+				  tag_array, nr_tags);
 }
+
+#endif /* CONFIG_RUST_BLOCK_MQ_TAG_STATE */
 
 struct bt_iter_data {
 	struct blk_mq_hw_ctx *hctx;
@@ -621,7 +790,10 @@ void blk_mq_free_tags(struct blk_mq_tag_set *set, struct blk_mq_tags *tags)
 	call_srcu(&set->tags_srcu, &tags->rcu_head, blk_mq_free_tags_callback);
 }
 
-void blk_mq_tag_resize_shared_tags(struct blk_mq_tag_set *set, unsigned int size)
+#ifndef CONFIG_RUST_BLOCK_MQ_TAG_STATE
+
+void blk_mq_tag_resize_shared_tags(struct blk_mq_tag_set *set,
+				   unsigned int size)
 {
 	struct blk_mq_tags *tags = set->shared_tags;
 
@@ -635,6 +807,8 @@ void blk_mq_tag_update_sched_shared_tags(struct request_queue *q,
 			     nr - q->tag_set->reserved_tags);
 }
 
+#endif /* CONFIG_RUST_BLOCK_MQ_TAG_STATE */
+
 /**
  * blk_mq_unique_tag() - return a tag that is unique queue-wide
  * @rq: request for which to compute a unique tag
@@ -647,9 +821,14 @@ void blk_mq_tag_update_sched_shared_tags(struct request_queue *q,
  * Note: When called for a request that is queued on a non-multiqueue request
  * queue, the hardware context index is set to zero.
  */
+#ifndef CONFIG_RUST_BLOCK_MQ_TAG_STATE
+
 u32 blk_mq_unique_tag(struct request *rq)
 {
 	return (rq->mq_hctx->queue_num << BLK_MQ_UNIQUE_TAG_BITS) |
-		(rq->tag & BLK_MQ_UNIQUE_TAG_MASK);
+	       (rq->tag & BLK_MQ_UNIQUE_TAG_MASK);
 }
+
+#endif /* CONFIG_RUST_BLOCK_MQ_TAG_STATE */
+
 EXPORT_SYMBOL(blk_mq_unique_tag);

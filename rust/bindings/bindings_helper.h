@@ -52,6 +52,7 @@
 #include <linux/bio-vector-state-rust.h>
 #include <linux/buddy-zone-allocator-state-rust.h>
 #include <linux/buddy-block-selection-state-rust.h>
+#include <linux/blk-mq-tag-state-rust.h>
 #include <linux/blk-merge-state-rust.h>
 #include <linux/pageblock-migratetype-state-rust.h>
 #include <linux/percpu-allocator-state-rust.h>
@@ -64,6 +65,9 @@
 #include "../../block/blk.h"
 #include "../../block/blk-mq-sched.h"
 #include "../../block/elevator.h"
+#endif
+#ifdef CONFIG_RUST_BLOCK_MQ_TAG_STATE
+#include "../../block/blk-mq.h"
 #endif
 #include <linux/network-rx-dispatch-rust.h>
 #include <linux/network-tx-qdisc-rust.h>

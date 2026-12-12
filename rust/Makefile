@@ -1630,6 +1630,22 @@ rust_unexported_symbols := \
 	blk_try_merge \
 	elv_merge \
 	blk_attempt_plug_merge \
+	__blk_mq_tag_busy \
+	blk_mq_tag_wakeup_all \
+	__blk_mq_tag_idle \
+	blk_mq_get_tags \
+	blk_mq_get_tag \
+	blk_mq_put_tag \
+	blk_mq_put_tags \
+	blk_mq_tag_resize_shared_tags \
+	blk_mq_tag_update_sched_shared_tags \
+	__blk_mq_alloc_driver_tag \
+	rust_blk_mq_tag_state_test_reset \
+	rust_blk_mq_tag_state_test_count \
+	rust_blk_mq_tag_state_test_failure_count \
+	rust_blk_mq_tag_state_test_fail_next \
+	rust_blk_mq_tag_state_test_wait_mode \
+	rust_blk_mq_tag_state_test_wait_count \
 	rust_request_merge_test_reset \
 	rust_request_merge_test_count \
 	rust_request_merge_test_failure_count \
@@ -2568,7 +2584,8 @@ rust_non_gpl_exports += \
 	bio_integrity_add_page \
 	bio_integrity_trim \
 	bio_integrity_prep \
-	elv_bio_merge_ok
+	elv_bio_merge_ok \
+	blk_mq_unique_tag
 
 rust_exports = $(NM) -p --defined-only $(1) | awk '$$2~/(T|R|D|B)/ && $$3!~/__(pfx|cfi|odr_asan)/ { printf $(2),$$3 }'
 rust_auto_export_skip := $(rust_non_gpl_exports) $(rust_c_gpl_exports) \

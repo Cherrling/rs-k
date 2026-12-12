@@ -2556,6 +2556,68 @@ unexported classes. The 27 helpers, five Rust test controls, and KUnit suite
 remain unexported. The complete C implementation is selected by
 ``CONFIG_RUST_BLOCK_REQUEST_MERGE_STATE=n``.
 
+Block-mq tag state
+------------------
+
+The package document is :doc:`native-wave6-blk-mq-tag-state`.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - Tag-map, sbitmap, hardware-queue, software-queue, and request layouts
+     - Block
+     - Shared allocation and queue state
+     - Native, fallback, C-only, ABI, and diagnostic checks
+   * - Sbitmap allocation, clear, resize, wait, and wake operations
+     - Block
+     - Existing bitmap and waitqueue primitives
+     - Allocation, batch, resize, wait, and SMP4 checks
+   * - Tag-map lock and active-user accounting
+     - Block
+     - Existing IRQ-safe lock and wake-batch ordering
+     - Busy, idle, failure, and SMP4 checks
+   * - Hardware-queue run, remap, request count, and trace operations
+     - Block
+     - Existing dispatch and callback boundary
+     - Wait-loop, driver-tag, and lockdep checks
+   * - Tag-map initialization, freeing, and iteration
+     - Block
+     - Existing allocation, RCU, and iterator lifetime
+     - Focused and adjacent checks
+   * - Unique-tag ordinary export
+     - Block and Modules
+     - Existing module ABI
+     - Symbol, Module.symvers, and external-module checks
+   * - Complete C fallback
+     - Block
+     - Disabled and C-only builds
+     - Fallback and C-only suites
+   * - Test-only failure and wait controls
+     - Block
+     - Observe ten tag stages and deterministic wakeup
+     - Native focused suite
+
+The layout risk is a change in a tag-map, sbitmap, hardware-queue,
+software-queue, request, or tag-set field. The ordering risk is a wrong active
+transition, wait registration, queue run, remap, inactive rollback, tag clear,
+or wakeup. The lifetime risk is a tag released twice, returned without a
+successful allocation, or hidden by an inactive hardware queue. The export risk
+is a changed ordinary or unexported symbol.
+
+The exit condition for each boundary is a clean focused, adjacent, diagnostic,
+ABI, and symbol matrix after a layout or contract change. The 21 helpers must
+retain one layout access, bitmap operation, lock operation, wait primitive,
+dispatch operation, trace event, or error conversion. A helper must not select
+tag state or forward a production entry to C.
+
+The 11 production entries retain one ordinary and ten unexported classes. The
+21 helpers, six Rust test controls, and KUnit suite remain unexported. The
+complete C implementation is selected by ``CONFIG_RUST_BLOCK_MQ_TAG_STATE=n``.
+
 Pending boundaries
 ------------------
 
@@ -2564,10 +2626,11 @@ The Stage H gate passed and is recorded in :doc:`native-wave6-stage-h`.
 The Stage I gate passed and is recorded in :doc:`native-wave6-stage-i`.
 The Stage J gate passed and is recorded in :doc:`native-wave6-stage-j`.
 The Stage K gate passed and is recorded in :doc:`native-wave6-stage-k`.
-The first four Stage L packages are recorded in
+The first five Stage L packages are recorded in
 :doc:`native-wave6-bio-vector-state`, :doc:`native-wave6-bio-split-state`,
-:doc:`native-wave6-bio-integrity-state`, and
-:doc:`native-wave6-request-merge-state`.
+:doc:`native-wave6-bio-integrity-state`,
+:doc:`native-wave6-request-merge-state`, and
+:doc:`native-wave6-blk-mq-tag-state`.
 Stage L through Stage P follow the package order in
 :doc:`native-wave6-roadmap`. A pending package has no ownership claim in
 this inventory.

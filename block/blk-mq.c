@@ -34,6 +34,7 @@
 #include <trace/events/block.h>
 
 #include <linux/t10-pi.h>
+#include <linux/blk-mq-tag-state-rust.h>
 #include "blk.h"
 #include "blk-mq.h"
 #include "blk-mq-debugfs.h"
@@ -1847,6 +1848,8 @@ struct request *blk_mq_dequeue_from_ctx(struct blk_mq_hw_ctx *hctx,
 	return data.rq;
 }
 
+#ifndef CONFIG_RUST_BLOCK_MQ_TAG_STATE
+
 bool __blk_mq_alloc_driver_tag(struct request *rq)
 {
 	struct sbitmap_queue *bt = &rq->mq_hctx->tags->bitmap_tags;
@@ -1871,6 +1874,8 @@ bool __blk_mq_alloc_driver_tag(struct request *rq)
 	blk_mq_inc_active_requests(rq->mq_hctx);
 	return true;
 }
+
+#endif /* CONFIG_RUST_BLOCK_MQ_TAG_STATE */
 
 static int blk_mq_dispatch_wake(wait_queue_entry_t *wait, unsigned mode,
 				int flags, void *key)
