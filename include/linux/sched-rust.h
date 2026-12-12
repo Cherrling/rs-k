@@ -13,6 +13,9 @@ struct sched_domain;
 struct sched_entity;
 struct cfs_rq;
 struct cfs_bandwidth;
+struct rt_rq;
+struct rt_bandwidth;
+struct task_group;
 struct sched_attr;
 struct sched_dl_entity;
 struct dl_bw;
@@ -1663,5 +1666,131 @@ unsigned int rust_sched_core_pick_result_select(bool retry, bool has_task);
 #endif
 
 #endif /* CONFIG_RUST_SCHED_CORE_PICK_TASK */
+
+#ifdef CONFIG_RUST_SCHED_RT_GROUP_STATE
+
+#define RUST_RTG_EXCEED_KEEP 0
+#define RUST_RTG_EXCEED_THROTTLE 0x01
+#define RUST_RTG_EXCEED_ZERO_RUNTIME 0x02
+#define RUST_RTG_EXCEED_REQUEUE 0x04
+
+#define RUST_RTG_STAGE_ENTRY 0
+#define RUST_RTG_STAGE_START_DECISION 1
+#define RUST_RTG_STAGE_START_COMMIT 2
+#define RUST_RTG_STAGE_BALANCE_DECISION 3
+#define RUST_RTG_STAGE_BALANCE_COMMIT 4
+#define RUST_RTG_STAGE_PERIOD_ENTRY 5
+#define RUST_RTG_STAGE_PERIOD_SKIP 6
+#define RUST_RTG_STAGE_PERIOD_RUNTIME 7
+#define RUST_RTG_STAGE_PERIOD_UNTHROTTLE 8
+#define RUST_RTG_STAGE_PERIOD_ENQUEUE 9
+#define RUST_RTG_STAGE_PERIOD_IDLE 10
+#define RUST_RTG_STAGE_EXCEED_ENTRY 11
+#define RUST_RTG_STAGE_EXCEED_THROTTLED 12
+#define RUST_RTG_STAGE_EXCEED_BALANCE 13
+#define RUST_RTG_STAGE_EXCEED_ZERO_RUNTIME 14
+#define RUST_RTG_STAGE_EXCEED_COMMIT 15
+#define RUST_RTG_STAGE_ACCOUNT_ENTRY 16
+#define RUST_RTG_STAGE_SCHED_ENTRY 17
+#define RUST_RTG_STAGE_SCHED_RUNTIME 18
+#define RUST_RTG_STAGE_SCHED_TOTAL 19
+#define RUST_RTG_STAGE_SCHED_CHILDREN 20
+#define RUST_RTG_STAGE_CONFIG_ENTRY 21
+#define RUST_RTG_STAGE_CONFIG_VALIDATE 22
+#define RUST_RTG_STAGE_CONFIG_SCHEDULABLE 23
+#define RUST_RTG_STAGE_CONFIG_COMMIT 24
+#define RUST_RTG_STAGE_ATTACH_ENTRY 25
+#define RUST_RTG_STAGE_ATTACH_DECISION 26
+#define RUST_RTG_STAGE_COUNT 27
+
+void do_start_rt_bandwidth(struct rt_bandwidth *rt_b);
+void start_rt_bandwidth(struct rt_bandwidth *rt_b);
+bool sched_rt_bandwidth_account(struct rt_rq *rt_rq);
+void balance_runtime(struct rt_rq *rt_rq);
+int do_sched_rt_period_timer(struct rt_bandwidth *rt_b, int overrun);
+int sched_rt_runtime_exceeded(struct rt_rq *rt_rq);
+int tg_rt_schedulable(struct task_group *tg, void *data);
+int __rt_schedulable(struct task_group *tg, u64 period, u64 runtime);
+int tg_set_rt_bandwidth(struct task_group *tg, u64 period, u64 runtime);
+int sched_group_set_rt_runtime(struct task_group *tg, long rt_runtime_us);
+long sched_group_rt_runtime(struct task_group *tg);
+int sched_group_set_rt_period(struct task_group *tg, u64 rt_period_us);
+long sched_group_rt_period(struct task_group *tg);
+int sched_rt_can_attach(struct task_group *tg, struct task_struct *tsk);
+
+bool rust_helper_rtg_enabled(void);
+u64 rust_helper_rtg_max_runtime(void);
+u64 rust_helper_rtg_bandwidth_period(struct rt_bandwidth *rt_b);
+u64 rust_helper_rtg_bandwidth_runtime(struct rt_bandwidth *rt_b);
+bool rust_helper_rtg_bandwidth_active(struct rt_bandwidth *rt_b);
+void rust_helper_rtg_start_timer(struct rt_bandwidth *rt_b);
+void rust_helper_rtg_lock(struct rt_bandwidth *rt_b);
+void rust_helper_rtg_unlock(struct rt_bandwidth *rt_b);
+bool rust_helper_rtg_share_enabled(void);
+struct rt_bandwidth *rust_helper_rtg_bandwidth_of(struct rt_rq *rt_rq);
+u64 rust_helper_rtg_rt_runtime(struct rt_rq *rt_rq);
+void rust_helper_rtg_set_rt_runtime(struct rt_rq *rt_rq, u64 runtime);
+u64 rust_helper_rtg_rt_time(struct rt_rq *rt_rq);
+void rust_helper_rtg_set_rt_time(struct rt_rq *rt_rq, u64 time);
+unsigned int rust_helper_rtg_rt_nr_running(struct rt_rq *rt_rq);
+unsigned int rust_helper_rtg_rt_nr_boosted(struct rt_rq *rt_rq);
+bool rust_helper_rtg_rt_throttled(struct rt_rq *rt_rq);
+void rust_helper_rtg_set_rt_throttled(struct rt_rq *rt_rq, bool throttled);
+void rust_helper_rtg_lock_runtime(struct rt_rq *rt_rq);
+void rust_helper_rtg_unlock_runtime(struct rt_rq *rt_rq);
+void rust_helper_rtg_balance_cycle(struct rt_rq *rt_rq);
+const struct cpumask *rust_helper_rtg_period_span(struct rt_bandwidth *rt_b);
+int rust_helper_rtg_cpumask_first(const struct cpumask *span);
+int rust_helper_rtg_cpumask_next(int cpu, const struct cpumask *span);
+struct rt_rq *rust_helper_rtg_period_rt_rq(struct rt_bandwidth *rt_b, int cpu);
+struct rq *rust_helper_rtg_rq_of(struct rt_rq *rt_rq);
+void rust_helper_rtg_rq_lock(struct rq *rq, struct rq_flags *rf);
+void rust_helper_rtg_rq_unlock(struct rq *rq, struct rq_flags *rf);
+void rust_helper_rtg_update_rq_clock(struct rq *rq);
+bool rust_helper_rtg_curr_idle(struct rq *rq);
+void rust_helper_rtg_cancel_skipupdate(struct rq *rq);
+void rust_helper_rtg_enqueue_rq(struct rt_rq *rt_rq);
+void rust_helper_rtg_dequeue_rq(struct rt_rq *rt_rq);
+void rust_helper_rtg_printk_throttle(void);
+bool rust_helper_rtg_timer_active(struct rt_bandwidth *rt_b);
+bool rust_helper_rtg_tg_is_root(struct task_group *tg);
+struct rt_bandwidth *rust_helper_rtg_tg_bandwidth(struct task_group *tg);
+void rust_helper_rtg_constraints_lock(void);
+void rust_helper_rtg_constraints_unlock(void);
+int rust_helper_rtg_schedulable_walk(struct task_group *tg, void *data);
+struct task_group *rust_helper_rtg_first_child(struct task_group *tg);
+struct task_group *rust_helper_rtg_next_child(struct task_group *tg,
+					      struct task_group *child);
+u64 rust_helper_rtg_to_ratio(u64 period, u64 runtime);
+u64 rust_helper_rtg_global_ratio(void);
+bool rust_helper_rtg_tg_has_rt_tasks(struct task_group *tg);
+void rust_helper_rtg_set_storage(struct task_group *tg, u64 period,
+				 u64 runtime);
+bool rust_helper_rtg_group_enabled(void);
+bool rust_helper_rtg_task_is_rt(struct task_struct *task);
+
+#ifdef CONFIG_KUNIT
+struct rust_rtg_runtime_us_result {
+	u64 runtime;
+	u8 valid;
+};
+
+struct rust_rtg_runtime_us_result rust_rtg_test_runtime_us(s64 runtime_us);
+bool rust_rtg_test_set_valid(bool root, u64 period, u64 runtime,
+			     u64 max_runtime);
+u32 rust_rtg_test_exceeded(bool throttled, bool boosted, u64 runtime,
+			   u64 period, u64 time, u64 pool_runtime);
+bool rust_rtg_test_balance(bool share, u64 time, u64 runtime);
+bool rust_rtg_test_can_attach(bool group_enabled, bool rt_task,
+			      u64 group_runtime);
+void rust_rtg_test_observe_all(void);
+void rust_rtg_test_reset(void);
+unsigned int rust_rtg_test_count(unsigned int stage);
+unsigned int rust_rtg_test_failure_count(void);
+void rust_rtg_test_fail_next(unsigned int stage);
+bool rust_rtg_test_should_fail(unsigned int stage);
+#endif
+
+#endif /* CONFIG_RUST_SCHED_RT_GROUP_STATE */
 
 #endif /* _LINUX_SCHED_RUST_H */

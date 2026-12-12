@@ -1451,6 +1451,23 @@ config RUST_SCHED_CFS_BANDWIDTH_STATE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_SCHED_RT_GROUP_STATE
+	bool "Rust implementation of real-time group bandwidth state"
+	depends on RUST && RT_GROUP_SCHED
+	default y
+	help
+	  Use Rust to directly define real-time group bandwidth admission,
+	  runtime configuration, timer startup, runtime borrowing selection,
+	  period replenishment, runtime-excess handling, runtime accounting,
+	  and attach admission.
+
+	  The shared task-group and bandwidth layouts, hierarchy walks,
+	  borrowing distribution, raw locks, runqueue operations, timer
+	  mechanics, and complete fallback definitions remain in C.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_SCHED_FAIR_WAKE_AFFINE
 	bool "Rust implementation of fair-class wake affinity"
 	depends on RUST

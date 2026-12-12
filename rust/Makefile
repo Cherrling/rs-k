@@ -2022,6 +2022,31 @@ rust_unexported_symbols := \
 	rust_cfsb_test_failure_count \
 	rust_cfsb_test_fail_next \
 	rust_cfsb_test_should_fail \
+	do_start_rt_bandwidth \
+	start_rt_bandwidth \
+	sched_rt_bandwidth_account \
+	balance_runtime \
+	do_sched_rt_period_timer \
+	sched_rt_runtime_exceeded \
+	tg_rt_schedulable \
+	__rt_schedulable \
+	tg_set_rt_bandwidth \
+	sched_group_set_rt_runtime \
+	sched_group_rt_runtime \
+	sched_group_set_rt_period \
+	sched_group_rt_period \
+	sched_rt_can_attach \
+	rust_rtg_test_runtime_us \
+	rust_rtg_test_set_valid \
+	rust_rtg_test_exceeded \
+	rust_rtg_test_balance \
+	rust_rtg_test_can_attach \
+	rust_rtg_test_observe_all \
+	rust_rtg_test_reset \
+	rust_rtg_test_count \
+	rust_rtg_test_failure_count \
+	rust_rtg_test_fail_next \
+	rust_rtg_test_should_fail \
 	wake_wide \
 	wake_affine \
 	rust_sched_fair_wake_test_wide \

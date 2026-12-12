@@ -2823,6 +2823,22 @@ config SCHED_CFS_BANDWIDTH_KUNIT_TEST
 
 	  If unsure, say N.
 
+config SCHED_RT_GROUP_KUNIT_TEST
+	bool "KUnit test for real-time group bandwidth state" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y && RT_GROUP_SCHED
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit tests for real-time group runtime
+	  conversion, throttling and boosted task policy, runtime borrowing,
+	  resume decisions, attach admission, concurrent RT workers, repeated
+	  cycles, stage counters, and failure injection.
+
+	  The native Rust implementation adds decision, stage-counter, and
+	  failure cases. The real RT task, repeat, and concurrent cases run
+	  with either the C implementation or the native Rust implementation.
+
+	  If unsure, say N.
+
 config SCHED_FAIR_ENTITY_HIERARCHY_KUNIT_TEST
 	bool "KUnit test for fair-entity hierarchy state" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y

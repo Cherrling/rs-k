@@ -2936,6 +2936,72 @@ All eight production entries remain unexported. The 56 helpers, Rust test
 controls, and KUnit suite remain unexported. The complete C implementation is
 selected by ``CONFIG_RUST_SCHED_CFS_BANDWIDTH_STATE=n``.
 
+Real-time group bandwidth state
+-------------------------------
+
+The package document is
+:doc:`native-wave6-sched-rt-group-state`.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - Task-group, bandwidth, runqueue, and flag layouts
+     - Scheduler
+     - Shared hierarchy and runtime storage
+     - Focused, adjacent, and diagnostic matrices
+   * - Raw bandwidth, runtime, and runqueue locks
+     - Scheduler and Locking
+     - Existing timer, hierarchy, and runqueue lock order
+     - Period, excess, and lockdep cases
+   * - Cpumask and hierarchy traversal
+     - Scheduler
+     - Existing topology and RCU traversal contract
+     - Period, schedulability, and SMP1 cases
+   * - Sibling runtime distribution
+     - Scheduler
+     - Existing multi-runqueue borrowing primitive
+     - Borrowing and period cases
+   * - Hrtimer operations
+     - Time and Scheduler
+     - Existing period and startup contract
+     - Timer startup and real-task cases
+   * - Runqueue clock, enqueue, and dequeue operations
+     - Scheduler
+     - Existing queue and reschedule contract
+     - Overrun, excess, and concurrent RT cases
+   * - Task and task-group reads
+     - Scheduler
+     - Shared classification and hierarchy storage
+     - Admission and attach cases
+   * - Complete C fallback
+     - Scheduler
+     - Disabled and C-only builds
+     - Fallback and C-only suites
+   * - Native test controls and KUnit suite
+     - Scheduler
+     - Observe decisions and consume injected failures
+     - Native focused suite
+
+The layout risk is a task-group, bandwidth, runqueue, or flag offset mismatch.
+The timer risk is an unbounded CPU iterator, skipped overrun accounting, stale
+throttle state, or a wrong idle result. The excess risk is a zero-runtime
+throttle, ignored priority boost, or dequeue without throttle publication. The
+admission risk is an overflowing conversion, a protected root tuple, or a child
+ratio greater than its parent.
+
+The forty-eight helpers must retain one layout read, field update, lock
+operation, iterator operation, hierarchy operation, timer operation, or
+runqueue operation. A helper must not select an admission, timer-start,
+runtime-excess, replenishment, unthrottle, configuration, or attach transition.
+
+All fourteen production entries remain unexported. The helpers, Rust test
+controls, and KUnit suite remain unexported. The complete C implementation is
+selected by ``CONFIG_RUST_SCHED_RT_GROUP_STATE=n``.
+
 Pending boundaries
 ------------------
 

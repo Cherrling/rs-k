@@ -1491,6 +1491,55 @@ Native CFS bandwidth state
   configuration class, a clean diagnostic matrix, and matching refill,
   throttle, unthrottle, period, slack, and return order.
 
+Native real-time group bandwidth state
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-wave6-sched-rt-group-state`.
+
+  Rust directly defines ``do_start_rt_bandwidth()``,
+  ``start_rt_bandwidth()``, ``sched_rt_bandwidth_account()``,
+  ``balance_runtime()``, ``do_sched_rt_period_timer()``,
+  ``sched_rt_runtime_exceeded()``, ``tg_rt_schedulable()``,
+  ``__rt_schedulable()``, ``tg_set_rt_bandwidth()``,
+  ``sched_group_set_rt_runtime()``, ``sched_group_rt_runtime()``,
+  ``sched_group_set_rt_period()``, ``sched_group_rt_period()``, and
+  ``sched_rt_can_attach()``. Rust owns timer startup, runtime accounting,
+  borrowing selection, period traversal, runtime replenishment, unthrottle,
+  excess handling, hierarchy admission, configuration conversion, and attach
+  policy. C retains the shared layouts, raw locks, hierarchy walks, borrowing
+  distribution, timer mechanics, runqueue operations, and the complete
+  fallback. Forty-eight narrow helpers expose one low-level operation each.
+
+  Test: Native, KASAN, KCSAN, and PREEMPT_RT with lockdep pass nine focused
+  cases at SMP4 and SMP1. Fallback and C-only pass three real RT scheduling
+  cases at both CPU counts. The cases cover runtime conversion, tuple
+  admission, excess policy, borrowing, attach admission, stage coverage,
+  failure injection, one real task, four concurrent tasks, and four repeated
+  task cycles. The Clang KASAN image reports one pre-existing early x86
+  interrupt-controller wild-memory access before scheduler initialization. An
+  untouched image built before this package reproduces the same report. No
+  KASAN report follows scheduler startup or occurs in the RT group path.
+  KCSAN produces no race report. PREEMPT_RT lockdep produces no dependency
+  warning.
+
+  The adjacent scheduler matrix passes 59 cases at SMP4 and 59 cases at SMP1.
+  It covers RT/DL runtime, fair enqueue, fair dequeue, fair runtime, CFS
+  bandwidth, RT group, and fair wake.
+
+  Symbol inspection shows all fourteen entries in native ``rust/kernel.o``.
+  Native ``kernel/sched/built-in.a`` defines none of them and retains the
+  helper boundary. Fallback and C-only retain their C definitions and no Rust
+  production definitions. Automatic Rust export metadata excludes the
+  production entries and test helpers.
+
+  Risk: A runtime-excess error can throttle a zero-runtime group, ignore a
+  boosted task, or dequeue without a published throttle. A period error can
+  read past the runqueue array, skip overrun accounting, or return the wrong
+  idle result. An admission error can reject the root tuple, overflow a
+  microsecond conversion, or exceed a parent ratio. The exit condition is one
+  production definition for each entry in every configuration class and a
+  clean focused, adjacent, diagnostic, ABI, and symbol matrix.
+
 RT-mutex PI transition
   Status: ``migrated``.
 

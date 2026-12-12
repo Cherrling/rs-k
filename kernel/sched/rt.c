@@ -105,7 +105,9 @@ void init_rt_rq(struct rt_rq *rt_rq)
 
 #ifdef CONFIG_RT_GROUP_SCHED
 
+#ifndef CONFIG_RUST_SCHED_RT_GROUP_STATE
 static int do_sched_rt_period_timer(struct rt_bandwidth *rt_b, int overrun);
+#endif
 
 static enum hrtimer_restart sched_rt_period_timer(struct hrtimer *timer)
 {
@@ -142,6 +144,7 @@ void init_rt_bandwidth(struct rt_bandwidth *rt_b, u64 period, u64 runtime)
 		      HRTIMER_MODE_REL_HARD);
 }
 
+#ifndef CONFIG_RUST_SCHED_RT_GROUP_STATE
 static inline void do_start_rt_bandwidth(struct rt_bandwidth *rt_b)
 {
 	raw_spin_lock(&rt_b->rt_runtime_lock);
@@ -169,6 +172,7 @@ static void start_rt_bandwidth(struct rt_bandwidth *rt_b)
 
 	do_start_rt_bandwidth(rt_b);
 }
+#endif /* CONFIG_RUST_SCHED_RT_GROUP_STATE */
 
 static void destroy_rt_bandwidth(struct rt_bandwidth *rt_b)
 {
@@ -603,6 +607,7 @@ static inline struct rt_bandwidth *sched_rt_bandwidth(struct rt_rq *rt_rq)
 	return &rt_rq->tg->rt_bandwidth;
 }
 
+#ifndef CONFIG_RUST_SCHED_RT_GROUP_STATE
 bool sched_rt_bandwidth_account(struct rt_rq *rt_rq)
 {
 	struct rt_bandwidth *rt_b = sched_rt_bandwidth(rt_rq);
@@ -610,6 +615,7 @@ bool sched_rt_bandwidth_account(struct rt_rq *rt_rq)
 	return (hrtimer_active(&rt_b->rt_period_timer) ||
 		rt_rq->rt_time < rt_b->rt_runtime);
 }
+#endif /* CONFIG_RUST_SCHED_RT_GROUP_STATE */
 
 /*
  * We ran out of runtime, see if we can borrow some from our neighbours.
@@ -772,6 +778,7 @@ static void __enable_runtime(struct rq *rq)
 	}
 }
 
+#ifndef CONFIG_RUST_SCHED_RT_GROUP_STATE
 static void balance_runtime(struct rt_rq *rt_rq)
 {
 	if (!sched_feat(RT_RUNTIME_SHARE))
@@ -911,6 +918,7 @@ static int sched_rt_runtime_exceeded(struct rt_rq *rt_rq)
 
 	return 0;
 }
+#endif /* CONFIG_RUST_SCHED_RT_GROUP_STATE */
 
 #else /* !CONFIG_RT_GROUP_SCHED: */
 
@@ -2756,6 +2764,7 @@ struct rt_schedulable_data {
 	u64 rt_runtime;
 };
 
+#ifndef CONFIG_RUST_SCHED_RT_GROUP_STATE
 static int tg_rt_schedulable(struct task_group *tg, void *data)
 {
 	struct rt_schedulable_data *d = data;
@@ -2931,6 +2940,280 @@ int sched_rt_can_attach(struct task_group *tg, struct task_struct *tsk)
 
 	return 1;
 }
+#endif /* CONFIG_RUST_SCHED_RT_GROUP_STATE */
+
+#ifdef CONFIG_RUST_SCHED_RT_GROUP_STATE
+
+bool rust_helper_rtg_enabled(void)
+{
+	return rt_bandwidth_enabled();
+}
+
+u64 rust_helper_rtg_max_runtime(void)
+{
+	return max_rt_runtime;
+}
+
+u64 rust_helper_rtg_bandwidth_period(struct rt_bandwidth *rt_b)
+{
+	return ktime_to_ns(rt_b->rt_period);
+}
+
+u64 rust_helper_rtg_bandwidth_runtime(struct rt_bandwidth *rt_b)
+{
+	return rt_b->rt_runtime;
+}
+
+bool rust_helper_rtg_bandwidth_active(struct rt_bandwidth *rt_b)
+{
+	return rt_b->rt_period_active;
+}
+
+void rust_helper_rtg_start_timer(struct rt_bandwidth *rt_b)
+{
+	rt_b->rt_period_active = 1;
+	hrtimer_forward_now(&rt_b->rt_period_timer, ns_to_ktime(0));
+	hrtimer_start_expires(&rt_b->rt_period_timer,
+			      HRTIMER_MODE_ABS_PINNED_HARD);
+}
+
+void rust_helper_rtg_lock(struct rt_bandwidth *rt_b)
+{
+	raw_spin_lock(&rt_b->rt_runtime_lock);
+}
+
+void rust_helper_rtg_unlock(struct rt_bandwidth *rt_b)
+{
+	raw_spin_unlock(&rt_b->rt_runtime_lock);
+}
+
+bool rust_helper_rtg_share_enabled(void)
+{
+	return sched_feat(RT_RUNTIME_SHARE);
+}
+
+struct rt_bandwidth *rust_helper_rtg_bandwidth_of(struct rt_rq *rt_rq)
+{
+	return sched_rt_bandwidth(rt_rq);
+}
+
+u64 rust_helper_rtg_rt_runtime(struct rt_rq *rt_rq)
+{
+	return rt_rq->rt_runtime;
+}
+
+void rust_helper_rtg_set_rt_runtime(struct rt_rq *rt_rq, u64 runtime)
+{
+	rt_rq->rt_runtime = runtime;
+}
+
+u64 rust_helper_rtg_rt_time(struct rt_rq *rt_rq)
+{
+	return rt_rq->rt_time;
+}
+
+void rust_helper_rtg_set_rt_time(struct rt_rq *rt_rq, u64 time)
+{
+	rt_rq->rt_time = time;
+}
+
+unsigned int rust_helper_rtg_rt_nr_running(struct rt_rq *rt_rq)
+{
+	return rt_rq->rt_nr_running;
+}
+
+unsigned int rust_helper_rtg_rt_nr_boosted(struct rt_rq *rt_rq)
+{
+	return rt_rq->rt_nr_boosted;
+}
+
+bool rust_helper_rtg_rt_throttled(struct rt_rq *rt_rq)
+{
+	return rt_rq->rt_throttled;
+}
+
+void rust_helper_rtg_set_rt_throttled(struct rt_rq *rt_rq, bool throttled)
+{
+	rt_rq->rt_throttled = throttled;
+}
+
+void rust_helper_rtg_lock_runtime(struct rt_rq *rt_rq)
+{
+	raw_spin_lock(&rt_rq->rt_runtime_lock);
+}
+
+void rust_helper_rtg_unlock_runtime(struct rt_rq *rt_rq)
+{
+	raw_spin_unlock(&rt_rq->rt_runtime_lock);
+}
+
+void rust_helper_rtg_balance_cycle(struct rt_rq *rt_rq)
+{
+	raw_spin_unlock(&rt_rq->rt_runtime_lock);
+	do_balance_runtime(rt_rq);
+	raw_spin_lock(&rt_rq->rt_runtime_lock);
+}
+
+const struct cpumask *rust_helper_rtg_period_span(struct rt_bandwidth *rt_b)
+{
+	if (rt_b == &root_task_group.rt_bandwidth)
+		return cpu_online_mask;
+	return sched_rt_period_mask();
+}
+
+int rust_helper_rtg_cpumask_first(const struct cpumask *span)
+{
+	int cpu = cpumask_first(span);
+
+	return cpu < nr_cpu_ids ? cpu : -1;
+}
+
+int rust_helper_rtg_cpumask_next(int cpu, const struct cpumask *span)
+{
+	cpu = cpumask_next(cpu, span);
+	return cpu < nr_cpu_ids ? cpu : -1;
+}
+
+struct rt_rq *rust_helper_rtg_period_rt_rq(struct rt_bandwidth *rt_b, int cpu)
+{
+	return sched_rt_period_rt_rq(rt_b, cpu);
+}
+
+struct rq *rust_helper_rtg_rq_of(struct rt_rq *rt_rq)
+{
+	return rq_of_rt_rq(rt_rq);
+}
+
+void rust_helper_rtg_rq_lock(struct rq *rq, struct rq_flags *rf)
+{
+	rq_lock(rq, rf);
+}
+
+void rust_helper_rtg_rq_unlock(struct rq *rq, struct rq_flags *rf)
+{
+	rq_unlock(rq, rf);
+}
+
+void rust_helper_rtg_update_rq_clock(struct rq *rq)
+{
+	update_rq_clock(rq);
+}
+
+bool rust_helper_rtg_curr_idle(struct rq *rq)
+{
+	return rq->curr == rq->idle;
+}
+
+void rust_helper_rtg_cancel_skipupdate(struct rq *rq)
+{
+	rq_clock_cancel_skipupdate(rq);
+}
+
+void rust_helper_rtg_enqueue_rq(struct rt_rq *rt_rq)
+{
+	sched_rt_rq_enqueue(rt_rq);
+}
+
+void rust_helper_rtg_dequeue_rq(struct rt_rq *rt_rq)
+{
+	sched_rt_rq_dequeue(rt_rq);
+}
+
+void rust_helper_rtg_printk_throttle(void)
+{
+	printk_deferred_once("sched: RT throttling activated\n");
+}
+
+bool rust_helper_rtg_timer_active(struct rt_bandwidth *rt_b)
+{
+	return hrtimer_active(&rt_b->rt_period_timer);
+}
+
+bool rust_helper_rtg_tg_is_root(struct task_group *tg)
+{
+	return tg == &root_task_group;
+}
+
+struct rt_bandwidth *rust_helper_rtg_tg_bandwidth(struct task_group *tg)
+{
+	return &tg->rt_bandwidth;
+}
+
+void rust_helper_rtg_constraints_lock(void)
+{
+	mutex_lock(&rt_constraints_mutex);
+}
+
+void rust_helper_rtg_constraints_unlock(void)
+{
+	mutex_unlock(&rt_constraints_mutex);
+}
+
+int rust_helper_rtg_schedulable_walk(struct task_group *tg, void *data)
+{
+	scoped_guard(rcu)
+		return walk_tg_tree(tg_rt_schedulable, tg_nop, data);
+}
+
+struct task_group *rust_helper_rtg_first_child(struct task_group *tg)
+{
+	return list_first_or_null_rcu(&tg->children, struct task_group,
+				      siblings);
+}
+
+struct task_group *rust_helper_rtg_next_child(struct task_group *tg,
+					      struct task_group *child)
+{
+	struct list_head *next = rcu_dereference(child->siblings.next);
+
+	if (next == &tg->children)
+		return NULL;
+	return list_entry(next, struct task_group, siblings);
+}
+
+u64 rust_helper_rtg_to_ratio(u64 period, u64 runtime)
+{
+	return to_ratio(period, runtime);
+}
+
+u64 rust_helper_rtg_global_ratio(void)
+{
+	return to_ratio(global_rt_period(), global_rt_runtime());
+}
+
+bool rust_helper_rtg_tg_has_rt_tasks(struct task_group *tg)
+{
+	return tg_has_rt_tasks(tg);
+}
+
+void rust_helper_rtg_set_storage(struct task_group *tg, u64 period, u64 runtime)
+{
+	int i;
+
+	raw_spin_lock_irq(&tg->rt_bandwidth.rt_runtime_lock);
+	tg->rt_bandwidth.rt_period = ns_to_ktime(period);
+	tg->rt_bandwidth.rt_runtime = runtime;
+	for_each_possible_cpu(i) {
+		struct rt_rq *rt_rq = tg->rt_rq[i];
+
+		raw_spin_lock(&rt_rq->rt_runtime_lock);
+		rt_rq->rt_runtime = runtime;
+		raw_spin_unlock(&rt_rq->rt_runtime_lock);
+	}
+	raw_spin_unlock_irq(&tg->rt_bandwidth.rt_runtime_lock);
+}
+
+bool rust_helper_rtg_group_enabled(void)
+{
+	return rt_group_sched_enabled();
+}
+
+bool rust_helper_rtg_task_is_rt(struct task_struct *task)
+{
+	return rt_task(task);
+}
+
+#endif /* CONFIG_RUST_SCHED_RT_GROUP_STATE */
 
 #endif /* !CONFIG_RT_GROUP_SCHED */
 
