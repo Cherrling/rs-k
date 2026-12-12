@@ -2736,6 +2736,68 @@ All four production entries remain unexported. The 32 helpers, Rust test
 controls, and KUnit suite remain unexported. The complete C implementation is
 selected by ``CONFIG_RUST_FUTEX_WAIT_WAKE=n``.
 
+Futex requeue and fixed PI wait
+-------------------------------
+
+The package document is :doc:`native-wave6-futex-requeue-state`.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - Futex key, queue, plist, and PI-state layout
+     - Futex
+     - Shared hashed waiter and PI ownership storage
+     - Native, fallback, C-only, and diagnostic checks
+   * - Fixed rtmutex waiter storage
+     - Futex and Locking
+     - Opaque rtmutex waiter layout and alignment
+     - Build assertion, real PI, and diagnostic checks
+   * - Bucket and PI mutex locks
+     - Futex and Locking
+     - Existing waiter and proxy-lock order
+     - Contended, signal, timeout, and lockdep checks
+   * - Requeue-state synchronization and early wake
+     - Futex
+     - Existing waiter and requeue publication protocol
+     - Early wake, requeue, and repeat checks
+   * - Timers and private-hash references
+     - Futex and Time
+     - Existing timeout and waiter-lifetime contract
+     - Real wait, failure, and diagnostic checks
+   * - Production export classes
+     - Futex and Modules
+     - Existing internal-symbol boundary
+     - Symbol, Module.symvers, and modpost checks
+   * - Complete C fallback
+     - Futex
+     - Disabled and C-only builds
+     - Fallback and C-only suites
+
+The layout risk is a change in a futex key, queue, plist node, PI state,
+rtmutex waiter, timer, or private-hash reference. The ordering risk is a wrong
+waiter initialization, target-key attachment, wait setup, requeue-state read,
+early unqueue, owner repair, proxy wait, cleanup, unlock, or timer
+destruction. The lifetime risk is a fixed waiter or timer released while the
+requeue side still owns it, or a PI-state reference dropped twice. The export
+risk is an unexported requeue or fixed-wait entry becoming accessible.
+
+The fixed-wait storage is 256 bytes with 16-byte alignment. C static
+assertions check the real rtmutex waiter size and alignment. The exit
+condition for each boundary is a clean focused, diagnostic, ABI, and symbol
+matrix after a layout or contract change.
+
+The 63 helpers must retain one key, bucket, queue, lock, timer, rtmutex,
+user-access, callback, or error operation. A helper must not select requeue or
+wait policy or forward a production entry to C.
+
+Both production entries remain unexported. The 63 helpers, Rust test
+controls, and KUnit suite remain unexported. The complete C implementation is
+selected by ``CONFIG_RUST_FUTEX_REQUEUE=n``.
+
 Pending boundaries
 ------------------
 

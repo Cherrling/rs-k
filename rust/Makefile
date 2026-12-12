@@ -2391,6 +2391,7 @@ rust_unexported_symbols := \
 	__futex_wait \
 	futex_wait \
 	futex_requeue \
+	futex_wait_requeue_pi \
 	futex_lock_pi_atomic \
 	rust_rtmutex_try_to_take_transition \
 	rust_workqueue_get_unbound_pool \

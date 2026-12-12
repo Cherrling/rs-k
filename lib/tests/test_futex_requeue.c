@@ -669,6 +669,10 @@ static void futex_requeue_test_pi_repeat(struct kunit *test)
 #ifdef CONFIG_RUST_FUTEX_REQUEUE
 static void futex_requeue_test_decisions(struct kunit *test)
 {
+	unsigned int count;
+
+	count = rust_futex_requeue_test_count(RUST_FUTEX_REQUEUE_STAGE_COUNT);
+	KUNIT_EXPECT_EQ(test, 0, count);
 	KUNIT_EXPECT_EQ(test, RUST_FUTEX_REQUEUE_WAKE,
 			rust_futex_requeue_test_action(1, 1));
 	KUNIT_EXPECT_EQ(test, RUST_FUTEX_REQUEUE_MOVE,
@@ -719,6 +723,25 @@ static void futex_requeue_test_failure_injection(struct kunit *test)
 		test, 1,
 		rust_futex_requeue_test_count(RUST_FUTEX_REQUEUE_STAGE_FLUSH));
 }
+
+static void futex_requeue_test_wait_failure(struct kunit *test)
+{
+	const unsigned int stage = RUST_FUTEX_REQUEUE_STAGE_WAIT_VALIDATE;
+	unsigned long source;
+	unsigned long target;
+	unsigned int count;
+
+	source = futex_requeue_test_map(test, 1);
+	target = futex_requeue_test_map(test, 1);
+	rust_futex_requeue_test_reset();
+	rust_futex_requeue_test_fail_next(stage);
+	KUNIT_EXPECT_EQ(test, -EINVAL,
+			futex_wait_requeue_pi((u32 __user *)source, 0, 1, NULL,
+					      0, (u32 __user *)target));
+	KUNIT_EXPECT_EQ(test, 1, rust_futex_requeue_test_failure_count());
+	count = rust_futex_requeue_test_count(stage);
+	KUNIT_EXPECT_EQ(test, 1, count);
+}
 #endif
 
 static struct kunit_case futex_requeue_test_cases[] = {
@@ -738,6 +761,7 @@ static struct kunit_case futex_requeue_test_cases[] = {
 #ifdef CONFIG_RUST_FUTEX_REQUEUE
 	KUNIT_CASE(futex_requeue_test_decisions),
 	KUNIT_CASE(futex_requeue_test_failure_injection),
+	KUNIT_CASE(futex_requeue_test_wait_failure),
 #endif
 	{}
 };

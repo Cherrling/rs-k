@@ -12,6 +12,8 @@ struct futex_pi_state;
 struct futex_q;
 struct hrtimer_sleeper;
 struct restart_block;
+struct rt_mutex_base;
+struct rt_mutex_waiter;
 struct task_struct;
 struct wake_q_head;
 union futex_key;
@@ -25,6 +27,8 @@ int __futex_wait(u32 __user *uaddr, unsigned int flags, u32 val,
 		 struct hrtimer_sleeper *to, u32 bitset);
 int futex_wait(u32 __user *uaddr, unsigned int flags, u32 val,
 	       ktime_t *abs_time, u32 bitset);
+int futex_wait_requeue_pi(u32 __user *uaddr, unsigned int flags, u32 val,
+			  ktime_t *abs_time, u32 bitset, u32 __user *uaddr2);
 int futex_requeue(u32 __user *uaddr1, unsigned int flags1, u32 __user *uaddr2,
 		  unsigned int flags2, int nr_wake, int nr_requeue, u32 *cmpval,
 		  int requeue_pi);
@@ -148,6 +152,8 @@ unsigned int futex_requeue_test_waiter_count(u32 __user *uaddr,
 
 #define RUST_FUTEX_FLAGS_SHARED 0x0010
 
+#define RUST_FUTEX_REQUEUE_RT_MUTEX_WAITER_SIZE 256
+
 #define RUST_FUTEX_REQUEUE_WAKE 0
 #define RUST_FUTEX_REQUEUE_MOVE 1
 
@@ -176,7 +182,28 @@ unsigned int futex_requeue_test_waiter_count(u32 __user *uaddr,
 #define RUST_FUTEX_REQUEUE_STAGE_RETRY_PRIVATE 12
 #define RUST_FUTEX_REQUEUE_STAGE_RETRY_SHARED 13
 #define RUST_FUTEX_REQUEUE_STAGE_FLUSH 14
-#define RUST_FUTEX_REQUEUE_STAGE_COUNT 15
+#define RUST_FUTEX_REQUEUE_STAGE_WAIT_ENTRY 15
+#define RUST_FUTEX_REQUEUE_STAGE_WAIT_VALIDATE 16
+#define RUST_FUTEX_REQUEUE_STAGE_WAIT_TIMER 17
+#define RUST_FUTEX_REQUEUE_STAGE_WAIT_KEY 18
+#define RUST_FUTEX_REQUEUE_STAGE_WAIT_WAITER 19
+#define RUST_FUTEX_REQUEUE_STAGE_WAIT_SETUP 20
+#define RUST_FUTEX_REQUEUE_STAGE_WAIT_SLEEP 21
+#define RUST_FUTEX_REQUEUE_STAGE_WAIT_SYNC 22
+#define RUST_FUTEX_REQUEUE_STAGE_WAIT_EARLY 23
+#define RUST_FUTEX_REQUEUE_STAGE_WAIT_EARLY_RESULT 24
+#define RUST_FUTEX_REQUEUE_STAGE_WAIT_LOCKED 25
+#define RUST_FUTEX_REQUEUE_STAGE_WAIT_DONE 26
+#define RUST_FUTEX_REQUEUE_STAGE_WAIT_FIXUP 27
+#define RUST_FUTEX_REQUEUE_STAGE_WAIT_DROP 28
+#define RUST_FUTEX_REQUEUE_STAGE_WAIT_INVALID 29
+#define RUST_FUTEX_REQUEUE_STAGE_WAIT_COMPLETE 30
+#define RUST_FUTEX_REQUEUE_STAGE_COUNT 31
+
+#define RUST_FUTEX_REQUEUE_WAIT_EARLY 0
+#define RUST_FUTEX_REQUEUE_WAIT_LOCKED 1
+#define RUST_FUTEX_REQUEUE_WAIT_DONE 2
+#define RUST_FUTEX_REQUEUE_WAIT_INVALID 3
 
 struct rust_futex_requeue_iter {
 	struct futex_hash_bucket *hb;
@@ -244,6 +271,45 @@ void rust_helper_futex_requeue_pi_wake(struct futex_q *q, union futex_key *key,
 				       struct futex_hash_bucket *hb);
 void rust_helper_futex_requeue_wake_q_init(struct wake_q_head *wake_q);
 void rust_helper_futex_requeue_wake_q_flush(struct wake_q_head *wake_q);
+void rust_helper_futex_requeue_rt_waiter_init(struct rt_mutex_waiter *waiter);
+void rust_helper_futex_requeue_wait_q_init(struct futex_q *q);
+void rust_helper_futex_requeue_q_configure(struct futex_q *q, u32 bitset,
+					   struct rt_mutex_waiter *rt_waiter,
+					   union futex_key *key2);
+struct hrtimer_sleeper *
+rust_helper_futex_wait_timer(ktime_t *abs_time, struct hrtimer_sleeper *timeout,
+			     unsigned int flags);
+void rust_helper_futex_requeue_destroy_timer(struct hrtimer_sleeper *timeout);
+int rust_helper_futex_requeue_wait_setup(u32 __user *uaddr, u32 val,
+					 unsigned int flags, struct futex_q *q,
+					 union futex_key *key2,
+					 struct task_struct *task);
+void rust_helper_futex_requeue_do_wait(struct futex_q *q,
+				       struct hrtimer_sleeper *timeout);
+unsigned int rust_helper_futex_requeue_wait_state(struct futex_q *q);
+union futex_key *rust_helper_futex_requeue_wait_q_key(struct futex_q *q);
+void rust_helper_futex_requeue_bucket_lock(struct futex_hash_bucket *hb);
+void rust_helper_futex_requeue_bucket_unlock(struct futex_hash_bucket *hb);
+void rust_helper_futex_requeue_early_unqueue(struct futex_q *q,
+					     struct futex_hash_bucket *hb);
+bool rust_helper_futex_requeue_timer_expired(struct hrtimer_sleeper *timeout);
+bool rust_helper_futex_requeue_signal_pending(void);
+bool rust_helper_futex_requeue_wait_q_fixup_needed(struct futex_q *q);
+void rust_helper_futex_requeue_wait_q_lock(struct futex_q *q);
+void rust_helper_futex_requeue_wait_q_unlock(struct futex_q *q);
+int rust_helper_futex_requeue_fixup_pi_owner(u32 __user *uaddr,
+					     struct futex_q *q, bool locked);
+void rust_helper_futex_requeue_wait_q_put_pi_state(struct futex_q *q);
+struct rt_mutex_base *
+rust_helper_futex_requeue_wait_q_pi_mutex(struct futex_q *q);
+int rust_helper_futex_requeue_wait_proxy_lock(struct rt_mutex_base *pi_mutex,
+					      struct hrtimer_sleeper *timeout,
+					      struct rt_mutex_waiter *rt_waiter);
+bool rust_helper_futex_requeue_proxy_cleanup(struct rt_mutex_base *pi_mutex,
+					     struct rt_mutex_waiter *rt_waiter);
+void rust_helper_futex_requeue_free_waiter(struct rt_mutex_waiter *rt_waiter);
+void rust_helper_futex_requeue_unqueue_pi(struct futex_q *q);
+void rust_helper_futex_requeue_put_drop_fph(struct futex_q *q);
 
 #ifdef CONFIG_FUTEX_REQUEUE_KUNIT_TEST
 unsigned int rust_futex_requeue_test_action(int task_count, int nr_wake);

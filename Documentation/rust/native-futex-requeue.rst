@@ -1,14 +1,15 @@
 .. SPDX-License-Identifier: GPL-2.0
 
-Native futex requeue
-====================
+Native futex requeue and fixed PI wait
+======================================
 
 Status and scope
 ----------------
 
 ``CONFIG_RUST_FUTEX_REQUEUE`` selects native Rust for the production
-``futex_requeue()`` entry. The native build excludes the C definition. The
-complete C implementation remains available when this option is disabled.
+``futex_requeue()`` and ``futex_wait_requeue_pi()`` entries. The native build
+excludes the C definitions. The complete C implementations remain available
+when this option is disabled.
 
 Requeue starts after a caller supplies a source futex, a target futex, wake
 and move limits, an optional compare value, and the PI mode. It ends with a
@@ -34,11 +35,20 @@ Rust owns these production decisions:
 * PI proxy queueing, atomic wake, movement, and rollback.
 * PI-state reference retention and release.
 * Terminal task count and wake queue flush order.
+* PI-requeue wait validation, timer setup, and target-key resolution.
+* Fixed waiter initialization and target-key attachment.
+* Wait setup, sleep, and synchronized requeue-state selection.
+* Early-wake unqueue and timeout, signal, or spurious-wakeup selection.
+* Atomic-lock owner repair and PI-state release.
+* Requeued rtmutex wait, cleanup, owner repair, unqueue, and terminal return.
 
 C retains futex key lookup and matching, private-hash references, hash
 buckets, queue and plist layout, bucket and rtmutex locks, waiter counters,
 iterator access, user access, PI-state allocation and references, rtmutex
-proxy operations, wake callbacks, wake queues, and the complete fallback.
+proxy operations, fixed-wait storage, rtmutex waiters, timers, wake callbacks,
+wake queues, and the complete fallback. Sixty-three narrow helpers expose one
+key, bucket, queue, lock, timer, rtmutex, user-access, callback, or error
+operation each.
 
 Requeue sequence
 ----------------
@@ -106,6 +116,33 @@ Rust drops the initial proxy PI-state reference and releases both bucket locks
 before it flushes the wake queue. The final return value is the first error or
 the number of woken and moved tasks.
 
+PI-requeue wait sequence
+------------------------
+
+Rust rejects an unavailable PI futex, equal source and target addresses, and
+an empty bitset before it starts the timer. It initializes fixed queue and
+rtmutex waiter storage, resolves the target key for write access, and stores
+the target key in the fixed waiter.
+
+Rust enters the ordinary wait setup. A setup error destroys the timer and
+returns the setup result. A successful setup queues the waiter, drops the
+bucket lock, and sleeps until a wake, timeout, or signal.
+
+After wakeup, Rust synchronizes with any in-progress requeue. An early-wake
+state keeps the waiter on the source key. Rust locks the source bucket,
+unqueues the waiter if it is still linked, and selects timeout, signal, or
+spurious-wakeup return.
+
+An atomic-lock state repairs the PI owner when requeue transferred ownership.
+Rust holds the waiter lock pointer, runs owner repair, drops the initial
+PI-state reference, and unlocks.
+
+A completed requeue state waits for the target rtmutex. Rust cleans up a
+failed proxy wait, repairs the owner, removes the PI queue entry, releases the
+lock pointer, and maps an interrupted wait to ``-EWOULDBLOCK``. Every terminal
+branch releases any private-hash reference retained by the wake side and
+destroys the timer.
+
 Focused KUnit
 -------------
 
@@ -123,45 +160,71 @@ Focused KUnit
 * Reject a plain waiter in PI mode and recover with a plain wake.
 * Repeat eight PI acquire, unlock, and teardown cycles.
 * Verify wake, move, limit, and PI proxy decisions.
-* Verify stage counters and failure injection.
+* Verify stage counters, direct wait validation, and failure injection.
 
-Native builds run all thirteen cases. Fallback and C-only builds run the
+Native builds run all fourteen cases. Fallback and C-only builds run the
 eleven real plain and PI cases.
 
 Validation record
 -----------------
 
-================  ==============================  ========  ========
-Configuration     Features                        SMP4      SMP1
-================  ==============================  ========  ========
-Native            Rust entry                      13 of 13  13 of 13
-C fallback        Rust enabled, C entry           11 of 11  11 of 11
-C-only            ``CONFIG_RUST=n``               11 of 11  11 of 11
-KASAN             Rust entry, generic KASAN       13 of 13  13 of 13
-Lockdep           PREEMPT_RT, PROVE_LOCKING       13 of 13  13 of 13
-================  ==============================  ========  ========
+.. list-table::
+   :header-rows: 1
 
-Every focused run reached the expected missing-root-filesystem panic. The
-KASAN runs produced no KASAN report. The lockdep runs produced no lock
-dependency warning.
+   * - Configuration
+     - Features
+     - SMP4
+     - SMP1
+   * - Native
+     - Rust entries
+     - 14 of 14
+     - 14 of 14
+   * - C fallback
+     - Rust enabled, C entries
+     - 11 of 11
+     - 11 of 11
+   * - C-only
+     - ``CONFIG_RUST=n``
+     - 11 of 11
+     - 11 of 11
+   * - KASAN
+     - Rust entries, generic KASAN
+     - 14 of 14
+     - 14 of 14
+   * - KCSAN
+     - Rust entries, generic KCSAN
+     - 14 of 14
+     - 14 of 14
+   * - Lockdep
+     - PREEMPT_RT, PROVE_LOCKING
+     - 14 of 14
+     - 14 of 14
+
+Every focused run completed the configured KUnit shutdown. The KASAN runs
+produced no KASAN report, the KCSAN runs produced no race report, and the
+lockdep runs produced no lock dependency warning.
 
 The production non-RT image disables ``FUTEX_REQUEUE_KUNIT_TEST``. SMP4 and
-SMP1 startup both reached the expected missing-root-filesystem panic. The
-production PREEMPT_RT futex and Rust targets build with ``W=1`` and no
-warning.
+SMP1 complete the unexported-module and vfork probes. The production
+PREEMPT_RT futex and Rust targets build with ``W=1`` and no warning.
 
-Symbol inspection shows ``futex_requeue`` in native ``rust/kernel.o``. Native
-``kernel/futex/built-in.a`` contains an undefined reference and the C helper
-boundary. Fallback and C-only builds contain their C definitions and no Rust
-production definition. The production linked image contains one definition
-and no requeue test symbol. The automatic Rust export list excludes the
-production entry and test helpers. C helper symbols remain global but have no
-export entry.
+Symbol inspection shows ``futex_requeue`` and ``futex_wait_requeue_pi`` in
+native ``rust/kernel.o``. Native ``kernel/futex/built-in.a`` contains undefined
+references and the C helper boundary. Fallback and C-only builds contain their
+C definitions and no Rust production definitions. The production linked image
+contains no requeue test symbol. The automatic Rust export list excludes both
+production entries and test helpers. C helper symbols remain global but have
+no export entry.
 
 Disassembly shows PI capability and PI-state preparation before key lookup.
 It shows key matching, target waiter increment, double lock, compare retry,
 PI proxy preparation and rollback, plain and PI traversal, task count updates,
 bucket release, PI-state release, and wake queue flush.
+
+The wait disassembly shows validation and timer setup before target-key
+resolution, fixed queue and rtmutex waiter configuration, wait setup and
+sleep, synchronized state selection, early-wake unqueue, owner repair,
+rtmutex wait and cleanup, private-hash release, and timer destruction.
 
 Targeted Rustfmt, Clippy in production and KUnit configurations, rustdoc,
 focused Sphinx, strict checkpatch, changed-hunk clang-format, and
@@ -176,9 +239,12 @@ lock or waiter count can corrupt shared queue state.
 
 A wrong PI proxy result can lose an owner reference, corrupt the waiter state,
 or deadlock the target futex. A wrong rollback can leave a task linked after
-its stack queue entry is gone.
+its stack queue entry is gone. A wrong fixed-wait size, timer lifetime, or
+requeue-state selection can corrupt the stack, lose a timeout, or return before
+the requeue owns the waiter.
 
 Reopen this boundary if futex key layout, private-hash references,
 ``futex_q`` layout, plist traversal, bucket locking, user access, PI-state
 layout or references, rtmutex proxy operations, wake callbacks, wake queue
-layout, or the futex requeue return-value contract changes.
+layout, fixed-wait timer or waiter storage, or the futex requeue and
+PI-requeue wait return-value contracts change.

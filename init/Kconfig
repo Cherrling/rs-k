@@ -1583,11 +1583,13 @@ config RUST_FUTEX_REQUEUE
 	help
 	  Use Rust to directly define futex requeue validation, compare-value
 	  checks, waiter traversal, wake and move limits, PI proxy-lock
-	  coordination, retry recovery, and terminal result selection.
+	  coordination, wait-requeue synchronization, early-wake recovery,
+	  retry recovery, and terminal result selection.
 
 	  Futex keys, hash buckets, queue and plist layout, bucket and rtmutex
-	  locks, user access, PI state allocation, proxy wake callbacks, wake
-	  queues, and the complete fallback definition remain in C.
+	  locks, user access, PI state allocation, fixed waits, proxy wake
+	  callbacks, wake queues, timers, and the complete fallback definition
+	  remain in C.
 
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.

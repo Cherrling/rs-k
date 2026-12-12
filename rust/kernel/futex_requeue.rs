@@ -21,10 +21,20 @@ use core::sync::atomic::{AtomicU32, Ordering};
 type BucketRef = bindings::futex_bucket_ref;
 type FutexKey = bindings::futex_key;
 type FutexPiState = bindings::futex_pi_state;
+type FutexQ = bindings::futex_q;
 type HashBucket = bindings::futex_hash_bucket;
+type HrtimerSleeper = bindings::hrtimer_sleeper;
 type RequeueIter = bindings::rust_futex_requeue_iter;
+type RtMutexWaiter = bindings::rt_mutex_waiter;
 type Task = bindings::task_struct;
 type WakeQHead = bindings::wake_q_head;
+
+const RT_WAITER_SIZE: usize = bindings::RUST_FUTEX_REQUEUE_RT_MUTEX_WAITER_SIZE as usize;
+
+#[repr(C, align(16))]
+struct RtMutexWaiterStorage {
+    _bytes: [u8; RT_WAITER_SIZE],
+}
 
 const FLAGS_SHARED: c_uint = bindings::RUST_FUTEX_FLAGS_SHARED as c_uint;
 
@@ -38,6 +48,10 @@ const PROXY_CONTINUE: u32 = bindings::RUST_FUTEX_REQUEUE_PROXY_CONTINUE;
 const PROXY_WOKEN: u32 = bindings::RUST_FUTEX_REQUEUE_PROXY_WOKEN;
 const PROXY_FAULT: u32 = bindings::RUST_FUTEX_REQUEUE_PROXY_FAULT;
 const PROXY_RETRY: u32 = bindings::RUST_FUTEX_REQUEUE_PROXY_RETRY;
+
+const WAIT_EARLY: u32 = bindings::RUST_FUTEX_REQUEUE_WAIT_EARLY;
+const WAIT_LOCKED: u32 = bindings::RUST_FUTEX_REQUEUE_WAIT_LOCKED;
+const WAIT_DONE: u32 = bindings::RUST_FUTEX_REQUEUE_WAIT_DONE;
 
 #[repr(u32)]
 #[derive(Clone, Copy)]
@@ -57,10 +71,26 @@ enum Stage {
     RetryPrivate = 12,
     RetryShared = 13,
     Flush = 14,
+    WaitEntry = 15,
+    WaitValidate = 16,
+    WaitTimer = 17,
+    WaitKey = 18,
+    WaitWaiter = 19,
+    WaitSetup = 20,
+    WaitSleep = 21,
+    WaitSync = 22,
+    WaitEarly = 23,
+    WaitEarlyResult = 24,
+    WaitLocked = 25,
+    WaitDone = 26,
+    WaitFixup = 27,
+    WaitDrop = 28,
+    WaitInvalid = 29,
+    WaitComplete = 30,
 }
 
 #[cfg(CONFIG_FUTEX_REQUEUE_KUNIT_TEST)]
-const STAGE_COUNT: usize = 15;
+const STAGE_COUNT: usize = 31;
 #[cfg(CONFIG_FUTEX_REQUEUE_KUNIT_TEST)]
 const NO_FAILURE: u32 = u32::MAX;
 
@@ -265,6 +295,227 @@ extern "C" fn rust_futex_requeue_test_limit(
 #[export]
 extern "C" fn rust_futex_requeue_test_proxy_step(ret: c_int) -> c_uint {
     proxy_step(ret)
+}
+
+/// Defines the production wait and PI-requeue completion entry.
+///
+/// # Safety
+///
+/// `uaddr` must identify a readable non-PI futex. `uaddr2` must identify a
+/// writable PI futex. `abs_time` must be valid when non-null. The caller must
+/// permit sleeping.
+#[export]
+unsafe extern "C" fn futex_wait_requeue_pi(
+    uaddr: *mut u32,
+    flags: c_uint,
+    val: u32,
+    abs_time: *mut i64,
+    bitset: u32,
+    uaddr2: *mut u32,
+) -> c_int {
+    record(Stage::WaitEntry);
+
+    // SAFETY: This helper samples compile-time futex capability.
+    if !unsafe { bindings::rust_helper_futex_requeue_pi_capable() } {
+        record(Stage::WaitValidate);
+        record(Stage::WaitComplete);
+        return -(bindings::ENOSYS as c_int);
+    }
+    if uaddr == uaddr2 || bitset == 0 {
+        record(Stage::WaitValidate);
+        record(Stage::WaitComplete);
+        return -(bindings::EINVAL as c_int);
+    }
+
+    let mut q = MaybeUninit::<FutexQ>::uninit();
+    // SAFETY: The helper initializes the complete queue entry.
+    unsafe { bindings::rust_helper_futex_requeue_wait_q_init(q.as_mut_ptr()) };
+
+    let mut timeout = MaybeUninit::<HrtimerSleeper>::uninit();
+    // SAFETY: The helper either initializes the complete timer or returns null.
+    let to = unsafe {
+        bindings::rust_helper_futex_wait_timer(abs_time.cast(), timeout.as_mut_ptr(), flags)
+    };
+    record(Stage::WaitTimer);
+
+    let mut rt_waiter = MaybeUninit::<RtMutexWaiterStorage>::uninit();
+    let rt_waiter_ptr = rt_waiter.as_mut_ptr().cast::<RtMutexWaiter>();
+    // SAFETY: The helper initializes the complete rtmutex waiter.
+    unsafe { bindings::rust_helper_futex_requeue_rt_waiter_init(rt_waiter_ptr) };
+    record(Stage::WaitWaiter);
+
+    let mut key2 = MaybeUninit::<FutexKey>::uninit();
+    // SAFETY: The output object has writable storage.
+    unsafe { bindings::rust_helper_futex_requeue_key_init(key2.as_mut_ptr()) };
+    // SAFETY: The caller guarantees a writable target futex address.
+    let ret = unsafe {
+        bindings::rust_helper_futex_requeue_get_key(uaddr2, flags, key2.as_mut_ptr(), true)
+    };
+    record(Stage::WaitKey);
+    if ret != 0 {
+        if !to.is_null() {
+            // SAFETY: Timer setup completed and the wait did not start.
+            unsafe { bindings::rust_helper_futex_requeue_destroy_timer(to) };
+        }
+        record(Stage::WaitComplete);
+        return ret;
+    }
+
+    // SAFETY: The initialized queue, waiter, and key remain live for the wait.
+    unsafe {
+        bindings::rust_helper_futex_requeue_q_configure(
+            q.as_mut_ptr(),
+            bitset,
+            rt_waiter_ptr,
+            key2.as_mut_ptr(),
+        )
+    };
+    // SAFETY: The current task remains live for the complete operation.
+    let task = unsafe { bindings::get_current() };
+    // SAFETY: The caller supplies the wait setup, locking, and user-access
+    // contract.
+    let ret = unsafe {
+        bindings::rust_helper_futex_requeue_wait_setup(
+            uaddr,
+            val,
+            flags,
+            q.as_mut_ptr(),
+            key2.as_mut_ptr(),
+            task,
+        )
+    };
+    record(Stage::WaitSetup);
+    if ret != 0 {
+        if !to.is_null() {
+            // SAFETY: Timer setup completed and the wait did not start.
+            unsafe { bindings::rust_helper_futex_requeue_destroy_timer(to) };
+        }
+        record(Stage::WaitComplete);
+        return ret;
+    }
+
+    // SAFETY: Setup queued the entry and the caller permits sleeping.
+    unsafe { bindings::rust_helper_futex_requeue_do_wait(q.as_mut_ptr(), to) };
+    record(Stage::WaitSleep);
+
+    // SAFETY: Wait completion permits one synchronized requeue state read.
+    let state = unsafe { bindings::rust_helper_futex_requeue_wait_state(q.as_mut_ptr()) };
+    record(Stage::WaitSync);
+
+    let ret = match state {
+        WAIT_EARLY => {
+            record(Stage::WaitEarly);
+            // SAFETY: The early-wake state leaves the entry on its original
+            // source key.
+            let key = unsafe { bindings::rust_helper_futex_requeue_wait_q_key(q.as_mut_ptr()) };
+            // SAFETY: The queue keeps its source key live in this state.
+            let mut bucket = unsafe { BucketGuard::new(key) };
+            let hb = bucket.hash_bucket();
+            // SAFETY: The bucket reference keeps the bucket live.
+            unsafe { bindings::rust_helper_futex_requeue_bucket_lock(hb) };
+            // SAFETY: The source bucket lock serializes early unqueue.
+            unsafe { bindings::rust_helper_futex_requeue_early_unqueue(q.as_mut_ptr(), hb) };
+            // SAFETY: The configured timer remains live.
+            let timed_out = unsafe { bindings::rust_helper_futex_requeue_timer_expired(to) };
+            // SAFETY: This helper samples the current task signal state.
+            let signal = unsafe { bindings::rust_helper_futex_requeue_signal_pending() };
+            // SAFETY: This function acquired the source bucket lock.
+            unsafe { bindings::rust_helper_futex_requeue_bucket_unlock(hb) };
+            bucket.put();
+            record(Stage::WaitEarlyResult);
+
+            if timed_out {
+                -(bindings::ETIMEDOUT as c_int)
+            } else if signal {
+                -(bindings::ERESTARTNOINTR as c_int)
+            } else {
+                -(bindings::EWOULDBLOCK as c_int)
+            }
+        }
+        WAIT_LOCKED => {
+            record(Stage::WaitLocked);
+            // SAFETY: The synchronized state makes PI owner inspection valid.
+            if unsafe { bindings::rust_helper_futex_requeue_wait_q_fixup_needed(q.as_mut_ptr()) } {
+                // SAFETY: The queued PI entry owns a stable lock pointer.
+                unsafe { bindings::rust_helper_futex_requeue_wait_q_lock(q.as_mut_ptr()) };
+                // SAFETY: The requeue acquired the target for this waiter.
+                let ret = unsafe {
+                    bindings::rust_helper_futex_requeue_fixup_pi_owner(uaddr2, q.as_mut_ptr(), true)
+                };
+                // SAFETY: The queued entry owns the initial PI-state reference.
+                unsafe { bindings::rust_helper_futex_requeue_wait_q_put_pi_state(q.as_mut_ptr()) };
+                // SAFETY: This branch acquired the queue lock pointer.
+                unsafe { bindings::rust_helper_futex_requeue_wait_q_unlock(q.as_mut_ptr()) };
+                record(Stage::WaitFixup);
+                if ret < 0 {
+                    ret
+                } else {
+                    0
+                }
+            } else {
+                0
+            }
+        }
+        WAIT_DONE => {
+            record(Stage::WaitDone);
+            // SAFETY: The synchronized state owns a live PI mutex.
+            let pi_mutex =
+                unsafe { bindings::rust_helper_futex_requeue_wait_q_pi_mutex(q.as_mut_ptr()) };
+            // SAFETY: The waiter is queued on this PI mutex.
+            let mut ret = unsafe {
+                bindings::rust_helper_futex_requeue_wait_proxy_lock(pi_mutex, to, rt_waiter_ptr)
+            };
+            if ret != 0 {
+                // SAFETY: A failed proxy wait permits one paired cleanup.
+                let cleanup = unsafe {
+                    bindings::rust_helper_futex_requeue_proxy_cleanup(pi_mutex, rt_waiter_ptr)
+                };
+                if !cleanup {
+                    ret = 0;
+                }
+            }
+
+            // SAFETY: The waiter is no longer queued on the PI mutex.
+            unsafe { bindings::rust_helper_futex_requeue_wait_q_lock(q.as_mut_ptr()) };
+            // SAFETY: The rtmutex waiter storage remains live.
+            unsafe { bindings::rust_helper_futex_requeue_free_waiter(rt_waiter_ptr) };
+            // SAFETY: The locked queue permits owner repair.
+            let res = unsafe {
+                bindings::rust_helper_futex_requeue_fixup_pi_owner(uaddr2, q.as_mut_ptr(), ret == 0)
+            };
+            if res != 0 {
+                ret = if res < 0 { res } else { 0 };
+            }
+            // SAFETY: The queue still owns a PI waiter entry.
+            unsafe { bindings::rust_helper_futex_requeue_unqueue_pi(q.as_mut_ptr()) };
+            // SAFETY: This branch acquired the queue lock pointer.
+            unsafe { bindings::rust_helper_futex_requeue_wait_q_unlock(q.as_mut_ptr()) };
+            record(Stage::WaitFixup);
+
+            if ret == -(bindings::EINTR as c_int) {
+                -(bindings::EWOULDBLOCK as c_int)
+            } else {
+                ret
+            }
+        }
+        _ => {
+            record(Stage::WaitInvalid);
+            -(bindings::EINVAL as c_int)
+        }
+    };
+
+    // SAFETY: Any wake-side transition that retained a private-hash reference
+    // transfers its release to this completion path.
+    unsafe { bindings::rust_helper_futex_requeue_put_drop_fph(q.as_mut_ptr()) };
+    record(Stage::WaitDrop);
+
+    if !to.is_null() {
+        // SAFETY: The wait completed and timer setup owns this stack timer.
+        unsafe { bindings::rust_helper_futex_requeue_destroy_timer(to) };
+    }
+    record(Stage::WaitComplete);
+
+    ret
 }
 
 /// Defines the production futex requeue entry.

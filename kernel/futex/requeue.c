@@ -1067,6 +1067,7 @@ int handle_early_requeue_pi_wakeup(struct futex_hash_bucket *hb,
  *  -  0 - On success;
  *  - <0 - On error
  */
+#ifndef CONFIG_RUST_FUTEX_REQUEUE
 int futex_wait_requeue_pi(u32 __user *uaddr, unsigned int flags,
 			  u32 val, ktime_t *abs_time, u32 bitset,
 			  u32 __user *uaddr2)
@@ -1199,4 +1200,167 @@ out:
 	}
 	return ret;
 }
+#endif /* CONFIG_RUST_FUTEX_REQUEUE */
 
+#ifdef CONFIG_RUST_FUTEX_REQUEUE
+
+static_assert(sizeof(struct rt_mutex_waiter) <=
+	      RUST_FUTEX_REQUEUE_RT_MUTEX_WAITER_SIZE);
+static_assert(__alignof__(struct rt_mutex_waiter) <= 16);
+
+void rust_helper_futex_requeue_rt_waiter_init(struct rt_mutex_waiter *waiter)
+{
+	rt_mutex_init_waiter(waiter);
+}
+
+void rust_helper_futex_requeue_wait_q_init(struct futex_q *q)
+{
+	*q = futex_q_init;
+}
+
+void rust_helper_futex_requeue_q_configure(struct futex_q *q, u32 bitset,
+					   struct rt_mutex_waiter *rt_waiter,
+					   union futex_key *key2)
+{
+	q->bitset = bitset;
+	q->rt_waiter = rt_waiter;
+	q->requeue_pi_key = key2;
+}
+
+struct hrtimer_sleeper *
+rust_helper_futex_wait_timer(ktime_t *abs_time, struct hrtimer_sleeper *timeout,
+			     unsigned int flags)
+{
+	return futex_setup_timer(abs_time, timeout, flags,
+				 current->timer_slack_ns);
+}
+
+void rust_helper_futex_requeue_destroy_timer(struct hrtimer_sleeper *timeout)
+{
+	hrtimer_cancel(&timeout->timer);
+	destroy_hrtimer_on_stack(&timeout->timer);
+}
+
+int rust_helper_futex_requeue_wait_setup(u32 __user *uaddr, u32 val,
+					 unsigned int flags, struct futex_q *q,
+					 union futex_key *key2,
+					 struct task_struct *task)
+{
+	return futex_wait_setup(uaddr, val, flags, q, key2, task);
+}
+
+void rust_helper_futex_requeue_do_wait(struct futex_q *q,
+				       struct hrtimer_sleeper *timeout)
+{
+	futex_do_wait(q, timeout);
+}
+
+unsigned int rust_helper_futex_requeue_wait_state(struct futex_q *q)
+{
+	switch (futex_requeue_pi_wakeup_sync(q)) {
+	case Q_REQUEUE_PI_IGNORE:
+		return RUST_FUTEX_REQUEUE_WAIT_EARLY;
+	case Q_REQUEUE_PI_LOCKED:
+		return RUST_FUTEX_REQUEUE_WAIT_LOCKED;
+	case Q_REQUEUE_PI_DONE:
+		return RUST_FUTEX_REQUEUE_WAIT_DONE;
+	default:
+		return RUST_FUTEX_REQUEUE_WAIT_INVALID;
+	}
+}
+
+union futex_key *rust_helper_futex_requeue_wait_q_key(struct futex_q *q)
+{
+	return &q->key;
+}
+
+void rust_helper_futex_requeue_bucket_lock(struct futex_hash_bucket *hb)
+{
+	spin_lock(&hb->lock);
+}
+
+void rust_helper_futex_requeue_bucket_unlock(struct futex_hash_bucket *hb)
+{
+	spin_unlock(&hb->lock);
+}
+
+void rust_helper_futex_requeue_early_unqueue(struct futex_q *q,
+					     struct futex_hash_bucket *hb)
+{
+	if (!plist_node_empty(&q->list)) {
+		plist_del(&q->list, &hb->chain);
+		futex_hb_waiters_dec(hb);
+	}
+}
+
+bool rust_helper_futex_requeue_timer_expired(struct hrtimer_sleeper *timeout)
+{
+	return timeout && !timeout->task;
+}
+
+bool rust_helper_futex_requeue_signal_pending(void)
+{
+	return signal_pending(current);
+}
+
+bool rust_helper_futex_requeue_wait_q_fixup_needed(struct futex_q *q)
+{
+	return q->pi_state && q->pi_state->owner != current;
+}
+
+void rust_helper_futex_requeue_wait_q_lock(struct futex_q *q)
+{
+	futex_q_lockptr_lock(q);
+}
+
+void rust_helper_futex_requeue_wait_q_unlock(struct futex_q *q)
+{
+	spin_unlock(q->lock_ptr);
+}
+
+int rust_helper_futex_requeue_fixup_pi_owner(u32 __user *uaddr,
+					     struct futex_q *q, bool locked)
+{
+	return fixup_pi_owner(uaddr, q, locked);
+}
+
+void rust_helper_futex_requeue_wait_q_put_pi_state(struct futex_q *q)
+{
+	put_pi_state(q->pi_state);
+}
+
+struct rt_mutex_base *
+rust_helper_futex_requeue_wait_q_pi_mutex(struct futex_q *q)
+{
+	return &q->pi_state->pi_mutex;
+}
+
+int rust_helper_futex_requeue_wait_proxy_lock(struct rt_mutex_base *pi_mutex,
+					      struct hrtimer_sleeper *timeout,
+					      struct rt_mutex_waiter *rt_waiter)
+{
+	return rt_mutex_wait_proxy_lock(pi_mutex, timeout, rt_waiter);
+}
+
+bool rust_helper_futex_requeue_proxy_cleanup(struct rt_mutex_base *pi_mutex,
+					     struct rt_mutex_waiter *rt_waiter)
+{
+	return rt_mutex_cleanup_proxy_lock(pi_mutex, rt_waiter);
+}
+
+void rust_helper_futex_requeue_free_waiter(struct rt_mutex_waiter *rt_waiter)
+{
+	debug_rt_mutex_free_waiter(rt_waiter);
+}
+
+void rust_helper_futex_requeue_unqueue_pi(struct futex_q *q)
+{
+	futex_unqueue_pi(q);
+}
+
+void rust_helper_futex_requeue_put_drop_fph(struct futex_q *q)
+{
+	futex_private_hash_put(q->drop_fph);
+}
+
+#endif /* CONFIG_RUST_FUTEX_REQUEUE */

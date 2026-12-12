@@ -186,6 +186,7 @@ more details.
     native-wave6-fsnotify-event-state
     native-wave6-dcache-shrink-state
     native-wave6-file-lock-state
+    native-wave6-futex-requeue-state
     native-wave6-futex-wait-wake-state
     native-wave6-buddy-block-selection-state
     native-wave6-capability-transition-state
