@@ -2387,6 +2387,7 @@ rust_unexported_symbols := \
 	hrtimer_next_event_without \
 	hrtimer_cancel_wait_running \
 	futex_wake \
+	futex_wake_op \
 	__futex_wait \
 	futex_wait \
 	futex_requeue \

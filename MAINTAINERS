@@ -24578,6 +24578,7 @@ F:	Documentation/rust/native-wave6-dcache-shrink-state.rst
 F:	Documentation/rust/native-wave6-file-lock-state.rst
 F:	Documentation/rust/native-wave6-execve-loader-state.rst
 F:	Documentation/rust/native-wave6-fsnotify-event-state.rst
+F:	Documentation/rust/native-wave6-futex-wait-wake-state.rst
 F:	Documentation/rust/native-wave6-iov-iter-state.rst
 F:	Documentation/rust/native-wave6-kernel-clone-state.rst
 F:	Documentation/rust/native-wave6-keyring-link-state.rst

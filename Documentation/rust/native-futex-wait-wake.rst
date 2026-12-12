@@ -7,9 +7,10 @@ Status and scope
 ----------------
 
 ``CONFIG_RUST_FUTEX_WAIT_WAKE`` selects native Rust for the production
-``futex_wake()``, ``__futex_wait()``, and ``futex_wait()`` entries. The native
-build excludes the C definitions of all three state machines. The complete C
-implementations remain available when this option is disabled.
+``futex_wake()``, ``futex_wake_op()``, ``__futex_wait()``, and
+``futex_wait()`` entries. The native build excludes the C definitions of all
+four state machines. The complete C implementations remain available when
+this option is disabled.
 
 Wake starts after a caller supplies a futex address, options, and a wake
 limit. It ends with an incompatible bitset rejection, a priority-inheritance
@@ -30,6 +31,8 @@ Rust owns these production decisions:
 * Queue-entry retry loop and setup error return.
 * Wake, timeout, signal, and spurious-wakeup terminal selection.
 * Timer setup, destruction, and restart packet selection.
+* Paired-address key lookup, two-bucket locking, atomic comparison, fault
+  retry, and first and second wake traversal.
 
 C retains futex key lookup, private-hash references, hash-bucket layout,
 queue layout, bucket locks, plist traversal, wake callbacks, wake queue
@@ -122,23 +125,46 @@ Focused KUnit
 * Repeat eight wait and wake cycles.
 * Verify skip, priority-inheritance, bitset, task, and limit decisions.
 * Verify wake, timeout, signal, and retry wait decisions.
-* Verify failure injection in wake and timeout stages.
+* Verify one real waiter on each address of an atomic wake operation.
+* Verify failure injection in wake, atomic-wake, and timeout stages.
 
-Native builds run all eight cases. Fallback and C-only builds run the five
+Native builds run all ten cases. Fallback and C-only builds run the six
 real wait and wake cases.
 
 Validation record
 -----------------
 
-================  ==============================  =======  =======
-Configuration     Features                        SMP4     SMP1
-================  ==============================  =======  =======
-Native            Rust entries                    8 of 8   8 of 8
-C fallback        Rust enabled, C entries         5 of 5   5 of 5
-C-only            ``CONFIG_RUST=n``               5 of 5   5 of 5
-KASAN             Rust entries, generic KASAN     8 of 8   8 of 8
-Lockdep           PREEMPT_RT, PROVE_LOCKING       8 of 8   8 of 8
-================  ==============================  =======  =======
+.. list-table::
+   :header-rows: 1
+
+   * - Configuration
+     - Features
+     - SMP4
+     - SMP1
+   * - Native
+     - Rust entries
+     - 10 of 10
+     - 10 of 10
+   * - C fallback
+     - Rust enabled, C entries
+     - 6 of 6
+     - 6 of 6
+   * - C-only
+     - ``CONFIG_RUST=n``
+     - 6 of 6
+     - 6 of 6
+   * - KASAN
+     - Rust entries, generic KASAN
+     - 10 of 10
+     - 10 of 10
+   * - KCSAN
+     - Rust entries, generic KCSAN
+     - 10 of 10
+     - 10 of 10
+   * - Lockdep
+     - PREEMPT_RT, PROVE_LOCKING
+     - 10 of 10
+     - 10 of 10
 
 Every focused run reached the expected missing-root-filesystem panic. The
 KASAN runs produced no KASAN report. The Lockdep runs produced no lock
@@ -148,9 +174,9 @@ The production image disables ``FUTEX_WAIT_WAKE_KUNIT_TEST``. Its Native
 PREEMPT_RT W=1 target build completed without a warning. SMP4 and SMP1
 startup both reached the expected missing-root-filesystem panic.
 
-Symbol inspection shows all three production entries in native
+Symbol inspection shows all four production entries in native
 ``rust/kernel.o``. Native ``kernel/futex/built-in.a`` contains undefined
-references to all three entries. Fallback and C-only builds contain their C
+references to all four entries. Fallback and C-only builds contain their C
 definitions. The production image contains no test symbol. The automatic Rust
 export list excludes the production entries and test helpers. C helper
 symbols remain global but have no export entry.

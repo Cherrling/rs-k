@@ -19,6 +19,8 @@ union futex_key;
 #ifdef CONFIG_FUTEX
 int futex_wake(u32 __user *uaddr, unsigned int flags, void __user *pop,
 	       int nr_wake, u32 bitset);
+int futex_wake_op(u32 __user *uaddr1, unsigned int flags, u32 __user *uaddr2,
+		  int nr_wake, int nr_wake2, int op);
 int __futex_wait(u32 __user *uaddr, unsigned int flags, u32 val,
 		 struct hrtimer_sleeper *to, u32 bitset);
 int futex_wait(u32 __user *uaddr, unsigned int flags, u32 val,
@@ -31,6 +33,7 @@ int futex_requeue(u32 __user *uaddr1, unsigned int flags1, u32 __user *uaddr2,
 #ifdef CONFIG_RUST_FUTEX_WAIT_WAKE
 
 #define RUST_FUTEX_FLAGS_STRICT 0x0100
+#define RUST_FUTEX_WAIT_WAKE_FLAGS_SHARED 0x0010
 
 #define RUST_FUTEX_WAKE_SKIP 0
 #define RUST_FUTEX_WAKE_REJECT 1
@@ -58,7 +61,17 @@ int futex_requeue(u32 __user *uaddr1, unsigned int flags1, u32 __user *uaddr2,
 #define RUST_FUTEX_STAGE_WAIT_COMPLETE 14
 #define RUST_FUTEX_STAGE_TIMER 15
 #define RUST_FUTEX_STAGE_RESTART 16
-#define RUST_FUTEX_STAGE_COUNT 17
+#define RUST_FUTEX_STAGE_WAKE_OP_ENTRY 17
+#define RUST_FUTEX_STAGE_WAKE_OP_KEY 18
+#define RUST_FUTEX_STAGE_WAKE_OP_LOCKED 19
+#define RUST_FUTEX_STAGE_WAKE_OP_ATOMIC 20
+#define RUST_FUTEX_STAGE_WAKE_OP_RETRY_PRIVATE 21
+#define RUST_FUTEX_STAGE_WAKE_OP_RETRY_SHARED 22
+#define RUST_FUTEX_STAGE_WAKE_OP_WAKE1 23
+#define RUST_FUTEX_STAGE_WAKE_OP_WAKE2 24
+#define RUST_FUTEX_STAGE_WAKE_OP_COMMIT 25
+#define RUST_FUTEX_STAGE_WAKE_OP_COMPLETE 26
+#define RUST_FUTEX_STAGE_COUNT 27
 
 struct rust_futex_wake_iter {
 	struct futex_hash_bucket *hb;
@@ -68,6 +81,8 @@ struct rust_futex_wake_iter {
 void rust_helper_futex_key_init(union futex_key *key);
 int rust_helper_futex_get_key(u32 __user *uaddr, unsigned int flags,
 			      union futex_key *key);
+int rust_helper_futex_get_key_write(u32 __user *uaddr, unsigned int flags,
+				    union futex_key *key);
 bool rust_helper_futex_robust_unlock(u32 __user *uaddr, unsigned int flags,
 				     void __user *pop);
 void rust_helper_futex_hash(union futex_key *key,
@@ -78,6 +93,13 @@ void rust_helper_futex_bucket_put(struct futex_bucket_ref *bucket);
 bool rust_helper_futex_waiters_pending(struct futex_hash_bucket *hb);
 void rust_helper_futex_bucket_lock(struct futex_hash_bucket *hb);
 void rust_helper_futex_bucket_unlock(struct futex_hash_bucket *hb);
+void rust_helper_futex_double_lock(struct futex_hash_bucket *hb1,
+				   struct futex_hash_bucket *hb2);
+void rust_helper_futex_double_unlock(struct futex_hash_bucket *hb1,
+				     struct futex_hash_bucket *hb2);
+int rust_helper_futex_wake_op_atomic(u32 __user *uaddr, unsigned int op);
+int rust_helper_futex_fault_in_user_writeable(u32 __user *uaddr);
+void rust_helper_futex_cond_resched(void);
 void rust_helper_futex_wake_q_init(struct wake_q_head *wake_q);
 void rust_helper_futex_wake_q_flush(struct wake_q_head *wake_q);
 void rust_helper_futex_wake_iter_init(struct rust_futex_wake_iter *iter,

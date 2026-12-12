@@ -279,6 +279,7 @@ static int futex_atomic_op_inuser(unsigned int encoded_op, u32 __user *uaddr)
  * Wake up all waiters hashed on the physical page that is mapped
  * to this virtual address:
  */
+#ifndef CONFIG_RUST_FUTEX_WAIT_WAKE
 int futex_wake_op(u32 __user *uaddr1, unsigned int flags, u32 __user *uaddr2,
 		  int nr_wake, int nr_wake2, int op)
 {
@@ -363,6 +364,7 @@ out_unlock:
 	wake_up_q(&wake_q);
 	return ret;
 }
+#endif /* CONFIG_RUST_FUTEX_WAIT_WAKE */
 
 #ifndef CONFIG_RUST_FUTEX_WAIT_WAKE
 static long futex_wait_restart(struct restart_block *restart);
@@ -802,6 +804,12 @@ int rust_helper_futex_get_key(u32 __user *uaddr, unsigned int flags,
 	return get_futex_key(uaddr, flags, key, FUTEX_READ);
 }
 
+int rust_helper_futex_get_key_write(u32 __user *uaddr, unsigned int flags,
+				    union futex_key *key)
+{
+	return get_futex_key(uaddr, flags, key, FUTEX_WRITE);
+}
+
 bool rust_helper_futex_robust_unlock(u32 __user *uaddr, unsigned int flags,
 				     void __user *pop)
 {
@@ -839,6 +847,33 @@ void rust_helper_futex_bucket_lock(struct futex_hash_bucket *hb)
 void rust_helper_futex_bucket_unlock(struct futex_hash_bucket *hb)
 {
 	spin_unlock(&hb->lock);
+}
+
+void rust_helper_futex_double_lock(struct futex_hash_bucket *hb1,
+				   struct futex_hash_bucket *hb2)
+{
+	double_lock_hb(hb1, hb2);
+}
+
+void rust_helper_futex_double_unlock(struct futex_hash_bucket *hb1,
+				     struct futex_hash_bucket *hb2)
+{
+	double_unlock_hb(hb1, hb2);
+}
+
+int rust_helper_futex_wake_op_atomic(u32 __user *uaddr, unsigned int op)
+{
+	return futex_atomic_op_inuser(op, uaddr);
+}
+
+int rust_helper_futex_fault_in_user_writeable(u32 __user *uaddr)
+{
+	return fault_in_user_writeable(uaddr);
+}
+
+void rust_helper_futex_cond_resched(void)
+{
+	cond_resched();
 }
 
 void rust_helper_futex_wake_q_init(struct wake_q_head *wake_q)

@@ -1265,30 +1265,32 @@ Futex wait and wake
 
   Evidence: :doc:`native-futex-wait-wake`.
 
-  Rust directly defines the production ``futex_wake()``, ``__futex_wait()``,
-  and ``futex_wait()`` entries. Rust owns bitset validation, robust-unlock
-  failure order, strict zero-wake exit, bucket-pending short circuit, address
-  and priority-inheritance matching, wake limits, wait setup retries, terminal
-  wait selection, timer lifecycle, and restart packet selection. C retains
-  futex keys, private-hash references, hash and queue layout, bucket locks,
-  plist traversal, wake callbacks, wake queues, timers, user access, task
-  state, and the complete fallback implementations.
+  Rust directly defines the production ``futex_wake()``, ``futex_wake_op()``,
+  ``__futex_wait()``, and ``futex_wait()`` entries. Rust owns bitset
+  validation, robust-unlock failure order, strict zero-wake exit,
+  bucket-pending short circuit, address and priority-inheritance matching,
+  wake limits, paired atomic wake selection, private and shared fault retries,
+  wait setup retries, terminal wait selection, timer lifecycle, and restart
+  packet selection. C retains futex keys, private-hash references, hash and
+  queue layout, bucket locks, plist traversal, atomic user access, fault
+  repair, wake callbacks, wake queues, timers, user access, task state, and
+  the complete fallback implementations. Thirty-two narrow helpers expose one
+  key, lock, list, state, user-access, wake, timer, or error operation each.
 
-  Test: Native, KASAN, and lockdep passed eight focused cases at SMP4 and
-  SMP1. The cases cover a real wake, four concurrent waiters with a wake
-  limit, timeout, signal interruption, restart selection, eight repeat
-  cycles, decision tables, and failure injection. Fallback and C-only passed
-  the five real wait and wake cases at both CPU counts. All runs reached the
-  expected missing-root-filesystem panic, and the KASAN logs contain no
-  report.
+  Test: Native, KASAN, KCSAN, and lockdep pass ten focused cases at SMP4 and
+  SMP1. The cases cover a real paired atomic wake, atomic update and
+  comparison, one wake limit per address, four concurrent waiters, timeout,
+  signal interruption, restart selection, eight repeat cycles, decision
+  tables, and failure injection. Fallback and C-only pass the six real wait
+  and wake cases at both CPU counts. The adjacent native requeue, PI-owner,
+  and robust-list suites pass 41 cases at both CPU counts.
 
-  Symbol inspection shows all three production entries in native
-  ``rust/kernel.o``. Native ``kernel/futex/built-in.a`` contains undefined
-  references to all three entries. Fallback and C-only keep their C
-  definitions. The production image contains no test symbol. Automatic Rust
-  export metadata excludes production and test symbols, and C helpers have no
-  export entry. Production PREEMPT_RT SMP4 and SMP1 startup reached the
-  expected missing-root-filesystem panic.
+  Symbol inspection shows all four production entries in native
+  ``rust/kernel.o``. Native ``kernel/futex/built-in.a`` defines none of them.
+  Fallback and C-only keep their C definitions. The production image contains
+  no test symbol. Automatic Rust export metadata excludes production and test
+  symbols, and C helpers have no export entry. Production modpost rejects an
+  external reference to the unexported atomic wake entry.
 
   The test found and corrected two wake queue defects. Rust now obtains the
   randomized task wake-queue node through C. The futex wake queue now uses
@@ -1298,10 +1300,12 @@ Futex wait and wake
   changed-hunk clang-format, and diff checks pass.
 
   Risk: A wrong match can wake an unrelated task. A wrong wake limit can
-  over-wake or omit a waiter. A wrong timer or restart decision can lose an
-  absolute timeout. The exit condition is one production definition for each
-  entry in every configuration class, a clean focused and diagnostic matrix,
-  and matching key, bucket, lock, wake, timeout, signal, and restart order.
+  over-wake or omit a waiter. A wrong paired-bucket decision can publish the
+  user atomic result before both queues are stable. A wrong timer or restart
+  decision can lose an absolute timeout. The exit condition is one production
+  definition for each entry in every configuration class, a clean focused and
+  diagnostic matrix, and matching key, bucket, lock, wake, timeout, signal,
+  and restart order.
 
 Futex requeue
   Status: ``migrated``.

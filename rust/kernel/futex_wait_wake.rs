@@ -28,6 +28,7 @@ type WakeQHead = bindings::wake_q_head;
 type WakeIter = bindings::rust_futex_wake_iter;
 
 const FLAGS_STRICT: c_uint = bindings::RUST_FUTEX_FLAGS_STRICT as c_uint;
+const FLAGS_SHARED: c_uint = bindings::RUST_FUTEX_WAIT_WAKE_FLAGS_SHARED as c_uint;
 
 const WAKE_SKIP: u32 = bindings::RUST_FUTEX_WAKE_SKIP;
 const WAKE_REJECT: u32 = bindings::RUST_FUTEX_WAKE_REJECT;
@@ -58,10 +59,20 @@ enum Stage {
     WaitComplete = 14,
     Timer = 15,
     Restart = 16,
+    WakeOpEntry = 17,
+    WakeOpKey = 18,
+    WakeOpLocked = 19,
+    WakeOpAtomic = 20,
+    WakeOpRetryPrivate = 21,
+    WakeOpRetryShared = 22,
+    WakeOpWake1 = 23,
+    WakeOpWake2 = 24,
+    WakeOpCommit = 25,
+    WakeOpComplete = 26,
 }
 
 #[cfg(CONFIG_FUTEX_WAIT_WAKE_KUNIT_TEST)]
-const STAGE_COUNT: usize = 17;
+const STAGE_COUNT: usize = 27;
 #[cfg(CONFIG_FUTEX_WAIT_WAKE_KUNIT_TEST)]
 const NO_FAILURE: u32 = u32::MAX;
 
@@ -148,6 +159,57 @@ impl BucketGuard {
     fn put(&mut self) {
         // SAFETY: This guard owns the reference returned by `futex_hash`.
         unsafe { bindings::rust_helper_futex_bucket_put(&raw mut self.value) };
+    }
+}
+
+struct WakeOpBuckets {
+    first: BucketGuard,
+    second: BucketGuard,
+}
+
+impl WakeOpBuckets {
+    /// Resolves both hash buckets for a wake-op request.
+    ///
+    /// # Safety
+    ///
+    /// Both keys must remain valid until this object is released.
+    unsafe fn new(first: *mut FutexKey, second: *mut FutexKey) -> Self {
+        Self {
+            // SAFETY: The caller supplies two valid key objects.
+            first: unsafe { BucketGuard::new(first) },
+            // SAFETY: The caller supplies two valid key objects.
+            second: unsafe { BucketGuard::new(second) },
+        }
+    }
+
+    fn lock(&mut self) {
+        // SAFETY: Both bucket references keep their buckets live.
+        unsafe {
+            bindings::rust_helper_futex_double_lock(
+                self.first.hash_bucket(),
+                self.second.hash_bucket(),
+            )
+        };
+    }
+
+    fn unlock(&mut self) {
+        // SAFETY: This object acquired both bucket locks.
+        unsafe {
+            bindings::rust_helper_futex_double_unlock(
+                self.first.hash_bucket(),
+                self.second.hash_bucket(),
+            )
+        };
+    }
+
+    fn put(&mut self) {
+        self.first.put();
+        self.second.put();
+    }
+
+    fn finish(&mut self) {
+        self.unlock();
+        self.put();
     }
 }
 
@@ -360,6 +422,193 @@ unsafe extern "C" fn futex_wake(
         -(bindings::EINVAL as c_int)
     } else {
         woken
+    }
+}
+
+/// Defines the production atomic-wake entry.
+///
+/// # Safety
+///
+/// `uaddr1` must identify a readable futex address. `uaddr2` must identify a
+/// writable futex address. The encoded operation must follow the futex ABI.
+#[export]
+unsafe extern "C" fn futex_wake_op(
+    uaddr1: *mut u32,
+    flags: c_uint,
+    uaddr2: *mut u32,
+    nr_wake: c_int,
+    nr_wake2: c_int,
+    op: c_int,
+) -> c_int {
+    record(Stage::WakeOpEntry);
+
+    let mut key1 = MaybeUninit::<FutexKey>::uninit();
+    let mut key2 = MaybeUninit::<FutexKey>::uninit();
+    // SAFETY: Both output objects have writable storage.
+    unsafe {
+        bindings::rust_helper_futex_key_init(key1.as_mut_ptr());
+        bindings::rust_helper_futex_key_init(key2.as_mut_ptr());
+    }
+
+    let mut refresh_keys = true;
+    loop {
+        if refresh_keys {
+            // SAFETY: The caller guarantees readable and writable futex
+            // addresses for the respective key lookups.
+            let ret =
+                unsafe { bindings::rust_helper_futex_get_key(uaddr1, flags, key1.as_mut_ptr()) };
+            if ret != 0 {
+                record(Stage::WakeOpKey);
+                record(Stage::WakeOpComplete);
+                return ret;
+            }
+
+            // SAFETY: The caller guarantees a writable second address.
+            let ret = unsafe {
+                bindings::rust_helper_futex_get_key_write(uaddr2, flags, key2.as_mut_ptr())
+            };
+            if ret != 0 {
+                record(Stage::WakeOpKey);
+                record(Stage::WakeOpComplete);
+                return ret;
+            }
+        }
+
+        // SAFETY: Both keys were initialized successfully above.
+        let mut buckets = unsafe { WakeOpBuckets::new(key1.as_mut_ptr(), key2.as_mut_ptr()) };
+        let hb1 = buckets.first.hash_bucket();
+        let hb2 = buckets.second.hash_bucket();
+        buckets.lock();
+        record(Stage::WakeOpLocked);
+
+        // SAFETY: The second bucket lock serializes the user atomic operation.
+        let op_ret = unsafe { bindings::rust_helper_futex_wake_op_atomic(uaddr2, op as c_uint) };
+        record(Stage::WakeOpAtomic);
+        if op_ret < 0 {
+            buckets.finish();
+            if op_ret != -(bindings::EFAULT as c_int) && op_ret != -(bindings::EAGAIN as c_int) {
+                record(Stage::WakeOpComplete);
+                return op_ret;
+            }
+
+            if op_ret == -(bindings::EFAULT as c_int) {
+                // SAFETY: The caller guarantees a writable futex address.
+                let ret = unsafe { bindings::rust_helper_futex_fault_in_user_writeable(uaddr2) };
+                if ret != 0 {
+                    record(Stage::WakeOpComplete);
+                    return ret;
+                }
+            }
+
+            // SAFETY: This helper only yields the current task.
+            unsafe { bindings::rust_helper_futex_cond_resched() };
+            if flags & FLAGS_SHARED != 0 {
+                record(Stage::WakeOpRetryShared);
+                refresh_keys = true;
+            } else {
+                record(Stage::WakeOpRetryPrivate);
+                refresh_keys = false;
+            }
+            continue;
+        }
+
+        let mut wake_q = WakeQueue::new();
+        // SAFETY: `wake_q` stays in this stack slot until it is flushed below.
+        let mut wake_q = unsafe { Pin::new_unchecked(&mut wake_q) };
+        wake_q.as_mut().init();
+
+        let mut woken = 0;
+        let mut rejected = false;
+        let mut iter = MaybeUninit::<WakeIter>::uninit();
+        // SAFETY: The first bucket lock is held and the iterator is writable.
+        unsafe { bindings::rust_helper_futex_wake_iter_init(iter.as_mut_ptr(), hb1) };
+        // SAFETY: The helper initialized the complete iterator.
+        let mut iter = unsafe { iter.assume_init() };
+
+        loop {
+            // SAFETY: The bucket lock is held and the iterator preserves the
+            // next entry before the current entry can be removed.
+            let q = unsafe { bindings::rust_helper_futex_wake_iter_next(&raw mut iter) };
+            if q.is_null() {
+                break;
+            }
+
+            // SAFETY: The entry belongs to the locked first bucket.
+            let matches = unsafe { bindings::rust_helper_futex_q_matches(q, key1.as_mut_ptr()) };
+            if !matches {
+                continue;
+            }
+            // SAFETY: The entry belongs to the locked first bucket.
+            if unsafe { bindings::rust_helper_futex_q_has_pi(q) } {
+                rejected = true;
+                break;
+            }
+
+            // SAFETY: The callback follows the locked-bucket contract.
+            unsafe {
+                let wake_q_head = wake_q.as_mut().get_unchecked_mut().value.as_mut_ptr();
+                bindings::rust_helper_futex_q_wake(wake_q_head, q);
+            }
+            woken += 1;
+            if wake_limit_reached(woken, nr_wake) {
+                break;
+            }
+        }
+        record(Stage::WakeOpWake1);
+
+        if op_ret != 0 && !rejected {
+            let mut second_woken = 0;
+            let mut iter = MaybeUninit::<WakeIter>::uninit();
+            // SAFETY: The second bucket lock is held and the iterator is
+            // writable.
+            unsafe { bindings::rust_helper_futex_wake_iter_init(iter.as_mut_ptr(), hb2) };
+            // SAFETY: The helper initialized the complete iterator.
+            let mut iter = unsafe { iter.assume_init() };
+
+            loop {
+                // SAFETY: The bucket lock is held and the iterator preserves
+                // the next entry before the current entry can be removed.
+                let q = unsafe { bindings::rust_helper_futex_wake_iter_next(&raw mut iter) };
+                if q.is_null() {
+                    break;
+                }
+
+                // SAFETY: The entry belongs to the locked second bucket.
+                let matches =
+                    unsafe { bindings::rust_helper_futex_q_matches(q, key2.as_mut_ptr()) };
+                if !matches {
+                    continue;
+                }
+                // SAFETY: The entry belongs to the locked second bucket.
+                if unsafe { bindings::rust_helper_futex_q_has_pi(q) } {
+                    rejected = true;
+                    break;
+                }
+
+                // SAFETY: The callback follows the locked-bucket contract.
+                unsafe {
+                    let wake_q_head = wake_q.as_mut().get_unchecked_mut().value.as_mut_ptr();
+                    bindings::rust_helper_futex_q_wake(wake_q_head, q);
+                }
+                second_woken += 1;
+                if wake_limit_reached(second_woken, nr_wake2) {
+                    break;
+                }
+            }
+            woken += second_woken;
+        }
+        record(Stage::WakeOpWake2);
+
+        buckets.finish();
+        wake_q.as_mut().flush();
+        record(Stage::WakeOpCommit);
+        record(Stage::WakeOpComplete);
+
+        return if rejected {
+            -(bindings::EINVAL as c_int)
+        } else {
+            woken
+        };
     }
 }
 

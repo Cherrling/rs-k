@@ -2681,6 +2681,61 @@ The 11 production entries retain two ordinary and nine unexported classes. The
 44 helpers and KUnit suite remain unexported. The complete C implementation is
 selected by ``CONFIG_RUST_WRITEBACK_IO_STATE=n``.
 
+Futex wait, wake, and atomic wake
+---------------------------------
+
+The package document is :doc:`native-wave6-futex-wait-wake-state`.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - Futex key, hash bucket, queue, and plist layouts
+     - Futex
+     - Shared hashed-waiter storage
+     - Native, fallback, C-only, and diagnostic checks
+   * - Private-hash references and one and two-bucket locks
+     - Futex
+     - Existing reference and lock-order contract
+     - Real, fault, PI, and SMP4 checks
+   * - Atomic user access, operation decode, and fault repair
+     - Architecture and Futex
+     - Existing user-access and architecture atomic ABI
+     - Atomic, failure, and diagnostic checks
+   * - Wake callbacks, wake queues, timers, and restart state
+     - Futex and Scheduler
+     - Existing task wake and timer contracts
+     - Wake, timeout, signal, and lockdep checks
+   * - Production export classes
+     - Futex and Modules
+     - Existing internal-symbol boundary
+     - Symbol, Module.symvers, and modpost checks
+   * - Complete C fallback
+     - Futex
+     - Disabled and C-only builds
+     - Fallback and C-only suites
+
+The layout risk is a change in a futex key, hash bucket, queue, wake callback,
+timer, restart block, task, or plist node. The ordering risk is a wrong
+two-bucket lock order, atomic result publication, private or shared retry,
+priority-inheritance rejection, wake limit, unlock, or queue flush. The
+lifetime risk is a bucket reference released after a waiter is published or a
+queue node observed after wake ownership moves. The export risk is an
+unexported atomic-wake entry becoming accessible.
+
+The exit condition for each boundary is a clean focused, diagnostic, ABI, and
+symbol matrix after a layout or contract change. The 32 helpers must retain
+one key, hash, lock, list, state, user-access, wake, timer, or error
+operation. A helper must not select wait or wake policy or forward a
+production entry to C.
+
+All four production entries remain unexported. The 32 helpers, Rust test
+controls, and KUnit suite remain unexported. The complete C implementation is
+selected by ``CONFIG_RUST_FUTEX_WAIT_WAKE=n``.
+
 Pending boundaries
 ------------------
 

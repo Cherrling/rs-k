@@ -268,9 +268,53 @@ static void futex_test_repeat(struct kunit *test)
 	}
 }
 
+static void futex_test_wake_op(struct kunit *test)
+{
+	struct futex_test_waiter waiters[2];
+	struct task_struct *tasks[2];
+	unsigned long address1;
+	unsigned long address2;
+	u32 __user *uaddr1;
+	u32 __user *uaddr2;
+	u32 value;
+	bool complete;
+	int ret;
+
+	address1 = futex_test_map(test, 1);
+	address2 = futex_test_map(test, 2);
+	uaddr1 = (u32 __user *)address1;
+	uaddr2 = (u32 __user *)address2;
+	tasks[0] = futex_test_start_waiter(test, &waiters[0], address1, 1,
+					   FUTEX_BITSET_MATCH_ANY, 0, false);
+	tasks[1] = futex_test_start_waiter(test, &waiters[1], address2, 2,
+					   FUTEX_BITSET_MATCH_ANY, 0, false);
+	complete = wait_for_completion_timeout(&waiters[0].started,
+					       FUTEX_TEST_TIMEOUT);
+	KUNIT_ASSERT_TRUE(test, complete);
+	complete = wait_for_completion_timeout(&waiters[1].started,
+					       FUTEX_TEST_TIMEOUT);
+	KUNIT_ASSERT_TRUE(test, complete);
+	msleep(20);
+
+	ret = futex_wake_op(uaddr1, 0, uaddr2, 1, 1, (FUTEX_OP_SET << 28) | 2);
+	KUNIT_EXPECT_EQ(test, 2, ret);
+	complete = wait_for_completion_timeout(&waiters[0].done,
+					       FUTEX_TEST_TIMEOUT);
+	KUNIT_ASSERT_TRUE(test, complete);
+	complete = wait_for_completion_timeout(&waiters[1].done,
+					       FUTEX_TEST_TIMEOUT);
+	KUNIT_ASSERT_TRUE(test, complete);
+	KUNIT_EXPECT_EQ(test, 0, waiters[0].ret);
+	KUNIT_EXPECT_EQ(test, 0, waiters[1].ret);
+	KUNIT_ASSERT_EQ(test, 0, get_user(value, uaddr2));
+	KUNIT_EXPECT_EQ(test, 0, value);
+	futex_test_stop_waiters(test, tasks, ARRAY_SIZE(tasks));
+}
+
 #ifdef CONFIG_RUST_FUTEX_WAIT_WAKE
 static void futex_test_wake_decisions(struct kunit *test)
 {
+	KUNIT_EXPECT_EQ(test, 0, rust_futex_test_count(RUST_FUTEX_STAGE_COUNT));
 	KUNIT_EXPECT_EQ(test, RUST_FUTEX_WAKE_SKIP,
 			rust_futex_test_wake_entry(false, false, true));
 	KUNIT_EXPECT_EQ(test, RUST_FUTEX_WAKE_SKIP,
@@ -331,6 +375,29 @@ static void futex_test_failure_injection(struct kunit *test)
 	KUNIT_EXPECT_GT(test, rust_futex_test_count(RUST_FUTEX_STAGE_TIMER), 0);
 	futex_test_stop_waiters(test, &task, 1);
 }
+
+static void futex_test_wake_op_failure(struct kunit *test)
+{
+	unsigned long address;
+	u32 __user *uaddr;
+
+	address = futex_test_map(test, 0);
+	uaddr = (u32 __user *)address;
+	rust_futex_test_reset();
+	rust_futex_test_fail_next(RUST_FUTEX_STAGE_WAKE_OP_ATOMIC);
+	KUNIT_EXPECT_EQ(test, 0,
+			futex_wake_op(uaddr, 0, uaddr, 1, 1,
+				      FUTEX_OP_SET << 28));
+	KUNIT_EXPECT_EQ(test, 1, rust_futex_test_failure_count());
+	KUNIT_EXPECT_EQ(test, 1,
+			rust_futex_test_count(RUST_FUTEX_STAGE_WAKE_OP_ATOMIC));
+	KUNIT_EXPECT_GT(test,
+			rust_futex_test_count(RUST_FUTEX_STAGE_WAKE_OP_LOCKED),
+			0);
+	KUNIT_EXPECT_EQ(test,
+			rust_futex_test_count(RUST_FUTEX_STAGE_WAKE_OP_COMMIT),
+			1);
+}
 #endif
 
 static struct kunit_case futex_wait_wake_test_cases[] = {
@@ -339,10 +406,12 @@ static struct kunit_case futex_wait_wake_test_cases[] = {
 	KUNIT_CASE(futex_test_timeout),
 	KUNIT_CASE(futex_test_signal),
 	KUNIT_CASE(futex_test_repeat),
+	KUNIT_CASE(futex_test_wake_op),
 #ifdef CONFIG_RUST_FUTEX_WAIT_WAKE
 	KUNIT_CASE(futex_test_wake_decisions),
 	KUNIT_CASE(futex_test_wait_decisions),
 	KUNIT_CASE(futex_test_failure_injection),
+	KUNIT_CASE(futex_test_wake_op_failure),
 #endif
 	{}
 };
