@@ -27,13 +27,15 @@ const DST_METADATA: c_ushort = bindings::DST_METADATA as c_ushort;
 const DST_OBSOLETE_DEAD: i16 = 2;
 
 const NUD_INCOMPLETE: u8 = bindings::NUD_INCOMPLETE as u8;
+const NUD_NOARP: u8 = bindings::NUD_NOARP as u8;
+const NUD_PERMANENT: u8 = bindings::NUD_PERMANENT as u8;
 const NUD_REACHABLE: u8 = bindings::NUD_REACHABLE as u8;
 const NUD_STALE: u8 = bindings::NUD_STALE as u8;
 const NUD_DELAY: u8 = bindings::NUD_DELAY as u8;
 const NUD_PROBE: u8 = bindings::NUD_PROBE as u8;
 const NUD_FAILED: u8 = bindings::NUD_FAILED as u8;
 
-const NUD_CONNECTED: u8 = NUD_REACHABLE | NUD_STALE;
+const NUD_CONNECTED: u8 = NUD_PERMANENT | NUD_NOARP | NUD_REACHABLE;
 
 const NEIGH_STAT_LOOKUP: c_uint = bindings::RUST_NEIGH_STAT_LOOKUP as c_uint;
 const NEIGH_STAT_HIT: c_uint = bindings::RUST_NEIGH_STAT_HIT as c_uint;
