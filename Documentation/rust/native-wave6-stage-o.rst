@@ -128,10 +128,41 @@ Each configuration ran at SMP1 and SMP4.
 The 12 configuration and CPU cells selected 728 Stage O cases and passed all
 728.
 
-The adjacent matrix selected 242 cases.
-It included socket lifecycle, socket transport ownership, and TCP option and
-congestion state at SMP1 and SMP4.
-All 242 adjacent cases passed.
+The socket adjacent runs selected 254 cases.
+They passed 242 and skipped 12 SMP1 concurrency cases by design.
+The socket matrix included socket lifecycle, socket transport ownership, and TCP
+option and congestion state at SMP1 and SMP4.
+
+A separate networking adjacent matrix enabled UDP core, route and neighbour
+lifecycle, network receive dispatch, and transmit qdisc.
+The Native, fallback, C-only, KASAN, KCSAN, and PREEMPT_RT configurations
+ran this matrix at SMP1 and SMP4.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Configuration
+     - ``udp_core``
+     - Route and neighbour
+     - Receive dispatch
+     - Transmit qdisc
+     - Each CPU count
+   * - Native, fallback, KASAN, KCSAN, RT
+     - 8
+     - 8
+     - 14
+     - 10
+     - 80
+   * - C-only
+     - 7
+     - 7
+     - 12
+     - 8
+     - 68
+
+All 468 networking adjacent cases passed.
+No run reported a failure or sanitizer, data-race, lock, RCU, atomic,
+or interrupt-context diagnostic.
 
 The socket option suite also passed nine one-shot failure stages.
 KASAN, KCSAN, and PREEMPT_RT reported no sanitizer, data race, lock, RCU,
@@ -167,8 +198,11 @@ release, and final return.
 Quality gate
 ------------
 
-The changed tree passes Rustfmt, Clippy, Rustdoc, Sphinx, clang-format, strict
-checkpatch, and ``git diff --check``.
+The changed Rust sources pass Rustfmt.
+The modified RST files pass the Rust Sphinx target with unrelated cross-tree
+reference warnings suppressed.
+The tree passes Clippy, Rustdoc, clang-format, strict checkpatch, and
+``git diff --check``.
 Clippy passes in Native and Production configurations with narrow allowances
 for the checked C FFI boundary.
 

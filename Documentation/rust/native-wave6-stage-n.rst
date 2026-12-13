@@ -150,7 +150,8 @@ rejected at modpost. Helpers and test controls remain absent from
 Quality gate
 ------------
 
-The changed tree passes Rustfmt, Clippy, Rustdoc, Sphinx, clang-format, strict
+The changed Rust sources pass Rustfmt.
+The tree passes Clippy, Rustdoc, Sphinx, clang-format, strict
 checkpatch, and ``git diff --check``.
 
 Gate decision
