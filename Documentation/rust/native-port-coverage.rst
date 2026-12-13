@@ -1983,6 +1983,30 @@ Native TCP loss detection and recovery state
   for each entry in every configuration class and a clean focused, adjacent,
   diagnostic, symbol, and ABI matrix.
 
+Native generic socket option state
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-wave6-socket-option-state`.
+
+  Rust directly defines ``sk_setsockopt()`` and ``sk_getsockopt()``. Rust owns
+  generic option dispatch, argument and permission ordering, unlocked and
+  locked selection, buffer and timeout transitions, timestamp and ancillary
+  flags, interface binding, result lengths, error publication, and socket lock
+  release. C retains socket, protocol, device, BPF, security, and credential
+  layouts and primitives.
+
+  Test: Native configurations pass 17 focused cases at SMP1 and SMP4.
+  Fallback and C-only configurations pass 16 cases. Coverage includes
+  unlocked state, buffers, timeouts, binding, Unix ancillary state,
+  timestamping, metadata, linger limits, pacing compatibility, concurrency,
+  adjacent socket state, and nine failure stages.
+
+  Risk: An option can enter the wrong locking path, omit a release, change a
+  signed or width-sensitive conversion, or publish state before validation.
+  The exit condition is one production definition for each entry in every
+  configuration class and a clean focused, adjacent, diagnostic, symbol, and
+  ABI matrix.
+
 RT-mutex PI transition
   Status: ``migrated``.
 

@@ -24600,6 +24600,7 @@ F:	Documentation/rust/native-wave6-sched-cfs-bandwidth-state.rst
 F:	Documentation/rust/native-wave6-sched-rt-group-state.rst
 F:	Documentation/rust/native-wave6-sched-uclamp-state.rst
 F:	Documentation/rust/native-wave6-seccomp-filter-state.rst
+F:	Documentation/rust/native-wave6-socket-option-state.rst
 F:	Documentation/rust/native-wave6-splice-pipe-state.rst
 F:	Documentation/rust/native-wave6-wait-child-state.rst
 F:	Documentation/rust/native-wave6-memcg-lru-state.rst

@@ -136,6 +136,7 @@
 #include <net/cls_cgroup.h>
 #include <net/netprio_cgroup.h>
 #include <linux/sock_diag.h>
+#include <linux/socket-option-state-rust.h>
 #include <linux/socket-lifecycle-rust.h>
 
 #include <linux/filter.h>
@@ -426,6 +427,7 @@ int sock_copy_user_timeval(struct __kernel_sock_timeval *tv,
 }
 EXPORT_SYMBOL(sock_copy_user_timeval);
 
+#ifndef CONFIG_RUST_SOCKET_OPTION_STATE
 static int sock_set_timeout(long *timeo_p, sockptr_t optval, int optlen,
 			    bool old_timeval)
 {
@@ -458,6 +460,7 @@ static int sock_set_timeout(long *timeo_p, sockptr_t optval, int optlen,
 	WRITE_ONCE(*timeo_p, val);
 	return 0;
 }
+#endif
 
 static bool sk_set_prio_allowed(const struct sock *sk, int val)
 {
@@ -1178,6 +1181,7 @@ bool sockopt_capable(int cap)
 }
 EXPORT_SYMBOL(sockopt_capable);
 
+#ifndef CONFIG_RUST_SOCKET_OPTION_STATE
 static int sockopt_validate_clockid(__kernel_clockid_t value)
 {
 	switch (value) {
@@ -1188,12 +1192,14 @@ static int sockopt_validate_clockid(__kernel_clockid_t value)
 	}
 	return -EINVAL;
 }
+#endif
 
 /*
  *	This is meant for all protocols to use and covers goings on
  *	at the socket level. Everything here is generic.
  */
 
+#ifndef CONFIG_RUST_SOCKET_OPTION_STATE
 int sk_setsockopt(struct sock *sk, int level, int optname,
 		  sockptr_t optval, unsigned int optlen)
 {
@@ -1683,6 +1689,7 @@ set_sndbuf:
 	sockopt_release_sock(sk);
 	return ret;
 }
+#endif
 
 int sock_setsockopt(struct socket *sock, int level, int optname,
 		    sockptr_t optval, unsigned int optlen)
@@ -1731,6 +1738,7 @@ static int groups_to_user(sockptr_t dst, const struct group_info *src)
 	return 0;
 }
 
+#ifndef CONFIG_RUST_SOCKET_OPTION_STATE
 int sk_getsockopt(struct sock *sk, int level, int optname,
 		  sockptr_t optval, sockptr_t optlen)
 {
@@ -2178,6 +2186,623 @@ lenout:
 		return -EFAULT;
 	return 0;
 }
+#endif
+
+#ifdef CONFIG_RUST_SOCKET_OPTION_STATE
+struct socket *rust_helper_socket_option_socket(const struct sock *sk)
+{
+	return sk->sk_socket;
+}
+
+u64 rust_helper_socket_option_get_value(const struct sock *sk,
+					enum rust_socket_option_value value)
+{
+	switch (value) {
+	case RUST_SOCKET_OPTION_SNDBUF:
+		return READ_ONCE(sk->sk_sndbuf);
+	case RUST_SOCKET_OPTION_RCVBUF:
+		return READ_ONCE(sk->sk_rcvbuf);
+	case RUST_SOCKET_OPTION_REUSE:
+		return sk->sk_reuse;
+	case RUST_SOCKET_OPTION_REUSEPORT:
+		return sk->sk_reuseport;
+	case RUST_SOCKET_OPTION_NO_CHECK_TX:
+		return sk->sk_no_check_tx;
+	case RUST_SOCKET_OPTION_PRIORITY:
+		return READ_ONCE(sk->sk_priority);
+	case RUST_SOCKET_OPTION_LINGER_TIME:
+		return READ_ONCE(sk->sk_lingertime);
+	case RUST_SOCKET_OPTION_RCV_LOWAT:
+		return READ_ONCE(sk->sk_rcvlowat);
+	case RUST_SOCKET_OPTION_TYPE:
+		return sk->sk_type;
+	case RUST_SOCKET_OPTION_PROTOCOL:
+		return sk->sk_protocol;
+	case RUST_SOCKET_OPTION_FAMILY:
+		return READ_ONCE(sk->sk_family);
+	case RUST_SOCKET_OPTION_STATE:
+		return sk->sk_state;
+	case RUST_SOCKET_OPTION_ERR:
+		return sock_error((struct sock *)sk);
+	case RUST_SOCKET_OPTION_ERR_SOFT:
+		return READ_ONCE(sk->sk_err_soft);
+	case RUST_SOCKET_OPTION_MARK:
+		return READ_ONCE(sk->sk_mark);
+	case RUST_SOCKET_OPTION_PEEK_OFF:
+		return READ_ONCE(sk->sk_peek_off);
+	case RUST_SOCKET_OPTION_INCOMING_CPU:
+		return READ_ONCE(sk->sk_incoming_cpu);
+	case RUST_SOCKET_OPTION_NAPI_ID:
+#ifdef CONFIG_NET_RX_BUSY_POLL
+		return READ_ONCE(sk->sk_napi_id);
+#else
+		return 0;
+#endif
+	case RUST_SOCKET_OPTION_USER_LOCKS:
+		return sk->sk_userlocks;
+	case RUST_SOCKET_OPTION_RESERVED_MEM:
+		return READ_ONCE(sk->sk_reserved_mem);
+	case RUST_SOCKET_OPTION_BOUND_DEV_IF:
+		return READ_ONCE(sk->sk_bound_dev_if);
+	case RUST_SOCKET_OPTION_TXREHASH:
+		return READ_ONCE(sk->sk_txrehash);
+	case RUST_SOCKET_OPTION_MAX_PACING_RATE:
+		return READ_ONCE(sk->sk_max_pacing_rate);
+	case RUST_SOCKET_OPTION_PACING_RATE:
+		return READ_ONCE(sk->sk_pacing_rate);
+	case RUST_SOCKET_OPTION_LL_USEC:
+#ifdef CONFIG_NET_RX_BUSY_POLL
+		return READ_ONCE(sk->sk_ll_usec);
+#else
+		return 0;
+#endif
+	case RUST_SOCKET_OPTION_PREFER_BUSY_POLL:
+#ifdef CONFIG_NET_RX_BUSY_POLL
+		return READ_ONCE(sk->sk_prefer_busy_poll);
+#else
+		return 0;
+#endif
+	case RUST_SOCKET_OPTION_BUSY_POLL_BUDGET:
+#ifdef CONFIG_NET_RX_BUSY_POLL
+		return READ_ONCE(sk->sk_busy_poll_budget);
+#else
+		return 0;
+#endif
+	case RUST_SOCKET_OPTION_SCM_CREDENTIALS:
+		return sk->sk_scm_credentials;
+	case RUST_SOCKET_OPTION_SCM_SECURITY:
+		return sk->sk_scm_security;
+	case RUST_SOCKET_OPTION_SCM_PIDFD:
+		return sk->sk_scm_pidfd;
+	case RUST_SOCKET_OPTION_SCM_RIGHTS:
+		return sk->sk_scm_rights;
+	case RUST_SOCKET_OPTION_CLOCKID:
+		return sk->sk_clockid;
+	case RUST_SOCKET_OPTION_TXTIME_DEADLINE_MODE:
+		return sk->sk_txtime_deadline_mode;
+	case RUST_SOCKET_OPTION_TXTIME_REPORT_ERRORS:
+		return sk->sk_txtime_report_errors;
+	case RUST_SOCKET_OPTION_TS_FLAGS:
+		return READ_ONCE(sk->sk_tsflags);
+	case RUST_SOCKET_OPTION_TS_BIND_PHC:
+		return READ_ONCE(sk->sk_bind_phc);
+	case RUST_SOCKET_OPTION_SNDTIMEO:
+		return READ_ONCE(sk->sk_sndtimeo);
+	case RUST_SOCKET_OPTION_RCVTIMEO:
+		return READ_ONCE(sk->sk_rcvtimeo);
+	}
+
+	return 0;
+}
+
+void rust_helper_socket_option_set_value(struct sock *sk,
+					 enum rust_socket_option_value value,
+					 u64 input)
+{
+	switch (value) {
+	case RUST_SOCKET_OPTION_SNDBUF:
+		WRITE_ONCE(sk->sk_sndbuf, input);
+		break;
+	case RUST_SOCKET_OPTION_RCVBUF:
+		WRITE_ONCE(sk->sk_rcvbuf, input);
+		break;
+	case RUST_SOCKET_OPTION_REUSE:
+		sk->sk_reuse = input;
+		break;
+	case RUST_SOCKET_OPTION_REUSEPORT:
+		sk->sk_reuseport = input;
+		break;
+	case RUST_SOCKET_OPTION_NO_CHECK_TX:
+		sk->sk_no_check_tx = input;
+		break;
+	case RUST_SOCKET_OPTION_PRIORITY:
+		WRITE_ONCE(sk->sk_priority, input);
+		break;
+	case RUST_SOCKET_OPTION_LINGER_TIME:
+		WRITE_ONCE(sk->sk_lingertime, input);
+		break;
+	case RUST_SOCKET_OPTION_RCV_LOWAT:
+		WRITE_ONCE(sk->sk_rcvlowat, input);
+		break;
+	case RUST_SOCKET_OPTION_TYPE:
+		sk->sk_type = input;
+		break;
+	case RUST_SOCKET_OPTION_PROTOCOL:
+		sk->sk_protocol = input;
+		break;
+	case RUST_SOCKET_OPTION_FAMILY:
+		WRITE_ONCE(sk->sk_family, input);
+		break;
+	case RUST_SOCKET_OPTION_STATE:
+		sk->sk_state = input;
+		break;
+	case RUST_SOCKET_OPTION_ERR:
+		WRITE_ONCE(sk->sk_err, input);
+		break;
+	case RUST_SOCKET_OPTION_ERR_SOFT:
+		xchg(&sk->sk_err_soft, input);
+		break;
+	case RUST_SOCKET_OPTION_MARK:
+		WRITE_ONCE(sk->sk_mark, input);
+		break;
+	case RUST_SOCKET_OPTION_PEEK_OFF:
+		WRITE_ONCE(sk->sk_peek_off, input);
+		break;
+	case RUST_SOCKET_OPTION_INCOMING_CPU:
+		WRITE_ONCE(sk->sk_incoming_cpu, input);
+		break;
+	case RUST_SOCKET_OPTION_NAPI_ID:
+#ifdef CONFIG_NET_RX_BUSY_POLL
+		WRITE_ONCE(sk->sk_napi_id, input);
+#endif
+		break;
+	case RUST_SOCKET_OPTION_USER_LOCKS:
+		sk->sk_userlocks = input;
+		break;
+	case RUST_SOCKET_OPTION_RESERVED_MEM:
+		WRITE_ONCE(sk->sk_reserved_mem, input);
+		break;
+	case RUST_SOCKET_OPTION_BOUND_DEV_IF:
+		WRITE_ONCE(sk->sk_bound_dev_if, input);
+		break;
+	case RUST_SOCKET_OPTION_TXREHASH:
+		WRITE_ONCE(sk->sk_txrehash, (u8)input);
+		break;
+	case RUST_SOCKET_OPTION_MAX_PACING_RATE:
+		WRITE_ONCE(sk->sk_max_pacing_rate, input);
+		break;
+	case RUST_SOCKET_OPTION_PACING_RATE:
+		WRITE_ONCE(sk->sk_pacing_rate, input);
+		break;
+	case RUST_SOCKET_OPTION_LL_USEC:
+#ifdef CONFIG_NET_RX_BUSY_POLL
+		WRITE_ONCE(sk->sk_ll_usec, input);
+#endif
+		break;
+	case RUST_SOCKET_OPTION_PREFER_BUSY_POLL:
+#ifdef CONFIG_NET_RX_BUSY_POLL
+		WRITE_ONCE(sk->sk_prefer_busy_poll, input);
+#endif
+		break;
+	case RUST_SOCKET_OPTION_BUSY_POLL_BUDGET:
+#ifdef CONFIG_NET_RX_BUSY_POLL
+		WRITE_ONCE(sk->sk_busy_poll_budget, input);
+#endif
+		break;
+	case RUST_SOCKET_OPTION_SCM_CREDENTIALS:
+		sk->sk_scm_credentials = input;
+		break;
+	case RUST_SOCKET_OPTION_SCM_SECURITY:
+		sk->sk_scm_security = input;
+		break;
+	case RUST_SOCKET_OPTION_SCM_PIDFD:
+		sk->sk_scm_pidfd = input;
+		break;
+	case RUST_SOCKET_OPTION_SCM_RIGHTS:
+		sk->sk_scm_rights = input;
+		break;
+	case RUST_SOCKET_OPTION_CLOCKID:
+		sk->sk_clockid = input;
+		break;
+	case RUST_SOCKET_OPTION_TXTIME_DEADLINE_MODE:
+		sk->sk_txtime_deadline_mode = input;
+		break;
+	case RUST_SOCKET_OPTION_TXTIME_REPORT_ERRORS:
+		sk->sk_txtime_report_errors = input;
+		break;
+	case RUST_SOCKET_OPTION_TS_FLAGS:
+		WRITE_ONCE(sk->sk_tsflags, input);
+		break;
+	case RUST_SOCKET_OPTION_TS_BIND_PHC:
+		WRITE_ONCE(sk->sk_bind_phc, input);
+		break;
+	case RUST_SOCKET_OPTION_SNDTIMEO:
+		WRITE_ONCE(sk->sk_sndtimeo, input);
+		break;
+	case RUST_SOCKET_OPTION_RCVTIMEO:
+		WRITE_ONCE(sk->sk_rcvtimeo, input);
+		break;
+	}
+}
+
+bool rust_helper_socket_option_get_flag(const struct sock *sk, int flag)
+{
+	return sock_flag(sk, flag);
+}
+
+void rust_helper_socket_option_set_flag(struct sock *sk, int flag, bool value)
+{
+	sock_valbool_flag(sk, flag, value);
+}
+
+bool rust_helper_socket_option_is_tcp(const struct sock *sk)
+{
+	return sk_is_tcp(sk);
+}
+
+bool rust_helper_socket_option_is_inet(const struct sock *sk)
+{
+	return sk_is_inet(sk);
+}
+
+bool rust_helper_socket_option_is_unix(const struct sock *sk)
+{
+	return sk_is_unix(sk);
+}
+
+bool rust_helper_socket_option_is_udp(const struct sock *sk)
+{
+	return sk->sk_type == SOCK_DGRAM && sk->sk_protocol == IPPROTO_UDP;
+}
+
+bool rust_helper_socket_option_may_scm_recv(const struct sock *sk)
+{
+	return sk_may_scm_recv(sk);
+}
+
+struct user_namespace *rust_helper_socket_option_user_ns(const struct sock *sk)
+{
+	return sock_net(sk)->user_ns;
+}
+
+u32 rust_helper_socket_option_txrehash_default(const struct sock *sk)
+{
+	return READ_ONCE(sock_net(sk)->core.sysctl_txrehash);
+}
+
+u32 rust_helper_socket_option_wmem_max(void)
+{
+	return READ_ONCE(sysctl_wmem_max);
+}
+
+u32 rust_helper_socket_option_rmem_max(void)
+{
+	return READ_ONCE(sysctl_rmem_max);
+}
+
+u32 rust_helper_socket_option_min_sndbuf(void)
+{
+	return SOCK_MIN_SNDBUF;
+}
+
+u32 rust_helper_socket_option_min_rcvbuf(void)
+{
+	return SOCK_MIN_RCVBUF;
+}
+
+u32 rust_helper_socket_option_tsflags_any(void)
+{
+	return TSFLAGS_ANY;
+}
+
+long rust_helper_socket_option_max_schedule_timeout(void)
+{
+	return MAX_SCHEDULE_TIMEOUT;
+}
+
+int rust_helper_socket_option_hz(void)
+{
+	return HZ;
+}
+
+int rust_helper_socket_option_copy_from(sockptr_t source, void *dest,
+					size_t len)
+{
+	return copy_from_sockptr(dest, source, len);
+}
+
+int rust_helper_socket_option_copy_to(sockptr_t dest, const void *source,
+				      size_t len)
+{
+	return copy_to_sockptr(dest, source, len);
+}
+
+void rust_helper_socket_option_write_space(struct sock *sk)
+{
+	sk->sk_write_space(sk);
+}
+
+void rust_helper_socket_option_warn_negative_timeout(void)
+{
+	static int warned __read_mostly;
+
+	if (warned < 10 && net_ratelimit()) {
+		warned++;
+		pr_info("%s: `%s' (pid %d) tries to set negative timeout\n",
+			__func__, current->comm, task_pid_nr(current));
+	}
+}
+
+int rust_helper_socket_option_set_peek_off(struct socket *sock, struct sock *sk,
+					   int value)
+{
+	int (*set_peek_off)(struct sock *sk, int value);
+
+	set_peek_off = READ_ONCE(sock->ops)->set_peek_off;
+	return set_peek_off ? set_peek_off(sk, value) : -EOPNOTSUPP;
+}
+
+bool rust_helper_socket_option_has_peek_off(struct socket *sock)
+{
+	return sock && READ_ONCE(sock->ops)->set_peek_off;
+}
+
+int rust_helper_socket_option_set_rcvlowat(struct socket *sock, struct sock *sk,
+					   int value)
+{
+	int (*set_rcvlowat)(struct sock *sk, int value);
+
+	set_rcvlowat = READ_ONCE(sock->ops)->set_rcvlowat;
+	if (set_rcvlowat)
+		return set_rcvlowat(sk, value);
+
+	WRITE_ONCE(sk->sk_rcvlowat, value ?: 1);
+	return 0;
+}
+
+void rust_helper_socket_option_keepalive(struct sock *sk, bool value)
+{
+	if (sk->sk_prot->keepalive)
+		sk->sk_prot->keepalive(sk, value);
+}
+
+void rust_helper_socket_option_set_rcvbuf_callback(struct sock *sk)
+{
+	if (sk->sk_socket) {
+		const struct proto_ops *ops = READ_ONCE(sk->sk_socket->ops);
+
+		if (ops->set_rcvbuf)
+			ops->set_rcvbuf(sk, sk->sk_rcvbuf);
+	}
+}
+
+void rust_helper_socket_option_rehash(struct sock *sk)
+{
+	if (sk->sk_prot->rehash)
+		sk->sk_prot->rehash(sk);
+}
+
+void rust_helper_socket_option_reset_route(struct sock *sk)
+{
+	sk_dst_reset(sk);
+}
+
+void rust_helper_socket_option_set_mark(struct sock *sk, u32 value)
+{
+	__sock_set_mark(sk, value);
+}
+
+int rust_helper_socket_option_bindtoindex_locked(struct sock *sk, int ifindex)
+{
+	return sock_bindtoindex_locked(sk, ifindex);
+}
+
+int rust_helper_socket_option_setbindtodevice(struct sock *sk, sockptr_t optval,
+					      int optlen)
+{
+	return sock_setbindtodevice(sk, optval, optlen);
+}
+
+int rust_helper_socket_option_getbindtodevice(struct sock *sk, sockptr_t optval,
+					      sockptr_t optlen, int len)
+{
+	return sock_getbindtodevice(sk, optval, optlen, len);
+}
+
+int rust_helper_socket_option_bind_phc(struct sock *sk, int phc_index)
+{
+	return sock_timestamping_bind_phc(sk, phc_index);
+}
+
+void rust_helper_socket_option_release_reserved_memory(struct sock *sk,
+						       int bytes)
+{
+	sock_release_reserved_memory(sk, bytes);
+}
+
+int rust_helper_socket_option_reserve_memory(struct sock *sk, int bytes)
+{
+	return sock_reserve_memory(sk, bytes);
+}
+
+int rust_helper_socket_option_devmem_dontneed(struct sock *sk, sockptr_t optval,
+					      unsigned int optlen)
+{
+#ifdef CONFIG_PAGE_POOL
+	return sock_devmem_dontneed(sk, optval, optlen);
+#else
+	return -EOPNOTSUPP;
+#endif
+}
+
+void rust_helper_socket_option_pacing_needed(struct sock *sk)
+{
+	cmpxchg(&sk->sk_pacing_status, SK_PACING_NONE, SK_PACING_NEEDED);
+}
+
+bool rust_helper_socket_option_tcp_timestamp_allowed(const struct sock *sk)
+{
+	return !((1 << sk->sk_state) & (TCPF_CLOSE | TCPF_LISTEN));
+}
+
+u32 rust_helper_socket_option_tcp_timestamp_key(const struct sock *sk,
+						bool option_tcp)
+{
+	struct tcp_sock *tp = tcp_sk((struct sock *)sk);
+
+	return option_tcp ? tp->write_seq : tp->snd_una;
+}
+
+void rust_helper_socket_option_set_tskey(struct sock *sk, u32 key)
+{
+	atomic_set(&sk->sk_tskey, key);
+}
+
+void rust_helper_socket_option_disable_timestamp(struct sock *sk,
+						 unsigned long flags)
+{
+	sock_disable_timestamp(sk, flags);
+}
+
+#ifdef CONFIG_NET_RX_BUSY_POLL
+int rust_helper_socket_option_incoming_napi_id(struct sock *sk)
+{
+	int value = READ_ONCE(sk->sk_napi_id);
+
+	return napi_id_valid(value) ? value : 0;
+}
+#endif
+
+int rust_helper_socket_option_peercred(struct sock *sk, sockptr_t optval,
+				       int len)
+{
+	struct ucred peercred;
+
+	if (len > sizeof(peercred))
+		len = sizeof(peercred);
+
+	spin_lock(&sk->sk_peer_lock);
+	cred_to_ucred(sk->sk_peer_pid, sk->sk_peer_cred, &peercred);
+	spin_unlock(&sk->sk_peer_lock);
+
+	return copy_to_sockptr(optval, &peercred, len);
+}
+
+int rust_helper_socket_option_peerpidfd(struct sock *sk, sockptr_t optval,
+					sockptr_t optlen, int len)
+{
+	struct file *pidfd_file = NULL;
+	struct pid *peer_pid;
+	unsigned int flags = 0;
+	int pidfd;
+
+	if (len > sizeof(pidfd))
+		len = sizeof(pidfd);
+
+	spin_lock(&sk->sk_peer_lock);
+	peer_pid = get_pid(sk->sk_peer_pid);
+	spin_unlock(&sk->sk_peer_lock);
+	if (!peer_pid)
+		return -ENODATA;
+
+	if (sk->sk_family == AF_UNIX)
+		flags = PIDFD_STALE;
+
+	pidfd = pidfd_prepare(peer_pid, flags, &pidfd_file);
+	put_pid(peer_pid);
+	if (pidfd < 0)
+		return pidfd;
+
+	if (copy_to_sockptr(optval, &pidfd, len) ||
+	    copy_to_sockptr(optlen, &len, sizeof(int))) {
+		put_unused_fd(pidfd);
+		fput(pidfd_file);
+		return -EFAULT;
+	}
+
+	fd_install(pidfd, pidfd_file);
+	return 0;
+}
+
+int rust_helper_socket_option_peergroups(struct sock *sk, sockptr_t optval,
+					 sockptr_t optlen, int len)
+{
+	const struct cred *cred;
+	int ret, count;
+
+	cred = sk_get_peer_cred(sk);
+	if (!cred)
+		return -ENODATA;
+
+	count = cred->group_info->ngroups;
+	if (len < count * sizeof(gid_t)) {
+		len = count * sizeof(gid_t);
+		put_cred(cred);
+		return copy_to_sockptr(optlen, &len, sizeof(int)) ? -EFAULT :
+								    -ERANGE;
+	}
+	len = count * sizeof(gid_t);
+
+	ret = groups_to_user(optval, cred->group_info);
+	put_cred(cred);
+	if (ret)
+		return ret;
+	return copy_to_sockptr(optlen, &len, sizeof(int)) ? -EFAULT : 0;
+}
+
+int rust_helper_socket_option_peername(struct sock *sk, sockptr_t optval,
+				       sockptr_t optlen, int len)
+{
+	struct sockaddr_storage address;
+	int ret;
+
+	ret = READ_ONCE(sk->sk_socket->ops)
+		      ->getname(sk->sk_socket, (struct sockaddr *)&address, 2);
+	if (ret < 0)
+		return -ENOTCONN;
+	if (ret < len)
+		return -EINVAL;
+	if (copy_to_sockptr(optval, &address, len))
+		return -EFAULT;
+	return copy_to_sockptr(optlen, &len, sizeof(int)) ? -EFAULT : 0;
+}
+
+int rust_helper_socket_option_peersec(struct socket *sock, sockptr_t optval,
+				      sockptr_t optlen, int len)
+{
+	return security_socket_getpeersec_stream(sock, optval, optlen, len);
+}
+
+int rust_helper_socket_option_meminfo(struct sock *sk, sockptr_t optval,
+				      int len)
+{
+	u32 meminfo[SK_MEMINFO_VARS];
+
+	sk_get_meminfo(sk, meminfo);
+	len = min_t(unsigned int, len, sizeof(meminfo));
+	return copy_to_sockptr(optval, &meminfo, len) ? -EFAULT : len;
+}
+
+u64 rust_helper_socket_option_cookie(struct sock *sk)
+{
+	return sock_gen_cookie(sk);
+}
+
+u64 rust_helper_socket_option_net_cookie(struct sock *sk)
+{
+	return sock_net(sk)->net_cookie;
+}
+
+int rust_helper_socket_option_bpf_extensions(void)
+{
+	return bpf_tell_extensions();
+}
+
+void rust_helper_socket_option_negative_advice(struct sock *sk)
+{
+	dst_negative_advice(sk);
+}
+#endif /* CONFIG_RUST_SOCKET_OPTION_STATE */
 
 /*
  * Initialize an sk_lock.

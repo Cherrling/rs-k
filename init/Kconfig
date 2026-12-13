@@ -3993,6 +3993,29 @@ config RUST_SOCKET_TRANSPORT_OWNER_STATE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_SOCKET_OPTION_STATE
+	bool "Rust implementation of generic socket option state"
+	depends on NET && RUST && RUST_SOCKET_LIFECYCLE
+	default y
+	help
+	  Use Rust to directly define generic SOL_SOCKET option validation,
+	  lookup, publication, permission checks, and error ordering.
+
+	  Rust owns option dispatch, integer and timeout parsing, capability
+	  and protocol admission, socket lock sequencing, buffer and timestamp
+	  state transitions, ancillary receive flags, bind-device selection,
+	  timeout publication, and output length publication.
+
+	  C retains socket and protocol layouts, sockptr copies, protocol
+	  callbacks, device and security operations, BPF boundaries, peer
+	  credential lookup, and memory accounting primitives.
+
+	  The complete C implementation remains available when this option is
+	  disabled.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_TCP_OPTION_CONGESTION_STATE
 	bool "Rust implementation of TCP option and congestion state"
 	depends on INET && RUST && RUST_SOCKET_TRANSPORT_OWNER_STATE

@@ -1818,6 +1818,12 @@ rust_unexported_symbols := \
 	__sys_recvmsg_sock \
 	__sys_recvmsg \
 	__sys_recvmmsg \
+	sk_setsockopt \
+	sk_getsockopt \
+	rust_socket_option_test_reset \
+	rust_socket_option_test_fail_next \
+	rust_socket_option_test_count \
+	rust_socket_option_test_failure_count \
 	tcp_write_xmit \
 	tcp_queue_skb \
 	tcp_push \

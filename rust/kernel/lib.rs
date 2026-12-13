@@ -636,6 +636,8 @@ mod socket_bind_connect;
 mod socket_listen_accept;
 #[cfg(CONFIG_RUST_SOCKET_SENDMSG_RECVMSG)]
 mod socket_sendmsg_recvmsg;
+#[cfg(CONFIG_RUST_SOCKET_OPTION_STATE)]
+mod socket_option_state;
 #[cfg(CONFIG_RUST_SOCKET_TRANSPORT_OWNER_STATE)]
 mod socket_transport_owner_state;
 #[doc(hidden)]

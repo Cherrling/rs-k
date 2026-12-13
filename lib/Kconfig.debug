@@ -4119,6 +4119,22 @@ config SOCKET_TRANSPORT_OWNER_STATE_KUNIT_TEST
 
 	  If unsure, say N.
 
+config SOCKET_OPTION_STATE_KUNIT_TEST
+	bool "KUnit test for generic socket option state" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y && NET
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit tests for generic socket option dispatch,
+	  argument validation, permission and protocol admission, buffer and
+	  timeout state, timestamp publication, bind-device selection,
+	  result lengths, failure injection, and concurrent updates.
+
+	  The behavior cases run with either the C implementation or the
+	  native Rust implementation selected. Rust failure injection and
+	  observation counters run only with the native implementation.
+
+	  If unsure, say N.
+
 config TCP_OPTION_CONGESTION_STATE_KUNIT_TEST
 	bool "KUnit test for TCP option and congestion state" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y && INET

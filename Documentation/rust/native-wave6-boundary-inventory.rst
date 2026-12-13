@@ -3770,6 +3770,75 @@ initialization, or recovery publication. The seven production entries,
 helpers, test controls, and KUnit suite remain unexported. The complete C
 implementation is selected by ``CONFIG_RUST_TCP_LOSS_RECOVERY_STATE=n``.
 
+Generic socket option state
+---------------------------
+
+The package document is :doc:`native-wave6-socket-option-state`.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - Socket, protocol, device, and namespace layouts
+     - Networking
+     - Shared option state and callback storage
+     - Focused, adjacent, and diagnostic matrices
+   * - Sockptr copy operations
+     - Networking
+     - Existing kernel and user address contract
+     - Argument, result, and failure cases
+   * - Protocol callbacks and socket lock
+     - Networking
+     - Existing callback and lock ownership
+     - Transport, release, and concurrency cases
+   * - BPF filter operations
+     - Networking
+     - Existing filter ownership and serialization
+     - Rejection and adjacent socket suites
+   * - Device bind and route operations
+     - Networking
+     - Existing device and route lifetime contract
+     - Bind-device and pacing cases
+   * - Timestamp and PHC operations
+     - Networking
+     - Existing hardware timestamp boundary
+     - Timestamping and diagnostic builds
+   * - Peer credential and security operations
+     - Networking
+     - Existing credential and security ownership
+     - Metadata and adjacent lifecycle suites
+   * - Memory accounting and reservation primitives
+     - Networking
+     - Existing socket memory ownership
+     - Buffer and reservation cases
+   * - Complete C fallback
+     - Networking
+     - Disabled and C-only builds
+     - Fallback and C-only suites
+   * - Native test controls and KUnit suite
+     - Networking
+     - Observe stages and consume injected failures
+     - Native focused suite
+
+The ordering risk is an unlocked option entering the locked path or a locked
+error missing its release. The compatibility risk is a signed conversion,
+integer width, capability order, timeout bound, or result length that differs
+from the C owner. The callback risk is a protocol operation that observes a
+different shared layout.
+
+Rust treats the socket as opaque. C field helpers keep lockdep and PREEMPT_RT
+layout variants aligned with their C callers.
+
+The 54 helpers retain one field access, scalar limit, copy, callback, device
+operation, security operation, BPF operation, credential operation, or
+accounting primitive. They do not choose an option policy, error, lock
+sequence, or result. The two production entries, helpers, test controls, and
+KUnit suite remain unexported. The complete C implementation is selected by
+``CONFIG_RUST_SOCKET_OPTION_STATE=n``.
+
 Pending boundaries
 ------------------
 
