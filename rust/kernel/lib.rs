@@ -608,6 +608,8 @@ mod tcp_output_transition;
 mod tcp_close_timers;
 #[cfg(CONFIG_RUST_TCP_RETRANSMIT_PATH)]
 mod tcp_retransmit_path;
+#[cfg(CONFIG_RUST_TCP_SEND_STATE)]
+mod tcp_send_state;
 #[cfg(CONFIG_RUST_SLAB_CACHE_LIFECYCLE)]
 mod slab_cache_lifecycle;
 #[cfg(CONFIG_RUST_SLAB_CACHE_SHRINK_STATE)]

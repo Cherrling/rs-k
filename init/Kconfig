@@ -4131,6 +4131,30 @@ config RUST_TCP_OUTPUT_TRANSITION
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_TCP_SEND_STATE
+	bool "Rust implementation of TCP send admission and queue state"
+	depends on INET && RUST && RUST_TCP_OUTPUT_TRANSITION
+	default y
+	help
+	  Use Rust to directly define TCP send admission, Fast Open, stream
+	  timeout and connection waits, payload append, zerocopy and splice
+	  selection, write-sequence publication, partial-send retry, push
+	  dispatch, and error recovery.
+
+	  Rust owns send-mode selection, ancillary error deferral, zero-copy
+	  request and devmem binding lifetime, queue append and commit order,
+	  application-limited accounting, no-space waiting, partial results,
+	  and final cleanup.
+
+	  C retains socket, TCP, skb, page-fragment, memory, route, iovec,
+	  timers, callbacks, and transport layouts and primitives.
+
+	  The complete C implementation remains available when this option is
+	  disabled.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_TCP_RETRANSMIT_PATH
 	bool "Rust implementation of TCP retransmission transitions"
 	depends on INET && RUST && RUST_TCP_OUTPUT_TRANSITION

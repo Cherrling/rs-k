@@ -1899,6 +1899,36 @@ Native UDP datagram receive state
   every configuration class and a clean focused, adjacent, diagnostic, symbol,
   and ABI matrix.
 
+Native TCP send admission and queue state
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-wave6-tcp-send-state`.
+
+  Rust directly defines ``tcp_sendmsg()``, ``tcp_sendmsg_locked()``,
+  ``tcp_sendmsg_fastopen()``, ``tcp_rate_check_app_limited()``, and
+  ``tcp_splice_eof()``. Rust owns Fast Open admission and connection
+  publication, ancillary error deferral, zerocopy and splice mode selection,
+  zerocopy request and devmem binding lifetime, stream and memory waits,
+  payload append, write-sequence publication, application-limited accounting,
+  push dispatch, partial-result cleanup, and terminal error recovery. C retains
+  socket, TCP, skb, page-fragment, memory, route, iovec, callback, and
+  transport layouts and primitives. Sixty narrow helpers expose one field,
+  allocation, copy, queue, wakeup, or transport operation each.
+
+  Test: Native configurations pass ten focused cases at SMP1 and SMP4.
+  Fallback and C-only configurations pass nine cases. Coverage includes
+  ordinary send, ``MSG_MORE`` and ``MSG_EOR``, splice EOF, zerocopy rejection,
+  splice pages, application-limited accounting, Fast Open rejection,
+  send-shutdown errors, four concurrent workers, and representative
+  one-shot failure injection.
+
+  Risk: A Fast Open error can leak its request or publish a failed connect. A
+  zerocopy error can leak a request or devmem binding. A wait or partial-send
+  error can lose completed bytes, wake the wrong waiter, or retain an empty
+  write tail. The exit condition is one production definition for each entry
+  in every configuration class and a clean focused, adjacent, diagnostic,
+  symbol, and ABI matrix.
+
 RT-mutex PI transition
   Status: ``migrated``.
 

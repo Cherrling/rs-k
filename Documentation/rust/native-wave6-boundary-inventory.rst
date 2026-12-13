@@ -3584,6 +3584,75 @@ unexported. The helpers, Rust test controls, and KUnit suite remain unexported.
 The complete C implementation is selected by
 ``CONFIG_RUST_UDP_RECEIVE_STATE=n``.
 
+TCP send admission and queue state
+----------------------------------
+
+The package document is :doc:`native-wave6-tcp-send-state`.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - Socket, TCP, skb, and message layouts
+     - Networking
+     - Shared stream, iterator, and socket data
+     - Focused, adjacent, and diagnostic matrices
+   * - Socket lock and stream-memory wait
+     - Networking
+     - Existing socket serialization and timeout contract
+     - Ordinary, wait, partial, and concurrent cases
+   * - Page-fragment allocation and payload copy
+     - Networking
+     - Existing page, fragment, and memory-accounting contract
+     - Copy, splice, and shutdown cases
+   * - Zerocopy request and devmem binding lifetime
+     - Networking
+     - Existing ubuf, devmem, and completion callback contract
+     - Zerocopy rejection and failure cases
+   * - Fast Open request allocation and stream connect
+     - Networking
+     - Existing TFO feature, request, and connect contract
+     - Fast Open rejection and failure cases
+   * - TCP queue metadata and write-sequence primitives
+     - Networking
+     - Existing TCP write-queue and skb metadata contract
+     - Locked send, EOR, splice EOF, and concurrent cases
+   * - Push, transmit, timestamp, and wakeup callbacks
+     - Networking
+     - Existing output, poll, and transport callback contract
+     - Ordinary, error, and adjacent output cases
+   * - Complete C fallback
+     - Networking
+     - Disabled and C-only builds
+     - Fallback and C-only suites
+   * - Native test controls and KUnit suite
+     - Networking
+     - Observe stages and consume injected failures
+     - Native focused suite
+
+The Fast Open risk is a request that remains allocated or a failed connect that
+publishes connection state. The zerocopy risk is an unreleased request or
+devmem binding.
+
+The wait risk is a completed partial send that loses its result or wakes the
+wrong poll waiter. The queue risk is a write-sequence or skb end-sequence
+publication before payload ownership is complete.
+
+The sixty helpers must retain one field operation, allocation operation, copy
+operation, queue operation, wait operation, callback operation, or transport
+operation. A helper must not own send-mode selection, retry ordering, partial
+result conversion, Fast Open ordering, or final allocation cleanup.
+
+Four entries remain unexported, including the internal Fast Open and splice
+entries. ``tcp_sendmsg()`` retains its ordinary export and
+``tcp_sendmsg_locked()`` and ``tcp_rate_check_app_limited()`` retain their
+GPL-only exports. Helpers, Rust test controls, and the KUnit suite remain
+unexported. The complete C implementation is selected by
+``CONFIG_RUST_TCP_SEND_STATE=n``.
+
 Pending boundaries
 ------------------
 

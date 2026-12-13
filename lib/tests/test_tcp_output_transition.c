@@ -133,17 +133,25 @@ static int tcp_output_test_queue(struct socket *sock, unsigned int length)
 	struct sk_buff *skb;
 	int error = 0;
 
-	if (length)
-		return -EINVAL;
 	lock_sock(sock->sk);
 	tp = tcp_sk(sock->sk);
-	skb = tcp_stream_alloc_skb(sock->sk, GFP_KERNEL, false);
+	if (length) {
+		skb = alloc_skb_fclone(MAX_TCP_HEADER + length, GFP_KERNEL);
+		if (skb) {
+			skb_reserve(skb, MAX_TCP_HEADER);
+			skb_put_zero(skb, length);
+			skb->ip_summed = CHECKSUM_PARTIAL;
+			INIT_LIST_HEAD(&skb->tcp_tsorted_anchor);
+		}
+	} else {
+		skb = tcp_stream_alloc_skb(sock->sk, GFP_KERNEL, false);
+	}
 	if (!skb) {
 		error = -ENOMEM;
 		goto out;
 	}
 	TCP_SKB_CB(skb)->seq = tp->write_seq;
-	TCP_SKB_CB(skb)->end_seq = tp->write_seq;
+	TCP_SKB_CB(skb)->end_seq = tp->write_seq + length;
 	TCP_SKB_CB(skb)->tcp_flags = TCPHDR_ACK;
 	tcp_queue_skb(sock->sk, skb);
 out:
@@ -243,7 +251,7 @@ static void tcp_output_test_push_paths(struct kunit *test)
 #ifdef CONFIG_RUST_TCP_OUTPUT_TRANSITION
 	struct socket *push_client;
 	struct tcp_sock *tp;
-	u32 push_write_seq;
+	u32 push_snd_nxt;
 	int mss_now;
 	int size_goal = 0;
 #endif
@@ -264,17 +272,17 @@ static void tcp_output_test_push_paths(struct kunit *test)
 
 #ifdef CONFIG_RUST_TCP_OUTPUT_TRANSITION
 	push_client = tcp_output_test_connection(test);
-	push_write_seq = tcp_sk(push_client->sk)->write_seq;
 	lock_sock(push_client->sk);
 	mss_now = tcp_send_mss(push_client->sk, &size_goal, 0);
+	tp = tcp_sk(push_client->sk);
+	push_snd_nxt = tp->snd_nxt;
 	release_sock(push_client->sk);
 	KUNIT_ASSERT_GT(test, mss_now, 0);
-	KUNIT_ASSERT_EQ(test, 0,
-			tcp_output_test_send_locked(push_client, mss_now + 1));
+	KUNIT_ASSERT_EQ(test, 0, tcp_output_test_queue(push_client, mss_now));
 	KUNIT_ASSERT_EQ(test, 0, tcp_output_test_push_one(push_client, mss_now));
 	lock_sock(push_client->sk);
 	tp = tcp_sk(push_client->sk);
-	KUNIT_EXPECT_NE(test, push_write_seq, tp->write_seq);
+	KUNIT_EXPECT_GT(test, tp->snd_nxt, push_snd_nxt);
 	release_sock(push_client->sk);
 #endif
 }
@@ -429,7 +437,7 @@ static int tcp_output_test_failure_path(struct socket *client,
 		release_sock(client->sk);
 		if (mss_now <= 0)
 			return -EINVAL;
-		error = tcp_output_test_send_locked(client, mss_now + 1);
+		error = tcp_output_test_queue(client, mss_now);
 		if (error)
 			return error;
 		return tcp_output_test_push_one(client, mss_now);

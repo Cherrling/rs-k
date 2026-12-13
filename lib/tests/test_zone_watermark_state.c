@@ -7,6 +7,7 @@
 #include <linux/kthread.h>
 #include <linux/mmzone.h>
 #include <linux/sched.h>
+#include <linux/sched/task.h>
 #include <linux/string.h>
 #include <linux/zone-watermark-state-rust.h>
 

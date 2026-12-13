@@ -275,6 +275,7 @@
 #include <net/tcp_ecn.h>
 #include <linux/tcp-close-timers-rust.h>
 #include <linux/tcp-output-transition-rust.h>
+#include <linux/tcp-send-state-rust.h>
 #include <net/mptcp.h>
 #include <net/proto_memory.h>
 #include <net/xfrm.h>
@@ -1123,6 +1124,7 @@ void tcp_free_fastopen_req(struct tcp_sock *tp)
 	}
 }
 
+#ifndef CONFIG_RUST_TCP_SEND_STATE
 int tcp_sendmsg_fastopen(struct sock *sk, struct msghdr *msg, int *copied,
 			 size_t size, struct ubuf_info *uarg)
 {
@@ -1169,8 +1171,10 @@ int tcp_sendmsg_fastopen(struct sock *sk, struct msghdr *msg, int *copied,
 	}
 	return err;
 }
+#endif
 
 /* If a gap is detected between sends, mark the socket application-limited. */
+#ifndef CONFIG_RUST_TCP_SEND_STATE
 void tcp_rate_check_app_limited(struct sock *sk)
 {
 	struct tcp_sock *tp = tcp_sk(sk);
@@ -1186,8 +1190,10 @@ void tcp_rate_check_app_limited(struct sock *sk)
 		tp->app_limited =
 			(tp->delivered + tcp_packets_in_flight(tp)) ? : 1;
 }
+#endif
 EXPORT_SYMBOL_GPL(tcp_rate_check_app_limited);
 
+#ifndef CONFIG_RUST_TCP_SEND_STATE
 int tcp_sendmsg_locked(struct sock *sk, struct msghdr *msg, size_t size)
 {
 	struct net_devmem_dmabuf_binding *binding = NULL;
@@ -1516,8 +1522,10 @@ out_err:
 
 	return err;
 }
+#endif
 EXPORT_SYMBOL_GPL(tcp_sendmsg_locked);
 
+#ifndef CONFIG_RUST_TCP_SEND_STATE
 int tcp_sendmsg(struct sock *sk, struct msghdr *msg, size_t size)
 {
 	int ret;
@@ -1528,8 +1536,10 @@ int tcp_sendmsg(struct sock *sk, struct msghdr *msg, size_t size)
 
 	return ret;
 }
+#endif
 EXPORT_SYMBOL(tcp_sendmsg);
 
+#ifndef CONFIG_RUST_TCP_SEND_STATE
 void tcp_splice_eof(struct socket *sock)
 {
 	struct sock *sk = sock->sk;
@@ -1544,6 +1554,479 @@ void tcp_splice_eof(struct socket *sock)
 	tcp_push(sk, 0, mss_now, tp->nonagle, size_goal);
 	release_sock(sk);
 }
+#endif
+
+#ifdef CONFIG_RUST_TCP_SEND_STATE
+
+void rust_helper_tcp_send_lock(struct sock *sk)
+{
+	lock_sock(sk);
+}
+
+void rust_helper_tcp_send_unlock(struct sock *sk)
+{
+	release_sock(sk);
+}
+
+bool rust_helper_tcp_send_splice_tail(const struct sock *sk)
+{
+	return tcp_write_queue_tail(sk);
+}
+
+int rust_helper_tcp_send_nonagle(const struct sock *sk)
+{
+	return tcp_sk(sk)->nonagle;
+}
+
+int rust_helper_tcp_send_fastopen_check(struct sock *sk,
+					const struct msghdr *msg)
+{
+	const struct tcp_sock *tp = tcp_sk(sk);
+	const struct sockaddr *uaddr = msg->msg_name;
+
+	if (!(READ_ONCE(sock_net(sk)->ipv4.sysctl_tcp_fastopen) &
+	      TFO_CLIENT_ENABLE) ||
+	    (uaddr && msg->msg_namelen >= sizeof(uaddr->sa_family) &&
+	     uaddr->sa_family == AF_UNSPEC))
+		return -EOPNOTSUPP;
+	if (tp->fastopen_req)
+		return -EALREADY;
+	return 0;
+}
+
+int rust_helper_tcp_send_fastopen_alloc(struct sock *sk, struct msghdr *msg,
+					size_t size, struct ubuf_info *uarg)
+{
+	struct tcp_sock *tp = tcp_sk(sk);
+
+	tp->fastopen_req =
+		kzalloc_obj(struct tcp_fastopen_request, sk->sk_allocation);
+	if (!tp->fastopen_req)
+		return -ENOBUFS;
+	tp->fastopen_req->data = msg;
+	tp->fastopen_req->size = size;
+	tp->fastopen_req->uarg = uarg;
+	return 0;
+}
+
+int rust_helper_tcp_send_fastopen_connect(struct sock *sk)
+{
+	struct inet_sock *inet = inet_sk(sk);
+	int err;
+
+	if (!inet_test_bit(DEFER_CONNECT, sk))
+		return 0;
+	err = tcp_connect(sk);
+	if (err) {
+		tcp_set_state(sk, TCP_CLOSE);
+		inet->inet_dport = 0;
+		sk->sk_route_caps = 0;
+	}
+	return err;
+}
+
+int rust_helper_tcp_send_fastopen_stream(struct sock *sk,
+					 const struct msghdr *msg)
+{
+	int flags;
+
+	flags = (msg->msg_flags & MSG_DONTWAIT) ? O_NONBLOCK : 0;
+	return __inet_stream_connect(sk->sk_socket,
+				     (struct sockaddr_unsized *)msg->msg_name,
+				     msg->msg_namelen, flags, 1);
+}
+
+bool rust_helper_tcp_send_fastopen_complete(struct sock *sk, int *copied)
+{
+	struct tcp_sock *tp = tcp_sk(sk);
+
+	if (!tp->fastopen_req)
+		return false;
+	*copied = tp->fastopen_req->copied;
+	tcp_free_fastopen_req(tp);
+	inet_clear_bit(DEFER_CONNECT, sk);
+	return true;
+}
+
+bool rust_helper_tcp_send_mark_app_limited(struct sock *sk)
+{
+	struct tcp_sock *tp = tcp_sk(sk);
+
+	if (tp->write_seq - tp->snd_nxt >= tp->mss_cache ||
+	    sk_wmem_alloc_get(sk) >= SKB_TRUESIZE(1) ||
+	    tcp_packets_in_flight(tp) >= tcp_snd_cwnd(tp) ||
+	    tp->lost_out > tp->retrans_out)
+		return false;
+	tp->app_limited = (tp->delivered + tcp_packets_in_flight(tp)) ?: 1;
+	return true;
+}
+
+const struct ubuf_info *rust_helper_tcp_send_msg_ubuf(const struct msghdr *msg)
+{
+	return msg->msg_ubuf;
+}
+
+size_t rust_helper_tcp_send_msg_controllen(const struct msghdr *msg)
+{
+	return msg->msg_controllen;
+}
+
+size_t rust_helper_tcp_send_msg_namelen(const struct msghdr *msg)
+{
+	return msg->msg_namelen;
+}
+
+bool rust_helper_tcp_send_sock_zerocopy(const struct sock *sk)
+{
+	return sock_flag(sk, SOCK_ZEROCOPY);
+}
+
+bool rust_helper_tcp_send_route_sg(const struct sock *sk)
+{
+	return sk->sk_route_caps & NETIF_F_SG;
+}
+
+bool rust_helper_tcp_send_defer_connect(const struct sock *sk)
+{
+	return inet_test_bit(DEFER_CONNECT, sk);
+}
+
+bool rust_helper_tcp_send_repair(const struct sock *sk)
+{
+	return tcp_sk(sk)->repair;
+}
+
+int rust_helper_tcp_send_repair_queue(const struct sock *sk)
+{
+	return tcp_sk(sk)->repair_queue;
+}
+
+int rust_helper_tcp_send_repair_receive(struct sock *sk, struct msghdr *msg,
+					size_t size)
+{
+	return tcp_send_rcvq(sk, msg, size);
+}
+
+void rust_helper_tcp_send_cookie_init(const struct sock *sk,
+				      struct sockcm_cookie *sockc)
+{
+	sockcm_init(sockc, sk);
+}
+
+int rust_helper_tcp_send_cookie_parse(struct sock *sk, struct msghdr *msg,
+				      struct sockcm_cookie *sockc)
+{
+	return sock_cmsg_send(sk, msg, sockc);
+}
+
+struct ubuf_info *rust_helper_tcp_send_skb_zcopy(struct sk_buff *skb)
+{
+	return skb_zcopy(skb);
+}
+
+struct ubuf_info *rust_helper_tcp_send_zcopy_realloc(struct sock *sk,
+						     size_t size,
+						     struct ubuf_info *uarg,
+						     bool devmem)
+{
+	return msg_zerocopy_realloc(sk, size, uarg, devmem);
+}
+
+void rust_helper_tcp_send_zcopy_disable(struct ubuf_info *uarg)
+{
+	uarg_to_msgzc(uarg)->zerocopy = 0;
+}
+
+struct net_devmem_dmabuf_binding *
+rust_helper_tcp_send_get_binding(struct sock *sk, unsigned int id)
+{
+	return net_devmem_get_binding(sk, id);
+}
+
+/* clang-format off */
+int rust_helper_tcp_send_binding_error(const struct net_devmem_dmabuf_binding *binding)
+/* clang-format on */
+{
+	return IS_ERR(binding) ? PTR_ERR(binding) : 0;
+}
+
+void rust_helper_tcp_send_binding_put(struct net_devmem_dmabuf_binding *binding)
+{
+	net_devmem_dmabuf_binding_put(binding);
+}
+
+bool rust_helper_tcp_send_uarg_owned(struct msghdr *msg,
+				     const struct ubuf_info *uarg)
+{
+	return uarg && uarg == msg->msg_ubuf;
+}
+
+void rust_helper_tcp_send_uarg_put(struct ubuf_info *uarg)
+{
+	net_zcopy_put(uarg);
+}
+
+void rust_helper_tcp_send_uarg_abort(struct ubuf_info *uarg)
+{
+	net_zcopy_put_abort(uarg, true);
+}
+
+long rust_helper_tcp_send_sndtimeo(const struct sock *sk, bool nonblock)
+{
+	return sock_sndtimeo(sk, nonblock);
+}
+
+int rust_helper_tcp_send_wait_connect(struct sock *sk, long *timeo)
+{
+	return sk_stream_wait_connect(sk, timeo);
+}
+
+bool rust_helper_tcp_send_passive_fastopen(const struct sock *sk)
+{
+	return tcp_passive_fastopen(sk);
+}
+
+int rust_helper_tcp_send_state(const struct sock *sk)
+{
+	return sk->sk_state;
+}
+
+void rust_helper_tcp_send_clear_async_nospace(struct sock *sk)
+{
+	sk_clear_bit(SOCKWQ_ASYNC_NOSPACE, sk);
+}
+
+bool rust_helper_tcp_send_socket_error(const struct sock *sk)
+{
+	return sk->sk_err;
+}
+
+bool rust_helper_tcp_send_shutdown(const struct sock *sk)
+{
+	return sk->sk_shutdown & SEND_SHUTDOWN;
+}
+
+struct sk_buff *rust_helper_tcp_send_write_tail(const struct sock *sk)
+{
+	return tcp_write_queue_tail(sk);
+}
+
+unsigned int rust_helper_tcp_send_skb_len(const struct sk_buff *skb)
+{
+	return skb->len;
+}
+
+void rust_helper_tcp_send_trace(struct sock *sk, const struct msghdr *msg,
+				const struct sk_buff *skb, int size_goal)
+{
+	trace_tcp_sendmsg_locked(sk, msg, skb, size_goal);
+}
+
+bool rust_helper_tcp_send_can_collapse(const struct sock *sk,
+				       const struct sk_buff *skb)
+{
+	return tcp_skb_can_collapse_to(skb);
+}
+
+bool rust_helper_tcp_send_frags_compatible(const struct sk_buff *skb,
+					   bool binding)
+{
+	return skb_frags_readable(skb) == !binding;
+}
+
+bool rust_helper_tcp_send_stream_memory_free(const struct sock *sk)
+{
+	return sk_stream_memory_free(sk);
+}
+
+bool rust_helper_tcp_send_flush_backlog(struct sock *sk)
+{
+	return sk_flush_backlog(sk);
+}
+
+bool rust_helper_tcp_send_queues_empty(const struct sock *sk)
+{
+	return tcp_rtx_and_write_queues_empty(sk);
+}
+
+struct sk_buff *rust_helper_tcp_send_alloc_skb(struct sock *sk,
+					       bool force_schedule)
+{
+	return tcp_stream_alloc_skb(sk, sk->sk_allocation, force_schedule);
+}
+
+void rust_helper_tcp_send_set_decrypted(struct sk_buff *skb, unsigned int flags)
+{
+#ifdef CONFIG_SKB_DECRYPTED
+	skb->decrypted = !!(flags & MSG_SENDPAGE_DECRYPTED);
+#endif
+}
+
+void rust_helper_tcp_send_entail(struct sock *sk, struct sk_buff *skb)
+{
+	tcp_skb_entail(sk, skb);
+}
+
+void rust_helper_tcp_send_mark_repaired(struct sock *sk, struct sk_buff *skb)
+{
+	if (tcp_sk(sk)->repair)
+		TCP_SKB_CB(skb)->sacked |= TCPCB_REPAIRED;
+}
+
+size_t rust_helper_tcp_send_data_left(const struct msghdr *msg)
+{
+	return msg_data_left(msg);
+}
+
+int rust_helper_tcp_send_copy_data(struct sock *sk, struct msghdr *msg,
+				   struct sk_buff *skb, int size_goal,
+				   int *copy)
+{
+	bool merge = true;
+	struct page_frag *pfrag;
+	int i, err;
+
+	i = skb_shinfo(skb)->nr_frags;
+	pfrag = sk_page_frag(sk);
+	if (!sk_page_frag_refill(sk, pfrag))
+		return RUST_TCP_SEND_DATA_WAIT;
+	if (!skb_can_coalesce(skb, i, pfrag->page, pfrag->offset)) {
+		if (i >= READ_ONCE(net_hotdata.sysctl_max_skb_frags)) {
+			tcp_mark_push(tcp_sk(sk), skb);
+			return RUST_TCP_SEND_DATA_NEW_SEGMENT;
+		}
+		merge = false;
+	}
+	*copy = min_t(int, *copy, pfrag->size - pfrag->offset);
+	if (skb_zcopy_pure(skb) || skb_zcopy_managed(skb)) {
+		if (tcp_downgrade_zcopy_pure(sk, skb))
+			return RUST_TCP_SEND_DATA_WAIT;
+		skb_zcopy_downgrade_managed(skb);
+	}
+	*copy = tcp_wmem_schedule(sk, *copy);
+	if (!*copy)
+		return RUST_TCP_SEND_DATA_WAIT;
+	err = skb_copy_to_page_nocache(sk, &msg->msg_iter, skb, pfrag->page,
+				       pfrag->offset, *copy);
+	if (err)
+		return err;
+	if (merge) {
+		skb_frag_size_add(&skb_shinfo(skb)->frags[i - 1], *copy);
+	} else {
+		skb_fill_page_desc(skb, i, pfrag->page, pfrag->offset, *copy);
+		page_ref_inc(pfrag->page);
+	}
+	pfrag->offset += *copy;
+	return RUST_TCP_SEND_DATA_PROGRESS;
+}
+
+/* clang-format off */
+int rust_helper_tcp_send_zerocopy_data(struct sock *sk, struct msghdr *msg,
+				       struct sk_buff *skb, int size_goal,
+				       struct ubuf_info *uarg,
+				       struct net_devmem_dmabuf_binding *binding,
+				       int *copy)
+/* clang-format on */
+{
+	int err;
+
+	if (!skb->len)
+		skb_shinfo(skb)->flags |= SKBFL_PURE_ZEROCOPY;
+	if (!skb_zcopy_pure(skb)) {
+		*copy = tcp_wmem_schedule(sk, *copy);
+		if (!*copy)
+			return RUST_TCP_SEND_DATA_WAIT;
+	}
+	err = skb_zerocopy_iter_stream(sk, skb, msg, *copy, uarg, binding);
+	if (err == -EMSGSIZE || err == -EEXIST) {
+		tcp_mark_push(tcp_sk(sk), skb);
+		return RUST_TCP_SEND_DATA_NEW_SEGMENT;
+	}
+	if (err < 0)
+		return err;
+	*copy = err;
+	return RUST_TCP_SEND_DATA_PROGRESS;
+}
+
+int rust_helper_tcp_send_splice_data(struct sock *sk, struct msghdr *msg,
+				     struct sk_buff *skb, int size_goal,
+				     unsigned int flags, int *copy)
+{
+	int err;
+
+	if (tcp_downgrade_zcopy_pure(sk, skb))
+		return RUST_TCP_SEND_DATA_WAIT;
+	*copy = tcp_wmem_schedule(sk, *copy);
+	if (!*copy)
+		return RUST_TCP_SEND_DATA_WAIT;
+	err = skb_splice_from_iter(skb, &msg->msg_iter, *copy);
+	if (err < 0) {
+		if (err == -EMSGSIZE) {
+			tcp_mark_push(tcp_sk(sk), skb);
+			return RUST_TCP_SEND_DATA_NEW_SEGMENT;
+		}
+		return err;
+	}
+	*copy = err;
+	if (!(flags & MSG_NO_SHARED_FRAGS))
+		skb_shinfo(skb)->flags |= SKBFL_SHARED_FRAG;
+	sk_wmem_queued_add(sk, *copy);
+	sk_mem_charge(sk, *copy);
+	return RUST_TCP_SEND_DATA_PROGRESS;
+}
+
+void rust_helper_tcp_send_commit(struct sock *sk, struct sk_buff *skb, int copy,
+				 int copied)
+{
+	struct tcp_sock *tp = tcp_sk(sk);
+
+	if (!copied)
+		TCP_SKB_CB(skb)->tcp_flags &= ~TCPHDR_PSH;
+	WRITE_ONCE(tp->write_seq, tp->write_seq + copy);
+	TCP_SKB_CB(skb)->end_seq += copy;
+	tcp_skb_pcount_set(skb, 0);
+}
+
+void rust_helper_tcp_send_mark_eor(struct sk_buff *skb)
+{
+	TCP_SKB_CB(skb)->eor = 1;
+}
+
+bool rust_helper_tcp_send_can_continue(struct sock *sk,
+				       const struct sk_buff *skb, int size_goal,
+				       int flags)
+{
+	return skb->len < size_goal || (flags & MSG_OOB) || tcp_sk(sk)->repair;
+}
+
+void rust_helper_tcp_send_set_nospace(struct sock *sk)
+{
+	set_bit(SOCK_NOSPACE, &sk->sk_socket->flags);
+}
+
+int rust_helper_tcp_send_wait_memory(struct sock *sk, long *timeo)
+{
+	return sk_stream_wait_memory(sk, timeo);
+}
+
+void rust_helper_tcp_send_timestamp(struct sock *sk,
+				    struct sockcm_cookie *sockc)
+{
+	tcp_tx_timestamp(sk, sockc);
+}
+
+void rust_helper_tcp_send_error_wake(struct sock *sk)
+{
+	void (*write_space)(struct sock *sk);
+
+	if (!tcp_rtx_and_write_queues_empty(sk))
+		return;
+	write_space = READ_ONCE(sk->sk_write_space);
+	write_space(sk);
+	tcp_chrono_stop(sk, TCP_CHRONO_SNDBUF_LIMITED);
+}
+
+#endif /* CONFIG_RUST_TCP_SEND_STATE */
 
 /*
  *	Handle reading urgent data. BSD has very simple semantics for

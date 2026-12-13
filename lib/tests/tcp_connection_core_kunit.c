@@ -297,6 +297,9 @@ static void tcp_core_listen_dispatch(struct kunit *test)
 				 inet_sk(listener->sk)->inet_sport, true, false,
 				 false);
 	KUNIT_ASSERT_NOT_NULL(test, packet.skb);
+	skb_reset_network_header(packet.skb);
+	skb_set_transport_header(packet.skb, sizeof(struct iphdr));
+	__skb_pull(packet.skb, sizeof(struct iphdr));
 #ifdef CONFIG_RUST_TCP_CONNECTION_CORE
 	rust_tcp_test_reset();
 #endif

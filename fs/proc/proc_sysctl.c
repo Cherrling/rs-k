@@ -209,6 +209,7 @@ static void init_header(struct ctl_table_header *head,
 		const struct ctl_table *entry;
 
 		list_for_each_table_entry(entry, head) {
+			(void)entry;
 			node->header = head;
 			node++;
 		}

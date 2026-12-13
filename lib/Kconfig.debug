@@ -4212,6 +4212,21 @@ config TCP_OUTPUT_TRANSITION_KUNIT_TEST
 
 	  If unsure, say N.
 
+config TCP_SEND_STATE_KUNIT_TEST
+	bool "KUnit test for TCP send admission and queue state" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y && INET
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit tests for TCP send admission, Fast Open,
+	  socket waits, partial sends, zerocopy and splice selection, queue
+	  commit, push dispatch, and failure recovery.
+
+	  The behavior cases run with either the C implementation or the native
+	  Rust implementation selected. Rust failure injection and observation
+	  counters run only with the native implementation.
+
+	  If unsure, say N.
+
 config TCP_RETRANSMIT_PATH_KUNIT_TEST
 	bool "KUnit test for TCP retransmission transitions" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y && INET

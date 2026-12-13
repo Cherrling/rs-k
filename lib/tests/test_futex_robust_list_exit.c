@@ -77,7 +77,7 @@ static void futex_robust_exit_compat_null(struct kunit *test)
 	wait_for_completion(&worker.started);
 	KUNIT_EXPECT_EQ(test, 0, kthread_stop(task));
 #else
-	KUNIT_SKIP(test);
+	kunit_skip(test, "CONFIG_COMPAT is disabled\n");
 #endif
 }
 

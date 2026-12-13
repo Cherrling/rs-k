@@ -353,7 +353,7 @@ Stage O moves the central UDP and TCP production state.
      - Complete
    * - ``tcp-send-state``
      - TCP send admission, queue, and transmit state
-     - Pending
+     - Complete
    * - ``tcp-write-queue-state``
      - TCP write-queue collision and memory state
      - Pending
@@ -364,9 +364,10 @@ Stage O moves the central UDP and TCP production state.
      - Socket option validation, lookup, and publication state
      - Pending
 
-Fifty of the 60 mandatory packages are complete. The first two Stage O
-packages are recorded in :doc:`native-wave6-udp-send-state` and
-:doc:`native-wave6-udp-receive-state`.
+Fifty-one of the 60 mandatory packages are complete. The first three Stage O
+packages are recorded in :doc:`native-wave6-udp-send-state`,
+:doc:`native-wave6-udp-receive-state`, and
+:doc:`native-wave6-tcp-send-state`.
 
 Stage P: driver and power core state
 ------------------------------------

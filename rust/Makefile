@@ -1825,6 +1825,15 @@ rust_unexported_symbols := \
 	tcp_remove_empty_skb \
 	__tcp_push_pending_frames \
 	tcp_push_one \
+	tcp_sendmsg \
+	tcp_sendmsg_locked \
+	tcp_sendmsg_fastopen \
+	tcp_rate_check_app_limited \
+	tcp_splice_eof \
+	rust_tcp_send_test_reset \
+	rust_tcp_send_test_fail_next \
+	rust_tcp_send_test_count \
+	rust_tcp_send_test_failure_count \
 	__tcp_retransmit_skb \
 	tcp_retransmit_skb \
 	tcp_xmit_retransmit_queue \
