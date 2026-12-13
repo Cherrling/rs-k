@@ -332,6 +332,8 @@ packages are recorded in :doc:`native-wave6-timerfd-state`,
 :doc:`native-wave6-tick-broadcast-state`, and
 :doc:`native-wave6-timekeeping-read-state`.
 
+The integrated Stage N gate is recorded in :doc:`native-wave6-stage-n`.
+
 Stage O: socket and transport state
 -----------------------------------
 

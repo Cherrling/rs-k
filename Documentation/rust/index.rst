@@ -225,6 +225,7 @@ more details.
     native-wave6-stage-k
     native-wave6-stage-l
     native-wave6-stage-m
+    native-wave6-stage-n
     native-wave6-unshare-setns-state
     native-wave6-user-namespace-state
     native-wave6-vmalloc-space-state

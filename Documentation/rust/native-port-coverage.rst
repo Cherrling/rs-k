@@ -11495,6 +11495,14 @@ the SMP4 run. KASAN retained only the known pre-scheduler x86
 interrupt-controller boot report. KCSAN and lockdep reported no diagnostic.
 Stage M is recorded in :doc:`native-wave6-stage-m`.
 
+The integrated Stage N gate reran all six Stage N suites in Native, Fallback,
+C-only, KASAN, KCSAN, and PREEMPT_RT with lockdep. Each configuration ran at
+SMP1 and SMP4. The 12 configuration and CPU cells selected 668 Stage N cases
+and passed all 668. KASAN, KCSAN, and lockdep reported no runtime diagnostic in
+the Stage N suites. The production image passed SMP1 and SMP4 startup and the
+fast-reader symbol checks. Stage N is recorded in
+:doc:`native-wave6-stage-n`.
+
 Pending inventory
 -----------------
 
