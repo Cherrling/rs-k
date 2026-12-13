@@ -16,9 +16,11 @@
 #include <linux/compat.h>
 #include <linux/sched/deadline.h>
 #include <linux/task_work.h>
+#include <linux/posix-cpu-timer-state-rust.h>
 
 #include "posix-timers.h"
 
+#ifndef CONFIG_RUST_POSIX_CPU_TIMER_STATE
 static bool posix_cpu_timer_rearm(struct k_itimer *timer);
 
 void posix_cputimers_group_init(struct posix_cputimers *pct, u64 cpu_limit)
@@ -50,6 +52,7 @@ int update_rlimit_cpu(struct task_struct *task, unsigned long rlim_new)
 	unlock_task_sighand(task, &irq_fl);
 	return 0;
 }
+#endif /* !CONFIG_RUST_POSIX_CPU_TIMER_STATE */
 
 /*
  * Functions for validating access to tasks.
@@ -119,6 +122,7 @@ static inline struct task_struct *cpu_timer_task_rcu(struct k_itimer *timer)
  * Update expiry time from increment, and increase overrun count,
  * given the current clock sample.
  */
+#ifndef CONFIG_RUST_POSIX_CPU_TIMER_STATE
 static u64 bump_cpu_timer(struct k_itimer *timer, u64 now)
 {
 	u64 delta, incr, expires = timer->it.cpu.node.expires;
@@ -147,6 +151,7 @@ static u64 bump_cpu_timer(struct k_itimer *timer, u64 now)
 	}
 	return timer->it.cpu.node.expires;
 }
+#endif /* !CONFIG_RUST_POSIX_CPU_TIMER_STATE */
 
 /* Check whether all cache entries contain U64_MAX, i.e. eternal expiry time */
 static inline bool expiry_cache_is_inactive(const struct posix_cputimers *pct)
@@ -156,6 +161,7 @@ static inline bool expiry_cache_is_inactive(const struct posix_cputimers *pct)
 		 ~pct->bases[CPUCLOCK_SCHED].nextevt);
 }
 
+#ifndef CONFIG_RUST_POSIX_CPU_TIMER_STATE
 static int
 posix_cpu_clock_getres(const clockid_t which_clock, struct timespec64 *tp)
 {
@@ -187,6 +193,7 @@ posix_cpu_clock_set(const clockid_t clock, const struct timespec64 *tp)
 	 */
 	return error ? : -EPERM;
 }
+#endif /* !CONFIG_RUST_POSIX_CPU_TIMER_STATE */
 
 /*
  * Sample a per-thread clock for the given task. clkid is validated.
@@ -270,6 +277,7 @@ static void update_gt_cputime(struct task_cputime_atomic *cputime_atomic,
  *
  * Updates @times with an uptodate sample of the thread group cputimes.
  */
+#ifndef CONFIG_RUST_POSIX_CPU_TIMER_STATE
 void thread_group_sample_cputime(struct task_struct *tsk, u64 *samples)
 {
 	struct thread_group_cputimer *cputimer = &tsk->signal->cputimer;
@@ -279,6 +287,7 @@ void thread_group_sample_cputime(struct task_struct *tsk, u64 *samples)
 
 	proc_sample_cputime_atomic(&cputimer->cputime_atomic, samples);
 }
+#endif /* !CONFIG_RUST_POSIX_CPU_TIMER_STATE */
 
 /**
  * thread_group_start_cputime - Start cputime and return a sample
@@ -355,6 +364,7 @@ static u64 cpu_clock_sample_group(const clockid_t clkid, struct task_struct *p,
 	return samples[clkid];
 }
 
+#ifndef CONFIG_RUST_POSIX_CPU_TIMER_STATE
 static int posix_cpu_clock_get(const clockid_t clock, struct timespec64 *tp)
 {
 	const clockid_t clkid = CPUCLOCK_WHICH(clock);
@@ -377,12 +387,14 @@ static int posix_cpu_clock_get(const clockid_t clock, struct timespec64 *tp)
 	*tp = ns_to_timespec64(t);
 	return 0;
 }
+#endif /* !CONFIG_RUST_POSIX_CPU_TIMER_STATE */
 
 /*
  * Validate the clockid_t for a new CPU-clock timer, and initialize the timer.
  * This is called from sys_timer_create() and do_cpu_nanosleep() with the
  * new timer already all-zeros initialized.
  */
+#ifndef CONFIG_RUST_POSIX_CPU_TIMER_STATE
 static int posix_cpu_timer_create(struct k_itimer *new_timer)
 {
 	static struct lock_class_key posix_cpu_timers_key;
@@ -413,7 +425,9 @@ static int posix_cpu_timer_create(struct k_itimer *new_timer)
 	rcu_read_unlock();
 	return 0;
 }
+#endif /* !CONFIG_RUST_POSIX_CPU_TIMER_STATE */
 
+#ifndef CONFIG_RUST_POSIX_CPU_TIMER_STATE
 static struct posix_cputimer_base *timer_base(struct k_itimer *timer,
 					      struct task_struct *tsk)
 {
@@ -461,6 +475,7 @@ static void disarm_timer(struct k_itimer *timer, struct task_struct *p)
 	if (cpu_timer_getexpires(ctmr) == base->nextevt)
 		trigger_base_recalc_expires(timer, p);
 }
+#endif /* !CONFIG_RUST_POSIX_CPU_TIMER_STATE */
 
 /*
  * Lookup the task via timer->it.cpu.pid and attempt to lock the task's sighand.
@@ -590,6 +605,7 @@ static bool posix_cpu_timer_on_expiry_list(struct k_itimer *timer)
  * If we return TIMER_RETRY, it's necessary to release the timer's lock
  * and try again.  (This happens when the timer is in the middle of firing.)
  */
+#ifndef CONFIG_RUST_POSIX_CPU_TIMER_STATE
 static int posix_cpu_timer_del(struct k_itimer *timer)
 {
 	struct task_struct *p;
@@ -612,6 +628,7 @@ static int posix_cpu_timer_del(struct k_itimer *timer)
 	}
 	return ret;
 }
+#endif /* !CONFIG_RUST_POSIX_CPU_TIMER_STATE */
 
 static void cleanup_timerqueue(struct timerqueue_head *head)
 {
@@ -632,6 +649,7 @@ static void cleanup_timerqueue(struct timerqueue_head *head)
  *
  * This must be called with the siglock held.
  */
+#ifndef CONFIG_RUST_POSIX_CPU_TIMER_STATE
 static void cleanup_timers(struct posix_cputimers *pct)
 {
 	cleanup_timerqueue(&pct->bases[CPUCLOCK_PROF].tqhead);
@@ -652,11 +670,13 @@ void posix_cpu_timers_exit_group(struct task_struct *tsk)
 {
 	cleanup_timers(&tsk->signal->posix_cputimers);
 }
+#endif /* !CONFIG_RUST_POSIX_CPU_TIMER_STATE */
 
 /*
  * Insert the timer on the appropriate list before any timers that
  * expire later.  This must be called with the sighand lock held.
  */
+#ifndef CONFIG_RUST_POSIX_CPU_TIMER_STATE
 static void arm_timer(struct k_itimer *timer, struct task_struct *p)
 {
 	struct posix_cputimer_base *base = timer_base(timer, p);
@@ -681,6 +701,7 @@ static void arm_timer(struct k_itimer *timer, struct task_struct *p)
 	else
 		tick_dep_set_signal(p, TICK_DEP_BIT_POSIX_TIMER);
 }
+#endif /* !CONFIG_RUST_POSIX_CPU_TIMER_STATE */
 
 /*
  * The timer is locked, fire it and arrange for its reload.
@@ -706,7 +727,9 @@ static void cpu_timer_fire(struct k_itimer *timer)
 	}
 }
 
+#ifndef CONFIG_RUST_POSIX_CPU_TIMER_STATE
 static void __posix_cpu_timer_get(struct k_itimer *timer, struct itimerspec64 *itp, u64 now);
+#endif
 
 /*
  * Guts of sys_timer_settime for CPU timers.
@@ -714,6 +737,7 @@ static void __posix_cpu_timer_get(struct k_itimer *timer, struct itimerspec64 *i
  * If we return TIMER_RETRY, it's necessary to release the timer's lock
  * and try again.  (This happens when the timer is in the middle of firing.)
  */
+#ifndef CONFIG_RUST_POSIX_CPU_TIMER_STATE
 static int posix_cpu_timer_set(struct k_itimer *timer, int timer_flags,
 			       struct itimerspec64 *new, struct itimerspec64 *old)
 {
@@ -805,7 +829,9 @@ static int posix_cpu_timer_set(struct k_itimer *timer, int timer_flags,
 		cpu_timer_fire(timer);
 	return ret;
 }
+#endif /* !CONFIG_RUST_POSIX_CPU_TIMER_STATE */
 
+#ifndef CONFIG_RUST_POSIX_CPU_TIMER_STATE
 static void __posix_cpu_timer_get(struct k_itimer *timer, struct itimerspec64 *itp, u64 now)
 {
 	bool sigev_none = timer->it_sigev_notify == SIGEV_NONE;
@@ -841,7 +867,9 @@ static void __posix_cpu_timer_get(struct k_itimer *timer, struct itimerspec64 *i
 			itp->it_value.tv_nsec = 1;
 	}
 }
+#endif /* !CONFIG_RUST_POSIX_CPU_TIMER_STATE */
 
+#ifndef CONFIG_RUST_POSIX_CPU_TIMER_STATE
 static void posix_cpu_timer_get(struct k_itimer *timer, struct itimerspec64 *itp)
 {
 	clockid_t clkid = CPUCLOCK_WHICH(timer->it_clock);
@@ -862,6 +890,7 @@ static void posix_cpu_timer_get(struct k_itimer *timer, struct itimerspec64 *itp
 	}
 	rcu_read_unlock();
 }
+#endif /* !CONFIG_RUST_POSIX_CPU_TIMER_STATE */
 
 #define MAX_COLLECTED	20
 
@@ -1083,6 +1112,7 @@ static void check_process_timers(struct task_struct *tsk,
  * Return true unconditionally so the core code assumes the timer to be
  * armed. Otherwise it would requeue the signal.
  */
+#ifndef CONFIG_RUST_POSIX_CPU_TIMER_STATE
 static bool posix_cpu_timer_rearm(struct k_itimer *timer)
 {
 	clockid_t clkid = CPUCLOCK_WHICH(timer->it_clock);
@@ -1111,6 +1141,7 @@ static bool posix_cpu_timer_rearm(struct k_itimer *timer)
 	unlock_task_sighand(p, &flags);
 	return true;
 }
+#endif /* !CONFIG_RUST_POSIX_CPU_TIMER_STATE */
 
 /**
  * task_cputimers_expired - Check whether posix CPU timers are expired
@@ -1242,6 +1273,7 @@ static void posix_cpu_timer_wait_running_nsleep(struct k_itimer *timr)
 /*
  * Clear existing posix CPU timers task work.
  */
+#ifndef CONFIG_RUST_POSIX_CPU_TIMER_STATE
 void clear_posix_cputimers_work(struct task_struct *p)
 {
 	/*
@@ -1264,6 +1296,7 @@ void __init posix_cputimers_init_work(void)
 {
 	clear_posix_cputimers_work(current);
 }
+#endif /* !CONFIG_RUST_POSIX_CPU_TIMER_STATE */
 
 /*
  * Note: All operations on tsk->posix_cputimer_work.scheduled happen either
@@ -1501,6 +1534,7 @@ void run_posix_cpu_timers(void)
  * Set one of the process-wide special case CPU timers or RLIMIT_CPU.
  * The tsk->sighand->siglock must be held by the caller.
  */
+#ifndef CONFIG_RUST_POSIX_CPU_TIMER_STATE
 void set_process_cpu_timer(struct task_struct *tsk, unsigned int clkid,
 			   u64 *newval, u64 *oldval)
 {
@@ -1540,6 +1574,182 @@ void set_process_cpu_timer(struct task_struct *tsk, unsigned int clkid,
 
 	tick_dep_set_signal(tsk, TICK_DEP_BIT_POSIX_TIMER);
 }
+#endif /* !CONFIG_RUST_POSIX_CPU_TIMER_STATE */
+
+#ifdef CONFIG_RUST_POSIX_CPU_TIMER_STATE
+void rust_helper_posix_cpu_cputimers_init(struct posix_cputimers *pct)
+{
+	posix_cputimers_init(pct);
+}
+
+bool rust_helper_posix_cpu_validate_clock(const clockid_t clock, bool gettime)
+{
+	return validate_clock_permissions(clock) == 0;
+}
+
+struct task_struct *rust_helper_posix_cpu_task_rcu(const clockid_t clock,
+						   bool gettime)
+{
+	struct task_struct *task;
+
+	rcu_read_lock();
+	task = pid_task(pid_for_clock(clock, gettime), clock_pid_type(clock));
+	return task;
+}
+
+void rust_helper_posix_cpu_rcu_unlock(void)
+{
+	rcu_read_unlock();
+}
+
+ktime_t rust_helper_posix_cpu_timespec_to_ktime(const struct timespec64 *ts)
+{
+	return timespec64_to_ktime(*ts);
+}
+
+u64 rust_helper_posix_cpu_sample_task(const clockid_t clkid,
+				      struct task_struct *task)
+{
+	return cpu_clock_sample(clkid, task);
+}
+
+u64 rust_helper_posix_cpu_sample_group(const clockid_t clkid,
+				       struct task_struct *task, bool start)
+{
+	return cpu_clock_sample_group(clkid, task, start);
+}
+
+long rust_helper_posix_cpu_clock_resolution(void)
+{
+	return (NSEC_PER_SEC + HZ - 1) / HZ;
+}
+
+void rust_helper_posix_cpu_group_sample(struct task_struct *task, u64 *samples)
+{
+	struct thread_group_cputimer *cputimer = &task->signal->cputimer;
+
+	proc_sample_cputime_atomic(&cputimer->cputime_atomic, samples);
+}
+
+struct pid *rust_helper_posix_cpu_timer_pid(const clockid_t clock)
+{
+	struct pid *pid;
+
+	rcu_read_lock();
+	pid = pid_for_clock(clock, false);
+	if (pid)
+		pid = get_pid(pid);
+	rcu_read_unlock();
+	return pid;
+}
+
+void rust_helper_posix_cpu_timer_prepare(struct k_itimer *timer,
+					 struct pid *pid)
+{
+	static struct lock_class_key posix_cpu_timers_key;
+
+	if (IS_ENABLED(CONFIG_POSIX_CPU_TIMERS_TASK_WORK))
+		lockdep_set_class(&timer->it_lock, &posix_cpu_timers_key);
+
+	timer->kclock = &clock_posix_cpu;
+	timerqueue_init(&timer->it.cpu.node);
+	INIT_LIST_HEAD(&timer->it.cpu.elist);
+	timer->it.cpu.pid = pid;
+}
+
+bool rust_helper_posix_cpu_lock_task_sighand(struct task_struct *task,
+					     unsigned long *flags)
+{
+	return lock_task_sighand(task, flags);
+}
+
+void rust_helper_posix_cpu_unlock_task_sighand(struct task_struct *task,
+					       unsigned long flags)
+{
+	unlock_task_sighand(task, &flags);
+}
+
+struct task_struct *rust_helper_posix_cpu_lock_sighand(struct k_itimer *timer,
+						       unsigned long *flags)
+{
+	return timer_lock_sighand(timer, flags);
+}
+
+void rust_helper_posix_cpu_unlock_sighand(struct task_struct *task,
+					  unsigned long flags)
+{
+	unlock_task_sighand(task, &flags);
+}
+
+struct task_struct *rust_helper_posix_cpu_timer_task_rcu(struct k_itimer *timer)
+{
+	rcu_read_lock();
+	return cpu_timer_task_rcu(timer);
+}
+
+bool rust_helper_posix_cpu_timer_enqueue(struct k_itimer *timer,
+					 struct posix_cputimer_base *base)
+{
+	return cpu_timer_enqueue(&base->tqhead, &timer->it.cpu);
+}
+
+bool rust_helper_posix_cpu_timer_dequeue(struct k_itimer *timer)
+{
+	return cpu_timer_dequeue(&timer->it.cpu);
+}
+
+bool rust_helper_posix_cpu_timer_on_expiry(struct k_itimer *timer)
+{
+	return posix_cpu_timer_on_expiry_list(timer);
+}
+
+void rust_helper_posix_cpu_timer_set_common(struct k_itimer *timer,
+					    struct itimerspec64 *new)
+{
+	posix_timer_set_common(timer, new);
+}
+
+void rust_helper_posix_cpu_timer_queue_signal(struct k_itimer *timer)
+{
+	posix_timer_queue_signal(timer);
+}
+
+void rust_helper_posix_cpu_timer_wake(struct k_itimer *timer)
+{
+	wake_up_process(timer->it_process);
+}
+
+void rust_helper_posix_cpu_tick_dep_set(struct task_struct *task, bool thread)
+{
+	if (thread)
+		tick_dep_set_task(task, TICK_DEP_BIT_POSIX_TIMER);
+	else
+		tick_dep_set_signal(task, TICK_DEP_BIT_POSIX_TIMER);
+}
+
+void rust_helper_posix_cpu_cleanup_timerqueue(struct posix_cputimers *pct,
+					      unsigned int index)
+{
+	cleanup_timerqueue(&pct->bases[index].tqhead);
+}
+
+void rust_helper_posix_cpu_clear_work_entry(struct task_struct *task)
+{
+	memset(&task->posix_cputimers_work.work, 0,
+	       sizeof(task->posix_cputimers_work.work));
+	init_task_work(&task->posix_cputimers_work.work, posix_cpu_timers_work);
+}
+
+void rust_helper_posix_cpu_init_work_mutex(struct task_struct *task)
+{
+	mutex_init(&task->posix_cputimers_work.mutex);
+}
+
+struct task_struct *rust_helper_posix_cpu_current(void)
+{
+	return current;
+}
+#endif /* CONFIG_RUST_POSIX_CPU_TIMER_STATE */
 
 static int do_cpu_nanosleep(const clockid_t which_clock, int flags,
 			    const struct timespec64 *rqtp)
@@ -1735,3 +1945,50 @@ const struct k_clock clock_thread = {
 	.clock_get_timespec	= thread_cpu_clock_get,
 	.timer_create		= thread_cpu_timer_create,
 };
+
+#ifdef CONFIG_POSIX_CPU_TIMER_STATE_KUNIT_TEST
+int posix_cpu_timer_test_clock_getres(const clockid_t clock,
+				      struct timespec64 *tp)
+{
+	return posix_cpu_clock_getres(clock, tp);
+}
+
+int posix_cpu_timer_test_clock_set(const clockid_t clock,
+				   const struct timespec64 *tp)
+{
+	return posix_cpu_clock_set(clock, tp);
+}
+
+int posix_cpu_timer_test_clock_get(const clockid_t clock, struct timespec64 *tp)
+{
+	return posix_cpu_clock_get(clock, tp);
+}
+
+int posix_cpu_timer_test_timer_create(struct k_itimer *timer)
+{
+	return posix_cpu_timer_create(timer);
+}
+
+int posix_cpu_timer_test_timer_set(struct k_itimer *timer, int flags,
+				   struct itimerspec64 *new,
+				   struct itimerspec64 *old)
+{
+	return posix_cpu_timer_set(timer, flags, new, old);
+}
+
+void posix_cpu_timer_test_timer_get(struct k_itimer *timer,
+				    struct itimerspec64 *value)
+{
+	posix_cpu_timer_get(timer, value);
+}
+
+int posix_cpu_timer_test_timer_del(struct k_itimer *timer)
+{
+	return posix_cpu_timer_del(timer);
+}
+
+bool posix_cpu_timer_test_timer_rearm(struct k_itimer *timer)
+{
+	return posix_cpu_timer_rearm(timer);
+}
+#endif

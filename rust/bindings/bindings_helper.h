@@ -153,6 +153,7 @@
 #include <linux/irq-spurious-rust.h>
 #include <linux/irq-work-rust.h>
 #include <linux/itimer-rust.h>
+#include <linux/posix-cpu-timer-state-rust.h>
 #include <linux/klist-rust.h>
 #include <linux/io-pgtable.h>
 #include <linux/ioport.h>

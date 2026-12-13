@@ -2513,6 +2513,28 @@ rust_unexported_symbols := \
 	rust_alarmtimer_state_test_type_valid \
 	rust_alarmtimer_state_test_arm \
 	rust_alarmtimer_state_test_observe_all \
+	posix_cputimers_group_init \
+	update_rlimit_cpu \
+	thread_group_sample_cputime \
+	posix_cpu_clock_getres \
+	posix_cpu_clock_set \
+	posix_cpu_clock_get \
+	posix_cpu_timer_create \
+	posix_cpu_timer_set \
+	posix_cpu_timer_get \
+	posix_cpu_timer_del \
+	posix_cpu_timer_rearm \
+	posix_cpu_timers_exit \
+	posix_cpu_timers_exit_group \
+	clear_posix_cputimers_work \
+	posix_cputimers_init_work \
+	set_process_cpu_timer \
+	rust_posix_cpu_timer_state_test_reset \
+	rust_posix_cpu_timer_state_test_count \
+	rust_posix_cpu_timer_state_test_failure_count \
+	rust_posix_cpu_timer_state_test_fail_next \
+	rust_posix_cpu_timer_state_test_bump \
+	rust_posix_cpu_timer_state_test_observe_all \
 	futex_wake \
 	futex_wake_op \
 	__futex_wait \

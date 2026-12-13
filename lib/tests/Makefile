@@ -31,6 +31,7 @@ obj-$(CONFIG_WRITEBACK_IO_STATE_KUNIT_TEST) += test_writeback_io_state.o
 obj-$(CONFIG_ITIMER_KUNIT_TEST) += test_itimer.o
 obj-$(CONFIG_TIMERFD_STATE_KUNIT_TEST) += test_timerfd_state.o
 obj-$(CONFIG_ALARMTIMER_STATE_KUNIT_TEST) += test_alarmtimer_state.o
+obj-$(CONFIG_POSIX_CPU_TIMER_STATE_KUNIT_TEST) += test_posix_cpu_timer_state.o
 obj-$(CONFIG_HRTIMER_KUNIT_TEST) += test_hrtimer_core.o
 obj-$(CONFIG_SCHED_WAKE_KUNIT_TEST) += test_sched_wake.o
 obj-$(CONFIG_SCHED_RQ_LOCK_KUNIT_TEST) += test_sched_rq_lock.o

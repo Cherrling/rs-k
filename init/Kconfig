@@ -5772,6 +5772,23 @@ config RUST_ALARMTIMER_STATE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_POSIX_CPU_TIMER_STATE
+	bool "Rust implementation of POSIX CPU timer state"
+	depends on RUST && POSIX_TIMERS && POSIX_CPU_TIMERS_TASK_WORK
+	default y
+	help
+	  Use Rust to directly define POSIX CPU clock queries, CPU timer
+	  creation, replacement, cancellation, periodic rearming, remaining
+	  time, process timer accounting, RLIMIT_CPU updates, and task-work
+	  teardown.
+
+	  Task and signal layouts, sighand locking, cputime architecture
+	  operations, signal delivery, task-work scheduling, nanosleep, and
+	  the complete fallback remain in C.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_POSIX_ITIMER_STATE
 	bool "Rust implementation of POSIX interval timer state"
 	depends on RUST_ITIMER

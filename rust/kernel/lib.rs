@@ -308,6 +308,8 @@ mod itimer_core;
 mod timerfd_state;
 #[cfg(CONFIG_RUST_ALARMTIMER_STATE)]
 mod alarmtimer_state;
+#[cfg(CONFIG_RUST_POSIX_CPU_TIMER_STATE)]
+mod posix_cpu_timer_state;
 pub mod jump_label;
 #[cfg(CONFIG_RUST_KFIFO)]
 mod kfifo;

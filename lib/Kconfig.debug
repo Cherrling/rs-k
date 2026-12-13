@@ -2724,6 +2724,22 @@ config ALARMTIMER_STATE_KUNIT_TEST
 
 	  If unsure, say N.
 
+config POSIX_CPU_TIMER_STATE_KUNIT_TEST
+	bool "KUnit test for POSIX CPU timer state" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y && POSIX_TIMERS
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit tests for POSIX CPU clock queries and
+	  timer creation, replacement, remaining time, cancellation, periodic
+	  rearming, process accounting, overflow handling, and concurrent
+	  timer workers.
+
+	  The behavior tests run with either the C implementation or the
+	  native Rust implementation selected. The native implementation adds
+	  transition, stage-counter, overflow, and failure cases.
+
+	  If unsure, say N.
+
 config HRTIMER_KUNIT_TEST
 	bool "KUnit test for hrtimer queue state" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y

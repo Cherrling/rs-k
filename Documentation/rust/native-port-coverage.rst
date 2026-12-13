@@ -1661,6 +1661,47 @@ Native alarm timer state
   each entry in every configuration class and a clean focused, adjacent,
   diagnostic, ABI, and symbol matrix.
 
+Native POSIX CPU timer state
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-wave6-posix-cpu-timer-state`.
+
+  Rust directly defines ``posix_cputimers_group_init()``,
+  ``update_rlimit_cpu()``, ``thread_group_sample_cputime()``,
+  ``posix_cpu_clock_getres()``, ``posix_cpu_clock_set()``,
+  ``posix_cpu_clock_get()``, ``posix_cpu_timer_create()``,
+  ``posix_cpu_timer_set()``, ``posix_cpu_timer_get()``,
+  ``posix_cpu_timer_del()``, ``posix_cpu_timer_rearm()``,
+  ``posix_cpu_timers_exit()``, ``posix_cpu_timers_exit_group()``,
+  ``clear_posix_cputimers_work()``, ``posix_cputimers_init_work()``, and
+  ``set_process_cpu_timer()``. Rust owns sample selection, timer creation
+  order, queue transitions, replacement, overrun accounting, remaining time,
+  cancellation retry, process timer updates, exit cleanup, and task-work reset
+  order. C retains the shared layouts, locking, RCU and PID lookup, cputime
+  sampling, timerqueue primitives, signal and task-work operations, syscall
+  adapters, and the complete fallback. Twenty-seven narrow helpers expose one
+  low-level operation each.
+
+  Test: Native, KASAN, KCSAN, and PREEMPT_RT with lockdep pass ten focused
+  cases at SMP4 and SMP1. Fallback and C-only configurations pass seven
+  lifecycle and concurrency cases. Coverage includes process and thread clock
+  reads, timer creation and deletion, relative and no-signal timers, periodic
+  rearming, process initialization, four concurrent queue workers, failure
+  injection, and stage counters.
+
+  Symbol inspection shows all sixteen production entries in native
+  ``rust/kernel.o``. Native ``kernel/time/built-in.a`` defines none of them
+  and retains the helper boundary. Fallback and C-only retain the C
+  definitions and no Rust production definitions. Automatic Rust export
+  metadata excludes the production entries and test helpers.
+
+  Risk: A creation error can miss a PID reference. A replacement error can
+  remove a firing timer or use a stale relative expiry. A rearm error can
+  undercount an exact boundary. A process error can use a thread sample for a
+  process timer. The exit condition is one production definition for each
+  entry in every configuration class and a clean focused, adjacent,
+  diagnostic, ABI, and symbol matrix.
+
 RT-mutex PI transition
   Status: ``migrated``.
 

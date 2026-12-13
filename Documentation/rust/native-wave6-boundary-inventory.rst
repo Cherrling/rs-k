@@ -3211,6 +3211,70 @@ timer, and delivery entries remain unexported. The helpers, Rust test controls,
 and KUnit suite remain unexported. The complete C implementation is selected
 by ``CONFIG_RUST_ALARMTIMER_STATE=n``.
 
+POSIX CPU timer state
+---------------------
+
+The package document is :doc:`native-wave6-posix-cpu-timer-state`.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - Task, signal, POSIX timer, CPU timer, and timer-work layouts
+     - Scheduler, POSIX, and Time
+     - Shared task, signal, callback, and timer storage
+     - Focused, adjacent, and diagnostic matrices
+   * - Sighand and timer locks
+     - Scheduler, POSIX, and Time
+     - Existing timer queue and callback ordering
+     - Timer lifecycle, retry, and lockdep cases
+   * - RCU and PID lookup
+     - Scheduler and Time
+     - Existing task lifetime and reaping contract
+     - Clock read, creation, rearm, and concurrent cases
+   * - Cputime architecture and atomic sampling
+     - Scheduler and Architecture
+     - Existing accounting and scheduler runtime contract
+     - Process and thread clock cases
+   * - Timerqueue and expiry-list primitives
+     - Time
+     - Existing ordered queue and firing-list contract
+     - Lifecycle, replacement, rearm, and exit cases
+   * - Signal and task-work operations
+     - POSIX, Scheduler, and Time
+     - Existing signal delivery and callback contract
+     - Native focused and adjacent cases
+   * - Nanosleep and syscall adapters
+     - POSIX, Time, and Architecture
+     - Existing restart, signal, and syscall ABI
+     - Fallback, adjacent, and compile matrices
+   * - C fallback definitions
+     - Time
+     - Disabled and C-only builds
+     - Fallback and C-only suites
+   * - Native test controls and KUnit suite
+     - Time
+     - Observe stages and consume injected failures
+     - Native focused suite
+
+The layout risk is a task, signal, timer, queue node, or work entry offset
+mismatch. The replacement risk is a timer freed while its expiry list is
+active. The rearm risk is an undercount at an exact interval boundary. The
+process risk is a thread sample used for a process timer or a stale RLIMIT_CPU
+expiry.
+
+The twenty-seven helpers must retain one field operation, lock operation, RCU
+or PID lookup, cputime sample, timerqueue operation, signal operation,
+task-work initialization operation, or scalar conversion. A helper must not
+select timer arm, replacement, cancellation, overrun, or queue-release policy.
+
+All sixteen production entries remain unexported. The helpers, Rust test
+controls, and KUnit suite remain unexported. The complete C implementation is
+selected by ``CONFIG_RUST_POSIX_CPU_TIMER_STATE=n``.
+
 Pending boundaries
 ------------------
 
