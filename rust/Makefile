@@ -2529,6 +2529,28 @@ rust_unexported_symbols := \
 	clear_posix_cputimers_work \
 	posix_cputimers_init_work \
 	set_process_cpu_timer \
+	watchdog_check_skew_remote \
+	watchdog_check_skew \
+	clocksource_watchdog \
+	clocksource_watchdog_work \
+	clocksource_reset_watchdog \
+	clocksource_resume_watchdog \
+	clocksource_enqueue_watchdog \
+	clocksource_select_watchdog \
+	clocksource_dequeue_watchdog \
+	__clocksource_watchdog_kthread \
+	clocksource_watchdog_kthread \
+	clocksource_is_watchdog \
+	clocksource_mark_unstable \
+	clocksource_touch_watchdog \
+	clocksource_watchdog_test_node_empty \
+	clocksource_watchdog_test_frequency_result \
+	rust_clocksource_wd_test_reset \
+	rust_clocksource_wd_test_count \
+	rust_clocksource_wd_test_failure_count \
+	rust_clocksource_wd_test_fail_next \
+	rust_clocksource_wd_test_take_failure \
+	rust_clocksource_wd_test_observe_all \
 	rust_posix_cpu_timer_state_test_reset \
 	rust_posix_cpu_timer_state_test_count \
 	rust_posix_cpu_timer_state_test_failure_count \

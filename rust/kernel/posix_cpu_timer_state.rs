@@ -772,15 +772,22 @@ extern "C" fn rust_posix_cpu_timer_state_test_fail_next(stage: u32) {
 }
 
 #[cfg(CONFIG_POSIX_CPU_TIMER_STATE_KUNIT_TEST)]
+/// Exercises the native periodic overrun conversion.
+///
+/// # Safety
+///
+/// This test entry uses scalar values and local initialized storage only.
 #[no_mangle]
 unsafe extern "C" fn rust_posix_cpu_timer_state_test_bump(
     expires: u64,
     interval: u64,
     now: u64,
 ) -> bindings::rust_posix_cpu_timer_value {
-    let mut timer = Itimer::default();
-    timer.it_interval = interval as i64;
-    timer.it_overrun = -1;
+    let mut timer = Itimer {
+        it_interval: interval as i64,
+        it_overrun: -1,
+        ..Itimer::default()
+    };
     timer.it.cpu.node.expires = expires as i64;
     let remaining = bump_timer(&mut timer, now);
     bindings::rust_posix_cpu_timer_value {

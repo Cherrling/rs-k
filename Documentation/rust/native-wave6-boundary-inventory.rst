@@ -3275,6 +3275,71 @@ All sixteen production entries remain unexported. The helpers, Rust test
 controls, and KUnit suite remain unexported. The complete C implementation is
 selected by ``CONFIG_RUST_POSIX_CPU_TIMER_STATE=n``.
 
+Clocksource watchdog state
+--------------------------
+
+The package document is :doc:`native-wave6-clocksource-watchdog-state`.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - Clocksource and watchdog layouts
+     - Time
+     - Shared timer, list, timestamp, result, and per-CPU storage
+     - Focused, adjacent, and diagnostic matrices
+   * - IRQ-safe and raw watchdog locks
+     - Time and Locking
+     - Existing timer, work, result, and stop ordering
+     - Timer, selection, demotion, and lockdep cases
+   * - Timer and workqueue primitives
+     - Time
+     - Existing pinned timer and asynchronous reselection contract
+     - Start, stop, reset, and concurrent policy cases
+   * - Clocksource reads and conversion
+     - Time and Architecture
+     - Existing raw counter, modulus, and nanosecond conversion contract
+     - Frequency limits, readout, and remote skew cases
+   * - Per-CPU dispatch, CPU, and NUMA topology
+     - Time, CPU, and NUMA
+     - Existing call-single, online CPU, and node-distance contract
+     - SMP1, SMP4, and remote timeout cases
+   * - List, rating, selection, and logging
+     - Time
+     - Existing registration, demotion, and diagnostic contract
+     - Selection, unstable, restart, and diagnostic cases
+   * - C fallback definitions
+     - Time
+     - Disabled and C-only builds
+     - Fallback and C-only suites
+   * - Native test controls and KUnit suite
+     - Time
+     - Observe stages and consume injected failures
+     - Native focused suite
+
+The lock risk is a timer interrupt arriving while a process-context caller
+holds the watchdog spinlock. The result risk is a stale result retained for the
+next watched source. The list risk is a missing watched source or a source added
+from an already linked node.
+
+The frequency risk is a source delta treated as unsigned. The remote risk is a
+stale sequence result or a callback that still holds the call-single lock. The
+reset risk is a retained timestamp after selection, suspend, or reference
+replacement.
+
+The sixty-three helpers must retain one field operation, lock operation, result
+publication, sequence operation, callback dispatch, list operation, clocksource
+read, timer operation, topology lookup, or logging operation. A helper must not
+select frequency validity, CPU skew validity, unstable policy, watchdog
+selection, reset order, or stop policy.
+
+All fourteen production entries remain unexported. The helpers, Rust test
+controls, and KUnit suite remain unexported. The complete C implementation is
+selected by ``CONFIG_RUST_CLOCKSOURCE_WATCHDOG_STATE=n``.
+
 Pending boundaries
 ------------------
 

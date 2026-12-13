@@ -8,6 +8,7 @@
 #define pr_fmt(fmt) KBUILD_MODNAME ": " fmt
 
 #include <linux/clocksource.h>
+#include <linux/clocksource-watchdog-state-rust.h>
 #include <linux/cpu.h>
 #include <linux/delay.h>
 #include <linux/device.h>
@@ -110,7 +111,10 @@ static int finished_booting;
 static u64 suspend_start;
 
 #ifdef CONFIG_CLOCKSOURCE_WATCHDOG
+#ifndef CONFIG_RUST_CLOCKSOURCE_WATCHDOG_STATE
 static void clocksource_watchdog_work(struct work_struct *work);
+static void watchdog_check_skew_remote(void *unused);
+#endif
 static void clocksource_select(void);
 
 static LIST_HEAD(watchdog_list);
@@ -166,6 +170,7 @@ static inline void clocksource_watchdog_unlock(unsigned long *flags)
 	spin_unlock_irqrestore(&watchdog_lock, *flags);
 }
 
+#ifndef CONFIG_RUST_CLOCKSOURCE_WATCHDOG_STATE
 static int clocksource_watchdog_kthread(void *data);
 
 static void clocksource_watchdog_work(struct work_struct *work)
@@ -242,55 +247,34 @@ static inline void clocksource_reset_watchdog(void)
 	list_for_each_entry(cs, &watchdog_list, wd_list)
 		cs->flags &= ~CLOCK_SOURCE_WATCHDOG;
 }
-
-enum wd_result {
-	WD_SUCCESS,
-	WD_FREQ_NO_WATCHDOG,
-	WD_FREQ_TIMEOUT,
-	WD_FREQ_RESET,
-	WD_FREQ_SKEWED,
-	WD_CPU_TIMEOUT,
-	WD_CPU_SKEWED,
-};
-
-struct watchdog_cpu_data {
-	/* Keep first as it is 32 byte aligned */
-	call_single_data_t	csd;
-	atomic_t		remote_inprogress;
-	enum wd_result		result;
-	u64			cpu_ts[2];
-	struct clocksource	*cs;
-	/* Ensure that the sequence is in a separate cache line */
-	atomic_t		seq ____cacheline_aligned;
-	/* Set by the control CPU according to NUMA distance */
-	u64			timeout_ns;
-};
-
-struct watchdog_data {
-	raw_spinlock_t	lock;
-	enum wd_result	result;
-
-	u64		wd_seq;
-	u64		wd_delta;
-	u64		cs_delta;
-	u64		cpu_ts[2];
-
-	unsigned int	curr_cpu;
-} ____cacheline_aligned_in_smp;
-
-static void watchdog_check_skew_remote(void *unused);
+#endif /* !CONFIG_RUST_CLOCKSOURCE_WATCHDOG_STATE */
 
 static DEFINE_PER_CPU_ALIGNED(struct watchdog_cpu_data, watchdog_cpu_data) = {
-	.csd	= CSD_INIT(watchdog_check_skew_remote, NULL),
+	.csd = CSD_INIT(watchdog_check_skew_remote, NULL),
 };
 
 static struct watchdog_data watchdog_data = {
-	.lock	= __RAW_SPIN_LOCK_UNLOCKED(watchdog_data.lock),
+	.lock = __RAW_SPIN_LOCK_UNLOCKED(watchdog_data.lock),
 };
 
-static inline void watchdog_set_result(struct watchdog_cpu_data *wd, enum wd_result result)
+static DEFINE_RATELIMIT_STATE(ratelimit_state, 5 * HZ, 2);
+
+static inline bool watchdog_frequency_delta_ok(s64 readout, s64 watchdog_delta,
+					       s64 cs_delta,
+					       unsigned int ppm_shift)
 {
-	guard(raw_spinlock)(&watchdog_data.lock);
+	s64 max_delta = max(watchdog_delta, cs_delta);
+
+	return abs(watchdog_delta - cs_delta) <
+	       (max_delta >> ppm_shift) + readout;
+}
+
+#ifndef CONFIG_RUST_CLOCKSOURCE_WATCHDOG_STATE
+static inline void watchdog_set_result(struct watchdog_cpu_data *wd,
+				       enum wd_result result)
+{
+	guard(raw_spinlock)
+		(&watchdog_data.lock);
 	if (!wd->result) {
 		atomic_set(&wd->seq, WATCHDOG_REMOTE_MAX_SEQ);
 		WRITE_ONCE(wd->result, result);
@@ -509,7 +493,8 @@ static bool watchdog_check_freq(struct clocksource *cs, bool reset_pending)
 		 * value of the maximum delta plus the watchdog readout
 		 * time.
 		 */
-		if (abs(wd_delta - cs_delta) < (max_delta >> ppm_shift) + wd_seq)
+		if (watchdog_frequency_delta_ok(wd_seq, wd_delta, cs_delta,
+						ppm_shift))
 			return true;
 
 		watchdog_data.result = WD_FREQ_SKEWED;
@@ -566,8 +551,6 @@ static void clocksource_enable_highres(struct clocksource *cs)
 		tick_clock_notify();
 	}
 }
-
-static DEFINE_RATELIMIT_STATE(ratelimit_state, 5 * HZ, 2);
 
 static void watchdog_print_freq_timeout(struct clocksource *cs)
 {
@@ -811,6 +794,373 @@ static bool clocksource_is_watchdog(struct clocksource *cs)
 {
 	return cs == watchdog;
 }
+#else /* CONFIG_RUST_CLOCKSOURCE_WATCHDOG_STATE */
+
+struct watchdog_data *rust_helper_clocksource_wd_data(void)
+{
+	return &watchdog_data;
+}
+
+struct watchdog_cpu_data *rust_helper_clocksource_wd_cpu_data(unsigned int cpu)
+{
+	return per_cpu_ptr(&watchdog_cpu_data, cpu);
+}
+
+struct watchdog_cpu_data *rust_helper_clocksource_wd_this_cpu_data(void)
+{
+	return this_cpu_ptr(&watchdog_cpu_data);
+}
+
+void rust_helper_clocksource_wd_lock(void)
+{
+	spin_lock(&watchdog_lock);
+}
+
+void rust_helper_clocksource_wd_unlock(void)
+{
+	spin_unlock(&watchdog_lock);
+}
+
+unsigned long rust_helper_clocksource_wd_lock_irqsave(void)
+{
+	unsigned long flags;
+
+	spin_lock_irqsave(&watchdog_lock, flags);
+	return flags;
+}
+
+void rust_helper_clocksource_wd_unlock_irqrestore(unsigned long flags)
+{
+	spin_unlock_irqrestore(&watchdog_lock, flags);
+}
+
+void rust_helper_clocksource_wd_copy_result(struct watchdog_cpu_data *wd)
+{
+	scoped_guard(raw_spinlock_irq, &watchdog_data.lock) {
+		watchdog_data.result = wd->result;
+		memcpy(watchdog_data.cpu_ts, wd->cpu_ts, sizeof(wd->cpu_ts));
+	}
+}
+
+int rust_helper_clocksource_wd_seq(struct watchdog_cpu_data *wd)
+{
+	return atomic_read(&wd->seq);
+}
+
+void rust_helper_clocksource_wd_seq_inc(struct watchdog_cpu_data *wd)
+{
+	atomic_inc(&wd->seq);
+}
+
+void rust_helper_clocksource_wd_set_seq(struct watchdog_cpu_data *wd, int seq)
+{
+	atomic_set(&wd->seq, seq);
+}
+
+int rust_helper_clocksource_wd_remote_inprogress(struct watchdog_cpu_data *wd)
+{
+	return atomic_read(&wd->remote_inprogress);
+}
+
+void rust_helper_clocksource_wd_remote_inc(struct watchdog_cpu_data *wd)
+{
+	atomic_inc(&wd->remote_inprogress);
+}
+
+void rust_helper_clocksource_wd_remote_dec(struct watchdog_cpu_data *wd)
+{
+	atomic_dec(&wd->remote_inprogress);
+}
+
+bool rust_helper_clocksource_wd_csd_locked(struct watchdog_cpu_data *wd)
+{
+	return READ_ONCE(wd->csd.node.u_flags) & CSD_FLAG_LOCK;
+}
+
+bool rust_helper_clocksource_wd_dispatch(struct watchdog_cpu_data *wd,
+					 unsigned int cpu)
+{
+	return WARN_ON_ONCE(smp_call_function_single_async(cpu, &wd->csd));
+}
+
+void rust_helper_clocksource_wd_list_init(struct clocksource *cs)
+{
+	INIT_LIST_HEAD(&cs->wd_list);
+}
+
+bool rust_helper_clocksource_wd_list_empty(void)
+{
+	return list_empty(&watchdog_list);
+}
+
+bool rust_helper_clocksource_wd_node_empty(struct clocksource *cs)
+{
+	return list_empty(&cs->wd_list);
+}
+
+void rust_helper_clocksource_wd_list_add(struct clocksource *cs)
+{
+	list_add(&cs->wd_list, &watchdog_list);
+}
+
+void rust_helper_clocksource_wd_list_del_init(struct clocksource *cs)
+{
+	list_del_init(&cs->wd_list);
+}
+
+struct clocksource *rust_helper_clocksource_wd_list_first(void)
+{
+	return list_first_entry_or_null(&watchdog_list, struct clocksource,
+					wd_list);
+}
+
+struct clocksource *rust_helper_clocksource_wd_list_next(struct clocksource *cs)
+{
+	if (list_is_last(&cs->wd_list, &watchdog_list))
+		return NULL;
+
+	return list_next_entry(cs, wd_list);
+}
+
+bool rust_helper_clocksource_registered(struct clocksource *cs)
+{
+	return !list_empty(&cs->list);
+}
+
+void rust_helper_clocksource_change_rating(struct clocksource *cs, int rating)
+{
+	list_del(&cs->list);
+	cs->rating = rating;
+	clocksource_enqueue(cs);
+}
+
+struct clocksource *rust_helper_clocksource_list_first(void)
+{
+	return list_first_entry_or_null(&clocksource_list, struct clocksource,
+					list);
+}
+
+struct clocksource *rust_helper_clocksource_list_next(struct clocksource *cs)
+{
+	if (list_is_last(&cs->list, &clocksource_list))
+		return NULL;
+
+	return list_next_entry(cs, list);
+}
+
+struct clocksource *rust_helper_clocksource_current(void)
+{
+	return curr_clocksource;
+}
+
+struct clocksource *rust_helper_clocksource_watchdog_current(void)
+{
+	return watchdog;
+}
+
+void rust_helper_clocksource_watchdog_set_current(struct clocksource *cs)
+{
+	watchdog = cs;
+}
+
+bool rust_helper_clocksource_finished_booting(void)
+{
+	return finished_booting;
+}
+
+void rust_helper_clocksource_schedule_work(void)
+{
+	schedule_work(&watchdog_work);
+}
+
+int rust_helper_clocksource_start_kthread(void)
+{
+	struct task_struct *task;
+
+	task = kthread_run(clocksource_watchdog_kthread, NULL, "kwatchdog");
+	return IS_ERR(task) ? PTR_ERR(task) : 0;
+}
+
+void rust_helper_clocksource_select(void)
+{
+	clocksource_select();
+}
+
+void rust_helper_clocksource_lock(void)
+{
+	mutex_lock(&clocksource_mutex);
+}
+
+void rust_helper_clocksource_unlock(void)
+{
+	mutex_unlock(&clocksource_mutex);
+}
+
+void rust_helper_clocksource_tick_clock_notify(void)
+{
+	tick_clock_notify();
+}
+
+u64 rust_helper_clocksource_cycles_to_nsec_safe(struct clocksource *cs,
+						u64 start, u64 end)
+{
+	return cycles_to_nsec_safe(cs, start, end);
+}
+
+u64 rust_helper_clocksource_read_one(struct clocksource *cs)
+{
+	return cs->read(cs);
+}
+
+void rust_helper_clocksource_read_triplet(struct clocksource *cs,
+					  struct clocksource *watchdog,
+					  u64 *watchdog_start, u64 *cs_sample,
+					  u64 *watchdog_end)
+{
+	scoped_guard(irq) {
+		*watchdog_start = watchdog->read(watchdog);
+		*cs_sample = cs->read(cs);
+		*watchdog_end = watchdog->read(watchdog);
+	}
+}
+
+int rust_helper_clocksource_wd_reset_pending(void)
+{
+	return atomic_read(&watchdog_reset_pending);
+}
+
+void rust_helper_clocksource_wd_reset_pending_inc(void)
+{
+	atomic_inc(&watchdog_reset_pending);
+}
+
+void rust_helper_clocksource_wd_reset_pending_dec(void)
+{
+	atomic_dec(&watchdog_reset_pending);
+}
+
+int rust_helper_clocksource_wd_running(void)
+{
+	return watchdog_running;
+}
+
+void rust_helper_clocksource_wd_running_set(int running)
+{
+	watchdog_running = running;
+}
+
+bool rust_helper_clocksource_wd_timer_pending(void)
+{
+	return timer_pending(&watchdog_timer);
+}
+
+void rust_helper_clocksource_wd_timer_setup(void)
+{
+	timer_setup(&watchdog_timer, clocksource_watchdog, TIMER_PINNED);
+}
+
+void rust_helper_clocksource_wd_timer_set_next(void)
+{
+	watchdog_timer.expires = jiffies + WATCHDOG_INTERVAL;
+}
+
+void rust_helper_clocksource_wd_timer_add_local(void)
+{
+	add_timer_local(&watchdog_timer);
+}
+
+void rust_helper_clocksource_wd_timer_add_boot_cpu(void)
+{
+	add_timer_on(&watchdog_timer, get_boot_cpu_id());
+}
+
+void rust_helper_clocksource_wd_timer_delete(void)
+{
+	timer_delete(&watchdog_timer);
+}
+
+u64 rust_helper_clocksource_wd_now(void)
+{
+	return ktime_get_raw_fast_ns();
+}
+
+void rust_helper_clocksource_wd_cpu_relax(void)
+{
+	cpu_relax();
+}
+
+unsigned int rust_helper_clocksource_wd_current_cpu(void)
+{
+	return smp_processor_id();
+}
+
+unsigned int rust_helper_clocksource_wd_next_cpu(unsigned int cpu)
+{
+	return cpumask_next_wrap(cpu, cpu_online_mask);
+}
+
+unsigned int rust_helper_clocksource_wd_nr_nodes(void)
+{
+	return nr_node_ids;
+}
+
+unsigned int rust_helper_clocksource_wd_cpu_node(unsigned int cpu)
+{
+	return cpu_to_node(cpu);
+}
+
+unsigned int rust_helper_clocksource_wd_node_distance(unsigned int local,
+						      unsigned int remote)
+{
+	return node_distance(local, remote);
+}
+
+void rust_helper_clocksource_wd_local_skew(struct watchdog_cpu_data *wd)
+{
+	scoped_guard(irq)
+		watchdog_check_skew(wd, 0);
+}
+
+void rust_helper_clocksource_wd_print_freq_timeout(struct clocksource *cs)
+{
+	if (!__ratelimit(&ratelimit_state))
+		return;
+
+	pr_info("Watchdog %s read timed out. Readout sequence took: %lluns\n",
+		watchdog->name, watchdog_data.wd_seq);
+}
+
+void rust_helper_clocksource_wd_print_freq_skew(struct clocksource *cs)
+{
+	pr_warn("Marking clocksource %s unstable due to frequency skew\n",
+		cs->name);
+	pr_warn("Watchdog    %20s interval: %16lluns\n", watchdog->name,
+		watchdog_data.wd_delta);
+	pr_warn("Clocksource %20s interval: %16lluns\n", cs->name,
+		watchdog_data.cs_delta);
+}
+
+void rust_helper_clocksource_wd_print_remote_timeout(struct clocksource *cs)
+{
+	pr_info_once("Watchdog remote CPU %u read timed out\n",
+		     watchdog_data.curr_cpu);
+}
+
+void rust_helper_clocksource_wd_print_remote_skew(struct clocksource *cs)
+{
+	pr_warn("Marking clocksource %s unstable due to inter CPU skew\n",
+		cs->name);
+	if (watchdog_data.cpu_ts[0] < watchdog_data.cpu_ts[1]) {
+		pr_warn("CPU%u %16llu < CPU%u %16llu (cycles)\n",
+			smp_processor_id(), watchdog_data.cpu_ts[0],
+			watchdog_data.curr_cpu, watchdog_data.cpu_ts[1]);
+	} else {
+		pr_warn("CPU%u %16llu < CPU%u %16llu (cycles)\n",
+			watchdog_data.curr_cpu, watchdog_data.cpu_ts[1],
+			smp_processor_id(), watchdog_data.cpu_ts[0]);
+	}
+}
+#endif /* CONFIG_RUST_CLOCKSOURCE_WATCHDOG_STATE */
 
 #else /* CONFIG_CLOCKSOURCE_WATCHDOG */
 
@@ -831,6 +1181,73 @@ static inline void clocksource_watchdog_lock(unsigned long *flags) { }
 static inline void clocksource_watchdog_unlock(unsigned long *flags) { }
 
 #endif /* CONFIG_CLOCKSOURCE_WATCHDOG */
+
+#ifdef CONFIG_CLOCKSOURCE_WATCHDOG_STATE_KUNIT_TEST
+#ifndef CONFIG_RUST_CLOCKSOURCE_WATCHDOG_STATE
+bool clocksource_watchdog_test_frequency(u64 readout, u64 wd_delta,
+					 u64 cs_delta, u64 max_cs_idle,
+					 u64 max_wd_idle,
+					 unsigned int ppm_shift)
+{
+	u64 max_delta = max(wd_delta, cs_delta);
+
+	if (readout > WATCHDOG_READOUT_MAX_NS)
+		return false;
+	if (max_delta > max_cs_idle || max_delta > max_wd_idle)
+		return false;
+	return watchdog_frequency_delta_ok((s64)readout, (s64)wd_delta,
+					   (s64)cs_delta, ppm_shift);
+}
+
+bool clocksource_watchdog_test_node_empty(struct clocksource *cs)
+{
+	return list_empty(&cs->wd_list);
+}
+
+unsigned int clocksource_watchdog_test_frequency_result(struct clocksource *cs)
+{
+	unsigned long flags;
+	unsigned int result;
+
+	spin_lock_irqsave(&watchdog_lock, flags);
+	watchdog_data.result = WD_FREQ_SKEWED;
+	watchdog_check_freq(cs, false);
+	result = watchdog_data.result;
+	spin_unlock_irqrestore(&watchdog_lock, flags);
+	return result;
+}
+
+unsigned int clocksource_watchdog_test_result(enum wd_result result)
+{
+	switch (result) {
+	case WD_SUCCESS:
+		return 0;
+	case WD_FREQ_NO_WATCHDOG:
+	case WD_FREQ_RESET:
+		return 1;
+	case WD_FREQ_TIMEOUT:
+		return 2;
+	case WD_FREQ_SKEWED:
+	case WD_CPU_SKEWED:
+		return 3;
+	case WD_CPU_TIMEOUT:
+		return 4;
+	}
+	return 2;
+}
+
+u64 clocksource_watchdog_test_remote_timeout(unsigned int nr_nodes,
+					     unsigned int distance)
+{
+	u64 timeout;
+
+	if (nr_nodes == 1)
+		return WATCHDOG_DEFAULT_TIMEOUT_NS;
+	timeout = WATCHDOG_NUMA_MULTIPLIER_NS * distance;
+	return min(timeout, WATCHDOG_NUMA_MAX_TIMEOUT_NS);
+}
+#endif /* !CONFIG_RUST_CLOCKSOURCE_WATCHDOG_STATE */
+#endif /* CONFIG_CLOCKSOURCE_WATCHDOG_STATE_KUNIT_TEST */
 
 static bool clocksource_is_suspend(struct clocksource *cs)
 {
@@ -995,10 +1412,12 @@ void clocksource_resume(void)
  * to incorrectly trip the watchdog. This might fail when the kernel
  * was stopped in code which holds watchdog_lock.
  */
+#ifndef CONFIG_RUST_CLOCKSOURCE_WATCHDOG_STATE
 void clocksource_touch_watchdog(void)
 {
 	clocksource_resume_watchdog();
 }
+#endif /* !CONFIG_RUST_CLOCKSOURCE_WATCHDOG_STATE */
 
 /**
  * clocksource_max_adjustment- Returns max adjustment amount

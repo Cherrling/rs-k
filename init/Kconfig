@@ -5789,6 +5789,22 @@ config RUST_POSIX_CPU_TIMER_STATE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_CLOCKSOURCE_WATCHDOG_STATE
+	bool "Rust implementation of clocksource watchdog state"
+	depends on RUST && CLOCKSOURCE_WATCHDOG
+	default y
+	help
+	  Use Rust to directly define clocksource watchdog timer and work
+	  callbacks, frequency validation, remote CPU skew checks, unstable
+	  demotion, watchdog selection, reset, and stop-and-restart state.
+
+	  Clocksource and watchdog layouts, raw and interrupt-safe locks,
+	  timer and workqueue primitives, CPU and NUMA topology, callbacks,
+	  logging, and the complete fallback remain in C.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_POSIX_ITIMER_STATE
 	bool "Rust implementation of POSIX interval timer state"
 	depends on RUST_ITIMER

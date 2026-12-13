@@ -195,6 +195,7 @@ more details.
     native-wave6-timerfd-state
     native-wave6-alarmtimer-state
     native-wave6-posix-cpu-timer-state
+    native-wave6-clocksource-watchdog-state
     native-wave6-buddy-block-selection-state
     native-wave6-capability-transition-state
     native-wave6-cma-area-state

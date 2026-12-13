@@ -32,6 +32,7 @@
 #include <linux/address-space-state-rust.h>
 #include <linux/alarmtimer-state-rust.h>
 #include <linux/audit-syscall-state-rust.h>
+#include <linux/clocksource-watchdog-state-rust.h>
 #include <linux/gpu_buddy.h>
 #include <linux/iov-iter-state-rust.h>
 #include <linux/hrtimer_bases.h>

@@ -2740,6 +2740,20 @@ config POSIX_CPU_TIMER_STATE_KUNIT_TEST
 
 	  If unsure, say N.
 
+config CLOCKSOURCE_WATCHDOG_STATE_KUNIT_TEST
+	bool "KUnit test for clocksource watchdog state" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y && CLOCKSOURCE_WATCHDOG
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit tests for clocksource watchdog frequency
+	  validation, result classification, remote timeout selection,
+	  unstable demotion, stage transitions, and concurrent policy checks.
+
+	  The tests run with either the C watchdog implementation or the
+	  native Rust implementation selected.
+
+	  If unsure, say N.
+
 config HRTIMER_KUNIT_TEST
 	bool "KUnit test for hrtimer queue state" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y

@@ -316,7 +316,7 @@ Stage N moves timer delivery and timekeeping read paths.
      - Complete
    * - ``clocksource-watchdog-state``
      - Watchdog selection, validation, and reset state
-     - Pending
+     - Complete
    * - ``tick-broadcast-state``
      - Broadcast entry, exit, and CPU handoff state
      - Pending
@@ -324,10 +324,11 @@ Stage N moves timer delivery and timekeeping read paths.
      - Time snapshot, sequence, and fallback read state
      - Pending
 
-Forty-five of the 60 mandatory packages are complete. The first three Stage N
+Forty-six of the 60 mandatory packages are complete. The first four Stage N
 packages are recorded in :doc:`native-wave6-timerfd-state`,
-:doc:`native-wave6-alarmtimer-state`, and
-:doc:`native-wave6-posix-cpu-timer-state`.
+:doc:`native-wave6-alarmtimer-state`,
+:doc:`native-wave6-posix-cpu-timer-state`, and
+:doc:`native-wave6-clocksource-watchdog-state`.
 
 Stage O: socket and transport state
 -----------------------------------

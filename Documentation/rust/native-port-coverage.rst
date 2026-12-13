@@ -1702,6 +1702,44 @@ Native POSIX CPU timer state
   entry in every configuration class and a clean focused, adjacent,
   diagnostic, ABI, and symbol matrix.
 
+Native clocksource watchdog state
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-wave6-clocksource-watchdog-state`.
+
+  Rust directly defines ``watchdog_check_skew_remote()``,
+  ``watchdog_check_skew()``, ``clocksource_watchdog()``,
+  ``clocksource_watchdog_work()``, ``clocksource_reset_watchdog()``,
+  ``clocksource_resume_watchdog()``, ``clocksource_enqueue_watchdog()``,
+  ``clocksource_select_watchdog()``, ``clocksource_dequeue_watchdog()``,
+  ``__clocksource_watchdog_kthread()``, ``clocksource_watchdog_kthread()``,
+  ``clocksource_is_watchdog()``, ``clocksource_mark_unstable()``, and
+  ``clocksource_touch_watchdog()``. Rust owns selection, frequency and remote
+  CPU validation, result handling, demotion, reset sequencing, and timer and
+  work lifecycle. C retains the shared layouts, IRQ-safe locks, timer and
+  workqueue primitives, CPU and NUMA topology, clocksource reads and
+  conversion, logging, and the complete fallback. Sixty-three narrow helpers
+  expose one low-level operation each.
+
+  Test: Native, KCSAN, and PREEMPT_RT with lockdep pass eight focused cases at
+  SMP4 and SMP1. Clang KASAN passes the same native matrix. Fallback and
+  C-only configurations pass six cases. Coverage includes signed frequency
+  deltas, stale-result replacement, source-node ownership, idempotent demotion,
+  four concurrent policy workers, failure injection, and stage counters.
+
+  Symbol inspection shows all fourteen production entries in native
+  ``rust/kernel.o``. Native ``kernel/time/built-in.o`` defines none of them
+  and retains the helper boundary. Fallback and C-only retain the C
+  definitions and no Rust production definitions. Automatic Rust export
+  metadata excludes the production entries and test helpers.
+
+  Risk: A lock error can take a timer interrupt while a process holds the
+  watchdog lock. A result error can retain stale state for the next source. A
+  frequency error can treat the delta as unsigned. A list error can miss a
+  source or add an already linked node. The exit condition is one production
+  definition for each entry in every configuration class and a clean focused,
+  adjacent, diagnostic, ABI, and symbol matrix.
+
 RT-mutex PI transition
   Status: ``migrated``.
 
