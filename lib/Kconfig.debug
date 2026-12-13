@@ -2754,6 +2754,22 @@ config CLOCKSOURCE_WATCHDOG_STATE_KUNIT_TEST
 
 	  If unsure, say N.
 
+config TICK_BROADCAST_STATE_KUNIT_TEST
+	bool "KUnit test for timer tick broadcast state" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y && GENERIC_CLOCKEVENTS_BROADCAST
+	depends on TICK_ONESHOT && HOTPLUG_CPU
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit tests for broadcast device selection,
+	  periodic and oneshot transitions, per-CPU enter and exit decisions,
+	  offline cleanup, hotplug handoff, failure injection, and concurrent
+	  state observation.
+
+	  The tests run with either the C broadcast implementation or the
+	  native Rust implementation selected.
+
+	  If unsure, say N.
+
 config HRTIMER_KUNIT_TEST
 	bool "KUnit test for hrtimer queue state" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y

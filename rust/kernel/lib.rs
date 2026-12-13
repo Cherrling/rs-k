@@ -310,6 +310,8 @@ mod timerfd_state;
 mod alarmtimer_state;
 #[cfg(CONFIG_RUST_CLOCKSOURCE_WATCHDOG_STATE)]
 mod clocksource_watchdog_state;
+#[cfg(CONFIG_RUST_TICK_BROADCAST_STATE)]
+mod tick_broadcast_state;
 #[cfg(CONFIG_RUST_POSIX_CPU_TIMER_STATE)]
 mod posix_cpu_timer_state;
 pub mod jump_label;

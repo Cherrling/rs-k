@@ -16,6 +16,7 @@
 #include <linux/sched.h>
 #include <linux/smp.h>
 #include <linux/module.h>
+#include <linux/tick-broadcast-state-rust.h>
 
 #include "tick-internal.h"
 
@@ -85,6 +86,7 @@ static void tick_broadcast_start_periodic(struct clock_event_device *bc)
 /*
  * Check, if the device can be utilized as broadcast device:
  */
+#ifndef CONFIG_RUST_TICK_BROADCAST_STATE
 static bool tick_check_broadcast_device(struct clock_event_device *curdev,
 					struct clock_event_device *newdev)
 {
@@ -99,6 +101,7 @@ static bool tick_check_broadcast_device(struct clock_event_device *curdev,
 
 	return !curdev || newdev->rating > curdev->rating;
 }
+#endif /* !CONFIG_RUST_TICK_BROADCAST_STATE */
 
 #ifdef CONFIG_TICK_ONESHOT
 static struct clock_event_device *tick_get_oneshot_wakeup_device(int cpu)
@@ -163,6 +166,7 @@ static bool tick_set_oneshot_wakeup_device(struct clock_event_device *newdev,
 /*
  * Conditionally install/replace broadcast device
  */
+#ifndef CONFIG_RUST_TICK_BROADCAST_STATE
 void tick_install_broadcast_device(struct clock_event_device *dev, int cpu)
 {
 	struct clock_event_device *cur;
@@ -233,7 +237,7 @@ int tick_broadcast_update_freq(struct clock_event_device *dev, u32 freq)
 	}
 	return ret;
 }
-
+#endif /* !CONFIG_RUST_TICK_BROADCAST_STATE */
 
 static void err_broadcast(const struct cpumask *mask)
 {
@@ -255,6 +259,7 @@ static void tick_device_setup_broadcast_func(struct clock_event_device *dev)
  * Check, if the device is dysfunctional and a placeholder, which
  * needs to be handled by the broadcast device.
  */
+#ifndef CONFIG_RUST_TICK_BROADCAST_STATE
 int tick_device_uses_broadcast(struct clock_event_device *dev, int cpu)
 {
 	struct clock_event_device *bc = tick_broadcast_device.evtdev;
@@ -350,6 +355,7 @@ int tick_receive_broadcast(void)
 	evt->event_handler(evt);
 	return 0;
 }
+#endif /* !CONFIG_RUST_TICK_BROADCAST_STATE */
 
 /*
  * Broadcast the event to the cpus, which are set in the mask (mangled).
@@ -447,6 +453,7 @@ static void tick_handle_periodic_broadcast(struct clock_event_device *dev)
  * Called when the system enters a state where affected tick devices
  * might stop. Note: TICK_BROADCAST_FORCE cannot be undone.
  */
+#ifndef CONFIG_RUST_TICK_BROADCAST_STATE
 void tick_broadcast_control(enum tick_broadcast_mode mode)
 {
 	struct clock_event_device *bc, *dev;
@@ -519,7 +526,6 @@ void tick_broadcast_control(enum tick_broadcast_mode mode)
 out:
 	raw_spin_unlock_irqrestore(&tick_broadcast_lock, flags);
 }
-EXPORT_SYMBOL_GPL(tick_broadcast_control);
 
 /*
  * Set the periodic handler depending on broadcast on/off
@@ -531,7 +537,11 @@ void tick_set_periodic_handler(struct clock_event_device *dev, int broadcast)
 	else
 		dev->event_handler = tick_handle_periodic_broadcast;
 }
+#endif /* !CONFIG_RUST_TICK_BROADCAST_STATE */
 
+EXPORT_SYMBOL_GPL(tick_broadcast_control);
+
+#ifndef CONFIG_RUST_TICK_BROADCAST_STATE
 #ifdef CONFIG_HOTPLUG_CPU
 static void tick_shutdown_broadcast(void)
 {
@@ -613,6 +623,7 @@ void tick_resume_broadcast(void)
 	}
 	raw_spin_unlock_irqrestore(&tick_broadcast_lock, flags);
 }
+#endif /* !CONFIG_RUST_TICK_BROADCAST_STATE */
 
 #ifdef CONFIG_TICK_ONESHOT
 
@@ -679,6 +690,7 @@ static void tick_resume_broadcast_oneshot(struct clock_event_device *bc)
  * Called from irq_enter() when idle was interrupted to reenable the
  * per cpu device.
  */
+#ifndef CONFIG_RUST_TICK_BROADCAST_STATE
 void tick_check_oneshot_broadcast_this_cpu(void)
 {
 	if (cpumask_test_cpu(smp_processor_id(), tick_broadcast_oneshot_mask)) {
@@ -695,6 +707,7 @@ void tick_check_oneshot_broadcast_this_cpu(void)
 		}
 	}
 }
+#endif /* !CONFIG_RUST_TICK_BROADCAST_STATE */
 
 /*
  * Handle oneshot mode broadcasting
@@ -780,6 +793,7 @@ static void tick_handle_oneshot_broadcast(struct clock_event_device *dev)
 	}
 }
 
+#ifndef CONFIG_RUST_TICK_BROADCAST_STATE
 static int broadcast_needs_cpu(struct clock_event_device *bc, int cpu)
 {
 	if (!(bc->features & CLOCK_EVT_FEAT_HRTIMER))
@@ -943,6 +957,7 @@ out:
 	raw_spin_unlock(&tick_broadcast_lock);
 	return ret;
 }
+#endif /* !CONFIG_RUST_TICK_BROADCAST_STATE */
 
 static int tick_oneshot_wakeup_control(enum tick_broadcast_state state,
 				       struct tick_device *td,
@@ -973,6 +988,7 @@ static int tick_oneshot_wakeup_control(enum tick_broadcast_state state,
 	return 0;
 }
 
+#ifndef CONFIG_RUST_TICK_BROADCAST_STATE
 int __tick_broadcast_oneshot_control(enum tick_broadcast_state state)
 {
 	struct tick_device *td = this_cpu_ptr(&tick_cpu_device);
@@ -990,6 +1006,7 @@ int __tick_broadcast_oneshot_control(enum tick_broadcast_state state)
 	 */
 	return -EBUSY;
 }
+#endif /* !CONFIG_RUST_TICK_BROADCAST_STATE */
 
 /*
  * Reset the one shot broadcast for a cpu
@@ -1137,6 +1154,7 @@ static void tick_broadcast_setup_oneshot(struct clock_event_device *bc,
 /*
  * Select oneshot operating mode for the broadcast device
  */
+#ifndef CONFIG_RUST_TICK_BROADCAST_STATE
 void tick_broadcast_switch_to_oneshot(void)
 {
 	struct clock_event_device *bc;
@@ -1153,8 +1171,10 @@ void tick_broadcast_switch_to_oneshot(void)
 
 	raw_spin_unlock_irqrestore(&tick_broadcast_lock, flags);
 }
+#endif /* !CONFIG_RUST_TICK_BROADCAST_STATE */
 
 #ifdef CONFIG_HOTPLUG_CPU
+#ifndef CONFIG_RUST_TICK_BROADCAST_STATE
 void hotplug_cpu__broadcast_tick_pull(int deadcpu)
 {
 	struct clock_event_device *bc;
@@ -1194,6 +1214,7 @@ void hotplug_cpu__broadcast_tick_pull(int deadcpu)
 	}
 	raw_spin_unlock_irqrestore(&tick_broadcast_lock, flags);
 }
+#endif /* !CONFIG_RUST_TICK_BROADCAST_STATE */
 
 /*
  * Remove a dying CPU from broadcasting
@@ -1216,6 +1237,7 @@ static void tick_broadcast_oneshot_offline(unsigned int cpu)
 /*
  * Check, whether the broadcast device is in one shot mode
  */
+#ifndef CONFIG_RUST_TICK_BROADCAST_STATE
 int tick_broadcast_oneshot_active(void)
 {
 	return tick_broadcast_device.mode == TICKDEV_MODE_ONESHOT;
@@ -1230,6 +1252,7 @@ bool tick_broadcast_oneshot_available(void)
 
 	return bc ? bc->features & CLOCK_EVT_FEAT_ONESHOT : false;
 }
+#endif /* !CONFIG_RUST_TICK_BROADCAST_STATE */
 
 #else
 int __tick_broadcast_oneshot_control(enum tick_broadcast_state state)
@@ -1242,6 +1265,425 @@ int __tick_broadcast_oneshot_control(enum tick_broadcast_state state)
 	return 0;
 }
 #endif
+
+#ifdef CONFIG_RUST_TICK_BROADCAST_STATE
+struct clock_event_device *rust_helper_tick_broadcast_device(void)
+{
+	return READ_ONCE(tick_broadcast_device.evtdev);
+}
+
+void rust_helper_tick_broadcast_device_set(struct clock_event_device *dev)
+{
+	WRITE_ONCE(tick_broadcast_device.evtdev, dev);
+}
+
+unsigned int rust_helper_tick_broadcast_mode(void)
+{
+	return tick_broadcast_device.mode;
+}
+
+void rust_helper_tick_broadcast_mode_set(unsigned int mode)
+{
+	tick_broadcast_device.mode = mode;
+}
+
+bool rust_helper_tick_broadcast_forced(void)
+{
+	return tick_broadcast_forced;
+}
+
+void rust_helper_tick_broadcast_forced_set(bool forced)
+{
+	tick_broadcast_forced = forced;
+}
+
+void rust_helper_tick_broadcast_lock(void)
+{
+	raw_spin_lock(&tick_broadcast_lock);
+}
+
+void rust_helper_tick_broadcast_unlock(void)
+{
+	raw_spin_unlock(&tick_broadcast_lock);
+}
+
+unsigned long rust_helper_tick_broadcast_lock_irqsave(void)
+{
+	unsigned long flags;
+
+	raw_spin_lock_irqsave(&tick_broadcast_lock, flags);
+	return flags;
+}
+
+void rust_helper_tick_broadcast_unlock_irqrestore(unsigned long flags)
+{
+	raw_spin_unlock_irqrestore(&tick_broadcast_lock, flags);
+}
+
+unsigned int rust_helper_tick_current_cpu(void)
+{
+	return smp_processor_id();
+}
+
+struct tick_device *rust_helper_tick_this_device(void)
+{
+	return this_cpu_ptr(&tick_cpu_device);
+}
+
+struct clock_event_device *rust_helper_tick_device_event(struct tick_device *td)
+{
+	return td->evtdev;
+}
+
+unsigned int rust_helper_tick_device_mode(struct tick_device *td)
+{
+	return td->mode;
+}
+
+unsigned int rust_helper_clockevent_features(struct clock_event_device *dev)
+{
+	return dev->features;
+}
+
+int rust_helper_clockevent_rating(struct clock_event_device *dev)
+{
+	return dev->rating;
+}
+
+ktime_t rust_helper_clockevent_next_event(struct clock_event_device *dev)
+{
+	return dev->next_event;
+}
+
+void rust_helper_clockevent_next_event_forced_clear(
+	struct clock_event_device *dev)
+{
+	dev->next_event_forced = 0;
+}
+
+int rust_helper_clockevent_bound_on(struct clock_event_device *dev)
+{
+	return dev->bound_on;
+}
+
+bool rust_helper_clockevent_functional(struct clock_event_device *dev)
+{
+	return tick_device_is_functional(dev);
+}
+
+bool rust_helper_clockevent_has_handler(struct clock_event_device *dev)
+{
+	return dev->event_handler;
+}
+
+void rust_helper_clockevent_invoke_handler(struct clock_event_device *dev)
+{
+	dev->event_handler(dev);
+}
+
+void rust_helper_clockevent_handler_periodic(struct clock_event_device *dev)
+{
+	dev->event_handler = tick_handle_periodic;
+}
+
+void rust_helper_clockevent_handler_periodic_broadcast(
+	struct clock_event_device *dev)
+{
+	dev->event_handler = tick_handle_periodic_broadcast;
+}
+
+void rust_helper_clockevent_handler_noop(struct clock_event_device *dev)
+{
+	dev->event_handler = clockevents_handle_noop;
+}
+
+void rust_helper_clockevent_setup_broadcast(struct clock_event_device *dev)
+{
+	tick_device_setup_broadcast_func(dev);
+}
+
+void rust_helper_clockevents_shutdown(struct clock_event_device *dev)
+{
+	clockevents_shutdown(dev);
+}
+
+void rust_helper_clockevents_switch_oneshot(struct clock_event_device *dev)
+{
+	clockevents_switch_state(dev, CLOCK_EVT_STATE_ONESHOT);
+}
+
+void rust_helper_clockevents_switch_shutdown(struct clock_event_device *dev)
+{
+	clockevents_switch_state(dev, CLOCK_EVT_STATE_SHUTDOWN);
+}
+
+void rust_helper_clockevents_exchange(struct clock_event_device *old,
+				      struct clock_event_device *new)
+{
+	__clockevents_exchange_device(old, new);
+}
+
+int rust_helper_clockevents_update_freq(struct clock_event_device *dev,
+					u32 freq)
+{
+	return __clockevents_update_freq(dev, freq);
+}
+
+void rust_helper_clockevents_tick_resume(struct clock_event_device *dev)
+{
+	clockevents_tick_resume(dev);
+}
+
+int rust_helper_clockevents_program(struct clock_event_device *dev,
+				    ktime_t expires, bool force)
+{
+	return clockevents_program_event(dev, expires, force);
+}
+
+bool rust_helper_tick_set_oneshot_wakeup_device(struct clock_event_device *dev,
+						int cpu)
+{
+	return tick_set_oneshot_wakeup_device(dev, cpu);
+}
+
+bool rust_helper_tick_module_get(struct module *module)
+{
+	return try_module_get(module);
+}
+
+void rust_helper_tick_module_put(struct module *module)
+{
+	module_put(module);
+}
+
+int rust_helper_tick_program_event(ktime_t expires, bool force)
+{
+	return tick_program_event(expires, force);
+}
+
+void rust_helper_tick_clock_notify(void)
+{
+	tick_clock_notify();
+}
+
+ktime_t rust_helper_tick_broadcast_now(void)
+{
+	return ktime_get();
+}
+
+void rust_helper_tick_broadcast_start_periodic(struct clock_event_device *bc)
+{
+	tick_broadcast_start_periodic(bc);
+}
+
+bool rust_helper_tick_broadcast_mask_empty(void)
+{
+	return cpumask_empty(tick_broadcast_mask);
+}
+
+bool rust_helper_tick_broadcast_mask_test(unsigned int cpu)
+{
+	return cpumask_test_cpu(cpu, tick_broadcast_mask);
+}
+
+void rust_helper_tick_broadcast_mask_set(unsigned int cpu)
+{
+	cpumask_set_cpu(cpu, tick_broadcast_mask);
+}
+
+void rust_helper_tick_broadcast_mask_clear(unsigned int cpu)
+{
+	cpumask_clear_cpu(cpu, tick_broadcast_mask);
+}
+
+bool rust_helper_tick_broadcast_mask_test_and_set(unsigned int cpu)
+{
+	return cpumask_test_and_set_cpu(cpu, tick_broadcast_mask);
+}
+
+bool rust_helper_tick_broadcast_mask_test_and_clear(unsigned int cpu)
+{
+	return cpumask_test_and_clear_cpu(cpu, tick_broadcast_mask);
+}
+
+bool rust_helper_tick_broadcast_on_test(unsigned int cpu)
+{
+	return cpumask_test_cpu(cpu, tick_broadcast_on);
+}
+
+void rust_helper_tick_broadcast_on_set(unsigned int cpu)
+{
+	cpumask_set_cpu(cpu, tick_broadcast_on);
+}
+
+void rust_helper_tick_broadcast_on_clear(unsigned int cpu)
+{
+	cpumask_clear_cpu(cpu, tick_broadcast_on);
+}
+
+#ifdef CONFIG_TICK_ONESHOT
+void rust_helper_tick_broadcast_set_event(struct clock_event_device *bc,
+					  int cpu, ktime_t expires)
+{
+	tick_broadcast_set_event(bc, cpu, expires);
+}
+
+void rust_helper_tick_broadcast_setup_oneshot(struct clock_event_device *bc,
+					      bool from_periodic)
+{
+	tick_broadcast_setup_oneshot(bc, from_periodic);
+}
+
+void rust_helper_tick_broadcast_clear_oneshot(int cpu)
+{
+	tick_broadcast_clear_oneshot(cpu);
+}
+
+void rust_helper_tick_broadcast_resume_oneshot(struct clock_event_device *bc)
+{
+	tick_resume_broadcast_oneshot(bc);
+}
+
+void rust_helper_tick_broadcast_oneshot_offline(unsigned int cpu)
+{
+	tick_broadcast_oneshot_offline(cpu);
+}
+
+int rust_helper_tick_oneshot_wakeup_control(enum tick_broadcast_state state,
+					    struct tick_device *td, int cpu)
+{
+	return tick_oneshot_wakeup_control(state, td, cpu);
+}
+
+bool rust_helper_tick_broadcast_expired(void)
+{
+	return tick_check_broadcast_expired();
+}
+
+bool rust_helper_tick_broadcast_oneshot_mask_test(unsigned int cpu)
+{
+	return cpumask_test_cpu(cpu, tick_broadcast_oneshot_mask);
+}
+
+void rust_helper_tick_broadcast_oneshot_mask_clear(unsigned int cpu)
+{
+	cpumask_clear_cpu(cpu, tick_broadcast_oneshot_mask);
+}
+
+bool rust_helper_tick_broadcast_oneshot_mask_test_and_set(unsigned int cpu)
+{
+	return cpumask_test_and_set_cpu(cpu, tick_broadcast_oneshot_mask);
+}
+
+bool rust_helper_tick_broadcast_oneshot_mask_test_and_clear(unsigned int cpu)
+{
+	return cpumask_test_and_clear_cpu(cpu, tick_broadcast_oneshot_mask);
+}
+
+void rust_helper_tick_broadcast_pending_mask_validate(unsigned int cpu)
+{
+	WARN_ON_ONCE(cpumask_test_cpu(cpu, tick_broadcast_pending_mask));
+}
+
+bool rust_helper_tick_broadcast_pending_mask_test_and_clear(unsigned int cpu)
+{
+	return cpumask_test_and_clear_cpu(cpu, tick_broadcast_pending_mask);
+}
+
+bool rust_helper_tick_broadcast_force_mask_test(unsigned int cpu)
+{
+	return cpumask_test_cpu(cpu, tick_broadcast_force_mask);
+}
+
+void rust_helper_tick_broadcast_force_mask_set(unsigned int cpu)
+{
+	cpumask_set_cpu(cpu, tick_broadcast_force_mask);
+}
+
+void rust_helper_tick_broadcast_force_mask_clear(unsigned int cpu)
+{
+	cpumask_clear_cpu(cpu, tick_broadcast_force_mask);
+}
+#endif /* CONFIG_TICK_ONESHOT */
+#endif /* CONFIG_RUST_TICK_BROADCAST_STATE */
+
+#ifdef CONFIG_TICK_BROADCAST_STATE_KUNIT_TEST
+#ifndef CONFIG_RUST_TICK_BROADCAST_STATE
+bool tick_broadcast_test_check_device(unsigned int cur_features,
+				      unsigned int new_features,
+				      unsigned int mode, bool has_current,
+				      int cur_rating, int new_rating)
+{
+	if (new_features & (CLOCK_EVT_FEAT_DUMMY | CLOCK_EVT_FEAT_PERCPU |
+			    CLOCK_EVT_FEAT_C3STOP))
+		return false;
+	if (mode == TICKDEV_MODE_ONESHOT &&
+	    !(new_features & CLOCK_EVT_FEAT_ONESHOT))
+		return false;
+
+	return !has_current || new_rating > cur_rating;
+}
+
+unsigned int tick_broadcast_test_control_action(enum tick_broadcast_mode mode,
+						bool forced, bool in_mask,
+						bool mask_test_and_set,
+						bool mask_test_and_clear)
+{
+	if (mode != TICK_BROADCAST_OFF)
+		return 1;
+	if (forced)
+		return 0;
+	if (mask_test_and_clear)
+		return 2;
+	if (in_mask)
+		return 3;
+	return 4;
+}
+
+unsigned int tick_broadcast_test_enter_action(unsigned int mode, bool hrtimer,
+					      bool force, bool local_earlier,
+					      bool moved_to_local)
+{
+	if (mode == TICKDEV_MODE_PERIODIC)
+		return hrtimer ? 1 : 2;
+	if (force)
+		return 1;
+	if (local_earlier)
+		return moved_to_local ? 3 : 2;
+	return 0;
+}
+
+unsigned int tick_broadcast_test_exit_action(bool was_in_mask, bool pending,
+					     bool next_max, bool expired)
+{
+	if (!was_in_mask || pending || next_max)
+		return 0;
+	return expired ? 2 : 3;
+}
+
+unsigned int tick_broadcast_test_uses_broadcast_action(bool functional,
+						       unsigned int features,
+						       unsigned int mode,
+						       bool on_mask,
+						       bool hrtimer)
+{
+	if (!functional)
+		return 1;
+	if (mode == TICKDEV_MODE_ONESHOT)
+		return 2;
+	if (mode != TICKDEV_MODE_PERIODIC)
+		return 0;
+	if (hrtimer)
+		return 0;
+	return on_mask ? 3 : 4;
+}
+
+bool tick_broadcast_test_dead_cpu_pull(bool needs_cpu, bool expired)
+{
+	return needs_cpu;
+}
+#endif /* !CONFIG_RUST_TICK_BROADCAST_STATE */
+#endif /* CONFIG_TICK_BROADCAST_STATE_KUNIT_TEST */
 
 void __init tick_broadcast_init(void)
 {

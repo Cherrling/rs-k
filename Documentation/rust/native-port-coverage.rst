@@ -1740,6 +1740,49 @@ Native clocksource watchdog state
   definition for each entry in every configuration class and a clean focused,
   adjacent, diagnostic, ABI, and symbol matrix.
 
+Native timer tick broadcast state
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-wave6-tick-broadcast-state`.
+
+  Rust directly defines ``tick_install_broadcast_device()``,
+  ``tick_is_broadcast_device()``, ``tick_broadcast_update_freq()``,
+  ``tick_device_uses_broadcast()``, ``tick_receive_broadcast()``,
+  ``tick_broadcast_control()``, ``tick_set_periodic_handler()``,
+  ``tick_broadcast_offline()``, ``tick_suspend_broadcast()``,
+  ``tick_resume_check_broadcast()``, ``tick_resume_broadcast()``,
+  ``tick_check_oneshot_broadcast_this_cpu()``,
+  ``__tick_broadcast_oneshot_control()``,
+  ``tick_broadcast_switch_to_oneshot()``,
+  ``hotplug_cpu__broadcast_tick_pull()``,
+  ``tick_broadcast_oneshot_active()``, and
+  ``tick_broadcast_oneshot_available()``. Rust owns broadcast installation,
+  periodic and oneshot transitions, per-CPU entry and exit decisions, suspend
+  and resume ordering, offline cleanup, and hotplug handoff. C retains the
+  shared device and mask layouts, raw locks, clockevent operations, callbacks,
+  hrtimer mechanics, and the complete fallback. Sixty-five narrow helpers
+  expose one low-level operation each.
+
+  Test: Native, KCSAN, and PREEMPT_RT with lockdep pass nine focused cases at
+  SMP4 and SMP1. Clang KASAN passes the same native matrix. Fallback and
+  C-only configurations pass seven cases. Coverage includes candidate
+  selection, periodic and oneshot decisions, local shutdown, hotplug pull,
+  four concurrent workers, install, control, oneshot, and hotplug failure
+  injection, and stage counters.
+
+  Symbol inspection shows all seventeen production entries in native
+  ``rust/kernel.o``. Native ``kernel/time/built-in.o`` defines none of them
+  and retains the helper boundary. Fallback and C-only retain the C
+  definitions and no Rust production definitions. Sixteen entries remain
+  unexported, while ``tick_broadcast_control()`` retains its GPL-only export.
+
+  Risk: A lock error can recurse through a callback or clockevent operation.
+  An install error can unbalance module references. A oneshot error can miss a
+  pending, force, or active mask update. A hotplug error can leave a timer
+  bound to a dying CPU. The exit condition is one production definition for
+  each entry in every configuration class and a clean focused, adjacent,
+  diagnostic, ABI, and symbol matrix.
+
 RT-mutex PI transition
   Status: ``migrated``.
 

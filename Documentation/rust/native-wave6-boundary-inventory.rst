@@ -3340,6 +3340,65 @@ All fourteen production entries remain unexported. The helpers, Rust test
 controls, and KUnit suite remain unexported. The complete C implementation is
 selected by ``CONFIG_RUST_CLOCKSOURCE_WATCHDOG_STATE=n``.
 
+Timer tick broadcast state
+--------------------------
+
+The package document is :doc:`native-wave6-tick-broadcast-state`.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - Broadcast device and static masks
+     - Time
+     - Shared periodic, oneshot, pending, force, and online state
+     - Focused, adjacent, and diagnostic matrices
+   * - Raw broadcast lock
+     - Time and Locking
+     - Existing CPU entry, exit, install, and suspend ordering
+     - Control, oneshot, offline, hotplug, and lockdep cases
+   * - Clockevent operations
+     - Time and Clockevents
+     - Existing device exchange, shutdown, state, programming, and resume contract
+     - Install, periodic, oneshot, suspend, and resume cases
+   * - Callback bodies and hrtimer broadcasting
+     - Time
+     - Existing IRQ, hrtimer, and architecture delivery contract
+     - Local shutdown, expired event, and hotplug pull cases
+   * - Per-CPU device topology and module references
+     - Time and Modules
+     - Existing local-device, CPU lookup, and reference lifetime contract
+     - SMP1, SMP4, replacement, and concurrent cases
+   * - C fallback definitions
+     - Time
+     - Disabled and C-only builds
+     - Fallback and C-only suites
+   * - Native test controls and KUnit suite
+     - Time
+     - Observe stages and consume injected failures
+     - Native focused suite
+
+The lock risk is a clockevent callback that enters broadcast code while the
+broadcast lock is held. The install risk is a stale callback or an unbalanced
+module reference after device replacement.
+
+The oneshot risk is a missing pending, force, or active mask update. The exit
+risk is a local timer programmed after its expiry. The hotplug risk is an
+hrtimer broadcast assignment left bound to a dying CPU.
+
+The sixty-five helpers must retain one field operation, lock operation, mask
+operation, clockevent operation, callback dispatch, module operation, topology
+lookup, or scalar operation. A helper must not own multi-step install,
+periodic, oneshot, suspend, resume, offline, or hotplug ordering.
+
+Sixteen production entries remain unexported. ``tick_broadcast_control()``
+retains its existing GPL-only export. The helpers, Rust test controls, and
+KUnit suite remain unexported. The complete C implementation is selected by
+``CONFIG_RUST_TICK_BROADCAST_STATE=n``.
+
 Pending boundaries
 ------------------
 

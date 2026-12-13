@@ -5805,6 +5805,22 @@ config RUST_CLOCKSOURCE_WATCHDOG_STATE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_TICK_BROADCAST_STATE
+	bool "Rust implementation of timer tick broadcast state"
+	depends on RUST && GENERIC_CLOCKEVENTS_BROADCAST
+	default y
+	help
+	  Use Rust to directly define broadcast device installation,
+	  periodic and oneshot transitions, per-CPU enter and exit state,
+	  suspend and resume ordering, offline cleanup, and hotplug handoff.
+
+	  Clockevent layouts and operations, callback bodies, static broadcast
+	  masks, raw locking, hrtimer mechanics, and the complete fallback
+	  remain in C.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_POSIX_ITIMER_STATE
 	bool "Rust implementation of POSIX interval timer state"
 	depends on RUST_ITIMER

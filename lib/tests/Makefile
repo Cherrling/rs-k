@@ -33,6 +33,7 @@ obj-$(CONFIG_TIMERFD_STATE_KUNIT_TEST) += test_timerfd_state.o
 obj-$(CONFIG_ALARMTIMER_STATE_KUNIT_TEST) += test_alarmtimer_state.o
 obj-$(CONFIG_POSIX_CPU_TIMER_STATE_KUNIT_TEST) += test_posix_cpu_timer_state.o
 obj-$(CONFIG_CLOCKSOURCE_WATCHDOG_STATE_KUNIT_TEST) += test_clocksource_watchdog_state.o
+obj-$(CONFIG_TICK_BROADCAST_STATE_KUNIT_TEST) += test_tick_broadcast_state.o
 obj-$(CONFIG_HRTIMER_KUNIT_TEST) += test_hrtimer_core.o
 obj-$(CONFIG_SCHED_WAKE_KUNIT_TEST) += test_sched_wake.o
 obj-$(CONFIG_SCHED_RQ_LOCK_KUNIT_TEST) += test_sched_rq_lock.o

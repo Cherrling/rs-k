@@ -2551,6 +2551,34 @@ rust_unexported_symbols := \
 	rust_clocksource_wd_test_fail_next \
 	rust_clocksource_wd_test_take_failure \
 	rust_clocksource_wd_test_observe_all \
+	tick_install_broadcast_device \
+	tick_is_broadcast_device \
+	tick_broadcast_update_freq \
+	tick_device_uses_broadcast \
+	tick_receive_broadcast \
+	tick_broadcast_control \
+	tick_set_periodic_handler \
+	tick_broadcast_offline \
+	tick_suspend_broadcast \
+	tick_resume_check_broadcast \
+	tick_resume_broadcast \
+	tick_check_oneshot_broadcast_this_cpu \
+	__tick_broadcast_oneshot_control \
+	tick_broadcast_switch_to_oneshot \
+	hotplug_cpu__broadcast_tick_pull \
+	tick_broadcast_oneshot_active \
+	tick_broadcast_oneshot_available \
+	tick_broadcast_test_check_device \
+	tick_broadcast_test_control_action \
+	tick_broadcast_test_enter_action \
+	tick_broadcast_test_exit_action \
+	tick_broadcast_test_uses_broadcast_action \
+	tick_broadcast_test_dead_cpu_pull \
+	rust_tick_broadcast_test_reset \
+	rust_tick_broadcast_test_count \
+	rust_tick_broadcast_test_failure_count \
+	rust_tick_broadcast_test_fail_next \
+	rust_tick_broadcast_test_observe_all \
 	rust_posix_cpu_timer_state_test_reset \
 	rust_posix_cpu_timer_state_test_count \
 	rust_posix_cpu_timer_state_test_failure_count \
