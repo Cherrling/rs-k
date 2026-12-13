@@ -121,6 +121,7 @@
 #include <net/gro.h>
 #include <net/rps.h>
 #include <linux/udp-core-rust.h>
+#include <linux/udp-receive-state-rust.h>
 #include <linux/udp-send-state-rust.h>
 
 struct udp_table udp_table __read_mostly;
@@ -1865,6 +1866,7 @@ static int udp_init_sock(struct sock *sk)
 	return res;
 }
 
+#ifndef CONFIG_RUST_UDP_RECEIVE_STATE
 void skb_consume_udp(struct sock *sk, struct sk_buff *skb, int len)
 {
 	if (unlikely(READ_ONCE(udp_sk(sk)->peeking_with_offset)))
@@ -1886,7 +1888,9 @@ void skb_consume_udp(struct sock *sk, struct sk_buff *skb, int len)
 		skb_release_head_state(skb);
 	__consume_stateless_skb(skb);
 }
+#endif /* !CONFIG_RUST_UDP_RECEIVE_STATE */
 
+#ifndef CONFIG_RUST_UDP_RECEIVE_STATE
 static struct sk_buff *__first_packet_length(struct sock *sk,
 					     struct sk_buff_head *rcvq,
 					     unsigned int *total)
@@ -1967,6 +1971,12 @@ int udp_ioctl(struct sock *sk, int cmd, int *karg)
 
 	return 0;
 }
+#else
+static int first_packet_length(struct sock *sk)
+{
+	return rust_udp_first_packet_length(sk);
+}
+#endif /* !CONFIG_RUST_UDP_RECEIVE_STATE */
 
 #ifndef CONFIG_RUST_UDP_CORE
 struct sk_buff *__skb_recv_udp(struct sock *sk, unsigned int flags,
@@ -2040,6 +2050,7 @@ busy_check:
 #endif /* !CONFIG_RUST_UDP_CORE */
 EXPORT_SYMBOL(__skb_recv_udp);
 
+#ifndef CONFIG_RUST_UDP_RECEIVE_STATE
 int udp_read_skb(struct sock *sk, skb_read_actor_t recv_actor)
 {
 	struct sk_buff *skb;
@@ -2179,6 +2190,7 @@ csum_copy_err:
 	msg->msg_flags &= ~MSG_TRUNC;
 	goto try_again;
 }
+#endif /* !CONFIG_RUST_UDP_RECEIVE_STATE */
 
 int udp_pre_connect(struct sock *sk, struct sockaddr_unsized *uaddr,
 		    int addr_len)
@@ -2376,6 +2388,7 @@ static void udp_v4_rehash(struct sock *sk)
 	udp_lib_rehash(sk, new_hash, new_hash4);
 }
 
+#ifndef CONFIG_RUST_UDP_RECEIVE_STATE
 static int __udp_queue_rcv_skb(struct sock *sk, struct sk_buff *skb)
 {
 	int rc;
@@ -2512,6 +2525,7 @@ static int udp_queue_rcv_skb(struct sock *sk, struct sk_buff *skb)
 	}
 	return 0;
 }
+#endif /* !CONFIG_RUST_UDP_RECEIVE_STATE */
 
 /* For TCP sockets, sk_rx_dst is protected by socket lock
  * For UDP, we use xchg() to guard against concurrent changes.
@@ -2535,6 +2549,7 @@ bool udp_sk_rx_dst_set(struct sock *sk, struct dst_entry *dst)
  *
  *	Note: called only from the BH handler context.
  */
+#ifndef CONFIG_RUST_UDP_RECEIVE_STATE
 static int __udp4_lib_mcast_deliver(struct net *net, struct sk_buff *skb,
 				    struct udphdr  *uh,
 				    __be32 saddr, __be32 daddr)
@@ -2656,6 +2671,25 @@ static int udp_unicast_rcv_skb(struct sock *sk, struct sk_buff *skb,
 		return -ret;
 	return 0;
 }
+#else
+static int __udp4_lib_mcast_deliver(struct net *net, struct sk_buff *skb,
+				    struct udphdr *uh, __be32 saddr,
+				    __be32 daddr)
+{
+	return rust_udp_multicast_deliver(net, skb, saddr, daddr);
+}
+
+static int udp4_csum_init(struct sk_buff *skb, struct udphdr *uh)
+{
+	return rust_udp_csum_init(skb);
+}
+
+static int udp_unicast_rcv_skb(struct sock *sk, struct sk_buff *skb,
+			       struct udphdr *uh)
+{
+	return rust_udp_unicast_deliver(sk, skb);
+}
+#endif /* !CONFIG_RUST_UDP_RECEIVE_STATE */
 
 /*
  *	All we need to do is get the socket, and then do a checksum.
@@ -5040,3 +5074,550 @@ void rust_helper_udp_send_unlock(struct sock *sk)
 }
 
 #endif /* CONFIG_RUST_UDP_SEND_STATE */
+
+#ifdef CONFIG_RUST_UDP_RECEIVE_STATE
+
+static_assert(RUST_UDP_RECEIVE_STAT_CSUMERRORS == UDP_MIB_CSUMERRORS);
+static_assert(RUST_UDP_RECEIVE_STAT_INERRORS == UDP_MIB_INERRORS);
+static_assert(RUST_UDP_RECEIVE_STAT_RCVBUFERRORS == UDP_MIB_RCVBUFERRORS);
+static_assert(RUST_UDP_RECEIVE_STAT_MEMERRORS == UDP_MIB_MEMERRORS);
+static_assert(RUST_UDP_RECEIVE_STAT_INDATAGRAMS == UDP_MIB_INDATAGRAMS);
+static_assert(RUST_UDP_RECEIVE_STAT_IGNOREDMULTI == UDP_MIB_IGNOREDMULTI);
+
+#ifdef CONFIG_UDP_RECEIVE_STATE_KUNIT_TEST
+static atomic_t rust_udp_receive_test_failure_stage = ATOMIC_INIT(0);
+static atomic_t rust_udp_receive_test_failure_count_value = ATOMIC_INIT(0);
+static atomic_t rust_udp_receive_test_events[RUST_UDP_RECEIVE_EVENT_MAX];
+
+bool rust_helper_udp_receive_test_failure(unsigned int stage)
+{
+	if (atomic_read(&rust_udp_receive_test_failure_stage) != stage)
+		return false;
+	if (atomic_cmpxchg(&rust_udp_receive_test_failure_stage, stage, 0) !=
+	    stage)
+		return false;
+	atomic_inc(&rust_udp_receive_test_failure_count_value);
+	return true;
+}
+
+void rust_udp_receive_test_fail_next(unsigned int stage)
+{
+	atomic_set(&rust_udp_receive_test_failure_stage, stage);
+}
+
+void rust_udp_receive_test_reset(void)
+{
+	atomic_set(&rust_udp_receive_test_failure_stage, 0);
+	atomic_set(&rust_udp_receive_test_failure_count_value, 0);
+	memset(rust_udp_receive_test_events, 0,
+	       sizeof(rust_udp_receive_test_events));
+}
+
+unsigned int rust_udp_receive_test_failure_count(void)
+{
+	return atomic_read(&rust_udp_receive_test_failure_count_value);
+}
+
+void rust_helper_udp_receive_test_event(unsigned int event)
+{
+	if (event < RUST_UDP_RECEIVE_EVENT_MAX)
+		atomic_inc(&rust_udp_receive_test_events[event]);
+}
+
+unsigned int rust_udp_receive_test_event_count(unsigned int event)
+{
+	return event < RUST_UDP_RECEIVE_EVENT_MAX ?
+		       atomic_read(&rust_udp_receive_test_events[event]) :
+		       0;
+}
+#endif
+
+struct sk_buff *rust_helper_udp_receive_dequeue(struct sock *sk,
+						unsigned int flags, int *off,
+						int *err)
+{
+	return __skb_recv_udp(sk, flags, off, err);
+}
+
+int rust_helper_udp_receive_recv_error(struct sock *sk, struct msghdr *msg,
+				       size_t len)
+{
+	return ip_recv_error(sk, msg, len);
+}
+
+int rust_helper_udp_receive_peek_offset(const struct sock *sk, int flags)
+{
+	return sk_peek_offset(sk, flags);
+}
+
+void rust_helper_udp_receive_peek_bwd(struct sock *sk, int len)
+{
+	sk_peek_offset_bwd(sk, len);
+}
+
+unsigned int rust_helper_udp_receive_skb_len(struct sk_buff *skb)
+{
+	return udp_skb_len(skb);
+}
+
+bool rust_helper_udp_receive_csum_unnecessary(struct sk_buff *skb)
+{
+	return udp_skb_csum_unnecessary(skb);
+}
+
+bool rust_helper_udp_receive_skb_is_linear(struct sk_buff *skb)
+{
+	return udp_skb_is_linear(skb);
+}
+
+int rust_helper_udp_receive_copy_linear(struct sk_buff *skb, int len, int off,
+					struct msghdr *msg)
+{
+	return copy_linear_skb(skb, len, off, &msg->msg_iter);
+}
+
+int rust_helper_udp_receive_copy_datagram(struct sk_buff *skb, int off,
+					  struct msghdr *msg, int len)
+{
+	return skb_copy_datagram_msg(skb, off, msg, len);
+}
+
+int rust_helper_udp_receive_copy_csum_datagram(struct sk_buff *skb, int off,
+					       struct msghdr *msg, int len)
+{
+	return skb_copy_and_csum_datagram_msg(skb, off, msg);
+}
+
+void rust_helper_udp_receive_cmsgs(struct msghdr *msg, struct sock *sk,
+				   struct sk_buff *skb)
+{
+	sock_recv_cmsgs(msg, sk, skb);
+}
+
+void rust_helper_udp_receive_address(struct msghdr *msg, struct sock *sk,
+				     struct sk_buff *skb)
+{
+	DECLARE_SOCKADDR(struct sockaddr_in *, sin, msg->msg_name);
+
+	if (!sin)
+		return;
+
+	sin->sin_family = AF_INET;
+	sin->sin_port = udp_hdr(skb)->source;
+	sin->sin_addr.s_addr = ip_hdr(skb)->saddr;
+	memset(sin->sin_zero, 0, sizeof(sin->sin_zero));
+	msg->msg_namelen = sizeof(*sin);
+
+	BPF_CGROUP_RUN_PROG_UDP4_RECVMSG_LOCK(sk, (struct sockaddr *)sin,
+					      &msg->msg_namelen);
+}
+
+bool rust_helper_udp_receive_gro_enabled(const struct sock *sk)
+{
+	return udp_test_bit(GRO_ENABLED, sk);
+}
+
+void rust_helper_udp_receive_udp_cmsg(struct msghdr *msg, struct sock *sk,
+				      struct sk_buff *skb)
+{
+	udp_cmsg_recv(msg, sk, skb);
+}
+
+bool rust_helper_udp_receive_inet_cmsg(const struct sock *sk)
+{
+	return inet_cmsg_flags(inet_sk(sk));
+}
+
+void rust_helper_udp_receive_ip_cmsg(struct msghdr *msg, struct sock *sk,
+				     struct sk_buff *skb, int off)
+{
+	ip_cmsg_recv_offset(msg, sk, skb, sizeof(struct udphdr), off);
+}
+
+bool rust_helper_udp_receive_queue_drop(struct sock *sk, struct sk_buff *skb,
+					int flags)
+{
+	return __sk_queue_drop_skb(sk, &udp_sk(sk)->reader_queue, skb, flags,
+				   udp_skb_destructor);
+}
+
+void rust_helper_udp_receive_drop_skb(struct sock *sk, struct sk_buff *skb,
+				      unsigned int reason)
+{
+	sk_skb_reason_drop(sk, skb, reason);
+}
+
+void rust_helper_udp_receive_kfree_skb(struct sk_buff *skb, unsigned int reason)
+{
+	kfree_skb_reason(skb, reason);
+}
+
+void rust_helper_udp_receive_drops_inc(struct sock *sk)
+{
+	udp_drops_inc(sk);
+}
+
+void rust_helper_udp_receive_owner(struct sock *sk, struct sk_buff *skb)
+{
+	WARN_ON_ONCE(!skb_set_owner_sk_safe(skb, sk));
+
+	/*
+	 * skb->dev still aliases the UDP rx dev_scratch. A BPF sockmap actor
+	 * must use skb->sk for lookup after this ownership transition.
+	 */
+	skb->dev = NULL;
+}
+
+void rust_helper_udp_receive_cond_resched(void)
+{
+	cond_resched();
+}
+
+void rust_helper_udp_receive_inc_stat(const struct net *net, unsigned int stat)
+{
+	switch (stat) {
+	case RUST_UDP_RECEIVE_STAT_CSUMERRORS:
+		__UDP_INC_STATS(net, UDP_MIB_CSUMERRORS);
+		break;
+	case RUST_UDP_RECEIVE_STAT_INERRORS:
+		__UDP_INC_STATS(net, UDP_MIB_INERRORS);
+		break;
+	case RUST_UDP_RECEIVE_STAT_RCVBUFERRORS:
+		__UDP_INC_STATS(net, UDP_MIB_RCVBUFERRORS);
+		break;
+	case RUST_UDP_RECEIVE_STAT_MEMERRORS:
+		__UDP_INC_STATS(net, UDP_MIB_MEMERRORS);
+		break;
+	case RUST_UDP_RECEIVE_STAT_INDATAGRAMS:
+		__UDP_INC_STATS(net, UDP_MIB_INDATAGRAMS);
+		break;
+	case RUST_UDP_RECEIVE_STAT_IGNOREDMULTI:
+		__UDP_INC_STATS(net, UDP_MIB_IGNOREDMULTI);
+		break;
+	}
+}
+
+const struct net *rust_helper_udp_receive_net(const struct sock *sk)
+{
+	return sock_net(sk);
+}
+
+bool rust_helper_udp_receive_peeking_with_offset(const struct sock *sk)
+{
+	return READ_ONCE(udp_sk(sk)->peeking_with_offset);
+}
+
+bool rust_helper_udp_receive_skb_shared(const struct sk_buff *skb)
+{
+	return skb_shared(skb);
+}
+
+void rust_helper_udp_receive_skb_orphan(struct sk_buff *skb)
+{
+	skb_orphan(skb);
+}
+
+void rust_helper_udp_receive_skb_defer_free(struct sk_buff *skb)
+{
+	skb_attempt_defer_free(skb);
+}
+
+bool rust_helper_udp_receive_skb_unref(struct sk_buff *skb)
+{
+	return skb_unref(skb);
+}
+
+bool rust_helper_udp_receive_skb_has_head_state(const struct sk_buff *skb)
+{
+	return udp_skb_has_head_state((struct sk_buff *)skb);
+}
+
+void rust_helper_udp_receive_skb_release_head_state(struct sk_buff *skb)
+{
+	skb_release_head_state(skb);
+}
+
+void rust_helper_udp_receive_consume_stateless(struct sk_buff *skb)
+{
+	__consume_stateless_skb(skb);
+}
+
+struct sk_buff *rust_helper_udp_receive_reader_peek(struct sock *sk)
+{
+	return skb_peek(&udp_sk(sk)->reader_queue);
+}
+
+void rust_helper_udp_receive_reader_lock(struct sock *sk)
+{
+	spin_lock_bh(&udp_sk(sk)->reader_queue.lock);
+}
+
+void rust_helper_udp_receive_reader_unlock(struct sock *sk)
+{
+	spin_unlock_bh(&udp_sk(sk)->reader_queue.lock);
+}
+
+bool rust_helper_udp_receive_producer_empty(struct sock *sk)
+{
+	return skb_queue_empty_lockless(&sk->sk_receive_queue);
+}
+
+void rust_helper_udp_receive_queue_lock(struct sock *sk)
+{
+	spin_lock(&sk->sk_receive_queue.lock);
+}
+
+void rust_helper_udp_receive_queue_unlock(struct sock *sk)
+{
+	spin_unlock(&sk->sk_receive_queue.lock);
+}
+
+void rust_helper_udp_receive_splice(struct sock *sk)
+{
+	skb_queue_splice_tail_init(&sk->sk_receive_queue,
+				   &udp_sk(sk)->reader_queue);
+}
+
+void rust_helper_udp_receive_unlink(struct sock *sk, struct sk_buff *skb)
+{
+	__skb_unlink(skb, &udp_sk(sk)->reader_queue);
+}
+
+bool rust_helper_udp_receive_checksum_complete(struct sk_buff *skb)
+{
+	return udp_lib_checksum_complete(skb);
+}
+
+void rust_helper_udp_receive_csum_unnecessary_set(struct sk_buff *skb)
+{
+	udp_skb_csum_unnecessary_set(skb);
+}
+
+int rust_helper_udp_receive_skb_truesize(const struct sk_buff *skb)
+{
+	return skb->truesize;
+}
+
+void rust_helper_udp_receive_rmem_release(struct sock *sk, unsigned int size,
+					  int partial, bool queue_locked)
+{
+	udp_rmem_release(sk, size, partial, queue_locked);
+}
+
+int rust_helper_udp_receive_queued_output(struct sock *sk)
+{
+	return sk_wmem_alloc_get(sk);
+}
+
+bool rust_helper_udp_receive_is_outq(int cmd)
+{
+	return cmd == SIOCOUTQ;
+}
+
+bool rust_helper_udp_receive_is_inq(int cmd)
+{
+	return cmd == SIOCINQ;
+}
+
+bool rust_helper_udp_receive_xfrm(struct sock *sk, struct sk_buff *skb)
+{
+	return xfrm4_policy_check(sk, XFRM_POLICY_IN, skb);
+}
+
+void rust_helper_udp_receive_netfilter_reset(struct sk_buff *skb)
+{
+	nf_reset_ct(skb);
+}
+
+bool rust_helper_udp_receive_encap_callable(struct sock *sk)
+{
+	return static_branch_unlikely(&udp_encap_needed_key) &&
+	       READ_ONCE(udp_sk(sk)->encap_type) &&
+	       READ_ONCE(udp_sk(sk)->encap_rcv);
+}
+
+int rust_helper_udp_receive_encap_call(struct sock *sk, struct sk_buff *skb)
+{
+	return udp_sk(sk)->encap_rcv(sk, skb);
+}
+
+bool rust_helper_udp_receive_filter_present(struct sock *sk)
+{
+	return rcu_access_pointer(sk->sk_filter);
+}
+
+unsigned int rust_helper_udp_receive_filter(struct sock *sk,
+					    struct sk_buff *skb)
+{
+	return sk_filter_trim_cap(sk, skb, sizeof(struct udphdr));
+}
+
+void rust_helper_udp_receive_pull_header(struct sk_buff *skb)
+{
+	udp_csum_pull_header(skb);
+}
+
+void rust_helper_udp_receive_pktinfo(struct sock *sk, struct sk_buff *skb)
+{
+	ipv4_pktinfo_prepare(sk, skb, true);
+}
+
+void rust_helper_udp_receive_queue_prepare(struct sock *sk, struct sk_buff *skb)
+{
+	if (inet_sk(sk)->inet_daddr) {
+		sock_rps_save_rxhash(sk, skb);
+		sk_mark_napi_id(sk, skb);
+		sk_incoming_cpu_update(sk);
+	} else {
+		sk_mark_napi_id_once(sk, skb);
+	}
+}
+
+int rust_helper_udp_receive_enqueue(struct sock *sk, struct sk_buff *skb)
+{
+	return __udp_enqueue_schedule_skb(sk, skb);
+}
+
+void rust_helper_udp_receive_trace_fail(int rc, struct sock *sk,
+					struct sk_buff *skb)
+{
+	trace_udp_fail_queue_rcv_skb(rc, sk, skb);
+}
+
+bool rust_helper_udp_receive_unexpected_gso(struct sock *sk,
+					    struct sk_buff *skb)
+{
+	return udp_unexpected_gso(sk, skb);
+}
+
+void rust_helper_udp_receive_gso_prepare(struct sk_buff *skb)
+{
+	BUILD_BUG_ON(sizeof(struct udp_skb_cb) > SKB_GSO_CB_OFFSET);
+	__skb_push(skb, -skb_mac_offset(skb));
+}
+
+struct sk_buff *rust_helper_udp_receive_gso_segment(struct sock *sk,
+						    struct sk_buff *skb)
+{
+	return udp_rcv_segment(sk, skb, true);
+}
+
+struct sk_buff *rust_helper_udp_receive_skb_next(const struct sk_buff *skb)
+{
+	return skb->next;
+}
+
+void rust_helper_udp_receive_segment_detach(struct sk_buff *skb)
+{
+	skb_mark_not_on_list(skb);
+}
+
+void rust_helper_udp_receive_segment_pull(struct sk_buff *skb)
+{
+	__skb_pull(skb, skb_transport_offset(skb));
+}
+
+void rust_helper_udp_receive_segment_csum(struct sk_buff *skb)
+{
+	udp_post_segment_fix_csum(skb);
+}
+
+void rust_helper_udp_receive_protocol_deliver(struct sk_buff *skb, int proto)
+{
+	ip_protocol_deliver_rcu(dev_net(skb->dev), skb, proto);
+}
+
+int rust_helper_udp_receive_csum_zero_check(struct sk_buff *skb)
+{
+	int check = udp_hdr(skb)->check;
+	int ret;
+
+	ret = (__force int)skb_checksum_init_zero_check(skb, IPPROTO_UDP, check,
+							inet_compute_pseudo);
+	return ret;
+}
+
+bool rust_helper_udp_receive_ip_summed_complete(const struct sk_buff *skb)
+{
+	return skb->ip_summed == CHECKSUM_COMPLETE;
+}
+
+bool rust_helper_udp_receive_csum_valid(const struct sk_buff *skb)
+{
+	return skb->csum_valid;
+}
+
+bool rust_helper_udp_receive_csum_complete_sw(const struct sk_buff *skb)
+{
+	return skb->csum_complete_sw;
+}
+
+void rust_helper_udp_receive_csum_complete_unset(struct sk_buff *skb)
+{
+	skb_checksum_complete_unset(skb);
+}
+
+void rust_helper_udp_receive_convert_csum(struct sock *sk, struct sk_buff *skb)
+{
+	if (inet_get_convert_csum(sk) && udp_hdr(skb)->check)
+		skb_checksum_try_convert(skb, IPPROTO_UDP, inet_compute_pseudo);
+}
+
+void rust_helper_udp_receive_mcast_walk(const struct net *net,
+					struct sk_buff *skb, __be32 saddr,
+					__be32 daddr,
+					rust_udp_receive_mcast_visitor visit,
+					void *ctx)
+{
+	struct udp_table *udptable = net->ipv4.udp_table;
+	unsigned int hash2, hash2_any, offset;
+	unsigned short hnum = ntohs(udp_hdr(skb)->dest);
+	unsigned short dest = udp_hdr(skb)->dest;
+	unsigned short source = udp_hdr(skb)->source;
+	struct sock *sk;
+	int dif = skb->dev->ifindex;
+	int sdif = inet_sdif(skb);
+	struct hlist_node *node;
+	struct udp_hslot *hslot;
+	bool use_hash2;
+
+	hash2_any = 0;
+	hash2 = 0;
+	hslot = udp_hashslot(udptable, net, hnum);
+	use_hash2 = hslot->count > 10;
+	offset = offsetof(typeof(*sk), sk_node);
+
+	if (use_hash2) {
+		hash2_any = ipv4_portaddr_hash(net, htonl(INADDR_ANY), hnum) &
+			    udptable->mask;
+		hash2 = ipv4_portaddr_hash(net, daddr, hnum) & udptable->mask;
+start_lookup:
+		hslot = &udptable->hash2[hash2].hslot;
+		offset = offsetof(typeof(*sk), __sk_common.skc_portaddr_node);
+	}
+
+	sk_for_each_entry_offset_rcu(sk, node, &hslot->head, offset) {
+		if (!__udp_is_mcast_sock((struct net *)net, sk, dest, daddr,
+					 source, saddr, dif, sdif, hnum))
+			continue;
+		if (!visit(ctx, sk))
+			return;
+	}
+
+	if (use_hash2 && hash2 != hash2_any) {
+		hash2 = hash2_any;
+		goto start_lookup;
+	}
+}
+
+struct sk_buff *rust_helper_udp_receive_clone(struct sk_buff *skb)
+{
+	return skb_clone(skb, GFP_ATOMIC);
+}
+
+void rust_helper_udp_receive_consume_skb(struct sk_buff *skb)
+{
+	consume_skb(skb);
+}
+
+#endif /* CONFIG_RUST_UDP_RECEIVE_STATE */

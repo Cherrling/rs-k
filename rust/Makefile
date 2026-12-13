@@ -1687,6 +1687,14 @@ rust_unexported_symbols := \
 	udp_push_pending_frames \
 	udp_flush_pending_frames \
 	udp_splice_eof \
+	udp_recvmsg \
+	udp_read_skb \
+	skb_consume_udp \
+	udp_ioctl \
+	rust_udp_csum_init \
+	rust_udp_first_packet_length \
+	rust_udp_unicast_deliver \
+	rust_udp_multicast_deliver \
 	tcp_rcv_established \
 	tcp_rcv_state_process \
 	tcp_v4_rcv \

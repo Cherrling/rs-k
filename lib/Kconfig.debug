@@ -4837,6 +4837,20 @@ config UDP_SEND_STATE_KUNIT_TEST
 
 	  If unsure, say N.
 
+config UDP_RECEIVE_STATE_KUNIT_TEST
+	bool "KUnit test for UDP datagram receive state" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y && INET
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit tests for UDP receive, peek, truncation,
+	  receive queue queries, datagram consumption, failure injection,
+	  and concurrent receive.
+
+	  The behavior cases run with either the C implementation or the native
+	  Rust implementation selected.
+
+	  If unsure, say N.
+
 config TCP_CONNECTION_CORE_KUNIT_TEST
 	bool "KUnit test for TCP connection and request state" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y && INET

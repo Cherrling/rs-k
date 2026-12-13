@@ -5242,6 +5242,31 @@ config RUST_UDP_SEND_STATE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_UDP_RECEIVE_STATE
+	bool "Rust implementation of UDP datagram receive state"
+	depends on RUST && INET
+	default y
+	help
+	  Use Rust to directly define IPv4 UDP message and skipped-packet
+	  receive, plus the shared IPv4 and IPv6 datagram consumption and receive
+	  queue query entries.
+
+	  Rust owns checksum validation, peek and truncation decisions,
+	  receive-memory release, queue retry, encapsulation fallback,
+	  unicast and multicast delivery, GSO retry, and receive error
+	  conversion.
+
+	  C retains socket, UDP, skb, queue, filter, checksum, callback, and
+	  layout primitives. C also retains locks, RCU, hash traversal, packet
+	  copy, filter evaluation, XFRM, netfilter, ICMP, statistics, and the
+	  complete fallback.
+
+	  The complete C implementation remains available when this option
+	  is disabled.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_TCP_CONNECTION_CORE
 	bool "Rust implementation of TCP connection and request state"
 	depends on RUST && INET

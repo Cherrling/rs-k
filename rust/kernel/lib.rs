@@ -676,6 +676,8 @@ pub mod types;
 pub mod uaccess;
 #[cfg(CONFIG_RUST_UDP_CORE)]
 mod udp_core;
+#[cfg(CONFIG_RUST_UDP_RECEIVE_STATE)]
+mod udp_receive_state;
 #[cfg(CONFIG_RUST_UDP_SEND_STATE)]
 mod udp_send_state;
 #[cfg(CONFIG_USB = "y")]

@@ -3516,6 +3516,74 @@ GPL-only export. ``udp_set_csum()`` retains its ordinary export. The helpers,
 Rust test controls, and KUnit suite remain unexported. The complete C
 implementation is selected by ``CONFIG_RUST_UDP_SEND_STATE=n``.
 
+UDP datagram receive state
+--------------------------
+
+The package document is :doc:`native-wave6-udp-receive-state`.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - Socket, UDP, skb, queue, and message layouts
+     - Networking
+     - Shared transport, copy, and receive data
+     - Focused, adjacent, and diagnostic matrices
+   * - Reader and producer queue locks
+     - Networking
+     - Existing FIFO splice and receive-memory contract
+     - Peek, truncate, ioctl, failure, and concurrent cases
+   * - Checksum and statistics primitives
+     - Networking
+     - Existing packet validation and error accounting contract
+     - Checksum retry, queue, and loopback cases
+   * - Packet copy and control-message publication
+     - Networking
+     - Existing message iterator, address, and cmsg ABI
+     - Receive, peek, truncate, and read-actor cases
+   * - XFRM, netfilter, filter, and encapsulation callbacks
+     - Networking
+     - Existing input policy and socket callback contract
+     - Queue admission and adjacent networking cases
+   * - Multicast hash traversal and RCU protection
+     - Networking
+     - Existing UDP table and socket lookup contract
+     - Multicast delivery and concurrent receive cases
+   * - GSO segmentation and protocol resubmission
+     - Networking
+     - Existing UDP segmentation and IP input contract
+     - GSO retry and adjacent receive cases
+   * - Complete C fallback
+     - Networking
+     - Disabled and C-only builds
+     - Fallback and C-only suites
+   * - Native test controls and KUnit suite
+     - Networking
+     - Observe events and consume injected failures
+     - Native focused suite
+
+The truncation risk is a copy that publishes the wrong message length or loses
+the peek offset. The checksum risk is a bad datagram that remains queued or
+charges receive memory twice.
+
+The ownership risk is an error path that returns without consuming the skb.
+The multicast risk is a clone without an owner after a resubmission result.
+The configuration risk is a helper dependency on the UDP core option.
+
+The seventy-five helpers must retain one field operation, queue operation,
+checksum operation, packet-copy operation, callback operation, statistics
+operation, skb transition, or platform ioctl operation. A helper must not own
+peek or truncation policy, retry ordering, delivery selection, error
+conversion, or final packet ownership.
+
+Four direct production entries and four internal production entries remain
+unexported. The helpers, Rust test controls, and KUnit suite remain unexported.
+The complete C implementation is selected by
+``CONFIG_RUST_UDP_RECEIVE_STATE=n``.
+
 Pending boundaries
 ------------------
 

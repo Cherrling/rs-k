@@ -81,6 +81,7 @@
 #include <linux/tcp-state-input-rust.h>
 #include <linux/tcp-v4-receive-rust.h>
 #include <linux/udp-core-rust.h>
+#include <linux/udp-receive-state-rust.h>
 #include <linux/udp-send-state-rust.h>
 #include <linux/blk-mq.h>
 #include <linux/blk_types.h>

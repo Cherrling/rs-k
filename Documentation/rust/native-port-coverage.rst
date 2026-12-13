@@ -1862,6 +1862,43 @@ Native UDP send and checksum state
   for each entry in every configuration class and a clean focused, adjacent,
   diagnostic, ABI, and symbol matrix.
 
+Native UDP datagram receive state
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-wave6-udp-receive-state`.
+
+  Rust directly defines ``udp_recvmsg()``, ``udp_read_skb()``,
+  ``skb_consume_udp()``, and ``udp_ioctl()``. Rust also owns receive queue
+  checksum retry, peek and truncation decisions, receive memory release,
+  encapsulation fallback, unicast and multicast delivery, GSO retry, enqueue
+  admission, and receive error conversion. C retains the socket, UDP, skb,
+  queue, flow, message, and address layouts, locks, RCU hash traversal, packet
+  copy, filters, XFRM, netfilter, checksum primitives, statistics, diagnostics,
+  and the complete fallback. Seventy-five narrow helpers expose one low-level
+  operation each.
+
+  Test: Native configurations pass nine focused cases at SMP4 and SMP1.
+  Fallback and C-only configurations pass seven cases. Coverage includes IPv4
+  and IPv6 loopback receive, peek, truncation and ``MSG_TRUNC`` length, queue
+  ioctls, read-actor delivery, copy and enqueue failure injection with
+  statistics, four concurrent workers, and stage counters. The Native adjacent
+  matrix passes ``udp_core`` (eight cases), ``udp_send_state`` (eight cases),
+  ``route_neigh_lifecycle`` (eight cases), ``network_rx_dispatch`` (fourteen
+  cases), and ``network_tx_qdisc`` (ten cases) at both CPU counts. Native,
+  fallback, and C-only symbol inspection show one definition for each direct
+  entry. Native Rust objects define the production entries, while native C
+  objects and fallback and C-only configurations define none of the Rust
+  production entries. All four direct and four internal production entries
+  remain unexported.
+
+  Risk: A truncation error can publish the wrong return length or lose the peek
+  offset. A checksum error can leave a bad packet queued or charge receive
+  memory twice. An ownership error can leak an skb after a copy, filter,
+  encapsulation, or queue failure. A multicast error can leave a clone
+  unowned. The exit condition is one production definition for each entry in
+  every configuration class and a clean focused, adjacent, diagnostic, symbol,
+  and ABI matrix.
+
 RT-mutex PI transition
   Status: ``migrated``.
 
