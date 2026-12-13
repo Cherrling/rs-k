@@ -1683,6 +1683,10 @@ rust_unexported_symbols := \
 	udp_skb_destructor \
 	udp_destruct_common \
 	udp_rcv \
+	udp_send_skb \
+	udp_push_pending_frames \
+	udp_flush_pending_frames \
+	udp_splice_eof \
 	tcp_rcv_established \
 	tcp_rcv_state_process \
 	tcp_v4_rcv \
@@ -2755,6 +2759,7 @@ rust_c_gpl_exports := \
 	validate_xmit_skb_list \
 	__udp4_lib_lookup \
 	udp4_lib_lookup \
+	udp4_hwcsum \
 	__inet_accept \
 	skb_append_pagefrags
 
@@ -2781,6 +2786,7 @@ rust_c_gpl_exports += \
 # Preserve the ordinary export class of these Rust-defined networking
 # entries.
 rust_non_gpl_exports += \
+	udp_set_csum \
 	kernel_bind \
 	kernel_connect \
 	inet_bind \

@@ -180,6 +180,7 @@ obj-$(CONFIG_NETWORK_RX_DISPATCH_KUNIT_TEST) += network_rx_dispatch_kunit.o
 obj-$(CONFIG_NETWORK_TX_QDISC_KUNIT_TEST) += network_tx_qdisc_kunit.o
 obj-$(CONFIG_ROUTE_NEIGH_LIFECYCLE_KUNIT_TEST) += route_neigh_lifecycle_kunit.o
 obj-$(CONFIG_UDP_CORE_KUNIT_TEST) += udp_core_kunit.o
+obj-$(CONFIG_UDP_SEND_STATE_KUNIT_TEST) += udp_send_state_kunit.o
 obj-$(CONFIG_TCP_CONNECTION_CORE_KUNIT_TEST) += tcp_connection_core_kunit.o
 obj-$(CONFIG_TCP_ESTABLISHED_INPUT_KUNIT_TEST) += tcp_established_input_kunit.o
 obj-$(CONFIG_TCP_STATE_INPUT_KUNIT_TEST) += tcp_state_input_kunit.o

@@ -3459,6 +3459,63 @@ Fifteen retain GPL-only exports. The helpers, Rust test controls, and KUnit suit
 remain unexported. The complete C implementation is selected by
 ``CONFIG_RUST_TIMEKEEPING_READ_STATE=n``.
 
+UDP send and checksum state
+---------------------------
+
+The package document is :doc:`native-wave6-udp-send-state`.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - Socket, UDP, skb, flow, and cork layouts
+     - Networking
+     - Shared transport and IP output data
+     - Focused, adjacent, and diagnostic matrices
+   * - GSO and checksum field publication
+     - Networking
+     - Existing skb and UDP transport contract
+     - GSO, no-check, partial, hardware, and software cases
+   * - Socket lock and IP output
+     - Networking
+     - Existing pending publication and transmit ownership contract
+     - Push, flush, splice, failure, and concurrent cases
+   * - Checksum, statistics, and diagnostic primitives
+     - Networking
+     - Existing packet checksum and error-reporting contract
+     - Linear and fragmented checksum, loopback, and failure cases
+   * - Complete C fallback
+     - Networking
+     - Disabled and C-only builds
+     - Fallback and C-only suites
+   * - Native test controls and KUnit suite
+     - Networking
+     - Observe events and consume injected failures
+     - Native focused suite
+
+The layout risk is a socket, UDP, skb, flow, or cork offset mismatch. The GSO
+risk is a segment size, count, or checksum policy that the IP output path cannot
+carry. The ownership risk is a validation error that returns without consuming
+the skb.
+
+The pending risk is a push or flush that resets state before the previous
+operation completes. The concurrency risk is a shared event counter that is
+not atomic. The export risk is a helper or test control that becomes visible
+to modules.
+
+The forty-three helpers must retain one field operation, layout operation,
+socket-lock operation, checksum operation, statistics operation, skb-drop
+operation, or IP-output operation. A helper must not own GSO validation,
+checksum selection, send error conversion, push, flush, or splice ordering.
+
+Four production entries remain unexported. ``udp4_hwcsum()`` retains its
+GPL-only export. ``udp_set_csum()`` retains its ordinary export. The helpers,
+Rust test controls, and KUnit suite remain unexported. The complete C
+implementation is selected by ``CONFIG_RUST_UDP_SEND_STATE=n``.
+
 Pending boundaries
 ------------------
 

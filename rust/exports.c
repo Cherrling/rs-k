@@ -51,6 +51,14 @@ _EXPORT_SYMBOL(ktime_get_coarse_ts64, "");
 
 #endif /* CONFIG_RUST_TIMEKEEPING_READ_STATE */
 
+#ifdef CONFIG_RUST_UDP_SEND_STATE
+#include <linux/udp-send-exports.h>
+
+_EXPORT_SYMBOL(udp4_hwcsum, "GPL");
+_EXPORT_SYMBOL(udp_set_csum, "");
+
+#endif /* CONFIG_RUST_UDP_SEND_STATE */
+
 #ifdef CONFIG_RUST_MM_LIFETIME_STATE
 
 _EXPORT_SYMBOL(mm_flags_test, "");

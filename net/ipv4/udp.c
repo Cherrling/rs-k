@@ -121,6 +121,7 @@
 #include <net/gro.h>
 #include <net/rps.h>
 #include <linux/udp-core-rust.h>
+#include <linux/udp-send-state-rust.h>
 
 struct udp_table udp_table __read_mostly;
 
@@ -1038,6 +1039,7 @@ out:
 /*
  * Throw away all pending data and cancel the corking. Socket is locked.
  */
+#ifndef CONFIG_RUST_UDP_SEND_STATE
 void udp_flush_pending_frames(struct sock *sk)
 {
 	struct udp_sock *up = udp_sk(sk);
@@ -1048,6 +1050,7 @@ void udp_flush_pending_frames(struct sock *sk)
 		ip_flush_pending_frames(sk);
 	}
 }
+#endif
 
 /**
  * 	udp4_hwcsum  -  handle outgoing HW checksumming
@@ -1056,6 +1059,7 @@ void udp_flush_pending_frames(struct sock *sk)
  *	@src:	source IP address
  *	@dst:	destination IP address
  */
+#ifndef CONFIG_RUST_UDP_SEND_STATE
 void udp4_hwcsum(struct sk_buff *skb, __be32 src, __be32 dst)
 {
 	struct udphdr *uh = udp_hdr(skb);
@@ -1203,10 +1207,12 @@ send:
 	}
 	return err;
 }
+#endif /* !CONFIG_RUST_UDP_SEND_STATE */
 
 /*
  * Push out all pending data as one UDP datagram. Socket is locked.
  */
+#ifndef CONFIG_RUST_UDP_SEND_STATE
 int udp_push_pending_frames(struct sock *sk)
 {
 	struct udp_sock  *up = udp_sk(sk);
@@ -1226,6 +1232,7 @@ out:
 	WRITE_ONCE(up->pending, 0);
 	return err;
 }
+#endif
 
 static int __udp_cmsg_send(struct cmsghdr *cmsg, u16 *gso_size)
 {
@@ -1539,6 +1546,7 @@ do_confirm:
 }
 EXPORT_SYMBOL(udp_sendmsg);
 
+#ifndef CONFIG_RUST_UDP_SEND_STATE
 void udp_splice_eof(struct socket *sock)
 {
 	struct sock *sk = sock->sk;
@@ -1552,6 +1560,7 @@ void udp_splice_eof(struct socket *sock)
 		udp_push_pending_frames(sk);
 	release_sock(sk);
 }
+#endif
 
 #define UDP_SKB_IS_STATELESS 0x80000000
 
@@ -4717,3 +4726,317 @@ void rust_helper_udp_log_checksum(const struct sk_buff *skb, __be32 saddr,
 }
 
 #endif /* CONFIG_RUST_UDP_CORE */
+
+#ifdef CONFIG_RUST_UDP_SEND_STATE
+
+#ifdef CONFIG_UDP_SEND_STATE_KUNIT_TEST
+static unsigned int rust_udp_send_test_failures;
+static unsigned int rust_udp_send_test_failure_count_value;
+static atomic_t rust_udp_send_test_events[RUST_UDP_SEND_EVENT_MAX];
+
+bool rust_helper_udp_send_test_failure(unsigned int stage)
+{
+	if (rust_udp_send_test_failures != stage)
+		return false;
+
+	rust_udp_send_test_failures = 0;
+	rust_udp_send_test_failure_count_value++;
+	return true;
+}
+
+void rust_udp_send_test_fail_next(unsigned int stage)
+{
+	rust_udp_send_test_failures = stage;
+}
+
+void rust_udp_send_test_reset(void)
+{
+	unsigned int event;
+
+	rust_udp_send_test_failures = 0;
+	rust_udp_send_test_failure_count_value = 0;
+	for (event = 0; event < RUST_UDP_SEND_EVENT_MAX; event++)
+		atomic_set(&rust_udp_send_test_events[event], 0);
+}
+
+unsigned int rust_udp_send_test_failure_count(void)
+{
+	return rust_udp_send_test_failure_count_value;
+}
+
+void rust_helper_udp_send_test_event(unsigned int event)
+{
+	if (event < RUST_UDP_SEND_EVENT_MAX)
+		atomic_inc(&rust_udp_send_test_events[event]);
+}
+
+unsigned int rust_udp_send_test_event_count(unsigned int event)
+{
+	return event < RUST_UDP_SEND_EVENT_MAX ?
+		       atomic_read(&rust_udp_send_test_events[event]) :
+		       0;
+}
+#endif
+
+struct sock *rust_helper_udp_send_skb_owner(const struct sk_buff *skb)
+{
+	return skb->sk;
+}
+
+unsigned short rust_helper_udp_send_sport(const struct sock *sk)
+{
+	return inet_sk(sk)->inet_sport;
+}
+
+unsigned short rust_helper_udp_send_dport(const struct flowi4 *fl4)
+{
+	return fl4->fl4_dport;
+}
+
+void rust_helper_udp_send_offsets(const struct sk_buff *skb, int *len,
+				  int *datalen)
+{
+	int offset = skb_transport_offset(skb);
+
+	*len = skb->len - offset;
+	*datalen = *len - sizeof(struct udphdr);
+}
+
+unsigned int rust_helper_udp_send_network_header_len(const struct sk_buff *skb)
+{
+	return skb_network_header_len(skb);
+}
+
+void rust_helper_udp_send_set_header(struct sk_buff *skb, unsigned short source,
+				     unsigned short dest, int len)
+{
+	struct udphdr *uh = udp_hdr(skb);
+
+	uh->source = source;
+	uh->dest = dest;
+	udp_set_len_short(uh, len);
+	uh->check = 0;
+}
+
+int rust_helper_udp_send_cork_gso_size(const struct inet_cork *cork)
+{
+	return cork->gso_size;
+}
+
+int rust_helper_udp_send_cork_fragsize(const struct inet_cork *cork)
+{
+	return cork->fragsize;
+}
+
+bool rust_helper_udp_send_no_check(const struct sock *sk)
+{
+	return sk->sk_no_check_tx;
+}
+
+bool rust_helper_udp_send_dst_xfrm(const struct sk_buff *skb)
+{
+	return dst_xfrm(skb_dst(skb));
+}
+
+void rust_helper_udp_send_set_gso(struct sk_buff *skb, int gso_size,
+				  unsigned int gso_segs)
+{
+	skb_shinfo(skb)->gso_size = gso_size;
+	skb_shinfo(skb)->gso_type = SKB_GSO_UDP_L4;
+	skb_shinfo(skb)->gso_segs = gso_segs;
+}
+
+bool rust_helper_udp_send_partial(const struct sk_buff *skb)
+{
+	return skb->ip_summed == CHECKSUM_PARTIAL;
+}
+
+void rust_helper_udp_send_set_none(struct sk_buff *skb)
+{
+	skb->ip_summed = CHECKSUM_NONE;
+}
+
+void rust_helper_udp_send_sw_csum(struct sk_buff *skb, __be32 saddr,
+				  __be32 daddr, int len)
+{
+	struct udphdr *uh = udp_hdr(skb);
+
+	uh->check = csum_tcpudp_magic(saddr, daddr, len, IPPROTO_UDP,
+				      udp_csum(skb));
+	if (uh->check == 0)
+		uh->check = CSUM_MANGLED_0;
+}
+
+int rust_helper_udp_send_emit(struct sock *sk, struct sk_buff *skb)
+{
+	return ip_send_skb(sock_net(sk), skb);
+}
+
+bool rust_helper_udp_send_recverr(const struct sock *sk)
+{
+	return inet_test_bit(RECVERR, sk);
+}
+
+void rust_helper_udp_send_count_sndbuf(struct sock *sk)
+{
+	UDP_INC_STATS(sock_net(sk), UDP_MIB_SNDBUFERRORS);
+}
+
+void rust_helper_udp_send_count_datagram(struct sock *sk)
+{
+	UDP_INC_STATS(sock_net(sk), UDP_MIB_OUTDATAGRAMS);
+}
+
+void rust_helper_udp_send_drop(struct sk_buff *skb)
+{
+	kfree_skb(skb);
+}
+
+void rust_helper_udp_hwcsum_offsets(const struct sk_buff *skb, int *offset,
+				    int *len, bool *fragmented)
+{
+	*offset = skb_transport_offset(skb);
+	*len = skb->len - *offset;
+	*fragmented = skb_has_frag_list(skb);
+}
+
+void rust_helper_udp_hwcsum_direct(struct sk_buff *skb, __be32 src, __be32 dst,
+				   int len)
+{
+	struct udphdr *uh = udp_hdr(skb);
+
+	skb->csum_start = skb_transport_header(skb) - skb->head;
+	skb->csum_offset = offsetof(struct udphdr, check);
+	uh->check = ~csum_tcpudp_magic(src, dst, len, IPPROTO_UDP, 0);
+}
+
+struct sk_buff *rust_helper_udp_skb_frag_list(const struct sk_buff *skb)
+{
+	return skb_shinfo(skb)->frag_list;
+}
+
+struct sk_buff *rust_helper_udp_skb_next(const struct sk_buff *skb)
+{
+	return skb->next;
+}
+
+__wsum rust_helper_udp_skb_frag_csum(const struct sk_buff *skb)
+{
+	return skb->csum;
+}
+
+int rust_helper_udp_skb_frag_len(const struct sk_buff *skb)
+{
+	return skb->len;
+}
+
+__wsum rust_helper_udp_csum_add(__wsum a, __wsum b)
+{
+	return csum_add(a, b);
+}
+
+__wsum rust_helper_udp_skb_checksum(const struct sk_buff *skb, int offset,
+				    int len, __wsum csum)
+{
+	return skb_checksum(skb, offset, len, csum);
+}
+
+void rust_helper_udp_hwcsum_frags(struct sk_buff *skb, __be32 src, __be32 dst,
+				  int len, __wsum csum)
+{
+	struct udphdr *uh = udp_hdr(skb);
+
+	skb->ip_summed = CHECKSUM_NONE;
+	uh->check = csum_tcpudp_magic(src, dst, len, IPPROTO_UDP, csum);
+	if (uh->check == 0)
+		uh->check = CSUM_MANGLED_0;
+}
+
+void rust_helper_udp_set_csum_zero(struct sk_buff *skb)
+{
+	udp_hdr(skb)->check = 0;
+}
+
+bool rust_helper_udp_skb_is_gso(const struct sk_buff *skb)
+{
+	return skb_is_gso(skb);
+}
+
+void rust_helper_udp_set_csum_gso(struct sk_buff *skb, __be32 saddr,
+				  __be32 daddr, int len)
+{
+	udp_hdr(skb)->check = ~udp_v4_check(len, saddr, daddr, 0);
+}
+
+void rust_helper_udp_set_csum_partial(struct sk_buff *skb, __be32 saddr,
+				      __be32 daddr, int len)
+{
+	struct udphdr *uh = udp_hdr(skb);
+
+	uh->check = 0;
+	uh->check = udp_v4_check(len, saddr, daddr, lco_csum(skb));
+	if (uh->check == 0)
+		uh->check = CSUM_MANGLED_0;
+}
+
+void rust_helper_udp_set_csum_prepare(struct sk_buff *skb, __be32 saddr,
+				      __be32 daddr, int len)
+{
+	skb->ip_summed = CHECKSUM_PARTIAL;
+	skb->csum_start = skb_transport_header(skb) - skb->head;
+	skb->csum_offset = offsetof(struct udphdr, check);
+	udp_hdr(skb)->check = ~udp_v4_check(len, saddr, daddr, 0);
+}
+
+bool rust_helper_udp_send_pending(const struct sock *sk)
+{
+	return READ_ONCE(udp_sk(sk)->pending);
+}
+
+bool rust_helper_udp_send_corked(const struct sock *sk)
+{
+	return udp_test_bit(CORK, sk);
+}
+
+void rust_helper_udp_send_reset(struct sock *sk)
+{
+	udp_sk(sk)->len = 0;
+	WRITE_ONCE(udp_sk(sk)->pending, 0);
+}
+
+void rust_helper_udp_send_ip_flush(struct sock *sk)
+{
+	ip_flush_pending_frames(sk);
+}
+
+struct flowi4 *rust_helper_udp_send_cork_flow(struct sock *sk)
+{
+	return &inet_sk(sk)->cork.fl.u.ip4;
+}
+
+struct inet_cork *rust_helper_udp_send_skb_cork(struct sock *sk)
+{
+	return &inet_sk(sk)->cork.base;
+}
+
+struct sk_buff *rust_helper_udp_send_finish(struct sock *sk, struct flowi4 *fl4)
+{
+	return ip_finish_skb(sk, fl4);
+}
+
+struct sock *rust_helper_udp_send_socket_sk(const struct socket *sock)
+{
+	return sock->sk;
+}
+
+void rust_helper_udp_send_lock(struct sock *sk)
+{
+	lock_sock(sk);
+}
+
+void rust_helper_udp_send_unlock(struct sock *sk)
+{
+	release_sock(sk);
+}
+
+#endif /* CONFIG_RUST_UDP_SEND_STATE */

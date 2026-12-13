@@ -5218,6 +5218,30 @@ config RUST_UDP_CORE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_UDP_SEND_STATE
+	bool "Rust implementation of UDP send and checksum state"
+	depends on RUST && INET
+	default y
+	help
+	  Use Rust to directly define IPv4 UDP datagram construction,
+	  checksum selection, send error recovery, cork completion, pending
+	  frame flush, and end-of-file splice.
+
+	  Rust owns UDP header construction, GSO validation and publication,
+	  hardware and software checksum selection, send-buffer error
+	  conversion, corked pending state, push ordering, and flush cleanup.
+
+	  C retains socket, UDP, skb, route, cork, option, and checksum layouts.
+	  C also retains socket locks, user copy, route lookup, IP output,
+	  checksum primitives, statistics helpers, diagnostics, and the complete
+	  fallback.
+
+	  The complete C implementation remains available when this option
+	  is disabled.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_TCP_CONNECTION_CORE
 	bool "Rust implementation of TCP connection and request state"
 	depends on RUST && INET

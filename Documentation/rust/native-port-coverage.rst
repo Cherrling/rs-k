@@ -1826,6 +1826,42 @@ Native timekeeping read state
   production definition for each entry in every configuration class and a clean
   focused, adjacent, diagnostic, ABI, and symbol matrix.
 
+Native UDP send and checksum state
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-wave6-udp-send-state`.
+
+  Rust directly defines ``udp_send_skb()``, ``udp_push_pending_frames()``,
+  ``udp_flush_pending_frames()``, ``udp_splice_eof()``, ``udp4_hwcsum()``, and
+  ``udp_set_csum()``. Rust owns UDP header construction, GSO size and segment
+  validation, checksum selection, send-buffer error conversion, corked pending
+  publication, push and flush ordering, splice completion, and fragment-list
+  checksum collection. C retains the socket, UDP, skb, flow, cork, and checksum
+  layouts, socket locks, user copy, route lookup, IP output, checksum
+  primitives, statistics, diagnostics, and the complete fallback. Forty-three
+  narrow helpers expose one low-level operation each.
+
+  Test: Native, KASAN, KCSAN, and PREEMPT_RT with lockdep pass eight focused
+  cases at SMP4 and SMP1. Fallback and C-only configurations pass seven cases.
+  Coverage includes loopback send, corked send, pending flush, splice
+  completion, linear hardware checksums, checksum policy, four concurrent
+  workers, failure injection, and event counters. The Native adjacent matrix
+  passes ``udp_core`` (eight cases), ``route_neigh_lifecycle`` (eight cases),
+  and ``network_tx_qdisc`` (ten cases) at both CPU counts.
+
+  Symbol inspection shows all six production entries in native
+  ``rust/kernel.o``. Native ``net/ipv4/udp.o`` defines none of them and retains
+  the helper boundary. Fallback and C-only retain the C definitions and no Rust
+  production definitions. Four entries remain unexported,
+  ``udp4_hwcsum()`` retains its GPL-only export, and ``udp_set_csum()`` retains
+  its ordinary export.
+
+  Risk: A GSO error can publish an unsupported segment size or count. A
+  checksum error can select the wrong policy. An ownership error can leak an
+  skb on validation failure. The exit condition is one production definition
+  for each entry in every configuration class and a clean focused, adjacent,
+  diagnostic, ABI, and symbol matrix.
+
 RT-mutex PI transition
   Status: ``migrated``.
 

@@ -4823,6 +4823,20 @@ config UDP_CORE_KUNIT_TEST
 
 	  If unsure, say N.
 
+config UDP_SEND_STATE_KUNIT_TEST
+	bool "KUnit test for UDP send and checksum state" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y && INET
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit tests for UDP datagram construction,
+	  loopback send, corked send, pending flush, splice completion,
+	  checksum selection, failure injection, and concurrent send.
+
+	  The behavior cases run with either the C implementation or the native
+	  Rust implementation selected.
+
+	  If unsure, say N.
+
 config TCP_CONNECTION_CORE_KUNIT_TEST
 	bool "KUnit test for TCP connection and request state" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y && INET
