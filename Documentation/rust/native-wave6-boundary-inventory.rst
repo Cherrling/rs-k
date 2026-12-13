@@ -3709,6 +3709,67 @@ entries, helpers, and Rust test controls remain unexported. The ordinary
 ``tcp_stream_memory_free()`` export is retained. The complete C implementation
 is selected by ``CONFIG_RUST_TCP_WRITE_QUEUE_STATE=n``.
 
+TCP loss detection and recovery state
+--------------------------------------
+
+The package document is :doc:`native-wave6-tcp-loss-recovery-state`.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - Socket, TCP, skb, and congestion-control layouts
+     - Networking
+     - Shared loss and recovery data
+     - Focused, adjacent, and diagnostic matrices
+   * - Timestamp-sorted and retransmit queues
+     - Networking
+     - Existing TCP queue storage and ordering
+     - RACK scan, NewReno, and concurrency cases
+   * - TCP skb loss and retransmit bits
+     - Networking
+     - Existing skb metadata contract
+     - Loss accounting and failure cases
+   * - Fragmentation and retransmit dispatch
+     - Networking
+     - Existing skb ownership and transmit primitives
+     - NewReno and RACK timeout cases
+   * - Congestion-control callbacks and statistics
+     - Networking
+     - Existing delivery and accounting contracts
+     - Recovery entry and diagnostic builds
+   * - RACK, retransmit, and RTO timers
+     - Networking
+     - Existing timer ownership
+     - Timeout and rearm cases
+   * - Complete C fallback
+     - Networking
+     - Disabled and C-only builds
+     - Fallback and C-only suites
+   * - Native test controls and KUnit suite
+     - Networking
+     - Observe stages and consume injected failures
+     - Native focused suite
+
+The accounting risk is a loss counter change before the retransmit hint, a
+double-counted retransmission, or a lost bit published after queue removal.
+The RACK risk is a reversed time comparison or a scan that crosses its sorted
+boundary. The recovery risk is a lost undo state, a skipped congestion update,
+or an early recovery publication.
+
+Rust treats the TCP socket as opaque. C field helpers keep lockdep and
+PREEMPT_RT layout variants aligned with their C callers.
+
+The helpers retain one field access, queue operation, statistics operation,
+timer operation, callback, or transport operation. They do not own loss
+transitions, RACK window selection, queue scans, NewReno selection, undo
+initialization, or recovery publication. The seven production entries,
+helpers, test controls, and KUnit suite remain unexported. The complete C
+implementation is selected by ``CONFIG_RUST_TCP_LOSS_RECOVERY_STATE=n``.
+
 Pending boundaries
 ------------------
 

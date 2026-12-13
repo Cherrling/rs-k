@@ -4201,6 +4201,30 @@ config RUST_TCP_RETRANSMIT_PATH
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_TCP_LOSS_RECOVERY_STATE
+	bool "Rust implementation of TCP loss detection and recovery state"
+	depends on INET && RUST && RUST_TCP_RETRANSMIT_PATH
+	default y
+	help
+	  Use Rust to directly define TCP loss bits, RACK queue scans,
+	  NewReno head selection, retransmission accounting, and recovery
+	  entry.
+
+	  Rust owns RACK reordering windows, timestamp timeout decisions,
+	  retransmit hints, RACK and NewReno loss publication, undo
+	  initialization, congestion-window reduction initialization, and
+	  recovery-state publication.
+
+	  C retains socket and skb layouts, layout-sensitive field access,
+	  queue and rbtree primitives, congestion-control callbacks,
+	  statistics arrays, fragmentation, timers, and transport operations.
+
+	  The complete C implementation remains available when this option is
+	  disabled.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_TCP_CLOSE_TIMERS
 	bool "Rust implementation of TCP close and timer policy"
 	depends on INET && RUST && RUST_TCP_RETRANSMIT_PATH

@@ -1956,6 +1956,33 @@ Native TCP write-queue and memory state
   one production definition for each entry in every configuration class and a
   clean focused, adjacent, diagnostic, symbol, and ABI matrix.
 
+Native TCP loss detection and recovery state
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-wave6-tcp-loss-recovery-state`.
+
+  Rust directly defines ``tcp_clear_retrans()``, ``tcp_mark_skb_lost()``,
+  ``tcp_rack_skb_timeout()``, ``tcp_rack_mark_lost()``,
+  ``tcp_rack_reo_timeout()``, ``tcp_newreno_mark_lost()``, and
+  ``tcp_enter_recovery()``. Rust owns loss-bit transitions, retransmit-hint
+  order, RACK window selection, timestamp-sorted scans, reordering timers,
+  NewReno head selection, undo initialization, retransmit accounting,
+  congestion-window reduction initialization, and recovery publication. C
+  retains socket, TCP, skb, congestion-control, timer, and statistics layouts
+  and primitives.
+
+  Test: Native configurations pass ten focused cases at SMP1 and SMP4.
+  Fallback and C-only configurations pass nine cases. Coverage includes
+  retransmit clearing, loss accounting, RACK timeout calculation, RACK queue
+  scans and boundary handling, reordering timeout, NewReno selection,
+  recovery entry, four concurrent workers, and nine one-shot failure stages.
+
+  Risk: A counter update can precede the retransmit hint. A RACK scan can
+  cross its sorted boundary or remove the wrong skb. Recovery entry can skip
+  undo or congestion state. The exit condition is one production definition
+  for each entry in every configuration class and a clean focused, adjacent,
+  diagnostic, symbol, and ABI matrix.
+
 RT-mutex PI transition
   Status: ``migrated``.
 

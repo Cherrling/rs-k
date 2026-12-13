@@ -78,6 +78,7 @@
 #include <net/inet_common.h>
 #include <linux/ipsec.h>
 #include <linux/tcp-established-input-rust.h>
+#include <linux/tcp-loss-recovery-state-rust.h>
 #include <linux/tcp-state-input-rust.h>
 #include <linux/socket-listen-accept-rust.h>
 #include <linux/unaligned.h>
@@ -1307,7 +1308,8 @@ static void tcp_check_sack_reordering(struct sock *sk, const u32 low_seq,
 		      ts ? LINUX_MIB_TCPTSREORDER : LINUX_MIB_TCPSACKREORDER);
 }
 
- /* This must be called before lost_out or retrans_out are updated
+#ifndef CONFIG_RUST_TCP_LOSS_RECOVERY_STATE
+/* This must be called before lost_out or retrans_out are updated
   * on a new loss, because we want to know if all skbs previously
   * known to be lost have already been retransmitted, indicating
   * that this newly lost skb is our next skb to retransmit.
@@ -1353,6 +1355,7 @@ void tcp_mark_skb_lost(struct sock *sk, struct sk_buff *skb)
 		tcp_notify_skb_loss_event(tp, skb);
 	}
 }
+#endif
 
 /* This procedure tags the retransmission queue when SACKs arrive.
  *
@@ -2492,6 +2495,7 @@ static inline void tcp_reset_reno_sack(struct tcp_sock *tp)
 	tp->sacked_out = 0;
 }
 
+#ifndef CONFIG_RUST_TCP_LOSS_RECOVERY_STATE
 void tcp_clear_retrans(struct tcp_sock *tp)
 {
 	tp->retrans_out = 0;
@@ -2504,6 +2508,7 @@ void tcp_clear_retrans(struct tcp_sock *tp)
 	tp->total_rto_recoveries = 0;
 	tp->total_rto_time = 0;
 }
+#endif
 
 static inline void tcp_init_undo(struct tcp_sock *tp)
 {
@@ -3177,6 +3182,7 @@ void tcp_simple_retransmit(struct sock *sk)
 	tcp_non_congestion_loss_retransmit(sk);
 }
 
+#ifndef CONFIG_RUST_TCP_LOSS_RECOVERY_STATE
 void tcp_enter_recovery(struct sock *sk, bool ece_ack)
 {
 	struct tcp_sock *tp = tcp_sk(sk);
@@ -3202,6 +3208,7 @@ void tcp_enter_recovery(struct sock *sk, bool ece_ack)
 	}
 	tcp_set_ca_state(sk, TCP_CA_Recovery);
 }
+#endif
 
 static void tcp_update_rto_time(struct tcp_sock *tp)
 {

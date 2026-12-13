@@ -290,6 +290,7 @@
 #include <linux/skb-lifecycle-rust.h>
 #include <linux/tcp-output-transition-rust.h>
 #include <linux/tcp-close-timers-rust.h>
+#include <linux/tcp-loss-recovery-state-rust.h>
 #include <linux/tcp-retransmit-path-rust.h>
 #include <linux/tcp-send-state-rust.h>
 #include <linux/tcp-write-queue-state-rust.h>

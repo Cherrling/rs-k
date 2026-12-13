@@ -606,6 +606,8 @@ mod skb_fragment_lifecycle;
 mod tcp_output_transition;
 #[cfg(CONFIG_RUST_TCP_CLOSE_TIMERS)]
 mod tcp_close_timers;
+#[cfg(CONFIG_RUST_TCP_LOSS_RECOVERY_STATE)]
+mod tcp_loss_recovery_state;
 #[cfg(CONFIG_RUST_TCP_RETRANSMIT_PATH)]
 mod tcp_retransmit_path;
 #[cfg(CONFIG_RUST_TCP_SEND_STATE)]

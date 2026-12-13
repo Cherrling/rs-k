@@ -1855,6 +1855,17 @@ rust_unexported_symbols := \
 	rust_tcp_retransmit_test_set_transport \
 	rust_tcp_retransmit_test_count \
 	rust_tcp_retransmit_test_failure_count \
+	tcp_clear_retrans \
+	tcp_mark_skb_lost \
+	tcp_rack_skb_timeout \
+	tcp_rack_mark_lost \
+	tcp_rack_reo_timeout \
+	tcp_newreno_mark_lost \
+	tcp_enter_recovery \
+	rust_tcp_loss_test_reset \
+	rust_tcp_loss_test_fail_next \
+	rust_tcp_loss_test_count \
+	rust_tcp_loss_test_failure_count \
 	__tcp_close \
 	tcp_close_state \
 	tcp_send_fin \

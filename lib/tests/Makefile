@@ -129,6 +129,7 @@ obj-$(CONFIG_TCP_OUTPUT_TRANSITION_KUNIT_TEST) += test_tcp_output_transition.o
 obj-$(CONFIG_TCP_SEND_STATE_KUNIT_TEST) += tcp_send_state_kunit.o
 obj-$(CONFIG_TCP_WRITE_QUEUE_STATE_KUNIT_TEST) += tcp_write_queue_state_kunit.o
 obj-$(CONFIG_TCP_RETRANSMIT_PATH_KUNIT_TEST) += test_tcp_retransmit_path.o
+obj-$(CONFIG_TCP_LOSS_RECOVERY_STATE_KUNIT_TEST) += test_tcp_loss_recovery_state.o
 obj-$(CONFIG_TCP_CLOSE_TIMERS_KUNIT_TEST) += test_tcp_close_timers.o
 obj-$(CONFIG_PAGE_FOLIO_RELEASE_KUNIT_TEST) += page_folio_release_kunit.o
 obj-$(CONFIG_PAGE_ALLOC_FREE_KUNIT_TEST) += page_alloc_free_kunit.o
