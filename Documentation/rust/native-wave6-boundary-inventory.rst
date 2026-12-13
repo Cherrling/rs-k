@@ -3653,6 +3653,62 @@ GPL-only exports. Helpers, Rust test controls, and the KUnit suite remain
 unexported. The complete C implementation is selected by
 ``CONFIG_RUST_TCP_SEND_STATE=n``.
 
+TCP write-queue and memory state
+--------------------------------
+
+The package document is :doc:`native-wave6-tcp-write-queue-state`.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - Socket, TCP, skb, and message layouts
+     - Networking
+     - Shared stream, queue, and socket data
+     - Focused, adjacent, and diagnostic matrices
+   * - Process-wide pressure and statistics
+     - Networking
+     - Existing advisory pressure and SNMP contract
+     - Pressure publication and duration cases
+   * - Stream memory and forward allocation
+     - Networking
+     - Existing socket memory-accounting contract
+     - Write-budget, threshold, and concurrent cases
+   * - TCP skb sequence, flags, and queue anchors
+     - Networking
+     - Existing TCP write-queue and skb metadata contract
+     - Entail, push, purge, and concurrent cases
+   * - Page-fragment and skb release primitives
+     - Networking
+     - Existing skb ownership and accounting contract
+     - Purge and failure-recovery cases
+   * - Complete C fallback
+     - Networking
+     - Disabled and C-only builds
+     - Fallback and C-only suites
+   * - Native test controls and KUnit suite
+     - Networking
+     - Observe stages and consume injected failures
+     - Native focused suite
+
+The pressure risk is a collision that loses the original duration start or
+reports the wrong statistic transition. The write-budget risk is a forced
+schedule that over-admits memory or leaves forward allocation stranded.
+
+The queue risk is publishing skb sequence or flags before ownership, or freeing
+a write skb after its queue anchor has been reused. The teardown risk is an
+order mismatch between write queue, retransmit queue, and timestamp anchors.
+
+The helpers retain one field read, field write, allocation, statistics,
+queue operation, or transport operation. They do not own pressure collision,
+write-budget fallback, queue publication order, or purge order. Six production
+entries, helpers, and Rust test controls remain unexported. The ordinary
+``tcp_stream_memory_free()`` export is retained. The complete C implementation
+is selected by ``CONFIG_RUST_TCP_WRITE_QUEUE_STATE=n``.
+
 Pending boundaries
 ------------------
 

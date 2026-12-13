@@ -4155,6 +4155,29 @@ config RUST_TCP_SEND_STATE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_TCP_WRITE_QUEUE_STATE
+	bool "Rust implementation of TCP write-queue and memory state"
+	depends on INET && RUST && RUST_TCP_OUTPUT_TRANSITION
+	default y
+	help
+	  Use Rust to directly define TCP memory-pressure publication,
+	  stream-memory admission, write-budget fallback, write-queue skb
+	  metadata, push marking, and write-queue purge ordering.
+
+	  Rust owns pressure collision and duration accounting, notsent
+	  low-water checks, forced write-memory fallback, skb sequence and flag
+	  initialization, queue publication and charging order, Nagle state
+	  clearing, idle-start checks, and complete queue teardown.
+
+	  C retains socket, TCP, skb, iterator, page-fragment, accounting,
+	  statistics, allocation, and transport layouts and primitives.
+
+	  The complete C implementation remains available when this option is
+	  disabled.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_TCP_RETRANSMIT_PATH
 	bool "Rust implementation of TCP retransmission transitions"
 	depends on INET && RUST && RUST_TCP_OUTPUT_TRANSITION

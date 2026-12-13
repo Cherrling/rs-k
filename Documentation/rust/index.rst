@@ -201,6 +201,7 @@ more details.
     native-wave6-udp-send-state
     native-wave6-udp-receive-state
     native-wave6-tcp-send-state
+    native-wave6-tcp-write-queue-state
     native-wave6-buddy-block-selection-state
     native-wave6-capability-transition-state
     native-wave6-cma-area-state

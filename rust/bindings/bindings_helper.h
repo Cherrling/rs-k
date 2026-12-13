@@ -292,6 +292,7 @@
 #include <linux/tcp-close-timers-rust.h>
 #include <linux/tcp-retransmit-path-rust.h>
 #include <linux/tcp-send-state-rust.h>
+#include <linux/tcp-write-queue-state-rust.h>
 #include <linux/prepare-signal-rust.h>
 #include <linux/binfmts.h>
 #include <linux/execve-transition-rust.h>

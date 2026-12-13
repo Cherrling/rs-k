@@ -1834,6 +1834,17 @@ rust_unexported_symbols := \
 	rust_tcp_send_test_fail_next \
 	rust_tcp_send_test_count \
 	rust_tcp_send_test_failure_count \
+	tcp_enter_memory_pressure \
+	tcp_leave_memory_pressure \
+	tcp_stream_memory_free \
+	tcp_wmem_schedule \
+	tcp_mark_push \
+	tcp_skb_entail \
+	tcp_write_queue_purge \
+	rust_tcp_write_queue_test_reset \
+	rust_tcp_write_queue_test_fail_next \
+	rust_tcp_write_queue_test_count \
+	rust_tcp_write_queue_test_failure_count \
 	__tcp_retransmit_skb \
 	tcp_retransmit_skb \
 	tcp_xmit_retransmit_queue \

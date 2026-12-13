@@ -1929,6 +1929,33 @@ Native TCP send admission and queue state
   in every configuration class and a clean focused, adjacent, diagnostic,
   symbol, and ABI matrix.
 
+Native TCP write-queue and memory state
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-wave6-tcp-write-queue-state`.
+
+  Rust directly defines ``tcp_enter_memory_pressure()``,
+  ``tcp_leave_memory_pressure()``, ``tcp_stream_memory_free()``,
+  ``tcp_wmem_schedule()``, ``tcp_mark_push()``, ``tcp_skb_entail()``, and
+  ``tcp_write_queue_purge()``. Rust owns pressure collision and duration
+  accounting, notsent low-water admission, forced write-memory fallback, skb
+  sequence and flag initialization, queue publication and charging order,
+  Nagle state clearing, idle-start checks, push marking, and queue teardown.
+  C retains socket, TCP, skb, page-fragment, accounting, statistics,
+  allocation, and transport layouts and primitives.
+
+  Test: Native configurations pass eight focused cases at SMP1 and SMP4.
+  Fallback and C-only configurations pass seven cases. Coverage includes
+  pressure publication, stream-memory thresholds, write-budget scheduling,
+  skb entail and metadata, push marking, queue purge, four concurrent workers,
+  and representative one-shot failure injection.
+
+  Risk: A pressure collision can lose duration accounting. A write-budget
+  error can over-admit or strand forward allocation. A queue error can publish
+  metadata before ownership or free an skb out of order. The exit condition is
+  one production definition for each entry in every configuration class and a
+  clean focused, adjacent, diagnostic, symbol, and ABI matrix.
+
 RT-mutex PI transition
   Status: ``migrated``.
 

@@ -276,6 +276,7 @@
 #include <linux/tcp-close-timers-rust.h>
 #include <linux/tcp-output-transition-rust.h>
 #include <linux/tcp-send-state-rust.h>
+#include <linux/tcp-write-queue-state-rust.h>
 #include <net/mptcp.h>
 #include <net/proto_memory.h>
 #include <net/xfrm.h>
@@ -325,6 +326,7 @@ struct percpu_counter tcp_sockets_allocated ____cacheline_aligned_in_smp;
 unsigned long tcp_memory_pressure __read_mostly;
 EXPORT_SYMBOL_GPL(tcp_memory_pressure);
 
+#ifndef CONFIG_RUST_TCP_WRITE_QUEUE_STATE
 void tcp_enter_memory_pressure(struct sock *sk)
 {
 	unsigned long val;
@@ -350,6 +352,7 @@ void tcp_leave_memory_pressure(struct sock *sk)
 		NET_ADD_STATS(sock_net(sk), LINUX_MIB_TCPMEMORYPRESSURESCHRONO,
 			      jiffies_to_msecs(jiffies - val));
 }
+#endif
 
 /* Convert seconds to retransmits based on initial and max timeout */
 static u8 secs_to_retrans(int seconds, int timeout, int rto_max)
@@ -509,6 +512,7 @@ static void tcp_tx_timestamp(struct sock *sk, struct sockcm_cookie *sockc)
  * This sends EPOLLOUT only if notsent_bytes is half the limit.
  * This mimics the strategy used in sock_def_write_space().
  */
+#ifndef CONFIG_RUST_TCP_WRITE_QUEUE_STATE
 bool tcp_stream_memory_free(const struct sock *sk, int wake)
 {
 	const struct tcp_sock *tp = tcp_sk(sk);
@@ -516,6 +520,7 @@ bool tcp_stream_memory_free(const struct sock *sk, int wake)
 
 	return (notsent_bytes << wake) < tcp_notsent_lowat(tp);
 }
+#endif
 EXPORT_SYMBOL(tcp_stream_memory_free);
 
 static bool tcp_stream_is_readable(struct sock *sk, int target)
@@ -685,17 +690,20 @@ int tcp_ioctl(struct sock *sk, int cmd, int *karg)
 	return 0;
 }
 
+#ifndef CONFIG_RUST_TCP_WRITE_QUEUE_STATE
 void tcp_mark_push(struct tcp_sock *tp, struct sk_buff *skb)
 {
 	TCP_SKB_CB(skb)->tcp_flags |= TCPHDR_PSH;
 	tp->pushed_seq = tp->write_seq;
 }
+#endif
 
 static inline bool forced_push(const struct tcp_sock *tp)
 {
 	return after(tp->write_seq, tp->pushed_seq + (tp->max_window >> 1));
 }
 
+#ifndef CONFIG_RUST_TCP_WRITE_QUEUE_STATE
 void tcp_skb_entail(struct sock *sk, struct sk_buff *skb)
 {
 	struct tcp_sock *tp = tcp_sk(sk);
@@ -713,6 +721,7 @@ void tcp_skb_entail(struct sock *sk, struct sk_buff *skb)
 
 	tcp_slow_start_after_idle_check(sk);
 }
+#endif
 
 static inline void tcp_mark_urg(struct tcp_sock *tp, int flags)
 {
@@ -1099,6 +1108,7 @@ static int tcp_downgrade_zcopy_pure(struct sock *sk, struct sk_buff *skb)
 }
 
 
+#ifndef CONFIG_RUST_TCP_WRITE_QUEUE_STATE
 int tcp_wmem_schedule(struct sock *sk, int copy)
 {
 	int left;
@@ -1115,6 +1125,7 @@ int tcp_wmem_schedule(struct sock *sk, int copy)
 		sk_forced_mem_schedule(sk, min(left, copy));
 	return min(copy, sk->sk_forward_alloc);
 }
+#endif
 
 void tcp_free_fastopen_req(struct tcp_sock *tp)
 {
@@ -4064,6 +4075,7 @@ static void tcp_rtx_queue_purge(struct sock *sk)
 	}
 }
 
+#ifndef CONFIG_RUST_TCP_WRITE_QUEUE_STATE
 void tcp_write_queue_purge(struct sock *sk)
 {
 	struct sk_buff *skb;
@@ -4079,6 +4091,154 @@ void tcp_write_queue_purge(struct sock *sk)
 	tcp_sk(sk)->packets_out = 0;
 	inet_csk(sk)->icsk_backoff = 0;
 }
+#endif
+
+#ifdef CONFIG_RUST_TCP_WRITE_QUEUE_STATE
+
+unsigned long rust_helper_tcp_write_queue_pressure(void)
+{
+	return READ_ONCE(tcp_memory_pressure);
+}
+
+unsigned long rust_helper_tcp_write_queue_pressure_now(void)
+{
+	return jiffies;
+}
+
+bool rust_helper_tcp_write_queue_try_pressure(struct sock *sk,
+					      unsigned long value)
+{
+	if (cmpxchg(&tcp_memory_pressure, 0, value))
+		return false;
+	NET_INC_STATS(sock_net(sk), LINUX_MIB_TCPMEMORYPRESSURES);
+	return true;
+}
+
+unsigned long rust_helper_tcp_write_queue_clear_pressure(void)
+{
+	return xchg(&tcp_memory_pressure, 0);
+}
+
+void rust_helper_tcp_write_queue_account_pressure(struct sock *sk,
+						  unsigned long start)
+{
+	NET_ADD_STATS(sock_net(sk), LINUX_MIB_TCPMEMORYPRESSURESCHRONO,
+		      jiffies_to_msecs(jiffies - start));
+}
+
+u32 rust_helper_tcp_write_queue_write_seq(const struct sock *sk)
+{
+	return READ_ONCE(tcp_sk(sk)->write_seq);
+}
+
+u32 rust_helper_tcp_write_queue_snd_nxt(const struct sock *sk)
+{
+	return READ_ONCE(tcp_sk(sk)->snd_nxt);
+}
+
+u32 rust_helper_tcp_write_queue_notsent_lowat(const struct sock *sk)
+{
+	return tcp_notsent_lowat(tcp_sk(sk));
+}
+
+bool rust_helper_tcp_write_queue_wmem_schedule(struct sock *sk, int copy)
+{
+	return sk_wmem_schedule(sk, copy);
+}
+
+int rust_helper_tcp_write_queue_wmem_min(const struct sock *sk)
+{
+	return READ_ONCE(sock_net(sk)->ipv4.sysctl_tcp_wmem[0]);
+}
+
+int rust_helper_tcp_write_queue_wmem_queued(const struct sock *sk)
+{
+	return READ_ONCE(sk->sk_wmem_queued);
+}
+
+void rust_helper_tcp_write_queue_force_schedule(struct sock *sk, int copy)
+{
+	sk_forced_mem_schedule(sk, copy);
+}
+
+int rust_helper_tcp_write_queue_forward_alloc(const struct sock *sk)
+{
+	return READ_ONCE(sk->sk_forward_alloc);
+}
+
+void rust_helper_tcp_write_queue_mark_push(struct sk_buff *skb)
+{
+	TCP_SKB_CB(skb)->tcp_flags |= TCPHDR_PSH;
+}
+
+void rust_helper_tcp_write_queue_set_pushed_seq(struct tcp_sock *tp)
+{
+	tp->pushed_seq = tp->write_seq;
+}
+
+void rust_helper_tcp_write_queue_init_skb(struct sk_buff *skb, u32 seq)
+{
+	TCP_SKB_CB(skb)->seq = seq;
+	TCP_SKB_CB(skb)->end_seq = seq;
+	TCP_SKB_CB(skb)->tcp_flags = TCPHDR_ACK;
+}
+
+void rust_helper_tcp_write_queue_clear_nagle_push(struct sock *sk)
+{
+	struct tcp_sock *tp = tcp_sk(sk);
+
+	if (tp->nonagle & TCP_NAGLE_PUSH)
+		tp->nonagle &= ~TCP_NAGLE_PUSH;
+}
+
+void rust_helper_tcp_write_queue_slow_start(struct sock *sk)
+{
+	tcp_slow_start_after_idle_check(sk);
+}
+
+void rust_helper_tcp_write_queue_stop_chrono(struct sock *sk)
+{
+	tcp_chrono_stop(sk, TCP_CHRONO_BUSY);
+}
+
+struct sk_buff *rust_helper_tcp_write_queue_dequeue(struct sock *sk)
+{
+	return __skb_dequeue(&sk->sk_write_queue);
+}
+
+void rust_helper_tcp_write_queue_anchor_cleanup(struct sk_buff *skb)
+{
+	tcp_skb_tsorted_anchor_cleanup(skb);
+}
+
+void rust_helper_tcp_write_queue_free_skb(struct sock *sk,
+					  struct sk_buff *skb)
+{
+	tcp_wmem_free_skb(sk, skb);
+}
+
+void rust_helper_tcp_write_queue_purge_rtx(struct sock *sk)
+{
+	tcp_rtx_queue_purge(sk);
+}
+
+void rust_helper_tcp_write_queue_reset_tsorted(struct sock *sk)
+{
+	INIT_LIST_HEAD(&tcp_sk(sk)->tsorted_sent_queue);
+}
+
+void rust_helper_tcp_write_queue_clear_hints(struct sock *sk)
+{
+	tcp_clear_all_retrans_hints(tcp_sk(sk));
+}
+
+void rust_helper_tcp_write_queue_reset_counters(struct sock *sk)
+{
+	tcp_sk(sk)->packets_out = 0;
+	inet_csk(sk)->icsk_backoff = 0;
+}
+
+#endif /* CONFIG_RUST_TCP_WRITE_QUEUE_STATE */
 
 int tcp_disconnect(struct sock *sk, int flags)
 {
