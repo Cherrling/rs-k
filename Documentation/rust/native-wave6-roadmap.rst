@@ -371,6 +371,8 @@ are recorded in :doc:`native-wave6-udp-send-state`,
 :doc:`native-wave6-tcp-loss-recovery-state`, and
 :doc:`native-wave6-socket-option-state`.
 
+The integrated Stage O gate is recorded in :doc:`native-wave6-stage-o`.
+
 Stage P: driver and power core state
 ------------------------------------
 

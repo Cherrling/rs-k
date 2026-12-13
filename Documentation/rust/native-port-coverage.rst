@@ -11684,6 +11684,16 @@ the Stage N suites. The production image passed SMP1 and SMP4 startup and the
 fast-reader symbol checks. Stage N is recorded in
 :doc:`native-wave6-stage-n`.
 
+The integrated Stage O gate reran all six Stage O suites in Native, Fallback,
+C-only, KASAN, KCSAN, and PREEMPT_RT with lockdep. Each configuration ran at
+SMP1 and SMP4. The 12 configuration and CPU cells selected 728 Stage O cases
+and passed all 728. The adjacent socket lifecycle, ownership, and TCP
+congestion suites passed 242 cases. KASAN, KCSAN, and lockdep reported no
+diagnostic in the Stage O or adjacent suites. The production image passed SMP1
+and SMP4 startup. The Rust and C object audit, unexported module probe, and
+disassembly checks passed. Stage O is recorded in
+:doc:`native-wave6-stage-o`.
+
 Pending inventory
 -----------------
 

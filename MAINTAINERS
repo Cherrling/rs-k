@@ -24619,6 +24619,7 @@ F:	Documentation/rust/native-wave6-stage-k.rst
 F:	Documentation/rust/native-wave6-stage-l.rst
 F:	Documentation/rust/native-wave6-stage-m.rst
 F:	Documentation/rust/native-wave6-stage-n.rst
+F:	Documentation/rust/native-wave6-stage-o.rst
 F:	Documentation/rust/native-wave6-swap-slot-state.rst
 F:	Documentation/rust/native-wave6-tcp-loss-recovery-state.rst
 F:	Documentation/rust/native-wave6-tcp-send-state.rst
