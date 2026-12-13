@@ -23,6 +23,7 @@ CFLAGS_REMOVE_helpers/helpers.o = -Wmissing-prototypes -Wmissing-declarations
 
 always-$(CONFIG_RUST) += bindings/bindings_generated.rs bindings/bindings_helpers_generated.rs
 obj-$(CONFIG_RUST) += bindings.o pin_init.o kernel.o
+obj-$(CONFIG_RUST_TIMEKEEPING_READ_STATE) += timekeeping_fast_read_state.o
 always-$(CONFIG_RUST) += exports_bindings_generated.h exports_kernel_generated.h
 
 always-$(CONFIG_RUST) += uapi/uapi_generated.rs
@@ -2579,6 +2580,21 @@ rust_unexported_symbols := \
 	rust_tick_broadcast_test_failure_count \
 	rust_tick_broadcast_test_fail_next \
 	rust_tick_broadcast_test_observe_all \
+	__ktime_get_real_seconds \
+	ktime_get_coarse_real_ts64_mg \
+	ktime_get_real_ts64_mg \
+	ktime_get_update_offsets_now \
+	timekeeping_read_test_offset_time \
+	timekeeping_read_test_leap_offset \
+	timekeeping_read_test_multigrain_pick \
+	rust_timekeeping_read_test_reset \
+	rust_timekeeping_read_test_count \
+	rust_timekeeping_read_test_failure_count \
+	rust_timekeeping_read_test_fail_next \
+	rust_timekeeping_read_test_observe_all \
+	rust_timekeeping_read_test_record_stage \
+	rust_timekeeping_read_test_fail_requested \
+	rust_timekeeping_read_test_failure \
 	rust_posix_cpu_timer_state_test_reset \
 	rust_posix_cpu_timer_state_test_count \
 	rust_posix_cpu_timer_state_test_failure_count \
@@ -2808,6 +2824,13 @@ rust_non_gpl_exports += \
 rust_non_gpl_exports += \
 	sync_inode_metadata \
 	write_inode_now
+
+# Preserve the ordinary export class of native timekeeping read entries.
+rust_non_gpl_exports += \
+	ktime_get_real_ts64 \
+	ktime_get_raw_ts64 \
+	ktime_get_coarse_real_ts64 \
+	ktime_get_coarse_ts64
 
 rust_exports = $(NM) -p --defined-only $(1) | awk '$$2~/(T|R|D|B)/ && $$3!~/__(pfx|cfi|odr_asan)/ { printf $(2),$$3 }'
 rust_auto_export_skip := $(rust_non_gpl_exports) $(rust_c_gpl_exports) \
@@ -3048,6 +3071,16 @@ $(obj)/kernel.o: private rustc_target_flags = --extern ffi --extern pin_init \
 $(obj)/kernel.o: $(src)/kernel/lib.rs $(obj)/build_error.o $(obj)/pin_init.o \
     $(obj)/$(libmacros_name) $(obj)/bindings.o $(obj)/uapi.o \
     $(obj)/zerocopy.o $(obj)/$(libzerocopy_derive_name) FORCE
+	+$(call if_changed_rule,rustc_library)
+
+# Rust has no per-function notrace marker. Compile the NMI-safe readers
+# without patchable function entries to retain that contract.
+$(obj)/timekeeping_fast_read_state.o: private skip_gendwarfksyms = 1
+$(obj)/timekeeping_fast_read_state.o: private rustc_target_flags = \
+    --extern ffi --extern pin_init --extern bindings \
+    -Zpatchable-function-entry=0
+$(obj)/timekeeping_fast_read_state.o: $(src)/timekeeping_fast_read_state.rs \
+    $(obj)/bindings.o $(obj)/pin_init.o $(obj)/ffi.o FORCE
 	+$(call if_changed_rule,rustc_library)
 
 ifdef CONFIG_JUMP_LABEL

@@ -2770,6 +2770,20 @@ config TICK_BROADCAST_STATE_KUNIT_TEST
 
 	  If unsure, say N.
 
+config TIMEKEEPING_READ_STATE_KUNIT_TEST
+	bool "KUnit test for timekeeping read state" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit tests for fast, protected, coarse,
+	  multigrain, seconds, and hrtimer timekeeping readers. The tests
+	  exercise sequential and concurrent reads and native failure stages.
+
+	  The tests run with either the C timekeeping implementation or the
+	  native Rust implementation selected.
+
+	  If unsure, say N.
+
 config HRTIMER_KUNIT_TEST
 	bool "KUnit test for hrtimer queue state" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y

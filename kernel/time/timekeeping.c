@@ -20,6 +20,7 @@
 #include <linux/syscore_ops.h>
 #include <linux/tick.h>
 #include <linux/time.h>
+#include <linux/timekeeping-read-state-rust.h>
 #include <linux/timex.h>
 #include <linux/timekeeper_internal.h>
 
@@ -483,6 +484,126 @@ static __always_inline u64 timekeeping_get_ns(const struct tk_read_base *tkr)
 	return timekeeping_cycles_to_ns(tkr, tk_clock_read(tkr));
 }
 
+#ifdef CONFIG_RUST_TIMEKEEPING_READ_STATE
+struct timekeeper *notrace rust_helper_tk_timekeeper(void)
+{
+	return &tk_core.timekeeper;
+}
+
+struct tk_read_base *rust_helper_tk_read_base(bool raw)
+{
+	return raw ? &tk_core.timekeeper.tkr_raw : &tk_core.timekeeper.tkr_mono;
+}
+
+static struct tk_fast *notrace rust_tk_fast(bool raw_clock)
+{
+	return raw_clock ? &tk_fast_raw : &tk_fast_mono;
+}
+
+unsigned int notrace rust_helper_tk_fast_seq_begin(bool raw_clock, bool raw_seq)
+{
+	struct tk_fast *tkf = rust_tk_fast(raw_clock);
+
+	return raw_seq ? raw_read_seqcount_latch(&tkf->seq) :
+			 read_seqcount_latch(&tkf->seq);
+}
+
+bool notrace rust_helper_tk_fast_seq_retry(bool raw_clock, bool raw_seq,
+					   unsigned int seq)
+{
+	struct tk_fast *tkf = rust_tk_fast(raw_clock);
+
+	return raw_seq ? raw_read_seqcount_latch_retry(&tkf->seq, seq) :
+			 read_seqcount_latch_retry(&tkf->seq, seq);
+}
+
+struct tk_read_base *notrace rust_helper_tk_fast_base(bool raw_clock,
+						      unsigned int seq)
+{
+	return rust_tk_fast(raw_clock)->base + (seq & 0x01);
+}
+
+unsigned int rust_helper_tk_seq_begin(void)
+{
+	return read_seqcount_begin(&tk_core.seq);
+}
+
+bool rust_helper_tk_seq_retry(unsigned int seq)
+{
+	return read_seqcount_retry(&tk_core.seq, seq);
+}
+
+u64 notrace rust_helper_timekeeping_get_ns(const struct tk_read_base *tkr)
+{
+	return timekeeping_get_ns(tkr);
+}
+
+ktime_t rust_helper_tk_offset(enum tk_offsets offs)
+{
+	switch (offs) {
+	case TK_OFFS_REAL:
+		return READ_ONCE(tk_core.timekeeper.offs_real);
+	case TK_OFFS_BOOT:
+		return READ_ONCE(tk_core.timekeeper.offs_boot);
+	case TK_OFFS_TAI:
+		return READ_ONCE(tk_core.timekeeper.offs_tai);
+	default:
+		return 0;
+	}
+}
+
+struct timespec64 rust_helper_tk_xtime_coarse(void)
+{
+	return tk_xtime_coarse(&tk_core.timekeeper);
+}
+
+void rust_helper_timekeeping_warn(bool warn)
+{
+	WARN_ON(warn);
+}
+
+bool rust_helper_timekeeping_suspended(void)
+{
+	return READ_ONCE(timekeeping_suspended);
+}
+
+u64 noinstr rust_helper_tk_real_seconds(void)
+{
+	return READ_ONCE(tk_core.timekeeper.xtime_sec);
+}
+
+ktime_t rust_helper_tk_mg_floor_read(void)
+{
+	return atomic64_read(&mg_floor);
+}
+
+bool rust_helper_tk_mg_floor_try_update(ktime_t *old, ktime_t new)
+{
+	return atomic64_try_cmpxchg(&mg_floor, old, new);
+}
+
+void rust_helper_timekeeping_inc_mg_floor_swaps(void)
+{
+	timekeeping_inc_mg_floor_swaps();
+}
+
+ktime_t rust_helper_tk_timespec_to_ktime(struct timespec64 ts)
+{
+	return timespec64_to_ktime(ts);
+}
+
+struct timespec64 rust_helper_tk_ktime_to_timespec(ktime_t kt)
+{
+	return ktime_to_timespec64(kt);
+}
+
+void rust_helper_tk_set_normalized_timespec(struct timespec64 *ts, time64_t sec,
+					    s64 nsec)
+{
+	set_normalized_timespec64(ts, sec, nsec);
+}
+#endif /* CONFIG_RUST_TIMEKEEPING_READ_STATE */
+
 /**
  * update_fast_timekeeper - Update the fast and NMI safe monotonic timekeeper.
  * @tkr: Timekeeping readout base from which we take the update
@@ -518,6 +639,7 @@ static void update_fast_timekeeper(const struct tk_read_base *tkr,
 	write_seqcount_latch_end(&tkf->seq);
 }
 
+#ifndef CONFIG_RUST_TIMEKEEPING_READ_STATE
 static __always_inline u64 __ktime_get_fast_ns(struct tk_fast *tkf)
 {
 	struct tk_read_base *tkr;
@@ -655,6 +777,7 @@ u64 ktime_get_real_fast_ns(void)
 	return baser + delta;
 }
 EXPORT_SYMBOL_GPL(ktime_get_real_fast_ns);
+#endif /* !CONFIG_RUST_TIMEKEEPING_READ_STATE */
 
 /**
  * halt_fast_timekeeper - Prevent fast timekeeper from accessing clocksource.
@@ -969,6 +1092,7 @@ bool ktime_expiry_to_cycles(enum clocksource_ids id, ktime_t expires_ns, u64 *cy
  *
  * Returns the time of day in a timespec64 (WARN if suspended).
  */
+#ifndef CONFIG_RUST_TIMEKEEPING_READ_STATE
 void ktime_get_real_ts64(struct timespec64 *ts)
 {
 	struct timekeeper *tk = &tk_core.timekeeper;
@@ -1051,7 +1175,6 @@ ktime_t ktime_get_with_offset(enum tk_offsets offs)
 	} while (read_seqcount_retry(&tk_core.seq, seq));
 
 	return ktime_add_ns(base, nsecs);
-
 }
 EXPORT_SYMBOL_GPL(ktime_get_with_offset);
 
@@ -1219,6 +1342,7 @@ noinstr time64_t __ktime_get_real_seconds(void)
 
 	return READ_ONCE(tk->xtime_sec);
 }
+#endif /* !CONFIG_RUST_TIMEKEEPING_READ_STATE */
 
 static inline u64 tk_clock_read_snapshot(const struct tk_read_base *tkr,
 					 struct clocksource_hw_snapshot *chs)
@@ -1925,6 +2049,7 @@ int timekeeping_notify(struct clocksource *clock)
  *
  * Returns the raw monotonic time (completely un-modified by ntp)
  */
+#ifndef CONFIG_RUST_TIMEKEEPING_READ_STATE
 void ktime_get_raw_ts64(struct timespec64 *ts)
 {
 	struct timekeeper *tk = &tk_core.timekeeper;
@@ -1942,6 +2067,7 @@ void ktime_get_raw_ts64(struct timespec64 *ts)
 	timespec64_add_ns(ts, nsecs);
 }
 EXPORT_SYMBOL(ktime_get_raw_ts64);
+#endif /* !CONFIG_RUST_TIMEKEEPING_READ_STATE */
 
 /**
  * timekeeping_valid_for_hres - Check if timekeeping is suitable for hres
@@ -2695,6 +2821,7 @@ void update_wall_time(void)
  * basically means that however wrong your real time clock is at boot time,
  * you get the right time here).
  */
+#ifndef CONFIG_RUST_TIMEKEEPING_READ_STATE
 void getboottime64(struct timespec64 *ts)
 {
 	struct timekeeper *tk = &tk_core.timekeeper;
@@ -2822,6 +2949,7 @@ void ktime_get_coarse_ts64(struct timespec64 *ts)
 				  now.tv_nsec + mono.tv_nsec);
 }
 EXPORT_SYMBOL(ktime_get_coarse_ts64);
+#endif /* !CONFIG_RUST_TIMEKEEPING_READ_STATE */
 
 /*
  * Must hold jiffies_lock
@@ -2845,6 +2973,7 @@ void do_timer(unsigned long ticks)
  *
  * Called from hrtimer_interrupt() or retrigger_next_event()
  */
+#ifndef CONFIG_RUST_TIMEKEEPING_READ_STATE
 ktime_t ktime_get_update_offsets_now(u32 *cwsseq, ktime_t *offs_real,
 				     ktime_t *offs_boot, ktime_t *offs_tai)
 {
@@ -2876,6 +3005,7 @@ ktime_t ktime_get_update_offsets_now(u32 *cwsseq, ktime_t *offs_real,
 
 	return base;
 }
+#endif /* !CONFIG_RUST_TIMEKEEPING_READ_STATE */
 
 /*
  * timekeeping_validate_timex - Ensures the timex is ok for use in do_adjtimex

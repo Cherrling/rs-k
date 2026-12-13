@@ -24569,6 +24569,7 @@ F:	Documentation/rust/native-wave6-address-space-state.rst
 F:	Documentation/rust/native-wave6-alarmtimer-state.rst
 F:	Documentation/rust/native-wave6-clocksource-watchdog-state.rst
 F:	Documentation/rust/native-wave6-tick-broadcast-state.rst
+F:	Documentation/rust/native-wave6-timekeeping-read-state.rst
 F:	Documentation/rust/native-wave6-posix-cpu-timer-state.rst
 F:	Documentation/rust/native-wave6-audit-syscall-state.rst
 F:	Documentation/rust/native-wave6-bio-integrity-state.rst

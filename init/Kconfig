@@ -5821,6 +5821,23 @@ config RUST_TICK_BROADCAST_STATE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_TIMEKEEPING_READ_STATE
+	bool "Rust implementation of timekeeping read state"
+	depends on RUST
+	default y
+	help
+	  Use Rust to directly define fast, realtime, monotonic, raw, coarse,
+	  offset, multigrain, seconds, and hrtimer timekeeping readers.
+
+	  Rust owns latch and seqcount retry sequencing, readout selection,
+	  aggregate conversion, multigrain floor ordering, and offset refresh.
+
+	  Timekeeper layouts, clocksource conversion, seqcount primitives,
+	  atomic access, warning emission, and the complete fallback remain in C.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_POSIX_ITIMER_STATE
 	bool "Rust implementation of POSIX interval timer state"
 	depends on RUST_ITIMER

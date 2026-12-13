@@ -1783,6 +1783,49 @@ Native timer tick broadcast state
   each entry in every configuration class and a clean focused, adjacent,
   diagnostic, ABI, and symbol matrix.
 
+Native timekeeping read state
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-wave6-timekeeping-read-state`.
+
+  Rust directly defines ``ktime_get_mono_fast_ns()``,
+  ``ktime_get_raw_fast_ns()``, ``ktime_get_boot_fast_ns()``,
+  ``ktime_get_tai_fast_ns()``, ``ktime_get_real_fast_ns()``,
+  ``ktime_get_real_ts64()``, ``ktime_get()``,
+  ``ktime_get_resolution_ns()``, ``ktime_get_with_offset()``,
+  ``ktime_get_coarse_with_offset()``, ``ktime_mono_to_any()``,
+  ``ktime_get_raw()``, ``ktime_get_ts64()``, ``ktime_get_seconds()``,
+  ``ktime_get_real_seconds()``, ``__ktime_get_real_seconds()``,
+  ``ktime_get_raw_ts64()``, ``getboottime64()``,
+  ``ktime_get_coarse_real_ts64()``,
+  ``ktime_get_coarse_real_ts64_mg()``,
+  ``ktime_get_real_ts64_mg()``, ``ktime_get_coarse_ts64()``, and
+  ``ktime_get_update_offsets_now()``. Rust owns fast latch retry, protected
+  snapshots, clock-domain selection, coarse and multigrain ordering, seconds
+  access, and hrtimer offset refresh. C retains the shared layouts, clocksource
+  conversion, seqcount and latch primitives, raw atomic access, warning
+  emission, scalar conversion, and the complete fallback. Nineteen narrow
+  helpers expose one low-level operation each.
+
+  Test: Native, KASAN, KCSAN, and PREEMPT_RT with lockdep pass seven focused
+  cases at SMP4 and SMP1. Fallback and C-only configurations pass five cases.
+  Coverage includes NMI-safe fast paths, timespec representations, wall offsets,
+  multigrain ordering, four concurrent workers, failure injection, and stage
+  counters.
+
+  Symbol inspection shows all twenty-three production entries in native Rust
+  objects. The five fast readers use a separate Rust object without patchable
+  function entries. Fallback and C-only retain the C definitions and no Rust
+  production definitions. Four entries remain unexported, four retain ordinary
+  exports, and fifteen retain GPL-only exports. Native export metadata stays in
+  ``rust/exports.c``.
+
+  Risk: An instrumented fast reader can break NMI use. A sequence error can
+  publish an invalid snapshot. A multigrain error can move time backward. A
+  no-instrument error can recurse through diagnostics. The exit condition is one
+  production definition for each entry in every configuration class and a clean
+  focused, adjacent, diagnostic, ABI, and symbol matrix.
+
 RT-mutex PI transition
   Status: ``migrated``.
 

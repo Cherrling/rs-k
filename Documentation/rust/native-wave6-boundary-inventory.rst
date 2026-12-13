@@ -3399,6 +3399,66 @@ retains its existing GPL-only export. The helpers, Rust test controls, and
 KUnit suite remain unexported. The complete C implementation is selected by
 ``CONFIG_RUST_TICK_BROADCAST_STATE=n``.
 
+Timekeeping read state
+----------------------
+
+The package document is :doc:`native-wave6-timekeeping-read-state`.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - Core and fast timekeeper layouts
+     - Time
+     - Shared readout bases, offsets, coarse values, and multigrain floor
+     - Focused, adjacent, and diagnostic matrices
+   * - Clocksource read and conversion
+     - Time and Architecture
+     - Existing counter, modulus, and nanosecond conversion contract
+     - Fast, protected, and concurrent read cases
+   * - Seqcount and latch primitives
+     - Time and Locking
+     - Existing protected snapshot and NMI-safe publication ordering
+     - Forward progress, concurrency, and diagnostic cases
+   * - Raw atomic access and warning emission
+     - Time and Locking
+     - Existing multigrain ownership, suspended warning, and no-instrument rules
+     - Multigrain, suspended, and failure cases
+   * - Scalar time conversion and fallback
+     - Time
+     - Bounded arithmetic and the complete C implementation
+     - Representation, fallback, and C-only cases
+   * - Native test controls and KUnit suite
+     - Time
+     - Observe stages and consume injected failures
+     - Native focused suite
+
+The NMI risk is a fast reader or helper that does not retain the ``notrace``
+contract. The sequence risk is a protected reader that publishes before its
+sequence validates.
+
+The multigrain risk is reversed floor ordering or a stale losing compare-and-swap
+value. The offset risk is a missed clock-was-set update or an early leap-second
+adjustment.
+
+The no-instrument risk is an instrumentation call from
+``__ktime_get_real_seconds()``. The export risk is a helper or test control that
+becomes visible to modules.
+
+The nineteen helper entry points must retain one field operation, pointer
+operation, sequence operation, atomic operation, warning operation, scalar
+conversion, or clocksource operation. A helper must not own fast-reader retry,
+clock-domain selection, multigrain comparison, hrtimer offset refresh, or failure
+policy.
+
+Four production entries remain unexported. Four retain ordinary exports.
+Fifteen retain GPL-only exports. The helpers, Rust test controls, and KUnit suite
+remain unexported. The complete C implementation is selected by
+``CONFIG_RUST_TIMEKEEPING_READ_STATE=n``.
+
 Pending boundaries
 ------------------
 

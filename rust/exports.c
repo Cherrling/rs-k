@@ -35,6 +35,22 @@
 #include "exports_helpers_generated.h"
 #endif
 
+#ifdef CONFIG_RUST_TIMEKEEPING_READ_STATE
+#include <linux/timekeeping-read-exports.h>
+
+EXPORT_SYMBOL_RUST_GPL(ktime_get_mono_fast_ns);
+EXPORT_SYMBOL_RUST_GPL(ktime_get_raw_fast_ns);
+EXPORT_SYMBOL_RUST_GPL(ktime_get_boot_fast_ns);
+EXPORT_SYMBOL_RUST_GPL(ktime_get_tai_fast_ns);
+EXPORT_SYMBOL_RUST_GPL(ktime_get_real_fast_ns);
+
+_EXPORT_SYMBOL(ktime_get_real_ts64, "");
+_EXPORT_SYMBOL(ktime_get_raw_ts64, "");
+_EXPORT_SYMBOL(ktime_get_coarse_real_ts64, "");
+_EXPORT_SYMBOL(ktime_get_coarse_ts64, "");
+
+#endif /* CONFIG_RUST_TIMEKEEPING_READ_STATE */
+
 #ifdef CONFIG_RUST_MM_LIFETIME_STATE
 
 _EXPORT_SYMBOL(mm_flags_test, "");
