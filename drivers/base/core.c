@@ -13,6 +13,7 @@
 #include <linux/cleanup.h>
 #include <linux/cpufreq.h>
 #include <linux/device.h>
+#include <linux/device-link-state-rust.h>
 #include <linux/device-rust.h>
 #include <linux/dma-map-ops.h> /* for dma_default_coherent */
 #include <linux/err.h>
@@ -40,7 +41,9 @@
 
 /* Device links support. */
 static LIST_HEAD(deferred_sync);
+#ifndef CONFIG_RUST_DEVICE_LINK_STATE
 static unsigned int defer_sync_state_count = 1;
+#endif
 static DEFINE_MUTEX(fwnode_link_lock);
 static bool fw_devlink_is_permissive(void);
 static void __fw_devlink_link_to_consumers(struct device *dev);
@@ -367,10 +370,12 @@ static bool device_is_ancestor(struct device *dev, struct device *target)
 #define DL_MARKER_FLAGS		(DL_FLAG_INFERRED | \
 				 DL_FLAG_CYCLE | \
 				 DL_FLAG_MANAGED)
+#ifndef CONFIG_RUST_DEVICE_LINK_STATE
 bool device_link_flag_is_sync_state_only(u32 flags)
 {
 	return (flags & ~DL_MARKER_FLAGS) == DL_FLAG_SYNC_STATE_ONLY;
 }
+#endif
 
 /**
  * device_is_dependent - Check if one device depends on another one
@@ -411,6 +416,7 @@ static int device_is_dependent(struct device *dev, void *target)
 	return ret;
 }
 
+#ifndef CONFIG_RUST_DEVICE_LINK_STATE
 static void device_link_init_status(struct device_link *link,
 				    struct device *consumer,
 				    struct device *supplier)
@@ -454,6 +460,7 @@ static void device_link_init_status(struct device_link *link,
 		break;
 	}
 }
+#endif
 
 static int device_reorder_to_tail(struct device *dev, void *not_used)
 {
@@ -804,6 +811,7 @@ postcore_initcall(devlink_class_init);
  * and NULL will be returned if that is not the case.  The consumer device need
  * not be registered, however.
  */
+#ifndef CONFIG_RUST_DEVICE_LINK_STATE
 struct device_link *device_link_add(struct device *consumer,
 				    struct device *supplier, u32 flags)
 {
@@ -1002,6 +1010,7 @@ out:
 
 	return link;
 }
+#endif
 EXPORT_SYMBOL_GPL(device_link_add);
 
 static void __device_link_del(struct kref *kref)
@@ -1036,12 +1045,14 @@ static void device_link_put_kref(struct device_link *link)
  * Care is required for hotplugged devices:  Their links are purged on removal
  * and calling device_link_del() is then no longer allowed.
  */
+#ifndef CONFIG_RUST_DEVICE_LINK_STATE
 void device_link_del(struct device_link *link)
 {
 	device_links_write_lock();
 	device_link_put_kref(link);
 	device_links_write_unlock();
 }
+#endif
 EXPORT_SYMBOL_GPL(device_link_del);
 
 /**
@@ -1052,6 +1063,7 @@ EXPORT_SYMBOL_GPL(device_link_del);
  * The caller must ensure proper synchronization of this function with runtime
  * PM.
  */
+#ifndef CONFIG_RUST_DEVICE_LINK_STATE
 void device_link_remove(void *consumer, struct device *supplier)
 {
 	struct device_link *link;
@@ -1070,8 +1082,10 @@ void device_link_remove(void *consumer, struct device *supplier)
 
 	device_links_write_unlock();
 }
+#endif
 EXPORT_SYMBOL_GPL(device_link_remove);
 
+#ifndef CONFIG_RUST_DEVICE_LINK_STATE
 static void device_links_missing_supplier(struct device *dev)
 {
 	struct device_link *link;
@@ -1088,6 +1102,7 @@ static void device_links_missing_supplier(struct device *dev)
 		}
 	}
 }
+#endif
 
 static bool dev_is_best_effort(struct device *dev)
 {
@@ -1127,6 +1142,7 @@ static struct fwnode_handle *fwnode_links_check_suppliers(
  *
  * Links without the DL_FLAG_MANAGED flag set are ignored.
  */
+#ifndef CONFIG_RUST_DEVICE_LINK_STATE
 int device_links_check_suppliers(struct device *dev)
 {
 	struct device_link *link;
@@ -1177,6 +1193,7 @@ int device_links_check_suppliers(struct device *dev)
 
 	return ret ? ret : fwnode_ret;
 }
+#endif
 
 /**
  * __device_links_queue_sync_state - Queue a device for sync_state() callback
@@ -1196,6 +1213,7 @@ int device_links_check_suppliers(struct device *dev)
  * to make sure the sync_state() is called in a timely fashion and the
  * put_device() is called on this device.
  */
+#ifndef CONFIG_RUST_DEVICE_LINK_STATE
 static void __device_links_queue_sync_state(struct device *dev,
 					    struct list_head *list)
 {
@@ -1226,6 +1244,7 @@ static void __device_links_queue_sync_state(struct device *dev,
 	get_device(dev);
 	list_add_tail(&dev->links.defer_sync, list);
 }
+#endif
 
 /**
  * device_links_flush_sync_list - Call sync_state() on a list of devices
@@ -1257,6 +1276,7 @@ static void device_links_flush_sync_list(struct list_head *list,
 	}
 }
 
+#ifndef CONFIG_RUST_DEVICE_LINK_STATE
 void device_links_supplier_sync_state_pause(void)
 {
 	device_links_write_lock();
@@ -1291,6 +1311,7 @@ out:
 
 	device_links_flush_sync_list(&sync_list, NULL);
 }
+#endif
 
 static int sync_state_resume_initcall(void)
 {
@@ -1299,11 +1320,13 @@ static int sync_state_resume_initcall(void)
 }
 late_initcall(sync_state_resume_initcall);
 
+#ifndef CONFIG_RUST_DEVICE_LINK_STATE
 static void __device_links_supplier_defer_sync(struct device *sup)
 {
 	if (list_empty(&sup->links.defer_sync) && dev_has_sync_state(sup))
 		list_add_tail(&sup->links.defer_sync, &deferred_sync);
 }
+#endif
 
 static void device_link_drop_managed(struct device_link *link)
 {
@@ -1340,6 +1363,7 @@ static const DEVICE_ATTR_RO(waiting_for_supplier);
  * the device link status is set to CONSUMER_PROBE. Otherwise, the device link
  * is dropped. Links without the DL_FLAG_MANAGED flag set are ignored.
  */
+#ifndef CONFIG_RUST_DEVICE_LINK_STATE
 void device_links_force_bind(struct device *dev)
 {
 	struct device_link *link, *ln;
@@ -1360,6 +1384,7 @@ void device_links_force_bind(struct device *dev)
 
 	device_links_write_unlock();
 }
+#endif
 
 /**
  * device_links_driver_bound - Update device links after probing its driver.
@@ -1372,6 +1397,7 @@ void device_links_force_bind(struct device *dev)
  *
  * Links without the DL_FLAG_MANAGED flag set are ignored.
  */
+#ifndef CONFIG_RUST_DEVICE_LINK_STATE
 void device_links_driver_bound(struct device *dev)
 {
 	struct device_link *link, *ln;
@@ -1474,6 +1500,7 @@ void device_links_driver_bound(struct device *dev)
 
 	device_links_flush_sync_list(&sync_list, dev);
 }
+#endif
 
 /**
  * __device_links_no_driver - Update links of a device without a driver.
@@ -1487,6 +1514,7 @@ void device_links_driver_bound(struct device *dev)
  *
  * Links without the DL_FLAG_MANAGED flag set are ignored.
  */
+#ifndef CONFIG_RUST_DEVICE_LINK_STATE
 static void __device_links_no_driver(struct device *dev)
 {
 	struct device_link *link, *ln;
@@ -1515,6 +1543,7 @@ static void __device_links_no_driver(struct device *dev)
 
 	dev->links.status = DL_DEV_NO_DRIVER;
 }
+#endif
 
 /**
  * device_links_no_driver - Update links after failing driver probe.
@@ -1526,6 +1555,7 @@ static void __device_links_no_driver(struct device *dev)
  *
  * Links without the DL_FLAG_MANAGED flag set are ignored.
  */
+#ifndef CONFIG_RUST_DEVICE_LINK_STATE
 void device_links_no_driver(struct device *dev)
 {
 	struct device_link *link;
@@ -1552,6 +1582,7 @@ void device_links_no_driver(struct device *dev)
 
 	device_links_write_unlock();
 }
+#endif
 
 /**
  * device_links_driver_cleanup - Update links after driver removal.
@@ -1563,6 +1594,7 @@ void device_links_no_driver(struct device *dev)
  *
  * Links without the DL_FLAG_MANAGED flag set are ignored.
  */
+#ifndef CONFIG_RUST_DEVICE_LINK_STATE
 void device_links_driver_cleanup(struct device *dev)
 {
 	struct device_link *link, *ln;
@@ -1593,6 +1625,7 @@ void device_links_driver_cleanup(struct device *dev)
 
 	device_links_write_unlock();
 }
+#endif
 
 /**
  * device_links_busy - Check if there are any busy links to consumers.
@@ -1608,6 +1641,7 @@ void device_links_driver_cleanup(struct device *dev)
  *
  * Links without the DL_FLAG_MANAGED flag set are ignored.
  */
+#ifndef CONFIG_RUST_DEVICE_LINK_STATE
 bool device_links_busy(struct device *dev)
 {
 	struct device_link *link;
@@ -1632,6 +1666,7 @@ bool device_links_busy(struct device *dev)
 	device_links_write_unlock();
 	return ret;
 }
+#endif
 
 /**
  * device_links_unbind_consumers - Force unbind consumers of the given device.
@@ -1648,6 +1683,7 @@ bool device_links_busy(struct device *dev)
  *
  * Links without the DL_FLAG_MANAGED flag set are ignored.
  */
+#ifndef CONFIG_RUST_DEVICE_LINK_STATE
 void device_links_unbind_consumers(struct device *dev)
 {
 	struct device_link *link;
@@ -1686,11 +1722,13 @@ void device_links_unbind_consumers(struct device *dev)
 
 	device_links_write_unlock();
 }
+#endif
 
 /**
  * device_links_purge - Delete existing links to other devices.
  * @dev: Target device.
  */
+#ifndef CONFIG_RUST_DEVICE_LINK_STATE
 static void device_links_purge(struct device *dev)
 {
 	struct device_link *link, *ln;
@@ -1717,6 +1755,7 @@ static void device_links_purge(struct device *dev)
 
 	device_links_write_unlock();
 }
+#endif
 
 #define FW_DEVLINK_FLAGS_PERMISSIVE	(DL_FLAG_INFERRED | \
 					 DL_FLAG_SYNC_STATE_ONLY)
@@ -4296,6 +4335,408 @@ void rust_helper_device_cleanup_glue_dir(struct device *dev,
 	cleanup_glue_dir(dev, glue_dir);
 }
 #endif /* CONFIG_RUST_DEVICE */
+
+#ifdef CONFIG_RUST_DEVICE_LINK_STATE
+void rust_helper_device_link_write_lock(void)
+{
+	device_links_write_lock();
+}
+
+void rust_helper_device_link_write_unlock(void)
+{
+	device_links_write_unlock();
+}
+
+void rust_helper_device_link_pm_lock(void)
+{
+	device_pm_lock();
+}
+
+void rust_helper_device_link_pm_unlock(void)
+{
+	device_pm_unlock();
+}
+
+bool rust_helper_device_link_supplier_initialized(struct device *supplier)
+{
+	return device_pm_initialized(supplier);
+}
+
+bool rust_helper_device_link_is_dependent(struct device *consumer,
+					  struct device *supplier)
+{
+	return device_is_dependent(consumer, supplier);
+}
+
+int rust_helper_device_link_pm_get_sync(struct device *supplier)
+{
+	return pm_runtime_get_sync(supplier);
+}
+
+void rust_helper_device_link_pm_put_noidle(struct device *supplier)
+{
+	pm_runtime_put_noidle(supplier);
+}
+
+void rust_helper_device_link_pm_put(struct device *supplier)
+{
+	pm_runtime_put(supplier);
+}
+
+void rust_helper_device_link_pm_new_link(struct device *consumer)
+{
+	pm_runtime_new_link(consumer);
+}
+
+void rust_helper_device_link_pm_resume(struct device *supplier)
+{
+	pm_runtime_resume(supplier);
+}
+
+bool rust_helper_device_link_dev_is_best_effort(struct device *dev)
+{
+	return dev_is_best_effort(dev);
+}
+
+bool rust_helper_device_link_dev_can_match(struct device *dev)
+{
+	return dev_can_match(dev);
+}
+
+int rust_helper_device_link_check_fwnode(struct device *dev)
+{
+	struct fwnode_handle *supplier;
+	int ret = 0;
+
+	guard(mutex)
+		(&fwnode_link_lock);
+	supplier = fwnode_links_check_suppliers(dev->fwnode);
+	if (!supplier)
+		return 0;
+
+	if (dev_is_best_effort(dev))
+		ret = -EAGAIN;
+	else
+		ret = dev_err_probe(dev, -EPROBE_DEFER,
+				    "wait for supplier %pfwf\n", supplier);
+	return ret;
+}
+
+int rust_helper_device_link_defer_message(struct device *dev,
+					  struct device *supplier)
+{
+	return dev_err_probe(dev, -EPROBE_DEFER, "supplier %s not ready\n",
+			     dev_name(supplier));
+}
+
+int rust_helper_device_link_dev_status(struct device *dev)
+{
+	return READ_ONCE(dev->links.status);
+}
+
+void rust_helper_device_link_set_dev_status(struct device *dev, int status)
+{
+	WRITE_ONCE(dev->links.status, status);
+}
+
+int rust_helper_device_link_status(struct device_link *link)
+{
+	return READ_ONCE(link->status);
+}
+
+void rust_helper_device_link_set_status(struct device_link *link, int status)
+{
+	WRITE_ONCE(link->status, status);
+}
+
+u32 rust_helper_device_link_flags(struct device_link *link)
+{
+	return READ_ONCE(link->flags);
+}
+
+void rust_helper_device_link_set_flags(struct device_link *link, u32 flags)
+{
+	WRITE_ONCE(link->flags, flags);
+}
+
+struct device *rust_helper_device_link_supplier(struct device_link *link)
+{
+	return link->supplier;
+}
+
+struct device *rust_helper_device_link_consumer(struct device_link *link)
+{
+	return link->consumer;
+}
+
+void rust_helper_device_link_rpm_active_inc(struct device_link *link)
+{
+	refcount_inc(&link->rpm_active);
+}
+
+void rust_helper_device_link_kref_get(struct device_link *link)
+{
+	kref_get(&link->kref);
+}
+
+void rust_helper_device_link_drop_kref(struct device_link *link)
+{
+	device_link_put_kref(link);
+}
+
+void rust_helper_device_link_del_immediate(struct device_link *link)
+{
+	__device_link_del(&link->kref);
+}
+
+void rust_helper_device_link_drop_managed(struct device_link *link)
+{
+	device_link_drop_managed(link);
+}
+
+struct device_link *rust_helper_device_link_create(struct device *consumer,
+						   struct device *supplier,
+						   u32 flags)
+{
+	struct device_link *link;
+
+	link = kzalloc_obj(*link);
+	if (!link)
+		return NULL;
+
+	refcount_set(&link->rpm_active, 1);
+	get_device(supplier);
+	link->supplier = supplier;
+	INIT_LIST_HEAD(&link->s_node);
+	get_device(consumer);
+	link->consumer = consumer;
+	INIT_LIST_HEAD(&link->c_node);
+	link->flags = flags;
+	kref_init(&link->kref);
+
+	link->link_dev.class = &devlink_class;
+	device_set_pm_not_required(&link->link_dev);
+	dev_set_name(&link->link_dev, "%s:%s--%s:%s", dev_bus_name(supplier),
+		     dev_name(supplier), dev_bus_name(consumer),
+		     dev_name(consumer));
+	if (device_register(&link->link_dev)) {
+		put_device(&link->link_dev);
+		return NULL;
+	}
+
+	if (flags & DL_FLAG_PM_RUNTIME) {
+		if (flags & DL_FLAG_RPM_ACTIVE)
+			refcount_inc(&link->rpm_active);
+		pm_runtime_new_link(consumer);
+	}
+	return link;
+}
+
+void rust_helper_device_link_publish(struct device_link *link)
+{
+	list_add_tail_rcu(&link->s_node, &link->supplier->links.consumers);
+	list_add_tail_rcu(&link->c_node, &link->consumer->links.suppliers);
+}
+
+struct device_link *rust_helper_device_link_find(struct device *supplier,
+						 struct device *consumer)
+{
+	struct device_link *link;
+
+	list_for_each_entry(link, &supplier->links.consumers, s_node)
+		if (link->consumer == consumer)
+			return link;
+	return NULL;
+}
+
+struct device_link *rust_helper_device_link_first_consumer(struct device *dev)
+{
+	if (list_empty(&dev->links.consumers))
+		return NULL;
+	return list_first_entry(&dev->links.consumers, struct device_link,
+				s_node);
+}
+
+struct device_link *
+rust_helper_device_link_next_consumer(struct device_link *link)
+{
+	if (link->s_node.next == &link->supplier->links.consumers)
+		return NULL;
+	return list_next_entry(link, s_node);
+}
+
+struct device_link *rust_helper_device_link_last_consumer(struct device *dev)
+{
+	if (list_empty(&dev->links.consumers))
+		return NULL;
+	return list_last_entry(&dev->links.consumers, struct device_link,
+			       s_node);
+}
+
+struct device_link *
+rust_helper_device_link_prev_consumer(struct device_link *link)
+{
+	if (link->s_node.prev == &link->supplier->links.consumers)
+		return NULL;
+	return list_prev_entry(link, s_node);
+}
+
+struct device_link *rust_helper_device_link_first_supplier(struct device *dev)
+{
+	if (list_empty(&dev->links.suppliers))
+		return NULL;
+	return list_first_entry(&dev->links.suppliers, struct device_link,
+				c_node);
+}
+
+struct device_link *
+rust_helper_device_link_next_supplier(struct device_link *link)
+{
+	if (link->c_node.next == &link->consumer->links.suppliers)
+		return NULL;
+	return list_next_entry(link, c_node);
+}
+
+struct device_link *rust_helper_device_link_last_supplier(struct device *dev)
+{
+	if (list_empty(&dev->links.suppliers))
+		return NULL;
+	return list_last_entry(&dev->links.suppliers, struct device_link,
+			       c_node);
+}
+
+struct device_link *
+rust_helper_device_link_prev_supplier(struct device_link *link)
+{
+	if (link->c_node.prev == &link->consumer->links.suppliers)
+		return NULL;
+	return list_prev_entry(link, c_node);
+}
+
+void rust_helper_device_link_reorder(struct device *consumer)
+{
+	device_reorder_to_tail(consumer, NULL);
+}
+
+void rust_helper_device_link_link_message(struct device_link *link)
+{
+	dev_dbg(link->consumer, "Linked as a consumer to %s\n",
+		dev_name(link->supplier));
+}
+
+void rust_helper_device_link_sync_message(struct device_link *link)
+{
+	dev_dbg(link->consumer, "Linked as a sync state only consumer to %s\n",
+		dev_name(link->supplier));
+}
+
+void rust_helper_device_link_warn(bool condition)
+{
+	WARN_ON(condition);
+}
+
+bool rust_helper_device_link_is_devlink(struct device *dev)
+{
+	return dev->class == &devlink_class;
+}
+
+bool rust_helper_device_link_has_sync_state(struct device *dev)
+{
+	return dev_has_sync_state(dev);
+}
+
+bool rust_helper_device_link_state_synced(struct device *dev)
+{
+	return dev_state_synced(dev);
+}
+
+void rust_helper_device_link_mark_state_synced(struct device *dev)
+{
+	dev_set_state_synced(dev);
+}
+
+bool rust_helper_device_link_defer_empty(struct device *dev)
+{
+	return list_empty(&dev->links.defer_sync);
+}
+
+void rust_helper_device_link_add_deferred(struct device *dev)
+{
+	list_add_tail(&dev->links.defer_sync, &deferred_sync);
+}
+
+void rust_helper_device_link_remove_deferred(struct device *dev)
+{
+	list_del_init(&dev->links.defer_sync);
+}
+
+struct device *rust_helper_device_link_first_deferred(void)
+{
+	if (list_empty(&deferred_sync))
+		return NULL;
+	return list_first_entry(&deferred_sync, struct device,
+				links.defer_sync);
+}
+
+struct device *rust_helper_device_link_next_deferred(struct device *dev)
+{
+	if (dev->links.defer_sync.next == &deferred_sync)
+		return NULL;
+	return list_next_entry(dev, links.defer_sync);
+}
+
+void rust_helper_device_link_sync_list_init(struct rust_device_link_sync *list)
+{
+	INIT_LIST_HEAD(&list->head);
+}
+
+void rust_helper_device_link_queue_sync(struct device *dev,
+					struct rust_device_link_sync *list)
+{
+	get_device(dev);
+	list_add_tail(&dev->links.defer_sync, &list->head);
+}
+
+void rust_helper_device_link_flush_sync(struct rust_device_link_sync *list,
+					struct device *dont_lock_dev)
+{
+	device_links_flush_sync_list(&list->head, dont_lock_dev);
+}
+
+void rust_helper_device_link_bound_prepare(struct device *dev)
+{
+	if (dev->fwnode && dev->fwnode->dev == dev) {
+		fwnode_links_purge_suppliers(dev->fwnode);
+		fw_devlink_pickup_dangling_consumers(dev);
+	}
+	device_remove_file(dev, &dev_attr_waiting_for_supplier);
+}
+
+void rust_helper_device_link_autoprobe(struct device *consumer)
+{
+	driver_deferred_probe_add(consumer);
+}
+
+void rust_helper_device_link_wait_probe(void)
+{
+	wait_for_device_probe();
+}
+
+void rust_helper_device_link_release_driver(struct device *consumer)
+{
+	device_release_driver_internal(consumer, NULL, consumer->parent);
+}
+
+struct device *rust_helper_device_link_get_device(struct device *dev)
+{
+	return get_device(dev);
+}
+
+void rust_helper_device_link_put_device(struct device *dev)
+{
+	put_device(dev);
+}
+#endif /* CONFIG_RUST_DEVICE_LINK_STATE */
 
 static struct device *prev_device(struct klist_iter *i)
 {

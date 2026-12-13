@@ -118,6 +118,7 @@
 #include <linux/dentry-inode-lock-state-rust.h>
 #include <linux/dentry-rust.h>
 #include <linux/device/faux.h>
+#include <linux/device-link-state-rust.h>
 #include <linux/device-rust.h>
 #include <linux/devres-resource-state-rust.h>
 #include <linux/driver-probe-state-rust.h>

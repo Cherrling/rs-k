@@ -145,6 +145,8 @@ mod file_lock_state;
 pub mod device;
 #[cfg(CONFIG_RUST_DEVICE)]
 mod device_core;
+#[cfg(CONFIG_RUST_DEVICE_LINK_STATE)]
+mod device_link_state;
 pub mod device_id;
 pub mod devres;
 #[cfg(CONFIG_RUST_DEVRES_RESOURCE_STATE)]

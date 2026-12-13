@@ -3903,6 +3903,77 @@ the final result. The direct entry, helpers, test controls, and KUnit suite
 remain unexported. The complete C implementation is selected by
 ``CONFIG_RUST_DRIVER_PROBE_STATE=n``.
 
+Device-link state
+-----------------
+
+The package document is :doc:`native-wave6-device-link-state`.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - Device, link, class, and synchronized-state layouts
+     - Driver core
+     - Shared link and device state
+     - Focused, adjacent, and diagnostic matrices
+   * - Device-link and PM mutexes
+     - Driver core
+     - Existing lock order and serialization
+     - Lifecycle and PREEMPT_RT suites
+   * - Link kref and runtime-PM refcount
+     - Driver core
+     - Final release and accounting contract
+     - Duplicate, rollback, and concurrent cases
+   * - Runtime-PM calls
+     - Power management
+     - Existing reference and resume ownership
+     - Real link lifecycle and RT diagnostics
+   * - Firmware supplier traversal
+     - Driver core
+     - Existing firmware graph and lock contract
+     - Supplier admission and defer cases
+   * - Device registration and release
+     - Driver core
+     - Existing device and consumer lifetime
+     - Promotion, cleanup, and purge cases
+   * - Sysfs, class, and link diagnostics
+     - Driver core
+     - Existing device-model publication
+     - Managed lifetime and boot cases
+   * - Synchronized-state queue and callback
+     - Driver core
+     - Device lock and callback ownership
+     - Pause, resume, and publication cases
+   * - Complete C fallback
+     - Driver core
+     - Disabled and C-only builds
+     - Fallback and C-only adjacent suites
+   * - Native test controls and KUnit suite
+     - Driver core
+     - Observe stages and exercise real transitions
+     - Native focused suite
+
+The admission risk is an uninitialized supplier or an accepted reverse
+dependency. The reference risk is a runtime-PM or kref reference that remains
+after failed admission. The transition risk is an active consumer that remains
+attached during supplier removal. The callback risk is synchronized state
+published before the last managed consumer becomes active.
+
+Rust treats device and link objects as opaque. C field helpers preserve layout,
+lockdep, and PREEMPT_RT variants. The 61 helpers perform one layout, list,
+reference, lock, runtime-PM, registration, firmware, sysfs, logging, callback,
+or publication operation. They do not select admission, promotion, state,
+unbind, purge, or synchronized-state policy.
+
+``device_link_add()``, ``device_link_del()``, and ``device_link_remove()``
+retain their existing GPL-only exports. The other 11 production entries,
+internal synchronized-state accessor, helpers, test controls, and KUnit suite
+remain unexported. The complete C implementation is selected by
+``CONFIG_RUST_DEVICE_LINK_STATE=n``.
+
 Pending boundaries
 ------------------
 
@@ -3922,9 +3993,9 @@ The six Stage L packages are recorded in
 :doc:`native-wave6-blk-mq-tag-state`, and
 :doc:`native-wave6-writeback-io-state`.
 Stage P follows the package order in
-:doc:`native-wave6-roadmap`. ``driver-probe-state`` has the ownership claim
-recorded above. The remaining Stage P packages have no ownership claim in this
-inventory.
+:doc:`native-wave6-roadmap`. ``driver-probe-state`` and
+``device-link-state`` have the ownership claims recorded above. The remaining
+four Stage P packages have no ownership claim in this inventory.
 
 Review rules
 ------------

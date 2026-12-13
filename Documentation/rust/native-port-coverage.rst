@@ -2037,6 +2037,41 @@ Native driver probe state
   fallback and clean focused, adjacent, diagnostic, symbol, ABI, and
   production boot evidence.
 
+Native device-link state
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-wave6-device-link-state`.
+
+  Rust directly defines device-link admission, deletion, supplier checks,
+  synchronized-state pause and resume, driver-presence transitions, consumer
+  unbind, and purge. Rust owns duplicate-link promotion, runtime-PM rollback,
+  initial-state selection, reverse dependency rejection, synchronized-state
+  deferral, and reverse deletion order. C retains device and link layouts,
+  list, kref, runtime-PM, driver-core lock, firmware traversal, device
+  registration, sysfs, logging, and complete fallback boundaries. Sixty-one
+  narrow helpers expose one retained operation each. The three public link
+  APIs retain their existing GPL-only exports. No helper or test control is
+  exported.
+
+  Test: Native, KASAN, KCSAN, and PREEMPT_RT pass all 12 cases on SMP1 and
+  SMP4. The cases cover every initial-state pair, invalid and unregistered
+  admission, stateless duplicate references, managed deferral,
+  stateless-to-managed promotion, reverse dependency rejection and runtime-PM
+  rollback, force-bind through cleanup, nested synchronized-state pause, stage
+  reset and bounds, and four workers with real concurrent link creation and
+  deletion. All seven configurations pass 16 adjacent cases on both CPU counts.
+  The package matrix passes 320 of 320 selected cases. KASAN, KCSAN, and
+  PREEMPT_RT report no package-related diagnostic. Production SMP1 and SMP4
+  start, the public GPL ABI module builds, and modpost rejects unexported test
+  and internal imports.
+
+  Risk: A rejected link can leak a runtime-PM or kref reference. A supplier
+  can unbind while a consumer is probing or active. A synchronized-state
+  callback can run before its last consumer link becomes active. The exit
+  condition is native definition of all 14 production entries, a complete C
+  fallback, and a clean focused, adjacent, diagnostic, symbol, ABI, and boot
+  matrix.
+
 RT-mutex PI transition
   Status: ``migrated``.
 

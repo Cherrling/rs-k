@@ -205,6 +205,7 @@ more details.
     native-wave6-tcp-loss-recovery-state
     native-wave6-socket-option-state
     native-wave6-driver-probe-state
+    native-wave6-device-link-state
     native-wave6-buddy-block-selection-state
     native-wave6-capability-transition-state
     native-wave6-cma-area-state

@@ -2753,6 +2753,19 @@ config DRIVER_PROBE_STATE_KUNIT_TEST
 
 	  If unsure, say N.
 
+config DEVICE_LINK_STATE_KUNIT_TEST
+	bool "KUnit test for device-link state" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y && RUST_DEVICE_LINK_STATE
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit tests for device-link admission,
+	  initial-state selection, duplicate promotion, deletion, supplier
+	  deferral, stage counters, and concurrent state observation.
+
+	  The tests run against the native Rust device-link state.
+
+	  If unsure, say N.
+
 config CLOCKSOURCE_WATCHDOG_STATE_KUNIT_TEST
 	bool "KUnit test for clocksource watchdog state" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y && CLOCKSOURCE_WATCHDOG

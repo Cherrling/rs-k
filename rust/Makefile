@@ -1059,6 +1059,27 @@ rust_non_gpl_exports := \
 
 # Rust-defined production symbols that must not receive automatic exports.
 rust_unexported_symbols := \
+	device_link_add \
+	device_link_del \
+	device_link_remove \
+	device_link_flag_is_sync_state_only \
+	rust_device_link_sync_state_deferred \
+	device_links_check_suppliers \
+	device_links_supplier_sync_state_pause \
+	device_links_supplier_sync_state_resume \
+	device_links_force_bind \
+	device_links_driver_bound \
+	device_links_no_driver \
+	device_links_driver_cleanup \
+	device_links_busy \
+	device_links_unbind_consumers \
+	device_links_purge \
+	rust_device_link_test_reset \
+	rust_device_link_test_count \
+	rust_device_link_test_initial_state \
+	rust_device_link_test_classify \
+	rust_device_link_test_managed_flags \
+	rust_device_link_test_observe_concurrent \
 	bprm_execve \
 	do_execveat_common \
 	exec_binprm \
