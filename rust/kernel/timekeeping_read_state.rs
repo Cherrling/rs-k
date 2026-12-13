@@ -815,7 +815,6 @@ extern "C" fn rust_timekeeping_read_test_observe_all() {
     unsafe { ktime_get_ts64(&mut ts) };
     let _ = ktime_get_seconds();
     let _ = ktime_get_real_seconds();
-    // SAFETY: This restricted read has no side effects.
     let _ = __ktime_get_real_seconds();
     // SAFETY: `ts` is writable stack storage.
     unsafe { ktime_get_raw_ts64(&mut ts) };
