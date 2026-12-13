@@ -377,6 +377,11 @@ Stage P: driver and power core state
 ------------------------------------
 
 Stage P moves the shared driver-core and power-management state.
+``driver-probe-state`` is complete and recorded in
+:doc:`native-wave6-driver-probe-state`.
+
+Fifty-five of the 60 mandatory packages are complete.
+Five Stage P packages remain.
 
 .. list-table::
    :header-rows: 1
@@ -386,7 +391,7 @@ Stage P moves the shared driver-core and power-management state.
      - Status
    * - ``driver-probe-state``
      - Driver match, probe, defer, and rollback state
-     - Pending
+     - Complete
    * - ``device-link-state``
      - Device-link dependency and state transition
      - Pending

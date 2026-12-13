@@ -2007,6 +2007,36 @@ Native generic socket option state
   configuration class and a clean focused, adjacent, diagnostic, symbol, and
   ABI matrix.
 
+Native driver probe state
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-wave6-driver-probe-state`.
+
+  Rust directly defines ``really_probe()``. Rust owns probe admission, forced
+  and dependency deferral, resource validation, driver assignment, pinctrl and
+  DMA ordering, power-domain activation, driver callback dispatch,
+  callback-error normalization, sysfs and group publication, debug test-remove
+  rebind, reverse cleanup, final sync, and bind publication. C retains device,
+  driver, bus, power-domain, pinctrl, DMA, sysfs, notification, lock,
+  reference, and logging boundaries. Twenty-six narrow helpers expose one
+  layout, callback, cleanup, runtime-PM, sysfs, pinctrl, DMA, notification, or
+  logging operation each.
+
+  Test: Native, KASAN, KCSAN, and PREEMPT_RT pass eight focused cases at
+  SMP1 and SMP4. Native, fallback, C-only, KASAN, KCSAN, and RT pass 16
+  device-model adjacent cases per CPU. The combined matrix passed 256 cases.
+  Coverage includes successful normalization, deferred and ordinary callback
+  errors, every cleanup mask, one-shot failure injection, stage counters,
+  four concurrent observers, real driver and device lifecycles, bus rollback,
+  and platform matching.
+
+  Risk: A probe can start before readiness or lose a defer result. A cleanup
+  error can leave sysfs, DMA, power-domain, or device-link state active. A
+  test-remove or callback error can publish success early or use the wrong
+  sign. The exit condition is one direct production definition with complete
+  fallback and clean focused, adjacent, diagnostic, symbol, ABI, and
+  production boot evidence.
+
 RT-mutex PI transition
   Status: ``migrated``.
 

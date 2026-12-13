@@ -20,6 +20,7 @@
 #include <linux/device.h>
 #include <linux/delay.h>
 #include <linux/dma-map-ops.h>
+#include <linux/driver-probe-state-rust.h>
 #include <linux/init.h>
 #include <linux/module.h>
 #include <linux/kthread.h>
@@ -650,6 +651,171 @@ static int call_driver_probe(struct device *dev, const struct device_driver *drv
 	return ret;
 }
 
+#ifdef CONFIG_RUST_DRIVER_PROBE_STATE
+bool rust_helper_driver_probe_defer_all(void)
+{
+	return defer_all_probes;
+}
+
+void rust_driver_defer(struct device *dev, const struct device_driver *drv)
+{
+	dev_dbg(dev, "Driver %s force probe deferral\n", drv->name);
+}
+
+int rust_helper_driver_probe_check_suppliers(struct device *dev)
+{
+	return device_links_check_suppliers(dev);
+}
+
+void rust_helper_driver_probe_start_message(struct device *dev,
+					    const struct device_driver *drv)
+{
+	dev_dbg(dev, "bus: '%s': really_probe: probing driver %s with device\n",
+		drv->bus->name, drv->name);
+}
+
+bool rust_helper_driver_probe_devres_empty(struct device *dev)
+{
+	return list_empty(&dev->devres_head);
+}
+
+void rust_helper_driver_probe_devres_message(struct device *dev)
+{
+	dev_crit(dev, "Resources present before probing\n");
+}
+
+void rust_helper_driver_probe_set_driver(struct device *dev,
+					 const struct device_driver *drv)
+{
+	device_set_driver(dev, drv);
+}
+
+int rust_helper_driver_probe_bind_pins(struct device *dev)
+{
+	return pinctrl_bind_pins(dev);
+}
+
+int rust_helper_driver_probe_dma_configure(struct device *dev)
+{
+	if (!dev->bus->dma_configure)
+		return 0;
+
+	return dev->bus->dma_configure(dev);
+}
+
+int rust_helper_driver_probe_sysfs_add(struct device *dev)
+{
+	int ret = driver_sysfs_add(dev);
+
+	if (ret)
+		dev_err(dev, "really_probe: driver_sysfs_add failed\n");
+
+	return ret;
+}
+
+void rust_helper_driver_probe_sysfs_remove(struct device *dev)
+{
+	driver_sysfs_remove(dev);
+}
+
+int rust_helper_driver_probe_pm_activate(struct device *dev)
+{
+	if (!dev->pm_domain || !dev->pm_domain->activate)
+		return 0;
+
+	return dev->pm_domain->activate(dev);
+}
+
+void rust_helper_driver_probe_pm_sync(struct device *dev)
+{
+	if (dev->pm_domain && dev->pm_domain->sync)
+		dev->pm_domain->sync(dev);
+}
+
+int rust_helper_driver_probe_call(struct device *dev,
+				  const struct device_driver *drv)
+{
+	return call_driver_probe(dev, drv);
+}
+
+int rust_helper_driver_probe_add_groups(struct device *dev,
+					const struct device_driver *drv)
+{
+	int ret = device_add_groups(dev, drv->dev_groups);
+
+	if (ret)
+		dev_err(dev, "device_add_groups() failed\n");
+
+	return ret;
+}
+
+bool rust_helper_driver_probe_has_sync_state(struct device *dev)
+{
+	return dev_has_sync_state(dev);
+}
+
+int rust_helper_driver_probe_add_sync_file(struct device *dev)
+{
+	int ret = device_create_file(dev, &dev_attr_state_synced);
+
+	if (ret)
+		dev_err(dev, "state_synced sysfs add failed\n");
+
+	return ret;
+}
+
+bool rust_helper_driver_probe_test_remove(struct device *dev,
+					  const struct device_driver *drv)
+{
+	return IS_ENABLED(CONFIG_DEBUG_TEST_DRIVER_REMOVE) &&
+	       !drv->suppress_bind_attrs;
+}
+
+void rust_helper_driver_probe_remove(struct device *dev)
+{
+	device_remove(dev);
+}
+
+void rust_helper_driver_probe_dma_cleanup(struct device *dev)
+{
+	if (dev->bus && dev->bus->dma_cleanup)
+		dev->bus->dma_cleanup(dev);
+}
+
+void rust_helper_driver_probe_unbind_cleanup(struct device *dev)
+{
+	device_unbind_cleanup(dev);
+}
+
+void rust_helper_driver_probe_links_no_driver(struct device *dev)
+{
+	device_links_no_driver(dev);
+}
+
+void rust_helper_driver_probe_notify_unbound(struct device *dev)
+{
+	bus_notify(dev, BUS_NOTIFY_DRIVER_NOT_BOUND);
+}
+
+void rust_helper_driver_probe_pins_done(struct device *dev)
+{
+	pinctrl_init_done(dev);
+}
+
+void rust_helper_driver_probe_bound(struct device *dev)
+{
+	driver_bound(dev);
+}
+
+void rust_helper_driver_probe_bound_message(struct device *dev,
+					    const struct device_driver *drv)
+{
+	dev_dbg(dev, "bus: '%s': really_probe: bound device to driver %s\n",
+		drv->bus->name, drv->name);
+}
+#endif
+
+#ifndef CONFIG_RUST_DRIVER_PROBE_STATE
 static int really_probe(struct device *dev, const struct device_driver *drv)
 {
 	bool test_remove = IS_ENABLED(CONFIG_DEBUG_TEST_DRIVER_REMOVE) &&
@@ -774,6 +940,7 @@ pinctrl_bind_failed:
 done:
 	return ret;
 }
+#endif
 
 /*
  * For initcall_debug, show the driver probe time.

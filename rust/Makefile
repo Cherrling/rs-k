@@ -2644,6 +2644,15 @@ rust_unexported_symbols := \
 	rust_timekeeping_read_test_record_stage \
 	rust_timekeeping_read_test_fail_requested \
 	rust_timekeeping_read_test_failure \
+	really_probe \
+	rust_driver_probe_test_reset \
+	rust_driver_probe_test_count \
+	rust_driver_probe_test_failure_count \
+	rust_driver_probe_test_fail_next \
+	rust_driver_probe_test_take_failure \
+	rust_driver_probe_test_normalize \
+	rust_driver_probe_test_unwind \
+	rust_driver_probe_test_observe_concurrent \
 	rust_posix_cpu_timer_state_test_reset \
 	rust_posix_cpu_timer_state_test_count \
 	rust_posix_cpu_timer_state_test_failure_count \

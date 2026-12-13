@@ -3839,6 +3839,70 @@ sequence, or result. The two production entries, helpers, test controls, and
 KUnit suite remain unexported. The complete C implementation is selected by
 ``CONFIG_RUST_SOCKET_OPTION_STATE=n``.
 
+Driver probe state
+------------------
+
+The package document is :doc:`native-wave6-driver-probe-state`.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - Device, driver, and bus layouts
+     - Driver core
+     - Shared matched-device state
+     - Focused, adjacent, and diagnostic matrices
+   * - Supplier and device-link state
+     - Driver core
+     - Existing dependency lifetime contract
+     - Admission and defer cases
+   * - Runtime-PM supplier and parent operations
+     - Power management
+     - Existing reference and barrier ownership
+     - Real device lifecycle and RT diagnostics
+   * - Pinctrl and DMA callbacks
+     - Driver core
+     - Existing architecture and firmware boundaries
+     - Pinctrl, DMA, cleanup, and failure cases
+   * - Sysfs, group, and state-synced attributes
+     - Driver core
+     - Existing kobject publication contract
+     - Sysfs rollback and device lifecycle cases
+   * - Bus notifications and bound state
+     - Driver core
+     - Existing notification ordering
+     - Driver, device, and bus lifecycle cases
+   * - Test-remove and unbind cleanup
+     - Driver core
+     - Existing debug lifecycle and teardown primitives
+     - Cleanup-mask and adjacent lifecycle cases
+   * - Complete C fallback
+     - Driver core
+     - Disabled and C-only builds
+     - Fallback and C-only adjacent suites
+   * - Native test controls and KUnit suite
+     - Driver core
+     - Observe stages and consume injected failures
+     - Native focused suite
+
+The admission risk is an unregistered or busy device that enters probe. The
+deferral risk is a lost dependency result or an incorrect best-effort error
+conversion. The rollback risk is a sysfs, DMA, power-domain, or devres action
+that remains active after a later failure.
+
+Rust treats the device and driver as opaque. C field helpers keep all layout,
+lockdep, and PREEMPT_RT variants aligned with their C callers.
+
+The 26 helpers retain one layout access, callback, cleanup, runtime-PM, sysfs,
+pinctrl, DMA, notification, or logging operation. They do not choose a
+cleanup path, normalize a callback error, repeat a test-remove bind, or publish
+the final result. The direct entry, helpers, test controls, and KUnit suite
+remain unexported. The complete C implementation is selected by
+``CONFIG_RUST_DRIVER_PROBE_STATE=n``.
+
 Pending boundaries
 ------------------
 
@@ -3858,7 +3922,8 @@ The six Stage L packages are recorded in
 :doc:`native-wave6-blk-mq-tag-state`, and
 :doc:`native-wave6-writeback-io-state`.
 Stage P follows the package order in
-:doc:`native-wave6-roadmap`. A pending package has no ownership claim in this
+:doc:`native-wave6-roadmap`. ``driver-probe-state`` has the ownership claim
+recorded above. The remaining Stage P packages have no ownership claim in this
 inventory.
 
 Review rules
