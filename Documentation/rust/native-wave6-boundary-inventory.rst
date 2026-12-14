@@ -5104,8 +5104,49 @@ C-only, KASAN, KCSAN, PREEMPT_RT, symbol, ABI, and Production evidence passed.
 The focused matrix passed 102 cases with six expected SMP1 concurrency skips.
 Seven test configurations passed 63 adjacent ``hw_breakpoint`` cases and
 recorded 63 expected SMP1 constraint skips across 14 boots. The ninth optional
-package is complete. The next optional package is
+package is complete. The next optional package was
 ``rust-migration-gate-tool``.
+
+Native Rust migration gate tool
+-------------------------------
+
+The package document is
+:doc:`native-wave6-rust-migration-gate-tool`.
+
+This package is a host tool. It retains no C kernel boundary. Its retained
+boundaries connect migration declarations to repository history, host tools,
+build evidence, and package records.
+
+.. list-table::
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - Roadmap, package, coverage, stage-gate, and boundary documents
+     - Rust maintainers
+     - Human-authored source and status declarations
+     - Parser tests and the whole-wave report
+   * - MAINTAINERS and Git history
+     - Rust maintainers and subsystem owners
+     - Ownership and commit provenance
+     - Maintainer, commit, and Kconfig tests
+   * - Host Git, nm, objdump, and build directories
+     - Build owner
+     - Source, configuration, ELF, disassembly, and export evidence
+     - Strict positive and negative record tests
+   * - JSON package records
+     - Package owner
+     - Declare expected entries, helpers, tests, objects, and export classes
+     - Schema and ownership-bypass tests
+
+The risk is a parser that accepts incomplete evidence, a record that narrows a
+symbol, helper, or test claim, or a build directory assigned to the wrong
+configuration class. The exit condition is a clean parser and bypass test
+matrix, a passing whole-wave report, strict positive evidence for
+``perf-event-state``, and no unverified declaration in a passing report.
+
+The tenth optional package is complete.
 
 Review rules
 ------------

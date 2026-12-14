@@ -219,6 +219,7 @@ more details.
     native-wave6-xdp-action-state
     native-wave6-tracepoint-state
     native-wave6-perf-event-state
+    native-wave6-rust-migration-gate-tool
     native-wave6-buddy-block-selection-state
     native-wave6-capability-transition-state
     native-wave6-cma-area-state

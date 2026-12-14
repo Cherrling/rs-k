@@ -25050,6 +25050,8 @@ F:	rust/kernel/workqueue_pool_lifecycle.rs
 F:	rust/kernel/workqueue_work_lifecycle.rs
 F:	rust/kernel/zone_watermark_state.rs
 F:	samples/rust/
+F:	scripts/rust_migration_gate.py
+F:	scripts/rust_migration_gate_test.py
 F:	scripts/*rust*
 F:	tools/testing/selftests/copy_mm/
 F:	tools/testing/selftests/dup_mmap/

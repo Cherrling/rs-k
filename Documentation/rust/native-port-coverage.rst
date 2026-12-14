@@ -12236,6 +12236,33 @@ and SMP4 startup. The Rust and C object audit, unexported module probe, and
 disassembly checks passed. Stage O is recorded in
 :doc:`native-wave6-stage-o`.
 
+Native Rust migration gate tool
+  Status: ``complete``.
+
+  Evidence: :doc:`native-wave6-rust-migration-gate-tool`.
+
+  The host-side tool reports source ownership, retained boundaries,
+  configuration coverage, symbol classes, and stage status for a package or a
+  complete wave. It cross-checks package documents, coverage entries, stage
+  gates, MAINTAINERS, Git history, Kconfig declarations, ELF objects,
+  disassembly, symbol versions, and W=1 logs. Package records declare expected
+  evidence but cannot replace those checks.
+
+  Test: The unit-test suite passes roadmap, table, coverage, configuration,
+  symbol, fallback, export, helper, disassembly, and exit-status cases. The
+  whole-wave report passes all 70 Wave 6 packages. A strict record for
+  ``perf-event-state`` verifies all six entries, 75 helpers, two test symbols,
+  six GPL exports, and the eight build and log classes.
+
+  Risk: A parser can accept incomplete historical evidence. A record can
+  narrow a symbol, helper, or test claim. A build directory can receive the
+  wrong configuration-class label.
+
+  The exit condition is a clean unit-test suite, a passing whole-wave report,
+  positive strict evidence for ``perf-event-state``, negative mutations for
+  every ownership bypass, and a clean documentation, checkpatch, and diff
+  matrix.
+
 Pending inventory
 -----------------
 
