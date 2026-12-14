@@ -12,6 +12,7 @@
 #include <linux/seq_file.h>
 #include <linux/memcontrol.h>
 #include <linux/sched/clock.h>
+#include <linux/page-owner-state-rust.h>
 
 #include "page_alloc.h"
 
@@ -21,25 +22,11 @@
  */
 #define PAGE_OWNER_STACK_DEPTH (16)
 
-struct page_owner {
-	unsigned short order;
-	short last_migrate_reason;
-	gfp_t gfp_mask;
-	depot_stack_handle_t handle;
-	depot_stack_handle_t free_handle;
-	u64 ts_nsec;
-	u64 free_ts_nsec;
-	char comm[TASK_COMM_LEN];
-	pid_t pid;
-	pid_t tgid;
-	pid_t free_pid;
-	pid_t free_tgid;
-};
-
 struct stack {
 	struct stack_record *stack_record;
 	struct stack *next;
 };
+
 static struct stack dummy_stack;
 static struct stack failure_stack;
 static struct stack *stack_list;
@@ -170,6 +157,7 @@ static inline struct page_owner *get_page_owner(struct page_ext *page_ext)
 	return page_ext_data(page_ext, &page_owner_ops);
 }
 
+#ifndef CONFIG_RUST_PAGE_OWNER_STATE
 static noinline depot_stack_handle_t save_stack(gfp_t flags)
 {
 	unsigned long entries[PAGE_OWNER_STACK_DEPTH];
@@ -188,6 +176,7 @@ static noinline depot_stack_handle_t save_stack(gfp_t flags)
 
 	return handle;
 }
+#endif /* !CONFIG_RUST_PAGE_OWNER_STATE */
 
 static void add_stack_record_to_list(struct stack_record *stack_record,
 				     gfp_t gfp_mask)
@@ -246,18 +235,168 @@ static void inc_stack_record_count(depot_stack_handle_t handle, gfp_t gfp_mask,
 	refcount_add(nr_base_pages, &stack_record->count);
 }
 
-static void dec_stack_record_count(depot_stack_handle_t handle,
-				   int nr_base_pages)
+static bool __dec_stack_record_count(depot_stack_handle_t handle,
+				     int nr_base_pages)
 {
 	struct stack_record *stack_record = __stack_depot_get_stack_record(handle);
 
 	if (!stack_record)
-		return;
+		return false;
 
-	if (refcount_sub_and_test(nr_base_pages, &stack_record->count))
+	return refcount_sub_and_test(nr_base_pages, &stack_record->count);
+}
+
+#ifndef CONFIG_RUST_PAGE_OWNER_STATE
+static void dec_stack_record_count(depot_stack_handle_t handle,
+				   int nr_base_pages)
+{
+	if (__dec_stack_record_count(handle, nr_base_pages))
 		pr_warn("%s: refcount went to 0 for %u handle\n", __func__,
 			handle);
 }
+#endif /* !CONFIG_RUST_PAGE_OWNER_STATE */
+
+#ifdef CONFIG_RUST_PAGE_OWNER_STATE
+
+void rust_helper_page_owner_current(struct rust_page_owner_task *task)
+{
+	task->pid = current->pid;
+	task->tgid = current->tgid;
+	memcpy(task->comm, current->comm, TASK_COMM_LEN);
+	task->in_page_owner = current->in_page_owner;
+}
+
+void rust_helper_page_owner_set_in_page_owner(bool in_page_owner)
+{
+	current->in_page_owner = in_page_owner;
+}
+
+unsigned int rust_helper_page_owner_trace_save(unsigned long *entries,
+					       unsigned int size,
+					       unsigned int skip)
+{
+	return stack_trace_save(entries, size, skip);
+}
+
+depot_stack_handle_t rust_helper_page_owner_stack_save(unsigned long *entries,
+						       unsigned int nr_entries,
+						       gfp_t flags)
+{
+	return stack_depot_save(entries, nr_entries, flags);
+}
+
+depot_stack_handle_t rust_helper_page_owner_dummy_handle(void)
+{
+	return dummy_handle;
+}
+
+depot_stack_handle_t rust_helper_page_owner_failure_handle(void)
+{
+	return failure_handle;
+}
+
+depot_stack_handle_t rust_helper_page_owner_early_handle(void)
+{
+	return early_handle;
+}
+
+void rust_helper_page_owner_stack_inc(depot_stack_handle_t handle,
+				      gfp_t gfp_mask, int nr_base_pages)
+{
+	inc_stack_record_count(handle, gfp_mask, nr_base_pages);
+}
+
+bool rust_helper_page_owner_stack_dec(depot_stack_handle_t handle,
+				      int nr_base_pages)
+{
+	return __dec_stack_record_count(handle, nr_base_pages);
+}
+
+void rust_helper_page_owner_warn_zero(depot_stack_handle_t handle)
+{
+	pr_warn("dec_stack_record_count: refcount went to 0 for %u handle\n",
+		handle);
+}
+
+u64 rust_helper_page_owner_local_clock(void)
+{
+	return local_clock();
+}
+
+struct page *rust_helper_page_owner_folio_page(struct folio *folio)
+{
+	return &folio->page;
+}
+
+struct page_ext *rust_helper_page_owner_iter_begin(struct page_ext_iter *iter,
+						   const struct page *page,
+						   unsigned long count)
+{
+	return page_ext_iter_begin(iter, page_to_pfn(page), count);
+}
+
+struct page_ext *rust_helper_page_owner_iter_next(struct page_ext_iter *iter,
+						  unsigned long count)
+{
+	return page_ext_iter_next(iter, count);
+}
+
+struct page_owner *rust_helper_page_owner_from_ext(struct page_ext *page_ext)
+{
+	return get_page_owner(page_ext);
+}
+
+#endif /* CONFIG_RUST_PAGE_OWNER_STATE */
+
+#ifdef CONFIG_PAGE_OWNER_STATE_KUNIT_TEST
+
+bool rust_page_owner_test_observe(const struct page *page,
+				  struct page_owner_view *observation)
+{
+	struct page_ext *page_ext;
+	struct page_owner *page_owner;
+
+	page_ext = page_ext_get(page);
+	if (!page_ext)
+		return false;
+
+	memset(observation, 0, sizeof(*observation));
+	observation->owner_present = test_bit(PAGE_EXT_OWNER, &page_ext->flags);
+	observation->allocated =
+		test_bit(PAGE_EXT_OWNER_ALLOCATED, &page_ext->flags);
+	page_owner = get_page_owner(page_ext);
+	observation->order = page_owner->order;
+	observation->last_migrate_reason = page_owner->last_migrate_reason;
+	observation->gfp_mask = page_owner->gfp_mask;
+	observation->handle = page_owner->handle;
+	observation->free_handle = page_owner->free_handle;
+	observation->ts_nsec = page_owner->ts_nsec;
+	observation->free_ts_nsec = page_owner->free_ts_nsec;
+	memcpy(observation->comm, page_owner->comm, TASK_COMM_LEN);
+	observation->pid = page_owner->pid;
+	observation->tgid = page_owner->tgid;
+	observation->free_pid = page_owner->free_pid;
+	observation->free_tgid = page_owner->free_tgid;
+	page_ext_put(page_ext);
+	return true;
+}
+
+int rust_page_owner_test_stack_count(depot_stack_handle_t handle)
+{
+	struct stack_record *stack_record =
+		__stack_depot_get_stack_record(handle);
+
+	if (!stack_record)
+		return 0;
+	return refcount_read(&stack_record->count);
+}
+
+depot_stack_handle_t rust_page_owner_test_dummy_handle(void)
+{
+	return dummy_handle;
+}
+
+#endif /* CONFIG_PAGE_OWNER_STATE_KUNIT_TEST */
 
 static inline void __update_page_owner_handle(struct page *page,
 					      depot_stack_handle_t handle,
@@ -313,6 +452,7 @@ static inline void __update_page_owner_free_handle(struct page *page,
 	rcu_read_unlock();
 }
 
+#ifndef CONFIG_RUST_PAGE_OWNER_STATE
 void __reset_page_owner(struct page *page, unsigned short order)
 {
 	struct page_ext *page_ext;
@@ -439,6 +579,7 @@ void __folio_copy_owner(struct folio *newfolio, struct folio *old)
 	}
 	rcu_read_unlock();
 }
+#endif /* !CONFIG_RUST_PAGE_OWNER_STATE */
 
 /*
  * Check if a page is a buddy page and advance @pfn past the entire buddy block.

@@ -4358,6 +4358,83 @@ SMP1 and SMP4 reached the expected missing-root-filesystem panic. The five
 Rust entries use ``.init.text`` in Production, and modpost rejects imports of
 all five entries.
 
+Page-owner state
+----------------
+
+The package document is :doc:`native-wave6-page-owner-state`.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - Page-owner and page-extension layouts
+     - Memory management
+     - Shared per-page debug layout
+     - Real page allocations and fallback builds
+   * - Page-extension lookup and RCU lifetime
+     - Memory management
+     - Existing hotplug and extension storage contract
+     - Allocation, free, split, and migration cases
+   * - Page-extension iteration
+     - Memory management
+     - Existing RCU-safe range traversal
+     - High-order split and migration copy
+   * - Stack capture and recursion flag
+     - Architecture and scheduler
+     - Existing stack walk and current-task state
+     - Publication and stack-balance cases
+   * - Stack-depot and stack-list storage
+     - Memory management
+     - Existing handle, lock, and reference-count storage
+     - Stack balance and concurrent state tests
+   * - Page and folio conversion
+     - Memory management
+     - Existing folio layout and head-page contract
+     - Migration reason and owner-copy cases
+   * - Early page-owner lifecycle
+     - Memory management
+     - Existing boot parameter and page-extension callbacks
+     - ``page_owner=on`` focused and Production boots
+   * - Debugfs and read-only diagnostics
+     - Memory management
+     - Existing user copy, stack printing, and read-only traversal
+     - W=1 build and Production boot
+   * - Complete C fallback
+     - Memory management
+     - Disabled and C-only builds
+     - Fallback and C-only builds
+   * - Native test controls and KUnit suite
+     - Memory management
+     - Observe failures, stages, counts, and concurrency
+     - Native focused suite
+
+Rust treats page-owner records, page extensions, stack records, and folios as
+opaque outside the retained layout header. Fifteen C helpers preserve one
+current-task, stack, iteration, reference-count, or address primitive each.
+They do not select allocation, free, split, migration, or handle-transfer
+policy.
+
+The five production entries are unexported. Helpers, test controls, and the
+KUnit suite are also unexported. The complete C implementation is selected by
+``CONFIG_RUST_PAGE_OWNER_STATE=n``.
+
+The ownership risk is a missing allocated bit or a wrong base-page count. The
+migration risk is an unbalanced source and destination handle exchange. The
+split risk is a stale order on a tail page extension. Focused tests use real
+page extensions and actual allocation-free cycles.
+
+The eight-build W=1 matrix passed. Native, KASAN native, KCSAN, and
+PREEMPT_RT passed 72 focused cases with eight expected SMP1 concurrency skips.
+Two additional KCSAN stability rounds passed 36 cases with four expected skips
+and no new diagnostic. The seven test configurations passed 335 adjacent
+page-allocator, pageblock, and folio-migration cases with seven expected SMP1
+concurrency skips. Production SMP1 and SMP4 reached the expected
+missing-root-filesystem panic. Native C retains no selected production entry,
+and modpost rejects imports of all five entries.
+
 Pending boundaries
 ------------------
 
@@ -4390,7 +4467,9 @@ The package matrices retained the fallback, C-only, KASAN, KCSAN,
 PREEMPT_RT, symbol, ABI, and Production evidence recorded above.
 
 The first optional package, ``memblock-reservation-state``, has its ownership
-claim recorded above. The next optional package is ``page-owner-state``.
+claim recorded above. The second optional package, ``page-owner-state``, also
+has its ownership claim recorded above. The next optional package is
+``zswap-pool-state``.
 
 Review rules
 ------------

@@ -206,6 +206,7 @@
 #include <linux/truncate-metadata-rust.h>
 #include <linux/open-entry-rust.h>
 #include <linux/page-alloc-free-rust.h>
+#include <linux/page-owner-state-rust.h>
 #include <linux/filemap-page-cache-rust.h>
 #include <linux/filemap-readahead-rust.h>
 #include <linux/folio-migration-rust.h>

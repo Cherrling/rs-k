@@ -2838,6 +2838,22 @@ config MEMBLOCK_RESERVATION_STATE_KUNIT_TEST
 
 	  If unsure, say N.
 
+config PAGE_OWNER_STATE_KUNIT_TEST
+	bool "KUnit test for page-owner state" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y && RUST_PAGE_OWNER_STATE
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit tests for allocation and free owner
+	  publication, split-order propagation, migration reasons,
+	  migration-handle balancing, failure injection, stage counters, and
+	  concurrent state transitions.
+
+	  Boot with page_owner=on so the page-extension client is initialized.
+
+	  The tests run against the native Rust page-owner state.
+
+	  If unsure, say N.
+
 config CLOCKSOURCE_WATCHDOG_STATE_KUNIT_TEST
 	bool "KUnit test for clocksource watchdog state" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y && CLOCKSOURCE_WATCHDOG

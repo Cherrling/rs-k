@@ -439,7 +439,9 @@ The optional packages run in this order after the completed mandatory work:
 
 ``memblock-reservation-state`` is complete and recorded in
 :doc:`native-wave6-memblock-reservation-state`.
-The next optional package is ``page-owner-state``.
+``page-owner-state`` is complete and recorded in
+:doc:`native-wave6-page-owner-state`.
+The next optional package is ``zswap-pool-state``.
 
 The migration-gate tool records source ownership, boundary inventory,
 configuration coverage, symbol class, and stage status. The other optional

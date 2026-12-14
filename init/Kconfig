@@ -2002,6 +2002,25 @@ config RUST_PAGEBLOCK_MIGRATETYPE_STATE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_PAGE_OWNER_STATE
+	bool "Rust implementation of page-owner state"
+	depends on RUST && PAGE_OWNER
+	default y
+	help
+	  Use Rust to directly define the production __reset_page_owner(),
+	  __set_page_owner(), __folio_set_owner_migrate_reason(),
+	  __split_page_owner(), and __folio_copy_owner() entries.
+
+	  Rust owns allocation and free publication, owner-bit transitions,
+	  recursion fallback, stack-record page accounting, split-order
+	  propagation, migration-handle balancing, and migration reasons. C
+	  retains page-extension storage and traversal, stack capture and depot
+	  storage, refcount storage, debug output, early lifecycle, and the
+	  complete fallback.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_FOLIO_PAGE_CACHE_STATE
 	bool "Rust implementation of folio page-cache classification state"
 	depends on RUST && MMU

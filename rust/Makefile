@@ -1059,6 +1059,18 @@ rust_non_gpl_exports := \
 
 # Rust-defined production symbols that must not receive automatic exports.
 rust_unexported_symbols := \
+	__reset_page_owner \
+	__set_page_owner \
+	__folio_set_owner_migrate_reason \
+	__split_page_owner \
+	__folio_copy_owner \
+	rust_page_owner_test_reset \
+	rust_page_owner_test_stop \
+	rust_page_owner_test_count \
+	rust_page_owner_test_failure_count \
+	rust_page_owner_test_fail_next \
+	rust_page_owner_test_stage \
+	rust_page_owner_test_observe_concurrent \
 	__memblock_reserve \
 	memblock_free \
 	memblock_phys_free \

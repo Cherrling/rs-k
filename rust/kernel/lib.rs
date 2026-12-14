@@ -113,6 +113,8 @@ pub mod clk;
 mod closure;
 #[cfg(CONFIG_RUST_CMA_AREA_STATE)]
 mod cma_area_state;
+#[cfg(CONFIG_RUST_PAGE_OWNER_STATE)]
+mod page_owner_state;
 #[cfg(CONFIG_RUST_MEMBLOCK_RESERVATION_STATE)]
 mod memblock_reservation_state;
 #[cfg(CONFIG_RUST_COMPLETE_SIGNAL)]

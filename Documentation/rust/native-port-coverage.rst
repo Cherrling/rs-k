@@ -2257,6 +2257,61 @@ Native memblock reservation state
   and a clean focused, adjacent, diagnostic, symbol, documentation, and
   production boot matrix.
 
+Native page-owner state
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-wave6-page-owner-state`.
+
+  Rust directly defines ``__reset_page_owner()``, ``__set_page_owner()``,
+  ``__folio_set_owner_migrate_reason()``, ``__split_page_owner()``, and
+  ``__folio_copy_owner()``. Rust owns allocation and free publication, owner
+  bit transitions, stack recursion fallback, stack-record page accounting,
+  split-order propagation, migration reasons, and migration-handle balancing.
+  C retains page-extension storage and iteration, stack capture, stack-depot
+  and stack-list storage, page and folio layouts, reference counts, early
+  lifecycle, debug output, read-only page-owner inspection, and the complete
+  fallback. Fifteen narrow helpers expose retained operations. The five
+  entries, helpers, test controls, and KUnit suite remain unexported.
+
+  Test: Native, KASAN native, KCSAN, and PREEMPT_RT pass 72 focused cases on
+  SMP1 and SMP4, with eight expected SMP1 concurrency skips. KCSAN passes two
+  additional stability rounds with 36 more cases and four expected skips. The
+  focused cases cover allocation and free publication, split order, migration
+  reason, owner and handle transfer, failure injection, bounds and reset,
+  stack-record balance, recursion fallback, concurrent state transitions, and
+  concurrent observers. All seven test configurations pass 335 adjacent
+  page-allocation, pageblock, and folio-migration cases with seven expected
+  SMP1 concurrency skips. Fallback and C-only retain the complete C
+  implementation. Production SMP1 and SMP4 reach the expected
+  missing-root-filesystem panic.
+
+  Risk: A missing owner bit or wrong page count can corrupt stack accounting.
+  An unbalanced migration exchange can subtract the wrong record when either
+  folio is released. A stale split order can misgroup mixed and dump output.
+  The exit condition is one native definition for every selected entry, a
+  complete C fallback, balanced stack ownership, and a clean focused,
+  adjacent, diagnostic, symbol, ABI, documentation, and production matrix.
+
+Wave 6 opt-in page-owner state
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-wave6-page-owner-state`.
+
+  The package keeps ``PAGE_OWNER`` as the feature switch and adds
+  ``RUST_PAGE_OWNER_STATE`` as the native implementation switch. Focused tests
+  depend on the native switch. Every focused image initializes the page
+  extension client with ``page_owner=on``.
+
+  Test: The eight-build W=1 matrix covers native, fallback, C-only, KASAN
+  fallback, KASAN native, KCSAN, PREEMPT_RT with lockdep, and Production.
+  Fallback and C-only exclude the Rust production entries. Production
+  excludes the KUnit suite. All five selected entries remain ordinary
+  unexported kernel functions.
+
+  Risk: Test allocation can obscure stack-count balance when unrelated page
+  events run in the test task. The focused counters therefore filter on the
+  current test task and stop before final count assertions.
+
 RT-mutex PI transition
   Status: ``migrated``.
 
