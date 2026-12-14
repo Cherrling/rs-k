@@ -24596,6 +24596,7 @@ F:	Documentation/rust/native-wave6-kernel-clone-state.rst
 F:	Documentation/rust/native-wave6-keyring-link-state.rst
 F:	Documentation/rust/native-wave6-pidfd-operation-state.rst
 F:	Documentation/rust/native-wave6-pm-runtime-state.rst
+F:	Documentation/rust/native-wave6-sysfs-attribute-state.rst
 F:	Documentation/rust/native-wave6-process-vm-access-state.rst
 F:	Documentation/rust/native-wave6-request-merge-state.rst
 F:	Documentation/rust/native-wave6-rseq-transition-state.rst

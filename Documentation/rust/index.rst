@@ -207,6 +207,7 @@ more details.
     native-wave6-driver-probe-state
     native-wave6-device-link-state
     native-wave6-pm-runtime-state
+    native-wave6-sysfs-attribute-state
     native-wave6-buddy-block-selection-state
     native-wave6-capability-transition-state
     native-wave6-cma-area-state

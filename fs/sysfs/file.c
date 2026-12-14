@@ -18,6 +18,7 @@
 #include <linux/mm.h>
 
 #include "sysfs.h"
+#include <linux/sysfs-attribute-state-rust.h>
 
 static struct kobject *sysfs_file_kobj(struct kernfs_node *kn)
 {
@@ -29,6 +30,7 @@ static struct kobject *sysfs_file_kobj(struct kernfs_node *kn)
  * Determine ktype->sysfs_ops for the given kernfs_node.  This function
  * must be called while holding an active reference.
  */
+#ifndef CONFIG_RUST_SYSFS_ATTRIBUTE_STATE
 static const struct sysfs_ops *sysfs_file_ops(struct kernfs_node *kn)
 {
 	struct kobject *kobj = sysfs_file_kobj(kn);
@@ -37,12 +39,14 @@ static const struct sysfs_ops *sysfs_file_ops(struct kernfs_node *kn)
 		lockdep_assert_held(kn);
 	return kobj->ktype ? kobj->ktype->sysfs_ops : NULL;
 }
+#endif
 
 /*
  * Reads on sysfs are handled through seq_file, which takes care of hairy
  * details like buffering and seeking.  The following function pipes
  * sysfs_ops->show() result through seq_file.
  */
+#ifndef CONFIG_RUST_SYSFS_ATTRIBUTE_STATE
 static int sysfs_kf_seq_show(struct seq_file *sf, void *v)
 {
 	struct kernfs_open_file *of = sf->private;
@@ -78,7 +82,9 @@ static int sysfs_kf_seq_show(struct seq_file *sf, void *v)
 	seq_commit(sf, count);
 	return 0;
 }
+#endif
 
+#ifndef CONFIG_RUST_SYSFS_ATTRIBUTE_STATE
 static ssize_t sysfs_kf_bin_read(struct kernfs_open_file *of, char *buf,
 				 size_t count, loff_t pos)
 {
@@ -101,8 +107,10 @@ static ssize_t sysfs_kf_bin_read(struct kernfs_open_file *of, char *buf,
 
 	return battr->read(of->file, kobj, battr, buf, pos, count);
 }
+#endif
 
 /* kernfs read callback for regular sysfs files with pre-alloc */
+#ifndef CONFIG_RUST_SYSFS_ATTRIBUTE_STATE
 static ssize_t sysfs_kf_read(struct kernfs_open_file *of, char *buf,
 			     size_t count, loff_t pos)
 {
@@ -131,8 +139,10 @@ static ssize_t sysfs_kf_read(struct kernfs_open_file *of, char *buf,
 	}
 	return min_t(ssize_t, count, len);
 }
+#endif
 
 /* kernfs write callback for regular sysfs files */
+#ifndef CONFIG_RUST_SYSFS_ATTRIBUTE_STATE
 static ssize_t sysfs_kf_write(struct kernfs_open_file *of, char *buf,
 			      size_t count, loff_t pos)
 {
@@ -144,8 +154,10 @@ static ssize_t sysfs_kf_write(struct kernfs_open_file *of, char *buf,
 
 	return ops->store(kobj, of->kn->priv, buf, count);
 }
+#endif
 
 /* kernfs write callback for bin sysfs files */
+#ifndef CONFIG_RUST_SYSFS_ATTRIBUTE_STATE
 static ssize_t sysfs_kf_bin_write(struct kernfs_open_file *of, char *buf,
 				  size_t count, loff_t pos)
 {
@@ -166,6 +178,7 @@ static ssize_t sysfs_kf_bin_write(struct kernfs_open_file *of, char *buf,
 
 	return battr->write(of->file, kobj, battr, buf, pos, count);
 }
+#endif
 
 static int sysfs_kf_bin_mmap(struct kernfs_open_file *of,
 			     struct vm_area_struct *vma)
@@ -220,59 +233,329 @@ void sysfs_notify(struct kobject *kobj, const char *dir, const char *attr)
 }
 EXPORT_SYMBOL_GPL(sysfs_notify);
 
+#ifdef CONFIG_RUST_SYSFS_ATTRIBUTE_STATE
+#define SYSFS_KF_SEQ_SHOW rust_sysfs_kf_seq_show
+#define SYSFS_KF_READ rust_sysfs_kf_read
+#define SYSFS_KF_WRITE rust_sysfs_kf_write
+#define SYSFS_KF_BIN_READ rust_sysfs_kf_bin_read
+#define SYSFS_KF_BIN_WRITE rust_sysfs_kf_bin_write
+#else
+#define SYSFS_KF_SEQ_SHOW sysfs_kf_seq_show
+#define SYSFS_KF_READ sysfs_kf_read
+#define SYSFS_KF_WRITE sysfs_kf_write
+#define SYSFS_KF_BIN_READ sysfs_kf_bin_read
+#define SYSFS_KF_BIN_WRITE sysfs_kf_bin_write
+#endif
+
 static const struct kernfs_ops sysfs_file_kfops_empty = {
 };
 
 static const struct kernfs_ops sysfs_file_kfops_ro = {
-	.seq_show	= sysfs_kf_seq_show,
+	.seq_show = SYSFS_KF_SEQ_SHOW,
 };
 
 static const struct kernfs_ops sysfs_file_kfops_wo = {
-	.write		= sysfs_kf_write,
+	.write = SYSFS_KF_WRITE,
 };
 
 static const struct kernfs_ops sysfs_file_kfops_rw = {
-	.seq_show	= sysfs_kf_seq_show,
-	.write		= sysfs_kf_write,
+	.seq_show = SYSFS_KF_SEQ_SHOW,
+	.write = SYSFS_KF_WRITE,
 };
 
 static const struct kernfs_ops sysfs_prealloc_kfops_ro = {
-	.read		= sysfs_kf_read,
-	.prealloc	= true,
+	.read = SYSFS_KF_READ,
+	.prealloc = true,
 };
 
 static const struct kernfs_ops sysfs_prealloc_kfops_wo = {
-	.write		= sysfs_kf_write,
-	.prealloc	= true,
+	.write = SYSFS_KF_WRITE,
+	.prealloc = true,
 };
 
 static const struct kernfs_ops sysfs_prealloc_kfops_rw = {
-	.read		= sysfs_kf_read,
-	.write		= sysfs_kf_write,
-	.prealloc	= true,
+	.read = SYSFS_KF_READ,
+	.write = SYSFS_KF_WRITE,
+	.prealloc = true,
 };
 
 static const struct kernfs_ops sysfs_bin_kfops_ro = {
-	.read		= sysfs_kf_bin_read,
+	.read = SYSFS_KF_BIN_READ,
 };
 
 static const struct kernfs_ops sysfs_bin_kfops_wo = {
-	.write		= sysfs_kf_bin_write,
+	.write = SYSFS_KF_BIN_WRITE,
 };
 
 static const struct kernfs_ops sysfs_bin_kfops_rw = {
-	.read		= sysfs_kf_bin_read,
-	.write		= sysfs_kf_bin_write,
+	.read = SYSFS_KF_BIN_READ,
+	.write = SYSFS_KF_BIN_WRITE,
 };
 
 static const struct kernfs_ops sysfs_bin_kfops_mmap = {
-	.read		= sysfs_kf_bin_read,
-	.write		= sysfs_kf_bin_write,
-	.mmap		= sysfs_kf_bin_mmap,
-	.open		= sysfs_kf_bin_open,
-	.llseek		= sysfs_kf_bin_llseek,
+	.read = SYSFS_KF_BIN_READ,
+	.write = SYSFS_KF_BIN_WRITE,
+	.mmap = sysfs_kf_bin_mmap,
+	.open = sysfs_kf_bin_open,
+	.llseek = sysfs_kf_bin_llseek,
 };
 
+#ifdef CONFIG_RUST_SYSFS_ATTRIBUTE_STATE
+struct kobject *rust_helper_sysfs_file_kobj(struct kernfs_node *kn)
+{
+	return sysfs_file_kobj(kn);
+}
+
+void rust_helper_sysfs_lockdep_assert_held(struct kernfs_node *kn)
+{
+	if (kn->flags & KERNFS_LOCKDEP)
+		lockdep_assert_held(kn);
+}
+
+const struct sysfs_ops *rust_helper_sysfs_kobject_ops(struct kobject *kobj)
+{
+	if (!kobj || !kobj->ktype)
+		return NULL;
+	return kobj->ktype->sysfs_ops;
+}
+
+bool rust_helper_sysfs_ops_has_show(const struct sysfs_ops *ops)
+{
+	return ops->show;
+}
+
+bool rust_helper_sysfs_ops_has_store(const struct sysfs_ops *ops)
+{
+	return ops->store;
+}
+
+ssize_t rust_helper_sysfs_ops_show(const struct sysfs_ops *ops,
+				   struct kobject *kobj, void *priv, char *buf)
+{
+	return ops->show(kobj, priv, buf);
+}
+
+ssize_t rust_helper_sysfs_ops_store(const struct sysfs_ops *ops,
+				    struct kobject *kobj, void *priv,
+				    const char *buf, size_t count)
+{
+	return ops->store(kobj, priv, buf, count);
+}
+
+ssize_t rust_helper_sysfs_seq_get_buf(struct seq_file *sf, char **buf)
+{
+	return seq_get_buf(sf, buf);
+}
+
+void rust_helper_sysfs_seq_commit(struct seq_file *sf, ssize_t count)
+{
+	seq_commit(sf, count);
+}
+
+void rust_helper_sysfs_warn_missing_show(void)
+{
+	WARN_ON_ONCE(1);
+}
+
+void rust_helper_sysfs_warn_bad_show_count(ssize_t count,
+					   const struct sysfs_ops *ops)
+{
+	WARN(1, "OOB write or bad count %zd at %pS\n", count, ops->show);
+}
+
+void rust_helper_sysfs_warn_bad_read_buffer(void)
+{
+	WARN_ON_ONCE(1);
+}
+
+void rust_helper_sysfs_warn_bad_read_count(size_t count,
+					   const struct sysfs_ops *ops)
+{
+	pr_warn("fill_read_buffer: %pS returned bad count %zu\n", ops->show,
+		count);
+}
+
+char *rust_helper_sysfs_prealloc_buf(struct kernfs_open_file *of)
+{
+	return of->prealloc_buf;
+}
+
+loff_t rust_helper_sysfs_file_size(struct kernfs_open_file *of)
+{
+	return file_inode(of->file)->i_size;
+}
+
+bool rust_helper_sysfs_bin_has_read(const struct bin_attribute *battr)
+{
+	return battr->read;
+}
+
+bool rust_helper_sysfs_bin_has_write(const struct bin_attribute *battr)
+{
+	return battr->write;
+}
+
+bool rust_helper_sysfs_bin_has_mmap(const struct bin_attribute *battr)
+{
+	return battr->mmap;
+}
+
+ssize_t rust_helper_sysfs_bin_read(struct kernfs_open_file *of, char *buf,
+				   size_t count, loff_t pos)
+{
+	const struct bin_attribute *battr = of->kn->priv;
+	struct kobject *kobj = sysfs_file_kobj(of->kn);
+
+	return battr->read(of->file, kobj, battr, buf, pos, count);
+}
+
+ssize_t rust_helper_sysfs_bin_write(struct kernfs_open_file *of, char *buf,
+				    size_t count, loff_t pos)
+{
+	const struct bin_attribute *battr = of->kn->priv;
+	struct kobject *kobj = sysfs_file_kobj(of->kn);
+
+	return battr->write(of->file, kobj, battr, buf, pos, count);
+}
+
+const char *rust_helper_sysfs_attr_name(const struct attribute *attr)
+{
+	return attr->name;
+}
+
+umode_t rust_helper_sysfs_attr_mode(const struct attribute *attr)
+{
+	return attr->mode;
+}
+
+const char *rust_helper_sysfs_bin_name(const struct bin_attribute *battr)
+{
+	return battr->attr.name;
+}
+
+umode_t rust_helper_sysfs_bin_mode(const struct bin_attribute *battr)
+{
+	return battr->attr.mode;
+}
+
+size_t rust_helper_sysfs_bin_size(const struct bin_attribute *battr)
+{
+	return battr->size;
+}
+
+struct kernfs_node *rust_helper_sysfs_kobject_sd(struct kobject *kobj)
+{
+	return kobj->sd;
+}
+
+void rust_helper_sysfs_get_ownership(struct kobject *kobj, kuid_t *uid,
+				     kgid_t *gid)
+{
+	kobject_get_ownership(kobj, uid, gid);
+}
+
+void rust_helper_sysfs_warn_invalid_create(struct kobject *kobj,
+					   const struct attribute *attr)
+{
+	WARN_ON(!kobj || !kobj->sd || !attr);
+}
+
+void rust_helper_sysfs_warn_invalid_bin(struct kobject *kobj,
+					const struct bin_attribute *battr)
+{
+	WARN_ON(!kobj || !kobj->sd || !battr);
+}
+
+void rust_helper_sysfs_warn_missing_ops(struct kobject *kobj)
+{
+	WARN(1, "missing sysfs attribute operations for kobject: %s\n",
+	     kobject_name(kobj));
+}
+
+const struct kernfs_ops *
+rust_helper_sysfs_select_file_ops(umode_t mode, bool has_show, bool has_store)
+{
+	if (mode & SYSFS_PREALLOC) {
+		if (has_show && has_store)
+			return &sysfs_prealloc_kfops_rw;
+		if (has_show)
+			return &sysfs_prealloc_kfops_ro;
+		if (has_store)
+			return &sysfs_prealloc_kfops_wo;
+	} else {
+		if (has_show && has_store)
+			return &sysfs_file_kfops_rw;
+		if (has_show)
+			return &sysfs_file_kfops_ro;
+		if (has_store)
+			return &sysfs_file_kfops_wo;
+	}
+
+	return &sysfs_file_kfops_empty;
+}
+
+const struct kernfs_ops *
+rust_helper_sysfs_select_bin_ops(bool has_read, bool has_write, bool has_mmap)
+{
+	if (has_mmap)
+		return &sysfs_bin_kfops_mmap;
+	if (has_read && has_write)
+		return &sysfs_bin_kfops_rw;
+	if (has_read)
+		return &sysfs_bin_kfops_ro;
+	if (has_write)
+		return &sysfs_bin_kfops_wo;
+	return &sysfs_file_kfops_empty;
+}
+
+struct lock_class_key *
+rust_helper_sysfs_attribute_lock_key(const struct attribute *attr)
+{
+#ifdef CONFIG_DEBUG_LOCK_ALLOC
+	if (!attr->ignore_lockdep)
+		return attr->key ?: (struct lock_class_key *)&attr->skey;
+#endif
+	return NULL;
+}
+
+bool rust_helper_sysfs_is_error(const void *pointer)
+{
+	return IS_ERR(pointer);
+}
+
+long rust_helper_sysfs_ptr_error(const void *pointer)
+{
+	return PTR_ERR(pointer);
+}
+
+void rust_helper_sysfs_warn_duplicate(struct kernfs_node *parent,
+				      const struct attribute *attr)
+{
+	sysfs_warn_dup(parent, attr->name);
+}
+
+umode_t rust_helper_sysfs_node_mode(struct kernfs_node *kn)
+{
+	return kn->mode;
+}
+
+int rust_helper_sysfs_set_node_mode(struct kernfs_node *kn, umode_t mode)
+{
+	struct iattr newattrs = {
+		.ia_mode = mode,
+		.ia_valid = ATTR_MODE,
+	};
+
+	return kernfs_setattr(kn, &newattrs);
+}
+
+void rust_helper_sysfs_warn_missing_self(void)
+{
+	WARN_ON_ONCE(1);
+}
+#endif
+
+#ifndef CONFIG_RUST_SYSFS_ATTRIBUTE_STATE
 int sysfs_add_file_mode_ns(struct kernfs_node *parent,
 		const struct attribute *attr, umode_t mode, kuid_t uid,
 		kgid_t gid, const struct ns_common *ns)
@@ -322,7 +605,9 @@ int sysfs_add_file_mode_ns(struct kernfs_node *parent,
 	}
 	return 0;
 }
+#endif
 
+#ifndef CONFIG_RUST_SYSFS_ATTRIBUTE_STATE
 int sysfs_add_bin_file_mode_ns(struct kernfs_node *parent,
 		const struct bin_attribute *battr, umode_t mode, size_t size,
 		kuid_t uid, kgid_t gid, const struct ns_common *ns)
@@ -357,6 +642,7 @@ int sysfs_add_bin_file_mode_ns(struct kernfs_node *parent,
 	}
 	return 0;
 }
+#endif
 
 /**
  * sysfs_create_file_ns - create an attribute file for an object with custom ns
@@ -364,6 +650,7 @@ int sysfs_add_bin_file_mode_ns(struct kernfs_node *parent,
  * @attr: attribute descriptor
  * @ns: namespace the new file should belong to
  */
+#ifndef CONFIG_RUST_SYSFS_ATTRIBUTE_STATE
 int sysfs_create_file_ns(struct kobject *kobj, const struct attribute *attr,
 			 const struct ns_common *ns)
 {
@@ -376,8 +663,10 @@ int sysfs_create_file_ns(struct kobject *kobj, const struct attribute *attr,
 	kobject_get_ownership(kobj, &uid, &gid);
 	return sysfs_add_file_mode_ns(kobj->sd, attr, attr->mode, uid, gid, ns);
 }
+#endif
 EXPORT_SYMBOL_GPL(sysfs_create_file_ns);
 
+#ifndef CONFIG_RUST_SYSFS_ATTRIBUTE_STATE
 int sysfs_create_files(struct kobject *kobj, const struct attribute * const *ptr)
 {
 	int err = 0;
@@ -390,6 +679,7 @@ int sysfs_create_files(struct kobject *kobj, const struct attribute * const *ptr
 			sysfs_remove_file(kobj, ptr[i]);
 	return err;
 }
+#endif
 EXPORT_SYMBOL_GPL(sysfs_create_files);
 
 /**
@@ -398,6 +688,7 @@ EXPORT_SYMBOL_GPL(sysfs_create_files);
  * @attr: attribute descriptor.
  * @group: group name.
  */
+#ifndef CONFIG_RUST_SYSFS_ATTRIBUTE_STATE
 int sysfs_add_file_to_group(struct kobject *kobj,
 		const struct attribute *attr, const char *group)
 {
@@ -423,6 +714,7 @@ int sysfs_add_file_to_group(struct kobject *kobj,
 
 	return error;
 }
+#endif
 EXPORT_SYMBOL_GPL(sysfs_add_file_to_group);
 
 /**
@@ -432,6 +724,7 @@ EXPORT_SYMBOL_GPL(sysfs_add_file_to_group);
  * @mode: file permissions.
  *
  */
+#ifndef CONFIG_RUST_SYSFS_ATTRIBUTE_STATE
 int sysfs_chmod_file(struct kobject *kobj, const struct attribute *attr,
 		     umode_t mode)
 {
@@ -451,6 +744,7 @@ int sysfs_chmod_file(struct kobject *kobj, const struct attribute *attr,
 	kernfs_put(kn);
 	return rc;
 }
+#endif
 EXPORT_SYMBOL_GPL(sysfs_chmod_file);
 
 /**
@@ -463,6 +757,7 @@ EXPORT_SYMBOL_GPL(sysfs_chmod_file);
  * is called. Hence this function is useful in methods that implement self
  * deletion.
  */
+#ifndef CONFIG_RUST_SYSFS_ATTRIBUTE_STATE
 struct kernfs_node *sysfs_break_active_protection(struct kobject *kobj,
 						  const struct attribute *attr)
 {
@@ -476,6 +771,7 @@ struct kernfs_node *sysfs_break_active_protection(struct kobject *kobj,
 		kobject_put(kobj);
 	return kn;
 }
+#endif
 EXPORT_SYMBOL_GPL(sysfs_break_active_protection);
 
 /**
@@ -489,6 +785,7 @@ EXPORT_SYMBOL_GPL(sysfs_break_active_protection);
  * sysfs_unbreak_active_protection() calls, it is not safe to access @kn after
  * this function has returned.
  */
+#ifndef CONFIG_RUST_SYSFS_ATTRIBUTE_STATE
 void sysfs_unbreak_active_protection(struct kernfs_node *kn)
 {
 	struct kobject *kobj = sysfs_file_kobj(kn);
@@ -497,6 +794,7 @@ void sysfs_unbreak_active_protection(struct kernfs_node *kn)
 	kernfs_put(kn);
 	kobject_put(kobj);
 }
+#endif
 EXPORT_SYMBOL_GPL(sysfs_unbreak_active_protection);
 
 /**
@@ -507,6 +805,7 @@ EXPORT_SYMBOL_GPL(sysfs_unbreak_active_protection);
  *
  * Hash the attribute name and namespace tag and kill the victim.
  */
+#ifndef CONFIG_RUST_SYSFS_ATTRIBUTE_STATE
 void sysfs_remove_file_ns(struct kobject *kobj, const struct attribute *attr,
 			  const struct ns_common *ns)
 {
@@ -514,6 +813,7 @@ void sysfs_remove_file_ns(struct kobject *kobj, const struct attribute *attr,
 
 	kernfs_remove_by_name_ns(parent, attr->name, ns);
 }
+#endif
 EXPORT_SYMBOL_GPL(sysfs_remove_file_ns);
 
 /**
@@ -523,6 +823,7 @@ EXPORT_SYMBOL_GPL(sysfs_remove_file_ns);
  *
  * See kernfs_remove_self() for details.
  */
+#ifndef CONFIG_RUST_SYSFS_ATTRIBUTE_STATE
 bool sysfs_remove_file_self(struct kobject *kobj, const struct attribute *attr)
 {
 	struct kernfs_node *parent = kobj->sd;
@@ -538,8 +839,10 @@ bool sysfs_remove_file_self(struct kobject *kobj, const struct attribute *attr)
 	kernfs_put(kn);
 	return ret;
 }
+#endif
 EXPORT_SYMBOL_GPL(sysfs_remove_file_self);
 
+#ifndef CONFIG_RUST_SYSFS_ATTRIBUTE_STATE
 void sysfs_remove_files(struct kobject *kobj, const struct attribute * const *ptr)
 {
 	int i;
@@ -547,6 +850,7 @@ void sysfs_remove_files(struct kobject *kobj, const struct attribute * const *pt
 	for (i = 0; ptr[i]; i++)
 		sysfs_remove_file(kobj, ptr[i]);
 }
+#endif
 EXPORT_SYMBOL_GPL(sysfs_remove_files);
 
 /**
@@ -555,6 +859,7 @@ EXPORT_SYMBOL_GPL(sysfs_remove_files);
  * @attr: attribute descriptor.
  * @group: group name.
  */
+#ifndef CONFIG_RUST_SYSFS_ATTRIBUTE_STATE
 void sysfs_remove_file_from_group(struct kobject *kobj,
 		const struct attribute *attr, const char *group)
 {
@@ -572,6 +877,7 @@ void sysfs_remove_file_from_group(struct kobject *kobj,
 		kernfs_put(parent);
 	}
 }
+#endif
 EXPORT_SYMBOL_GPL(sysfs_remove_file_from_group);
 
 /**
@@ -579,6 +885,7 @@ EXPORT_SYMBOL_GPL(sysfs_remove_file_from_group);
  *	@kobj:	object.
  *	@attr:	attribute descriptor.
  */
+#ifndef CONFIG_RUST_SYSFS_ATTRIBUTE_STATE
 int sysfs_create_bin_file(struct kobject *kobj,
 			  const struct bin_attribute *attr)
 {
@@ -592,6 +899,7 @@ int sysfs_create_bin_file(struct kobject *kobj,
 	return sysfs_add_bin_file_mode_ns(kobj->sd, attr, attr->attr.mode,
 					  attr->size, uid, gid, NULL);
 }
+#endif
 EXPORT_SYMBOL_GPL(sysfs_create_bin_file);
 
 /**
@@ -599,11 +907,13 @@ EXPORT_SYMBOL_GPL(sysfs_create_bin_file);
  *	@kobj:	object.
  *	@attr:	attribute descriptor.
  */
+#ifndef CONFIG_RUST_SYSFS_ATTRIBUTE_STATE
 void sysfs_remove_bin_file(struct kobject *kobj,
 			   const struct bin_attribute *attr)
 {
 	kernfs_remove_by_name(kobj->sd, attr->attr.name);
 }
+#endif
 EXPORT_SYMBOL_GPL(sysfs_remove_bin_file);
 
 static int internal_change_owner(struct kernfs_node *kn, kuid_t kuid,

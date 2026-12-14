@@ -2779,6 +2779,19 @@ config PM_RUNTIME_STATE_KUNIT_TEST
 
 	  If unsure, say N.
 
+config SYSFS_ATTRIBUTE_STATE_KUNIT_TEST
+	bool "KUnit test for sysfs attribute state" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y && RUST_SYSFS_ATTRIBUTE_STATE
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit tests for sysfs attribute creation,
+	  callback delivery, mode changes, active protection, group lookup,
+	  self removal, binary attributes, and concurrent add and remove.
+
+	  The tests run against the native Rust sysfs attribute state.
+
+	  If unsure, say N.
+
 config CLOCKSOURCE_WATCHDOG_STATE_KUNIT_TEST
 	bool "KUnit test for clocksource watchdog state" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y && CLOCKSOURCE_WATCHDOG

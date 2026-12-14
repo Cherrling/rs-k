@@ -332,6 +332,7 @@
 #include <linux/vmalloc-space-state-rust.h>
 #include <linux/swait-rust.h>
 #include <linux/sys_soc.h>
+#include <linux/sysfs-attribute-state-rust.h>
 #include "../../kernel/exit.h"
 #include <linux/task-exit-notify-rust.h>
 #include <linux/task-exit-orchestration-rust.h>

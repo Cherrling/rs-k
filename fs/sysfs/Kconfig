@@ -23,3 +23,21 @@ config SYSFS
 	example, "root=03:01" for /dev/hda1.
 
 	Designers of embedded systems may wish to say N here to conserve space.
+
+config RUST_SYSFS_ATTRIBUTE_STATE
+	bool "Rust implementation of sysfs attribute state"
+	depends on SYSFS && RUST
+	default y
+	help
+	  Use Rust to directly define sysfs attribute creation, lookup, show,
+	  store, mode changes, active protection, and removal.
+
+	  Rust owns regular and binary attribute admission, callback selection,
+	  read and write length handling, ownership transfer, batch rollback,
+	  group lookup, self removal, and final reference release. C retains the
+	  kobject and kernfs layouts, operation tables, RCU and lock assertions,
+	  callback ABI, kernfs and kobject primitives, diagnostics, and the
+	  complete fallback.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.

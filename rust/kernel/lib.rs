@@ -657,6 +657,8 @@ mod superblock_lifecycle;
 mod swait_core;
 #[cfg(CONFIG_RUST_SWAP_SLOT_STATE)]
 mod swap_slot_state;
+#[cfg(CONFIG_RUST_SYSFS_ATTRIBUTE_STATE)]
+mod sysfs_attribute_state;
 pub mod sync;
 pub mod task;
 #[cfg(CONFIG_RUST_TASK_EXIT_NOTIFY)]

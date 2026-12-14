@@ -2102,6 +2102,37 @@ Native runtime PM state
   fallback, and a clean focused, adjacent, diagnostic, symbol, ABI, and
   production boot matrix.
 
+Native sysfs attribute state
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-wave6-sysfs-attribute-state`.
+
+  Rust directly defines 14 regular and binary attribute production entries,
+  plus five regular and binary callback entries. Rust owns admission,
+  operation-table and callback selection, batch rollback, group lookup, mode
+  changes, active protection, self removal, read and write bounds, reference
+  release, and failure recovery. C retains kobject, kernfs, attribute,
+  operation-table, sequence-file, and callback layouts. C also retains lock
+  and RCU assertions, kernfs and kobject primitives, namespace lookup, inode
+  size access, diagnostics, and the complete fallback. Thirty-nine narrow
+  helpers expose one retained operation each. The 12 existing public entries
+  remain GPL-only. The two internal add entries, five callbacks, helpers, and
+  test controls remain unexported.
+
+  Test: Native, KASAN native, KCSAN, and PREEMPT_RT pass all 16 cases on SMP1
+  and SMP4. KCSAN passes two additional stability rounds on the final source.
+  All seven test configurations pass 29 adjacent kobject, lifecycle, and
+  platform cases on both CPU counts. The selected matrix passes 534 of 534
+  cases. Production starts at SMP1 and SMP4, the public GPL module builds, and
+  modpost rejects imports of the two internal entries and five callbacks.
+
+  Risk: An admission error can reach kernfs with invalid state. A callback can
+  use an unbounded count or return the wrong buffer length. A batch can leave
+  a partial result. Group or active-protection paths can leak a node or object
+  reference. The exit condition is one native definition for every selected
+  entry, a complete C fallback, and a clean focused, adjacent, diagnostic,
+  symbol, ABI, documentation, and production boot matrix.
+
 RT-mutex PI transition
   Status: ``migrated``.
 

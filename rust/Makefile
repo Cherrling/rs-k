@@ -1059,6 +1059,18 @@ rust_non_gpl_exports := \
 
 # Rust-defined production symbols that must not receive automatic exports.
 rust_unexported_symbols := \
+	sysfs_add_file_mode_ns \
+	sysfs_add_bin_file_mode_ns \
+	rust_sysfs_kf_seq_show \
+	rust_sysfs_kf_read \
+	rust_sysfs_kf_write \
+	rust_sysfs_kf_bin_read \
+	rust_sysfs_kf_bin_write \
+	rust_sysfs_attribute_test_reset \
+	rust_sysfs_attribute_test_count \
+	rust_sysfs_attribute_test_fail_next \
+	rust_sysfs_attribute_test_failure_count \
+	rust_sysfs_attribute_test_observe_concurrent \
 	__pm_runtime_idle \
 	__pm_runtime_resume \
 	__pm_runtime_suspend \
@@ -2865,6 +2877,18 @@ rust_c_gpl_exports := \
 rust_c_gpl_exports += \
 	sched_numa_find_nth_cpu \
 	kfree_nolock \
+	sysfs_create_file_ns \
+	sysfs_create_files \
+	sysfs_add_file_to_group \
+	sysfs_chmod_file \
+	sysfs_break_active_protection \
+	sysfs_unbreak_active_protection \
+	sysfs_remove_file_ns \
+	sysfs_remove_file_self \
+	sysfs_remove_files \
+	sysfs_remove_file_from_group \
+	sysfs_create_bin_file \
+	sysfs_remove_bin_file \
 	vfs_test_lock \
 	vfs_lock_file \
 	vfs_cancel_lock \

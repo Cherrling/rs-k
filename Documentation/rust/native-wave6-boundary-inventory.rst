@@ -4053,6 +4053,77 @@ unexported. The three internal locked entries, helpers, test controls, and
 KUnit suite remain unexported. The complete C implementation is selected by
 ``CONFIG_RUST_PM_RUNTIME_STATE=n``.
 
+Sysfs attribute state
+---------------------
+
+The package document is :doc:`native-wave6-sysfs-attribute-state`.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - Kobject, kernfs, attribute, and sequence layouts
+     - Driver core and VFS
+     - Shared sysfs and kernfs ABI
+     - Focused and adjacent matrices
+   * - Kernfs locks, RCU, and active references
+     - VFS
+     - Existing concurrent removal contract
+     - Active-protection, self-removal, and four-worker cases
+   * - Kobject and kernfs create, find, and remove primitives
+     - Driver core and VFS
+     - Existing namespace and lifetime rules
+     - Create, group, duplicate, and removal cases
+   * - Sysfs and kernfs operation tables
+     - Driver core
+     - Existing callback selection ABI
+     - Regular, prealloc, binary, mmap, and empty cases
+   * - Kobject ownership and namespace lookup
+     - Driver core
+     - Existing user and namespace identity mapping
+     - Creation and group cases
+   * - Sequence and preallocated buffers
+     - VFS
+     - Existing page and offset contract
+     - Show, read, error, and offset cases
+   * - Binary size and I/O callbacks
+     - Driver core
+     - Existing file-size and callback ABI
+     - Binary I/O, bounds, and callback-error cases
+   * - Sysfs diagnostics
+     - Driver core
+     - Existing warnings and duplicate reporting
+     - Invalid, duplicate, missing, and callback-error cases
+   * - Complete C fallback
+     - Driver core
+     - Disabled and C-only builds
+     - Fallback and C-only builds
+   * - Native test controls and KUnit suite
+     - Driver core
+     - Observe stages, failures, and concurrency
+     - Native focused suite
+
+The admission risk is a null or unregistered object that reaches a kernfs
+primitive. The callback risk is an unbounded count, wrong buffer, wrong offset,
+or lost callback result. The lifetime risk is a leaked object or node after a
+failed group, active-protection, or self-removal path. The rollback risk is a
+partially visible attribute batch.
+
+Rust treats kobjects, kernfs nodes, attributes, operation tables, sequence
+state, and callback state as opaque. C helpers preserve the layout, lock
+assertion, sanitizer, and PREEMPT_RT variants. The 39 helpers perform one
+field, lock, reference, kernfs, callback, sequence, inode, mode, or diagnostic
+operation. They do not select admission, operation tables, rollback order,
+group lookup, mode result, active-protection behavior, or final return value.
+
+Twelve production entries retain their existing GPL-only exports. The two
+internal add entries, five callbacks, helpers, test controls, and KUnit suite
+remain unexported. The complete C implementation is selected by
+``CONFIG_RUST_SYSFS_ATTRIBUTE_STATE=n``.
+
 Pending boundaries
 ------------------
 
@@ -4073,8 +4144,9 @@ The six Stage L packages are recorded in
 :doc:`native-wave6-writeback-io-state`.
 Stage P follows the package order in
 :doc:`native-wave6-roadmap`. ``driver-probe-state``, ``device-link-state``,
-and ``pm-runtime-state`` have the ownership claims recorded above. The
-remaining three Stage P packages have no ownership claim in this inventory.
+``pm-runtime-state``, and ``sysfs-attribute-state`` have the ownership claims
+recorded above. The remaining two Stage P packages have no ownership claim in
+this inventory.
 
 Review rules
 ------------
