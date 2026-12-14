@@ -3974,6 +3974,85 @@ internal synchronized-state accessor, helpers, test controls, and KUnit suite
 remain unexported. The complete C implementation is selected by
 ``CONFIG_RUST_DEVICE_LINK_STATE=n``.
 
+Runtime PM state
+----------------
+
+The package document is :doc:`native-wave6-pm-runtime-state`.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - Device-power and status layouts
+     - Power management
+     - Shared runtime state
+     - Focused and adjacent matrices
+   * - Runtime-PM spinlock and interrupt state
+     - Power management
+     - Existing lock and IRQ contract
+     - IRQ-safe, barrier, and PREEMPT_RT cases
+   * - Waitqueue and task wait operation
+     - Scheduler
+     - Existing concurrent transition wait
+     - Four-worker and barrier cases
+   * - Runtime callbacks and return normalization
+     - Power management
+     - Existing driver callback ABI
+     - Success and failure recovery cases
+   * - Workqueue and hrtimer delivery
+     - Power management
+     - Existing asynchronous request delivery
+     - Scheduled and autosuspend cases
+   * - Time accounting and trace delivery
+     - Power management
+     - Existing observability and accounting contract
+     - Lifecycle and build matrix
+   * - Wake IRQ checks
+     - Power management
+     - Existing hardware wake integration
+     - Suspend and resume callback cases
+   * - Supplier traversal and runtime references
+     - Device links
+     - Existing supplier lifetime contract
+     - Status and lifecycle cases
+   * - Parent nested lock and child count
+     - Device core
+     - Existing parent-child lock order
+     - Parent rejection and reference cases
+   * - Sysfs, registration, and diagnostics
+     - Driver core
+     - Existing device-model publication
+     - No-callback and adjacent suites
+   * - Complete C fallback
+     - Power management
+     - Disabled and C-only builds
+     - Fallback and C-only builds
+   * - Native test controls and KUnit suite
+     - Power management
+     - Observe stages and concurrent progress
+     - Native focused suite
+
+The reference risk is a leaked usage or parent reference. The transition risk
+is a wrong status publication, lost deferred resume, or incorrect callback
+failure recovery. The barrier risk is an early exit that retains the temporary
+reference or pending request.
+
+Rust treats the device and runtime callback state as opaque. C helpers preserve
+layout, lockdep, PREEMPT_RT, and sanitizer variants. The 91 helpers perform one
+lock, field, wait, callback, timer, workqueue, supplier, parent, trace, wake
+IRQ, sysfs, registration, accounting, or diagnostic operation. They do not
+select runtime admission, transition order, retry, barrier result, or final
+status.
+
+Sixteen public entries retain their existing GPL-only exports.
+``pm_runtime_block_if_disabled()`` and ``pm_runtime_unblock()`` remain
+unexported. The three internal locked entries, helpers, test controls, and
+KUnit suite remain unexported. The complete C implementation is selected by
+``CONFIG_RUST_PM_RUNTIME_STATE=n``.
+
 Pending boundaries
 ------------------
 
@@ -3993,9 +4072,9 @@ The six Stage L packages are recorded in
 :doc:`native-wave6-blk-mq-tag-state`, and
 :doc:`native-wave6-writeback-io-state`.
 Stage P follows the package order in
-:doc:`native-wave6-roadmap`. ``driver-probe-state`` and
-``device-link-state`` have the ownership claims recorded above. The remaining
-four Stage P packages have no ownership claim in this inventory.
+:doc:`native-wave6-roadmap`. ``driver-probe-state``, ``device-link-state``,
+and ``pm-runtime-state`` have the ownership claims recorded above. The
+remaining three Stage P packages have no ownership claim in this inventory.
 
 Review rules
 ------------

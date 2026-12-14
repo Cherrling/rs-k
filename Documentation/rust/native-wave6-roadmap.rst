@@ -381,9 +381,11 @@ Stage P moves the shared driver-core and power-management state.
 :doc:`native-wave6-driver-probe-state`.
 ``device-link-state`` is complete and recorded in
 :doc:`native-wave6-device-link-state`.
+``pm-runtime-state`` is complete and recorded in
+:doc:`native-wave6-pm-runtime-state`.
 
-Fifty-six of the 60 mandatory packages are complete.
-Four Stage P packages remain.
+Fifty-seven of the 60 mandatory packages are complete.
+Three Stage P packages remain.
 
 .. list-table::
    :header-rows: 1
@@ -399,7 +401,7 @@ Four Stage P packages remain.
      - Complete
    * - ``pm-runtime-state``
      - Runtime-PM reference, idle, suspend, and resume state
-     - Pending
+     - Complete
    * - ``sysfs-attribute-state``
      - Attribute lookup, show, store, and removal state
      - Pending

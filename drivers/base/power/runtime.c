@@ -10,6 +10,7 @@
 #include <linux/hrtimer.h>
 #include <linux/export.h>
 #include <linux/pm_runtime.h>
+#include <linux/pm-runtime-state-rust.h>
 #include <linux/pm_wakeirq.h>
 #include <linux/rculist.h>
 #include <trace/events/rpm.h>
@@ -61,8 +62,10 @@ static pm_callback_t __rpm_get_callback(struct device *dev, size_t cb_offset)
 #define RPM_GET_CALLBACK(dev, callback) \
 		__rpm_get_callback(dev, offsetof(struct dev_pm_ops, callback))
 
+#ifndef CONFIG_RUST_PM_RUNTIME_STATE
 static int rpm_resume(struct device *dev, int rpmflags);
 static int rpm_suspend(struct device *dev, int rpmflags);
+#endif
 
 /**
  * update_pm_runtime_accounting - Update the time accounting of power states
@@ -268,6 +271,7 @@ EXPORT_SYMBOL_GPL(pm_runtime_set_memalloc_noio);
  * rpm_check_suspend_allowed - Test whether a device may be suspended.
  * @dev: Device to test.
  */
+#ifndef CONFIG_RUST_PM_RUNTIME_STATE
 static int rpm_check_suspend_allowed(struct device *dev)
 {
 	int retval = 0;
@@ -293,6 +297,7 @@ static int rpm_check_suspend_allowed(struct device *dev)
 
 	return retval;
 }
+#endif
 
 static int rpm_get_suppliers(struct device *dev)
 {
@@ -485,6 +490,7 @@ static int rpm_callback(int (*cb)(struct device *), struct device *dev)
  *
  * This function must be called under dev->power.lock with interrupts disabled.
  */
+#ifndef CONFIG_RUST_PM_RUNTIME_STATE
 static int rpm_idle(struct device *dev, int rpmflags)
 {
 	int (*callback)(struct device *);
@@ -966,6 +972,7 @@ static int rpm_resume(struct device *dev, int rpmflags)
 
 	return retval;
 }
+#endif
 
 /**
  * pm_runtime_work - Universal runtime PM work function.
@@ -992,16 +999,32 @@ static void pm_runtime_work(struct work_struct *work)
 	case RPM_REQ_NONE:
 		break;
 	case RPM_REQ_IDLE:
+#ifdef CONFIG_RUST_PM_RUNTIME_STATE
+		rust_pm_runtime_idle_locked(dev, RPM_NOWAIT);
+#else
 		rpm_idle(dev, RPM_NOWAIT);
+#endif
 		break;
 	case RPM_REQ_SUSPEND:
+#ifdef CONFIG_RUST_PM_RUNTIME_STATE
+		rust_pm_runtime_suspend_locked(dev, RPM_NOWAIT);
+#else
 		rpm_suspend(dev, RPM_NOWAIT);
+#endif
 		break;
 	case RPM_REQ_AUTOSUSPEND:
+#ifdef CONFIG_RUST_PM_RUNTIME_STATE
+		rust_pm_runtime_suspend_locked(dev, RPM_NOWAIT | RPM_AUTO);
+#else
 		rpm_suspend(dev, RPM_NOWAIT | RPM_AUTO);
+#endif
 		break;
 	case RPM_REQ_RESUME:
+#ifdef CONFIG_RUST_PM_RUNTIME_STATE
+		rust_pm_runtime_resume_locked(dev, RPM_NOWAIT);
+#else
 		rpm_resume(dev, RPM_NOWAIT);
+#endif
 		break;
 	}
 
@@ -1030,8 +1053,15 @@ static enum hrtimer_restart  pm_suspend_timer_fn(struct hrtimer *timer)
 	 */
 	if (expires > 0 && expires <= ktime_get_mono_fast_ns()) {
 		dev->power.timer_expires = 0;
+#ifdef CONFIG_RUST_PM_RUNTIME_STATE
+		rust_pm_runtime_suspend_locked(dev,
+					       dev->power.timer_autosuspends ?
+						       (RPM_ASYNC | RPM_AUTO) :
+						       RPM_ASYNC);
+#else
 		rpm_suspend(dev, dev->power.timer_autosuspends ?
 		    (RPM_ASYNC | RPM_AUTO) : RPM_ASYNC);
+#endif
 	}
 
 	spin_unlock_irqrestore(&dev->power.lock, flags);
@@ -1044,6 +1074,7 @@ static enum hrtimer_restart  pm_suspend_timer_fn(struct hrtimer *timer)
  * @dev: Device to suspend.
  * @delay: Time to wait before submitting a suspend request, in milliseconds.
  */
+#ifndef CONFIG_RUST_PM_RUNTIME_STATE
 int pm_schedule_suspend(struct device *dev, unsigned int delay)
 {
 	unsigned long flags;
@@ -1074,8 +1105,10 @@ int pm_schedule_suspend(struct device *dev, unsigned int delay)
 
 	return retval;
 }
+#endif
 EXPORT_SYMBOL_GPL(pm_schedule_suspend);
 
+#ifndef CONFIG_RUST_PM_RUNTIME_STATE
 static int rpm_drop_usage_count(struct device *dev)
 {
 	int ret;
@@ -1094,6 +1127,7 @@ static int rpm_drop_usage_count(struct device *dev)
 	dev_warn(dev, "Runtime PM usage count underflow!\n");
 	return -EINVAL;
 }
+#endif
 
 /**
  * __pm_runtime_idle - Entry point for runtime idle operations.
@@ -1108,6 +1142,7 @@ static int rpm_drop_usage_count(struct device *dev)
  * This routine may be called in atomic context if the RPM_ASYNC flag is set,
  * or if pm_runtime_irq_safe() has been called.
  */
+#ifndef CONFIG_RUST_PM_RUNTIME_STATE
 int __pm_runtime_idle(struct device *dev, int rpmflags)
 {
 	unsigned long flags;
@@ -1131,6 +1166,7 @@ int __pm_runtime_idle(struct device *dev, int rpmflags)
 
 	return retval;
 }
+#endif
 EXPORT_SYMBOL_GPL(__pm_runtime_idle);
 
 /**
@@ -1146,6 +1182,7 @@ EXPORT_SYMBOL_GPL(__pm_runtime_idle);
  * This routine may be called in atomic context if the RPM_ASYNC flag is set,
  * or if pm_runtime_irq_safe() has been called.
  */
+#ifndef CONFIG_RUST_PM_RUNTIME_STATE
 int __pm_runtime_suspend(struct device *dev, int rpmflags)
 {
 	unsigned long flags;
@@ -1169,6 +1206,7 @@ int __pm_runtime_suspend(struct device *dev, int rpmflags)
 
 	return retval;
 }
+#endif
 EXPORT_SYMBOL_GPL(__pm_runtime_suspend);
 
 /**
@@ -1182,6 +1220,7 @@ EXPORT_SYMBOL_GPL(__pm_runtime_suspend);
  * This routine may be called in atomic context if the RPM_ASYNC flag is set,
  * or if pm_runtime_irq_safe() has been called.
  */
+#ifndef CONFIG_RUST_PM_RUNTIME_STATE
 int __pm_runtime_resume(struct device *dev, int rpmflags)
 {
 	unsigned long flags;
@@ -1199,6 +1238,7 @@ int __pm_runtime_resume(struct device *dev, int rpmflags)
 
 	return retval;
 }
+#endif
 EXPORT_SYMBOL_GPL(__pm_runtime_resume);
 
 /**
@@ -1225,6 +1265,7 @@ EXPORT_SYMBOL_GPL(__pm_runtime_resume);
  * The caller is responsible for decrementing the runtime PM usage counter of
  * @dev after this function has returned a positive value for it.
  */
+#ifndef CONFIG_RUST_PM_RUNTIME_STATE
 static int pm_runtime_get_conditional(struct device *dev, bool ign_usage_count)
 {
 	unsigned long flags;
@@ -1247,6 +1288,7 @@ static int pm_runtime_get_conditional(struct device *dev, bool ign_usage_count)
 
 	return retval;
 }
+#endif
 
 /**
  * pm_runtime_get_if_active - Bump up runtime PM usage counter if the device is
@@ -1258,10 +1300,12 @@ static int pm_runtime_get_conditional(struct device *dev, bool ign_usage_count)
  * state, 0 is returned. -EINVAL is returned if runtime PM is disabled for the
  * device, in which case also the usage_count will remain unmodified.
  */
+#ifndef CONFIG_RUST_PM_RUNTIME_STATE
 int pm_runtime_get_if_active(struct device *dev)
 {
 	return pm_runtime_get_conditional(dev, true);
 }
+#endif
 EXPORT_SYMBOL_GPL(pm_runtime_get_if_active);
 
 /**
@@ -1280,10 +1324,12 @@ EXPORT_SYMBOL_GPL(pm_runtime_get_if_active);
  * -EINVAL is returned if runtime PM is disabled for the device, in which case
  * also the usage counter of @dev is not updated.
  */
+#ifndef CONFIG_RUST_PM_RUNTIME_STATE
 int pm_runtime_get_if_in_use(struct device *dev)
 {
 	return pm_runtime_get_conditional(dev, false);
 }
+#endif
 EXPORT_SYMBOL_GPL(pm_runtime_get_if_in_use);
 
 /**
@@ -1310,6 +1356,7 @@ EXPORT_SYMBOL_GPL(pm_runtime_get_if_in_use);
  * error returned by the failing supplier activation will be returned in that
  * case.
  */
+#ifndef CONFIG_RUST_PM_RUNTIME_STATE
 int __pm_runtime_set_status(struct device *dev, unsigned int status)
 {
 	struct device *parent = dev->parent;
@@ -1410,6 +1457,7 @@ int __pm_runtime_set_status(struct device *dev, unsigned int status)
 
 	return error;
 }
+#endif
 EXPORT_SYMBOL_GPL(__pm_runtime_set_status);
 
 /**
@@ -1421,6 +1469,7 @@ EXPORT_SYMBOL_GPL(__pm_runtime_set_status);
  *
  * Should be called under dev->power.lock with interrupts disabled.
  */
+#ifndef CONFIG_RUST_PM_RUNTIME_STATE
 static void __pm_runtime_barrier(struct device *dev)
 {
 	pm_runtime_deactivate_timer(dev);
@@ -1457,6 +1506,7 @@ static void __pm_runtime_barrier(struct device *dev)
 		finish_wait(&dev->power.wait_queue, &wait);
 	}
 }
+#endif
 
 /**
  * pm_runtime_barrier - Flush pending requests and wait for completions.
@@ -1468,6 +1518,7 @@ static void __pm_runtime_barrier(struct device *dev)
  * from pm_wq and wait for all runtime PM operations involving the device in
  * progress to complete.
  */
+#ifndef CONFIG_RUST_PM_RUNTIME_STATE
 void pm_runtime_barrier(struct device *dev)
 {
 	pm_runtime_get_noresume(dev);
@@ -1482,8 +1533,10 @@ void pm_runtime_barrier(struct device *dev)
 	spin_unlock_irq(&dev->power.lock);
 	pm_runtime_put_noidle(dev);
 }
+#endif
 EXPORT_SYMBOL_GPL(pm_runtime_barrier);
 
+#ifndef CONFIG_RUST_PM_RUNTIME_STATE
 bool pm_runtime_block_if_disabled(struct device *dev)
 {
 	bool ret;
@@ -1508,7 +1561,9 @@ void pm_runtime_unblock(struct device *dev)
 
 	spin_unlock_irq(&dev->power.lock);
 }
+#endif
 
+#ifndef CONFIG_RUST_PM_RUNTIME_STATE
 void __pm_runtime_disable(struct device *dev, bool check_resume)
 {
 	spin_lock_irq(&dev->power.lock);
@@ -1547,12 +1602,14 @@ void __pm_runtime_disable(struct device *dev, bool check_resume)
  out:
 	spin_unlock_irq(&dev->power.lock);
 }
+#endif
 EXPORT_SYMBOL_GPL(__pm_runtime_disable);
 
 /**
  * pm_runtime_enable - Enable runtime PM of a device.
  * @dev: Device to handle.
  */
+#ifndef CONFIG_RUST_PM_RUNTIME_STATE
 void pm_runtime_enable(struct device *dev)
 {
 	unsigned long flags;
@@ -1582,6 +1639,7 @@ void pm_runtime_enable(struct device *dev)
 out:
 	spin_unlock_irqrestore(&dev->power.lock, flags);
 }
+#endif
 EXPORT_SYMBOL_GPL(pm_runtime_enable);
 
 static void pm_runtime_set_suspended_action(void *data)
@@ -1661,6 +1719,7 @@ EXPORT_SYMBOL_GPL(devm_pm_runtime_get_noresume);
  * Calling this function many times in a row has the same effect as calling it
  * once.
  */
+#ifndef CONFIG_RUST_PM_RUNTIME_STATE
 void pm_runtime_forbid(struct device *dev)
 {
 	spin_lock_irq(&dev->power.lock);
@@ -1674,6 +1733,7 @@ void pm_runtime_forbid(struct device *dev)
  out:
 	spin_unlock_irq(&dev->power.lock);
 }
+#endif
 EXPORT_SYMBOL_GPL(pm_runtime_forbid);
 
 /**
@@ -1688,6 +1748,7 @@ EXPORT_SYMBOL_GPL(pm_runtime_forbid);
  * Calling this function many times in a row has the same effect as calling it
  * once.
  */
+#ifndef CONFIG_RUST_PM_RUNTIME_STATE
 void pm_runtime_allow(struct device *dev)
 {
 	int ret;
@@ -1706,6 +1767,7 @@ void pm_runtime_allow(struct device *dev)
  out:
 	spin_unlock_irq(&dev->power.lock);
 }
+#endif
 EXPORT_SYMBOL_GPL(pm_runtime_allow);
 
 /**
@@ -1716,6 +1778,7 @@ EXPORT_SYMBOL_GPL(pm_runtime_allow);
  * device is power-managed through its parent and has no runtime PM
  * callbacks of its own.  The runtime sysfs attributes will be removed.
  */
+#ifndef CONFIG_RUST_PM_RUNTIME_STATE
 void pm_runtime_no_callbacks(struct device *dev)
 {
 	spin_lock_irq(&dev->power.lock);
@@ -1724,6 +1787,7 @@ void pm_runtime_no_callbacks(struct device *dev)
 	if (device_is_registered(dev))
 		rpm_sysfs_remove(dev);
 }
+#endif
 EXPORT_SYMBOL_GPL(pm_runtime_no_callbacks);
 
 /**
@@ -1737,6 +1801,7 @@ EXPORT_SYMBOL_GPL(pm_runtime_no_callbacks);
  * the parent from runtime suspending -- otherwise an irq-safe child might have
  * to wait for a non-irq-safe parent.
  */
+#ifndef CONFIG_RUST_PM_RUNTIME_STATE
 void pm_runtime_irq_safe(struct device *dev)
 {
 	if (dev->parent)
@@ -1746,6 +1811,7 @@ void pm_runtime_irq_safe(struct device *dev)
 	dev->power.irq_safe = 1;
 	spin_unlock_irq(&dev->power.lock);
 }
+#endif
 EXPORT_SYMBOL_GPL(pm_runtime_irq_safe);
 
 /**
@@ -1759,6 +1825,7 @@ EXPORT_SYMBOL_GPL(pm_runtime_irq_safe);
  *
  * This function must be called under dev->power.lock with interrupts disabled.
  */
+#ifndef CONFIG_RUST_PM_RUNTIME_STATE
 static void update_autosuspend(struct device *dev, int old_delay, int old_use)
 {
 	int delay = dev->power.autosuspend_delay;
@@ -1786,6 +1853,7 @@ static void update_autosuspend(struct device *dev, int old_delay, int old_use)
 		rpm_idle(dev, RPM_AUTO);
 	}
 }
+#endif
 
 /**
  * pm_runtime_set_autosuspend_delay - Set a device's autosuspend_delay value.
@@ -1796,6 +1864,7 @@ static void update_autosuspend(struct device *dev, int old_delay, int old_use)
  * and the power.use_autosuspend flag is set, prevent runtime suspends.  If it
  * changes the other way, allow runtime suspends.
  */
+#ifndef CONFIG_RUST_PM_RUNTIME_STATE
 void pm_runtime_set_autosuspend_delay(struct device *dev, int delay)
 {
 	int old_delay, old_use;
@@ -1807,6 +1876,7 @@ void pm_runtime_set_autosuspend_delay(struct device *dev, int delay)
 	update_autosuspend(dev, old_delay, old_use);
 	spin_unlock_irq(&dev->power.lock);
 }
+#endif
 EXPORT_SYMBOL_GPL(pm_runtime_set_autosuspend_delay);
 
 /**
@@ -1817,6 +1887,7 @@ EXPORT_SYMBOL_GPL(pm_runtime_set_autosuspend_delay);
  * Set the device's power.use_autosuspend flag, and allow or prevent runtime
  * suspends as needed.
  */
+#ifndef CONFIG_RUST_PM_RUNTIME_STATE
 void __pm_runtime_use_autosuspend(struct device *dev, bool use)
 {
 	int old_delay, old_use;
@@ -1828,6 +1899,7 @@ void __pm_runtime_use_autosuspend(struct device *dev, bool use)
 	update_autosuspend(dev, old_delay, old_use);
 	spin_unlock_irq(&dev->power.lock);
 }
+#endif
 EXPORT_SYMBOL_GPL(__pm_runtime_use_autosuspend);
 
 /**
@@ -2116,3 +2188,616 @@ bool pm_runtime_need_not_resume(struct device *dev)
 }
 
 #endif /* CONFIG_PM_SLEEP */
+
+#ifdef CONFIG_RUST_PM_RUNTIME_STATE
+unsigned long rust_helper_pm_runtime_lock_irqsave(struct device *dev)
+{
+	unsigned long flags;
+
+	spin_lock_irqsave(&dev->power.lock, flags);
+	return flags;
+}
+
+void rust_helper_pm_runtime_unlock_irqrestore(struct device *dev,
+					      unsigned long flags)
+{
+	spin_unlock_irqrestore(&dev->power.lock, flags);
+}
+
+void rust_helper_pm_runtime_unlock_irq(struct device *dev)
+{
+	spin_unlock_irq(&dev->power.lock);
+}
+
+void rust_helper_pm_runtime_lock_irq(struct device *dev)
+{
+	spin_lock_irq(&dev->power.lock);
+}
+
+void rust_helper_pm_runtime_unlock(struct device *dev)
+{
+	spin_unlock(&dev->power.lock);
+}
+
+void rust_helper_pm_runtime_lock(struct device *dev)
+{
+	spin_lock(&dev->power.lock);
+}
+
+void rust_helper_pm_runtime_relax(struct device *dev)
+{
+	spin_unlock(&dev->power.lock);
+	cpu_relax();
+	spin_lock(&dev->power.lock);
+}
+
+void rust_helper_pm_runtime_wait(struct device *dev, unsigned int wait_kind)
+{
+	DEFINE_WAIT(wait);
+
+	for (;;) {
+		bool done;
+
+		prepare_to_wait(&dev->power.wait_queue, &wait,
+				TASK_UNINTERRUPTIBLE);
+		switch (wait_kind) {
+		case 0:
+			done = dev->power.runtime_status != RPM_SUSPENDING;
+			break;
+		case 1:
+			done = dev->power.runtime_status != RPM_SUSPENDING &&
+			       dev->power.runtime_status != RPM_RESUMING;
+			break;
+		default:
+			done = dev->power.runtime_status != RPM_SUSPENDING &&
+			       dev->power.runtime_status != RPM_RESUMING &&
+			       !dev->power.idle_notification;
+			break;
+		}
+		if (done)
+			break;
+
+		spin_unlock_irq(&dev->power.lock);
+		schedule();
+		spin_lock_irq(&dev->power.lock);
+	}
+	finish_wait(&dev->power.wait_queue, &wait);
+}
+
+void rust_helper_pm_runtime_might_sleep(struct device *dev, int rpmflags)
+{
+	might_sleep_if(!(rpmflags & RPM_ASYNC) && !dev->power.irq_safe);
+}
+
+void rust_helper_pm_runtime_might_sleep_if_inactive(struct device *dev,
+						    int rpmflags)
+{
+	might_sleep_if(!(rpmflags & RPM_ASYNC) && !dev->power.irq_safe &&
+		       dev->power.runtime_status != RPM_ACTIVE);
+}
+
+int rust_helper_pm_runtime_error(struct device *dev)
+{
+	return dev->power.runtime_error;
+}
+
+void rust_helper_pm_runtime_set_error(struct device *dev, int error)
+{
+	dev->power.runtime_error = error;
+}
+
+unsigned int rust_helper_pm_runtime_disable_depth(struct device *dev)
+{
+	return dev->power.disable_depth;
+}
+
+void rust_helper_pm_runtime_set_disable_depth(struct device *dev,
+					      unsigned int depth)
+{
+	dev->power.disable_depth = depth;
+}
+
+int rust_helper_pm_runtime_usage_count(struct device *dev)
+{
+	return atomic_read(&dev->power.usage_count);
+}
+
+void rust_helper_pm_runtime_usage_inc(struct device *dev)
+{
+	atomic_inc(&dev->power.usage_count);
+}
+
+void rust_helper_pm_runtime_usage_dec(struct device *dev)
+{
+	atomic_dec(&dev->power.usage_count);
+}
+
+void rust_helper_pm_runtime_usage_put_noidle(struct device *dev)
+{
+	pm_runtime_put_noidle(dev);
+}
+
+int rust_helper_pm_runtime_usage_inc_not_zero(struct device *dev)
+{
+	return atomic_inc_not_zero(&dev->power.usage_count);
+}
+
+int rust_helper_pm_runtime_usage_sub_return_one(struct device *dev)
+{
+	return atomic_sub_return(1, &dev->power.usage_count);
+}
+
+int rust_helper_pm_runtime_child_count(struct device *dev)
+{
+	return atomic_read(&dev->power.child_count);
+}
+
+void rust_helper_pm_runtime_child_inc(struct device *dev)
+{
+	atomic_inc(&dev->power.child_count);
+}
+
+void rust_helper_pm_runtime_parent_child_dec(struct device *parent)
+{
+	if (parent)
+		atomic_add_unless(&parent->power.child_count, -1, 0);
+}
+
+void rust_helper_pm_runtime_parent_child_inc(struct device *parent)
+{
+	if (parent)
+		atomic_inc(&parent->power.child_count);
+}
+
+int rust_helper_pm_runtime_status(struct device *dev)
+{
+	return dev->power.runtime_status;
+}
+
+int rust_helper_pm_runtime_last_status(struct device *dev)
+{
+	return dev->power.last_status;
+}
+
+void rust_helper_pm_runtime_set_last_status(struct device *dev, int status)
+{
+	dev->power.last_status = status;
+}
+
+int rust_helper_pm_runtime_request(struct device *dev)
+{
+	return dev->power.request;
+}
+
+void rust_helper_pm_runtime_set_request(struct device *dev, int request)
+{
+	dev->power.request = request;
+}
+
+bool rust_helper_pm_runtime_request_pending(struct device *dev)
+{
+	return dev->power.request_pending;
+}
+
+void rust_helper_pm_runtime_set_request_pending(struct device *dev,
+						bool pending)
+{
+	dev->power.request_pending = pending;
+}
+
+bool rust_helper_pm_runtime_deferred_resume(struct device *dev)
+{
+	return dev->power.deferred_resume;
+}
+
+void rust_helper_pm_runtime_set_deferred_resume(struct device *dev, bool set)
+{
+	dev->power.deferred_resume = set;
+}
+
+bool rust_helper_pm_runtime_idle_notification(struct device *dev)
+{
+	return dev->power.idle_notification;
+}
+
+void rust_helper_pm_runtime_set_idle_notification(struct device *dev, bool set)
+{
+	dev->power.idle_notification = set;
+}
+
+bool rust_helper_pm_runtime_no_callbacks(struct device *dev)
+{
+	return dev->power.no_callbacks;
+}
+
+void rust_helper_pm_runtime_set_no_callbacks(struct device *dev, bool set)
+{
+	dev->power.no_callbacks = set;
+}
+
+bool rust_helper_pm_runtime_irq_safe(struct device *dev)
+{
+	return dev->power.irq_safe;
+}
+
+void rust_helper_pm_runtime_set_irq_safe(struct device *dev, bool set)
+{
+	dev->power.irq_safe = set;
+}
+
+bool rust_helper_pm_runtime_ignore_children(struct device *dev)
+{
+	return dev->power.ignore_children;
+}
+
+bool rust_helper_pm_runtime_runtime_auto(struct device *dev)
+{
+	return dev->power.runtime_auto;
+}
+
+void rust_helper_pm_runtime_set_runtime_auto(struct device *dev, bool set)
+{
+	dev->power.runtime_auto = set;
+}
+
+bool rust_helper_pm_runtime_use_autosuspend(struct device *dev)
+{
+	return dev->power.use_autosuspend;
+}
+
+void rust_helper_pm_runtime_set_use_autosuspend(struct device *dev, bool set)
+{
+	dev->power.use_autosuspend = set;
+}
+
+int rust_helper_pm_runtime_autosuspend_delay(struct device *dev)
+{
+	return dev->power.autosuspend_delay;
+}
+
+void rust_helper_pm_runtime_set_autosuspend_delay(struct device *dev, int delay)
+{
+	dev->power.autosuspend_delay = delay;
+}
+
+bool rust_helper_pm_runtime_timer_autosuspends(struct device *dev)
+{
+	return dev->power.timer_autosuspends;
+}
+
+u64 rust_helper_pm_runtime_timer_expires(struct device *dev)
+{
+	return dev->power.timer_expires;
+}
+
+unsigned int rust_helper_pm_runtime_links_count(struct device *dev)
+{
+	return dev->power.links_count;
+}
+
+struct device *rust_helper_pm_runtime_parent(struct device *dev)
+{
+	return dev->parent;
+}
+
+bool rust_helper_pm_runtime_enabled(struct device *dev)
+{
+	return pm_runtime_enabled(dev);
+}
+
+s64 rust_helper_pm_runtime_qos_latency(struct device *dev)
+{
+	return __dev_pm_qos_resume_latency(dev);
+}
+
+void rust_helper_pm_runtime_cancel_pending(struct device *dev)
+{
+	pm_runtime_cancel_pending(dev);
+}
+
+void rust_helper_pm_runtime_deactivate_timer(struct device *dev)
+{
+	pm_runtime_deactivate_timer(dev);
+}
+
+void rust_helper_pm_runtime_start_timer(struct device *dev, u64 expires)
+{
+	dev->power.timer_expires = expires;
+	dev->power.timer_autosuspends = 0;
+	hrtimer_start(&dev->power.suspend_timer, expires, HRTIMER_MODE_ABS);
+}
+
+void rust_helper_pm_runtime_start_autosuspend_timer(struct device *dev,
+						    u64 expires)
+{
+	u64 slack = (u64)READ_ONCE(dev->power.autosuspend_delay) *
+		    (NSEC_PER_MSEC >> 2);
+
+	dev->power.timer_expires = expires;
+	dev->power.timer_autosuspends = 1;
+	hrtimer_start_range_ns(&dev->power.suspend_timer, ns_to_ktime(expires),
+			       slack, HRTIMER_MODE_ABS);
+}
+
+bool rust_helper_pm_runtime_queue_request(struct device *dev, int request)
+{
+	dev->power.request = request;
+	if (dev->power.request_pending)
+		return false;
+
+	dev->power.request_pending = true;
+	queue_work(pm_wq, &dev->power.work);
+	return true;
+}
+
+void rust_helper_pm_runtime_update_status(struct device *dev, int status)
+{
+	__update_runtime_status(dev, status);
+}
+
+void rust_helper_pm_runtime_wake(struct device *dev)
+{
+	wake_up_all(&dev->power.wait_queue);
+}
+
+void rust_helper_pm_runtime_mark_last_busy(struct device *dev)
+{
+	pm_runtime_mark_last_busy(dev);
+}
+
+void rust_helper_pm_runtime_set_accounting_now(struct device *dev)
+{
+	dev->power.accounting_timestamp = ktime_get_mono_fast_ns();
+}
+
+void rust_helper_pm_runtime_update_accounting(struct device *dev)
+{
+	update_pm_runtime_accounting(dev);
+}
+
+u64 rust_helper_pm_runtime_now_ns(void)
+{
+	return ktime_get_mono_fast_ns();
+}
+
+void rust_helper_pm_runtime_cancel_work(struct device *dev)
+{
+	cancel_work_sync(&dev->power.work);
+}
+
+u64 rust_helper_pm_runtime_autosuspend_expiration(struct device *dev)
+{
+	return pm_runtime_autosuspend_expiration(dev);
+}
+
+static pm_callback_t rust_pm_runtime_callback(struct device *dev,
+					      unsigned int callback_kind)
+{
+	switch (callback_kind) {
+	case 0:
+		return RPM_GET_CALLBACK(dev, runtime_idle);
+	case 1:
+		return RPM_GET_CALLBACK(dev, runtime_suspend);
+	case 2:
+		return RPM_GET_CALLBACK(dev, runtime_resume);
+	default:
+		return NULL;
+	}
+}
+
+bool rust_helper_pm_runtime_has_callback(struct device *dev,
+					 unsigned int callback_kind)
+{
+	return !!rust_pm_runtime_callback(dev, callback_kind);
+}
+
+int rust_helper_pm_runtime_invoke_callback(struct device *dev,
+					   unsigned int callback_kind)
+{
+	pm_callback_t callback;
+	int retval;
+
+	callback = rust_pm_runtime_callback(dev, callback_kind);
+	if (callback_kind != 0)
+		return rpm_callback(callback, dev);
+
+	if (dev->power.irq_safe)
+		spin_unlock(&dev->power.lock);
+	else
+		spin_unlock_irq(&dev->power.lock);
+
+	retval = callback(dev);
+
+	if (dev->power.irq_safe)
+		spin_lock(&dev->power.lock);
+	else
+		spin_lock_irq(&dev->power.lock);
+
+	return retval;
+}
+
+void rust_helper_pm_runtime_trace_idle(struct device *dev, int rpmflags)
+{
+	trace_rpm_idle(dev, rpmflags);
+}
+
+void rust_helper_pm_runtime_trace_suspend(struct device *dev, int rpmflags)
+{
+	trace_rpm_suspend(dev, rpmflags);
+}
+
+void rust_helper_pm_runtime_trace_resume(struct device *dev, int rpmflags)
+{
+	trace_rpm_resume(dev, rpmflags);
+}
+
+void rust_helper_pm_runtime_trace_usage(struct device *dev, int rpmflags)
+{
+	trace_rpm_usage(dev, rpmflags);
+}
+
+void rust_helper_pm_runtime_trace_return(struct device *dev, int result)
+{
+	trace_rpm_return_int(dev, _THIS_IP_, result);
+}
+
+void rust_helper_pm_runtime_wake_irq_enable_check(struct device *dev,
+						  bool enable)
+{
+	dev_pm_enable_wake_irq_check(dev, enable);
+}
+
+void rust_helper_pm_runtime_wake_irq_complete(struct device *dev)
+{
+	dev_pm_enable_wake_irq_complete(dev);
+}
+
+void rust_helper_pm_runtime_wake_irq_disable_check(struct device *dev,
+						   bool enable)
+{
+	dev_pm_disable_wake_irq_check(dev, enable);
+}
+
+bool rust_helper_pm_runtime_nested_parent_can_skip(struct device *parent)
+{
+	if (!parent)
+		return false;
+
+	spin_lock_nested(&parent->power.lock, SINGLE_DEPTH_NESTING);
+	if (parent->power.disable_depth > 0 || parent->power.ignore_children ||
+	    parent->power.runtime_status == RPM_ACTIVE) {
+		atomic_inc(&parent->power.child_count);
+		spin_unlock(&parent->power.lock);
+		return true;
+	}
+	spin_unlock(&parent->power.lock);
+	return false;
+}
+
+int rust_helper_pm_runtime_set_active_parent(struct device *dev,
+					     struct device *parent)
+{
+	int error = 0;
+
+	if (!parent)
+		return 0;
+
+	spin_lock_nested(&parent->power.lock, SINGLE_DEPTH_NESTING);
+	if (!parent->power.disable_depth && !parent->power.ignore_children &&
+	    parent->power.runtime_status != RPM_ACTIVE) {
+		error = -EBUSY;
+	} else if (dev->power.runtime_status == RPM_SUSPENDED) {
+		atomic_inc(&parent->power.child_count);
+	}
+	spin_unlock(&parent->power.lock);
+
+	return error;
+}
+
+int rust_helper_pm_runtime_resume_parent(struct device *dev,
+					 struct device *parent)
+{
+	int retval = 0;
+
+	spin_unlock(&dev->power.lock);
+	pm_runtime_get_noresume(parent);
+	spin_lock(&parent->power.lock);
+	if (!parent->power.disable_depth && !parent->power.ignore_children) {
+		rust_pm_runtime_resume_locked(parent, 0);
+		if (parent->power.runtime_status != RPM_ACTIVE)
+			retval = -EBUSY;
+	}
+	spin_unlock(&parent->power.lock);
+	spin_lock(&dev->power.lock);
+
+	return retval;
+}
+
+void rust_helper_pm_runtime_put_parent(struct device *dev,
+				       struct device *parent)
+{
+	spin_unlock_irq(&dev->power.lock);
+	pm_runtime_put(parent);
+	spin_lock_irq(&dev->power.lock);
+}
+
+void rust_helper_pm_runtime_request_parent_idle(struct device *parent)
+{
+	if (parent)
+		pm_request_idle(parent);
+}
+
+int rust_helper_pm_runtime_get_suppliers(struct device *dev)
+{
+	int idx = device_links_read_lock();
+	int retval;
+
+	retval = rpm_get_suppliers(dev);
+	device_links_read_unlock(idx);
+	return retval;
+}
+
+void rust_helper_pm_runtime_put_suppliers(struct device *dev)
+{
+	int idx = device_links_read_lock();
+
+	rpm_put_suppliers(dev);
+	device_links_read_unlock(idx);
+}
+
+void rust_helper_pm_runtime_suspend_suppliers(struct device *dev)
+{
+	rpm_suspend_suppliers(dev);
+}
+
+int rust_helper_pm_runtime_get_sync(struct device *dev)
+{
+	return pm_runtime_get_sync(dev);
+}
+
+void rust_helper_pm_runtime_put(struct device *dev)
+{
+	pm_runtime_put(dev);
+}
+
+void rust_helper_pm_runtime_warn_usage_underflow(struct device *dev)
+{
+	dev_warn(dev, "Runtime PM usage count underflow!\n");
+}
+
+void rust_helper_pm_runtime_warn_unbalanced_enable(struct device *dev)
+{
+	dev_warn(dev, "Unbalanced %s!\n", "pm_runtime_enable");
+}
+
+void rust_helper_pm_runtime_warn_blocked_enable(struct device *dev)
+{
+	dev_warn(dev, "Attempt to enable runtime PM when it is blocked\n");
+	dump_stack();
+}
+
+void rust_helper_pm_runtime_warn_active_children(struct device *dev)
+{
+	/* clang-format off */
+	dev_warn(dev, "Enabling runtime PM for inactive device with active children\n");
+	/* clang-format on */
+}
+
+void rust_helper_pm_runtime_error_parent_inactive(struct device *dev,
+						  struct device *parent)
+{
+	dev_err(dev,
+		"runtime PM trying to activate child device %s but parent (%s) is not active\n",
+		dev_name(dev), dev_name(parent));
+}
+
+void rust_helper_pm_runtime_remove_sysfs(struct device *dev)
+{
+	rpm_sysfs_remove(dev);
+}
+
+bool rust_helper_pm_runtime_device_registered(struct device *dev)
+{
+	return device_is_registered(dev);
+}
+#endif /* CONFIG_RUST_PM_RUNTIME_STATE */

@@ -2072,6 +2072,36 @@ Native device-link state
   fallback, and a clean focused, adjacent, diagnostic, symbol, ABI, and boot
   matrix.
 
+Native runtime PM state
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-wave6-pm-runtime-state`.
+
+  Rust directly defines 18 production entries for reference, idle, suspend,
+  resume, disable, status, autosuspend, allow, barrier, block, enable, forbid,
+  conditional reference, irq-safe, no-callback, unblock, and scheduled suspend
+  state. Rust owns concurrent transition ordering, parent and supplier
+  propagation, deferred resume, callback failure recovery, enable nesting,
+  barriers, and autosuspend policy. C retains device-power layouts,
+  spinlocks, waitqueues, callbacks, workqueue and hrtimer delivery, accounting,
+  tracing, wake IRQs, device-link traversal, sysfs, and the complete fallback.
+  Ninety-one narrow helpers expose one retained operation each. The 16
+  existing public exports remain GPL-only. The block and unblock entries,
+  internal locked entries, helpers, and test controls remain unexported.
+
+  Test: Native, KASAN native, KCSAN, and PREEMPT_RT pass all 16 cases on SMP1
+  and SMP4. KCSAN passes three consecutive rounds on the final source. All
+  seven configurations pass 16 adjacent device-model cases on both CPU counts.
+  The selected matrix passes 352 of 352 cases. Production SMP1 and SMP4 start,
+  the public GPL module builds, and modpost rejects all three audited internal
+  imports.
+
+  Risk: A transition can leak a usage or parent reference, publish the wrong
+  status, lose a parent error, or damage deferred resume state. The exit
+  condition is one native definition for every selected entry, a complete C
+  fallback, and a clean focused, adjacent, diagnostic, symbol, ABI, and
+  production boot matrix.
+
 RT-mutex PI transition
   Status: ``migrated``.
 

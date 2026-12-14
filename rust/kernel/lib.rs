@@ -151,6 +151,8 @@ pub mod device_id;
 pub mod devres;
 #[cfg(CONFIG_RUST_DEVRES_RESOURCE_STATE)]
 mod devres_resource_state;
+#[cfg(CONFIG_RUST_PM_RUNTIME_STATE)]
+mod pm_runtime_state;
 pub mod dma;
 #[cfg(CONFIG_RUST_DMAPOOL)]
 mod dmapool;

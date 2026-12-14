@@ -933,6 +933,24 @@ config RUST_DEVICE_LINK_STATE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_PM_RUNTIME_STATE
+	bool "Rust implementation of runtime PM state"
+	depends on RUST_DEVICE_LINK_STATE
+	default y
+	help
+	  Use Rust to directly define runtime PM references, idle, suspend,
+	  resume, status, barrier, and enable transitions.
+
+	  Rust owns reference accounting, runtime state transitions, concurrent
+	  transition ordering, parent and supplier propagation, autosuspend
+	  scheduling, barriers, and enable nesting. C retains the device
+	  layout, spinlocks, waitqueues, callbacks, workqueue and timer
+	  delivery, time accounting, wake IRQs, device-link traversal, and the
+	  complete fallback.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_DEVICE
 	bool "Rust implementation of device lifecycle"
 	depends on RUST_DRIVER

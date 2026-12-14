@@ -252,6 +252,7 @@
 #include <linux/platform_device.h>
 #include <linux/plist-rust.h>
 #include <linux/pm_opp.h>
+#include <linux/pm-runtime-state-rust.h>
 #include <linux/poll.h>
 #include <linux/prctl.h>
 #include <linux/property.h>

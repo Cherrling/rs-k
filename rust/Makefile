@@ -1059,6 +1059,30 @@ rust_non_gpl_exports := \
 
 # Rust-defined production symbols that must not receive automatic exports.
 rust_unexported_symbols := \
+	__pm_runtime_idle \
+	__pm_runtime_resume \
+	__pm_runtime_suspend \
+	__pm_runtime_disable \
+	__pm_runtime_set_status \
+	__pm_runtime_use_autosuspend \
+	pm_runtime_allow \
+	pm_runtime_barrier \
+	pm_runtime_block_if_disabled \
+	pm_runtime_enable \
+	pm_runtime_forbid \
+	pm_runtime_get_if_active \
+	pm_runtime_get_if_in_use \
+	pm_runtime_irq_safe \
+	pm_runtime_no_callbacks \
+	pm_runtime_set_autosuspend_delay \
+	pm_runtime_unblock \
+	pm_schedule_suspend \
+	rust_pm_runtime_idle_locked \
+	rust_pm_runtime_resume_locked \
+	rust_pm_runtime_suspend_locked \
+	rust_pm_runtime_test_reset \
+	rust_pm_runtime_test_count \
+	rust_pm_runtime_test_observe_concurrent \
 	device_link_add \
 	device_link_del \
 	device_link_remove \

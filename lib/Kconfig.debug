@@ -2766,6 +2766,19 @@ config DEVICE_LINK_STATE_KUNIT_TEST
 
 	  If unsure, say N.
 
+config PM_RUNTIME_STATE_KUNIT_TEST
+	bool "KUnit test for runtime PM state" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y && RUST_PM_RUNTIME_STATE
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit tests for runtime PM references, status,
+	  idle, suspend, resume, barriers, autosuspend, and concurrent
+	  transitions.
+
+	  The tests run against the native Rust runtime PM state.
+
+	  If unsure, say N.
+
 config CLOCKSOURCE_WATCHDOG_STATE_KUNIT_TEST
 	bool "KUnit test for clocksource watchdog state" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y && CLOCKSOURCE_WATCHDOG
