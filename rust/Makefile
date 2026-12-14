@@ -1059,6 +1059,33 @@ rust_non_gpl_exports := \
 
 # Rust-defined production symbols that must not receive automatic exports.
 rust_unexported_symbols := \
+	dma_map_phys \
+	dma_unmap_phys \
+	dma_map_page_attrs \
+	dma_unmap_page_attrs \
+	__dma_map_sg_attrs \
+	dma_map_sg_attrs \
+	dma_map_sgtable \
+	dma_unmap_sg_attrs \
+	dma_map_resource \
+	dma_unmap_resource \
+	__dma_sync_single_for_cpu \
+	__dma_sync_single_for_device \
+	__dma_sync_sg_for_cpu \
+	__dma_sync_sg_for_device \
+	__dma_need_sync \
+	dma_need_unmap \
+	dma_setup_need_sync \
+	dma_get_sgtable_attrs \
+	dma_can_mmap \
+	dma_mmap_attrs \
+	rust_dma_mapping_test_reset \
+	rust_dma_mapping_test_count \
+	rust_dma_mapping_test_fail_next \
+	rust_dma_mapping_test_failure_count \
+	rust_dma_mapping_test_route \
+	rust_dma_mapping_test_require_coherent_allowed \
+	rust_dma_mapping_test_observe_concurrent \
 	sysfs_add_file_mode_ns \
 	sysfs_add_bin_file_mode_ns \
 	rust_sysfs_kf_seq_show \

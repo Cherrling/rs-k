@@ -161,6 +161,8 @@ pub mod driver;
 mod driver_core;
 #[cfg(CONFIG_RUST_DRIVER_PROBE_STATE)]
 mod driver_probe_state;
+#[cfg(CONFIG_RUST_DMA_MAPPING_SYNC_STATE)]
+mod dma_mapping_sync_state;
 #[cfg(CONFIG_DRM = "y")]
 pub mod drm;
 #[cfg(CONFIG_RUST_DUP_MMAP)]

@@ -36,6 +36,7 @@ obj-$(CONFIG_DRIVER_PROBE_STATE_KUNIT_TEST) += test_driver_probe_state.o
 obj-$(CONFIG_DEVICE_LINK_STATE_KUNIT_TEST) += test_device_link_state.o
 obj-$(CONFIG_PM_RUNTIME_STATE_KUNIT_TEST) += test_pm_runtime_state.o
 obj-$(CONFIG_SYSFS_ATTRIBUTE_STATE_KUNIT_TEST) += test_sysfs_attribute_state.o
+obj-$(CONFIG_DMA_MAPPING_SYNC_STATE_KUNIT_TEST) += test_dma_mapping_sync_state.o
 obj-$(CONFIG_CLOCKSOURCE_WATCHDOG_STATE_KUNIT_TEST) += test_clocksource_watchdog_state.o
 obj-$(CONFIG_TICK_BROADCAST_STATE_KUNIT_TEST) += test_tick_broadcast_state.o
 obj-$(CONFIG_TIMEKEEPING_READ_STATE_KUNIT_TEST) += test_timekeeping_read_state.o

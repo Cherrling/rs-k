@@ -4124,6 +4124,81 @@ internal add entries, five callbacks, helpers, test controls, and KUnit suite
 remain unexported. The complete C implementation is selected by
 ``CONFIG_RUST_SYSFS_ATTRIBUTE_STATE=n``.
 
+DMA mapping and synchronization state
+-------------------------------------
+
+The package document is :doc:`native-wave6-dma-mapping-sync-state`.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - DMA, device, page, and VMA layouts
+     - DMA mapping
+     - Shared mapping ABI
+     - Focused and adjacent matrices
+   * - ``dma_map_ops`` layout and callback pointers
+     - DMA mapping
+     - Existing operations-table ABI
+     - Operations, missing-callback, and query cases
+   * - Scatter-list and scatter-gather table layouts
+     - DMA mapping
+     - Existing entry-count and ownership ABI
+     - Mapping, query, error, and concurrent cases
+   * - Architecture direct mapping and cache primitives
+     - Architecture
+     - Existing platform cache and address mapping
+     - Direct mapping, KASAN, KCSAN, and PREEMPT_RT cases
+   * - IOMMU mapping and synchronization primitives
+     - IOMMU
+     - Existing IOVA, domain, and hardware mapping
+     - Route selection and build matrix
+   * - Kernel strict-memory-instrumentation publication
+     - DMA mapping and KMSAN
+     - Existing physical and scatter-gather annotation
+     - Direct and operations mapping cases
+   * - DMA tracepoints
+     - Tracing
+     - Existing observable mapping sequence
+     - Every focused configuration
+   * - DMA API debug callbacks
+     - DMA mapping
+     - Existing mapping lifetime diagnostics
+     - Focused, adjacent, and build matrices
+   * - Direction, mask, coherence, duplicate, and scatter-error diagnostics
+     - DMA mapping
+     - Existing caller contract warnings
+     - Admission, error, and build cases
+   * - Complete C fallback
+     - DMA mapping
+     - Disabled and C-only builds
+     - Fallback and C-only builds
+   * - Native test controls and KUnit suite
+     - DMA mapping
+     - Observe stages, failures, and concurrency
+     - Native focused suite
+
+The route risk is a direct, architecture-direct, IOMMU, or operations-table
+selection that violates the existing priority. The admission risk is a bad
+direction, missing mask, unsupported MMIO combination, or false coherence
+guarantee. The ownership risk is a failed scatter-gather map that publishes a
+wrong entry count.
+
+Rust treats DMA mappings, devices, operations tables, scatter lists, pages, and
+VMAs as opaque. C helpers preserve the layout, callback, sanitizer, tracing,
+and PREEMPT_RT variants. The 82 helpers perform one field, admission primitive,
+route primitive, callback, query, warning, KMSAN, trace, or debug operation.
+They do not select route priority, normalize a result, publish an entry count,
+or publish skip-synchronization policy.
+
+Six production entries retain their existing GPL-only exports. Twelve retain
+ordinary exports. The internal scatter-gather entry and synchronization-policy
+entry, helpers, test controls, and KUnit suite remain unexported. The complete
+C implementation is selected by ``CONFIG_RUST_DMA_MAPPING_SYNC_STATE=n``.
+
 Pending boundaries
 ------------------
 
@@ -4145,8 +4220,9 @@ The six Stage L packages are recorded in
 Stage P follows the package order in
 :doc:`native-wave6-roadmap`. ``driver-probe-state``, ``device-link-state``,
 ``pm-runtime-state``, and ``sysfs-attribute-state`` have the ownership claims
-recorded above. The remaining two Stage P packages have no ownership claim in
-this inventory.
+recorded above. ``dma-mapping-sync-state`` also has its ownership claim
+recorded above. The remaining Stage P package has no ownership claim in this
+inventory.
 
 Review rules
 ------------

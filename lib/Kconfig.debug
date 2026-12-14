@@ -2792,6 +2792,21 @@ config SYSFS_ATTRIBUTE_STATE_KUNIT_TEST
 
 	  If unsure, say N.
 
+config DMA_MAPPING_SYNC_STATE_KUNIT_TEST
+	bool "KUnit test for DMA mapping and sync state" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y && RUST_DMA_MAPPING_SYNC_STATE
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit tests for DMA direction admission,
+	  direct, IOMMU, and operations-table route selection, physical and
+	  page mappings, scatter-gather ownership, error normalization,
+	  synchronization admission, mmap queries, policy publication,
+	  failure recovery, and concurrent mapping.
+
+	  The tests run against the native Rust DMA mapping and sync state.
+
+	  If unsure, say N.
+
 config CLOCKSOURCE_WATCHDOG_STATE_KUNIT_TEST
 	bool "KUnit test for clocksource watchdog state" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y && CLOCKSOURCE_WATCHDOG

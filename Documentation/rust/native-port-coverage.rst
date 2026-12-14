@@ -2133,6 +2133,38 @@ Native sysfs attribute state
   entry, a complete C fallback, and a clean focused, adjacent, diagnostic,
   symbol, ABI, documentation, and production boot matrix.
 
+Native DMA mapping and synchronization state
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-wave6-dma-mapping-sync-state`.
+
+  Rust directly defines 18 public mapping, synchronization, and mmap query
+  entries, plus two internal scatter-gather and synchronization-policy
+  entries. Rust owns direction and mask admission, coherent and MMIO
+  admission, direct, architecture-direct, IOMMU, and operations-table route
+  order, mapping error normalization, scatter-gather count publication,
+  synchronization admission, skip-synchronization policy, and failure
+  recovery. C retains the DMA, device, operations-table, scatter-gather, page,
+  and VMA layouts. C also retains architecture and IOMMU primitives, callback
+  ABI, KMSAN, tracepoints, diagnostics, and the complete fallback. Eighty-two
+  narrow helpers expose one retained operation each. Six public entries remain
+  GPL-only and 12 remain ordinary exports. The two internal entries, helpers,
+  test controls, and KUnit suite remain unexported.
+
+  Test: Native, KASAN native, KCSAN, and PREEMPT_RT pass all 14 cases on SMP1
+  and SMP4. KCSAN passes two additional stability rounds on the final source.
+  All seven test configurations pass 16 adjacent dmapool, device lifecycle, or
+  devres cases on both CPU counts. The selected matrix passes 388 of 388
+  cases. Production starts at SMP1 and SMP4, the public GPL module builds, and
+  modpost rejects both internal imports.
+
+  Risk: A route can call the wrong mapping backend. A scatter-gather failure
+  can publish a wrong count. A missing callback can become a null call. An
+  IOMMU or operations-table synchronization can be skipped. The exit condition
+  is one native definition for every selected entry, a complete C fallback,
+  and a clean focused, adjacent, diagnostic, symbol, ABI, documentation, and
+  production boot matrix.
+
 RT-mutex PI transition
   Status: ``migrated``.
 

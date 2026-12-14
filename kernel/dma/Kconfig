@@ -8,6 +8,24 @@ config HAS_DMA
 	depends on !NO_DMA
 	default y
 
+config RUST_DMA_MAPPING_SYNC_STATE
+	bool "Rust implementation of DMA mapping and sync state"
+	depends on HAS_DMA && DMA_NEED_SYNC && RUST
+	default y
+	help
+	  Use Rust to define DMA mapping route selection, ownership transfer,
+	  error normalization, synchronization admission, and synchronization
+	  policy publication.
+
+	  Rust owns direction admission, direct, IOMMU, and operations-table
+	  route selection, scatter-gather count publication, mapping error
+	  normalization, sync admission, and skip-sync state. C retains the
+	  DMA and device layouts, architecture and IOMMU primitives, callback
+	  tables, KMSAN, tracepoints, diagnostics, and the complete fallback.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config DMA_OPS_HELPERS
 	bool
 

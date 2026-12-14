@@ -8,6 +8,7 @@
 #include <linux/memblock.h> /* for max_pfn */
 #include <linux/acpi.h>
 #include <linux/dma-map-ops.h>
+#include <linux/dma-mapping-sync-state-rust.h>
 #include <linux/export.h>
 #include <linux/gfp.h>
 #include <linux/iommu-dma.h>
@@ -150,6 +151,7 @@ static inline bool dma_map_direct(struct device *dev,
 	return dma_go_direct(dev, *dev->dma_mask, ops);
 }
 
+#ifndef CONFIG_RUST_DMA_MAPPING_SYNC_STATE
 dma_addr_t dma_map_phys(struct device *dev, phys_addr_t phys, size_t size,
 		enum dma_data_direction dir, unsigned long attrs)
 {
@@ -184,8 +186,10 @@ dma_addr_t dma_map_phys(struct device *dev, phys_addr_t phys, size_t size,
 
 	return addr;
 }
+#endif
 EXPORT_SYMBOL_GPL(dma_map_phys);
 
+#ifndef CONFIG_RUST_DMA_MAPPING_SYNC_STATE
 dma_addr_t dma_map_page_attrs(struct device *dev, struct page *page,
 		size_t offset, size_t size, enum dma_data_direction dir,
 		unsigned long attrs)
@@ -201,8 +205,10 @@ dma_addr_t dma_map_page_attrs(struct device *dev, struct page *page,
 
 	return dma_map_phys(dev, phys, size, dir, attrs);
 }
+#endif
 EXPORT_SYMBOL(dma_map_page_attrs);
 
+#ifndef CONFIG_RUST_DMA_MAPPING_SYNC_STATE
 void dma_unmap_phys(struct device *dev, dma_addr_t addr, size_t size,
 		enum dma_data_direction dir, unsigned long attrs)
 {
@@ -225,8 +231,10 @@ void dma_unmap_phys(struct device *dev, dma_addr_t addr, size_t size,
 	trace_dma_unmap_phys(dev, addr, size, dir, attrs);
 	debug_dma_unmap_phys(dev, addr, size, dir, attrs);
 }
+#endif
 EXPORT_SYMBOL_GPL(dma_unmap_phys);
 
+#ifndef CONFIG_RUST_DMA_MAPPING_SYNC_STATE
 void dma_unmap_page_attrs(struct device *dev, dma_addr_t addr, size_t size,
 		 enum dma_data_direction dir, unsigned long attrs)
 {
@@ -235,8 +243,10 @@ void dma_unmap_page_attrs(struct device *dev, dma_addr_t addr, size_t size,
 
 	dma_unmap_phys(dev, addr, size, dir, attrs);
 }
+#endif
 EXPORT_SYMBOL(dma_unmap_page_attrs);
 
+#ifndef CONFIG_RUST_DMA_MAPPING_SYNC_STATE
 static int __dma_map_sg_attrs(struct device *dev, struct scatterlist *sg,
 	 int nents, enum dma_data_direction dir, unsigned long attrs)
 {
@@ -271,6 +281,7 @@ static int __dma_map_sg_attrs(struct device *dev, struct scatterlist *sg,
 
 	return ents;
 }
+#endif
 
 /**
  * dma_map_sg_attrs - Map the given buffer for DMA
@@ -289,6 +300,7 @@ static int __dma_map_sg_attrs(struct device *dev, struct scatterlist *sg,
  * dma_unmap_sg_attrs() should be used to unmap the buffer with the
  * original sg and original nents (not the value returned by this funciton).
  */
+#ifndef CONFIG_RUST_DMA_MAPPING_SYNC_STATE
 unsigned int dma_map_sg_attrs(struct device *dev, struct scatterlist *sg,
 		    int nents, enum dma_data_direction dir, unsigned long attrs)
 {
@@ -299,6 +311,7 @@ unsigned int dma_map_sg_attrs(struct device *dev, struct scatterlist *sg,
 		return 0;
 	return ret;
 }
+#endif
 EXPORT_SYMBOL(dma_map_sg_attrs);
 
 /**
@@ -328,6 +341,7 @@ EXPORT_SYMBOL(dma_map_sg_attrs);
  *   -EREMOTEIO		The DMA device cannot access P2PDMA memory specified
  *			in the sg_table. This will not succeed if retried.
  */
+#ifndef CONFIG_RUST_DMA_MAPPING_SYNC_STATE
 int dma_map_sgtable(struct device *dev, struct sg_table *sgt,
 		    enum dma_data_direction dir, unsigned long attrs)
 {
@@ -339,8 +353,10 @@ int dma_map_sgtable(struct device *dev, struct sg_table *sgt,
 	sgt->nents = nents;
 	return 0;
 }
+#endif
 EXPORT_SYMBOL_GPL(dma_map_sgtable);
 
+#ifndef CONFIG_RUST_DMA_MAPPING_SYNC_STATE
 void dma_unmap_sg_attrs(struct device *dev, struct scatterlist *sg,
 				      int nents, enum dma_data_direction dir,
 				      unsigned long attrs)
@@ -358,23 +374,29 @@ void dma_unmap_sg_attrs(struct device *dev, struct scatterlist *sg,
 	else if (ops->unmap_sg)
 		ops->unmap_sg(dev, sg, nents, dir, attrs);
 }
+#endif
 EXPORT_SYMBOL(dma_unmap_sg_attrs);
 
+#ifndef CONFIG_RUST_DMA_MAPPING_SYNC_STATE
 dma_addr_t dma_map_resource(struct device *dev, phys_addr_t phys_addr,
 		size_t size, enum dma_data_direction dir, unsigned long attrs)
 {
 	return dma_map_phys(dev, phys_addr, size, dir, attrs | DMA_ATTR_MMIO);
 }
+#endif
 EXPORT_SYMBOL(dma_map_resource);
 
+#ifndef CONFIG_RUST_DMA_MAPPING_SYNC_STATE
 void dma_unmap_resource(struct device *dev, dma_addr_t addr, size_t size,
 		enum dma_data_direction dir, unsigned long attrs)
 {
 	dma_unmap_phys(dev, addr, size, dir, attrs | DMA_ATTR_MMIO);
 }
+#endif
 EXPORT_SYMBOL(dma_unmap_resource);
 
 #ifdef CONFIG_DMA_NEED_SYNC
+#ifndef CONFIG_RUST_DMA_MAPPING_SYNC_STATE
 void __dma_sync_single_for_cpu(struct device *dev, dma_addr_t addr, size_t size,
 		enum dma_data_direction dir)
 {
@@ -390,8 +412,10 @@ void __dma_sync_single_for_cpu(struct device *dev, dma_addr_t addr, size_t size,
 	trace_dma_sync_single_for_cpu(dev, addr, size, dir);
 	debug_dma_sync_single_for_cpu(dev, addr, size, dir);
 }
+#endif
 EXPORT_SYMBOL(__dma_sync_single_for_cpu);
 
+#ifndef CONFIG_RUST_DMA_MAPPING_SYNC_STATE
 void __dma_sync_single_for_device(struct device *dev, dma_addr_t addr,
 		size_t size, enum dma_data_direction dir)
 {
@@ -407,8 +431,10 @@ void __dma_sync_single_for_device(struct device *dev, dma_addr_t addr,
 	trace_dma_sync_single_for_device(dev, addr, size, dir);
 	debug_dma_sync_single_for_device(dev, addr, size, dir);
 }
+#endif
 EXPORT_SYMBOL(__dma_sync_single_for_device);
 
+#ifndef CONFIG_RUST_DMA_MAPPING_SYNC_STATE
 void __dma_sync_sg_for_cpu(struct device *dev, struct scatterlist *sg,
 		    int nelems, enum dma_data_direction dir)
 {
@@ -424,8 +450,10 @@ void __dma_sync_sg_for_cpu(struct device *dev, struct scatterlist *sg,
 	trace_dma_sync_sg_for_cpu(dev, sg, nelems, dir);
 	debug_dma_sync_sg_for_cpu(dev, sg, nelems, dir);
 }
+#endif
 EXPORT_SYMBOL(__dma_sync_sg_for_cpu);
 
+#ifndef CONFIG_RUST_DMA_MAPPING_SYNC_STATE
 void __dma_sync_sg_for_device(struct device *dev, struct scatterlist *sg,
 		       int nelems, enum dma_data_direction dir)
 {
@@ -441,8 +469,10 @@ void __dma_sync_sg_for_device(struct device *dev, struct scatterlist *sg,
 	trace_dma_sync_sg_for_device(dev, sg, nelems, dir);
 	debug_dma_sync_sg_for_device(dev, sg, nelems, dir);
 }
+#endif
 EXPORT_SYMBOL(__dma_sync_sg_for_device);
 
+#ifndef CONFIG_RUST_DMA_MAPPING_SYNC_STATE
 bool __dma_need_sync(struct device *dev, dma_addr_t dma_addr)
 {
 	const struct dma_map_ops *ops = get_dma_ops(dev);
@@ -456,6 +486,7 @@ bool __dma_need_sync(struct device *dev, dma_addr_t dma_addr)
 		return dma_direct_need_sync(dev, dma_addr);
 	return true;
 }
+#endif
 EXPORT_SYMBOL_GPL(__dma_need_sync);
 
 /**
@@ -466,6 +497,7 @@ EXPORT_SYMBOL_GPL(__dma_need_sync);
  * finishing an I/O.  This function must be called after all mappings that might
  * need to be unmapped have been performed.
  */
+#ifndef CONFIG_RUST_DMA_MAPPING_SYNC_STATE
 bool dma_need_unmap(struct device *dev)
 {
 	if (!dma_map_direct(dev, get_dma_ops(dev)))
@@ -474,8 +506,10 @@ bool dma_need_unmap(struct device *dev)
 		return true;
 	return IS_ENABLED(CONFIG_DMA_API_DEBUG);
 }
+#endif
 EXPORT_SYMBOL_GPL(dma_need_unmap);
 
+#ifndef CONFIG_RUST_DMA_MAPPING_SYNC_STATE
 static void dma_setup_need_sync(struct device *dev)
 {
 	const struct dma_map_ops *ops = get_dma_ops(dev);
@@ -497,6 +531,7 @@ static void dma_setup_need_sync(struct device *dev)
 	else
 		dev_clear_dma_skip_sync(dev);
 }
+#endif
 #else /* !CONFIG_DMA_NEED_SYNC */
 static inline void dma_setup_need_sync(struct device *dev) { }
 #endif /* !CONFIG_DMA_NEED_SYNC */
@@ -512,6 +547,7 @@ static inline void dma_setup_need_sync(struct device *dev) { }
  *    as we will try to flush the memory through a different alias to that
  *    actually being used (and the flushes are redundant.)
  */
+#ifndef CONFIG_RUST_DMA_MAPPING_SYNC_STATE
 int dma_get_sgtable_attrs(struct device *dev, struct sg_table *sgt,
 		void *cpu_addr, dma_addr_t dma_addr, size_t size,
 		unsigned long attrs)
@@ -528,6 +564,7 @@ int dma_get_sgtable_attrs(struct device *dev, struct sg_table *sgt,
 		return -ENXIO;
 	return ops->get_sgtable(dev, sgt, cpu_addr, dma_addr, size, attrs);
 }
+#endif
 EXPORT_SYMBOL(dma_get_sgtable_attrs);
 
 #ifdef CONFIG_MMU
@@ -562,6 +599,7 @@ pgprot_t dma_pgprot(struct device *dev, pgprot_t prot, unsigned long attrs)
  * Returns %true if @dev supports dma_mmap_coherent() and dma_mmap_attrs() to
  * map DMA allocations to userspace.
  */
+#ifndef CONFIG_RUST_DMA_MAPPING_SYNC_STATE
 bool dma_can_mmap(struct device *dev)
 {
 	const struct dma_map_ops *ops = get_dma_ops(dev);
@@ -572,6 +610,7 @@ bool dma_can_mmap(struct device *dev)
 		return true;
 	return ops->mmap != NULL;
 }
+#endif
 EXPORT_SYMBOL_GPL(dma_can_mmap);
 
 /**
@@ -587,6 +626,7 @@ EXPORT_SYMBOL_GPL(dma_can_mmap);
  * space.  The coherent DMA buffer must not be freed by the driver until the
  * user space mapping has been released.
  */
+#ifndef CONFIG_RUST_DMA_MAPPING_SYNC_STATE
 int dma_mmap_attrs(struct device *dev, struct vm_area_struct *vma,
 		void *cpu_addr, dma_addr_t dma_addr, size_t size,
 		unsigned long attrs)
@@ -603,6 +643,7 @@ int dma_mmap_attrs(struct device *dev, struct vm_area_struct *vma,
 		return -ENXIO;
 	return ops->mmap(dev, vma, cpu_addr, dma_addr, size, attrs);
 }
+#endif
 EXPORT_SYMBOL(dma_mmap_attrs);
 
 u64 dma_get_required_mask(struct device *dev)
@@ -1039,3 +1080,551 @@ unsigned long dma_get_merge_boundary(struct device *dev)
 	return ops->get_merge_boundary(dev);
 }
 EXPORT_SYMBOL_GPL(dma_get_merge_boundary);
+
+#ifdef CONFIG_RUST_DMA_MAPPING_SYNC_STATE
+#ifdef CONFIG_DMA_MAPPING_SYNC_STATE_KUNIT_TEST
+static const struct dma_map_ops *rust_dma_mapping_test_ops;
+
+void rust_dma_mapping_test_set_ops(const struct dma_map_ops *ops)
+{
+	rust_dma_mapping_test_ops = ops;
+}
+#endif
+
+const struct dma_map_ops *rust_helper_dma_get_ops(struct device *dev)
+{
+#ifdef CONFIG_DMA_MAPPING_SYNC_STATE_KUNIT_TEST
+	if (rust_dma_mapping_test_ops)
+		return rust_dma_mapping_test_ops;
+#endif
+	return get_dma_ops(dev);
+}
+
+bool rust_helper_dma_use_iommu(struct device *dev)
+{
+	return use_dma_iommu(dev);
+}
+
+bool rust_helper_dma_ops_bypass(struct device *dev)
+{
+	return dev_dma_ops_bypass(dev);
+}
+
+u64 rust_helper_dma_streaming_mask(struct device *dev)
+{
+	return *dev->dma_mask;
+}
+
+u64 rust_helper_dma_coherent_mask(struct device *dev)
+{
+	return dev->coherent_dma_mask;
+}
+
+u64 rust_helper_dma_mask_with_limit(struct device *dev, u64 mask)
+{
+	return min_not_zero(mask, dev->bus_dma_limit);
+}
+
+u64 rust_helper_dma_direct_required_mask(struct device *dev)
+{
+	return dma_direct_get_required_mask(dev);
+}
+
+bool rust_helper_dma_dev_is_coherent(struct device *dev)
+{
+	return dev_is_dma_coherent(dev);
+}
+
+bool rust_helper_dma_dev_skip_sync(struct device *dev)
+{
+	return dev_dma_skip_sync(dev);
+}
+
+void rust_helper_dma_assign_skip_sync(struct device *dev, bool skip)
+{
+	dev_assign_dma_skip_sync(dev, skip);
+}
+
+void rust_helper_dma_set_skip_sync(struct device *dev)
+{
+	dev_set_dma_skip_sync(dev);
+}
+
+void rust_helper_dma_clear_skip_sync(struct device *dev)
+{
+	dev_clear_dma_skip_sync(dev);
+}
+
+void rust_helper_dma_validate_direction(enum dma_data_direction dir)
+{
+	BUG_ON(!valid_dma_direction(dir));
+}
+
+bool rust_helper_dma_ops_has_map_phys(const struct dma_map_ops *ops)
+{
+	return ops->map_phys;
+}
+
+dma_addr_t rust_helper_dma_ops_map_phys(const struct dma_map_ops *ops,
+					struct device *dev, phys_addr_t phys,
+					size_t size,
+					enum dma_data_direction dir,
+					unsigned long attrs)
+{
+	return ops->map_phys(dev, phys, size, dir, attrs);
+}
+
+bool rust_helper_dma_ops_has_unmap_phys(const struct dma_map_ops *ops)
+{
+	return ops->unmap_phys;
+}
+
+void rust_helper_dma_ops_unmap_phys(const struct dma_map_ops *ops,
+				    struct device *dev, dma_addr_t addr,
+				    size_t size, enum dma_data_direction dir,
+				    unsigned long attrs)
+{
+	ops->unmap_phys(dev, addr, size, dir, attrs);
+}
+
+int rust_helper_dma_ops_map_sg(const struct dma_map_ops *ops,
+			       struct device *dev, struct scatterlist *sg,
+			       int nents, enum dma_data_direction dir,
+			       unsigned long attrs)
+{
+	return ops->map_sg(dev, sg, nents, dir, attrs);
+}
+
+bool rust_helper_dma_ops_has_map_sg(const struct dma_map_ops *ops)
+{
+	return ops->map_sg;
+}
+
+bool rust_helper_dma_ops_has_unmap_sg(const struct dma_map_ops *ops)
+{
+	return ops->unmap_sg;
+}
+
+void rust_helper_dma_ops_unmap_sg(const struct dma_map_ops *ops,
+				  struct device *dev, struct scatterlist *sg,
+				  int nents, enum dma_data_direction dir,
+				  unsigned long attrs)
+{
+	ops->unmap_sg(dev, sg, nents, dir, attrs);
+}
+
+bool rust_helper_dma_ops_has_sync_single_for_cpu(const struct dma_map_ops *ops)
+{
+	return ops->sync_single_for_cpu;
+}
+
+void rust_helper_dma_ops_sync_single_for_cpu(const struct dma_map_ops *ops,
+					     struct device *dev,
+					     dma_addr_t addr, size_t size,
+					     enum dma_data_direction dir)
+{
+	ops->sync_single_for_cpu(dev, addr, size, dir);
+}
+
+bool rust_helper_dma_ops_has_sync_single_for_device(
+	const struct dma_map_ops *ops)
+{
+	return ops->sync_single_for_device;
+}
+
+void rust_helper_dma_ops_sync_single_for_device(const struct dma_map_ops *ops,
+						struct device *dev,
+						dma_addr_t addr, size_t size,
+						enum dma_data_direction dir)
+{
+	ops->sync_single_for_device(dev, addr, size, dir);
+}
+
+bool rust_helper_dma_ops_has_sync_sg_for_cpu(const struct dma_map_ops *ops)
+{
+	return ops->sync_sg_for_cpu;
+}
+
+void rust_helper_dma_ops_sync_sg_for_cpu(const struct dma_map_ops *ops,
+					 struct device *dev,
+					 struct scatterlist *sg, int nents,
+					 enum dma_data_direction dir)
+{
+	ops->sync_sg_for_cpu(dev, sg, nents, dir);
+}
+
+bool rust_helper_dma_ops_has_sync_sg_for_device(const struct dma_map_ops *ops)
+{
+	return ops->sync_sg_for_device;
+}
+
+void rust_helper_dma_ops_sync_sg_for_device(const struct dma_map_ops *ops,
+					    struct device *dev,
+					    struct scatterlist *sg, int nents,
+					    enum dma_data_direction dir)
+{
+	ops->sync_sg_for_device(dev, sg, nents, dir);
+}
+
+bool rust_helper_dma_ops_has_get_sgtable(const struct dma_map_ops *ops)
+{
+	return ops->get_sgtable;
+}
+
+int rust_helper_dma_ops_get_sgtable(const struct dma_map_ops *ops,
+				    struct device *dev, struct sg_table *sgt,
+				    void *cpu_addr, dma_addr_t dma_addr,
+				    size_t size, unsigned long attrs)
+{
+	return ops->get_sgtable(dev, sgt, cpu_addr, dma_addr, size, attrs);
+}
+
+bool rust_helper_dma_ops_has_mmap(const struct dma_map_ops *ops)
+{
+	return ops->mmap;
+}
+
+int rust_helper_dma_ops_mmap(const struct dma_map_ops *ops, struct device *dev,
+			     struct vm_area_struct *vma, void *cpu_addr,
+			     dma_addr_t dma_addr, size_t size,
+			     unsigned long attrs)
+{
+	return ops->mmap(dev, vma, cpu_addr, dma_addr, size, attrs);
+}
+
+bool rust_helper_dma_arch_map_phys_direct(struct device *dev, phys_addr_t phys)
+{
+	return arch_dma_map_phys_direct(dev, phys);
+}
+
+bool rust_helper_dma_arch_unmap_phys_direct(struct device *dev, dma_addr_t addr)
+{
+	return arch_dma_unmap_phys_direct(dev, addr);
+}
+
+bool rust_helper_dma_arch_map_sg_direct(struct device *dev,
+					struct scatterlist *sg, int nents)
+{
+	return arch_dma_map_sg_direct(dev, sg, nents);
+}
+
+bool rust_helper_dma_arch_unmap_sg_direct(struct device *dev,
+					  struct scatterlist *sg, int nents)
+{
+	return arch_dma_unmap_sg_direct(dev, sg, nents);
+}
+
+dma_addr_t rust_helper_dma_direct_map_phys(struct device *dev, phys_addr_t phys,
+					   size_t size,
+					   enum dma_data_direction dir,
+					   unsigned long attrs)
+{
+	return dma_direct_map_phys(dev, phys, size, dir, attrs, true);
+}
+
+void rust_helper_dma_direct_unmap_phys(struct device *dev, dma_addr_t addr,
+				       size_t size, enum dma_data_direction dir,
+				       unsigned long attrs)
+{
+	dma_direct_unmap_phys(dev, addr, size, dir, attrs, true);
+}
+
+int rust_helper_dma_direct_map_sg(struct device *dev, struct scatterlist *sg,
+				  int nents, enum dma_data_direction dir,
+				  unsigned long attrs)
+{
+	return dma_direct_map_sg(dev, sg, nents, dir, attrs);
+}
+
+void rust_helper_dma_direct_unmap_sg(struct device *dev, struct scatterlist *sg,
+				     int nents, enum dma_data_direction dir,
+				     unsigned long attrs)
+{
+	dma_direct_unmap_sg(dev, sg, nents, dir, attrs);
+}
+
+void rust_helper_dma_direct_sync_single_for_cpu(struct device *dev,
+						dma_addr_t addr, size_t size,
+						enum dma_data_direction dir)
+{
+	dma_direct_sync_single_for_cpu(dev, addr, size, dir, true);
+}
+
+void rust_helper_dma_direct_sync_single_for_device(struct device *dev,
+						   dma_addr_t addr, size_t size,
+						   enum dma_data_direction dir)
+{
+	dma_direct_sync_single_for_device(dev, addr, size, dir);
+}
+
+void rust_helper_dma_direct_sync_sg_for_cpu(struct device *dev,
+					    struct scatterlist *sg, int nents,
+					    enum dma_data_direction dir)
+{
+	dma_direct_sync_sg_for_cpu(dev, sg, nents, dir);
+}
+
+void rust_helper_dma_direct_sync_sg_for_device(struct device *dev,
+					       struct scatterlist *sg,
+					       int nents,
+					       enum dma_data_direction dir)
+{
+	dma_direct_sync_sg_for_device(dev, sg, nents, dir);
+}
+
+bool rust_helper_dma_direct_need_sync(struct device *dev, dma_addr_t addr)
+{
+	return dma_direct_need_sync(dev, addr);
+}
+
+int rust_helper_dma_direct_get_sgtable(struct device *dev, struct sg_table *sgt,
+				       void *cpu_addr, dma_addr_t dma_addr,
+				       size_t size, unsigned long attrs)
+{
+	return dma_direct_get_sgtable(dev, sgt, cpu_addr, dma_addr, size,
+				      attrs);
+}
+
+bool rust_helper_dma_direct_can_mmap(struct device *dev)
+{
+	return dma_direct_can_mmap(dev);
+}
+
+int rust_helper_dma_direct_mmap(struct device *dev, struct vm_area_struct *vma,
+				void *cpu_addr, dma_addr_t dma_addr,
+				size_t size, unsigned long attrs)
+{
+	return dma_direct_mmap(dev, vma, cpu_addr, dma_addr, size, attrs);
+}
+
+dma_addr_t rust_helper_dma_iommu_map_phys(struct device *dev, phys_addr_t phys,
+					  size_t size,
+					  enum dma_data_direction dir,
+					  unsigned long attrs)
+{
+	return iommu_dma_map_phys(dev, phys, size, dir, attrs);
+}
+
+void rust_helper_dma_iommu_unmap_phys(struct device *dev, dma_addr_t addr,
+				      size_t size, enum dma_data_direction dir,
+				      unsigned long attrs)
+{
+	iommu_dma_unmap_phys(dev, addr, size, dir, attrs);
+}
+
+int rust_helper_dma_iommu_map_sg(struct device *dev, struct scatterlist *sg,
+				 int nents, enum dma_data_direction dir,
+				 unsigned long attrs)
+{
+	return iommu_dma_map_sg(dev, sg, nents, dir, attrs);
+}
+
+void rust_helper_dma_iommu_unmap_sg(struct device *dev, struct scatterlist *sg,
+				    int nents, enum dma_data_direction dir,
+				    unsigned long attrs)
+{
+	iommu_dma_unmap_sg(dev, sg, nents, dir, attrs);
+}
+
+void rust_helper_dma_iommu_sync_single_for_cpu(struct device *dev,
+					       dma_addr_t addr, size_t size,
+					       enum dma_data_direction dir)
+{
+	iommu_dma_sync_single_for_cpu(dev, addr, size, dir);
+}
+
+void rust_helper_dma_iommu_sync_single_for_device(struct device *dev,
+						  dma_addr_t addr, size_t size,
+						  enum dma_data_direction dir)
+{
+	iommu_dma_sync_single_for_device(dev, addr, size, dir);
+}
+
+void rust_helper_dma_iommu_sync_sg_for_cpu(struct device *dev,
+					   struct scatterlist *sg, int nents,
+					   enum dma_data_direction dir)
+{
+	iommu_dma_sync_sg_for_cpu(dev, sg, nents, dir);
+}
+
+void rust_helper_dma_iommu_sync_sg_for_device(struct device *dev,
+					      struct scatterlist *sg, int nents,
+					      enum dma_data_direction dir)
+{
+	iommu_dma_sync_sg_for_device(dev, sg, nents, dir);
+}
+
+int rust_helper_dma_iommu_get_sgtable(struct device *dev, struct sg_table *sgt,
+				      void *cpu_addr, dma_addr_t dma_addr,
+				      size_t size, unsigned long attrs)
+{
+	return iommu_dma_get_sgtable(dev, sgt, cpu_addr, dma_addr, size, attrs);
+}
+
+int rust_helper_dma_iommu_mmap(struct device *dev, struct vm_area_struct *vma,
+			       void *cpu_addr, dma_addr_t dma_addr, size_t size,
+			       unsigned long attrs)
+{
+	return iommu_dma_mmap(dev, vma, cpu_addr, dma_addr, size, attrs);
+}
+
+phys_addr_t rust_helper_dma_page_phys(struct page *page, size_t offset)
+{
+	return page_to_phys(page) + offset;
+}
+
+bool rust_helper_dma_warn_zone_device_page(struct page *page)
+{
+#ifdef CONFIG_DMA_API_DEBUG
+	return WARN_ON_ONCE(is_zone_device_page(page));
+#else
+	return false;
+#endif
+}
+
+bool rust_helper_dma_warn_missing_mask(struct device *dev)
+{
+	return WARN_ON_ONCE(!dev->dma_mask);
+}
+
+bool rust_helper_dma_warn_bad_sg_error(int error)
+{
+	return WARN_ON_ONCE(error != -EINVAL && error != -ENOMEM &&
+			    error != -EIO && error != -EREMOTEIO);
+}
+
+void rust_helper_dma_kmsan_map_phys(phys_addr_t phys, size_t size,
+				    enum dma_data_direction dir)
+{
+	kmsan_handle_dma(phys, size, dir);
+}
+
+void rust_helper_dma_kmsan_map_sg(struct scatterlist *sg, int nents,
+				  enum dma_data_direction dir)
+{
+	kmsan_handle_dma_sg(sg, nents, dir);
+}
+
+void rust_helper_dma_trace_map_phys(struct device *dev, phys_addr_t phys,
+				    dma_addr_t addr, size_t size,
+				    enum dma_data_direction dir,
+				    unsigned long attrs)
+{
+	trace_dma_map_phys(dev, phys, addr, size, dir, attrs);
+}
+
+void rust_helper_dma_trace_unmap_phys(struct device *dev, dma_addr_t addr,
+				      size_t size, enum dma_data_direction dir,
+				      unsigned long attrs)
+{
+	trace_dma_unmap_phys(dev, addr, size, dir, attrs);
+}
+
+void rust_helper_dma_trace_map_sg(struct device *dev, struct scatterlist *sg,
+				  int nents, int ents,
+				  enum dma_data_direction dir,
+				  unsigned long attrs)
+{
+	trace_dma_map_sg(dev, sg, nents, ents, dir, attrs);
+}
+
+void rust_helper_dma_trace_map_sg_error(struct device *dev,
+					struct scatterlist *sg, int nents,
+					int error, enum dma_data_direction dir,
+					unsigned long attrs)
+{
+	trace_dma_map_sg_err(dev, sg, nents, error, dir, attrs);
+}
+
+void rust_helper_dma_trace_unmap_sg(struct device *dev, struct scatterlist *sg,
+				    int nents, enum dma_data_direction dir,
+				    unsigned long attrs)
+{
+	trace_dma_unmap_sg(dev, sg, nents, dir, attrs);
+}
+
+void rust_helper_dma_debug_map_phys(struct device *dev, phys_addr_t phys,
+				    size_t size, enum dma_data_direction dir,
+				    dma_addr_t addr, unsigned long attrs)
+{
+	debug_dma_map_phys(dev, phys, size, dir, addr, attrs);
+}
+
+void rust_helper_dma_debug_unmap_phys(struct device *dev, dma_addr_t addr,
+				      size_t size, enum dma_data_direction dir,
+				      unsigned long attrs)
+{
+	debug_dma_unmap_phys(dev, addr, size, dir, attrs);
+}
+
+void rust_helper_dma_debug_map_sg(struct device *dev, struct scatterlist *sg,
+				  int nents, int ents,
+				  enum dma_data_direction dir,
+				  unsigned long attrs)
+{
+	debug_dma_map_sg(dev, sg, nents, ents, dir, attrs);
+}
+
+void rust_helper_dma_debug_unmap_sg(struct device *dev, struct scatterlist *sg,
+				    int nents, enum dma_data_direction dir,
+				    unsigned long attrs)
+{
+	debug_dma_unmap_sg(dev, sg, nents, dir, attrs);
+}
+
+void rust_helper_dma_trace_sync_single_for_cpu(struct device *dev,
+					       dma_addr_t addr, size_t size,
+					       enum dma_data_direction dir)
+{
+	trace_dma_sync_single_for_cpu(dev, addr, size, dir);
+}
+
+void rust_helper_dma_trace_sync_single_for_device(struct device *dev,
+						  dma_addr_t addr, size_t size,
+						  enum dma_data_direction dir)
+{
+	trace_dma_sync_single_for_device(dev, addr, size, dir);
+}
+
+void rust_helper_dma_debug_sync_single_for_cpu(struct device *dev,
+					       dma_addr_t addr, size_t size,
+					       enum dma_data_direction dir)
+{
+	debug_dma_sync_single_for_cpu(dev, addr, size, dir);
+}
+
+void rust_helper_dma_debug_sync_single_for_device(struct device *dev,
+						  dma_addr_t addr, size_t size,
+						  enum dma_data_direction dir)
+{
+	debug_dma_sync_single_for_device(dev, addr, size, dir);
+}
+
+void rust_helper_dma_trace_sync_sg_for_cpu(struct device *dev,
+					   struct scatterlist *sg, int nents,
+					   enum dma_data_direction dir)
+{
+	trace_dma_sync_sg_for_cpu(dev, sg, nents, dir);
+}
+
+void rust_helper_dma_trace_sync_sg_for_device(struct device *dev,
+					      struct scatterlist *sg, int nents,
+					      enum dma_data_direction dir)
+{
+	trace_dma_sync_sg_for_device(dev, sg, nents, dir);
+}
+
+void rust_helper_dma_debug_sync_sg_for_cpu(struct device *dev,
+					   struct scatterlist *sg, int nents,
+					   enum dma_data_direction dir)
+{
+	debug_dma_sync_sg_for_cpu(dev, sg, nents, dir);
+}
+
+void rust_helper_dma_debug_sync_sg_for_device(struct device *dev,
+					      struct scatterlist *sg, int nents,
+					      enum dma_data_direction dir)
+{
+	debug_dma_sync_sg_for_device(dev, sg, nents, dir);
+}
+#endif
