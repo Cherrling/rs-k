@@ -40,6 +40,7 @@ obj-$(CONFIG_DMA_MAPPING_SYNC_STATE_KUNIT_TEST) += test_dma_mapping_sync_state.o
 obj-$(CONFIG_DEFERRED_PROBE_STATE_KUNIT_TEST) += test_deferred_probe_state.o
 obj-$(CONFIG_MEMBLOCK_RESERVATION_STATE_KUNIT_TEST) += test_memblock_reservation_state.o
 obj-$(CONFIG_PAGE_OWNER_STATE_KUNIT_TEST) += test_page_owner_state.o
+obj-$(CONFIG_ZSWAP_POOL_STATE_KUNIT_TEST) += test_zswap_pool_state.o
 obj-$(CONFIG_CLOCKSOURCE_WATCHDOG_STATE_KUNIT_TEST) += test_clocksource_watchdog_state.o
 obj-$(CONFIG_TICK_BROADCAST_STATE_KUNIT_TEST) += test_tick_broadcast_state.o
 obj-$(CONFIG_TIMEKEEPING_READ_STATE_KUNIT_TEST) += test_timekeeping_read_state.o

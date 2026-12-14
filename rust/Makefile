@@ -1059,6 +1059,21 @@ rust_non_gpl_exports := \
 
 # Rust-defined production symbols that must not receive automatic exports.
 rust_unexported_symbols := \
+	zswap_pool_create \
+	zswap_pool_destroy \
+	__zswap_pool_empty \
+	__zswap_pool_release \
+	zswap_pool_tryget \
+	zswap_pool_get \
+	zswap_pool_put \
+	zswap_pool_current \
+	zswap_pool_current_get \
+	zswap_pool_find_get \
+	rust_zswap_pool_test_reset \
+	rust_zswap_pool_test_count \
+	rust_zswap_pool_test_failure_count \
+	rust_zswap_pool_test_fail_next \
+	rust_zswap_pool_test_stage \
 	__reset_page_owner \
 	__set_page_owner \
 	__folio_set_owner_migrate_reason \

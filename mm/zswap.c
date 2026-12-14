@@ -35,6 +35,7 @@
 #include <linux/pagemap.h>
 #include <linux/workqueue.h>
 #include <linux/list_lru.h>
+#include <linux/zswap-pool-state-rust.h>
 #include <linux/zsmalloc.h>
 
 #include "swap.h"
@@ -150,16 +151,6 @@ struct crypto_acomp_ctx {
  * when a zswap_entry is taken off the lru for writeback, in that case it
  * needs to be verified that it's still valid in the tree.
  */
-struct zswap_pool {
-	struct zs_pool *zs_pool;
-	struct crypto_acomp_ctx __percpu *acomp_ctx;
-	struct percpu_ref ref;
-	struct list_head list;
-	struct work_struct release_work;
-	struct hlist_node node;
-	char tfm_name[CRYPTO_MAX_ALG_NAME];
-};
-
 /* Global LRU lists shared by all zswap pools. */
 static struct list_lru zswap_list_lru;
 
@@ -240,7 +231,9 @@ static inline struct xarray *swap_zswap_tree(swp_entry_t swp)
 /*********************************
 * pool functions
 **********************************/
+#ifndef CONFIG_RUST_ZSWAP_POOL_STATE
 static void __zswap_pool_empty(struct percpu_ref *ref);
+#endif
 
 static void acomp_ctx_free(struct crypto_acomp_ctx *acomp_ctx)
 {
@@ -270,6 +263,7 @@ static void acomp_ctx_free(struct crypto_acomp_ctx *acomp_ctx)
 	acomp_ctx->buffer = NULL;
 }
 
+#ifndef CONFIG_RUST_ZSWAP_POOL_STATE
 static struct zswap_pool *zswap_pool_create(char *compressor)
 {
 	struct zswap_pool *pool;
@@ -484,6 +478,229 @@ static struct zswap_pool *zswap_pool_find_get(char *compressor)
 
 	return NULL;
 }
+#endif /* CONFIG_RUST_ZSWAP_POOL_STATE */
+
+#ifdef CONFIG_RUST_ZSWAP_POOL_STATE
+static struct zswap_pool *__zswap_pool_create_fallback(void)
+{
+	if (!crypto_has_acomp(zswap_compressor, 0, 0) &&
+	    strcmp(zswap_compressor, CONFIG_ZSWAP_COMPRESSOR_DEFAULT)) {
+		pr_err("compressor %s not available, using default %s\n",
+		       zswap_compressor, CONFIG_ZSWAP_COMPRESSOR_DEFAULT);
+		param_free_charp(&zswap_compressor);
+		zswap_compressor = CONFIG_ZSWAP_COMPRESSOR_DEFAULT;
+	}
+
+	/* Default compressor should be available. Kconfig bug? */
+	if (WARN_ON_ONCE(!crypto_has_acomp(zswap_compressor, 0, 0))) {
+		zswap_compressor = ZSWAP_PARAM_UNSET;
+		return NULL;
+	}
+
+	return zswap_pool_create(zswap_compressor);
+}
+
+struct zswap_pool *rust_helper_zswap_pool_alloc(void)
+{
+	return kzalloc_obj(struct zswap_pool);
+}
+
+void rust_helper_zswap_pool_free(struct zswap_pool *pool)
+{
+	kfree(pool);
+}
+
+bool rust_helper_zswap_pool_has_pool(void)
+{
+	return zswap_has_pool;
+}
+
+bool rust_helper_zswap_pool_compressor_is_empty(const char *compressor)
+{
+	return !strcmp(compressor, ZSWAP_PARAM_UNSET);
+}
+
+enum rust_zswap_pool_backend_result
+rust_helper_zswap_pool_prepare_backend(struct zswap_pool *pool,
+				       const char *compressor)
+{
+	char name[38]; /* 'zswap' + 32 char (max) num + \0 */
+	int ret;
+
+	strscpy(pool->tfm_name, compressor, sizeof(pool->tfm_name));
+
+	snprintf(name, sizeof(name), "zswap%x",
+		 atomic_inc_return(&zswap_pools_count));
+	pool->zs_pool = zs_create_pool(name);
+	if (!pool->zs_pool)
+		return RUST_ZSWAP_POOL_BACKEND_ZS_POOL;
+
+	pool->acomp_ctx =
+		alloc_percpu_gfp(*pool->acomp_ctx, GFP_KERNEL | __GFP_ZERO);
+	if (!pool->acomp_ctx) {
+		pr_err("percpu alloc failed\n");
+		return RUST_ZSWAP_POOL_BACKEND_PERCPU;
+	}
+
+	ret = cpuhp_state_add_instance(CPUHP_MM_ZSWP_POOL_PREPARE, &pool->node);
+	if (ret)
+		return RUST_ZSWAP_POOL_BACKEND_CPUHP;
+
+	return RUST_ZSWAP_POOL_BACKEND_OK;
+}
+
+void rust_helper_zswap_pool_remove_cpuhp(struct zswap_pool *pool)
+{
+	cpuhp_state_remove_instance(CPUHP_MM_ZSWP_POOL_PREPARE, &pool->node);
+}
+
+void rust_helper_zswap_pool_destroy_backend(struct zswap_pool *pool)
+{
+	int cpu;
+
+	if (pool->acomp_ctx) {
+		for_each_possible_cpu(cpu)
+			acomp_ctx_free(per_cpu_ptr(pool->acomp_ctx, cpu));
+		free_percpu(pool->acomp_ctx);
+		pool->acomp_ctx = NULL;
+	}
+
+	if (pool->zs_pool) {
+		zs_destroy_pool(pool->zs_pool);
+		pool->zs_pool = NULL;
+	}
+}
+
+int rust_helper_zswap_pool_ref_init(struct zswap_pool *pool)
+{
+	return percpu_ref_init(&pool->ref, __zswap_pool_empty,
+			       PERCPU_REF_ALLOW_REINIT, GFP_KERNEL);
+}
+
+void rust_helper_zswap_pool_ref_exit(struct zswap_pool *pool)
+{
+	percpu_ref_exit(&pool->ref);
+}
+
+int rust_helper_zswap_pool_ref_tryget(struct zswap_pool *pool)
+{
+	return percpu_ref_tryget(&pool->ref);
+}
+
+void rust_helper_zswap_pool_ref_get(struct zswap_pool *pool)
+{
+	percpu_ref_get(&pool->ref);
+}
+
+void rust_helper_zswap_pool_ref_put(struct zswap_pool *pool)
+{
+	percpu_ref_put(&pool->ref);
+}
+
+void rust_helper_zswap_pool_init_list(struct zswap_pool *pool)
+{
+	INIT_LIST_HEAD(&pool->list);
+}
+
+void rust_helper_zswap_pool_list_del_rcu(struct zswap_pool *pool)
+{
+	list_del_rcu(&pool->list);
+}
+
+struct zswap_pool *rust_helper_zswap_pool_first_rcu(void)
+{
+	return list_first_or_null_rcu(&zswap_pools, struct zswap_pool, list);
+}
+
+struct zswap_pool *rust_helper_zswap_pool_next_rcu(struct zswap_pool *pool)
+{
+	return list_next_or_null_rcu(&zswap_pools, &pool->list,
+				     struct zswap_pool, list);
+}
+
+void rust_helper_zswap_pool_assert_lock(void)
+{
+	assert_spin_locked(&zswap_pools_lock);
+}
+
+void rust_helper_zswap_pool_lock(void)
+{
+	spin_lock_bh(&zswap_pools_lock);
+}
+
+void rust_helper_zswap_pool_unlock(void)
+{
+	spin_unlock_bh(&zswap_pools_lock);
+}
+
+void rust_helper_zswap_pool_init_release_work(struct zswap_pool *pool)
+{
+	INIT_WORK(&pool->release_work, __zswap_pool_release);
+}
+
+void rust_helper_zswap_pool_schedule_release(struct zswap_pool *pool)
+{
+	schedule_work(&pool->release_work);
+}
+
+struct zswap_pool *rust_helper_zswap_pool_from_ref(struct percpu_ref *ref)
+{
+	return container_of(ref, struct zswap_pool, ref);
+}
+
+struct zswap_pool *rust_helper_zswap_pool_from_work(struct work_struct *work)
+{
+	return container_of(work, struct zswap_pool, release_work);
+}
+
+bool rust_helper_zswap_pool_name_eq(const struct zswap_pool *pool,
+				    const char *compressor)
+{
+	return !strcmp(pool->tfm_name, compressor);
+}
+
+void rust_helper_zswap_pool_warn_no_pool(void)
+{
+	WARN_ONCE(1, "%s: no page storage pool!\n", __func__);
+}
+
+void rust_helper_zswap_pool_warn_current(const struct zswap_pool *pool)
+{
+	WARN_ON(pool == zswap_pool_current());
+}
+
+void rust_helper_zswap_pool_warn_nonzero(struct zswap_pool *pool)
+{
+	WARN_ON(!percpu_ref_is_zero(&pool->ref));
+}
+
+void rust_helper_zswap_pool_debug_created(const struct zswap_pool *pool)
+{
+	zswap_pool_debug("created", pool);
+}
+
+void rust_helper_zswap_pool_debug_destroying(const struct zswap_pool *pool)
+{
+	zswap_pool_debug("destroying", pool);
+}
+
+void rust_helper_zswap_pool_enable_ever(void)
+{
+	static_branch_enable(&zswap_ever_enabled);
+}
+
+#ifdef CONFIG_ZSWAP_POOL_STATE_KUNIT_TEST
+struct zswap_pool *rust_zswap_pool_test_find_get(char *compressor)
+{
+	struct zswap_pool *pool;
+
+	spin_lock_bh(&zswap_pools_lock);
+	pool = zswap_pool_find_get(compressor);
+	spin_unlock_bh(&zswap_pools_lock);
+	return pool;
+}
+#endif
+#endif /* CONFIG_RUST_ZSWAP_POOL_STATE */
 
 static unsigned long zswap_max_pages(void)
 {

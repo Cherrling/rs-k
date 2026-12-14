@@ -31357,8 +31357,12 @@ R:	Chengming Zhou <chengming.zhou@linux.dev>
 L:	linux-mm@kvack.org
 S:	Maintained
 F:	Documentation/admin-guide/mm/zswap.rst
+F:	Documentation/rust/native-wave6-zswap-pool-state.rst
+F:	include/linux/zswap-pool-state-rust.h
 F:	include/linux/zswap.h
+F:	lib/tests/test_zswap_pool_state.c
 F:	mm/zswap.c
+F:	rust/kernel/zswap_pool_state.rs
 F:	tools/testing/selftests/cgroup/test_zswap.c
 
 SENARYTECH AUDIO CODEC DRIVER

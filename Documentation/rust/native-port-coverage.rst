@@ -2312,6 +2312,46 @@ Wave 6 opt-in page-owner state
   events run in the test task. The focused counters therefore filter on the
   current test task and stop before final count assertions.
 
+Native zswap pool state
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-wave6-zswap-pool-state`.
+
+  Rust directly defines ``zswap_pool_create()``, ``zswap_pool_destroy()``,
+  ``__zswap_pool_empty()``, ``__zswap_pool_release()``, ``zswap_pool_tryget()``,
+  ``zswap_pool_get()``, ``zswap_pool_put()``, ``zswap_pool_current()``,
+  ``zswap_pool_current_get()``, and ``zswap_pool_find_get()``. Rust owns pool
+  construction and rollback, initial reference ownership, current and
+  compressor lookup, failed tryget handling, empty transitions, RCU release
+  ordering, delayed-work publication, final reference exit, and destruction
+  ordering. C retains the pool and crypto-context layouts, crypto compressor
+  and zsmalloc allocation, per-CPU context allocation, CPU-hotplug instance
+  registration, per-CPU references, RCU and list primitives, lock assertion,
+  workqueue storage, global tunables, diagnostics, and the complete fallback.
+  Thirty narrow helpers expose one retained operation each. All ten production
+  entries, helpers, test controls, and the KUnit suite remain unexported.
+
+  Test: Native, KASAN native, KCSAN, and PREEMPT_RT pass 52 focused cases on
+  SMP1 and SMP4, with four expected SMP1 concurrency skips. KCSAN passes two
+  additional stability rounds with 26 more cases and two expected skips. The
+  focused cases cover null inputs, creation and delayed release, held
+  references, one-shot failure injection at all three construction stages,
+  current and compressor lookup, stage bounds and reset, and four concurrent
+  acquisitions. All seven test configurations pass 335 adjacent
+  page-allocation, pageblock, and folio-migration cases with seven expected
+  SMP1 concurrency skips. Fallback and C-only retain the complete C
+  implementation. Production SMP1 and SMP4 report the lzo pool and reach the
+  expected missing-root-filesystem panic.
+
+  Risk: An incomplete rollback can leave CPU-hotplug, per-CPU, zsmalloc, or
+  reference state active. A lookup can acquire a dead reference or dereference
+  a null current pool. The empty transition can remove a pool without the lock
+  or schedule release before work initialization. Release can destroy before
+  RCU readers leave or skip cleanup after the nonzero-reference warning. The
+  exit condition is one native definition for every selected entry, a complete
+  C fallback, balanced reference ownership, and a clean focused, adjacent,
+  diagnostic, symbol, ABI, documentation, and production boot matrix.
+
 RT-mutex PI transition
   Status: ``migrated``.
 

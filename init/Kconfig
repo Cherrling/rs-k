@@ -2021,6 +2021,25 @@ config RUST_PAGE_OWNER_STATE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_ZSWAP_POOL_STATE
+	bool "Rust implementation of zswap pool state"
+	depends on RUST && ZSWAP
+	default y
+	help
+	  Use Rust to directly define the production zswap pool creation,
+	  destruction, reference, current-pool, compressor lookup, and release
+	  callback entries.
+
+	  Rust owns pool construction and rollback, initial ownership, reference
+	  selection, compressor lookup, empty transitions, RCU release ordering,
+	  work publication, final reference exit, and final destruction ordering.
+	  C retains the pool layout, resource allocators, CPU-hotplug callbacks,
+	  percpu references, RCU and list primitives, workqueue storage, crypto
+	  and zsmalloc teardown, global tunables, and the complete fallback.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_FOLIO_PAGE_CACHE_STATE
 	bool "Rust implementation of folio page-cache classification state"
 	depends on RUST && MMU

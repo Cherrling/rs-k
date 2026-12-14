@@ -2854,6 +2854,21 @@ config PAGE_OWNER_STATE_KUNIT_TEST
 
 	  If unsure, say N.
 
+config ZSWAP_POOL_STATE_KUNIT_TEST
+	bool "KUnit test for zswap pool state" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y && RUST_ZSWAP_POOL_STATE
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit tests for zswap pool construction,
+	  rollback, reference acquisition, current-pool lookup, compressor
+	  lookup, empty transitions, delayed release, and concurrent references.
+
+	  Boot with zswap.enabled=1 so the initial production pool exists.
+
+	  The tests run against the native Rust zswap pool state.
+
+	  If unsure, say N.
+
 config CLOCKSOURCE_WATCHDOG_STATE_KUNIT_TEST
 	bool "KUnit test for clocksource watchdog state" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y && CLOCKSOURCE_WATCHDOG

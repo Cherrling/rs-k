@@ -115,6 +115,8 @@ mod closure;
 mod cma_area_state;
 #[cfg(CONFIG_RUST_PAGE_OWNER_STATE)]
 mod page_owner_state;
+#[cfg(CONFIG_RUST_ZSWAP_POOL_STATE)]
+mod zswap_pool_state;
 #[cfg(CONFIG_RUST_MEMBLOCK_RESERVATION_STATE)]
 mod memblock_reservation_state;
 #[cfg(CONFIG_RUST_COMPLETE_SIGNAL)]

@@ -4435,6 +4435,94 @@ concurrency skips. Production SMP1 and SMP4 reached the expected
 missing-root-filesystem panic. Native C retains no selected production entry,
 and modpost rejects imports of all five entries.
 
+Zswap pool state
+----------------
+
+The package document is :doc:`native-wave6-zswap-pool-state`.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - Zswap pool and crypto-context layouts
+     - Memory management
+     - Shared pool, reference, list, work, and compressor storage
+     - Creation, failure, release, and fallback cases
+   * - Crypto compressor and zsmalloc pool lifecycle
+     - Crypto and memory management
+     - Existing algorithm and compressed-pool allocators
+     - Creation, rollback, and focused suites
+   * - Per-CPU context allocation
+     - Memory management
+     - Existing per-CPU allocator and CPU lifecycle
+     - CPU-hotplug rollback and SMP boots
+   * - CPU-hotplug instance registration
+     - CPU hotplug
+     - Existing callback instance and teardown contract
+     - Construction failure and destruction cases
+   * - Per-CPU reference primitives
+     - Memory management
+     - Existing elimination and callback contract
+     - Reference hold, empty, and release cases
+   * - RCU list traversal and removal
+     - RCU and memory management
+     - Existing publication and grace-period contract
+     - Current lookup, compressor lookup, and release cases
+   * - Pools spinlock and lock assertion
+     - Memory management
+     - Existing pool-list serialization
+     - Locked lookup, empty transition, and adjacent cases
+   * - Workqueue storage and scheduling
+     - Workqueue
+     - Existing delayed-work publication contract
+     - Delayed release and held-reference cases
+   * - Global zswap pool state and tunables
+     - Memory management
+     - Existing compressor parameter and lifetime state
+     - Boot, production, and fallback builds
+   * - Diagnostics and lifetime static branch
+     - Memory management
+     - Existing created and destroyed diagnostics
+     - Focused diagnostics and production boot
+   * - Complete C fallback
+     - Memory management
+     - Disabled and C-only builds
+     - Fallback and C-only builds
+   * - Native test controls and KUnit suite
+     - Memory management
+     - Observe failures, stages, and concurrency
+     - Native focused suite
+
+Rust treats pools, references, list nodes, work objects, crypto contexts, and
+zsmalloc pools as opaque outside the retained layout header. Thirty C helpers
+preserve one allocation, reference, list, lock, workqueue, conversion,
+diagnostic, or lifetime operation each. They do not select construction
+admission, rollback, lookup, reference ownership, list removal, release order,
+or destruction order.
+
+The ten production entries are unexported. Helpers, test controls, and the
+KUnit suite are also unexported. The complete C implementation is selected by
+``CONFIG_RUST_ZSWAP_POOL_STATE=n``.
+
+The construction risk is an incomplete rollback that leaves CPU-hotplug,
+per-CPU, zsmalloc, or reference state active. The lookup risk is a reference
+acquired after death or a null current-pool dereference. The release risk is
+an early destroy before RCU readers leave or a skipped cleanup after a
+nonzero-reference warning.
+
+The eight-build W=1 matrix passed. Native, KASAN native, KCSAN, and
+PREEMPT_RT passed 52 focused cases with four expected SMP1 concurrency skips.
+Two additional KCSAN stability rounds passed 26 cases with two expected skips
+and no new diagnostic. The seven test configurations passed 335 adjacent
+page-allocator, pageblock, and folio-migration cases with seven expected SMP1
+concurrency skips. Production SMP1 and SMP4 reached the expected
+missing-root-filesystem panic and reported the lzo pool. Native C retains the
+30 helpers and no selected production entry, and modpost rejects imports of
+all ten entries.
+
 Pending boundaries
 ------------------
 
@@ -4468,8 +4556,9 @@ PREEMPT_RT, symbol, ABI, and Production evidence recorded above.
 
 The first optional package, ``memblock-reservation-state``, has its ownership
 claim recorded above. The second optional package, ``page-owner-state``, also
-has its ownership claim recorded above. The next optional package is
-``zswap-pool-state``.
+has its ownership claim recorded above. The third optional package,
+``zswap-pool-state``, also has its ownership claim and validation evidence
+recorded above. The next optional package is ``userfaultfd-state``.
 
 Review rules
 ------------
