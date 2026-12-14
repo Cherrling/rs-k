@@ -22,6 +22,7 @@
 #include <linux/libfdt.h>
 #include <linux/kexec_handover.h>
 #include <linux/kho/abi/memblock.h>
+#include <linux/memblock-reservation-state-rust.h>
 
 #include <asm/sections.h>
 #include <linux/io.h>
@@ -970,11 +971,13 @@ unsigned long free_reserved_area(void *start, void *end, int poison, const char 
  * If called after the buddy allocator is available, the memory is released to
  * the buddy allocator.
  */
+#ifndef CONFIG_RUST_MEMBLOCK_RESERVATION_STATE
 void __init_memblock memblock_free(void *ptr, size_t size)
 {
 	if (ptr)
 		memblock_phys_free(__pa(ptr), size);
 }
+#endif
 
 /**
  * memblock_phys_free - free boot memory block
@@ -985,6 +988,7 @@ void __init_memblock memblock_free(void *ptr, size_t size)
  * If called after the buddy allocator is available, the memory is released to
  * the buddy allocator.
  */
+#ifndef CONFIG_RUST_MEMBLOCK_RESERVATION_STATE
 int __init_memblock memblock_phys_free(phys_addr_t base, phys_addr_t size)
 {
 	phys_addr_t end = base + size - 1;
@@ -1003,7 +1007,9 @@ int __init_memblock memblock_phys_free(phys_addr_t base, phys_addr_t size)
 
 	return ret;
 }
+#endif
 
+#ifndef CONFIG_RUST_MEMBLOCK_RESERVATION_STATE
 int __init_memblock __memblock_reserve(phys_addr_t base, phys_addr_t size,
 				       int nid, enum memblock_flags flags)
 {
@@ -1014,6 +1020,7 @@ int __init_memblock __memblock_reserve(phys_addr_t base, phys_addr_t size,
 
 	return memblock_add_range(&memblock.reserved, base, size, nid, flags);
 }
+#endif
 
 #ifdef CONFIG_HAVE_MEMBLOCK_PHYS_MAP
 int __init_memblock memblock_physmem_add(phys_addr_t base, phys_addr_t size)
@@ -1153,11 +1160,13 @@ int __init_memblock memblock_clear_nomap(phys_addr_t base, phys_addr_t size)
  *
  * Return: 0 on success, -errno on failure.
  */
+#ifndef CONFIG_RUST_MEMBLOCK_RESERVATION_STATE
 int __init_memblock memblock_reserved_mark_noinit(phys_addr_t base, phys_addr_t size)
 {
 	return memblock_setclr_flag(&memblock.reserved, base, size, 1,
 				    MEMBLOCK_RSRV_NOINIT);
 }
+#endif
 
 /**
  * memblock_reserved_mark_kern - Mark a reserved memory region with flag
@@ -1168,11 +1177,89 @@ int __init_memblock memblock_reserved_mark_noinit(phys_addr_t base, phys_addr_t 
  *
  * Return: 0 on success, -errno on failure.
  */
+#ifndef CONFIG_RUST_MEMBLOCK_RESERVATION_STATE
 int __init_memblock memblock_reserved_mark_kern(phys_addr_t base, phys_addr_t size)
 {
 	return memblock_setclr_flag(&memblock.reserved, base, size, 1,
 				    MEMBLOCK_RSRV_KERN);
 }
+#endif
+
+#ifdef CONFIG_RUST_MEMBLOCK_RESERVATION_STATE
+int __init_memblock rust_helper_memblock_add_range(struct memblock_type *type,
+						   phys_addr_t base,
+						   phys_addr_t size, int nid,
+						   enum memblock_flags flags)
+{
+	return memblock_add_range(type, base, size, nid, flags);
+}
+
+int __init_memblock rust_helper_memblock_remove_range(
+	struct memblock_type *type, phys_addr_t base, phys_addr_t size)
+{
+	return memblock_remove_range(type, base, size);
+}
+
+int __init_memblock rust_helper_memblock_set_reserved_flag(
+	struct memblock_type *type, phys_addr_t base, phys_addr_t size,
+	enum memblock_flags flag)
+{
+	return memblock_setclr_flag(type, base, size, 1, flag);
+}
+
+void __init_memblock rust_helper_memblock_reserve_log(phys_addr_t base,
+						      phys_addr_t size, int nid,
+						      enum memblock_flags flags,
+						      unsigned long caller)
+{
+	phys_addr_t end = base + size - 1;
+
+	memblock_dbg("%s: [%pa-%pa] nid=%d flags=%x %pS\n",
+		     "__memblock_reserve", &base, &end, nid, flags,
+		     (void *)caller);
+}
+
+void __init_memblock rust_helper_memblock_free_log(phys_addr_t base,
+						   phys_addr_t size,
+						   unsigned long caller)
+{
+	phys_addr_t end = base + size - 1;
+
+	memblock_dbg("%s: [%pa-%pa] %pS\n", "memblock_phys_free", &base, &end,
+		     (void *)caller);
+}
+
+phys_addr_t rust_helper_memblock_virt_to_phys(const void *ptr)
+{
+	return __pa(ptr);
+}
+
+bool rust_helper_memblock_slab_available(void)
+{
+	return slab_is_available();
+}
+
+bool rust_helper_memblock_keep(void)
+{
+	return IS_ENABLED(CONFIG_ARCH_KEEP_MEMBLOCK);
+}
+
+void rust_helper_memblock_kmemleak_free_part_phys(phys_addr_t base,
+						  phys_addr_t size)
+{
+	kmemleak_free_part_phys(base, size);
+}
+
+void rust_helper_memblock_free_reserved_area(phys_addr_t base, phys_addr_t size)
+{
+	__free_reserved_area(base, base + size, -1);
+}
+
+struct memblock_type *__init_memblock rust_helper_memblock_reserved_type(void)
+{
+	return &memblock.reserved;
+}
+#endif /* CONFIG_RUST_MEMBLOCK_RESERVATION_STATE */
 
 /**
  * memblock_mark_kho_scratch - Mark a memory region as MEMBLOCK_KHO_SCRATCH.

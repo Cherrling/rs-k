@@ -1059,6 +1059,22 @@ rust_non_gpl_exports := \
 
 # Rust-defined production symbols that must not receive automatic exports.
 rust_unexported_symbols := \
+	__memblock_reserve \
+	memblock_free \
+	memblock_phys_free \
+	memblock_reserved_mark_noinit \
+	memblock_reserved_mark_kern \
+	rust_memblock_test_reserve \
+	rust_memblock_test_remove \
+	rust_memblock_test_mark \
+	rust_memblock_test_should_remove \
+	rust_memblock_test_should_release \
+	rust_memblock_test_reset \
+	rust_memblock_test_count \
+	rust_memblock_test_failure_count \
+	rust_memblock_test_fail_next \
+	rust_memblock_test_stage \
+	rust_memblock_test_observe_concurrent \
 	dma_map_phys \
 	dma_unmap_phys \
 	dma_map_page_attrs \

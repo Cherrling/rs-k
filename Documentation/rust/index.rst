@@ -210,6 +210,7 @@ more details.
     native-wave6-sysfs-attribute-state
     native-wave6-dma-mapping-sync-state
     native-wave6-deferred-probe-state
+    native-wave6-memblock-reservation-state
     native-wave6-buddy-block-selection-state
     native-wave6-capability-transition-state
     native-wave6-cma-area-state

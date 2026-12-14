@@ -969,6 +969,23 @@ config RUST_DEFERRED_PROBE_STATE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_MEMBLOCK_RESERVATION_STATE
+	bool "Rust implementation of memblock reservation state"
+	depends on RUST
+	default y
+	help
+	  Use Rust to directly define physical reservation, boot-memory
+	  release, and reserved-range marking state.
+
+	  Rust owns reservation admission, error propagation, free dispatch,
+	  post-boot removal and buddy-release policy, and reserved flag
+	  selection. C retains the memblock region arrays, range splitting and
+	  merging, array growth, page conversion, buddy release, kmemleak
+	  integration, diagnostics, and the complete fallback.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_DEVICE
 	bool "Rust implementation of device lifecycle"
 	depends on RUST_DRIVER

@@ -34,6 +34,7 @@
 #![cfg_attr(
     any(
         CONFIG_RUST_SLAB_OBJECT_ALLOC,
+        CONFIG_RUST_MEMBLOCK_RESERVATION_STATE,
         all(CONFIG_RUST_CLOSURE, CONFIG_DEBUG_CLOSURES)
     ),
     feature(core_intrinsics)
@@ -112,6 +113,8 @@ pub mod clk;
 mod closure;
 #[cfg(CONFIG_RUST_CMA_AREA_STATE)]
 mod cma_area_state;
+#[cfg(CONFIG_RUST_MEMBLOCK_RESERVATION_STATE)]
+mod memblock_reservation_state;
 #[cfg(CONFIG_RUST_COMPLETE_SIGNAL)]
 mod complete_signal;
 #[cfg(CONFIG_RUST_COMPLETION)]

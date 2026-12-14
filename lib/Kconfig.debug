@@ -2821,6 +2821,23 @@ config DEFERRED_PROBE_STATE_KUNIT_TEST
 
 	  If unsure, say N.
 
+config MEMBLOCK_RESERVATION_STATE_KUNIT_TEST
+	bool "KUnit test for memblock reservation state" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y && RUST_MEMBLOCK_RESERVATION_STATE
+	depends on MEMORY_HOTPLUG || ARCH_KEEP_MEMBLOCK
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit tests for memblock reservation admission,
+	  range removal and marking, post-boot free policy, error propagation,
+	  failure injection, stage counters, and concurrent observation.
+
+	  MEMORY_HOTPLUG or ARCH_KEEP_MEMBLOCK keeps the retained range
+	  primitives available after init memory is released.
+
+	  The tests run against the native Rust reservation state.
+
+	  If unsure, say N.
+
 config CLOCKSOURCE_WATCHDOG_STATE_KUNIT_TEST
 	bool "KUnit test for clocksource watchdog state" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y && CLOCKSOURCE_WATCHDOG

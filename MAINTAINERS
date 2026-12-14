@@ -17206,14 +17206,18 @@ S:	Maintained
 T:	git git://git.kernel.org/pub/scm/linux/kernel/git/mm/memblock.git for-next
 T:	git git://git.kernel.org/pub/scm/linux/kernel/git/mm/memblock.git fixes
 F:	Documentation/core-api/boot-time-mm.rst
+F:	Documentation/rust/native-wave6-memblock-reservation-state.rst
 F:	include/linux/kho/abi/memblock.h
+F:	include/linux/memblock-reservation-state-rust.h
 F:	include/linux/memblock.h
+F:	lib/tests/test_memblock_reservation_state.c
 F:	mm/arch_numa.c
 F:	mm/memblock.c
 F:	mm/memtest.c
 F:	mm/mm_init.c
 F:	mm/mm_init.h
 F:	mm/rodata_test.c
+F:	rust/kernel/memblock_reservation_state.rs
 F:	tools/testing/memblock/
 
 MEMORY CONTROLLER DRIVERS

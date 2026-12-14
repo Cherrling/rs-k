@@ -4281,6 +4281,83 @@ production entries, helpers, test controls, and KUnit suite remain unexported.
 The complete C implementation is selected by
 ``CONFIG_RUST_DEFERRED_PROBE_STATE=n``.
 
+Memblock reservation state
+--------------------------
+
+The package document is :doc:`native-wave6-memblock-reservation-state`.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - Memblock type and region layouts
+     - Memory management
+     - Shared early-boot and architecture ABI
+     - Synthetic type, fallback, and boot builds
+   * - Memory and reserved region arrays
+     - Memory management
+     - Existing static, expanded, and slab-backed storage
+     - Reservation, removal, and architecture matrix
+   * - Range add, remove, isolate, split, merge, and growth
+     - Memory management
+     - Existing overlap, capacity, and allocation contract
+     - Nonempty, interior-split, and failure cases
+   * - Architecture-kept and memory-hotplug lifetimes
+     - Architecture and memory management
+     - Existing ``__init_memblock`` section and post-boot contract
+     - Section audit and focused CPU matrix
+   * - Physical and virtual address conversion
+     - Architecture
+     - Existing direct-map conversion boundary
+     - Free dispatch and production boot
+   * - Buddy reserved-page release
+     - Page allocator
+     - Existing page conversion, poisoning, and free primitive
+     - Post-boot policy and boot matrix
+   * - Kmemleak partial physical removal
+     - Kmemleak
+     - Existing allocation-tracking integration
+     - Free path and fallback build
+   * - Memblock diagnostics
+     - Memory management
+     - Existing early-boot debug format and caller address
+     - Section, caller, and W=1 cases
+   * - Complete C fallback
+     - Memory management
+     - Disabled and C-only builds
+     - Fallback and C-only builds
+   * - Native test controls and KUnit suite
+     - Memory management
+     - Observe failures, stages, policies, and concurrency
+     - Native focused suite
+
+Rust treats memblock types, region arrays, physical addresses, and boot
+allocations as opaque. Eleven C helpers preserve one range, conversion, print,
+allocation, or test-visible primitive each. They do not select reservation
+admission, suppress an error, choose a post-boot action, or select a reserved
+flag.
+
+The five production entries are unexported. The helpers, test controls, and
+KUnit suite are also unexported. The complete C implementation is selected by
+``CONFIG_RUST_MEMBLOCK_RESERVATION_STATE=n``.
+
+The error risk is a lost range-add failure. The lifetime risk is a post-boot
+removal or buddy release that runs before the slab allocator owns the range.
+The section risk is an entry left in normal text while it references the
+discarded memblock state. Focused tests therefore use ``MEMORY_HOTPLUG`` or
+``ARCH_KEEP_MEMBLOCK`` to retain the range primitives.
+
+The eight-build W=1 matrix passed. Native, KASAN native, KCSAN, and
+PREEMPT_RT passed 84 focused cases with four expected SMP1 concurrency skips.
+Two additional KCSAN stability rounds passed 42 cases with two expected skips.
+The seven test configurations passed 424 adjacent memory cases. Production
+SMP1 and SMP4 reached the expected missing-root-filesystem panic. The five
+Rust entries use ``.init.text`` in Production, and modpost rejects imports of
+all five entries.
+
 Pending boundaries
 ------------------
 
@@ -4311,6 +4388,9 @@ The integrated image selected the six Stage P suites at SMP1 and SMP4.
 All 158 selected cases passed.
 The package matrices retained the fallback, C-only, KASAN, KCSAN,
 PREEMPT_RT, symbol, ABI, and Production evidence recorded above.
+
+The first optional package, ``memblock-reservation-state``, has its ownership
+claim recorded above. The next optional package is ``page-owner-state``.
 
 Review rules
 ------------

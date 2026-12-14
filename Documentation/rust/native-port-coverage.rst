@@ -2220,6 +2220,43 @@ Wave 6 Stage P gate
   for every selected production path and a clean integrated, fallback,
   diagnostic, ABI, documentation, and production matrix.
 
+Native memblock reservation state
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-wave6-memblock-reservation-state`.
+
+  Rust directly defines ``__memblock_reserve()``, ``memblock_free()``,
+  ``memblock_phys_free()``, ``memblock_reserved_mark_noinit()``, and
+  ``memblock_reserved_mark_kern()``. Rust owns reservation admission, range-add
+  error propagation, virtual-to-physical free dispatch, post-boot reserved
+  removal and buddy-release policy, and reserved flag selection. C retains
+  the memblock type and region layouts, region arrays, splitting and merging,
+  array growth, physical memory discovery, page conversion, buddy release,
+  kmemleak integration, diagnostics, init-section variants, and the complete
+  fallback. Eleven narrow helpers expose one retained range, policy, logging,
+  conversion, allocation, or diagnostic operation each. All five production
+  entries, helpers, test controls, and the KUnit suite remain unexported.
+
+  Test: Native, KASAN native, KCSAN, and PREEMPT_RT pass 84 focused cases on
+  SMP1 and SMP4, with one expected SMP1 concurrency skip per configuration.
+  KCSAN passes two additional stability rounds with 42 more cases and two
+  expected skips. The focused cases cover nonempty and zero-size reservations,
+  interior removal and splitting, both reserved flags, public post-boot policy
+  matrices, error propagation, one-shot failure injection, bounds and reset
+  behavior, and four concurrent observers. All seven test configurations
+  pass 424 adjacent page-allocation, page-fragment, and vmalloc cases. The
+  selected matrix passes 550 cases. Fallback and C-only retain the complete C
+  implementation. Production SMP1 and SMP4 reach the expected
+  missing-root-filesystem panic.
+
+  Risk: A lost range-add error can publish a partial reservation. A wrong
+  post-boot decision can remove or release memory too early. A missing
+  ``__init_memblock`` equivalent can leave early-only code reachable after
+  init memory is released. The exit condition is one native definition for
+  every selected entry, a complete C fallback, matching section ownership,
+  and a clean focused, adjacent, diagnostic, symbol, documentation, and
+  production boot matrix.
+
 RT-mutex PI transition
   Status: ``migrated``.
 

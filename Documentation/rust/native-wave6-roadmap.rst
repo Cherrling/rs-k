@@ -437,6 +437,10 @@ The optional packages run in this order after the completed mandatory work:
 9. ``perf-event-state``.
 10. ``rust-migration-gate-tool``.
 
+``memblock-reservation-state`` is complete and recorded in
+:doc:`native-wave6-memblock-reservation-state`.
+The next optional package is ``page-owner-state``.
+
 The migration-gate tool records source ownership, boundary inventory,
 configuration coverage, symbol class, and stage status. The other optional
 packages follow the same direct-entry and validation rules as a mandatory
