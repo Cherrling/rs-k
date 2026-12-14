@@ -1063,6 +1063,14 @@ rust_unexported_symbols := \
 	generic_xdp_tx \
 	rust_xdp_action_test_plan \
 	rust_xdp_action_test_drop \
+	tracepoint_probe_register_prio_may_exist \
+	tracepoint_probe_register_prio \
+	tracepoint_probe_register \
+	tracepoint_probe_unregister \
+	for_each_kernel_tracepoint \
+	rust_tracepoint_test_fail_next \
+	rust_tracepoint_test_reset \
+	rust_tracepoint_test_failure_count \
 	rust_netlink_message_test_reset \
 	rust_netlink_message_test_count \
 	rust_netlink_message_test_failure_count \

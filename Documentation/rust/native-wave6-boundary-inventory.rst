@@ -4849,6 +4849,83 @@ risk is a missing or reordered warning and exception trace. The exit condition
 is one native definition for both selected entries, a complete fallback,
 balanced ownership, and a clean validation matrix.
 
+Tracepoint probe state
+----------------------
+
+The package document is :doc:`native-wave6-tracepoint-state`.
+
+.. list-table::
+   :widths: 31 18 29 22
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - ``struct tracepoint``, ``tracepoint_func``, and ``tracepoint_ext``
+     - Tracing
+     - Shared callback, extension, static-call, and static-key layout
+     - Focused, adjacent, and external-module ABI builds
+   * - ``tracepoints_mutex``
+     - Tracing
+     - Existing global serialization contract
+     - Four-worker and adjacent suites
+   * - Probe allocation and deferred free
+     - Memory management
+     - Existing slab and RCU or SRCU primitive
+     - Allocation-failure and KASAN cases
+   * - Extension registration callbacks
+     - Tracing subsystems
+     - Existing subsystem callback ABI
+     - Extension lifecycle and rollback cases
+   * - Permanent no-op probe
+     - Tracing
+     - Existing removal degradation primitive
+     - Removal allocation failure and re-registration
+   * - Static-key and static-call operations
+     - Core jump labels
+     - Existing code-patching boundary
+     - Real static-call execution and SMP runs
+   * - RCU and SRCU transition snapshots
+     - RCU
+     - Existing grace-period implementation
+     - Zero-to-one, many-to-one, and one-to-zero cases
+   * - Built-in tracepoint pointer section
+     - Linker and tracing
+     - Existing linker-generated section contract
+     - Built-in iteration case
+   * - Module tracepoints and module notifier
+     - Modules and tracing
+     - Separate module list and callback boundary
+     - Audited as a later module-tracepoint package
+   * - Complete C fallback
+     - Tracing
+     - Disabled and C-only builds
+     - Fallback and C-only symbol audit
+   * - Failure controls and KUnit suite
+     - Tracing
+     - Observe allocation and transition failures
+     - Native focused suite
+
+Rust treats tracepoint records, callback arrays, extension records, static
+keys, static calls, mutexes, and RCU snapshots as opaque outside the retained
+headers. Twenty-two helpers preserve one lock, callback, allocation,
+publication, synchronization, warning, or section operation each. They do not
+select priority order, duplicate admission, replacement layout, rollback, or
+transition synchronization.
+
+All five selected entries retain GPL exports. Helpers, test controls, and the
+KUnit suite remain unexported. The complete C implementation is selected by
+``CONFIG_RUST_TRACEPOINT_STATE=n``.
+
+The ordering risk is a wrong callback position or accepted duplicate. The
+publication risk is a static call or RCU pointer that exposes an incomplete
+array. The transition risk is stale data after a many-to-one or one-zero-one
+sequence. The cleanup risk is an unbalanced extension callback or an array
+released before its grace period. The exit condition is one native definition
+for every selected entry, a complete fallback, exact publication order,
+balanced callback lifetime, and a clean validation matrix.
+
 Pending boundaries
 ------------------
 
@@ -4921,6 +4998,21 @@ evidence passed. The focused matrix passed 54 cases with six expected SMP1
 concurrency skips. Seven test configurations passed 630 adjacent network RX,
 network TX, skb fragment, and skb lifecycle cases. The seventh optional
 package is complete. The next optional package is ``tracepoint-state``.
+
+The eighth optional package, ``tracepoint-state``, moves tracepoint probe
+registration, priority ordering, unregistration, and built-in iteration to
+Rust. It owns duplicate detection, probe-array replacement, allocation
+rollback, permanent stub degradation, static-key and static-call publication
+order, RCU and SRCU transition state, extension rollback, and built-in section
+traversal. C retains tracepoint and probe layouts, the global mutex,
+allocation and deferred-release primitives, static-key and static-call
+operations, extension callbacks, linker-section access, and the complete
+fallback. Twenty-two helpers expose one retained primitive each. Native,
+fallback, C-only, KASAN, KCSAN, PREEMPT_RT, symbol, ABI, and Production
+evidence passed. The focused matrix passed 102 cases with six expected SMP1
+concurrency skips. Seven test configurations passed 98 adjacent kprobes cases.
+The eighth optional package is complete. The next optional package is
+``perf-event-state``.
 
 Review rules
 ------------

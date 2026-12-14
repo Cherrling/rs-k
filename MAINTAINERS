@@ -28881,7 +28881,11 @@ L:	linux-trace-kernel@vger.kernel.org
 L:	rust-for-linux@vger.kernel.org
 S:	Maintained
 T:	git git://git.kernel.org/pub/scm/linux/kernel/git/trace/linux-trace.git
+F:	Documentation/rust/native-wave6-tracepoint-state.rst
+F:	include/linux/tracepoint-state-rust.h
+F:	lib/tests/test_tracepoint_state.c
 F:	rust/kernel/tracepoint.rs
+F:	rust/kernel/tracepoint_state.rs
 
 TRACING MMIO ACCESSES (MMIOTRACE)
 M:	Steven Rostedt <rostedt@goodmis.org>

@@ -458,6 +458,8 @@ mod network_rx_dispatch;
 mod network_tx_qdisc;
 #[cfg(CONFIG_RUST_XDP_ACTION_STATE)]
 mod xdp_action_state;
+#[cfg(CONFIG_RUST_TRACEPOINT_STATE)]
+mod tracepoint_state;
 #[cfg(CONFIG_RUST_NSPROXY_LIFECYCLE)]
 mod nsproxy_lifecycle;
 pub mod num;

@@ -150,6 +150,21 @@ EXPORT_SYMBOL_RUST_GPL(do_xdp_generic);
 
 #endif /* CONFIG_RUST_XDP_ACTION_STATE */
 
+#ifdef CONFIG_RUST_TRACEPOINT_STATE
+
+DEFINE_RUST_EXPORTED(tracepoint_probe_register_prio_may_exist);
+EXPORT_SYMBOL_RUST_GPL(tracepoint_probe_register_prio_may_exist);
+DEFINE_RUST_EXPORTED(tracepoint_probe_register_prio);
+EXPORT_SYMBOL_RUST_GPL(tracepoint_probe_register_prio);
+DEFINE_RUST_EXPORTED(tracepoint_probe_register);
+EXPORT_SYMBOL_RUST_GPL(tracepoint_probe_register);
+DEFINE_RUST_EXPORTED(tracepoint_probe_unregister);
+EXPORT_SYMBOL_RUST_GPL(tracepoint_probe_unregister);
+DEFINE_RUST_EXPORTED(for_each_kernel_tracepoint);
+EXPORT_SYMBOL_RUST_GPL(for_each_kernel_tracepoint);
+
+#endif /* CONFIG_RUST_TRACEPOINT_STATE */
+
 // For modules using `rust/build_error.rs`.
 #ifdef CONFIG_RUST_BUILD_ASSERT_ALLOW
 EXPORT_SYMBOL_RUST_GPL(rust_build_error);

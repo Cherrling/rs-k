@@ -2481,6 +2481,38 @@ Native generic XDP action state
   adjacent, diagnostic, symbol, ABI, documentation, and production boot
   matrix.
 
+Native tracepoint probe state
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-wave6-tracepoint-state`.
+
+  Rust directly defines ``tracepoint_probe_register_prio_may_exist()``,
+  ``tracepoint_probe_register_prio()``, ``tracepoint_probe_register()``,
+  ``tracepoint_probe_unregister()``, and ``for_each_kernel_tracepoint()``.
+  Rust owns priority insertion, duplicate detection, probe-array replacement,
+  allocation rollback, permanent stub degradation, static-key and static-call
+  publication order, RCU and SRCU transition state, extension rollback, and
+  built-in tracepoint iteration. C retains tracepoint and probe layouts, the
+  global mutex, allocation and deferred-release primitives, static-key and
+  static-call operations, extension callback ABI, linker-section access, and
+  the complete fallback. Twenty-two narrow helpers expose only those retained
+  operations.
+
+  Test: Native, KASAN Native, KCSAN, and PREEMPT_RT passed 102 focused cases
+  with six expected SMP1 concurrency skips. Two further KCSAN rounds are
+  included. All seven test configurations passed 98 adjacent kprobes cases at
+  SMP1 and SMP4. Fallback and C-only retain all five C implementations. All
+  five entries retain GPL exports. A GPL external module linked against all
+  five exports in Native and Fallback builds.
+
+  Risk: A wrong priority or duplicate decision changes callback order. An
+  incomplete replacement or transition can expose stale callbacks or data.
+  Failed extension rollback and premature probe release can leave callbacks
+  registered or freed. The exit condition is one native definition for every
+  selected entry, a complete fallback, exact publication order, balanced
+  callback lifetime, and a clean focused, adjacent, diagnostic, symbol, ABI,
+  documentation, and production boot matrix.
+
 RT-mutex PI transition
   Status: ``migrated``.
 

@@ -451,7 +451,9 @@ The optional packages run in this order after the completed mandatory work:
 :doc:`native-wave6-netlink-message-state`.
 ``xdp-action-state`` is complete and recorded in
 :doc:`native-wave6-xdp-action-state`.
-The next optional package is ``tracepoint-state``.
+``tracepoint-state`` is complete and recorded in
+:doc:`native-wave6-tracepoint-state`.
+The next optional package is ``perf-event-state``.
 
 The migration-gate tool records source ownership, boundary inventory,
 configuration coverage, symbol class, and stage status. The other optional

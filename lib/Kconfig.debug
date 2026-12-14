@@ -4951,6 +4951,20 @@ config XDP_ACTION_STATE_KUNIT_TEST
 
 	  If unsure, say N.
 
+config TRACEPOINT_STATE_KUNIT_TEST
+	bool "KUnit test for tracepoint probe state" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y && RUST_TRACEPOINT_STATE
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit tests for prioritized probe insertion,
+	  duplicate rejection, extension registration rollback, callback
+	  removal, allocation-failure stubbing, built-in iteration, and
+	  concurrent registration.
+
+	  The tests run against the native Rust tracepoint probe state.
+
+	  If unsure, say N.
+
 config NETDEV_LIFECYCLE_KUNIT_TEST
 	bool "KUnit test for network-device lifecycle" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y && NET

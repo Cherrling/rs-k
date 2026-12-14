@@ -5214,6 +5214,28 @@ config RUST_NETLINK_MESSAGE_STATE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_TRACEPOINT_STATE
+	bool "Rust implementation of tracepoint probe state"
+	depends on RUST && TRACEPOINTS
+	default y
+	help
+	  Use Rust to directly define tracepoint probe registration, prioritized
+	  insertion, unregistration, and built-in tracepoint iteration.
+
+	  Rust owns duplicate detection, probe-array allocation and rollback,
+	  stub degradation, static-key and static-call publication order,
+	  RCU and SRCU transition state, and iterator traversal.
+
+	  C retains tracepoint and probe layouts, the global mutex, allocation
+	  and RCU release primitives, static keys and calls, tracepoint
+	  extension callbacks, and the complete fallback.
+
+	  The complete C implementation remains available when this option is
+	  disabled.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_IPV6_TRANSPORT_STATE
 	bool "Rust implementation of IPv6 transport dispatcher state"
 	depends on RUST && IPV6

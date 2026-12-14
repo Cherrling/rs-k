@@ -9,6 +9,7 @@
 #include <linux/list.h>
 #include <linux/rcupdate.h>
 #include <linux/tracepoint.h>
+#include <linux/tracepoint-state-rust.h>
 #include <linux/err.h>
 #include <linux/slab.h>
 #include <linux/sched/signal.h>
@@ -67,7 +68,9 @@ static void tp_rcu_cond_sync(enum tp_transition_sync sync)
 }
 
 /* Set to 1 to enable tracepoint debug output */
+#ifndef CONFIG_RUST_TRACEPOINT_STATE
 static const int tracepoint_debug;
+#endif
 
 #ifdef CONFIG_MODULES
 /*
@@ -127,6 +130,8 @@ static inline void release_probes(struct tracepoint *tp, struct tracepoint_func 
 		}
 	}
 }
+
+#ifndef CONFIG_RUST_TRACEPOINT_STATE
 
 static void debug_print_probes(struct tracepoint_func *funcs)
 {
@@ -423,6 +428,136 @@ static int tracepoint_remove_func(struct tracepoint *tp,
 	return 0;
 }
 
+#endif /* !CONFIG_RUST_TRACEPOINT_STATE */
+
+#ifdef CONFIG_RUST_TRACEPOINT_STATE
+
+void rust_helper_tracepoint_state_mutex_lock(void)
+{
+	mutex_lock(&tracepoints_mutex);
+}
+
+void rust_helper_tracepoint_state_mutex_unlock(void)
+{
+	mutex_unlock(&tracepoints_mutex);
+}
+
+bool rust_helper_tracepoint_state_needs_reg(struct tracepoint *tp)
+{
+	return tp->ext && tp->ext->regfunc && !static_key_enabled(&tp->key);
+}
+
+int rust_helper_tracepoint_state_reg(struct tracepoint *tp)
+{
+	return tp->ext->regfunc();
+}
+
+bool rust_helper_tracepoint_state_needs_unreg(struct tracepoint *tp)
+{
+	return tp->ext && tp->ext->unregfunc && static_key_enabled(&tp->key);
+}
+
+void rust_helper_tracepoint_state_unreg(struct tracepoint *tp)
+{
+	tp->ext->unregfunc();
+}
+
+void rust_helper_tracepoint_state_rollback_reg(struct tracepoint *tp)
+{
+	if (tp->ext && tp->ext->unregfunc && !static_key_enabled(&tp->key))
+		tp->ext->unregfunc();
+}
+
+struct tracepoint_func *
+rust_helper_tracepoint_state_get_funcs(struct tracepoint *tp)
+{
+	return rcu_dereference_protected(tp->funcs,
+					 lockdep_is_held(&tracepoints_mutex));
+}
+
+void rust_helper_tracepoint_state_set_funcs(struct tracepoint *tp,
+					    struct tracepoint_func *funcs)
+{
+	rcu_assign_pointer(tp->funcs, funcs);
+}
+
+struct tracepoint_func *
+rust_helper_tracepoint_state_alloc_probes(unsigned int count)
+{
+	return allocate_probes(count);
+}
+
+void rust_helper_tracepoint_state_release_probes(struct tracepoint *tp,
+						 struct tracepoint_func *old)
+{
+	release_probes(tp, old);
+}
+
+void *rust_helper_tracepoint_state_stub(void)
+{
+	return tp_stub_func;
+}
+
+void rust_helper_tracepoint_state_set_stub(struct tracepoint_func *funcs,
+					   unsigned int index)
+{
+	WRITE_ONCE(funcs[index].func, tp_stub_func);
+}
+
+void rust_helper_tracepoint_state_update_call(struct tracepoint *tp,
+					      void *target)
+{
+	if (!tp->static_call_key)
+		return;
+	__static_call_update(tp->static_call_key, tp->static_call_tramp,
+			     target);
+}
+
+void rust_helper_tracepoint_state_enable(struct tracepoint *tp)
+{
+	static_branch_enable(&tp->key);
+}
+
+void rust_helper_tracepoint_state_disable(struct tracepoint *tp)
+{
+	static_branch_disable(&tp->key);
+}
+
+void rust_helper_tracepoint_state_get_transition(unsigned int sync)
+{
+	tp_rcu_get_state(sync);
+}
+
+void rust_helper_tracepoint_state_sync_transition(unsigned int sync)
+{
+	tp_rcu_cond_sync(sync);
+}
+
+void rust_helper_tracepoint_state_warn(void)
+{
+	WARN_ON_ONCE(1);
+}
+
+tracepoint_ptr_t *rust_helper_tracepoint_state_iter_begin(void)
+{
+	return __start___tracepoints_ptrs;
+}
+
+tracepoint_ptr_t *rust_helper_tracepoint_state_iter_end(void)
+{
+	return __stop___tracepoints_ptrs;
+}
+
+struct tracepoint *
+rust_helper_tracepoint_state_iter_deref(tracepoint_ptr_t *iter)
+{
+	return tracepoint_ptr_deref(iter);
+}
+
+#endif /* CONFIG_RUST_TRACEPOINT_STATE */
+
+#ifndef CONFIG_RUST_TRACEPOINT_STATE
+
 /**
  * tracepoint_probe_register_prio_may_exist -  Connect a probe to a tracepoint with priority
  * @tp: tracepoint
@@ -517,6 +652,8 @@ int tracepoint_probe_unregister(struct tracepoint *tp, void *probe, void *data)
 	return ret;
 }
 EXPORT_SYMBOL_GPL(tracepoint_probe_unregister);
+
+#endif /* !CONFIG_RUST_TRACEPOINT_STATE */
 
 static void for_each_tracepoint_range(
 		tracepoint_ptr_t *begin, tracepoint_ptr_t *end,
@@ -748,6 +885,7 @@ void for_each_module_tracepoint(void (*fct)(struct tracepoint *tp,
  * @fct: callback
  * @priv: private data
  */
+#ifndef CONFIG_RUST_TRACEPOINT_STATE
 void for_each_kernel_tracepoint(void (*fct)(struct tracepoint *tp, void *priv),
 		void *priv)
 {
@@ -755,6 +893,7 @@ void for_each_kernel_tracepoint(void (*fct)(struct tracepoint *tp, void *priv),
 		__stop___tracepoints_ptrs, fct, priv);
 }
 EXPORT_SYMBOL_GPL(for_each_kernel_tracepoint);
+#endif /* !CONFIG_RUST_TRACEPOINT_STATE */
 
 #ifdef CONFIG_HAVE_SYSCALL_TRACEPOINTS
 
