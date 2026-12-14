@@ -4926,6 +4926,84 @@ released before its grace period. The exit condition is one native definition
 for every selected entry, a complete fallback, exact publication order,
 balanced callback lifetime, and a clean validation matrix.
 
+Performance-event execution state
+---------------------------------
+
+The package document is :doc:`native-wave6-perf-event-state`.
+
+.. list-table::
+   :widths: 31 18 29 22
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - Event, context, and PMU layouts
+     - Performance events
+     - Shared state, timing, PMU, and callback layout
+     - Focused, adjacent, and ABI builds
+   * - Context, CPU, and child locks
+     - Performance events
+     - Existing event control and child serialization contract
+     - Four-worker, error recovery, and RT lockdep runs
+   * - Cross-CPU event-function calls
+     - Performance events
+     - Existing CPU and task context dispatch primitive
+     - Enable, disable, failure, and SMP4 cases
+   * - Time accounting and context time freeze
+     - Performance events
+     - Existing scheduler time source and interval primitive
+     - Pause, read, and state crossing checks
+   * - Active, sibling, and child list traversal
+     - Performance events
+     - Existing protected list representation
+     - Group rollback and child aggregation cases
+   * - cgroup enable and disable hooks
+     - Performance events and cgroups
+     - Existing cgroup event state callback ABI
+     - Enable, disable, and pending disable cases
+   * - PMU add, delete, transaction, throttle, and stop callbacks
+     - PMU drivers
+     - Existing hardware programming and transaction contract
+     - Failure injection, rollback, and external ABI checks
+   * - Active, frequency, exclusive, and event-limit counters
+     - Performance events
+     - Existing per-CPU and per-event accounting fields
+     - Group, refresh, pause, and concurrency cases
+   * - Address-filter lock, generation, and PMU sync callback
+     - Performance events and PMU drivers
+     - Existing filter list and hardware synchronization contract
+     - Generation, inherited-filter, and ABI checks
+   * - Retained local and atomic disable entries
+     - Performance events
+     - Existing caller and interrupt-context entry contract
+     - Adjacent hardware-breakpoint and diagnostic runs
+   * - Complete C fallback
+     - Performance events
+     - Disabled and C-only builds
+     - Fallback and C-only symbol audit
+   * - Native transition, failure, and concurrency controls
+     - Performance events
+     - Observe every transition and injected failure
+     - Native focused suite
+
+Rust treats event, context, PMU, timing, and filter records as opaque outside
+the retained headers. Seventy-five helpers preserve one lock, callback,
+dispatch, traversal, counter, time, warning, or filter operation each. They do
+not select an enable or disable transition, group rollback, refresh admission,
+pause result, read aggregate, or filter generation decision.
+
+All six selected entries retain GPL exports. Helpers, test controls, and the
+KUnit suite remain unexported. The complete C implementation is selected by
+``CONFIG_RUST_PERF_EVENT_STATE=n``.
+
+The publication risk is ACTIVE with a stale ``oncpu``. The grouping risk is an
+unbalanced PMU add or an incomplete rollback. The control risk is an incorrect
+refresh, pause, count aggregate, or filter sync. The exit condition is one
+native definition for every selected entry, a complete fallback, exact state
+and rollback order, balanced publication, and a clean validation matrix.
+
 Pending boundaries
 ------------------
 
@@ -5012,7 +5090,22 @@ fallback, C-only, KASAN, KCSAN, PREEMPT_RT, symbol, ABI, and Production
 evidence passed. The focused matrix passed 102 cases with six expected SMP1
 concurrency skips. Seven test configurations passed 98 adjacent kprobes cases.
 The eighth optional package is complete. The next optional package is
-``perf-event-state``.
+``rust-migration-gate-tool``.
+
+The ninth optional package, ``perf-event-state``, moves performance-event
+enable, disable, refresh, pause, value read, and address-filter synchronization
+to Rust. It also owns the shared event and group schedule transitions, local
+and cross-CPU selection, PMU transaction rollback, pending disable, ERROR
+recovery, child aggregation, and filter generation publication. C retains
+event, context, and PMU layouts, locking primitives, cross-CPU calls,
+timekeeping, cgroup hooks, traversal, PMU callbacks, and the complete fallback.
+Seventy-five helpers expose one retained primitive each. Native, fallback,
+C-only, KASAN, KCSAN, PREEMPT_RT, symbol, ABI, and Production evidence passed.
+The focused matrix passed 102 cases with six expected SMP1 concurrency skips.
+Seven test configurations passed 63 adjacent ``hw_breakpoint`` cases and
+recorded 63 expected SMP1 constraint skips across 14 boots. The ninth optional
+package is complete. The next optional package is
+``rust-migration-gate-tool``.
 
 Review rules
 ------------

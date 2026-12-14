@@ -36,6 +36,7 @@
 #include <linux/kernel_stat.h>
 #include <linux/cgroup.h>
 #include <linux/perf_event.h>
+#include <linux/perf-event-state-rust.h>
 #include <linux/trace_events.h>
 #include <linux/hw_breakpoint.h>
 #include <linux/mm_types.h>
@@ -773,6 +774,7 @@ static void perf_event_update_sibling_time(struct perf_event *leader)
 		perf_event_update_time(sibling);
 }
 
+#ifndef CONFIG_RUST_PERF_EVENT_STATE
 static void
 perf_event_set_state(struct perf_event *event, enum perf_event_state state)
 {
@@ -789,6 +791,7 @@ perf_event_set_state(struct perf_event *event, enum perf_event_state state)
 
 	WRITE_ONCE(event->state, state);
 }
+#endif /* !CONFIG_RUST_PERF_EVENT_STATE */
 
 /*
  * UP store-release, load-acquire
@@ -2250,9 +2253,24 @@ perf_aux_output_match(struct perf_event *event, struct perf_event *aux_event)
 }
 
 static void put_event(struct perf_event *event);
+#ifndef CONFIG_RUST_PERF_EVENT_STATE
 static void __event_disable(struct perf_event *event,
 			    struct perf_event_context *ctx,
 			    enum perf_event_state state);
+#else
+#define perf_event_set_state rust_perf_event_state_set_state
+#define event_sched_in rust_perf_event_state_event_sched_in
+#define event_sched_out rust_perf_event_state_event_sched_out
+#define group_sched_in rust_perf_event_state_group_sched_in
+#define group_sched_out rust_perf_event_state_group_sched_out
+#define __event_disable rust_perf_event_state_disable_event
+#define __perf_event_disable rust_perf_event_state_disable_cpu
+#define _perf_event_disable rust_perf_event_state_disable_local
+#define __perf_event_enable rust_perf_event_state_enable_cpu
+#define _perf_event_enable rust_perf_event_state_enable_local
+#define _perf_event_refresh rust_perf_event_state_refresh_local
+#define __perf_event_read_value rust_perf_event_state_read_value_locked
+#endif
 
 static void perf_put_aux_event(struct perf_event *event)
 {
@@ -2460,6 +2478,7 @@ static inline bool is_event_in_freq_mode(struct perf_event *event)
 	return event->attr.freq && event->attr.sample_freq;
 }
 
+#ifndef CONFIG_RUST_PERF_EVENT_STATE
 static void
 event_sched_out(struct perf_event *event, struct perf_event_context *ctx)
 {
@@ -2506,7 +2525,9 @@ event_sched_out(struct perf_event *event, struct perf_event_context *ctx)
 
 	perf_pmu_enable(event->pmu);
 }
+#endif /* !CONFIG_RUST_PERF_EVENT_STATE */
 
+#ifndef CONFIG_RUST_PERF_EVENT_STATE
 static void
 group_sched_out(struct perf_event *group_event, struct perf_event_context *ctx)
 {
@@ -2525,6 +2546,7 @@ group_sched_out(struct perf_event *group_event, struct perf_event_context *ctx)
 	for_each_sibling_event(event, group_event)
 		event_sched_out(event, ctx);
 }
+#endif /* !CONFIG_RUST_PERF_EVENT_STATE */
 
 static inline void
 __ctx_time_update(struct perf_cpu_context *cpuctx, struct perf_event_context *ctx,
@@ -2667,6 +2689,7 @@ static void perf_remove_from_context(struct perf_event *event, unsigned long fla
 	event_function_call(event, __perf_remove_from_context, (void *)flags);
 }
 
+#ifndef CONFIG_RUST_PERF_EVENT_STATE
 static void __event_disable(struct perf_event *event,
 			    struct perf_event_context *ctx,
 			    enum perf_event_state state)
@@ -2706,6 +2729,7 @@ static void __perf_event_disable(struct perf_event *event,
 
 	perf_pmu_enable(event->pmu_ctx->pmu);
 }
+#endif /* !CONFIG_RUST_PERF_EVENT_STATE */
 
 /*
  * Disable an event.
@@ -2721,6 +2745,7 @@ static void __perf_event_disable(struct perf_event *event,
  * is the current context on this CPU and preemption is disabled,
  * hence we can't get into perf_event_task_sched_out for this context.
  */
+#ifndef CONFIG_RUST_PERF_EVENT_STATE
 static void _perf_event_disable(struct perf_event *event)
 {
 	struct perf_event_context *ctx = event->ctx;
@@ -2734,6 +2759,7 @@ static void _perf_event_disable(struct perf_event *event)
 
 	event_function_call(event, __perf_event_disable, NULL);
 }
+#endif /* !CONFIG_RUST_PERF_EVENT_STATE */
 
 void perf_event_disable_local(struct perf_event *event)
 {
@@ -2744,6 +2770,7 @@ void perf_event_disable_local(struct perf_event *event)
  * Strictly speaking kernel users cannot create groups and therefore this
  * interface does not need the perf_event_ctx_lock() magic.
  */
+#ifndef CONFIG_RUST_PERF_EVENT_STATE
 void perf_event_disable(struct perf_event *event)
 {
 	struct perf_event_context *ctx;
@@ -2753,6 +2780,7 @@ void perf_event_disable(struct perf_event *event)
 	perf_event_ctx_unlock(event, ctx);
 }
 EXPORT_SYMBOL_GPL(perf_event_disable);
+#endif /* !CONFIG_RUST_PERF_EVENT_STATE */
 
 void perf_event_disable_inatomic(struct perf_event *event)
 {
@@ -2806,6 +2834,7 @@ static void perf_event_throttle_group(struct perf_event *event)
 		perf_event_throttle(sibling);
 }
 
+#ifndef CONFIG_RUST_PERF_EVENT_STATE
 static int
 event_sched_in(struct perf_event *event, struct perf_event_context *ctx)
 {
@@ -2862,7 +2891,9 @@ out:
 
 	return ret;
 }
+#endif /* !CONFIG_RUST_PERF_EVENT_STATE */
 
+#ifndef CONFIG_RUST_PERF_EVENT_STATE
 static int
 group_sched_in(struct perf_event *group_event, struct perf_event_context *ctx)
 {
@@ -2908,6 +2939,7 @@ error:
 	pmu->cancel_txn(pmu);
 	return -EAGAIN;
 }
+#endif /* !CONFIG_RUST_PERF_EVENT_STATE */
 
 /*
  * Work out whether we can put this event group on the CPU now.
@@ -3236,6 +3268,7 @@ again:
 /*
  * Cross CPU call to enable a performance event
  */
+#ifndef CONFIG_RUST_PERF_EVENT_STATE
 static void __perf_event_enable(struct perf_event *event,
 				struct perf_cpu_context *cpuctx,
 				struct perf_event_context *ctx,
@@ -3272,6 +3305,7 @@ static void __perf_event_enable(struct perf_event *event,
 
 	ctx_resched(cpuctx, task_ctx, event->pmu_ctx->pmu, get_event_type(event));
 }
+#endif /* !CONFIG_RUST_PERF_EVENT_STATE */
 
 /*
  * Enable an event.
@@ -3282,6 +3316,7 @@ static void __perf_event_enable(struct perf_event *event,
  * perf_event_for_each_child or perf_event_for_each as described
  * for perf_event_disable.
  */
+#ifndef CONFIG_RUST_PERF_EVENT_STATE
 static void _perf_event_enable(struct perf_event *event)
 {
 	struct perf_event_context *ctx = event->ctx;
@@ -3315,10 +3350,12 @@ out:
 
 	event_function_call(event, __perf_event_enable, NULL);
 }
+#endif /* !CONFIG_RUST_PERF_EVENT_STATE */
 
 /*
  * See perf_event_disable();
  */
+#ifndef CONFIG_RUST_PERF_EVENT_STATE
 void perf_event_enable(struct perf_event *event)
 {
 	struct perf_event_context *ctx;
@@ -3328,6 +3365,7 @@ void perf_event_enable(struct perf_event *event)
 	perf_event_ctx_unlock(event, ctx);
 }
 EXPORT_SYMBOL_GPL(perf_event_enable);
+#endif /* !CONFIG_RUST_PERF_EVENT_STATE */
 
 struct stop_event_data {
 	struct perf_event	*event;
@@ -3419,6 +3457,7 @@ static int perf_event_stop(struct perf_event *event, int restart)
  * (3) perf_event_addr_filters_exec(): clearing filters' offsets in the process
  *     of exec.
  */
+#ifndef CONFIG_RUST_PERF_EVENT_STATE
 void perf_event_addr_filters_sync(struct perf_event *event)
 {
 	struct perf_addr_filters_head *ifh = perf_event_addr_filters(event);
@@ -3434,7 +3473,9 @@ void perf_event_addr_filters_sync(struct perf_event *event)
 	raw_spin_unlock(&ifh->lock);
 }
 EXPORT_SYMBOL_GPL(perf_event_addr_filters_sync);
+#endif /* !CONFIG_RUST_PERF_EVENT_STATE */
 
+#ifndef CONFIG_RUST_PERF_EVENT_STATE
 static int _perf_event_refresh(struct perf_event *event, int refresh)
 {
 	/*
@@ -3448,10 +3489,12 @@ static int _perf_event_refresh(struct perf_event *event, int refresh)
 
 	return 0;
 }
+#endif /* !CONFIG_RUST_PERF_EVENT_STATE */
 
 /*
  * See perf_event_disable()
  */
+#ifndef CONFIG_RUST_PERF_EVENT_STATE
 int perf_event_refresh(struct perf_event *event, int refresh)
 {
 	struct perf_event_context *ctx;
@@ -3464,6 +3507,7 @@ int perf_event_refresh(struct perf_event *event, int refresh)
 	return ret;
 }
 EXPORT_SYMBOL_GPL(perf_event_refresh);
+#endif /* !CONFIG_RUST_PERF_EVENT_STATE */
 
 static int perf_event_modify_breakpoint(struct perf_event *bp,
 					 struct perf_event_attr *attr)
@@ -6045,6 +6089,7 @@ static int perf_release(struct inode *inode, struct file *file)
 	return 0;
 }
 
+#ifndef CONFIG_RUST_PERF_EVENT_STATE
 static u64 __perf_event_read_value(struct perf_event *event, u64 *enabled, u64 *running)
 {
 	struct perf_event *child;
@@ -6073,7 +6118,9 @@ static u64 __perf_event_read_value(struct perf_event *event, u64 *enabled, u64 *
 
 	return total;
 }
+#endif /* !CONFIG_RUST_PERF_EVENT_STATE */
 
+#ifndef CONFIG_RUST_PERF_EVENT_STATE
 u64 perf_event_read_value(struct perf_event *event, u64 *enabled, u64 *running)
 {
 	struct perf_event_context *ctx;
@@ -6086,6 +6133,7 @@ u64 perf_event_read_value(struct perf_event *event, u64 *enabled, u64 *running)
 	return count;
 }
 EXPORT_SYMBOL_GPL(perf_event_read_value);
+#endif /* !CONFIG_RUST_PERF_EVENT_STATE */
 
 static int __perf_read_group_add(struct perf_event *leader,
 					u64 read_format, u64 *values)
@@ -6331,6 +6379,7 @@ static void _perf_event_reset(struct perf_event *event)
 	perf_event_update_userpage(event);
 }
 
+#ifndef CONFIG_RUST_PERF_EVENT_STATE
 /* Assume it's not an event with inherit set. */
 u64 perf_event_pause(struct perf_event *event, bool reset)
 {
@@ -6348,6 +6397,7 @@ u64 perf_event_pause(struct perf_event *event, bool reset)
 	return count;
 }
 EXPORT_SYMBOL_GPL(perf_event_pause);
+#endif /* !CONFIG_RUST_PERF_EVENT_STATE */
 
 #ifdef CONFIG_PERF_GUEST_MEDIATED_PMU
 static atomic_t nr_include_guest_events __read_mostly;
@@ -15395,6 +15445,473 @@ unlock:
 	return ret;
 }
 device_initcall(perf_event_sysfs_init);
+
+#ifdef CONFIG_RUST_PERF_EVENT_STATE
+
+struct rust_perf_event_state_call {
+	rust_perf_event_state_cpu_fn fn;
+	void *data;
+};
+
+static void rust_perf_event_state_call_cpu(struct perf_event *event,
+					   struct perf_cpu_context *cpuctx,
+					   struct perf_event_context *ctx,
+					   void *data)
+{
+	struct rust_perf_event_state_call *call = data;
+
+	call->fn(event, cpuctx, ctx, call->data);
+}
+
+void rust_helper_perf_event_state_function_call(struct perf_event *event,
+						rust_perf_event_state_cpu_fn fn,
+						void *data)
+{
+	struct rust_perf_event_state_call call = {
+		.fn = fn,
+		.data = data,
+	};
+
+	event_function_call(event, rust_perf_event_state_call_cpu, &call);
+}
+
+struct perf_event_context *
+rust_helper_perf_event_state_ctx_lock(struct perf_event *event)
+{
+	return perf_event_ctx_lock(event);
+}
+
+void rust_helper_perf_event_state_ctx_unlock(struct perf_event *event,
+					     struct perf_event_context *ctx)
+{
+	perf_event_ctx_unlock(event, ctx);
+}
+
+void rust_helper_perf_event_state_ctx_spin_lock(struct perf_event *event)
+{
+	raw_spin_lock_irq(&event->ctx->lock);
+}
+
+void rust_helper_perf_event_state_ctx_spin_unlock(struct perf_event *event)
+{
+	raw_spin_unlock_irq(&event->ctx->lock);
+}
+
+int rust_helper_perf_event_state_read(struct perf_event *event)
+{
+	return READ_ONCE(event->state);
+}
+
+void rust_helper_perf_event_state_write(struct perf_event *event, int state)
+{
+	WRITE_ONCE(event->state, (enum perf_event_state)state);
+}
+
+bool rust_helper_perf_event_state_ctx_matches(struct perf_event *event,
+					      struct perf_event_context *ctx)
+{
+	return event->ctx == ctx;
+}
+
+void rust_helper_perf_event_state_warn_ctx_mismatch(
+	struct perf_event *event, struct perf_event_context *ctx)
+{
+	WARN_ON_ONCE(event->ctx != ctx);
+}
+
+void rust_helper_perf_event_state_update_time(struct perf_event *event)
+{
+	perf_event_update_time(event);
+}
+
+void rust_helper_perf_event_state_update_context_time(
+	struct perf_event_context *ctx, struct perf_event *event)
+{
+	ctx_time_update_event(ctx, event);
+}
+
+void rust_helper_perf_event_state_freeze_context_time(
+	struct perf_cpu_context *cpuctx, struct perf_event_context *ctx)
+{
+	ctx_time_freeze(cpuctx, ctx);
+}
+
+struct perf_event *
+rust_helper_perf_event_state_first_sibling(struct perf_event *event)
+{
+	if (event->group_leader != event)
+		return NULL;
+
+	return list_first_entry_or_null(&event->sibling_list, struct perf_event,
+					sibling_list);
+}
+
+struct perf_event *
+rust_helper_perf_event_state_next_sibling(struct perf_event *sibling)
+{
+	struct perf_event *leader = sibling->group_leader;
+
+	if (sibling->sibling_list.next == &leader->sibling_list)
+		return NULL;
+
+	return list_entry(sibling->sibling_list.next, struct perf_event,
+			  sibling_list);
+}
+
+bool rust_helper_perf_event_state_is_group_leader(struct perf_event *event)
+{
+	return event->group_leader == event;
+}
+
+int rust_helper_perf_event_state_event_caps(struct perf_event *event)
+{
+	return event->event_caps;
+}
+
+int rust_helper_perf_event_state_group_leader_state(struct perf_event *event)
+{
+	return READ_ONCE(event->group_leader->state);
+}
+
+struct pmu *rust_helper_perf_event_state_event_pmu(struct perf_event *event)
+{
+	return event->pmu;
+}
+
+struct pmu *rust_helper_perf_event_state_pmu_ctx_pmu(struct perf_event *event)
+{
+	return event->pmu_ctx->pmu;
+}
+
+bool rust_helper_perf_event_state_is_software(struct perf_event *event)
+{
+	return is_software_event(event);
+}
+
+bool rust_helper_perf_event_state_is_freq_mode(struct perf_event *event)
+{
+	return is_event_in_freq_mode(event);
+}
+
+bool rust_helper_perf_event_state_has_exclusive_attr(struct perf_event *event)
+{
+	return event->attr.exclusive;
+}
+
+void rust_helper_perf_event_state_active_remove(struct perf_event *event)
+{
+	list_del_init(&event->active_list);
+}
+
+void rust_helper_perf_event_state_set_oncpu(struct perf_event *event, int cpu)
+{
+	WRITE_ONCE(event->oncpu, cpu);
+}
+
+int rust_helper_perf_event_state_this_cpu(void)
+{
+	return smp_processor_id();
+}
+
+void rust_helper_perf_event_state_memory_barrier(void)
+{
+	/*
+	 * Order the active CPU store before the ACTIVE state publication.
+	 */
+	smp_wmb();
+}
+
+bool rust_helper_perf_event_state_pending_disable(struct perf_event *event)
+{
+	return READ_ONCE(event->pending_disable);
+}
+
+void rust_helper_perf_event_state_clear_pending_disable(struct perf_event *event)
+{
+	WRITE_ONCE(event->pending_disable, 0);
+}
+
+void rust_helper_perf_event_state_cgroup_enable(struct perf_event *event,
+						struct perf_event_context *ctx)
+{
+	perf_cgroup_event_enable(event, ctx);
+}
+
+void rust_helper_perf_event_state_cgroup_disable(struct perf_event *event,
+						 struct perf_event_context *ctx)
+{
+	perf_cgroup_event_disable(event, ctx);
+}
+
+void rust_helper_perf_event_state_active_inc(struct perf_event *event)
+{
+	this_cpc(event->pmu_ctx->pmu)->active_oncpu++;
+}
+
+void rust_helper_perf_event_state_active_dec(struct perf_event *event)
+{
+	this_cpc(event->pmu_ctx->pmu)->active_oncpu--;
+}
+
+int rust_helper_perf_event_state_active_count(struct perf_event *event)
+{
+	return this_cpc(event->pmu_ctx->pmu)->active_oncpu;
+}
+
+void rust_helper_perf_event_state_exclusive_set(struct perf_event *event)
+{
+	this_cpc(event->pmu_ctx->pmu)->exclusive = 1;
+}
+
+void rust_helper_perf_event_state_exclusive_clear(struct perf_event *event)
+{
+	this_cpc(event->pmu_ctx->pmu)->exclusive = 0;
+}
+
+void rust_helper_perf_event_state_freq_adjust(struct perf_event *event,
+					      int delta)
+{
+	event->ctx->nr_freq += delta;
+	event->pmu_ctx->nr_freq += delta;
+}
+
+void rust_helper_perf_event_state_pmu_del(struct perf_event *event)
+{
+	event->pmu->del(event, 0);
+}
+
+int rust_helper_perf_event_state_pmu_add(struct perf_event *event)
+{
+	return event->pmu->add(event, PERF_EF_START);
+}
+
+void rust_helper_perf_event_state_pmu_start_txn(struct pmu *pmu)
+{
+	pmu->start_txn(pmu, PERF_PMU_TXN_ADD);
+}
+
+int rust_helper_perf_event_state_pmu_commit_txn(struct pmu *pmu)
+{
+	return pmu->commit_txn(pmu);
+}
+
+void rust_helper_perf_event_state_pmu_cancel_txn(struct pmu *pmu)
+{
+	pmu->cancel_txn(pmu);
+}
+
+bool rust_helper_perf_event_state_is_throttled(struct perf_event *event)
+{
+	return READ_ONCE(event->hw.interrupts) == MAX_INTERRUPTS;
+}
+
+void rust_helper_perf_event_state_unthrottle(struct perf_event *event)
+{
+	perf_event_unthrottle(event, false);
+}
+
+void rust_helper_perf_event_state_log_itrace_start(struct perf_event *event)
+{
+	perf_log_itrace_start(event);
+}
+
+void rust_helper_perf_event_state_assert_pmu_disabled(struct pmu *pmu)
+{
+	perf_assert_pmu_disabled(pmu);
+}
+
+bool rust_helper_perf_event_state_ctx_is_active(struct perf_event_context *ctx)
+{
+	return ctx->is_active;
+}
+
+struct perf_event_context *
+rust_helper_perf_event_state_cpuctx_task_ctx(struct perf_cpu_context *cpuctx)
+{
+	return cpuctx->task_ctx;
+}
+
+void rust_helper_perf_event_state_warn_task_ctx_mismatch(
+	struct perf_cpu_context *cpuctx, struct perf_event_context *ctx)
+{
+	if (ctx->task)
+		WARN_ON_ONCE(cpuctx->task_ctx != ctx);
+}
+
+bool rust_helper_perf_event_state_event_filter_match(struct perf_event *event)
+{
+	return event_filter_match(event);
+}
+
+unsigned int rust_helper_perf_event_state_event_type(struct perf_event *event)
+{
+	return get_event_type(event);
+}
+
+void rust_helper_perf_event_state_ctx_resched(
+	struct perf_cpu_context *cpuctx, struct perf_event_context *task_ctx,
+	struct pmu *pmu, unsigned int event_type)
+{
+	ctx_resched(cpuctx, task_ctx, pmu, event_type);
+}
+
+bool rust_helper_perf_event_state_has_inherit(struct perf_event *event)
+{
+	return event->attr.inherit;
+}
+
+bool rust_helper_perf_event_state_is_sampling(struct perf_event *event)
+{
+	return is_sampling_event(event);
+}
+
+void rust_helper_perf_event_state_event_limit_add(struct perf_event *event,
+						  int refresh)
+{
+	atomic_add(refresh, &event->event_limit);
+}
+
+void rust_helper_perf_event_state_warn_pause_inherit(struct perf_event *event)
+{
+	WARN_ON_ONCE(event->attr.inherit);
+}
+
+u64 rust_helper_perf_event_state_count(struct perf_event *event)
+{
+	return local64_read(&event->count);
+}
+
+void rust_helper_perf_event_state_count_clear(struct perf_event *event)
+{
+	local64_set(&event->count, 0);
+}
+
+u64 rust_helper_perf_event_state_count_with_children(struct perf_event *event)
+{
+	return perf_event_count(event, false);
+}
+
+void rust_helper_perf_event_state_child_mutex_lock(struct perf_event *event)
+{
+	mutex_lock(&event->child_mutex);
+}
+
+void rust_helper_perf_event_state_child_mutex_unlock(struct perf_event *event)
+{
+	mutex_unlock(&event->child_mutex);
+}
+
+int rust_helper_perf_event_state_read_event(struct perf_event *event)
+{
+	return perf_event_read(event, false);
+}
+
+struct perf_event *
+rust_helper_perf_event_state_first_child(struct perf_event *event)
+{
+	return list_first_entry_or_null(&event->child_list, struct perf_event,
+					child_list);
+}
+
+struct perf_event *
+rust_helper_perf_event_state_next_child(struct perf_event *child)
+{
+	if (child->child_list.next == &child->parent->child_list)
+		return NULL;
+
+	return list_entry(child->child_list.next, struct perf_event,
+			  child_list);
+}
+
+u64 rust_helper_perf_event_state_total_time_enabled(struct perf_event *event)
+{
+	return event->total_time_enabled;
+}
+
+u64 rust_helper_perf_event_state_total_time_running(struct perf_event *event)
+{
+	return event->total_time_running;
+}
+
+u64 rust_helper_perf_event_state_child_total_time_enabled(
+	struct perf_event *event)
+{
+	return atomic64_read(&event->child_total_time_enabled);
+}
+
+u64 rust_helper_perf_event_state_child_total_time_running(
+	struct perf_event *event)
+{
+	return atomic64_read(&event->child_total_time_running);
+}
+
+bool rust_helper_perf_event_state_has_addr_filter(struct perf_event *event)
+{
+	return has_addr_filter(event);
+}
+
+struct perf_addr_filters_head *
+rust_helper_perf_event_state_addr_filters_head(struct perf_event *event)
+{
+	return perf_event_addr_filters(event);
+}
+
+void rust_helper_perf_event_state_addr_filters_lock(
+	struct perf_addr_filters_head *head)
+{
+	raw_spin_lock(&head->lock);
+}
+
+void rust_helper_perf_event_state_addr_filters_unlock(
+	struct perf_addr_filters_head *head)
+{
+	raw_spin_unlock(&head->lock);
+}
+
+unsigned long
+rust_helper_perf_event_state_addr_filters_gen(struct perf_event *event)
+{
+	return event->addr_filters_gen;
+}
+
+unsigned long
+rust_helper_perf_event_state_hw_addr_filters_gen(struct perf_event *event)
+{
+	return event->hw.addr_filters_gen;
+}
+
+void rust_helper_perf_event_state_set_hw_addr_filters_gen(
+	struct perf_event *event, unsigned long generation)
+{
+	event->hw.addr_filters_gen = generation;
+}
+
+void rust_helper_perf_event_state_pmu_addr_filters_sync(struct perf_event *event)
+{
+	event->pmu->addr_filters_sync(event);
+}
+
+#endif /* CONFIG_RUST_PERF_EVENT_STATE */
+
+#ifdef CONFIG_PERF_EVENT_STATE_KUNIT_TEST
+void rust_perf_event_state_test_group_sibling(struct perf_event *leader,
+					      struct perf_event *sibling)
+{
+	struct perf_event_context *ctx = leader->ctx;
+
+	if (WARN_ON_ONCE(ctx != sibling->ctx))
+		return;
+
+	mutex_lock(&ctx->mutex);
+	raw_spin_lock_irq(&ctx->lock);
+	del_event_from_groups(sibling, ctx);
+	perf_group_detach(sibling);
+	sibling->group_leader = leader;
+	perf_group_attach(sibling);
+	raw_spin_unlock_irq(&ctx->lock);
+	mutex_unlock(&ctx->mutex);
+}
+#endif /* CONFIG_PERF_EVENT_STATE_KUNIT_TEST */
 
 #ifdef CONFIG_CGROUP_PERF
 static struct cgroup_subsys_state *

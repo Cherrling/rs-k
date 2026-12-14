@@ -190,6 +190,7 @@ obj-$(CONFIG_NETFILTER_HOOK_STATE_KUNIT_TEST) += test_netfilter_hook_state.o
 obj-$(CONFIG_NETLINK_MESSAGE_STATE_KUNIT_TEST) += test_netlink_message_state.o
 obj-$(CONFIG_XDP_ACTION_STATE_KUNIT_TEST) += test_xdp_action_state.o
 obj-$(CONFIG_TRACEPOINT_STATE_KUNIT_TEST) += test_tracepoint_state.o
+obj-$(CONFIG_PERF_EVENT_STATE_KUNIT_TEST) += test_perf_event_state.o
 obj-$(CONFIG_NETDEV_LIFECYCLE_KUNIT_TEST) += netdev_lifecycle_kunit.o
 obj-$(CONFIG_NAPI_LIFECYCLE_KUNIT_TEST) += napi_lifecycle_kunit.o
 obj-$(CONFIG_TASKLET_LIFECYCLE_KUNIT_TEST) += tasklet_lifecycle_kunit.o

@@ -5236,6 +5236,27 @@ config RUST_TRACEPOINT_STATE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_PERF_EVENT_STATE
+	bool "Rust implementation of performance-event execution state"
+	depends on RUST && PERF_EVENTS
+	default y
+	help
+	  Use Rust to directly define performance-event enable, disable,
+	  refresh, pause, value read, and address-filter synchronization.
+
+	  Rust owns event execution state transitions, active CPU publication,
+	  grouped scheduling and rollback, context and child locking order,
+	  read aggregation, and address-filter generation publication.
+
+	  C retains event and context layouts, cross-CPU calls, PMU callbacks,
+	  timekeeping updates, list iteration, and the complete fallback.
+
+	  The complete C implementation remains available when this option is
+	  disabled.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_IPV6_TRANSPORT_STATE
 	bool "Rust implementation of IPv6 transport dispatcher state"
 	depends on RUST && IPV6

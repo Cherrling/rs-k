@@ -2513,6 +2513,42 @@ Native tracepoint probe state
   callback lifetime, and a clean focused, adjacent, diagnostic, symbol, ABI,
   documentation, and production boot matrix.
 
+Native performance-event execution state
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-wave6-perf-event-state`.
+
+  Rust directly defines ``perf_event_disable()``, ``perf_event_enable()``,
+  ``perf_event_refresh()``, ``perf_event_pause()``,
+  ``perf_event_read_value()``, and ``perf_event_addr_filters_sync()``. Rust
+  also defines twelve shared internal state entries for event and group
+  scheduling, local and cross-CPU transition selection, refresh, and locked
+  value aggregation. Rust owns state publication, active CPU ordering, PMU add
+  and transaction rollback, pending disable handling, ERROR recovery,
+  refresh admission, pause and reset, child value aggregation, and filter
+  generation publication. C retains event, context, and PMU layouts, context
+  and child locks, cross-CPU calls, timekeeping, cgroup hooks, list traversal,
+  PMU callbacks, and the complete fallback. Seventy-five narrow helpers
+  expose only those retained operations.
+
+  Test: Native, KASAN Native, KCSAN, and PREEMPT_RT passed 102 focused cases
+  with six expected SMP1 concurrency skips. Three KCSAN rounds are included.
+  All seven test configurations ran the adjacent ``hw_breakpoint`` suite at
+  SMP1 and SMP4. The 14 boots passed 63 cases and recorded 63 expected SMP1
+  constraint skips. Fallback and C-only retain all six C implementations.
+  Native ``kernel/events/core.o`` retains exactly 75 helpers and does not
+  define a selected entry. All six entries retain GPL exports. A GPL external
+  module linked against all six exports in Native and Fallback builds.
+  Production SMP1 and SMP4 reached only the expected missing-root panic.
+
+  Risk: Wrong eligibility can omit a reschedule or add an inactive event to a
+  PMU. A publication order error can expose ACTIVE with a stale ``oncpu``. A
+  missed group rollback can unbalance PMU adds and deletes. Incorrect refresh,
+  pause, aggregation, or filter generation handling changes visible counts,
+  limits, or hardware filters. The exit condition is one native definition for
+  every selected entry, a complete fallback, exact state and rollback order,
+  balanced publication, and a clean validation matrix.
+
 RT-mutex PI transition
   Status: ``migrated``.
 

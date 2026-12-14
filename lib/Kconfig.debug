@@ -4965,6 +4965,20 @@ config TRACEPOINT_STATE_KUNIT_TEST
 
 	  If unsure, say N.
 
+config PERF_EVENT_STATE_KUNIT_TEST
+	bool "KUnit test for performance-event execution state" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y && RUST_PERF_EVENT_STATE
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit tests for event enable and disable,
+	  grouped scheduling rollback, refresh admission, pause and reset,
+	  child value aggregation, address-filter synchronization, and
+	  concurrent state workers.
+
+	  The tests run against the native Rust performance-event state.
+
+	  If unsure, say N.
+
 config NETDEV_LIFECYCLE_KUNIT_TEST
 	bool "KUnit test for network-device lifecycle" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y && NET

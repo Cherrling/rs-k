@@ -165,6 +165,23 @@ EXPORT_SYMBOL_RUST_GPL(for_each_kernel_tracepoint);
 
 #endif /* CONFIG_RUST_TRACEPOINT_STATE */
 
+#ifdef CONFIG_RUST_PERF_EVENT_STATE
+
+DEFINE_RUST_EXPORTED(perf_event_disable);
+EXPORT_SYMBOL_RUST_GPL(perf_event_disable);
+DEFINE_RUST_EXPORTED(perf_event_enable);
+EXPORT_SYMBOL_RUST_GPL(perf_event_enable);
+DEFINE_RUST_EXPORTED(perf_event_refresh);
+EXPORT_SYMBOL_RUST_GPL(perf_event_refresh);
+DEFINE_RUST_EXPORTED(perf_event_pause);
+EXPORT_SYMBOL_RUST_GPL(perf_event_pause);
+DEFINE_RUST_EXPORTED(perf_event_read_value);
+EXPORT_SYMBOL_RUST_GPL(perf_event_read_value);
+DEFINE_RUST_EXPORTED(perf_event_addr_filters_sync);
+EXPORT_SYMBOL_RUST_GPL(perf_event_addr_filters_sync);
+
+#endif /* CONFIG_RUST_PERF_EVENT_STATE */
+
 // For modules using `rust/build_error.rs`.
 #ifdef CONFIG_RUST_BUILD_ASSERT_ALLOW
 EXPORT_SYMBOL_RUST_GPL(rust_build_error);

@@ -453,7 +453,9 @@ The optional packages run in this order after the completed mandatory work:
 :doc:`native-wave6-xdp-action-state`.
 ``tracepoint-state`` is complete and recorded in
 :doc:`native-wave6-tracepoint-state`.
-The next optional package is ``perf-event-state``.
+``perf-event-state`` is complete and recorded in
+:doc:`native-wave6-perf-event-state`.
+The next optional package is ``rust-migration-gate-tool``.
 
 The migration-gate tool records source ownership, boundary inventory,
 configuration coverage, symbol class, and stage status. The other optional

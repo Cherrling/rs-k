@@ -1071,6 +1071,26 @@ rust_unexported_symbols := \
 	rust_tracepoint_test_fail_next \
 	rust_tracepoint_test_reset \
 	rust_tracepoint_test_failure_count \
+	perf_event_disable \
+	perf_event_enable \
+	perf_event_refresh \
+	perf_event_pause \
+	perf_event_read_value \
+	perf_event_addr_filters_sync \
+	rust_perf_event_state_set_state \
+	rust_perf_event_state_event_sched_in \
+	rust_perf_event_state_event_sched_out \
+	rust_perf_event_state_group_sched_in \
+	rust_perf_event_state_group_sched_out \
+	rust_perf_event_state_disable_event \
+	rust_perf_event_state_disable_local \
+	rust_perf_event_state_disable_cpu \
+	rust_perf_event_state_enable_local \
+	rust_perf_event_state_enable_cpu \
+	rust_perf_event_state_refresh_local \
+	rust_perf_event_state_read_value_locked \
+	rust_perf_event_state_test_reset \
+	rust_perf_event_state_test_count \
 	rust_netlink_message_test_reset \
 	rust_netlink_message_test_count \
 	rust_netlink_message_test_failure_count \
