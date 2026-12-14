@@ -2453,6 +2453,34 @@ Native netlink message state
   ownership, and a clean focused, adjacent, diagnostic, symbol, ABI,
   documentation, and production boot matrix.
 
+Native generic XDP action state
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-wave6-xdp-action-state`.
+
+  Rust directly defines ``do_xdp_generic()`` and ``generic_xdp_tx()``.
+  Rust owns PASS, DROP, TX, REDIRECT, ABORTED, and invalid verdict selection,
+  warning and exception order, BPF network context lifetime, redirect failure
+  handling, transmit queue decisions, and final skb release. C retains skb
+  preparation, BPF execution, redirect queues, transmit locks, driver
+  callbacks, tracing, statistics, and the complete fallback. Sixteen narrow
+  helpers expose only those retained operations.
+
+  Test: Native, KASAN Native, KCSAN, and PREEMPT_RT passed 54 focused cases
+  with six expected SMP1 concurrency skips. Two KCSAN stability rounds are
+  included. All seven test configurations passed 630 adjacent network RX,
+  network TX, skb fragment, and skb lifecycle cases with no skips. Fallback
+  and C-only retain both C implementations. ``do_xdp_generic()`` retains its
+  GPL export and ``generic_xdp_tx()`` remains unexported. A GPL external
+  module linked against the retained export.
+
+  Risk: A wrong verdict can release a passed frame or retain a dropped frame.
+  A context return path can leave BPF state set. A TX decision can release a
+  driver-owned frame or retain an unconsumed frame. The exit condition is one
+  native definition for both entries, balanced ownership, and a clean focused,
+  adjacent, diagnostic, symbol, ABI, documentation, and production boot
+  matrix.
+
 RT-mutex PI transition
   Status: ``migrated``.
 

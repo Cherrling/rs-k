@@ -65,6 +65,7 @@
 #include <linux/netfilter.h>
 #include <linux/netlink-message-state-rust.h>
 #include <linux/napi-lifecycle-rust.h>
+#include <linux/xdp-action-state-rust.h>
 
 #ifdef CONFIG_RUST_BLOCK_REQUEST_MERGE_STATE
 #include "../../block/blk.h"

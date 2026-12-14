@@ -216,6 +216,7 @@ more details.
     native-wave6-userfaultfd-state
     native-wave6-io-uring-request-state
     native-wave6-netlink-message-state
+    native-wave6-xdp-action-state
     native-wave6-buddy-block-selection-state
     native-wave6-capability-transition-state
     native-wave6-cma-area-state

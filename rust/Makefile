@@ -1059,6 +1059,10 @@ rust_non_gpl_exports := \
 
 # Rust-defined production symbols that must not receive automatic exports.
 rust_unexported_symbols := \
+	do_xdp_generic \
+	generic_xdp_tx \
+	rust_xdp_action_test_plan \
+	rust_xdp_action_test_drop \
 	rust_netlink_message_test_reset \
 	rust_netlink_message_test_count \
 	rust_netlink_message_test_failure_count \

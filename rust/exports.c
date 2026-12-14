@@ -143,6 +143,13 @@ EXPORT_SYMBOL(nlmsg_notify);
 
 #endif /* CONFIG_RUST_NETLINK_MESSAGE_STATE */
 
+#ifdef CONFIG_RUST_XDP_ACTION_STATE
+
+DEFINE_RUST_EXPORTED(do_xdp_generic);
+EXPORT_SYMBOL_RUST_GPL(do_xdp_generic);
+
+#endif /* CONFIG_RUST_XDP_ACTION_STATE */
+
 // For modules using `rust/build_error.rs`.
 #ifdef CONFIG_RUST_BUILD_ASSERT_ALLOW
 EXPORT_SYMBOL_RUST_GPL(rust_build_error);

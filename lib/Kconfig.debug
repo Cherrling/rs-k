@@ -4937,6 +4937,20 @@ config NETLINK_MESSAGE_STATE_KUNIT_TEST
 
 	  If unsure, say N.
 
+config XDP_ACTION_STATE_KUNIT_TEST
+	bool "KUnit test for generic XDP action state" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y && RUST_XDP_ACTION_STATE
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit tests for generic XDP action
+	  classification, invalid verdicts, redirect failure, socket-buffer
+	  ownership, context reset through the public entry, and concurrent
+	  decision workers.
+
+	  The tests run against the native Rust XDP action state.
+
+	  If unsure, say N.
+
 config NETDEV_LIFECYCLE_KUNIT_TEST
 	bool "KUnit test for network-device lifecycle" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y && NET

@@ -4774,6 +4774,81 @@ reference or overwritten delivery error. The exit condition is one native
 definition for every selected entry, a complete fallback, balanced message
 ownership, and a clean validation matrix.
 
+Generic XDP action state
+------------------------
+
+The package document is :doc:`native-wave6-xdp-action-state`.
+
+.. list-table::
+   :widths: 31 18 29 22
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - ``bpf_net_context`` layout and current-task publication
+     - BPF and networking
+     - Existing per-task BPF context contract
+     - Public entry and nested-context checks
+   * - skb headroom and copy preparation
+     - Networking memory
+     - Existing socket-buffer storage and copy-on-write primitive
+     - Action table and adjacent SKB suites
+   * - XDP program execution
+     - BPF
+     - Existing dispatcher and program-lifetime contract
+     - Native, diagnostic, and Production builds
+   * - Generic redirect dispatch
+     - Networking
+     - Existing redirect-map queue ownership
+     - Redirect success and failure table cases
+   * - ``sk_buff`` and transmit-queue layouts
+     - Networking
+     - Shared frame and device queue state
+     - Focused direct-entry and adjacent suites
+   * - Hard TX lock and driver transmit callback
+     - Networking drivers
+     - Existing device lock and hardware completion contract
+     - TX-ready and completion code review
+   * - XDP warning, exception trace, and dev TX drop statistic
+     - Networking diagnostics
+     - Existing tracepoint and device statistic ABI
+     - Invalid, aborted, and diagnostic builds
+   * - skb release and reason encoding
+     - Networking memory
+     - Existing final free primitive
+     - Focused reference-balance and KASAN runs
+   * - Redirect-map queues and deferred flush
+     - Networking
+     - Separate ``xdp_do_redirect*()`` and ``xdp_do_flush()`` state
+     - Audited for a later redirect-queue package
+   * - Complete C fallback
+     - Networking
+     - Disabled and C-only builds
+     - Fallback and C-only builds
+   * - Native action-plan, ownership, and concurrency controls
+     - Networking
+     - Observe every verdict and one final release
+     - Native focused suite
+
+Rust treats the skb, XDP buffer, BPF program, network device, transmit queue,
+and BPF context as opaque outside the retained headers. Sixteen helpers
+preserve one context, preparation, execution, redirect, queue, lock,
+transmit, completion, diagnostic, statistic, or free operation each. They do
+not select a verdict or final skb ownership.
+
+``do_xdp_generic()`` retains its GPL export. ``generic_xdp_tx()`` remains
+unexported. Helpers, test controls, and the KUnit suite remain unexported. The
+complete C implementation is selected by ``CONFIG_RUST_XDP_ACTION_STATE=n``.
+
+The verdict risk is a passed frame released or a dropped frame retained. The
+context risk is a return path that leaves BPF state set. The transmit risk is
+a driver-owned frame released or an unconsumed frame retained. The diagnostic
+risk is a missing or reordered warning and exception trace. The exit condition
+is one native definition for both selected entries, a complete fallback,
+balanced ownership, and a clean validation matrix.
+
 Pending boundaries
 ------------------
 
@@ -4832,7 +4907,20 @@ transmission primitives, policy encoding, and the complete fallback. Eighteen
 helpers expose one retained primitive each. Native, fallback, C-only, KASAN,
 KCSAN, PREEMPT_RT, symbol, ABI, and Production evidence is recorded after the
 package matrix. The sixth optional package is complete. The next optional
-package is ``xdp-action-state``.
+package was ``xdp-action-state``.
+
+The seventh optional package, ``xdp-action-state``, moves generic XDP action
+selection and direct transmit ownership to Rust. It owns PASS, DROP, TX,
+REDIRECT, ABORTED, and invalid verdict selection, warning and exception order,
+BPF network context lifetime, redirect failure handling, transmit completion
+selection, and final skb release. C retains skb preparation, BPF execution,
+redirect queues, transmit locks, driver callbacks, diagnostics, statistics,
+and the complete fallback. Sixteen helpers expose one retained primitive each.
+Native, fallback, C-only, KASAN, KCSAN, PREEMPT_RT, symbol, ABI, and Production
+evidence passed. The focused matrix passed 54 cases with six expected SMP1
+concurrency skips. Seven test configurations passed 630 adjacent network RX,
+network TX, skb fragment, and skb lifecycle cases. The seventh optional
+package is complete. The next optional package is ``tracepoint-state``.
 
 Review rules
 ------------

@@ -5332,6 +5332,29 @@ config RUST_NETWORK_RX_DISPATCH
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_XDP_ACTION_STATE
+	bool "Rust implementation of generic XDP action state"
+	depends on RUST && NET
+	default y
+	help
+	  Use Rust to directly define generic XDP action selection and direct
+	  transmit ownership.
+
+	  Rust owns PASS, DROP, TX, REDIRECT, ABORTED, and invalid verdict
+	  classification, warning and exception order, network context
+	  lifetime, redirect failure handling, transmit queue decisions, and
+	  final socket-buffer release.
+
+	  C retains skb preparation and BPF execution, redirect queues,
+	  transmit locks and driver callbacks, tracepoints, statistics, and
+	  the complete fallback.
+
+	  The complete C implementation remains available when this option is
+	  disabled.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_NETWORK_TX_QDISC
 	bool "Rust implementation of transmit queues and qdisc policy"
 	depends on RUST && NET && NET_SCHED

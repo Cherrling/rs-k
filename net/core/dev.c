@@ -167,6 +167,7 @@
 #include <net/page_pool/memory_provider.h>
 #include <net/rps.h>
 #include <linux/phy_link_topology.h>
+#include <linux/xdp-action-state-rust.h>
 
 #include "dev.h"
 #include "devmem.h"
@@ -6185,12 +6186,12 @@ netif_skb_check_for_xdp(struct sk_buff **pskb, const struct bpf_prog *prog)
 	return skb_linearize(skb);
 }
 
-static u32 netif_receive_generic_xdp(struct sk_buff **pskb,
-				     struct xdp_buff *xdp,
-				     const struct bpf_prog *xdp_prog)
+static u32 netif_receive_generic_xdp_run(struct sk_buff **pskb,
+					 struct xdp_buff *xdp,
+					 const struct bpf_prog *xdp_prog)
 {
 	struct sk_buff *skb = *pskb;
-	u32 mac_len, act = XDP_DROP;
+	u32 mac_len;
 
 	/* Reinjected packets coming from act_mirred or similar should
 	 * not get XDP generic processing.
@@ -6208,12 +6209,22 @@ static u32 netif_receive_generic_xdp(struct sk_buff **pskb,
 	if (skb_cloned(skb) || skb_is_nonlinear(skb) ||
 	    skb_headroom(skb) < XDP_PACKET_HEADROOM) {
 		if (netif_skb_check_for_xdp(pskb, xdp_prog))
-			goto do_drop;
+			return XDP_DROP;
 	}
 
 	__skb_pull(*pskb, mac_len);
 
-	act = bpf_prog_run_generic_xdp(*pskb, xdp, xdp_prog);
+	return bpf_prog_run_generic_xdp(*pskb, xdp, xdp_prog);
+}
+
+#ifndef CONFIG_RUST_XDP_ACTION_STATE
+static u32 netif_receive_generic_xdp(struct sk_buff **pskb,
+				     struct xdp_buff *xdp,
+				     const struct bpf_prog *xdp_prog)
+{
+	u32 act;
+
+	act = netif_receive_generic_xdp_run(pskb, xdp, xdp_prog);
 	switch (act) {
 	case XDP_REDIRECT:
 	case XDP_TX:
@@ -6226,13 +6237,13 @@ static u32 netif_receive_generic_xdp(struct sk_buff **pskb,
 		trace_xdp_exception((*pskb)->dev, xdp_prog, act);
 		fallthrough;
 	case XDP_DROP:
-	do_drop:
 		kfree_skb(*pskb);
 		break;
 	}
 
 	return act;
 }
+#endif /* !CONFIG_RUST_XDP_ACTION_STATE */
 
 /* When doing generic XDP we have to bypass the qdisc layer and the
  * network taps in order to match in-driver-XDP behavior. This also means
@@ -6240,6 +6251,7 @@ static u32 netif_receive_generic_xdp(struct sk_buff **pskb,
  * and DDOS attacks will be more effective. In-driver-XDP use dedicated TX
  * queues, so they do not have this starvation issue.
  */
+#ifndef CONFIG_RUST_XDP_ACTION_STATE
 void generic_xdp_tx(struct sk_buff *skb, const struct bpf_prog *xdp_prog)
 {
 	struct net_device *dev = skb->dev;
@@ -6262,9 +6274,11 @@ void generic_xdp_tx(struct sk_buff *skb, const struct bpf_prog *xdp_prog)
 		kfree_skb(skb);
 	}
 }
+#endif /* !CONFIG_RUST_XDP_ACTION_STATE */
 
 static DEFINE_STATIC_KEY_FALSE(generic_xdp_needed_key);
 
+#ifndef CONFIG_RUST_XDP_ACTION_STATE
 int do_xdp_generic(const struct bpf_prog *xdp_prog, struct sk_buff **pskb)
 {
 	struct bpf_net_context __bpf_net_ctx, *bpf_net_ctx;
@@ -6300,6 +6314,106 @@ out_redir:
 	return XDP_DROP;
 }
 EXPORT_SYMBOL_GPL(do_xdp_generic);
+#endif /* !CONFIG_RUST_XDP_ACTION_STATE */
+
+#ifdef CONFIG_RUST_XDP_ACTION_STATE
+
+struct bpf_net_context *
+rust_helper_xdp_action_net_ctx_set(struct bpf_net_context *bpf_net_ctx)
+{
+	return bpf_net_ctx_set(bpf_net_ctx);
+}
+
+void rust_helper_xdp_action_net_ctx_clear(struct bpf_net_context *bpf_net_ctx)
+{
+	bpf_net_ctx_clear(bpf_net_ctx);
+}
+
+u32 rust_helper_xdp_action_receive(struct sk_buff **pskb, struct xdp_buff *xdp,
+				   const struct bpf_prog *xdp_prog)
+{
+	return netif_receive_generic_xdp_run(pskb, xdp, xdp_prog);
+}
+
+int rust_helper_xdp_action_generic_redirect(struct net_device *dev,
+					    struct sk_buff *skb,
+					    struct xdp_buff *xdp,
+					    const struct bpf_prog *xdp_prog)
+{
+	return xdp_do_generic_redirect(dev, skb, xdp, xdp_prog);
+}
+
+struct net_device *rust_helper_xdp_action_skb_dev(const struct sk_buff *skb)
+{
+	return skb->dev;
+}
+
+void rust_helper_xdp_action_warn(const struct net_device *dev,
+				 const struct bpf_prog *xdp_prog, u32 act)
+{
+	bpf_warn_invalid_xdp_action(dev, xdp_prog, act);
+}
+
+void rust_helper_xdp_action_trace_exception(const struct net_device *dev,
+					    const struct bpf_prog *xdp_prog,
+					    u32 act)
+{
+	trace_xdp_exception(dev, xdp_prog, act);
+}
+
+void rust_helper_xdp_action_drop(struct sk_buff *skb, unsigned int reason)
+{
+	kfree_skb_reason(skb, reason);
+}
+
+struct netdev_queue *rust_helper_xdp_action_tx_pick(struct net_device *dev,
+						    struct sk_buff *skb)
+{
+	return netdev_core_pick_tx(dev, skb, NULL);
+}
+
+int rust_helper_xdp_action_tx_cpu(void)
+{
+	return smp_processor_id();
+}
+
+void rust_helper_xdp_action_tx_lock(struct net_device *dev,
+				    struct netdev_queue *txq, int cpu)
+{
+	HARD_TX_LOCK(dev, txq, cpu);
+}
+
+void rust_helper_xdp_action_tx_unlock(struct net_device *dev,
+				      struct netdev_queue *txq)
+{
+	HARD_TX_UNLOCK(dev, txq);
+}
+
+bool rust_helper_xdp_action_tx_ready(const struct netdev_queue *txq)
+{
+	return !netif_xmit_frozen_or_drv_stopped(txq);
+}
+
+int rust_helper_xdp_action_tx_start(struct sk_buff *skb, struct net_device *dev,
+				    struct netdev_queue *txq)
+{
+	return netdev_start_xmit(skb, dev, txq, 0);
+}
+
+bool rust_helper_xdp_action_tx_complete(int rc)
+{
+	return dev_xmit_complete(rc);
+}
+
+void rust_helper_xdp_action_tx_drop(struct net_device *dev, struct sk_buff *skb,
+				    const struct bpf_prog *xdp_prog)
+{
+	trace_xdp_exception(dev, xdp_prog, XDP_TX);
+	dev_core_stats_tx_dropped_inc(dev);
+	kfree_skb(skb);
+}
+
+#endif /* CONFIG_RUST_XDP_ACTION_STATE */
 
 #ifndef CONFIG_RUST_NETWORK_RX_DISPATCH
 static int netif_rx_internal(struct sk_buff *skb)

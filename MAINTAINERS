@@ -19445,6 +19445,7 @@ F:	Documentation/process/maintainer-netdev.rst
 F:	Documentation/rust/native-napi-lifecycle.rst
 F:	Documentation/rust/native-netdev-lifecycle.rst
 F:	Documentation/rust/native-wave6-netlink-message-state.rst
+F:	Documentation/rust/native-wave6-xdp-action-state.rst
 F:	Documentation/rust/native-network-rx-dispatch.rst
 F:	Documentation/rust/native-tcp-connection-core.rst
 F:	Documentation/rust/native-tcp-established-input.rst
@@ -19467,6 +19468,7 @@ F:	include/linux/netdev-lifecycle-rust.h
 F:	include/linux/netlink-message-state-rust.h
 F:	include/linux/network-rx-dispatch-rust.h
 F:	include/linux/network-tx-qdisc-rust.h
+F:	include/linux/xdp-action-state-rust.h
 F:	include/linux/route-neigh-lifecycle-rust.h
 F:	include/linux/tcp-connection-rust.h
 F:	include/linux/tcp-established-input-rust.h
@@ -19499,6 +19501,7 @@ F:	lib/random32.c
 F:	lib/tests/napi_lifecycle_kunit.c
 F:	lib/tests/netdev_lifecycle_kunit.c
 F:	lib/tests/test_netlink_message_state.c
+F:	lib/tests/test_xdp_action_state.c
 F:	lib/tests/network_rx_dispatch_kunit.c
 F:	lib/tests/network_tx_qdisc_kunit.c
 F:	lib/tests/route_neigh_lifecycle_kunit.c
@@ -19516,6 +19519,7 @@ F:	rust/kernel/netdev_lifecycle.rs
 F:	rust/kernel/netlink_message_state.rs
 F:	rust/kernel/network_rx_dispatch.rs
 F:	rust/kernel/network_tx_qdisc.rs
+F:	rust/kernel/xdp_action_state.rs
 F:	rust/kernel/route_neigh_lifecycle.rs
 F:	rust/kernel/tcp_connection.rs
 F:	rust/kernel/tcp_established_input.rs
