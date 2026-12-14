@@ -4615,6 +4615,89 @@ Production SMP1 and SMP4 reach the expected missing-root-filesystem panic.
 Native C retains the helpers and no selected production entry, and modpost
 rejects imports of all eleven entries.
 
+io_uring request state
+----------------------
+
+The package document is :doc:`native-wave6-io-uring-request-state`.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - ``io_kiocb`` and atomic-count layout
+     - io_uring and kernel
+     - Shared submission, io-wq, timeout, and completion storage
+     - Reference transitions, fallback builds, and Production boot
+   * - ``REQ_F_REFCOUNT`` flag
+     - io_uring
+     - Selects optional counted lifetime
+     - Marked, unmarked, and one-shot initialization cases
+   * - Data-race flag observation
+     - Kernel concurrency
+     - io-wq and the submitter can observe the flag concurrently
+     - Four-worker release and KCSAN runs
+   * - Zero or overflow observation
+     - Atomic and memory-management primitives
+     - Existing page-reference wrap-detection policy
+     - Acquisition, release, and concurrent transition cases
+   * - Warning sites
+     - io_uring
+     - Preserves missing-count and overflow diagnostics
+     - Diagnostic builds and code review
+   * - Flag and count initialization
+     - io_uring primitives
+     - Existing one-shot flag and atomic-store contract
+     - Initialization and repeated-initialization cases
+   * - Atomic conditional increment
+     - Architecture atomics
+     - Existing nonzero acquire primitive
+     - Zero and nonzero acquisition cases
+   * - Atomic increment, decrement, and decrement-test
+     - Architecture atomics
+     - Existing count transitions and final-report primitive
+     - Intermediate, final, and concurrent transition cases
+   * - io-wq, task-work, linked-request, and completion policy
+     - io_uring
+     - Existing execution and deferred completion ownership
+     - Adjacent task-work and eventpoll suites
+   * - Complete C fallback
+     - io_uring
+     - Disabled and C-only builds
+     - Fallback and C-only builds
+   * - Native test controls and KUnit suite
+     - io_uring
+     - Observe every selected entry and concurrency
+     - Native focused suite
+
+Rust treats the request, atomic count, flags, and execution state as opaque
+outside the retained header. Eleven C helpers preserve one flag, overflow,
+warning, initialization, or atomic operation each. They do not select
+admission, counted lifetime, warning order, finality, or execution policy.
+
+The seven production entries are unexported. Helpers, test controls, and the
+KUnit suite are also unexported. The complete inline C implementation is
+selected by ``CONFIG_RUST_IO_URING_REQUEST_STATE=n``.
+
+The admission risk is an increment from zero or an unmarked request. The
+overflow risk is a missed zero or near-overflow observation. The
+initialization risk is a reset of a live count or a missing counted-lifetime
+flag. The release risk is an intermediate reference reported as final. The
+concurrency risk is lost finality under simultaneous io-wq and submitter
+releases. The exit condition is one native definition for every selected
+entry, a complete fallback, balanced references, and a clean validation
+matrix.
+
+The eight-build ``W=1`` matrix passed. Native, KASAN native, KCSAN, and
+PREEMPT_RT passed 44 focused cases with four expected SMP1 concurrency skips.
+Two additional KCSAN stability rounds passed 22 cases with two expected skips.
+The seven test configurations passed 290 adjacent refcount, task-work, and
+eventpoll cases. Production SMP1 and SMP4 reached the expected
+missing-root-filesystem panic. Native C retains the 11 helpers and no selected
+production entry, and modpost rejects imports of all seven entries.
+
 Pending boundaries
 ------------------
 
@@ -4651,8 +4734,18 @@ claim recorded above. The second optional package, ``page-owner-state``, also
 has its ownership claim recorded above. The third optional package,
 ``zswap-pool-state``, also has its ownership claim and validation evidence
 recorded above. The fourth optional package, ``userfaultfd-state``, also has
-its ownership claim and validation evidence recorded above. The next optional
-package is ``io-uring-request-state``.
+its ownership claim and validation evidence recorded above. The fifth
+optional package, ``io-uring-request-state``, moves the counted request
+reference state to Rust. It owns conditional acquisition, intermediate and
+final release, overflow admission, warning ordering, and one-shot optional
+refcount initialization for ``io_kiocb``. The io_uring and block request APIs
+use distinct names so one bindgen translation unit can include both
+subsystems. C retains the request and atomic layouts, flag and warning
+primitives, io-wq, task-work, linked-request, and completion policy. Eleven
+helpers expose one retained primitive each. Native, fallback, C-only, KASAN,
+KCSAN, PREEMPT_RT, symbol, ABI, and Production evidence is recorded after the
+package matrix. The fifth optional package is complete. The next optional
+package is ``netlink-message-state``.
 
 Review rules
 ------------

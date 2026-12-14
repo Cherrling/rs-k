@@ -2882,6 +2882,19 @@ config USERFAULTFD_STATE_KUNIT_TEST
 
 	  If unsure, say N.
 
+config IO_URING_REQUEST_STATE_KUNIT_TEST
+	bool "KUnit test for io_uring request state" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y && RUST_IO_URING_REQUEST_STATE
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit tests for optional request reference
+	  initialization, nonzero and zero acquisition, intermediate release,
+	  final release, stage counters, and concurrent reference transitions.
+
+	  The tests run against the native Rust io_uring request state.
+
+	  If unsure, say N.
+
 config CLOCKSOURCE_WATCHDOG_STATE_KUNIT_TEST
 	bool "KUnit test for clocksource watchdog state" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y && CLOCKSOURCE_WATCHDOG

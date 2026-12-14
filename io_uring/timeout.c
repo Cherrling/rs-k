@@ -87,7 +87,7 @@ static inline bool io_is_timeout_noseq(struct io_kiocb *req)
 
 static inline void io_put_req(struct io_kiocb *req)
 {
-	if (req_ref_put_and_test(req)) {
+	if (io_req_ref_put_and_test(req)) {
 		io_queue_next(req);
 		io_free_req(req);
 	}
@@ -438,7 +438,7 @@ static enum hrtimer_restart io_link_timeout_fn(struct hrtimer *timer)
 	 * done in io_req_task_link_timeout(), if needed.
 	 */
 	if (prev) {
-		if (!req_ref_inc_not_zero(prev)) {
+		if (!io_req_ref_inc_not_zero(prev)) {
 			io_remove_next_linked(prev);
 			prev = NULL;
 		}

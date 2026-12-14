@@ -119,6 +119,8 @@ mod page_owner_state;
 mod zswap_pool_state;
 #[cfg(CONFIG_RUST_USERFAULTFD_STATE)]
 mod userfaultfd_state;
+#[cfg(CONFIG_RUST_IO_URING_REQUEST_STATE)]
+mod io_uring_request_state;
 #[cfg(CONFIG_RUST_MEMBLOCK_RESERVATION_STATE)]
 mod memblock_reservation_state;
 #[cfg(CONFIG_RUST_COMPLETE_SIGNAL)]

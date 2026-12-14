@@ -2058,6 +2058,23 @@ config RUST_USERFAULTFD_STATE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_IO_URING_REQUEST_STATE
+	bool "Rust implementation of io_uring request reference state"
+	depends on RUST && IO_URING
+	default y
+	help
+	  Use Rust to directly define the production io_uring request reference
+	  acquisition, release, and optional refcount initialization entries.
+
+	  Rust owns nonzero and zero-count acquisition, optional reference
+	  release, final transition selection, overflow admission, warning
+	  ordering, and one-shot refcount initialization.
+	  C retains the request and atomic layouts, flag primitives, warning
+	  sites, io-wq, task-work, linked requests, and the complete fallback.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_FOLIO_PAGE_CACHE_STATE
 	bool "Rust implementation of folio page-cache classification state"
 	depends on RUST && MMU

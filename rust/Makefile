@@ -1059,6 +1059,16 @@ rust_non_gpl_exports := \
 
 # Rust-defined production symbols that must not receive automatic exports.
 rust_unexported_symbols := \
+	io_req_ref_inc_not_zero \
+	io_req_ref_put_and_test_atomic \
+	io_req_ref_put_and_test \
+	io_req_ref_get \
+	io_req_ref_put \
+	__io_req_set_refcount \
+	io_req_set_refcount \
+	rust_io_uring_request_test_reset \
+	rust_io_uring_request_test_count \
+	rust_io_uring_request_test_stage \
 	new_userfaultfd \
 	userfaultfd_ctx_get \
 	userfaultfd_ctx_put \

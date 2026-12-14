@@ -1015,7 +1015,7 @@ defer_complete:
 	 * We don't free the request here because we know it's called from
 	 * io-wq only, which holds a reference, so it cannot be the last put.
 	 */
-	req_ref_put(req);
+	io_req_ref_put(req);
 }
 
 void io_req_defer_failed(struct io_kiocb *req, s32 res)
@@ -1172,7 +1172,7 @@ static void io_free_batch_list(struct io_ring_ctx *ctx,
 			}
 			if (req->flags & REQ_F_REFCOUNT) {
 				node = req->comp_list.next;
-				if (!req_ref_put_and_test(req))
+				if (!io_req_ref_put_and_test(req))
 					continue;
 			}
 			if ((req->flags & REQ_F_POLLED) && req->apoll) {
@@ -1550,7 +1550,7 @@ bool io_wq_put_work(struct io_wq_work *work, struct io_wq_work **linked)
 	struct io_kiocb *nxt = NULL;
 
 	*linked = NULL;
-	if (!req_ref_put_and_test_atomic(req))
+	if (!io_req_ref_put_and_test_atomic(req))
 		return false;
 
 	if (req->flags & IO_REQ_LINK_FLAGS) {
@@ -1582,7 +1582,7 @@ void io_wq_submit_work(struct io_wq_work *work)
 	if (!(req->flags & REQ_F_REFCOUNT))
 		__io_req_set_refcount(req, 2);
 	else
-		req_ref_get(req);
+		io_req_ref_get(req);
 
 	/* either cancelled or io-wq is dying, so don't touch tctx->iowq */
 	if (atomic_read(&work->flags) & IO_WQ_WORK_CANCEL) {

@@ -2392,6 +2392,37 @@ Native userfaultfd context state
   adjacent, diagnostic, symbol, ABI, documentation, and production boot
   matrix.
 
+Native io_uring request state
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-wave6-io-uring-request-state`.
+
+  Rust directly defines ``io_req_ref_inc_not_zero()``,
+  ``io_req_ref_put_and_test_atomic()``, ``io_req_ref_put_and_test()``,
+  ``io_req_ref_get()``, ``io_req_ref_put()``, ``__io_req_set_refcount()``, and
+  ``io_req_set_refcount()``. Rust owns conditional reference acquisition,
+  intermediate and final release selection, overflow admission, warning
+  ordering, and one-shot optional refcount initialization. C retains the
+  ``io_kiocb`` and atomic layouts, the refcount flag, data-race and atomic
+  primitives, warning sites, io-wq, task-work, linked requests, completion
+  policy, and the complete inline fallback. Eleven narrow helpers expose only
+  those retained primitives. All seven production entries and test controls
+  remain unexported.
+
+  Test: Native, KASAN native, KCSAN, and PREEMPT_RT passed 44 focused cases
+  with four expected SMP1 concurrency skips. Two additional KCSAN stability
+  rounds passed 22 cases with two expected skips. All seven test
+  configurations passed 290 adjacent refcount, task-work, and eventpoll cases.
+  Fallback and C-only retain the complete inline C implementation.
+
+  Risk: An increment from zero or an unmarked request breaks the lifetime
+  contract. A missed overflow observation can wrap a count. A repeated init
+  can replace a live count, and a wrong final transition can free a request
+  with users. The exit condition is one native definition for every selected
+  entry, a complete fallback, balanced references, and a clean focused,
+  adjacent, diagnostic, symbol, ABI, documentation, and production boot
+  matrix.
+
 RT-mutex PI transition
   Status: ``migrated``.
 

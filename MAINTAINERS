@@ -13866,6 +13866,8 @@ L:	io-uring@vger.kernel.org
 S:	Maintained
 T:	git git://git.kernel.org/pub/scm/linux/kernel/git/axboe/linux.git
 T:	git git://git.kernel.org/pub/scm/linux/kernel/git/axboe/liburing.git
+F:	Documentation/rust/native-wave6-io-uring-request-state.rst
+F:	include/linux/io-uring-request-state-rust.h
 F:	include/linux/io_uring/
 F:	include/linux/io_uring.h
 F:	include/linux/io_uring_types.h
@@ -13873,6 +13875,8 @@ F:	include/trace/events/io_uring.h
 F:	include/uapi/linux/io_uring.h
 F:	include/uapi/linux/io_uring/
 F:	io_uring/
+F:	lib/tests/test_io_uring_request_state.c
+F:	rust/kernel/io_uring_request_state.rs
 
 IO_URING ZCRX
 M:	Pavel Begunkov <asml.silence@gmail.com>
