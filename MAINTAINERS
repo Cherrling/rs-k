@@ -17703,10 +17703,14 @@ R:	Peter Xu <peterx@redhat.com>
 L:	linux-mm@kvack.org
 S:	Maintained
 F:	Documentation/admin-guide/mm/userfaultfd.rst
+F:	Documentation/rust/native-wave6-userfaultfd-state.rst
 F:	include/asm-generic/pgtable_uffd.h
+F:	include/linux/userfaultfd-state-rust.h
 F:	include/linux/userfaultfd_k.h
 F:	include/uapi/linux/userfaultfd.h
+F:	lib/tests/test_userfaultfd_state.c
 F:	mm/userfaultfd.c
+F:	rust/kernel/userfaultfd_state.rs
 F:	tools/testing/selftests/mm/uffd-*.[ch]
 
 MEMORY MANAGEMENT - RUST

@@ -2869,6 +2869,19 @@ config ZSWAP_POOL_STATE_KUNIT_TEST
 
 	  If unsure, say N.
 
+config USERFAULTFD_STATE_KUNIT_TEST
+	bool "KUnit test for userfaultfd context state" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y && RUST_USERFAULTFD_STATE
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit tests for userfaultfd context creation,
+	  fd publication, reference lifetime, API negotiation, release,
+	  poll readiness, and ioctl dispatch.
+
+	  The tests run against the native Rust userfaultfd state.
+
+	  If unsure, say N.
+
 config CLOCKSOURCE_WATCHDOG_STATE_KUNIT_TEST
 	bool "KUnit test for clocksource watchdog state" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y && CLOCKSOURCE_WATCHDOG

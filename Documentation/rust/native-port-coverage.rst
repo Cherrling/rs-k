@@ -2352,6 +2352,46 @@ Native zswap pool state
   C fallback, balanced reference ownership, and a clean focused, adjacent,
   diagnostic, symbol, ABI, documentation, and production boot matrix.
 
+Native userfaultfd context state
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-wave6-userfaultfd-state`.
+
+  Rust directly defines ``new_userfaultfd()``, ``userfaultfd_ctx_get()``,
+  ``userfaultfd_ctx_put()``, ``userfaultfd_features()``,
+  ``userfaultfd_is_initialized()``, ``userfaultfd_wp_async_ctx()``,
+  ``userfaultfd_rwp_async_ctx()``, ``userfaultfd_api()``,
+  ``userfaultfd_release()``, ``userfaultfd_poll()``, and
+  ``userfaultfd_ioctl()``. Rust owns context construction, initial fd
+  publication, construction rollback, reference acquisition and final release,
+  one-time API feature negotiation, release ordering, poll readiness, ioctl
+  admission, and operation dispatch. C retains the context layout, anonymous
+  inode and fd tables, slab cache, waitqueues, user copies, VMA and page-table
+  operations, fault delivery, runtime feature draining, and the complete
+  fallback. Forty-five narrow helpers expose retained primitives or operation
+  bodies. All eleven production entries, helpers, test controls, and the KUnit
+  suite remain unexported.
+
+  Test: Native, KASAN native, KCSAN, and PREEMPT_RT pass 44 focused cases on
+  SMP1 and SMP4, with four expected SMP1 concurrency skips. KCSAN passes two
+  additional stability rounds with 22 more cases and two expected skips. The
+  focused cases cover null contexts and invalid flags, fd creation and
+  nonblocking poll, one-time API negotiation, duplicate negotiation rejection,
+  a held reference across fd release, one-shot creation and API failures, stage
+  bounds and reset, and four concurrent reference workers. All seven test
+  configurations pass 284 adjacent anonymous-page-fault, write-protect-fault,
+  and process-VM-access cases at SMP1 and SMP4. Fallback and C-only retain the
+  complete C implementation.
+
+  Risk: A failed publication can leak the initial context or mm reference. A
+  final free can race with a fault, event, poll waiter, VMA teardown, or file
+  release. A partial API exchange can expose an unusable feature set, and a
+  wrong ioctl decode can execute an operation with the wrong direction or size.
+  The exit condition is one native definition for every selected entry, a
+  complete C fallback, balanced context and mm ownership, and a clean focused,
+  adjacent, diagnostic, symbol, ABI, documentation, and production boot
+  matrix.
+
 RT-mutex PI transition
   Status: ``migrated``.
 

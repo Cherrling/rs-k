@@ -1059,6 +1059,22 @@ rust_non_gpl_exports := \
 
 # Rust-defined production symbols that must not receive automatic exports.
 rust_unexported_symbols := \
+	new_userfaultfd \
+	userfaultfd_ctx_get \
+	userfaultfd_ctx_put \
+	userfaultfd_features \
+	userfaultfd_is_initialized \
+	userfaultfd_wp_async_ctx \
+	userfaultfd_rwp_async_ctx \
+	userfaultfd_api \
+	userfaultfd_release \
+	userfaultfd_poll \
+	userfaultfd_ioctl \
+	rust_userfaultfd_test_reset \
+	rust_userfaultfd_test_count \
+	rust_userfaultfd_test_failure_count \
+	rust_userfaultfd_test_fail_next \
+	rust_userfaultfd_test_stage \
 	zswap_pool_create \
 	zswap_pool_destroy \
 	__zswap_pool_empty \

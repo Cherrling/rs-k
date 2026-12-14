@@ -213,6 +213,7 @@ more details.
     native-wave6-memblock-reservation-state
     native-wave6-page-owner-state
     native-wave6-zswap-pool-state
+    native-wave6-userfaultfd-state
     native-wave6-buddy-block-selection-state
     native-wave6-capability-transition-state
     native-wave6-cma-area-state

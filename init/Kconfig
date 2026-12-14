@@ -2040,6 +2040,24 @@ config RUST_ZSWAP_POOL_STATE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_USERFAULTFD_STATE
+	bool "Rust implementation of userfaultfd context state"
+	depends on RUST && USERFAULTFD
+	default y
+	help
+	  Use Rust to directly define userfaultfd context creation, reference
+	  lifetime, feature negotiation, release, poll, and ioctl dispatch.
+
+	  Rust owns context construction and fd publication, initial ownership,
+	  reference acquisition and final release, one-time API negotiation,
+	  release ordering, poll readiness, and ioctl admission and dispatch.
+	  C retains the context layout, file and fd tables, waitqueues, slab
+	  cache, user copies, VMA and page-table operations, registration and
+	  unregistration, fault delivery, and feature draining.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_FOLIO_PAGE_CACHE_STATE
 	bool "Rust implementation of folio page-cache classification state"
 	depends on RUST && MMU

@@ -208,6 +208,7 @@
 #include <linux/page-alloc-free-rust.h>
 #include <linux/page-owner-state-rust.h>
 #include <linux/zswap-pool-state-rust.h>
+#include <linux/userfaultfd-state-rust.h>
 #include <linux/filemap-page-cache-rust.h>
 #include <linux/filemap-readahead-rust.h>
 #include <linux/folio-migration-rust.h>

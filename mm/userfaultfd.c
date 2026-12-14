@@ -17,6 +17,7 @@
 #include <linux/swap.h>
 #include <linux/leafops.h>
 #include <linux/userfaultfd_k.h>
+#include <linux/userfaultfd-state-rust.h>
 #include <linux/anon-page-fault-rust.h>
 #include <linux/write-protect-fault-rust.h>
 #include <linux/mmu_notifier.h>
@@ -2492,6 +2493,7 @@ struct userfaultfd_wake_range {
  * WRITE_ONCE; readers that run outside mmap_read_lock or the per-VMA
  * lock (poll/read_iter/ioctl, fdinfo) must pair with READ_ONCE.
  */
+#ifndef CONFIG_RUST_USERFAULTFD_STATE
 static unsigned int userfaultfd_features(struct userfaultfd_ctx *ctx)
 {
 	return READ_ONCE(ctx->features);
@@ -2511,6 +2513,7 @@ static bool userfaultfd_rwp_async_ctx(struct userfaultfd_ctx *ctx)
 {
 	return ctx && (userfaultfd_features(ctx) & UFFD_FEATURE_RWP_ASYNC);
 }
+#endif /* CONFIG_RUST_USERFAULTFD_STATE */
 
 /*
  * Whether WP_UNPOPULATED is enabled on the uffd context.  It is only
@@ -2567,6 +2570,7 @@ out:
 	return ret;
 }
 
+#ifndef CONFIG_RUST_USERFAULTFD_STATE
 /**
  * userfaultfd_ctx_get - Acquires a reference to the internal userfaultfd
  * context.
@@ -2600,6 +2604,7 @@ static void userfaultfd_ctx_put(struct userfaultfd_ctx *ctx)
 		kmem_cache_free(userfaultfd_ctx_cachep, ctx);
 	}
 }
+#endif /* CONFIG_RUST_USERFAULTFD_STATE */
 
 static inline void msg_init(struct uffd_msg *msg)
 {
@@ -3341,6 +3346,7 @@ void userfaultfd_unmap_complete(struct mm_struct *mm, struct list_head *uf)
 	}
 }
 
+#ifndef CONFIG_RUST_USERFAULTFD_STATE
 static int userfaultfd_release(struct inode *inode, struct file *file)
 {
 	struct userfaultfd_ctx *ctx = file->private_data;
@@ -3369,6 +3375,7 @@ static int userfaultfd_release(struct inode *inode, struct file *file)
 	userfaultfd_ctx_put(ctx);
 	return 0;
 }
+#endif /* CONFIG_RUST_USERFAULTFD_STATE */
 
 /* fault_pending_wqh.lock must be hold by the caller */
 static inline struct userfaultfd_wait_queue *find_userfault_in(
@@ -3401,6 +3408,7 @@ static inline struct userfaultfd_wait_queue *find_userfault_evt(
 	return find_userfault_in(&ctx->event_wqh);
 }
 
+#ifndef CONFIG_RUST_USERFAULTFD_STATE
 static __poll_t userfaultfd_poll(struct file *file, poll_table *wait)
 {
 	struct userfaultfd_ctx *ctx = file->private_data;
@@ -3436,6 +3444,7 @@ static __poll_t userfaultfd_poll(struct file *file, poll_table *wait)
 
 	return ret;
 }
+#endif /* CONFIG_RUST_USERFAULTFD_STATE */
 
 static const struct file_operations userfaultfd_fops;
 
@@ -4631,6 +4640,7 @@ out:
  * and ioctl commands are implemented in this kernel for such API
  * version or -EINVAL if unknown.
  */
+#ifndef CONFIG_RUST_USERFAULTFD_STATE
 static int userfaultfd_api(struct userfaultfd_ctx *ctx,
 			   unsigned long arg)
 {
@@ -4688,7 +4698,9 @@ err_out:
 		ret = -EFAULT;
 	goto out;
 }
+#endif /* CONFIG_RUST_USERFAULTFD_STATE */
 
+#ifndef CONFIG_RUST_USERFAULTFD_STATE
 static long userfaultfd_ioctl(struct file *file, unsigned cmd,
 			      unsigned long arg)
 {
@@ -4738,6 +4750,105 @@ static long userfaultfd_ioctl(struct file *file, unsigned cmd,
 	}
 	return ret;
 }
+#endif /* CONFIG_RUST_USERFAULTFD_STATE */
+
+#ifdef CONFIG_RUST_USERFAULTFD_STATE
+enum rust_userfaultfd_ioctl_kind
+rust_helper_userfaultfd_ioctl_kind(unsigned int cmd)
+{
+	switch (cmd) {
+	case UFFDIO_API:
+		return RUST_USERFAULTFD_IOCTL_API;
+	case UFFDIO_REGISTER:
+		return RUST_USERFAULTFD_IOCTL_REGISTER;
+	case UFFDIO_UNREGISTER:
+		return RUST_USERFAULTFD_IOCTL_UNREGISTER;
+	case UFFDIO_WAKE:
+		return RUST_USERFAULTFD_IOCTL_WAKE;
+	case UFFDIO_COPY:
+		return RUST_USERFAULTFD_IOCTL_COPY;
+	case UFFDIO_ZEROPAGE:
+		return RUST_USERFAULTFD_IOCTL_ZEROPAGE;
+	case UFFDIO_MOVE:
+		return RUST_USERFAULTFD_IOCTL_MOVE;
+	case UFFDIO_WRITEPROTECT:
+		return RUST_USERFAULTFD_IOCTL_WRITEPROTECT;
+	case UFFDIO_CONTINUE:
+		return RUST_USERFAULTFD_IOCTL_CONTINUE;
+	case UFFDIO_POISON:
+		return RUST_USERFAULTFD_IOCTL_POISON;
+	case UFFDIO_RWPROTECT:
+		return RUST_USERFAULTFD_IOCTL_RWPROTECT;
+	case UFFDIO_SET_MODE:
+		return RUST_USERFAULTFD_IOCTL_SET_MODE;
+	default:
+		return RUST_USERFAULTFD_IOCTL_UNKNOWN;
+	}
+}
+
+int rust_helper_userfaultfd_register(struct userfaultfd_ctx *ctx,
+				     unsigned long arg)
+{
+	return userfaultfd_register(ctx, arg);
+}
+
+int rust_helper_userfaultfd_unregister(struct userfaultfd_ctx *ctx,
+				       unsigned long arg)
+{
+	return userfaultfd_unregister(ctx, arg);
+}
+
+int rust_helper_userfaultfd_wake(struct userfaultfd_ctx *ctx, unsigned long arg)
+{
+	return userfaultfd_wake(ctx, arg);
+}
+
+int rust_helper_userfaultfd_copy(struct userfaultfd_ctx *ctx, unsigned long arg)
+{
+	return userfaultfd_copy(ctx, arg);
+}
+
+int rust_helper_userfaultfd_zeropage(struct userfaultfd_ctx *ctx,
+				     unsigned long arg)
+{
+	return userfaultfd_zeropage(ctx, arg);
+}
+
+int rust_helper_userfaultfd_move(struct userfaultfd_ctx *ctx, unsigned long arg)
+{
+	return userfaultfd_move(ctx, arg);
+}
+
+int rust_helper_userfaultfd_writeprotect(struct userfaultfd_ctx *ctx,
+					 unsigned long arg)
+{
+	return userfaultfd_writeprotect(ctx, arg);
+}
+
+int rust_helper_userfaultfd_continue(struct userfaultfd_ctx *ctx,
+				     unsigned long arg)
+{
+	return userfaultfd_continue(ctx, arg);
+}
+
+int rust_helper_userfaultfd_poison(struct userfaultfd_ctx *ctx,
+				   unsigned long arg)
+{
+	return userfaultfd_poison(ctx, arg);
+}
+
+int rust_helper_userfaultfd_rwprotect(struct userfaultfd_ctx *ctx,
+				      unsigned long arg)
+{
+	return userfaultfd_rwprotect(ctx, arg);
+}
+
+int rust_helper_userfaultfd_set_mode(struct userfaultfd_ctx *ctx,
+				     unsigned long arg)
+{
+	return userfaultfd_set_mode(ctx, arg);
+}
+#endif /* CONFIG_RUST_USERFAULTFD_STATE */
 
 #ifdef CONFIG_PROC_FS
 static void userfaultfd_show_fdinfo(struct seq_file *m, struct file *f)
@@ -4790,6 +4901,7 @@ static void init_once_userfaultfd_ctx(void *mem)
 	seqcount_spinlock_init(&ctx->refile_seq, &ctx->fault_pending_wqh.lock);
 }
 
+#ifndef CONFIG_RUST_USERFAULTFD_STATE
 static int new_userfaultfd(int flags)
 {
 	struct userfaultfd_ctx *ctx __free(kfree) = NULL;
@@ -4827,6 +4939,225 @@ static int new_userfaultfd(int flags)
 	retain_and_null_ptr(ctx);
 	return fd_publish(fdf);
 }
+#endif /* CONFIG_RUST_USERFAULTFD_STATE */
+
+#ifdef CONFIG_RUST_USERFAULTFD_STATE
+struct userfaultfd_ctx *rust_helper_userfaultfd_ctx_alloc(void)
+{
+	return kmem_cache_alloc(userfaultfd_ctx_cachep, GFP_KERNEL);
+}
+
+void rust_helper_userfaultfd_ctx_free(struct userfaultfd_ctx *ctx)
+{
+	kmem_cache_free(userfaultfd_ctx_cachep, ctx);
+}
+
+struct mm_struct *rust_helper_userfaultfd_current_mm(void)
+{
+	return current->mm;
+}
+
+void rust_helper_userfaultfd_init_ref(struct userfaultfd_ctx *ctx)
+{
+	refcount_set(&ctx->refcount, 1);
+}
+
+void rust_helper_userfaultfd_init_map_lock(struct userfaultfd_ctx *ctx)
+{
+	init_rwsem(&ctx->map_changing_lock);
+}
+
+void rust_helper_userfaultfd_init_mmap_changing(struct userfaultfd_ctx *ctx)
+{
+	atomic_set(&ctx->mmap_changing, 0);
+}
+
+struct file *rust_helper_userfaultfd_file_create(struct userfaultfd_ctx *ctx,
+						 int flags)
+{
+	int oflags = O_RDONLY | (flags & UFFD_SHARED_FCNTL_FLAGS);
+	struct file *file;
+
+	file = anon_inode_create_getfile("[userfaultfd]", &userfaultfd_fops,
+					 ctx, oflags, NULL);
+	return file;
+}
+
+int rust_helper_userfaultfd_file_error(struct file *file)
+{
+	return PTR_ERR_OR_ZERO(file);
+}
+
+void rust_helper_userfaultfd_file_mark_nowait(struct file *file)
+{
+	file->f_mode |= FMODE_NOWAIT;
+}
+
+void rust_helper_userfaultfd_mm_grab(struct userfaultfd_ctx *ctx)
+{
+	mmgrab(ctx->mm);
+}
+
+int rust_helper_userfaultfd_file_publish(struct file *file, int flags)
+{
+	int fd;
+
+	fd = get_unused_fd_flags(flags & UFFD_SHARED_FCNTL_FLAGS);
+	if (fd < 0) {
+		fput(file);
+		return fd;
+	}
+
+	fd_install(fd, file);
+	return fd;
+}
+
+void rust_helper_userfaultfd_ref_inc(struct userfaultfd_ctx *ctx)
+{
+	refcount_inc(&ctx->refcount);
+}
+
+bool rust_helper_userfaultfd_ref_tryput(struct userfaultfd_ctx *ctx)
+{
+	return refcount_dec_and_test(&ctx->refcount);
+}
+
+void rust_helper_userfaultfd_warn_waitqueues(struct userfaultfd_ctx *ctx)
+{
+	/*
+	 * Final release verifies that no waitqueue still owns the context.
+	 * These checks report live lock or waiter state without asserting that
+	 * the caller holds any of these locks.
+	 */
+	VM_WARN_ON_ONCE(spin_is_locked(&ctx->fault_pending_wqh.lock));
+	/* The final reference must not leave a pending fault waiter. */
+	VM_WARN_ON_ONCE(waitqueue_active(&ctx->fault_pending_wqh));
+	VM_WARN_ON_ONCE(spin_is_locked(&ctx->fault_wqh.lock));
+	/* The final reference must not leave a fault waiter. */
+	VM_WARN_ON_ONCE(waitqueue_active(&ctx->fault_wqh));
+	VM_WARN_ON_ONCE(spin_is_locked(&ctx->event_wqh.lock));
+	/* The final reference must not leave an event waiter. */
+	VM_WARN_ON_ONCE(waitqueue_active(&ctx->event_wqh));
+	VM_WARN_ON_ONCE(spin_is_locked(&ctx->fd_wqh.lock));
+	/* The final reference must not leave a poll waiter. */
+	VM_WARN_ON_ONCE(waitqueue_active(&ctx->fd_wqh));
+}
+
+void rust_helper_userfaultfd_mm_drop(struct userfaultfd_ctx *ctx)
+{
+	mmdrop(ctx->mm);
+}
+
+void rust_helper_userfaultfd_mark_released(struct userfaultfd_ctx *ctx)
+{
+	WRITE_ONCE(ctx->released, true);
+}
+
+void rust_helper_userfaultfd_release_all(struct userfaultfd_ctx *ctx)
+{
+	userfaultfd_release_all(ctx->mm, ctx);
+}
+
+void rust_helper_userfaultfd_wake_faults_all(struct userfaultfd_ctx *ctx)
+{
+	/* len == 0 means wake all */
+	struct userfaultfd_wake_range range = {
+		.len = 0,
+	};
+
+	spin_lock_irq(&ctx->fault_pending_wqh.lock);
+	__wake_up_locked_key(&ctx->fault_pending_wqh, TASK_NORMAL, &range);
+	__wake_up(&ctx->fault_wqh, TASK_NORMAL, 1, &range);
+	spin_unlock_irq(&ctx->fault_pending_wqh.lock);
+}
+
+void rust_helper_userfaultfd_wake_events(struct userfaultfd_ctx *ctx)
+{
+	wake_up_all(&ctx->event_wqh);
+}
+
+void rust_helper_userfaultfd_wake_poll_hup(struct userfaultfd_ctx *ctx)
+{
+	wake_up_poll(&ctx->fd_wqh, EPOLLHUP);
+}
+
+unsigned int rust_helper_userfaultfd_read_features(struct userfaultfd_ctx *ctx)
+{
+	return READ_ONCE(ctx->features);
+}
+
+int rust_helper_userfaultfd_api_copy_from(struct uffdio_api *api,
+					  unsigned long arg)
+{
+	return copy_from_user(api, (void __user *)arg, sizeof(*api));
+}
+
+int rust_helper_userfaultfd_api_copy_to(struct uffdio_api *api,
+					unsigned long arg)
+{
+	return copy_to_user((void __user *)arg, api, sizeof(*api));
+}
+
+int rust_helper_userfaultfd_api_clear_copy_to(unsigned long arg)
+{
+	struct uffdio_api api = {};
+
+	return copy_to_user((void __user *)arg, &api, sizeof(api));
+}
+
+u64 rust_helper_userfaultfd_api_available_features(void)
+{
+	return uffd_api_available_features();
+}
+
+bool rust_helper_userfaultfd_capable_ptrace(void)
+{
+	return capable(CAP_SYS_PTRACE);
+}
+
+unsigned int rust_helper_userfaultfd_ctx_features(u64 features)
+{
+	return uffd_ctx_features(features);
+}
+
+unsigned int
+rust_helper_userfaultfd_cmpxchg_features(struct userfaultfd_ctx *ctx,
+					 unsigned int expected,
+					 unsigned int new_value)
+{
+	return cmpxchg(&ctx->features, expected, new_value);
+}
+
+void rust_helper_userfaultfd_poll_wait(struct file *file,
+				       struct userfaultfd_ctx *ctx,
+				       poll_table *wait)
+{
+	poll_wait(file, &ctx->fd_wqh, wait);
+}
+
+bool rust_helper_userfaultfd_file_nonblock(const struct file *file)
+{
+	return file->f_flags & O_NONBLOCK;
+}
+
+void rust_helper_userfaultfd_poll_memory_barrier(void)
+{
+	/* Pair the poll waitqueue insertion with the active-state read below. */
+	smp_mb();
+}
+
+bool rust_helper_userfaultfd_fault_pending_active(struct userfaultfd_ctx *ctx)
+{
+	/* Lockless polling follows the full memory barrier above. */
+	return waitqueue_active(&ctx->fault_pending_wqh);
+}
+
+bool rust_helper_userfaultfd_event_active(struct userfaultfd_ctx *ctx)
+{
+	/* Lockless polling follows the full memory barrier above. */
+	return waitqueue_active(&ctx->event_wqh);
+}
+#endif /* CONFIG_RUST_USERFAULTFD_STATE */
 
 static inline bool userfaultfd_syscall_allowed(int flags)
 {

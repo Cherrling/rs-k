@@ -4523,6 +4523,98 @@ missing-root-filesystem panic and reported the lzo pool. Native C retains the
 30 helpers and no selected production entry, and modpost rejects imports of
 all ten entries.
 
+Userfaultfd context state
+-------------------------
+
+The package document is :doc:`native-wave6-userfaultfd-state`.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - Userfaultfd context layout
+     - Memory management
+     - Shared waitqueue, reference, feature, mm, and lock storage
+     - Creation, API, reference, and release cases
+   * - Anonymous inode and fd-table publication
+     - VFS
+     - Existing file and descriptor ownership contract
+     - Creation and rollback cases
+   * - Context slab cache
+     - Memory management
+     - Existing constructor and final-free contract
+     - Creation and reference tests
+   * - Waitqueues, refcounts, rwsem, and atomics
+     - Kernel and memory management
+     - Existing lock, wake, and final-reference primitives
+     - Release, poll, and concurrent reference cases
+   * - User copies and API ABI layout
+     - Memory management
+     - Existing userspace boundary
+     - API negotiation and error cases
+   * - Architecture feature and capability checks
+     - Memory management and security
+     - Existing page-table and capability contract
+     - API negotiation and fallback builds
+   * - VMA registration and unregistration
+     - Memory management
+     - Existing VMA ownership and page-table state
+     - Release and adjacent page-fault suites
+   * - Fault delivery and page-table operations
+     - Memory management and architecture
+     - Existing reverse-map, PTE, and wait contracts
+     - Adjacent anonymous and write-protect fault suites
+   * - UFFDIO operation bodies
+     - Memory management
+     - Existing copy, zeropage, move, poison, and protection operators
+     - Ioctl dispatch and adjacent suites
+   * - Runtime feature draining and set-mode body
+     - Memory management
+     - Existing mmap-lock and per-VMA drain contract
+     - API and adjacent write-protect tests
+   * - Release VMA cleanup and wake fanout
+     - Memory management and scheduler
+     - Existing waitqueue and process-exit contract
+     - Release and held-reference cases
+   * - Complete C fallback
+     - Memory management
+     - Disabled and C-only builds
+     - Fallback and C-only builds
+   * - Native test controls and KUnit suite
+     - Memory management
+     - Observe failures, stages, and concurrency
+     - Native focused suite
+
+Rust treats the context, file, mm, waitqueues, and operation arguments as
+opaque outside the retained layout headers. Forty-five C helpers preserve one
+allocation, reference, file-table, user-copy, feature, poll, wake, ABI-decode,
+or operation-body operation each. They do not select construction admission,
+rollback, reference ownership, API acceptance, release order, or ioctl
+operation.
+
+The eleven production entries are unexported. Helpers, test controls, and the
+KUnit suite are also unexported. The complete C implementation is selected by
+``CONFIG_RUST_USERFAULTFD_STATE=n``.
+
+The construction risk is an fd or context that outlives an mm reference that
+was not retained. The lifetime risk is a final context free while a fault or
+event still uses it. The negotiation risk is a partial one-time feature word.
+The dispatch risk is acceptance of the wrong ioctl direction, type, or size.
+
+The eight-build W=1 matrix passed. Native, KASAN native, KCSAN, and
+PREEMPT_RT passed 44 focused cases with four expected SMP1 concurrency skips.
+KCSAN passed two additional stability rounds with 22 more cases and two
+expected skips.
+The seven test configurations run the anonymous-page-fault,
+write-protect-fault, and process-VM-access adjacent suites at SMP1 and SMP4.
+These 14 boots passed 284 cases with no failures.
+Production SMP1 and SMP4 reach the expected missing-root-filesystem panic.
+Native C retains the helpers and no selected production entry, and modpost
+rejects imports of all eleven entries.
+
 Pending boundaries
 ------------------
 
@@ -4558,7 +4650,9 @@ The first optional package, ``memblock-reservation-state``, has its ownership
 claim recorded above. The second optional package, ``page-owner-state``, also
 has its ownership claim recorded above. The third optional package,
 ``zswap-pool-state``, also has its ownership claim and validation evidence
-recorded above. The next optional package is ``userfaultfd-state``.
+recorded above. The fourth optional package, ``userfaultfd-state``, also has
+its ownership claim and validation evidence recorded above. The next optional
+package is ``io-uring-request-state``.
 
 Review rules
 ------------
