@@ -19,6 +19,7 @@
 #include <linux/debugfs.h>
 #include <linux/device.h>
 #include <linux/delay.h>
+#include <linux/deferred-probe-state-rust.h>
 #include <linux/dma-map-ops.h>
 #include <linux/driver-probe-state-rust.h>
 #include <linux/init.h>
@@ -80,6 +81,7 @@ static void __device_set_deferred_probe_reason(const struct device *dev, char *r
 /*
  * deferred_probe_work_func() - Retry probing devices in the active list.
  */
+#ifndef CONFIG_RUST_DEFERRED_PROBE_STATE
 static void deferred_probe_work_func(struct work_struct *work)
 {
 	struct device *dev;
@@ -130,8 +132,10 @@ static void deferred_probe_work_func(struct work_struct *work)
 	}
 	mutex_unlock(&deferred_probe_mutex);
 }
+#endif
 static DECLARE_WORK(deferred_probe_work, deferred_probe_work_func);
 
+#ifndef CONFIG_RUST_DEFERRED_PROBE_STATE
 void driver_deferred_probe_add(struct device *dev)
 {
 	if (!dev_can_match(dev))
@@ -155,6 +159,7 @@ void driver_deferred_probe_del(struct device *dev)
 	}
 	mutex_unlock(&deferred_probe_mutex);
 }
+#endif
 
 static bool driver_deferred_probe_enable;
 /**
@@ -175,6 +180,7 @@ static bool driver_deferred_probe_enable;
  * changes in the midst of a probe, then deferred processing should be triggered
  * again.
  */
+#ifndef CONFIG_RUST_DEFERRED_PROBE_STATE
 void driver_deferred_probe_trigger(void)
 {
 	if (!driver_deferred_probe_enable)
@@ -197,12 +203,14 @@ void driver_deferred_probe_trigger(void)
 	 */
 	queue_work(system_dfl_wq, &deferred_probe_work);
 }
+#endif
 
 /**
  * device_block_probing() - Block/defer device's probes
  *
  *	It will disable probing of devices and defer their probes instead.
  */
+#ifndef CONFIG_RUST_DEFERRED_PROBE_STATE
 void device_block_probing(void)
 {
 	defer_all_probes = true;
@@ -221,13 +229,16 @@ void device_unblock_probing(void)
 	defer_all_probes = false;
 	driver_deferred_probe_trigger();
 }
+#endif
 
 /**
  * device_set_deferred_probe_reason() - Set defer probe reason message for device
  * @dev: the pointer to the struct device
  * @vaf: the pointer to va_format structure with message
  */
-void device_set_deferred_probe_reason(const struct device *dev, struct va_format *vaf)
+#ifndef CONFIG_RUST_DEFERRED_PROBE_STATE
+void device_set_deferred_probe_reason(const struct device *dev,
+				      struct va_format *vaf)
 {
 	const char *drv = dev_driver_string(dev);
 	char *reason;
@@ -239,6 +250,7 @@ void device_set_deferred_probe_reason(const struct device *dev, struct va_format
 
 	mutex_unlock(&deferred_probe_mutex);
 }
+#endif
 
 /*
  * deferred_devs_show() - Show the devices in the deferred probe pending list.
@@ -265,8 +277,13 @@ static int __init deferred_probe_timeout_setup(char *str)
 {
 	int timeout;
 
-	if (!kstrtoint(str, 10, &timeout))
+	if (!kstrtoint(str, 10, &timeout)) {
+#ifdef CONFIG_RUST_DEFERRED_PROBE_STATE
+		rust_helper_deferred_probe_set_timeout(timeout);
+#else
 		driver_deferred_probe_timeout = timeout;
+#endif
+	}
 	return 1;
 }
 __setup("deferred_probe_timeout=", deferred_probe_timeout_setup);
@@ -284,6 +301,7 @@ __setup("deferred_probe_timeout=", deferred_probe_timeout_setup);
  * Drivers or subsystems can opt-in to calling this function instead of directly
  * returning -EPROBE_DEFER.
  */
+#ifndef CONFIG_RUST_DEFERRED_PROBE_STATE
 int driver_deferred_probe_check_state(struct device *dev)
 {
 	if (!IS_ENABLED(CONFIG_MODULES) && initcalls_done) {
@@ -298,8 +316,10 @@ int driver_deferred_probe_check_state(struct device *dev)
 
 	return -EPROBE_DEFER;
 }
+#endif
 EXPORT_SYMBOL_GPL(driver_deferred_probe_check_state);
 
+#ifndef CONFIG_RUST_DEFERRED_PROBE_STATE
 static void deferred_probe_timeout_work_func(struct work_struct *work)
 {
 	struct device_private *p;
@@ -317,8 +337,11 @@ static void deferred_probe_timeout_work_func(struct work_struct *work)
 
 	fw_devlink_probing_done();
 }
-static DECLARE_DELAYED_WORK(deferred_probe_timeout_work, deferred_probe_timeout_work_func);
+#endif
+static DECLARE_DELAYED_WORK(deferred_probe_timeout_work,
+			    deferred_probe_timeout_work_func);
 
+#ifndef CONFIG_RUST_DEFERRED_PROBE_STATE
 void deferred_probe_extend_timeout(void)
 {
 	/*
@@ -329,8 +352,9 @@ void deferred_probe_extend_timeout(void)
 	    mod_delayed_work(system_percpu_wq, &deferred_probe_timeout_work,
 			     secs_to_jiffies(driver_deferred_probe_timeout)))
 		pr_debug("Extended deferred probe timeout by %d secs\n",
-					driver_deferred_probe_timeout);
+			 driver_deferred_probe_timeout);
 }
+#endif
 
 /**
  * deferred_probe_initcall() - Enable probing of deferred devices
@@ -339,6 +363,7 @@ void deferred_probe_extend_timeout(void)
  * Instead, this initcall makes sure that deferred probing is delayed until
  * late_initcall time.
  */
+#ifndef CONFIG_RUST_DEFERRED_PROBE_STATE
 static int deferred_probe_initcall(void)
 {
 	debugfs_create_file("devices_deferred", 0444, NULL, NULL,
@@ -370,6 +395,7 @@ static int deferred_probe_initcall(void)
 
 	return 0;
 }
+#endif
 late_initcall(deferred_probe_initcall);
 
 static void __exit deferred_probe_exit(void)
@@ -377,6 +403,318 @@ static void __exit deferred_probe_exit(void)
 	debugfs_lookup_and_remove("devices_deferred", NULL);
 }
 __exitcall(deferred_probe_exit);
+
+#ifdef CONFIG_RUST_DEFERRED_PROBE_STATE
+void rust_helper_deferred_probe_lock(void)
+{
+	mutex_lock(&deferred_probe_mutex);
+}
+
+void rust_helper_deferred_probe_unlock(void)
+{
+	mutex_unlock(&deferred_probe_mutex);
+}
+
+bool rust_helper_deferred_probe_enabled(void)
+{
+	return driver_deferred_probe_enable;
+}
+
+void rust_helper_deferred_probe_set_enabled(bool enabled)
+{
+	driver_deferred_probe_enable = enabled;
+}
+
+bool rust_helper_deferred_probe_initcalls_done(void)
+{
+	return initcalls_done;
+}
+
+void rust_helper_deferred_probe_set_initcalls_done(bool done)
+{
+	initcalls_done = done;
+}
+
+bool rust_helper_deferred_probe_defer_all(void)
+{
+	return defer_all_probes;
+}
+
+void rust_helper_deferred_probe_set_defer_all(bool defer_all)
+{
+	defer_all_probes = defer_all;
+}
+
+int rust_helper_deferred_probe_timeout(void)
+{
+	return driver_deferred_probe_timeout;
+}
+
+void rust_helper_deferred_probe_set_timeout(int timeout)
+{
+	driver_deferred_probe_timeout = timeout;
+}
+
+int rust_helper_deferred_probe_trigger_count(void)
+{
+	return atomic_read(&deferred_trigger_count);
+}
+
+void rust_helper_deferred_probe_increment_trigger_count(void)
+{
+	atomic_inc(&deferred_trigger_count);
+}
+
+bool rust_helper_deferred_probe_queue_work(void)
+{
+	return queue_work(system_dfl_wq, &deferred_probe_work);
+}
+
+void rust_helper_deferred_probe_flush_work(void)
+{
+	flush_work(&deferred_probe_work);
+}
+
+bool rust_helper_deferred_probe_timeout_pending(void)
+{
+	return delayed_work_pending(&deferred_probe_timeout_work);
+}
+
+bool rust_helper_deferred_probe_reschedule_timeout(int timeout)
+{
+	return mod_delayed_work(system_percpu_wq, &deferred_probe_timeout_work,
+				secs_to_jiffies(timeout));
+}
+
+void rust_helper_deferred_probe_schedule_timeout(int timeout)
+{
+	schedule_delayed_work(&deferred_probe_timeout_work, timeout * HZ);
+}
+
+bool rust_helper_deferred_probe_create_debugfs(void)
+{
+	return !IS_ERR_OR_NULL(debugfs_create_file(
+		"devices_deferred", 0444, NULL, NULL, &deferred_devs_fops));
+}
+
+void rust_helper_deferred_probe_remove_debugfs(void)
+{
+	debugfs_lookup_and_remove("devices_deferred", NULL);
+}
+
+void rust_helper_deferred_probe_wait_for_probe(void)
+{
+	wait_for_device_probe();
+}
+
+void rust_helper_deferred_probe_fw_drivers_done(void)
+{
+	fw_devlink_drivers_done();
+}
+
+void rust_helper_deferred_probe_fw_probing_done(void)
+{
+	fw_devlink_probing_done();
+}
+
+bool rust_helper_deferred_probe_can_match(struct device *dev)
+{
+	return dev_can_match(dev);
+}
+
+bool rust_helper_deferred_probe_node_empty(struct device *dev)
+{
+	return list_empty(&dev->p->deferred_probe);
+}
+
+void rust_helper_deferred_probe_add_node(struct device *dev)
+{
+	list_add_tail(&dev->p->deferred_probe, &deferred_probe_pending_list);
+}
+
+void rust_helper_deferred_probe_del_node(struct device *dev)
+{
+	list_del_init(&dev->p->deferred_probe);
+}
+
+void rust_helper_deferred_probe_splice_pending(void)
+{
+	list_splice_tail_init(&deferred_probe_pending_list,
+			      &deferred_probe_active_list);
+}
+
+struct device *rust_helper_deferred_probe_take_active(void)
+{
+	struct device_private *private;
+	struct device *dev;
+
+	mutex_lock(&deferred_probe_mutex);
+	if (list_empty(&deferred_probe_active_list)) {
+		mutex_unlock(&deferred_probe_mutex);
+		return NULL;
+	}
+
+	private = list_first_entry(&deferred_probe_active_list,
+				   typeof(*private), deferred_probe);
+	dev = private->device;
+	list_del_init(&private->deferred_probe);
+	get_device(dev);
+	__device_set_deferred_probe_reason(dev, NULL);
+	mutex_unlock(&deferred_probe_mutex);
+
+	return dev;
+}
+
+void *rust_helper_deferred_probe_pending_first(void)
+{
+	return list_first_entry_or_null(&deferred_probe_pending_list,
+					struct device_private, deferred_probe);
+}
+
+void *rust_helper_deferred_probe_pending_next(void *private)
+{
+	struct device_private *p = private;
+
+	if (list_is_last(&p->deferred_probe, &deferred_probe_pending_list))
+		return NULL;
+	return list_next_entry(p, deferred_probe);
+}
+
+void rust_helper_deferred_probe_warn_pending(void *private)
+{
+	struct device_private *p = private;
+
+	dev_warn(p->device, "deferred probe pending: %s",
+		 p->deferred_probe_reason ?: "(reason unknown)\n");
+}
+
+char *rust_helper_deferred_probe_format_reason(const struct device *dev,
+					       struct va_format *vaf)
+{
+	return kasprintf(GFP_KERNEL, "%s: %pV", dev_driver_string(dev), vaf);
+}
+
+void rust_helper_deferred_probe_set_reason(const struct device *dev,
+					   char *reason)
+{
+	__device_set_deferred_probe_reason(dev, reason);
+}
+
+void rust_helper_deferred_probe_clear_reason(const struct device *dev)
+{
+	__device_set_deferred_probe_reason(dev, NULL);
+}
+
+void rust_helper_deferred_probe_add_message(struct device *dev)
+{
+	dev_dbg(dev, "Added to deferred list\n");
+}
+
+void rust_helper_deferred_probe_del_message(struct device *dev)
+{
+	dev_dbg(dev, "Removed from deferred list\n");
+}
+
+void rust_helper_deferred_probe_retry_message(struct device *dev)
+{
+	dev_dbg(dev, "Retrying from deferred list\n");
+}
+
+void rust_helper_deferred_probe_retry_device(struct device *dev)
+{
+	bus_probe_device_deferred(dev);
+}
+
+void rust_helper_deferred_probe_device_pm_move_to_tail(struct device *dev)
+{
+	device_pm_move_to_tail(dev);
+}
+
+void rust_helper_deferred_probe_put_device(struct device *dev)
+{
+	put_device(dev);
+}
+
+void rust_helper_deferred_probe_warn_no_modules(struct device *dev)
+{
+	dev_warn(dev, "ignoring dependency for device, assuming no driver\n");
+}
+
+void rust_helper_deferred_probe_warn_timeout(struct device *dev)
+{
+	dev_warn(dev, "deferred probe timeout, ignoring dependency\n");
+}
+
+void rust_helper_deferred_probe_timeout_extended(int timeout)
+{
+	pr_debug("Extended deferred probe timeout by %d secs\n", timeout);
+}
+
+#ifdef CONFIG_DEFERRED_PROBE_STATE_KUNIT_TEST
+void rust_deferred_probe_test_set_can_match(struct device *dev)
+{
+	dev_set_can_match(dev);
+}
+
+u32 rust_deferred_probe_test_node_state(struct device *dev)
+{
+	struct device_private *private;
+
+	mutex_lock(&deferred_probe_mutex);
+	if (list_empty(&dev->p->deferred_probe)) {
+		mutex_unlock(&deferred_probe_mutex);
+		return 0;
+	}
+
+	list_for_each_entry(private, &deferred_probe_pending_list,
+			    deferred_probe) {
+		if (private == dev->p) {
+			mutex_unlock(&deferred_probe_mutex);
+			return 1;
+		}
+	}
+
+	list_for_each_entry(private, &deferred_probe_active_list,
+			    deferred_probe) {
+		if (private == dev->p) {
+			mutex_unlock(&deferred_probe_mutex);
+			return 2;
+		}
+	}
+	mutex_unlock(&deferred_probe_mutex);
+
+	return U32_MAX;
+}
+
+void rust_deferred_probe_test_set_reason(struct device *dev, const char *fmt,
+					 ...)
+{
+	struct va_format vaf;
+	va_list args;
+
+	va_start(args, fmt);
+	vaf.fmt = fmt;
+	vaf.va = &args;
+	device_set_deferred_probe_reason(dev, &vaf);
+	va_end(args);
+}
+
+bool rust_deferred_probe_test_reason_equal(struct device *dev,
+					   const char *reason)
+{
+	const char *detail;
+	bool equal;
+
+	mutex_lock(&deferred_probe_mutex);
+	detail = dev->p->deferred_probe_reason;
+	detail = detail ? strstr(detail, ": ") : NULL;
+	equal = detail && !strcmp(detail + 2, reason);
+	mutex_unlock(&deferred_probe_mutex);
+
+	return equal;
+}
+#endif
+#endif
 
 int __device_set_driver_override(struct device *dev, const char *s, size_t len)
 {
@@ -1070,9 +1408,13 @@ static int driver_probe_device(const struct device_driver *drv, struct device *d
 		/*
 		 * Did a trigger occur while probing? Need to re-trigger if yes
 		 */
+#ifdef CONFIG_RUST_DEFERRED_PROBE_STATE
+		driver_deferred_probe_retrigger(trigger_count);
+#else
 		if (trigger_count != atomic_read(&deferred_trigger_count) &&
 		    !defer_all_probes)
 			driver_deferred_probe_trigger();
+#endif
 	}
 	atomic_dec(&probe_count);
 	wake_up_all(&probe_waitqueue);

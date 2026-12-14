@@ -2165,6 +2165,40 @@ Native DMA mapping and synchronization state
   and a clean focused, adjacent, diagnostic, symbol, ABI, documentation, and
   production boot matrix.
 
+Native deferred-probe state
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-wave6-deferred-probe-state`.
+
+  Rust directly defines 12 deferred-probe queue, retry, blocking, timeout,
+  reason, dependency, and late-init entries. Rust owns queue admission,
+  duplicate suppression, pending-to-active promotion, trigger ordering and
+  retrigger decisions, active-list retry progress, probe blocking, dependency
+  results, timeout extension and expiry, pending diagnostics, and late-initcall
+  ordering. C retains the device-private and list layouts, mutex, pending and
+  active storage, state flags, work and delayed-work objects, device
+  references, PM movement, bus probing, firmware-device-link transitions,
+  diagnostics, debugfs output, boot-parameter parsing, and the complete
+  fallback. Forty-three narrow helpers expose one retained operation each.
+  The dependency-check entry retains its GPL-only export. The other eleven
+  entries, helpers, test controls, and KUnit suite remain unexported.
+
+  Test: Native, KASAN native, KCSAN, and PREEMPT_RT pass all 13 cases on SMP1
+  and SMP4. KCSAN passes two additional stability rounds on the final source.
+  All seven test configurations pass the adjacent dmapool, device lifecycle,
+  and devres suites on both CPU counts. The 14 cells pass 220 adjacent cases.
+  The selected matrix passes 376 of 376 cases. Production starts at SMP1 and
+  SMP4. The public GPL module builds, a proprietary import of the GPL-only
+  entry is rejected, and modpost rejects all eleven internal imports.
+
+  Risk: A duplicate node or stale reason can corrupt queue membership. A
+  pending device can remain stranded after a trigger. A retry can lose a
+  device reference or hold the queue mutex across bus probing. A timeout or
+  initcall transition can run in the wrong order. The exit condition is one
+  native definition for every selected entry, a complete C fallback, and a
+  clean focused, adjacent, diagnostic, symbol, ABI, documentation, and
+  production boot matrix.
+
 RT-mutex PI transition
   Status: ``migrated``.
 

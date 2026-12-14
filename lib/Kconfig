@@ -951,6 +951,24 @@ config RUST_PM_RUNTIME_STATE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_DEFERRED_PROBE_STATE
+	bool "Rust implementation of deferred-probe state"
+	depends on RUST_PM_RUNTIME_STATE
+	default y
+	help
+	  Use Rust to directly define the deferred-probe queue, retry,
+	  blocking, timeout, and late-initialization state.
+
+	  Rust owns queue membership decisions, pending-to-active promotion,
+	  trigger-count ordering, retry progress, probe blocking, reason
+	  publication, timeout extension and expiry, and late initcall
+	  ordering. C retains the device-private and list layouts, mutex and
+	  workqueue primitives, device references, firmware-device-link
+	  transitions, diagnostics, debugfs output, and the complete fallback.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_DEVICE
 	bool "Rust implementation of device lifecycle"
 	depends on RUST_DRIVER

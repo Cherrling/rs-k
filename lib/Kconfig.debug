@@ -2807,6 +2807,20 @@ config DMA_MAPPING_SYNC_STATE_KUNIT_TEST
 
 	  If unsure, say N.
 
+config DEFERRED_PROBE_STATE_KUNIT_TEST
+	bool "KUnit test for deferred-probe state" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y && RUST_DEFERRED_PROBE_STATE
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit tests for deferred-probe membership,
+	  pending-to-active promotion, trigger ordering, probe blocking,
+	  reason publication, timeout decisions, failure recovery, and
+	  concurrent queue state.
+
+	  The tests run against the native Rust deferred-probe state.
+
+	  If unsure, say N.
+
 config CLOCKSOURCE_WATCHDOG_STATE_KUNIT_TEST
 	bool "KUnit test for clocksource watchdog state" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y && CLOCKSOURCE_WATCHDOG

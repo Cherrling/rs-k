@@ -115,6 +115,7 @@
 #include <linux/dcache-shrink-state-rust.h>
 #include <linux/debugfs.h>
 #include <linux/dec-and-lock-rust.h>
+#include <linux/deferred-probe-state-rust.h>
 #include <linux/dentry-inode-lock-state-rust.h>
 #include <linux/dentry-rust.h>
 #include <linux/device/faux.h>

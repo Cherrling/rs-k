@@ -387,9 +387,11 @@ Stage P moves the shared driver-core and power-management state.
 :doc:`native-wave6-sysfs-attribute-state`.
 ``dma-mapping-sync-state`` is complete and recorded in
 :doc:`native-wave6-dma-mapping-sync-state`.
+``deferred-probe-state`` is complete and recorded in
+:doc:`native-wave6-deferred-probe-state`.
 
-Fifty-nine of the 60 mandatory packages are complete.
-One Stage P package remains.
+All 60 mandatory packages are complete.
+The integrated Stage P gate remains before the mandatory objective closes.
 
 .. list-table::
    :header-rows: 1
@@ -414,7 +416,7 @@ One Stage P package remains.
      - Complete
    * - ``deferred-probe-state``
      - Deferred-probe queue and retry state
-     - Pending
+     - Complete
 
 Optional packages
 -----------------

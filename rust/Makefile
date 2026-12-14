@@ -1086,6 +1086,29 @@ rust_unexported_symbols := \
 	rust_dma_mapping_test_route \
 	rust_dma_mapping_test_require_coherent_allowed \
 	rust_dma_mapping_test_observe_concurrent \
+	driver_deferred_probe_add \
+	driver_deferred_probe_del \
+	driver_deferred_probe_trigger \
+	driver_deferred_probe_retrigger \
+	device_block_probing \
+	device_unblock_probing \
+	device_set_deferred_probe_reason \
+	driver_deferred_probe_check_state \
+	deferred_probe_extend_timeout \
+	deferred_probe_work_func \
+	deferred_probe_timeout_work_func \
+	deferred_probe_initcall \
+	rust_deferred_probe_test_reset \
+	rust_deferred_probe_test_count \
+	rust_deferred_probe_test_failure_count \
+	rust_deferred_probe_test_fail_next \
+	rust_deferred_probe_test_stage \
+	rust_deferred_probe_test_check_state \
+	rust_deferred_probe_test_should_trigger \
+	rust_deferred_probe_test_should_retrigger \
+	rust_deferred_probe_test_should_schedule_timeout \
+	rust_deferred_probe_test_should_extend_timeout \
+	rust_deferred_probe_test_observe_concurrent \
 	sysfs_add_file_mode_ns \
 	sysfs_add_bin_file_mode_ns \
 	rust_sysfs_kf_seq_show \

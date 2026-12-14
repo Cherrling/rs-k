@@ -24583,6 +24583,7 @@ F:	Documentation/rust/native-wave6-buddy-block-selection-state.rst
 F:	Documentation/rust/native-wave6-capability-transition-state.rst
 F:	Documentation/rust/native-wave6-cma-area-state.rst
 F:	Documentation/rust/native-wave6-dcache-shrink-state.rst
+F:	Documentation/rust/native-wave6-deferred-probe-state.rst
 F:	Documentation/rust/native-wave6-device-link-state.rst
 F:	Documentation/rust/native-wave6-dma-mapping-sync-state.rst
 F:	Documentation/rust/native-wave6-driver-probe-state.rst

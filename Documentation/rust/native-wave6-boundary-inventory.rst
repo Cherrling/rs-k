@@ -4199,6 +4199,88 @@ ordinary exports. The internal scatter-gather entry and synchronization-policy
 entry, helpers, test controls, and KUnit suite remain unexported. The complete
 C implementation is selected by ``CONFIG_RUST_DMA_MAPPING_SYNC_STATE=n``.
 
+Deferred-probe state
+--------------------
+
+The package document is :doc:`native-wave6-deferred-probe-state`.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - Device-private deferred node and reason layout
+     - Driver core
+     - Shared device-private ABI
+     - Membership, reason, and adjacent lifecycle cases
+   * - Pending list, active list, and mutex
+     - Driver core
+     - Existing queue serialization contract
+     - Add, remove, promotion, SMP4, and KCSAN cases
+   * - Trigger counter and deferred-probe flags
+     - Driver core
+     - Existing concurrent trigger and block contract
+     - Retrigger, block, reset, and build cases
+   * - Timeout value and delayed-work object
+     - Driver core and workqueue
+     - Existing boot timeout and timer delivery
+     - Timeout decision and PREEMPT_RT cases
+   * - Work object and retry work function callback
+     - Driver core and workqueue
+     - Existing asynchronous retry delivery
+     - Retry loop and four-worker cases
+   * - Device reference and PM list movement
+     - Driver core and power management
+     - Existing active-device lifetime and ordering
+     - Queue ownership, runtime-PM, and adjacent cases
+   * - Bus retry and parent locking
+     - Driver core
+     - Existing deferred bus probe contract
+     - Concurrent queue and device lifecycle cases
+   * - Firmware-device-link completion
+     - Driver core
+     - Existing timeout and initcall phases
+     - Timeout transition and adjacent cases
+   * - Reason formatting, allocation, and debugfs iteration
+     - Driver core and debugfs
+     - Existing diagnostic ownership
+     - Reason, bounds, and lock cases
+   * - Boot timeout parameter
+     - Driver core
+     - Existing command-line ABI
+     - Timeout decision and build cases
+   * - Complete C fallback
+     - Driver core
+     - Disabled and C-only builds
+     - Fallback and C-only builds
+   * - Native test controls and KUnit suite
+     - Driver core
+     - Observe stages, failures, and concurrency
+     - Native focused suite
+
+The membership risk is a duplicate queue node or a leaked reason. The
+promotion risk is a pending device that remains stranded after a successful
+driver bind. The retry risk is an early device-reference release or a mutex
+held across bus probing.
+
+The timeout risk is a schedule after expiry or a lost timeout transition. The
+initialization risk is a retry before enable, an early initcall publication, or
+an incomplete firmware-device-link transition.
+
+Rust treats devices, device-private state, list nodes, work objects, and timer
+state as opaque. C helpers preserve the layout, mutex, workqueue, timer,
+reference, PM, bus, firmware-link, diagnostics, and debugfs variants. The 43
+helpers perform one retained operation. They do not select membership,
+duplication, promotion, retry, blocking, dependency, timeout, or initcall
+order.
+
+The dependency-check entry retains its GPL-only export. The other eleven
+production entries, helpers, test controls, and KUnit suite remain unexported.
+The complete C implementation is selected by
+``CONFIG_RUST_DEFERRED_PROBE_STATE=n``.
+
 Pending boundaries
 ------------------
 
@@ -4221,8 +4303,8 @@ Stage P follows the package order in
 :doc:`native-wave6-roadmap`. ``driver-probe-state``, ``device-link-state``,
 ``pm-runtime-state``, and ``sysfs-attribute-state`` have the ownership claims
 recorded above. ``dma-mapping-sync-state`` also has its ownership claim
-recorded above. The remaining Stage P package has no ownership claim in this
-inventory.
+recorded above. ``deferred-probe-state`` has its ownership claim recorded
+above. Stage P now has ownership claims for all six packages.
 
 Review rules
 ------------
