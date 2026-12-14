@@ -4306,6 +4306,12 @@ recorded above. ``dma-mapping-sync-state`` also has its ownership claim
 recorded above. ``deferred-probe-state`` has its ownership claim recorded
 above. Stage P now has ownership claims for all six packages.
 
+The Stage P gate passed and is recorded in :doc:`native-wave6-stage-p`.
+The integrated image selected the six Stage P suites at SMP1 and SMP4.
+All 158 selected cases passed.
+The package matrices retained the fallback, C-only, KASAN, KCSAN,
+PREEMPT_RT, symbol, ABI, and Production evidence recorded above.
+
 Review rules
 ------------
 

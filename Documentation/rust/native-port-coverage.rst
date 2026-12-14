@@ -2199,6 +2199,27 @@ Native deferred-probe state
   clean focused, adjacent, diagnostic, symbol, ABI, documentation, and
   production boot matrix.
 
+Wave 6 Stage P gate
+  Status: ``passed``.
+
+  Evidence: :doc:`native-wave6-stage-p`.
+
+  The six Stage P packages cover driver probe, device links, runtime PM,
+  sysfs attributes, DMA mapping and synchronization, and deferred probing.
+  The integrated Native image enabled only these six suites.
+
+  Test: The image passed 79 cases at SMP1 and 79 at SMP4, for 158 of 158
+  selected integrated cases. The package matrices retain fallback, C-only,
+  KASAN, KCSAN, PREEMPT_RT, symbol, ABI, adjacent, and Production evidence.
+  Production started at both CPU counts and reached the expected
+  missing-root-filesystem panic.
+
+  Risk: A phase-order defect can strand a device, corrupt a link or queue, lose
+  a PM or DMA reference, publish a sysfs callback result early, or select the
+  wrong mapping or retry route. The exit condition is one owned native entry
+  for every selected production path and a clean integrated, fallback,
+  diagnostic, ABI, documentation, and production matrix.
+
 RT-mutex PI transition
   Status: ``migrated``.
 

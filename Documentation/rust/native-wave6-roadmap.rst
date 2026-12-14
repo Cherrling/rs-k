@@ -391,7 +391,10 @@ Stage P moves the shared driver-core and power-management state.
 :doc:`native-wave6-deferred-probe-state`.
 
 All 60 mandatory packages are complete.
-The integrated Stage P gate remains before the mandatory objective closes.
+The integrated Stage P gate passed and is recorded in
+:doc:`native-wave6-stage-p`.
+All ten stage gates are complete.
+The mandatory objective is complete.
 
 .. list-table::
    :header-rows: 1
@@ -421,8 +424,7 @@ The integrated Stage P gate remains before the mandatory objective closes.
 Optional packages
 -----------------
 
-The optional packages run in this order after the mandatory work or when the
-schedule has spare capacity:
+The optional packages run in this order after the completed mandatory work:
 
 1. ``memblock-reservation-state``.
 2. ``page-owner-state``.
