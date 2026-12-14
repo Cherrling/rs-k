@@ -63,6 +63,7 @@
 #include <linux/netdev-lifecycle-rust.h>
 #include <linux/netfilter-hook-state-rust.h>
 #include <linux/netfilter.h>
+#include <linux/netlink-message-state-rust.h>
 #include <linux/napi-lifecycle-rust.h>
 
 #ifdef CONFIG_RUST_BLOCK_REQUEST_MERGE_STATE

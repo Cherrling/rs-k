@@ -532,12 +532,6 @@ enum netlink_validation {
 			    NL_VALIDATE_STRICT_ATTRS |\
 			    NL_VALIDATE_NESTED)
 
-int netlink_rcv_skb(struct sk_buff *skb,
-		    int (*cb)(struct sk_buff *, struct nlmsghdr *,
-			      struct netlink_ext_ack *));
-int nlmsg_notify(struct sock *sk, struct sk_buff *skb, u32 portid,
-		 unsigned int group, int report, gfp_t flags);
-
 int __nla_validate(const struct nlattr *head, int len, int maxtype,
 		   const struct nla_policy *policy, unsigned int validate,
 		   struct netlink_ext_ack *extack);

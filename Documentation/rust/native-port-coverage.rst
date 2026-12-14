@@ -2423,6 +2423,36 @@ Native io_uring request state
   adjacent, diagnostic, symbol, ABI, documentation, and production boot
   matrix.
 
+Native netlink message state
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-wave6-netlink-message-state`.
+
+  Rust directly defines ``__nlmsg_put()``, ``netlink_ack()``,
+  ``netlink_rcv_skb()``, and ``nlmsg_notify()``. Rust owns header construction,
+  ACK payload and rollback selection, extended-ACK admission, request-stream
+  validation, callback handling, request removal, notification reference
+  ordering, and delivery error normalization. C retains socket-buffer,
+  message, extended-ACK, and socket layouts, allocation and tailroom
+  primitives, transport delivery, attribute encoding, warning sites, and the
+  complete fallback. Eighteen narrow helpers expose only those retained
+  operations. All four production entries retain ordinary exports.
+
+  Test: Native, KASAN Native, KCSAN, and PREEMPT_RT run the focused suite at
+  SMP1 and SMP4. Two further KCSAN rounds pass both CPU counts. All seven test
+  configurations pass 412 SMP1 and SMP4 executions across 206 distinct SKB
+  lifecycle, SKB fragment lifecycle, and socket send/receive cases. A GPL
+  external-module probe links with all four ordinary exports. Fallback and
+  C-only retain the complete C implementation.
+
+  Risk: A wrong aligned length can expose partial messages. An incomplete ACK
+  rollback can retain an unpublished skb or lose the original request.
+  Incorrect receive removal can skip or replay a message. Notification
+  reference imbalance can free or leak an skb. The exit condition is one
+  native definition for every selected entry, a complete fallback, balanced
+  ownership, and a clean focused, adjacent, diagnostic, symbol, ABI,
+  documentation, and production boot matrix.
+
 RT-mutex PI transition
   Status: ``migrated``.
 

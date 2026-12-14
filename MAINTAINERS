@@ -19444,6 +19444,7 @@ F:	Documentation/networking/net_cachelines/
 F:	Documentation/process/maintainer-netdev.rst
 F:	Documentation/rust/native-napi-lifecycle.rst
 F:	Documentation/rust/native-netdev-lifecycle.rst
+F:	Documentation/rust/native-wave6-netlink-message-state.rst
 F:	Documentation/rust/native-network-rx-dispatch.rst
 F:	Documentation/rust/native-tcp-connection-core.rst
 F:	Documentation/rust/native-tcp-established-input.rst
@@ -19463,6 +19464,7 @@ F:	include/linux/napi-lifecycle-rust.h
 F:	include/linux/net.h
 F:	include/linux/netdev*
 F:	include/linux/netdev-lifecycle-rust.h
+F:	include/linux/netlink-message-state-rust.h
 F:	include/linux/network-rx-dispatch-rust.h
 F:	include/linux/network-tx-qdisc-rust.h
 F:	include/linux/route-neigh-lifecycle-rust.h
@@ -19496,6 +19498,7 @@ F:	lib/net_utils.c
 F:	lib/random32.c
 F:	lib/tests/napi_lifecycle_kunit.c
 F:	lib/tests/netdev_lifecycle_kunit.c
+F:	lib/tests/test_netlink_message_state.c
 F:	lib/tests/network_rx_dispatch_kunit.c
 F:	lib/tests/network_tx_qdisc_kunit.c
 F:	lib/tests/route_neigh_lifecycle_kunit.c
@@ -19504,11 +19507,13 @@ F:	lib/tests/tcp_established_input_kunit.c
 F:	lib/tests/tcp_state_input_kunit.c
 F:	lib/tests/tcp_v4_receive_kunit.c
 F:	net/
+F:	net/netlink/message_state.c
 F:	rust/Makefile
 F:	rust/helpers/net/
 F:	rust/kernel/napi_lifecycle.rs
 F:	rust/kernel/net/
 F:	rust/kernel/netdev_lifecycle.rs
+F:	rust/kernel/netlink_message_state.rs
 F:	rust/kernel/network_rx_dispatch.rs
 F:	rust/kernel/network_tx_qdisc.rs
 F:	rust/kernel/route_neigh_lifecycle.rs

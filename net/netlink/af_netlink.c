@@ -2164,6 +2164,8 @@ void __netlink_clear_multicast_users(struct sock *ksk, unsigned int group)
 		netlink_update_socket_mc(nlk_sk(sk), group, 0);
 }
 
+#ifndef CONFIG_RUST_NETLINK_MESSAGE_STATE
+
 struct nlmsghdr *
 __nlmsg_put(struct sk_buff *skb, u32 portid, u32 seq, int type, int len, int flags)
 {
@@ -2181,6 +2183,8 @@ __nlmsg_put(struct sk_buff *skb, u32 portid, u32 seq, int type, int len, int fla
 	return nlh;
 }
 EXPORT_SYMBOL(__nlmsg_put);
+
+#endif /* CONFIG_RUST_NETLINK_MESSAGE_STATE */
 
 static size_t
 netlink_ack_tlv_len(struct netlink_sock *nlk, int err,
@@ -2245,6 +2249,24 @@ netlink_ack_tlv_fill(struct sk_buff *skb, const struct nlmsghdr *nlh, int err,
 		WARN_ON(nla_put_u32(skb, NLMSGERR_ATTR_MISS_NEST,
 				    (u8 *)extack->miss_nest - (const u8 *)nlh));
 }
+
+#ifdef CONFIG_RUST_NETLINK_MESSAGE_STATE
+
+size_t
+rust_helper_netlink_message_ack_tlv_len(const struct sk_buff *in_skb, int err,
+					const struct netlink_ext_ack *extack)
+{
+	return netlink_ack_tlv_len(nlk_sk(NETLINK_CB(in_skb).sk), err, extack);
+}
+
+void rust_helper_netlink_message_ack_fill(struct sk_buff *skb,
+					  const struct nlmsghdr *nlh, int err,
+					  const struct netlink_ext_ack *extack)
+{
+	netlink_ack_tlv_fill(skb, nlh, err, extack);
+}
+
+#endif /* CONFIG_RUST_NETLINK_MESSAGE_STATE */
 
 /*
  * It looks a bit ugly.
@@ -2489,6 +2511,8 @@ error_free:
 }
 EXPORT_SYMBOL(__netlink_dump_start);
 
+#ifndef CONFIG_RUST_NETLINK_MESSAGE_STATE
+
 void netlink_ack(struct sk_buff *in_skb, struct nlmsghdr *nlh, int err,
 		 const struct netlink_ext_ack *extack)
 {
@@ -2635,6 +2659,8 @@ int nlmsg_notify(struct sock *sk, struct sk_buff *skb, u32 portid,
 	return err;
 }
 EXPORT_SYMBOL(nlmsg_notify);
+
+#endif /* CONFIG_RUST_NETLINK_MESSAGE_STATE */
 
 #ifdef CONFIG_PROC_FS
 struct nl_seq_iter {

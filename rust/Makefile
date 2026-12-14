@@ -1059,6 +1059,11 @@ rust_non_gpl_exports := \
 
 # Rust-defined production symbols that must not receive automatic exports.
 rust_unexported_symbols := \
+	rust_netlink_message_test_reset \
+	rust_netlink_message_test_count \
+	rust_netlink_message_test_failure_count \
+	rust_netlink_message_test_fail_next \
+	rust_netlink_message_test_stage \
 	io_req_ref_inc_not_zero \
 	io_req_ref_put_and_test_atomic \
 	io_req_ref_put_and_test \
@@ -3052,6 +3057,13 @@ rust_non_gpl_exports += \
 	nf_unregister_net_hook \
 	nf_register_net_hooks \
 	nf_unregister_net_hooks
+
+# Preserve the ordinary export class of native netlink message entries.
+rust_non_gpl_exports += \
+	__nlmsg_put \
+	netlink_ack \
+	netlink_rcv_skb \
+	nlmsg_notify
 
 # Preserve the ordinary export class of native BIO vector entries.
 rust_non_gpl_exports += \

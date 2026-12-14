@@ -5190,6 +5190,30 @@ config RUST_BLOCK_MQ_TAG_STATE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_NETLINK_MESSAGE_STATE
+	bool "Rust implementation of netlink message state"
+	depends on RUST && NET
+	default y
+	help
+	  Use Rust to directly define netlink message header construction,
+	  acknowledgment, receive-stream validation, and notification
+	  delivery selection.
+
+	  Rust owns ACK capture and payload selection, extended-ACK admission,
+	  allocation rollback, request validation, callback result handling,
+	  request removal, multicast and report ordering, and delivery error
+	  normalization.
+
+	  C retains socket-buffer storage and transport delivery, extended-ACK
+	  encoding, netlink socket layout, and callback and user ABI
+	  boundaries.
+
+	  The complete C implementation remains available when this option is
+	  disabled.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_IPV6_TRANSPORT_STATE
 	bool "Rust implementation of IPv6 transport dispatcher state"
 	depends on RUST && IPV6

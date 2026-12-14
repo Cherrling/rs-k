@@ -4698,6 +4698,82 @@ eventpoll cases. Production SMP1 and SMP4 reached the expected
 missing-root-filesystem panic. Native C retains the 11 helpers and no selected
 production entry, and modpost rejects imports of all seven entries.
 
+Netlink message state
+---------------------
+
+The package document is :doc:`native-wave6-netlink-message-state`.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - ``sk_buff``, ``nlmsghdr``, and ``nlmsgerr`` layouts
+     - Networking and UAPI
+     - Shared on-wire and socket-buffer message format
+     - Header, ACK payload, and fallback cases
+   * - Netlink socket and callback context
+     - Networking
+     - Existing socket ownership and input callback ABI
+     - Real-socket ACK, notify, and receive cases
+   * - Socket-buffer allocation and tailroom
+     - Networking memory primitives
+     - Existing allocation and linear-data contract
+     - Construction and ACK failure rollback
+   * - Tail, put, pull, length, and free operations
+     - Networking memory primitives
+     - Existing linear-data movement and final release
+     - Aligned messages and concurrent construction
+   * - Socket-buffer user reference
+     - Refcount
+     - Existing notification fan-out ownership
+     - Multicast/report sequencing and adjacent suites
+   * - Capped-ACK flag
+     - Netlink socket
+     - Existing per-socket ACK ABI selection
+     - Capped and uncapped ACK cases
+   * - Extended-ACK length and fill
+     - Netlink policy and UAPI
+     - Existing attribute and policy encoding
+     - Extended ACK, warning, and adjacent socket cases
+   * - Unicast and multicast transmission
+     - Networking
+     - Existing destination lookup and queueing
+     - ACK, notify, held-reference, and error cases
+   * - Socket error publication
+     - Networking
+     - Existing ``sk_err`` and error-report callback
+     - ACK allocation failure and KCSAN runs
+   * - Complete C fallback
+     - Networking
+     - Disabled and C-only builds
+     - Fallback and C-only builds
+   * - Native test controls and KUnit suite
+     - Networking
+     - Observe failures, stages, and concurrency
+     - Native focused suite
+
+Rust treats socket buffers, netlink sockets, message headers, extended-ACK
+records, and callbacks as opaque outside the retained headers. Eighteen C
+helpers preserve one allocation, movement, context, flag, encoding,
+transmission, or error operation each. They do not select message admission,
+ACK layout, rollback, receive validation, request removal, or notification
+ordering.
+
+The four production entries retain ordinary exports. Helpers, test controls,
+and the KUnit suite remain unexported. The complete C implementation is
+selected by ``CONFIG_RUST_NETLINK_MESSAGE_STATE=n``.
+
+The construction risk is an incorrect aligned length or tailroom decision.
+The ACK risk is an incomplete capped or uncapped message and failed rollback.
+The receive risk is callback admission for an invalid message or removal of
+the wrong length. The notification risk is an unbalanced socket-buffer
+reference or overwritten delivery error. The exit condition is one native
+definition for every selected entry, a complete fallback, balanced message
+ownership, and a clean validation matrix.
+
 Pending boundaries
 ------------------
 
@@ -4744,8 +4820,19 @@ subsystems. C retains the request and atomic layouts, flag and warning
 primitives, io-wq, task-work, linked-request, and completion policy. Eleven
 helpers expose one retained primitive each. Native, fallback, C-only, KASAN,
 KCSAN, PREEMPT_RT, symbol, ABI, and Production evidence is recorded after the
-package matrix. The fifth optional package is complete. The next optional
-package is ``netlink-message-state``.
+package matrix. The fifth optional package is complete.
+
+The sixth optional package, ``netlink-message-state``, moves message
+construction, acknowledgment, request-stream validation, and notification
+selection to Rust. It owns size and alignment decisions, capped and uncapped
+ACK layout, partial-ACK rollback, callback result handling, message removal,
+multicast and report ordering, and delivery error normalization. C retains
+message, socket, callback, and extended-ACK layouts, socket-buffer and
+transmission primitives, policy encoding, and the complete fallback. Eighteen
+helpers expose one retained primitive each. Native, fallback, C-only, KASAN,
+KCSAN, PREEMPT_RT, symbol, ABI, and Production evidence is recorded after the
+package matrix. The sixth optional package is complete. The next optional
+package is ``xdp-action-state``.
 
 Review rules
 ------------

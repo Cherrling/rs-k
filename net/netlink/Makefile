@@ -4,6 +4,7 @@
 #
 
 obj-y  				:= af_netlink.o genetlink.o policy.o
+obj-$(CONFIG_RUST_NETLINK_MESSAGE_STATE) += message_state.o
 
 obj-$(CONFIG_NETLINK_DIAG)	+= netlink_diag.o
 netlink_diag-y			:= diag.o

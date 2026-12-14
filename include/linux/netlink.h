@@ -2,10 +2,10 @@
 #ifndef __LINUX_NETLINK_H
 #define __LINUX_NETLINK_H
 
-
 #include <linux/capability.h>
-#include <linux/skbuff.h>
 #include <linux/export.h>
+#include <linux/netlink-message-state-rust.h>
+#include <linux/skbuff.h>
 #include <net/scm.h>
 #include <uapi/linux/netlink.h>
 
@@ -221,8 +221,6 @@ void netlink_kernel_release(struct sock *sk);
 int __netlink_change_ngroups(struct sock *sk, unsigned int groups);
 int netlink_change_ngroups(struct sock *sk, unsigned int groups);
 void __netlink_clear_multicast_users(struct sock *sk, unsigned int group);
-void netlink_ack(struct sk_buff *in_skb, struct nlmsghdr *nlh, int err,
-		 const struct netlink_ext_ack *extack);
 int netlink_has_listeners(struct sock *sk, unsigned int group);
 bool netlink_strict_get_check(struct sk_buff *skb);
 
@@ -313,9 +311,6 @@ struct netlink_notify {
 	u32 portid;
 	int protocol;
 };
-
-struct nlmsghdr *
-__nlmsg_put(struct sk_buff *skb, u32 portid, u32 seq, int type, int len, int flags);
 
 struct netlink_dump_control {
 	int (*start)(struct netlink_callback *);

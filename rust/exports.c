@@ -26,6 +26,7 @@
 #endif
 
 #define EXPORT_SYMBOL_RUST_GPL(sym) extern int sym; EXPORT_SYMBOL_GPL(sym)
+#define DEFINE_RUST_EXPORTED(sym) extern int sym
 
 #include "exports_core_generated.h"
 #include "exports_bindings_generated.h"
@@ -128,6 +129,19 @@ void nf_unregister_net_hooks(struct net *net, const struct nf_hook_ops *reg,
 EXPORT_SYMBOL(nf_unregister_net_hooks);
 
 #endif /* CONFIG_RUST_NETFILTER_HOOK_STATE */
+
+#ifdef CONFIG_RUST_NETLINK_MESSAGE_STATE
+
+DEFINE_RUST_EXPORTED(__nlmsg_put);
+EXPORT_SYMBOL(__nlmsg_put);
+DEFINE_RUST_EXPORTED(netlink_ack);
+EXPORT_SYMBOL(netlink_ack);
+DEFINE_RUST_EXPORTED(netlink_rcv_skb);
+EXPORT_SYMBOL(netlink_rcv_skb);
+DEFINE_RUST_EXPORTED(nlmsg_notify);
+EXPORT_SYMBOL(nlmsg_notify);
+
+#endif /* CONFIG_RUST_NETLINK_MESSAGE_STATE */
 
 // For modules using `rust/build_error.rs`.
 #ifdef CONFIG_RUST_BUILD_ASSERT_ALLOW
