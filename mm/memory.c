@@ -73,6 +73,7 @@
 #include <linux/dax.h>
 #include <linux/oom.h>
 #include <linux/numa.h>
+#include <linux/page-table-map-state-rust.h>
 #include <linux/page-fault-core-rust.h>
 #include <linux/perf_event.h>
 #include <linux/ptrace.h>
@@ -2409,6 +2410,17 @@ void zap_special_vma_range(struct vm_area_struct *vma, unsigned long address,
 }
 EXPORT_SYMBOL_GPL(zap_special_vma_range);
 
+#ifdef __HAVE_PFNMAP_TRACKING
+void pfnmap_track_ctx_release(struct kref *ref)
+{
+	struct pfnmap_track_ctx *ctx =
+		container_of(ref, struct pfnmap_track_ctx, kref);
+
+	pfnmap_untrack(ctx->pfn, ctx->size);
+	kfree(ctx);
+}
+#endif
+
 static pmd_t *walk_to_pmd(struct mm_struct *mm, unsigned long addr)
 {
 	pgd_t *pgd;
@@ -2440,6 +2452,554 @@ pte_t *get_locked_pte(struct mm_struct *mm, unsigned long addr,
 		return NULL;
 	return pte_alloc_map_lock(mm, pmd, addr, ptl);
 }
+
+#ifdef CONFIG_RUST_PAGE_TABLE_MAP_STATE
+
+unsigned long
+rust_helper_page_table_map_vma_start(const struct vm_area_struct *vma)
+{
+	return vma->vm_start;
+}
+
+unsigned long
+rust_helper_page_table_map_vma_end(const struct vm_area_struct *vma)
+{
+	return vma->vm_end;
+}
+
+struct mm_struct *
+rust_helper_page_table_map_vma_mm(const struct vm_area_struct *vma)
+{
+	return vma->vm_mm;
+}
+
+struct vm_area_struct *
+rust_helper_page_table_map_vmf_vma(const struct vm_fault *vmf)
+{
+	return vmf->vma;
+}
+
+unsigned long rust_helper_page_table_map_vmf_address(const struct vm_fault *vmf)
+{
+	return vmf->address;
+}
+
+unsigned long
+rust_helper_page_table_map_vma_pages(const struct vm_area_struct *vma)
+{
+	return vma_pages(vma);
+}
+
+unsigned long
+rust_helper_page_table_map_vma_start_pgoff(const struct vm_area_struct *vma)
+{
+	return vma_start_pgoff(vma);
+}
+
+pgprot_t
+rust_helper_page_table_map_vma_page_prot(const struct vm_area_struct *vma)
+{
+	return vma->vm_page_prot;
+}
+
+bool rust_helper_page_table_map_vma_is_pfnmap(const struct vm_area_struct *vma)
+{
+	return vma_test_any(vma, VMA_PFNMAP_BIT);
+}
+
+bool rust_helper_page_table_map_vma_is_mixedmap(const struct vm_area_struct *vma)
+{
+	return vma_test_any(vma, VMA_MIXEDMAP_BIT);
+}
+
+bool rust_helper_page_table_map_vma_is_cow(const struct vm_area_struct *vma)
+{
+	return vma_is_cow_mapping(vma);
+}
+
+bool rust_helper_page_table_map_vma_is_io(const struct vm_area_struct *vma)
+{
+	return vma_test_any(vma, VMA_IO_BIT);
+}
+
+bool rust_helper_page_table_map_vma_is_fsdax(const struct vm_area_struct *vma)
+{
+	return vma_is_fsdax((struct vm_area_struct *)vma);
+}
+
+bool
+rust_helper_page_table_map_vma_has_write_or_maywrite(const struct vm_area_struct *vma)
+{
+	return vma_test_any(vma, VMA_WRITE_BIT, VMA_MAYWRITE_BIT);
+}
+
+bool
+rust_helper_page_table_map_vma_has_pfn_mkwrite(const struct vm_area_struct *vma)
+{
+	return vma->vm_ops && vma->vm_ops->pfn_mkwrite;
+}
+
+void rust_helper_page_table_map_vma_set_mixedmap(struct vm_area_struct *vma)
+{
+	vma_set_flags(vma, VMA_MIXEDMAP_BIT);
+}
+
+void rust_helper_page_table_map_vma_set_remap_flags(struct vm_area_struct *vma)
+{
+	vma_set_flags_mask(vma, VMA_REMAP_FLAGS);
+}
+
+void rust_helper_page_table_map_vma_set_pgoff(struct vm_area_struct *vma,
+					      unsigned long pgoff)
+{
+	vma->vm_pgoff = pgoff;
+}
+
+bool rust_helper_page_table_map_range_in_vma(const struct vm_area_struct *vma,
+					     unsigned long start,
+					     unsigned long end)
+{
+	return range_in_vma(vma, start, end);
+}
+
+struct pfnmap_track_ctx *
+rust_helper_page_table_map_vma_track_ctx(const struct vm_area_struct *vma)
+{
+	return vma->pfnmap_track_ctx;
+}
+
+void rust_helper_page_table_map_vma_set_track_ctx(struct vm_area_struct *vma,
+						  struct pfnmap_track_ctx *ctx)
+{
+	vma->pfnmap_track_ctx = ctx;
+}
+
+unsigned long
+rust_helper_page_table_map_desc_start(const struct vm_area_desc *desc)
+{
+	return desc->start;
+}
+
+unsigned long
+rust_helper_page_table_map_desc_end(const struct vm_area_desc *desc)
+{
+	return desc->end;
+}
+
+struct mm_struct *
+rust_helper_page_table_map_desc_mm(const struct vm_area_desc *desc)
+{
+	return desc->mm;
+}
+
+bool rust_helper_page_table_map_desc_is_pfnmap(const struct vm_area_desc *desc)
+{
+	return vma_desc_test(desc, VMA_PFNMAP_BIT);
+}
+
+bool rust_helper_page_table_map_desc_is_mixedmap(const struct vm_area_desc *desc)
+{
+	return vma_desc_test(desc, VMA_MIXEDMAP_BIT);
+}
+
+bool rust_helper_page_table_map_desc_is_cow(const struct vm_area_desc *desc)
+{
+	return vma_desc_is_cow_mapping((struct vm_area_desc *)desc);
+}
+
+void rust_helper_page_table_map_desc_set_mixedmap(struct vm_area_desc *desc)
+{
+	vma_desc_set_flags(desc, VMA_MIXEDMAP_BIT);
+}
+
+void rust_helper_page_table_map_desc_set_remap_flags(struct vm_area_desc *desc)
+{
+	vma_desc_set_flags_mask(desc, VMA_REMAP_FLAGS);
+}
+
+void rust_helper_page_table_map_desc_set_pgoff(struct vm_area_desc *desc,
+					       unsigned long pgoff)
+{
+	desc->pgoff = pgoff;
+}
+
+bool rust_helper_page_table_map_range_in_desc(const struct vm_area_desc *desc,
+					      unsigned long start,
+					      unsigned long end)
+{
+	return range_in_vma_desc(desc, start, end);
+}
+
+void
+rust_helper_page_table_map_remap_action(const struct vm_area_desc *desc,
+					struct rust_page_table_map_remap_action *action)
+{
+	action->start = desc->action.remap.start;
+	action->pfn = desc->action.remap.start_pfn;
+	action->size = desc->action.remap.size;
+	action->prot = desc->action.remap.pgprot;
+}
+
+void
+rust_helper_page_table_map_kernel_pages_action(const struct vm_area_desc *desc,
+					       struct rust_page_table_map_kernel_pages *action)
+{
+	action->start = desc->action.map_kernel.start;
+	action->pages = desc->action.map_kernel.pages;
+	action->nr_pages = desc->action.map_kernel.nr_pages;
+}
+
+bool rust_helper_page_table_map_mm_forbids_zeropage(const struct mm_struct *mm)
+{
+	return mm_forbids_zeropage(mm);
+}
+
+struct folio *rust_helper_page_table_map_page_folio(struct page *page)
+{
+	return page_folio(page);
+}
+
+int rust_helper_page_table_map_folio_ref_count(struct folio *folio)
+{
+	return folio_ref_count(folio);
+}
+
+bool rust_helper_page_table_map_is_zero_folio(const struct folio *folio)
+{
+	return is_zero_folio(folio);
+}
+
+bool rust_helper_page_table_map_folio_test_anon(const struct folio *folio)
+{
+	return folio_test_anon(folio);
+}
+
+bool rust_helper_page_table_map_page_has_type(const struct page *page)
+{
+	return page_has_type(page);
+}
+
+void rust_helper_page_table_map_flush_dcache_folio(struct folio *folio)
+{
+	flush_dcache_folio(folio);
+}
+
+void rust_helper_page_table_map_folio_get(struct folio *folio)
+{
+	folio_get(folio);
+}
+
+unsigned long rust_helper_page_table_map_page_to_pfn(struct page *page)
+{
+	return page_to_pfn(page);
+}
+
+struct page *rust_helper_page_table_map_pfn_to_page(unsigned long pfn)
+{
+	return pfn_to_page(pfn);
+}
+
+bool rust_helper_page_table_map_pfn_valid(unsigned long pfn)
+{
+	return pfn_valid(pfn);
+}
+
+bool rust_helper_page_table_map_is_zero_pfn(unsigned long pfn)
+{
+	return is_zero_pfn(pfn);
+}
+
+bool rust_helper_page_table_map_pfn_modify_allowed(unsigned long pfn,
+						   pgprot_t prot)
+{
+	return pfn_modify_allowed(pfn, prot);
+}
+
+pte_t rust_helper_page_table_map_mk_pte(struct page *page, pgprot_t prot)
+{
+	return mk_pte(page, prot);
+}
+
+int rust_helper_page_table_map_mm_counter_file(struct folio *folio)
+{
+	return mm_counter_file(folio);
+}
+
+void rust_helper_page_table_map_inc_mm_counter(struct mm_struct *mm,
+					       int counter)
+{
+	inc_mm_counter(mm, counter);
+}
+
+void
+rust_helper_page_table_map_folio_add_file_rmap_pte(struct folio *folio,
+						   struct page *page,
+						   struct vm_area_struct *vma)
+{
+	folio_add_file_rmap_pte(folio, page, vma);
+}
+
+pgd_t *rust_helper_page_table_map_pgd_offset(struct mm_struct *mm,
+					     unsigned long addr)
+{
+	return pgd_offset(mm, addr);
+}
+
+unsigned long rust_helper_page_table_map_pgd_addr_end(unsigned long addr,
+						      unsigned long end)
+{
+	return pgd_addr_end(addr, end);
+}
+
+p4d_t *rust_helper_page_table_map_p4d_alloc(struct mm_struct *mm, pgd_t *pgd,
+					    unsigned long addr)
+{
+	return p4d_alloc(mm, pgd, addr);
+}
+
+unsigned long rust_helper_page_table_map_p4d_addr_end(unsigned long addr,
+						      unsigned long end)
+{
+	return p4d_addr_end(addr, end);
+}
+
+pud_t *rust_helper_page_table_map_pud_alloc(struct mm_struct *mm, p4d_t *p4d,
+					    unsigned long addr)
+{
+	return pud_alloc(mm, p4d, addr);
+}
+
+unsigned long rust_helper_page_table_map_pud_addr_end(unsigned long addr,
+						      unsigned long end)
+{
+	return pud_addr_end(addr, end);
+}
+
+pmd_t *rust_helper_page_table_map_pmd_alloc(struct mm_struct *mm, pud_t *pud,
+					    unsigned long addr)
+{
+	return pmd_alloc(mm, pud, addr);
+}
+
+unsigned long rust_helper_page_table_map_pmd_addr_end(unsigned long addr,
+						      unsigned long end)
+{
+	return pmd_addr_end(addr, end);
+}
+
+bool rust_helper_page_table_map_pmd_trans_huge(const pmd_t *pmd)
+{
+	return pmd_trans_huge(*pmd);
+}
+
+bool rust_helper_page_table_map_ensure_pte(struct mm_struct *mm, pmd_t *pmd)
+{
+	return unlikely(pmd_none(*pmd)) && __pte_alloc(mm, pmd);
+}
+
+struct rust_page_table_map_pte_map
+rust_helper_page_table_map_pte_alloc_map_lock(struct mm_struct *mm, pmd_t *pmd,
+					      unsigned long addr)
+{
+	struct rust_page_table_map_pte_map map = {};
+
+	map.pte = pte_alloc_map_lock(mm, pmd, addr, &map.ptl);
+	return map;
+}
+
+struct rust_page_table_map_pte_map
+rust_helper_page_table_map_pte_offset_map_lock(struct mm_struct *mm, pmd_t *pmd,
+					       unsigned long addr)
+{
+	struct rust_page_table_map_pte_map map = {};
+
+	map.pte = pte_offset_map_lock(mm, pmd, addr, &map.ptl);
+	return map;
+}
+
+void
+rust_helper_page_table_map_pte_unmap_unlock(struct rust_page_table_map_pte_map *map)
+{
+	pte_unmap_unlock(map->pte, map->ptl);
+}
+
+unsigned long rust_helper_page_table_map_pte_index(unsigned long addr)
+{
+	return pte_index(addr);
+}
+
+unsigned long rust_helper_page_table_map_ptrs_per_pte(void)
+{
+	return PTRS_PER_PTE;
+}
+
+pte_t rust_helper_page_table_map_ptep_get(const pte_t *pte)
+{
+	return ptep_get((pte_t *)pte);
+}
+
+bool rust_helper_page_table_map_pte_none(pte_t pte)
+{
+	return pte_none(pte);
+}
+
+unsigned long rust_helper_page_table_map_pte_pfn(pte_t pte)
+{
+	return pte_pfn(pte);
+}
+
+void rust_helper_page_table_map_set_pte_at(struct mm_struct *mm,
+					   unsigned long addr, pte_t *pte,
+					   pte_t value)
+{
+	set_pte_at(mm, addr, pte, value);
+}
+
+int rust_helper_page_table_map_ptep_set_access_flags(struct vm_area_struct *vma,
+						     unsigned long addr,
+						     pte_t *pte, pte_t value,
+						     int dirty)
+{
+	return ptep_set_access_flags(vma, addr, pte, value, dirty);
+}
+
+void rust_helper_page_table_map_update_mmu_cache(struct vm_area_struct *vma,
+						 unsigned long addr, pte_t *pte)
+{
+	update_mmu_cache(vma, addr, pte);
+}
+
+pte_t rust_helper_page_table_map_pte_mkspecial(pte_t pte)
+{
+	return pte_mkspecial(pte);
+}
+
+pte_t rust_helper_page_table_map_pfn_pte(unsigned long pfn, pgprot_t prot)
+{
+	return pfn_pte(pfn, prot);
+}
+
+pte_t rust_helper_page_table_map_pte_mkyoung(pte_t pte)
+{
+	return pte_mkyoung(pte);
+}
+
+pte_t rust_helper_page_table_map_maybe_mkwrite(pte_t pte,
+					       struct vm_area_struct *vma)
+{
+	return maybe_mkwrite(pte, vma);
+}
+
+pte_t rust_helper_page_table_map_pte_mkdirty(pte_t pte)
+{
+	return pte_mkdirty(pte);
+}
+
+void rust_helper_page_table_map_lazy_mmu_mode_enable(void)
+{
+	lazy_mmu_mode_enable();
+}
+
+void rust_helper_page_table_map_lazy_mmu_mode_disable(void)
+{
+	lazy_mmu_mode_disable();
+}
+
+void rust_helper_page_table_map_flush_cache_range(struct vm_area_struct *vma,
+						  unsigned long start,
+						  unsigned long end)
+{
+	flush_cache_range(vma, start, end);
+}
+
+void rust_helper_page_table_map_zap_vma_range(struct vm_area_struct *vma,
+					      unsigned long start,
+					      unsigned long size)
+{
+	zap_vma_range(vma, start, size);
+}
+
+bool rust_helper_page_table_map_pte_special_supported(void)
+{
+	return IS_ENABLED(CONFIG_ARCH_HAS_PTE_SPECIAL);
+}
+
+int rust_helper_page_table_map_pfnmap_track(unsigned long pfn,
+					    unsigned long size, pgprot_t *prot)
+{
+	return pfnmap_track(pfn, size, prot);
+}
+
+int rust_helper_page_table_map_pfnmap_setup_cachemode(unsigned long pfn,
+						      unsigned long size,
+						      pgprot_t *prot)
+{
+	return pfnmap_setup_cachemode(pfn, size, prot);
+}
+
+void rust_helper_page_table_map_pfnmap_setup_cachemode_pfn(unsigned long pfn,
+							   pgprot_t *prot)
+{
+	pfnmap_setup_cachemode_pfn(pfn, prot);
+}
+
+void rust_helper_page_table_map_pfnmap_untrack(unsigned long pfn,
+					       unsigned long size)
+{
+	pfnmap_untrack(pfn, size);
+}
+
+struct pfnmap_track_ctx *rust_helper_page_table_map_track_ctx_alloc(void)
+{
+	return kmalloc_obj(struct pfnmap_track_ctx);
+}
+
+void rust_helper_page_table_map_track_ctx_init(struct pfnmap_track_ctx *ctx,
+					       unsigned long pfn,
+					       unsigned long size)
+{
+	ctx->pfn = pfn;
+	ctx->size = size;
+	kref_init(&ctx->kref);
+}
+
+void rust_helper_page_table_map_track_ctx_put(struct pfnmap_track_ctx *ctx)
+{
+	kref_put(&ctx->kref, pfnmap_track_ctx_release);
+}
+
+unsigned long rust_helper_page_table_map_page_align(unsigned long size)
+{
+	return PAGE_ALIGN(size);
+}
+
+bool rust_helper_page_table_map_mmap_read_trylock(struct mm_struct *mm)
+{
+	return mmap_read_trylock(mm);
+}
+
+bool rust_helper_page_table_map_warn_on_once(bool condition)
+{
+	return WARN_ON_ONCE(condition);
+}
+
+void rust_helper_page_table_map_vm_warn_on_once(bool condition)
+{
+	VM_WARN_ON_ONCE(condition);
+}
+
+void rust_helper_page_table_map_bug_on(bool condition)
+{
+	BUG_ON(condition);
+}
+
+bool
+rust_helper_page_table_map_vma_has_remap_flags(const struct vm_area_struct *vma)
+{
+	return vma_test_all_mask(vma, VMA_REMAP_FLAGS);
+}
+
+#else /* !CONFIG_RUST_PAGE_TABLE_MAP_STATE */
 
 static bool vm_mixed_zeropage_allowed(struct vm_area_struct *vma)
 {
@@ -2654,7 +3214,6 @@ int vm_insert_pages(struct vm_area_struct *vma, unsigned long addr,
 	/* Defer page refcount checking till we're about to map that page. */
 	return insert_pages(vma, addr, pages, num, vma->vm_page_prot);
 }
-EXPORT_SYMBOL(vm_insert_pages);
 
 int map_kernel_pages_prepare(struct vm_area_desc *desc)
 {
@@ -2675,7 +3234,6 @@ int map_kernel_pages_prepare(struct vm_area_desc *desc)
 
 	return 0;
 }
-EXPORT_SYMBOL(map_kernel_pages_prepare);
 
 int map_kernel_pages_complete(struct vm_area_struct *vma,
 			      struct mmap_action *action)
@@ -2687,7 +3245,6 @@ int map_kernel_pages_complete(struct vm_area_struct *vma,
 			    action->map_kernel.pages,
 			    &nr_pages, vma->vm_page_prot);
 }
-EXPORT_SYMBOL(map_kernel_pages_complete);
 
 /**
  * vm_insert_page - insert single page into user vma
@@ -2731,7 +3288,6 @@ int vm_insert_page(struct vm_area_struct *vma, unsigned long addr,
 	}
 	return insert_page(vma, addr, page, vma->vm_page_prot, false);
 }
-EXPORT_SYMBOL(vm_insert_page);
 
 /*
  * __vm_map_pages - maps range of kernel pages into user vma
@@ -2786,7 +3342,6 @@ int vm_map_pages(struct vm_area_struct *vma, struct page **pages,
 {
 	return __vm_map_pages(vma, pages, num, vma_start_pgoff(vma));
 }
-EXPORT_SYMBOL(vm_map_pages);
 
 /**
  * vm_map_pages_zero - map range of kernel pages starts with zero offset
@@ -2806,7 +3361,6 @@ int vm_map_pages_zero(struct vm_area_struct *vma, struct page **pages,
 {
 	return __vm_map_pages(vma, pages, num, 0);
 }
-EXPORT_SYMBOL(vm_map_pages_zero);
 
 static vm_fault_t insert_pfn(struct vm_area_struct *vma, unsigned long addr,
 			unsigned long pfn, pgprot_t prot, bool mkwrite)
@@ -2917,7 +3471,6 @@ vm_fault_t vmf_insert_pfn_prot(struct vm_area_struct *vma, unsigned long addr,
 
 	return insert_pfn(vma, addr, pfn, pgprot, false);
 }
-EXPORT_SYMBOL(vmf_insert_pfn_prot);
 
 /**
  * vmf_insert_pfn - insert single pfn into user vma
@@ -2944,7 +3497,6 @@ vm_fault_t vmf_insert_pfn(struct vm_area_struct *vma, unsigned long addr,
 {
 	return vmf_insert_pfn_prot(vma, addr, pfn, vma->vm_page_prot);
 }
-EXPORT_SYMBOL(vmf_insert_pfn);
 
 static bool vm_mixed_ok(struct vm_area_struct *vma, unsigned long pfn,
 			bool mkwrite)
@@ -3024,14 +3576,12 @@ vm_fault_t vmf_insert_page_mkwrite(struct vm_fault *vmf, struct page *page,
 
 	return VM_FAULT_NOPAGE;
 }
-EXPORT_SYMBOL_GPL(vmf_insert_page_mkwrite);
 
 vm_fault_t vmf_insert_mixed(struct vm_area_struct *vma, unsigned long addr,
 		unsigned long pfn)
 {
 	return __vm_insert_mixed(vma, addr, pfn, false);
 }
-EXPORT_SYMBOL(vmf_insert_mixed);
 
 /*
  *  If the insertion of PTE failed because someone else already added a
@@ -3232,14 +3782,6 @@ static inline struct pfnmap_track_ctx *pfnmap_track_ctx_alloc(unsigned long pfn,
 	return ctx;
 }
 
-void pfnmap_track_ctx_release(struct kref *ref)
-{
-	struct pfnmap_track_ctx *ctx = container_of(ref, struct pfnmap_track_ctx, kref);
-
-	pfnmap_untrack(ctx->pfn, ctx->size);
-	kfree(ctx);
-}
-
 static int remap_pfn_range_track(struct vm_area_struct *vma, unsigned long addr,
 		unsigned long pfn, unsigned long size, pgprot_t prot)
 {
@@ -3351,7 +3893,6 @@ int remap_pfn_range(struct vm_area_struct *vma, unsigned long addr,
 
 	return do_remap_pfn_range(vma, addr, pfn, size, prot);
 }
-EXPORT_SYMBOL(remap_pfn_range);
 
 int remap_pfn_range_complete(struct vm_area_struct *vma,
 			     struct mmap_action *action)
@@ -3363,6 +3904,20 @@ int remap_pfn_range_complete(struct vm_area_struct *vma,
 
 	return do_remap_pfn_range(vma, start, pfn, size, prot);
 }
+
+#endif /* !CONFIG_RUST_PAGE_TABLE_MAP_STATE */
+
+EXPORT_SYMBOL(map_kernel_pages_prepare);
+EXPORT_SYMBOL(map_kernel_pages_complete);
+EXPORT_SYMBOL(vm_insert_page);
+EXPORT_SYMBOL(vm_insert_pages);
+EXPORT_SYMBOL(vm_map_pages);
+EXPORT_SYMBOL(vm_map_pages_zero);
+EXPORT_SYMBOL(vmf_insert_pfn_prot);
+EXPORT_SYMBOL(vmf_insert_pfn);
+EXPORT_SYMBOL_GPL(vmf_insert_page_mkwrite);
+EXPORT_SYMBOL(vmf_insert_mixed);
+EXPORT_SYMBOL(remap_pfn_range);
 
 static int __simple_ioremap_prep(unsigned long vm_len, pgoff_t vm_pgoff,
 				 phys_addr_t start_phys, unsigned long size,

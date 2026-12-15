@@ -1168,6 +1168,25 @@ rust_unexported_symbols := \
 	rust_page_table_walk_state_test_fail_next \
 	rust_page_table_walk_state_test_failures \
 	rust_page_table_walk_state_test_count \
+	map_kernel_pages_prepare \
+	map_kernel_pages_complete \
+	vm_insert_page \
+	vm_insert_pages \
+	vm_map_pages \
+	vm_map_pages_zero \
+	vmf_insert_pfn_prot \
+	vmf_insert_pfn \
+	vmf_insert_page_mkwrite \
+	vmf_insert_mixed \
+	vmf_insert_mixed_mkwrite \
+	remap_pfn_range_prepare \
+	remap_pfn_range_complete \
+	remap_pfn_range \
+	rust_page_table_map_state_test_reset \
+	rust_page_table_map_state_test_fail_next \
+	rust_page_table_map_state_test_fail_remap_after \
+	rust_page_table_map_state_test_failures \
+	rust_page_table_map_state_test_count \
 	do_xdp_generic \
 	generic_xdp_tx \
 	rust_xdp_action_test_plan \

@@ -308,6 +308,18 @@ completed closures. An open adapter is not counted as a direct native entry.
        Fallback and non-direct KASAN retain complete C implementations. C-only
        retains all nine complete implementations. The separate
        ``folio_walk_start()`` lifetime boundary remains in C.
+   * - Page-table mappings (closed)
+     - ``map_kernel_pages*()``, ``vm_insert_page*()``, ``vm_map_pages*()``,
+       ``vmf_insert_pfn*()``, ``vmf_insert_page_mkwrite()``,
+       ``vmf_insert_mixed*()``, and ``remap_pfn_range*()``.
+     - Wave 7 directly defines the fourteen selected entries in Rust. Native
+       and Production C objects have no selected entry and retain 94 narrow
+       VMA, page, page-table, PTE, PFN, tracking, cache, and rollback helpers.
+       Fallback and non-direct KASAN retain complete C implementations. C-only
+       retains all fourteen complete implementations. The existing eleven
+       exports and three unexported classes remain unchanged. Shared
+       ``get_locked_pte()`` and ``pfnmap_track_ctx_release()`` primitives
+       remain in C.
    * - Signal control
      - Inline ``signal_wake_up()``, ``ptrace_signal_wake_up()``,
        ``retarget_shared_pending()``, and ``synchronize_group_exit()``.

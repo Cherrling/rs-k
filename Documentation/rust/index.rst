@@ -245,6 +245,7 @@ more details.
     native-wave7-maple-tree-entry-state
     native-wave7-xarray-entry-state
     native-wave7-page-table-walk-state
+    native-wave7-page-table-map-state
     native-wave7-stage-b
     native-wave7-roadmap
     native-wave6-seccomp-filter-state

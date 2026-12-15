@@ -12661,6 +12661,54 @@ Native page-table walk state
   adjacent, diagnostic, object, symbol, ABI, disassembly, documentation, and
   production-boot evidence.
 
+Native page-table map state
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-wave7-page-table-map-state`.
+
+  Rust directly defines ``map_kernel_pages_prepare()``,
+  ``map_kernel_pages_complete()``, ``vm_insert_page()``,
+  ``vm_insert_pages()``, ``vm_map_pages()``, ``vm_map_pages_zero()``,
+  ``vmf_insert_pfn_prot()``, ``vmf_insert_pfn()``,
+  ``vmf_insert_page_mkwrite()``, ``vmf_insert_mixed()``,
+  ``vmf_insert_mixed_mkwrite()``, ``remap_pfn_range_prepare()``,
+  ``remap_pfn_range_complete()``, and ``remap_pfn_range()``. The direct
+  module owns VMA, descriptor, and range validation; mapping transitions;
+  page validation and insertion; batches and partial counts; PFN, mixed, and
+  zero-page policy; remap preparation, traversal, tracking, failure rollback,
+  and release; and cache, TLB, and MMU update order.
+
+  C retains VMA and MM layout, page and folio ownership, reverse maps and
+  counters, page-table topology and allocation, PTE lookup, locking,
+  construction, and updates, architecture PFN and cache primitives, tracking
+  allocation and release, lazy-MMU mode, range reclamation, and the shared
+  ``get_locked_pte()`` and ``pfnmap_track_ctx_release()`` primitives.
+  Ninety-four narrow helpers form the complete new C boundary. Native, KASAN
+  Native, KCSAN, PREEMPT_RT, and Production Rust objects define all fourteen
+  entries. Their C objects define none of the entries and exactly 94 helpers.
+  Fallback and non-direct KASAN retain complete C implementations. C-only
+  retains all fourteen complete C implementations. Eleven symbols preserve
+  the original ten normal and one GPL-only exports. The other three remain
+  unexported, and external-module probes report only those three symbols
+  undefined in Native, Fallback, and Production builds.
+
+  Test: Native, KASAN Native, KCSAN, and PREEMPT_RT with lockdep passed 56
+  focused cases across SMP1 and SMP4 with no diagnostic report. Native SMP4
+  passed 25 adjacent cases covering MM lifetime, exit and duplicate mapping,
+  mmap, mprotect, VMA region, and VMA unmap behavior. All eight ``LLVM=1 W=1``
+  configurations passed. Production SMP1 and SMP4, Fallback SMP4, and C-only
+  SMP4 reached only the expected missing-root panic.
+
+  Risk: A range, batch, page-table, PFN, or remap defect can map the wrong
+  extent, lose a page or partial count, touch an unprotected PTE, stop on
+  retry, leak a tracking context, or leave a stale mapping. A boundary defect
+  can move insertion, cache-mode, tracking, or rollback policy into a C
+  helper or leave a selected C definition in Native or Production objects.
+  The exit condition is fourteen direct Rust definitions, no Native or
+  Production C definitions, 94 documented helpers, unchanged export classes
+  and module ABI, complete fallbacks, and clean focused, adjacent, diagnostic,
+  object, symbol, disassembly, documentation, and production-boot evidence.
+
 Pending inventory
 -----------------
 

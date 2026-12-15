@@ -764,6 +764,28 @@ config RUST_PAGE_TABLE_WALK_STATE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_PAGE_TABLE_MAP_STATE
+	bool "Rust direct page-table map state"
+	depends on RUST && X86_64
+	default y
+	help
+	  Use Rust for the direct definitions of the production page-table
+	  mapping entries.
+
+	  Rust owns range checks, VMA and descriptor transitions, page-page
+	  validation, page and PFN insertion, batch progression, mapping
+	  preparation, partial-failure accounting, rollback, reference and
+	  reverse-map ordering, and TLB and cache update ordering. C retains
+	  page-table layout and allocation, PTE lookup and locking, entry
+	  construction, architecture predicates, page and folio primitives,
+	  reverse-map and counter operations, and PFN cache-mode operations.
+
+	  The complete C implementations remain available when this option is
+	  disabled.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_PERCPU_REFCOUNT
 	bool "Rust implementation of percpu_ref() state"
 	depends on RUST

@@ -8,8 +8,8 @@ Status
 
 Stage B is pending. Packages B1, ``mm-teardown-state``, B2,
 ``maple-tree-entry-state``, B3, ``xarray-entry-state``, and B4,
-``page-table-walk-state``, are complete. Packages B5 and B6 and the Stage B
-gate remain pending.
+``page-table-walk-state``, and B5, ``page-table-map-state``, are complete.
+Package B6 and the Stage B gate remain pending.
 
 Scope
 -----
@@ -44,7 +44,7 @@ Package status
      - Pending stage integration
    * - B5
      - ``page-table-map-state``
-     - Pending
+     - Pending stage integration
    * - B6
      - ``gup-pin-state``
      - Pending
@@ -93,4 +93,11 @@ helpers, removes the same-named direct definitions from Native and Production
 objects, keeps all nine entries unexported, and retains complete fallback and
 C-only paths. Its commit remains pending stage integration.
 
-Stage B cannot pass until B5 and B6 complete and the integrated gate runs.
+Package B5 is recorded in :doc:`native-wave7-page-table-map-state`. It
+directly defines fourteen page-table mapping entries in Rust, keeps 94 narrow
+C helpers, preserves the original eleven exported and three unexported symbol
+classes, removes the same-named direct definitions from Native and Production
+objects, and retains complete fallback and C-only paths. Its commit remains
+pending stage integration.
+
+Stage B cannot pass until B6 completes and the integrated gate runs.

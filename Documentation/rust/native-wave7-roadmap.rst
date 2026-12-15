@@ -100,7 +100,7 @@ boundaries, page-table walks and maps, and GUP pin ownership.
      - Complete
    * - ``page-table-map-state``
      - Page-table installation, update, and TLB ordering state
-     - Pending
+     - Complete
    * - ``gup-pin-state``
      - GUP pin acquisition, failure recovery, and release state
      - Pending

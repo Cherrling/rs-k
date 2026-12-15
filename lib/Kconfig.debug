@@ -6547,6 +6547,21 @@ config PAGE_TABLE_WALK_STATE_KUNIT_TEST
 
 	  If unsure, say N.
 
+config PAGE_TABLE_MAP_STATE_KUNIT_TEST
+	bool "KUnit Test for direct native page-table map state" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y && RUST_PAGE_TABLE_MAP_STATE
+	default KUNIT_ALL_TESTS
+	help
+	  This builds KUnit tests for the direct Rust definitions of the public
+	  page-table mapping entries.
+
+	  The tests cover page and PFN insertion, mixed mappings, batch
+	  progress and partial failure, range remapping, preparation and
+	  completion state, tracking and rollback, injected failures, and
+	  concurrent workers.
+
+	  If unsure, say N.
+
 config LIST_KUNIT_TEST
 	tristate "KUnit Test for Kernel Linked-list structures" if !KUNIT_ALL_TESTS
 	depends on KUNIT

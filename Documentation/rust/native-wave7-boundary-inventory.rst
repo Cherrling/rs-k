@@ -723,3 +723,89 @@ helpers are the complete new C boundary, all nine entries remain unexported,
 Fallback and C-only retain complete implementations, and the symbol,
 disassembly, ABI, focused, adjacent, diagnostic, documentation, and
 Production-boot gates pass.
+
+Native page-table map state
+----------------------------
+
+:doc:`native-wave7-page-table-map-state` directly defines fourteen public
+page-table mapping entries. Rust owns range and map transitions, page and
+PFN insertion policy, batching, partial-failure accounting, remap preparation
+and traversal, tracking lifetime, rollback, and cache/TLB/MMU update order.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - VMA, fault, descriptor, flag, offset, and range layout
+     - C ``mm/memory.c`` and retained MM structures
+     - VMA bounds, MM ownership, protection, flags, page offsets, fault
+       context, and action-union extraction use retained layouts. Rust owns
+       validation order and state transitions.
+     - descriptor operations, page-array mappings, COW offsets, invalid ranges,
+       and ABI probes.
+   * - Page and folio validation, references, reverse maps, and counters
+     - C ``mm/memory.c`` and retained page, folio, and MM interfaces
+     - Page type, anonymous state, data-cache flush, references, reverse maps,
+       and counters use retained ownership. Rust owns when each operation
+       occurs and how it reports failure.
+     - single, batched, writeback, and zero-page insertion; failure injection;
+       KASAN Native; KCSAN; and concurrent workers.
+   * - Page-table topology, allocation, PTE lookup, mapping, and locking
+     - C ``mm/memory.c`` and architecture page-table interfaces
+     - Table lookup and allocation, address boundaries, lock acquisition,
+       map and unmap, and huge-PMD assertions use retained architecture rules.
+       Rust owns hierarchy and retry progression.
+     - missing-table allocation, range loops, existing and empty PTEs, failure
+       paths, lockdep, KCSAN, and disassembly.
+   * - PTE construction, access, write, and cache updates
+     - C ``mm/memory.c`` and architecture PTE interfaces
+     - Page and PFN entries, special, young, dirty, write, access updates,
+       cache-mode bits, and MMU-cache operations use retained architecture
+       rules. Rust owns the selected sequence and conditions.
+     - page, PFN, mixed, mkwrite, and zero mappings; repeated insertion;
+       concurrent workers; and disassembly.
+   * - PFN validity, permissions, cache modes, and tracking
+     - C ``mm/memory.c``, architecture cache interfaces, and PAT operations
+     - PFN and zero identity, permission checks, cache-mode setup, tracking
+       reservation and release, and context-reference release use retained
+       hardware and allocator state. Rust owns policy order, context lifetime,
+       and failure cleanup.
+     - PFN and mixed insertion, full and partial remaps, tracking allocation,
+       failed mapping and retry, and rollback release.
+   * - Remap traversal, lazy MMU mode, range rollback, and cache/TLB primitives
+     - C ``mm/memory.c``, architecture interfaces, and retained MM teardown
+       code
+     - Lazy-MMU mode, cache-range flush, range reclamation, and architecture
+       update primitives use retained synchronization and TLB ownership. Rust
+       owns traversal, failure detection, and rollback order.
+     - multi-page and cross-table remaps, partial failure injection, partial
+       VMA mapping, full-range rollback, lazy mode, and KASAN Native.
+   * - Shared page-table lookup and tracking release
+     - C ``get_locked_pte()`` and ``pfnmap_track_ctx_release()``
+     - External MM and text-patching callers require the existing lookup
+       symbol. VMA release code requires the tracking callback ABI. Neither
+       operation belongs to the fourteen selected transitions.
+     - Production and Fallback startup, object audits, and external-module ABI
+       probes.
+   * - Direct symbol and configuration ownership
+     - Rust entry module with C Kconfig, declarations, and fallback
+       implementations
+     - Rust directly defines all fourteen selected entries. C retains complete
+       fallback and C-only implementations and the 94 narrow helpers.
+     - eight builds, object and helper audits, three disassemblies, export
+       checks, and external-module probes.
+
+Risk: A range, batch, page-table, PFN, tracking, or rollback defect can map
+the wrong extent, lose a page or count, use an unprotected PTE, leak tracking
+state, or leave stale entries after failure.
+
+Exit condition: Remove a row when Rust can own the named layout or primitive
+without an opaque projection or unguarded shared access. This package exits
+only when Native and Production directly define all fourteen entries, the 94
+helpers are the complete new C boundary, the original export classes remain
+unchanged, Fallback and C-only retain complete implementations, and the
+symbol, disassembly, ABI, focused, adjacent, diagnostic, documentation, and
+Production-boot gates pass.

@@ -272,6 +272,7 @@ obj-$(CONFIG_XARRAY_DELETE_NODE_KUNIT_TEST) += xarray_delete_node_kunit.o
 obj-$(CONFIG_XARRAY_DESTROY_KUNIT_TEST) += xarray_destroy_kunit.o
 obj-$(CONFIG_XARRAY_ENTRY_STATE_KUNIT_TEST) += xarray_entry_state_kunit.o
 obj-$(CONFIG_PAGE_TABLE_WALK_STATE_KUNIT_TEST) += page_table_walk_state_kunit.o
+obj-$(CONFIG_PAGE_TABLE_MAP_STATE_KUNIT_TEST) += page_table_map_state_kunit.o
 obj-$(CONFIG_XARRAY_ALLOC_KUNIT_TEST) += xarray_alloc_kunit.o
 obj-$(CONFIG_IDR_ALLOC_KUNIT_TEST) += idr_alloc_kunit.o
 obj-$(CONFIG_IDR_NEXT_KUNIT_TEST) += idr_next_kunit.o
