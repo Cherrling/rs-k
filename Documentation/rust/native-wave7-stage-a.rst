@@ -31,7 +31,7 @@ Package record
      - Pending stage integration
    * - A3
      - ``vma-region-state``
-     - Pending
+     - Pending stage integration
    * - A4
      - ``vma-modify-state``
      - Pending
@@ -45,10 +45,10 @@ Package record
 Package integration
 -------------------
 
-``mmap-entry-state`` and ``brk-entry-state`` are complete as independent
-packages. The other four packages are pending. The stage gate remains pending
-until all six packages have commits, focused suites, symbol evidence, and
-integrated identity.
+``mmap-entry-state``, ``brk-entry-state``, and ``vma-region-state`` are
+complete as independent packages. The other three packages are pending. The
+stage gate remains pending until all six packages have commits, focused
+suites, symbol evidence, and integrated identity.
 
 Gate decision
 -------------

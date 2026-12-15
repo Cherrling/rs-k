@@ -6,9 +6,13 @@ Native Rust VMA Region Creation Entry
 Status and scope
 ----------------
 
-The ``CONFIG_RUST_MMAP_REGION`` option selects native Rust for the production
-``mmap_region()`` entry path. The original C implementation remains available
-as a fallback.
+Rust directly defines the production entry ``mmap_region()`` with the original
+ABI when ``CONFIG_RUST_MMAP_REGION`` is enabled. The previous C entry and
+``rust_mmap_region()`` adapter are absent from Native builds.
+
+The complete C implementation remains in ``mm/vma.c`` when
+``CONFIG_RUST_MMAP_REGION=n``. C-only builds therefore retain the original
+entry and helpers.
 
 Rust owns these production decisions:
 
@@ -25,12 +29,17 @@ Rust owns these production decisions:
 Retained C boundary
 -------------------
 
-The C adapter initializes one opaque region state. Rust owns control flow and
-error selection. Each helper exposes one predicate, one accounting transition,
-or one existing operation.
+The shared ``rust_mmap_region_state`` layout is declared in
+``include/linux/mmap-region-rust.h``. Rust constructs the state directly from
+the original ``mmap_region()`` arguments.
+
+Ten named C helpers expose one projection, predicate, accounting transition,
+existing operation, or validation. They do not select policy or order
+cleanup. Rust owns control flow and error selection.
 
 The retained boundary contains:
 
+* Current address-space projection.
 * The mmap write-lock assertion.
 * The MDWE predicate.
 * The architecture VMA flag predicate.
@@ -38,12 +47,14 @@ The retained boundary contains:
 * Address-space writable registration and release.
 * The existing ``__mmap_region()`` creation operation.
 * Address-space debugging validation.
-* Request and result field storage.
+* The temporary creation-result projection.
 
 The helper for the existing creation operation includes VMA setup, adjacent
 merge, new-VMA allocation, completion, accounting, and callback handling.
-When ``CONFIG_RUST_MMAP_REGION_CREATE`` is enabled, that operation is provided
-by the Rust entry described in :doc:`mmap-region-create`.
+Each nested Rust feature described in :doc:`mmap-region-create`,
+:doc:`mmap-region-setup`, :doc:`mmap-region-prepare`,
+:doc:`mmap-region-new-vma`, :doc:`mmap-region-file`, and
+:doc:`mmap-region-complete` retains its existing operation boundary.
 
 Ordering and invariants
 -----------------------
@@ -63,11 +74,43 @@ releases the writable registration exactly once after that operation returns,
 including the error path. Rust validates the address space after cleanup and
 returns the original region result.
 
+Entry and ABI ownership
+-----------------------
+
+Native and Production ``rust/kernel.o`` objects define ``mmap_region``. Their
+``mm/vma.o`` objects contain an undefined reference from the retained creation
+helper and define exactly ten ``rust_helper_mmap_region_*`` helpers.
+
+Fallback and C-only ``mm/vma.o`` objects define the complete C
+``mmap_region()`` and contain no Native helpers. Their Rust objects do not
+define ``mmap_region``. The old internal ``rust_mmap_region`` adapter symbol
+is absent in every configuration.
+
+``mmap_region()`` keeps its original non-exported symbol class. The automatic
+Rust GPL exporter is suppressed for this entry and the four Rust KUnit
+controls. An out-of-tree module that imports ``mmap_region()`` fails modpost
+in Native, Fallback, and Production builds.
+
 Testing
 -------
 
-The ``mmap_entry`` userspace suite exercises this entry through normal mmap
-system calls. It covers:
+``CONFIG_VMA_REGION_STATE_KUNIT_TEST`` registers the ``vma-region-state``
+suite. It contains four cases:
+
+1. MDWE rejection of a writable executable mapping with no published VMA.
+2. Direct anonymous region creation, map-count publication, and removal.
+3. Injected region failure after shared writable registration, cleanup of the
+   address-space writable count, and successful retry.
+4. Four kernel threads sharing one address space and performing 64 direct
+   region creation and unmap cycles each.
+
+Native, KASAN Native, KCSAN, and PREEMPT_RT with lockdep passed SMP1 and SMP4.
+SMP1 passed three cases and skipped the concurrency case because fewer than
+four CPUs were online. SMP4 passed all four cases. The eight focused starts
+passed 28 cases with four expected concurrency skips.
+
+The complete ``mmap_entry`` userspace suite passed on all seven non-production
+configurations at SMP4. It covers:
 
 * Successful writable shared file mappings.
 * Sealed memfd writable mapping rejection.
@@ -76,42 +119,30 @@ system calls. It covers:
 * Anonymous, fixed, file, locked, droppable, and populated mappings that reach
   the existing creation operation.
 
+Native also passed the ``dup_mmap``, ``exit_mmap``, ``vma_unmap``, and
+``vma_merge`` userspace suites. The standalone VMA userspace unit test passed
+26 of 26 cases, including the C fallback definition of ``mmap_region()``.
+Production SMP1 and SMP4 reached only the expected missing-root-filesystem
+panic.
+
 Validation record
 -----------------
 
-The migration gates passed on 2026-11-15 against baseline commit
-``38a892f50254``. All configurations use ``CONFIG_WERROR=y`` and LLVM.
+All eight package configurations passed ``LLVM=1 W=1`` without warnings or
+errors: Native, Fallback, C-only, KASAN, KASAN Native, KCSAN, PREEMPT_RT with
+``CONFIG_PROVE_LOCKING=y`` and ``CONFIG_LOCKDEP=y``, and Production.
 
-The production Rust image, the region C fallback image, the mmap entry C
-fallback image, a KASAN image, a lockdep image, and a PREEMPT_RT image built
-successfully. The KASAN image uses ``CONFIG_KASAN_GENERIC=y`` and
-``CONFIG_KASAN_INLINE=y``. The lockdep image uses ``CONFIG_PROVE_LOCKING=y``
-and ``CONFIG_LOCKDEP=y``.
-
-The ``mmap_entry`` userspace suite passed three times in each of the six
-configurations. The suite exercised the new writable shared file mapping case
-and both MDWE outcomes through normal mmap system calls.
-
-The production image passed the ``copy_vma``, ``dup_mmap``, ``exit_mmap``,
-``vma_unmap``, and ``vma_merge`` suites three times each. The 33 validation
-logs had no ``BUG``, ``WARNING``, KASAN report, Oops, lockdep report, RCU
-stall, call trace, or kernel panic.
-
-The test program compiled with GCC and Clang using
-``-Wall -Wextra -Werror``. Rust format, Clippy, and documentation checks
-passed with ``rustfmtcheck``, ``CLIPPY=1``, and ``rustdoc``.
-
-The production ``System.map`` contains one ``rust_mmap_region`` entry and nine
-retained-boundary helpers. Disassembly shows that ``mmap_region()`` directly
-calls ``rust_mmap_region``. The mmap entry fallback image also contains this
-entry. The region fallback image contains neither the Rust entry nor its
-helpers.
+The focused and production logs reported no unexpected BUG, warning, KASAN
+report, KCSAN report, lock diagnostic, kernel Oops, or call trace. Targeted
+Rustfmt, Clippy, Rustdoc, focused Sphinx, changed-hunk clang-format, strict
+checkpatch, and ``git diff --check`` passed on the package source.
 
 Review conditions
 -----------------
 
 Reopen a retained C boundary if any of these conditions changes:
 
+* Direct entry code begins to construct a different state layout.
 * Mmap lock ownership or assertion ordering changes.
 * MDWE or architecture flag policy changes.
 * Shared writable mapping classification changes.

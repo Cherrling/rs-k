@@ -3429,6 +3429,18 @@ config BRK_ENTRY_STATE_KUNIT_TEST
 
 	  If unsure, say N.
 
+config VMA_REGION_STATE_KUNIT_TEST
+	bool "KUnit test for native VMA region entry state" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y && RUST_MMAP_REGION
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit coverage for the native Rust
+	  mmap_region() entry. The tests cover MDWE rejection, marking
+	  lifecycle, shared writable mapping cleanup, injected region failure,
+	  stage counters, and concurrent workers.
+
+	  If unsure, say N.
+
 config VMA_UNMAP_KUNIT_TEST
 	bool "KUnit test for address-space range unmapping" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y && RUST_VMA_UNMAP

@@ -12344,6 +12344,45 @@ Native program break entry
   C entry, 22 documented helpers, an unchanged non-exported ABI, and a clean
   focused, adjacent, diagnostic, documentation, and production-boot matrix.
 
+Native VMA region entry
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-wave7-vma-region-state`.
+
+  Rust directly defines the production entry ``mmap_region()`` with the
+  original arguments and return ABI. Rust constructs the shared region state
+  at the entry and owns lock assertion ordering, MDWE and architecture
+  validation, shared writable file selection, address-space writable
+  registration, region dispatch, cleanup, final validation, and result
+  selection. C retains the state layout, current-mm projection, mmap lock
+  assertion, flag predicates, writable accounting operations, the existing
+  region operation, result projection, and address-space validation. Native
+  and Production Rust objects define ``mmap_region``. Their C objects define
+  no ``mmap_region`` entry and contain ten named helpers. Fallback and
+  C-only objects retain the complete C implementation. The old internal
+  ``rust_mmap_region`` adapter is absent. ``mmap_region`` remains unexported,
+  with automatic Rust GPL export suppressed. An out-of-tree module probe
+  confirms that modpost rejects imports in Native, Fallback, and Production
+  builds.
+
+  Test: Native, KASAN Native, KCSAN, and PREEMPT_RT with lockdep passed 28
+  focused cases with four expected SMP1 concurrency skips across SMP1 and
+  SMP4. All seven non-production configurations passed the complete userspace
+  ``mmap_entry`` suite. Native passed the adjacent ``dup_mmap``,
+  ``exit_mmap``, ``vma_unmap``, and ``vma_merge`` userspace suites. The
+  standalone VMA userspace unit test passed 26 of 26 cases. All eight
+  ``LLVM=1 W=1`` configurations passed. Production SMP1 and SMP4 reached only
+  the expected missing-root panic.
+
+  Risk: A state-layout or VMA flag ABI mismatch can corrupt entry inputs. A
+  policy helper can select the wrong validation or writable class. A
+  cleanup defect can leave writable address-space accounting elevated after
+  region failure. A nested creation-helper change can move policy out of Rust
+  or publish a partial VMA. The exit condition is one direct Rust definition,
+  no Native or Production C entry, ten documented helpers, an unchanged
+  non-exported ABI, and a clean focused, adjacent, diagnostic, documentation,
+  and production-boot matrix.
+
 Pending inventory
 -----------------
 

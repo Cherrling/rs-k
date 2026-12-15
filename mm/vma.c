@@ -5896,32 +5896,9 @@ unsigned long mmap_region(struct file *file, unsigned long addr,
 }
 #else
 
-struct rust_mmap_region_state {
-	struct mm_struct *mm;
-	struct file *file;
-	unsigned long addr;
-	unsigned long len;
-	vma_flags_t vma_flags;
-	unsigned long pgoff;
-	struct list_head *uf;
-	unsigned long ret;
-};
-
-unsigned long mmap_region(struct file *file, unsigned long addr,
-			  unsigned long len, vma_flags_t vma_flags,
-			  unsigned long pgoff, struct list_head *uf)
+struct mm_struct *rust_helper_mmap_region_current_mm(void)
 {
-	struct rust_mmap_region_state state = {
-		.mm = current->mm,
-		.file = file,
-		.addr = addr,
-		.len = len,
-		.vma_flags = vma_flags,
-		.pgoff = pgoff,
-		.uf = uf,
-	};
-
-	return rust_mmap_region(&state);
+	return current->mm;
 }
 
 void

@@ -61,7 +61,7 @@ creation, VMA modification, remapping, and protection changes.
      - Complete
    * - ``vma-region-state``
      - Direct VMA region creation and installation boundary
-     - Pending
+     - Complete
    * - ``vma-modify-state``
      - Direct copy, expand, split, shrink, modify, and merge state
      - Pending

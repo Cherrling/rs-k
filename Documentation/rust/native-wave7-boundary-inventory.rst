@@ -142,3 +142,64 @@ Native and Production define both syscall entries in Rust, no C entry remains,
 all 22 helpers and both metadata boundaries are reviewed and tested, the
 fallback remains complete, and the symbol, ABI, focused, adjacent,
 diagnostic, and production-boot checks pass.
+
+Native VMA region creation
+--------------------------
+
+:doc:`native-wave7-vma-region-state` directly defines ``mmap_region()`` and
+constructs one ``rust_mmap_region_state`` at the entry. Rust delegates only
+fixed predicates, accounting, and existing operations to C.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - Current-mm and request state
+     - C ``mm/vma.c`` with the layout in ``mmap-region-rust.h``
+     - The state contains retained MM, file, list, offset, and VMA flag types.
+       Rust constructs the state directly from the original ABI.
+     - MDWE rejection, direct anonymous creation, shared writable rollback,
+       four-worker cases, and Native and Fallback userspace suites.
+   * - Mmap lock and VMA flag validation
+     - C ``mm/vma.c``
+     - The write-lock assertion, MDWE predicate, and architecture VMA flag
+       validator depend on retained MM state and architecture flag policy.
+       Rust chooses the validation order and both error exits.
+     - MDWE rejection, direct lifecycle, KASAN Native, KCSAN, and
+       PREEMPT_RT with lockdep.
+   * - Shared writable file accounting
+     - C ``mm/vma.c`` and retained address-space atomics
+     - Shared may-write classification and writable registration use retained
+       file and mapping layouts. Rust decides when registration is required
+       and orders release after every create result.
+     - injected create failure after registration, restored writable count,
+       successful retry, and userspace shared writable file mapping.
+   * - Existing region creation operation
+     - C ``mm/vma.c`` with nested Rust modules
+     - The nested path contains retained VMA, maple-tree, file, iterator, and
+       accounting layouts. Rust owns the high-level dispatch and the existing
+       nested region state after the validated operation returns.
+     - injected failure, direct creation and removal, four-worker cases,
+       ``dup_mmap``, ``exit_mmap``, ``vma_unmap``, and ``vma_merge``.
+   * - Final address-space validation
+     - C ``mm/vma.c``
+     - Address-space validation uses retained MM and VMA diagnostics. Rust
+       orders it after writable cleanup on both success and failure.
+     - rollback and retry cases plus KASAN Native, KCSAN, and PREEMPT_RT with
+       lockdep.
+
+Risk: A layout mismatch can corrupt every region input. A predicate helper can
+change MDWE, architecture validation, or writable classification. A cleanup
+order defect can leave address-space writable accounting elevated after a
+failed region operation. A nested creation-helper change can move policy out
+of Rust or publish a partial VMA.
+
+Exit condition: Remove a row when Rust can own its named layout or operation
+without an opaque projection. This package exits only when Native and
+Production define ``mmap_region()`` directly in Rust, no C entry remains, all
+ten helpers and nested creation operations are reviewed and tested, the
+fallback remains complete, and the symbol, ABI, focused, adjacent,
+diagnostic, documentation, and production-boot checks pass.

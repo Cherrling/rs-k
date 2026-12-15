@@ -229,13 +229,15 @@ completed closures. An open adapter is not counted as a direct native entry.
      - Rust defines ``do_mmap()``, ``__x64_sys_brk()``, and the optional IA32
        entry. C has no definition of these production entries. C keeps only
        helpers and syscall metadata descriptors.
-   * - VMA region creation
-     - The wrappers documented in :doc:`mmap-region`,
+   * - VMA region creation (closed)
+     - Wave 7 removed the C ``mmap_region()`` wrapper and
+       ``rust_mmap_region`` adapter. The nested operations remain in
        :doc:`mmap-region-create`, :doc:`mmap-region-setup`,
        :doc:`mmap-region-prepare`, :doc:`mmap-region-new-vma`,
        :doc:`mmap-region-file`, and :doc:`mmap-region-complete`.
-     - Rust exports the selected public entry. The state wrappers become
-       typed helpers with no public symbol.
+     - Rust directly defines ``mmap_region()`` with the original ABI. C
+       retains ten typed helpers and no public entry. The full C fallback
+       remains under ``CONFIG_RUST_MMAP_REGION=n``.
    * - VMA modification
      - The operation adapters in :doc:`vma-copy`, :doc:`vma-expand`,
        :doc:`vma-split`, :doc:`vma-shrink`, :doc:`vma-modify`, and
