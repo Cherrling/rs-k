@@ -2129,6 +2129,24 @@ config RUST_MM_TEARDOWN
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_MM_TEARDOWN_STATE
+	bool "Rust direct entry for final address-space teardown"
+	depends on RUST_MM_TEARDOWN
+	default y
+	help
+	  Use Rust for the direct definition of __mmput(). Rust owns the
+	  entry, final-reference precondition, subsystem teardown order,
+	  conditional mmlist and binary-format cleanup, and final mmdrop
+	  decision.
+
+	  The existing teardown helpers retain subsystem entry points, layout,
+	  locking, diagnostics, and the final mmdrop primitive. The complete
+	  C implementation and the lower-level Rust adapter remain available
+	  when this option is disabled.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_EXIT_MMAP
 	bool "Rust implementation of address-space mapping teardown"
 	depends on RUST && MMU

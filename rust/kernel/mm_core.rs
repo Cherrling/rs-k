@@ -110,7 +110,12 @@ unsafe fn finish_put(mm: *mut Mm, asynchronous: bool) {
         unsafe { bindings::rust_helper_mm_put_async_schedule(mm) };
     } else {
         debug_assert_ne!(plan & PUT_ACTION_FINALIZE, 0);
-        #[cfg(CONFIG_RUST_MM_TEARDOWN)]
+        #[cfg(CONFIG_RUST_MM_TEARDOWN_STATE)]
+        // SAFETY: The caller transferred the final user reference.
+        unsafe {
+            crate::mm_teardown_entry_state::run(mm)
+        };
+        #[cfg(all(CONFIG_RUST_MM_TEARDOWN, not(CONFIG_RUST_MM_TEARDOWN_STATE)))]
         // SAFETY: The caller transferred the final user reference.
         unsafe {
             crate::mm_teardown::run(mm)

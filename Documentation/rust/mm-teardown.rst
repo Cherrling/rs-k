@@ -7,8 +7,10 @@ Status and scope
 ----------------
 
 The ``CONFIG_RUST_MM_TEARDOWN`` option selects native Rust for the production
-orchestration of final address-space teardown in ``__mmput()``. The original C
-sequence remains available as a fallback.
+orchestration of final address-space teardown in ``__mmput()``.
+``CONFIG_RUST_MM_TEARDOWN_STATE`` additionally selects the direct Rust
+definition of ``__mmput()``. The original C wrapper and sequence remain
+available as fallbacks.
 
 This unit covers the code reached after ``mm_users`` reaches zero. It excludes
 device drivers, individual subsystem teardown implementations, and final
@@ -40,15 +42,19 @@ The Rust code runs through this sequence:
 Entry points and ownership
 --------------------------
 
-The C ``__mmput()`` adapter calls ``rust_mm_final()`` when the option is
-enabled. The original C sequence is compiled out. Both ``mm_users`` release
-paths reach Rust teardown, while the adapter preserves the C entry point used
-by fallback callers and the asynchronous work callback.
+In the direct-entry configuration, ``rust/kernel/mm_teardown_entry_state.rs``
+defines ``__mmput()`` and enters the shared Rust teardown state machine. The
+original C sequence and the ``rust_mm_final()`` adapter are absent.
+
+When the direct-entry option is disabled, the C ``__mmput()`` wrapper calls
+``rust_mm_final()``. The wrapper preserves the C entry point used by fallback
+callers and the asynchronous work callback. The original C sequence remains
+available when the lower-level Rust option is also disabled.
 
 When both ``CONFIG_RUST_MM_LIFETIME`` and ``CONFIG_RUST_MM_TEARDOWN`` are
 enabled, the Rust synchronous release path calls the shared Rust teardown
-implementation directly. The asynchronous work callback still enters through
-the C ``__mmput()`` adapter.
+implementation directly. The asynchronous work callback enters through the
+selected ``__mmput()`` definition.
 
 When only ``CONFIG_RUST_MM_TEARDOWN`` is enabled, the original C ``mmput()``
 and ``mmput_async()`` paths call the Rust teardown through ``__mmput()``. This
@@ -110,6 +116,19 @@ barrier required by the membarrier contract and preserves the established
 
 Validation record
 -----------------
+
+``CONFIG_MM_TEARDOWN_STATE_KUNIT_TEST`` registers the
+``mm-teardown-state`` suite in the direct-entry configuration. It covers a
+direct call and ``mmlist`` cleanup, injected entry failure and retry,
+asynchronous release, and four workers that finalize 64 address spaces.
+
+Wave 7 validated the direct-entry package in eight builds. Native, KASAN
+Native, KCSAN, and PREEMPT_RT passed the focused suite at SMP1 and SMP4. All
+seven non-production configurations passed the userspace ``exit_mmap`` suite.
+Native passed the adjacent ``mm_lifetime``, ``exit_mmap``, and ``dup_mmap``
+KUnit suites. Production SMP1 and SMP4 reached only the expected missing-root
+panic. Full results are recorded in
+:doc:`native-wave7-mm-teardown-state`.
 
 The x86_64 validation used four vCPUs, 1536 MiB of RAM, PREEMPT_RT, and
 lockdep. KVM was used when available, with TCG as the fallback accelerator.

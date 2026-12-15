@@ -1104,6 +1104,11 @@ rust_unexported_symbols := \
 	rust_mprotect_entry_state_test_fail_next \
 	rust_mprotect_entry_state_test_failures \
 	rust_mprotect_entry_state_test_count \
+	__mmput \
+	rust_mm_teardown_state_test_reset \
+	rust_mm_teardown_state_test_fail_next \
+	rust_mm_teardown_state_test_failures \
+	rust_mm_teardown_state_test_count \
 	do_xdp_generic \
 	generic_xdp_tx \
 	rust_xdp_action_test_plan \

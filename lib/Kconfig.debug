@@ -3405,6 +3405,18 @@ config EXIT_MMAP_KUNIT_TEST
 
 	  If unsure, say N.
 
+config MM_TEARDOWN_STATE_KUNIT_TEST
+	bool "KUnit test for direct native address-space teardown" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y && RUST_MM_TEARDOWN_STATE
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit coverage for the direct native Rust
+	  __mmput() entry. The tests cover conditional mmlist cleanup,
+	  entry failure injection and retry, asynchronous teardown, and
+	  concurrent address-space finalization.
+
+	  If unsure, say N.
+
 config MMAP_ENTRY_STATE_KUNIT_TEST
 	bool "KUnit test for native user mapping entry state" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y && RUST_MMAP_ENTRY

@@ -394,6 +394,8 @@ mod mm_core;
 mod mm_lifetime_state;
 #[cfg(CONFIG_RUST_MM_TEARDOWN)]
 mod mm_teardown;
+#[cfg(CONFIG_RUST_MM_TEARDOWN_STATE)]
+mod mm_teardown_entry_state;
 #[cfg(CONFIG_RUST_MMAP_ENTRY)]
 mod mmap_entry;
 #[cfg(CONFIG_RUST_MMAP_REGION)]

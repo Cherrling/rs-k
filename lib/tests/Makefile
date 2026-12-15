@@ -77,6 +77,7 @@ obj-$(CONFIG_VMA_STATE_KUNIT_TEST) += test_vma_state.o
 obj-$(CONFIG_DMAPOOL_KUNIT_TEST) += test_dmapool.o
 obj-$(CONFIG_COPY_MM_KUNIT_TEST) += test_copy_mm.o
 obj-$(CONFIG_EXIT_MMAP_KUNIT_TEST) += test_exit_mmap.o
+obj-$(CONFIG_MM_TEARDOWN_STATE_KUNIT_TEST) += test_mm_teardown_state.o
 obj-$(CONFIG_MMAP_ENTRY_STATE_KUNIT_TEST) += test_mmap_entry_state.o
 obj-$(CONFIG_BRK_ENTRY_STATE_KUNIT_TEST) += test_brk_entry_state.o
 obj-$(CONFIG_VMA_REGION_STATE_KUNIT_TEST) += test_vma_region_state.o

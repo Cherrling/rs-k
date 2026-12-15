@@ -17753,13 +17753,15 @@ F:	Documentation/rust/native-filemap-readahead.rst
 F:	Documentation/rust/native-folio-writeback.rst
 F:	Documentation/rust/native-wave7-boundary-inventory.rst
 F:	Documentation/rust/native-wave7-brk-entry-state.rst
+F:	Documentation/rust/native-wave7-mm-teardown-state.rst
 F:	Documentation/rust/native-wave7-mmap-entry-state.rst
 F:	Documentation/rust/native-wave7-mprotect-entry-state.rst
 F:	Documentation/rust/native-wave7-mremap-entry-state.rst
-F:	Documentation/rust/native-wave7-vma-modify-state.rst
-F:	Documentation/rust/native-wave7-vma-region-state.rst
 F:	Documentation/rust/native-wave7-roadmap.rst
 F:	Documentation/rust/native-wave7-stage-a.rst
+F:	Documentation/rust/native-wave7-stage-b.rst
+F:	Documentation/rust/native-wave7-vma-modify-state.rst
+F:	Documentation/rust/native-wave7-vma-region-state.rst
 F:	Documentation/rust/native-writeback-flusher.rst
 F:	Documentation/rust/vma-copy.rst
 F:	Documentation/rust/vma-expand.rst
@@ -17788,6 +17790,7 @@ F:	include/linux/reclaim-migration-writeback-state-rust.h
 F:	include/linux/vma-state-rust.h
 F:	include/linux/writeback-flusher-rust.h
 F:	include/linux/mm-rust.h
+F:	include/linux/mm-teardown-state-rust.h
 F:	include/linux/mmap-entry-rust.h
 F:	include/linux/mmap-region-complete-rust.h
 F:	include/linux/mmap-region-create-rust.h
@@ -17829,6 +17832,7 @@ F:	lib/tests/test_exit_mmap.c
 F:	lib/tests/test_folio_writeback.c
 F:	lib/tests/test_mm_lifetime.c
 F:	lib/tests/test_mm_lifetime_state.c
+F:	lib/tests/test_mm_teardown_state.c
 F:	lib/tests/test_mmap_entry_state.c
 F:	lib/tests/test_mremap_entry_state.c
 F:	lib/tests/test_reclaim_migration_writeback_state.c
@@ -17843,6 +17847,7 @@ F:	rust/kernel/dup_mmap.rs
 F:	rust/kernel/exit_mmap.rs
 F:	rust/kernel/filemap_readahead.rs
 F:	rust/kernel/folio_writeback.rs
+F:	rust/kernel/mm_teardown_entry_state.rs
 F:	rust/kernel/writeback_flusher.rs
 F:	rust/helpers/mm.c
 F:	rust/helpers/page.c

@@ -200,7 +200,8 @@ review gives these dispositions:
      - C lazy execution path uses the native IRQ-work state machine.
    * - ``kernel/fork.c``
      - 1
-     - C finalization path uses the native mm final state machine.
+     - Historical C finalization adapter used the native mm final state
+       machine. Wave 7 now directly defines ``__mmput()`` in Rust.
    * - ``kernel/exit.c``
      - 1
      - ``do_exit()`` uses the native group-exit synchronization state
@@ -266,10 +267,13 @@ completed closures. An open adapter is not counted as a direct native entry.
        primitives. The original C wrappers and complete C implementations
        remain under ``CONFIG_RUST_MPROTECT_ENTRY_STATE=n`` and for C-only
        builds.
-   * - mm finalization
+   * - mm finalization (closed)
      - ``__mmput()`` forwards to ``rust_mm_final()``.
-     - ``__mmput()`` is a Rust definition. C retains only the workqueue
-       callback ABI.
+     - Wave 7 directly defines ``__mmput()`` in Rust. Native and Production C
+       objects have no selected entry and retain only narrow teardown helpers
+       and the workqueue callback ABI. The C wrapper and ``rust_mm_final()``
+       adapter remain under ``CONFIG_RUST_MM_TEARDOWN_STATE=n``. C-only builds
+       retain the complete C implementation.
    * - Maple Tree traversal
      - ``mas_next*()``, ``mas_find*()``, ``mas_prev*()``,
        ``mas_preallocate()``, and store helpers.

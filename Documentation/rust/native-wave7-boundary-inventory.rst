@@ -421,3 +421,69 @@ helpers and the existing boundary are reviewed and tested, Fallback, KASAN,
 and C-only retain complete wrappers or implementations, and the ABI, symbol,
 disassembly, focused, adjacent, userspace, diagnostic, documentation, and
 production-boot checks pass.
+
+Native address-space teardown
+-----------------------------
+
+:doc:`native-wave7-mm-teardown-state` directly defines ``__mmput()`` and
+delegates the ordered operations to the existing Rust teardown state machine.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - Final-reference diagnostic and subsystem teardown
+     - C ``kernel/fork.c`` with declarations in ``include/linux/mm-rust.h``
+     - The subsystem operations require retained MM layouts and ownership.
+       The 15 existing helpers perform one diagnostic, operation, projection,
+       or final reference primitive. They do not choose order.
+     - direct entry, failure retry, asynchronous callback, four-worker
+       teardown, KASAN Native, KCSAN, PREEMPT_RT with lockdep, and the
+       userspace ``exit_mmap`` suite.
+   * - Conditional ``mmlist`` cleanup
+     - C ``kernel/fork.c``
+     - Emptiness and removal use the retained list layout and
+       ``mmlist_lock``. Rust selects whether removal runs and orders it after
+       mapping and executable-file cleanup.
+     - direct call with a non-empty list, list removal, four-worker
+       finalization, and all seven userspace runs.
+   * - Conditional binary-format release
+     - C ``kernel/fork.c``
+     - The operation reads the binary-format pointer and releases a module
+       reference through retained module ownership. Rust selects the
+       conditional action.
+     - four-worker finalization, KASAN Native, KCSAN, PREEMPT_RT with
+       lockdep, and the userspace ``exit_mmap`` suite.
+   * - Final reference and asynchronous callback
+     - C ``kernel/fork.c`` and the existing workqueue callback
+     - ``mmdrop()`` and the callback use retained MM lifetime, workqueue, and
+       memory-ordering contracts. Rust orders the final reference after all
+       cleanup and keeps both release paths on one entry.
+     - synchronous and asynchronous focused cases, 64 SMP4 worker
+       finalizations, object ownership, disassembly, and the external-module
+       ABI probe.
+   * - Direct entry and configuration ownership
+     - Rust ``mm_teardown_entry_state.rs`` with C Kconfig and declarations
+     - Rust directly defines the selected symbol and owns dispatch, failure
+       injection, and teardown ordering. C retains the lower-level adapter,
+       wrapper, and complete C path behind their configuration boundaries.
+     - Native, Fallback, C-only, KASAN, KASAN Native, KCSAN, PREEMPT_RT,
+       Production, full symbol audit, and three disassembly configurations.
+
+Risk: A helper or layout change can alter a teardown operation. A wrong
+final-reference precondition can start cleanup while users still hold
+references. A wrong conditional action can remove the wrong list entry,
+release an absent module reference, or drop the final reference too early. A
+workqueue callback defect can leave the callback and release paths at
+different entries or lifetime states.
+
+Exit condition: Remove a row when Rust can own the named layout or operation
+without an opaque projection or policy primitive. This package exits only
+when Native and Production directly define ``__mmput()``, Fallback and
+non-direct KASAN retain the C wrapper and Rust adapter, C-only retains the
+complete C body, all 15 existing helpers are reviewed, ``__mmput`` remains
+unexported, and the focused, adjacent, userspace, diagnostic, documentation,
+symbol, disassembly, module-ABI, and Production-boot gates pass.

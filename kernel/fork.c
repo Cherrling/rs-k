@@ -46,6 +46,7 @@
 #include <linux/mm.h>
 #include <linux/mm_inline.h>
 #include <linux/mm-rust.h>
+#include <linux/mm-teardown-state-rust.h>
 #include <linux/task-rust.h>
 #include <linux/memblock.h>
 #include <linux/nsproxy.h>
@@ -1734,7 +1735,8 @@ struct mm_struct *mm_alloc(void)
 }
 EXPORT_SYMBOL_IF_KUNIT(mm_alloc);
 
-static inline void __mmput(struct mm_struct *mm)
+#ifndef CONFIG_RUST_MM_TEARDOWN_STATE
+void __mmput(struct mm_struct *mm)
 {
 #ifdef CONFIG_RUST_MM_TEARDOWN
 	rust_mm_final(mm);
@@ -1760,6 +1762,7 @@ static inline void __mmput(struct mm_struct *mm)
 	mmdrop(mm);
 #endif
 }
+#endif
 
 #ifdef CONFIG_RUST_MM_TEARDOWN
 void rust_helper_mm_final_check_users(struct mm_struct *mm)

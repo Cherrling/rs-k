@@ -7,6 +7,7 @@
 //! diagnostics, locking primitives, and the final `mmdrop()` operation.
 
 use crate::bindings;
+#[cfg(any(not(CONFIG_RUST_MM_TEARDOWN_STATE), CONFIG_KUNIT))]
 use macros::export;
 
 type Mm = bindings::mm_struct;
@@ -87,6 +88,7 @@ pub(crate) unsafe fn run(mm: *mut Mm) {
 /// # Safety
 ///
 /// The same requirements as [`run`] apply.
+#[cfg(not(CONFIG_RUST_MM_TEARDOWN_STATE))]
 #[export]
 unsafe extern "C" fn rust_mm_final(mm: *mut Mm) {
     // SAFETY: The caller upholds the function requirements.

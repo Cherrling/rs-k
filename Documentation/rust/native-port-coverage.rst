@@ -12488,6 +12488,40 @@ Native mprotect entries
   and module ABI, and a clean focused, adjacent, diagnostic, documentation,
   and production-boot matrix.
 
+Native address-space teardown
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-wave7-mm-teardown-state`.
+
+  Rust directly defines ``__mmput()`` with the original ABI. Rust owns the
+  final-reference precondition, teardown dispatch and order, conditional
+  ``mmlist`` and binary-format cleanup, and final ``mmdrop()`` decision. The
+  existing Rust teardown state machine retains the ordered operation
+  sequence. C retains the final-reference diagnostic, subsystem entry points,
+  list locking, module reference release, final reference primitive, and
+  workqueue callback ABI. The package keeps all 15 existing
+  ``rust_helper_mm_final_*`` helpers and adds none. Native, KASAN Native,
+  KCSAN, PREEMPT_RT, and Production Rust objects define ``__mmput``. Fallback
+  and non-direct KASAN retain the C wrapper and Rust adapter. C-only retains
+  the complete C implementation. ``__mmput`` remains unexported. An external
+  module probe rejects imports in Native, Fallback, and Production builds.
+
+  Test: Native, KASAN Native, KCSAN, and PREEMPT_RT with lockdep passed 32
+  focused cases across SMP1 and SMP4. All seven non-production configurations
+  passed the userspace ``exit_mmap`` suite at SMP4. Native SMP4 passed the
+  adjacent ``mm_lifetime``, ``exit_mmap``, and ``dup_mmap`` KUnit suites. All
+  eight ``LLVM=1 W=1`` configurations passed. Production SMP1 and SMP4
+  reached only the expected missing-root panic.
+
+  Risk: A changed helper or layout can alter a subsystem teardown operation.
+  An incorrect final-reference precondition can start teardown too early. A
+  wrong conditional cleanup can remove the wrong list entry, release a
+  missing module reference, or drop the final reference early. The exit
+  condition is one direct Rust definition, no Native or Production C entry,
+  15 unchanged documented helpers, complete fallbacks, an unchanged
+  unexported ABI, and clean focused, adjacent, userspace, diagnostic,
+  documentation, and production-boot evidence.
+
 Pending inventory
 -----------------
 

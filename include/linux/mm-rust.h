@@ -82,7 +82,9 @@ void rust_helper_mm_final_lru_gen_del_mm(struct mm_struct *mm);
 void rust_helper_mm_final_futex_hash_free(struct mm_struct *mm);
 void rust_helper_mm_final_drop(struct mm_struct *mm);
 
+#ifndef CONFIG_RUST_MM_TEARDOWN_STATE
 void rust_mm_final(struct mm_struct *mm);
+#endif
 
 #ifdef CONFIG_KUNIT
 unsigned int rust_mm_final_plan_select(bool mmlist_empty, bool has_binfmt);
