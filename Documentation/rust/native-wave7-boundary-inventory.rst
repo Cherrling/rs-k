@@ -809,3 +809,93 @@ helpers are the complete new C boundary, the original export classes remain
 unchanged, Fallback and C-only retain complete implementations, and the
 symbol, disassembly, ABI, focused, adjacent, diagnostic, documentation, and
 Production-boot gates pass.
+
+Native GUP pin state
+--------------------
+
+:doc:`native-wave7-gup-pin-state` directly defines fourteen public GUP
+acquisition and pin-release entries. Rust owns argument validation, VMA
+decisions, locking and fault retry, partial acquisition, long-term retry
+admission, fast-path race detection and fallback, rollback, release grouping,
+dirty ordering, and final reference accounting.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - Address, current task, signals, and rescheduling
+     - C ``mm/gup.c`` and retained task/architecture interfaces
+     - Address tags, current-mm access, signal state, and rescheduling use
+       retained task and architecture state. Rust owns the retry and ordering
+       decisions.
+     - slow acquisition, fallback, KCSAN, and concurrent workers.
+   * - VMA lookup, layout, and permissions
+     - C ``mm/gup.c``, VMA interfaces, and architecture hooks
+     - Tree lookup, bounds, flags, anonymous, DAX, hugetlb, secretmem, dirty
+       tracking, COW, shadow stack, architecture access, and gate mappings
+       use retained layout. Rust owns validation order and error selection.
+     - slow and locked entries, partial and invalid ranges, and ABI probes.
+   * - mmap locks, task allocation scope, and address limits
+     - C MM locking, scheduler, and allocator interfaces
+     - Killable locks, assertions, release, pinned-mm marking, allocation
+       scope, lockdep dependencies, and address limits use retained state.
+       Rust owns the lock and retry state machines.
+     - locked and unlocked entries, long-term retries, lockdep, and SMP4.
+   * - Page-table follow and fault primitives
+     - C ``mm/gup.c``, fault handling, and page tables
+     - Page-table traversal, page extraction, fault dispatch, and errno
+       translation use retained page-table and fault ownership. Rust owns VMA
+       selection, fault flags, retry, unshare, and partial results.
+     - normal faults, prefaulted mappings, partial ranges, KASAN Native, and
+       disassembly.
+   * - Page and folio references, cache flushing, and diagnostics
+     - C page, folio, and architecture cache interfaces
+     - Page-to-folio conversion, reference and pin increments, release,
+       zero-page treatment, cache flushing, and multipage sizing use retained
+       ownership. Rust owns order, partial rollback, and errors.
+     - slow and fast acquisition, zero pages, rollback, release, KCSAN, and
+       KASAN Native.
+   * - Long-term migration primitive
+     - C ``mm/gup.c`` and retained migration subsystem
+     - Device-movable selection, synchronization, and page migration use
+       retained allocator and migration ownership. Rust owns allocation-scope
+       lifetime, the enclosing retry loop, and result selection.
+     - long-term retries, lockdep, KCSAN, and external-module ABI.
+   * - Lockless page-table walk and synchronization primitives
+     - C ``mm/gup.c`` and architecture page-table/TLB interfaces
+     - The lockless walk, atomic page grabs, revalidation, access checks,
+       sequence checks, and IRQ save/restore use retained hardware state.
+       Rust owns sequence and IRQ lifetime, policy admission, fallback, and
+       bulk rollback.
+     - fast entries, injected fast failures, concurrent workers, KCSAN, and
+       disassembly.
+   * - Dirtying, grouping, and release diagnostics
+     - C folio locking, dirtying, range, and diagnostic interfaces
+     - Dirty state, lock/mark/unlock, contiguity, range sizing, sanity checks,
+       null handling, and held-reference release use retained ownership.
+       Rust owns grouping, dirty selection, and release ordering.
+     - all release entries, injected entry failures, KASAN Native, and SMP4.
+   * - Direct symbol and configuration ownership
+     - Rust entry module with C declarations and fallback implementations
+     - Rust directly defines all fourteen entries. C retains complete fallback
+       and C-only implementations and 52 narrow helpers.
+     - eight builds, object and helper audits, three disassemblies, exports,
+       and external-module probes.
+
+Risk: A lock, VMA, flag, fault, partial-count, or long-term retry defect can
+retain a lock, accept an invalid mapping, lose or leak a page reference, or
+discard pages already returned to the caller. A fast-path defect can walk
+outside its guard, miss a race, or fall back when forbidden. A release defect
+can over-release a pin, dirty the wrong folio, or return while retaining
+caller state.
+
+Exit condition: Remove a row when Rust can own the named layout or primitive
+without an opaque projection or unguarded shared access. This package exits
+only when Native and Production directly define all fourteen entries, the 52
+helpers are the complete new C boundary, original exports remain unchanged,
+Fallback and C-only retain complete implementations, and the symbol,
+disassembly, ABI, focused, adjacent, diagnostic, documentation, and
+Production-boot gates pass.

@@ -786,6 +786,27 @@ config RUST_PAGE_TABLE_MAP_STATE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_GUP_PIN_STATE
+	bool "Rust direct GUP pin state"
+	depends on RUST && X86_64
+	default y
+	help
+	  Use Rust for the direct definitions of the production GUP
+	  acquisition and pin-release entries.
+
+	  Rust owns argument and VMA validation, mmap-lock and fault retry
+	  state, partial acquisition and rollback, long-term pin retry
+	  admission, fast-path race detection, fallback selection, and
+	  page and folio release grouping. C retains page-table traversal,
+	  page faults, locking, page and folio reference primitives,
+	  cache flushing, and migration primitives.
+
+	  The complete C implementations remain available when this option is
+	  disabled.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_PERCPU_REFCOUNT
 	bool "Rust implementation of percpu_ref() state"
 	depends on RUST

@@ -103,7 +103,7 @@ boundaries, page-table walks and maps, and GUP pin ownership.
      - Complete
    * - ``gup-pin-state``
      - GUP pin acquisition, failure recovery, and release state
-     - Pending
+     - Complete
 
 The Stage B gate runs after all six packages complete. It is tracked in
 :doc:`native-wave7-stage-b`.

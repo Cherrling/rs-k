@@ -1187,6 +1187,25 @@ rust_unexported_symbols := \
 	rust_page_table_map_state_test_fail_remap_after \
 	rust_page_table_map_state_test_failures \
 	rust_page_table_map_state_test_count \
+	unpin_user_page \
+	unpin_user_pages_dirty_lock \
+	unpin_user_page_range_dirty_lock \
+	unpin_user_pages \
+	unpin_user_folio \
+	get_user_pages_remote \
+	get_user_pages \
+	get_user_pages_unlocked \
+	get_user_pages_fast_only \
+	get_user_pages_fast \
+	pin_user_pages_fast \
+	pin_user_pages_remote \
+	pin_user_pages \
+	pin_user_pages_unlocked \
+	rust_gup_pin_state_test_reset \
+	rust_gup_pin_state_test_fail_next \
+	rust_gup_pin_state_test_fail_after \
+	rust_gup_pin_state_test_failures \
+	rust_gup_pin_state_test_count \
 	do_xdp_generic \
 	generic_xdp_tx \
 	rust_xdp_action_test_plan \

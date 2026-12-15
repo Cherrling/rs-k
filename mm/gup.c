@@ -5,6 +5,7 @@
 #include <linux/spinlock.h>
 
 #include <linux/mm.h>
+#include <linux/gup-pin-state-rust.h>
 #include <linux/memfd.h>
 #include <linux/memremap.h>
 #include <linux/pagemap.h>
@@ -182,11 +183,13 @@ int __must_check try_grab_folio(struct folio *folio, int refs,
  * that such pages can be separately tracked and uniquely handled. In
  * particular, interactions with RDMA and filesystems need special handling.
  */
+#ifndef CONFIG_RUST_GUP_PIN_STATE
 void unpin_user_page(struct page *page)
 {
 	sanity_check_pinned_pages(&page, 1);
 	gup_put_folio(page_folio(page), 1, FOLL_PIN);
 }
+#endif
 EXPORT_SYMBOL(unpin_user_page);
 
 /**
@@ -281,6 +284,7 @@ static inline struct folio *gup_folio_next(struct page **list,
  * set_page_dirty_lock(), unpin_user_page().
  *
  */
+#ifndef CONFIG_RUST_GUP_PIN_STATE
 void unpin_user_pages_dirty_lock(struct page **pages, unsigned long npages,
 				 bool make_dirty)
 {
@@ -324,6 +328,7 @@ void unpin_user_pages_dirty_lock(struct page **pages, unsigned long npages,
 		gup_put_folio(folio, nr, FOLL_PIN);
 	}
 }
+#endif
 EXPORT_SYMBOL(unpin_user_pages_dirty_lock);
 
 /**
@@ -351,6 +356,7 @@ EXPORT_SYMBOL(unpin_user_pages_dirty_lock);
  * set_page_dirty_lock(), unpin_user_page().
  *
  */
+#ifndef CONFIG_RUST_GUP_PIN_STATE
 void unpin_user_page_range_dirty_lock(struct page *page, unsigned long npages,
 				      bool make_dirty)
 {
@@ -370,8 +376,10 @@ void unpin_user_page_range_dirty_lock(struct page *page, unsigned long npages,
 		gup_put_folio(folio, nr, FOLL_PIN);
 	}
 }
+#endif
 EXPORT_SYMBOL(unpin_user_page_range_dirty_lock);
 
+#ifndef CONFIG_RUST_GUP_PIN_STATE
 static void gup_fast_unpin_user_pages(struct page **pages, unsigned long npages)
 {
 	unsigned long i;
@@ -388,6 +396,7 @@ static void gup_fast_unpin_user_pages(struct page **pages, unsigned long npages)
 		gup_put_folio(folio, nr, FOLL_PIN);
 	}
 }
+#endif
 
 /**
  * unpin_user_pages() - release an array of gup-pinned pages.
@@ -398,6 +407,7 @@ static void gup_fast_unpin_user_pages(struct page **pages, unsigned long npages)
  *
  * Please see the unpin_user_page() documentation for details.
  */
+#ifndef CONFIG_RUST_GUP_PIN_STATE
 void unpin_user_pages(struct page **pages, unsigned long npages)
 {
 	unsigned long i;
@@ -422,6 +432,7 @@ void unpin_user_pages(struct page **pages, unsigned long npages)
 		gup_put_folio(folio, nr, FOLL_PIN);
 	}
 }
+#endif
 EXPORT_SYMBOL(unpin_user_pages);
 
 /**
@@ -431,10 +442,12 @@ EXPORT_SYMBOL(unpin_user_pages);
  *
  * Release npages of the folio
  */
+#ifndef CONFIG_RUST_GUP_PIN_STATE
 void unpin_user_folio(struct folio *folio, unsigned long npages)
 {
 	gup_put_folio(folio, npages, FOLL_PIN);
 }
+#endif
 EXPORT_SYMBOL(unpin_user_folio);
 
 /**
@@ -2457,6 +2470,7 @@ static long check_and_migrate_movable_folios(unsigned long nr_folios,
  * __gup_longterm_locked() is a wrapper for __get_user_pages_locked which
  * allows us to process the FOLL_LONGTERM flag.
  */
+#ifndef CONFIG_RUST_GUP_PIN_STATE
 static long __gup_longterm_locked(struct mm_struct *mm,
 				  unsigned long start,
 				  unsigned long nr_pages,
@@ -2487,11 +2501,13 @@ static long __gup_longterm_locked(struct mm_struct *mm,
 	memalloc_pin_restore(flags);
 	return rc ? rc : nr_pinned_pages;
 }
+#endif
 
 /*
  * Check that the given flags are valid for the exported gup/pup interface, and
  * update them with the required flags that the caller must have set.
  */
+#ifndef CONFIG_RUST_GUP_PIN_STATE
 static bool is_valid_gup_args(struct page **pages, int *locked,
 			      unsigned int *gup_flags_p, unsigned int to_set)
 {
@@ -2537,6 +2553,7 @@ static bool is_valid_gup_args(struct page **pages, int *locked,
 	*gup_flags_p = gup_flags;
 	return true;
 }
+#endif
 
 #ifdef CONFIG_MMU
 /**
@@ -2595,6 +2612,7 @@ static bool is_valid_gup_args(struct page **pages, int *locked,
  * should use get_user_pages_remote because it cannot pass
  * FAULT_FLAG_ALLOW_RETRY to handle_mm_fault.
  */
+#ifndef CONFIG_RUST_GUP_PIN_STATE
 long get_user_pages_remote(struct mm_struct *mm,
 		unsigned long start, unsigned long nr_pages,
 		unsigned int gup_flags, struct page **pages,
@@ -2610,9 +2628,11 @@ long get_user_pages_remote(struct mm_struct *mm,
 				       locked ? locked : &local_locked,
 				       gup_flags);
 }
+#endif
 EXPORT_SYMBOL(get_user_pages_remote);
 
 #else /* CONFIG_MMU */
+#ifndef CONFIG_RUST_GUP_PIN_STATE
 long get_user_pages_remote(struct mm_struct *mm,
 			   unsigned long start, unsigned long nr_pages,
 			   unsigned int gup_flags, struct page **pages,
@@ -2620,6 +2640,7 @@ long get_user_pages_remote(struct mm_struct *mm,
 {
 	return 0;
 }
+#endif
 #endif /* !CONFIG_MMU */
 
 /**
@@ -2636,6 +2657,7 @@ long get_user_pages_remote(struct mm_struct *mm,
  * the current task, and doesn't allow passing of a locked parameter.  We also
  * obviously don't pass FOLL_REMOTE in here.
  */
+#ifndef CONFIG_RUST_GUP_PIN_STATE
 long get_user_pages(unsigned long start, unsigned long nr_pages,
 		    unsigned int gup_flags, struct page **pages)
 {
@@ -2647,6 +2669,7 @@ long get_user_pages(unsigned long start, unsigned long nr_pages,
 	return __get_user_pages_locked(current->mm, start, nr_pages, pages,
 				       &locked, gup_flags);
 }
+#endif
 EXPORT_SYMBOL(get_user_pages);
 
 /*
@@ -2664,6 +2687,7 @@ EXPORT_SYMBOL(get_user_pages);
  * get_user_pages_fast should be used instead if specific gup_flags
  * (e.g. FOLL_FORCE) are not required.
  */
+#ifndef CONFIG_RUST_GUP_PIN_STATE
 long get_user_pages_unlocked(unsigned long start, unsigned long nr_pages,
 			     struct page **pages, unsigned int gup_flags)
 {
@@ -2676,6 +2700,7 @@ long get_user_pages_unlocked(unsigned long start, unsigned long nr_pages,
 	return __get_user_pages_locked(current->mm, start, nr_pages, pages,
 				       &locked, gup_flags);
 }
+#endif
 EXPORT_SYMBOL(get_user_pages_unlocked);
 
 /*
@@ -3126,6 +3151,7 @@ static bool gup_fast_permitted(unsigned long start, unsigned long end)
 }
 #endif
 
+#ifndef CONFIG_RUST_GUP_PIN_STATE
 static unsigned long gup_fast(unsigned long start, unsigned long end,
 		unsigned int gup_flags, struct page **pages)
 {
@@ -3171,7 +3197,9 @@ static unsigned long gup_fast(unsigned long start, unsigned long end,
 	}
 	return nr_pinned;
 }
+#endif
 
+#ifndef CONFIG_RUST_GUP_PIN_STATE
 static int gup_fast_fallback(unsigned long start, unsigned long nr_pages,
 		unsigned int gup_flags, struct page **pages)
 {
@@ -3220,6 +3248,7 @@ static int gup_fast_fallback(unsigned long start, unsigned long nr_pages,
 	}
 	return ret + nr_pinned;
 }
+#endif
 
 /**
  * get_user_pages_fast_only() - pin user pages in memory
@@ -3239,6 +3268,7 @@ static int gup_fast_fallback(unsigned long start, unsigned long nr_pages,
  * access can get ambiguous page results. If you call this function without
  * 'write' set, you'd better be sure that you're ok with that ambiguity.
  */
+#ifndef CONFIG_RUST_GUP_PIN_STATE
 int get_user_pages_fast_only(unsigned long start, int nr_pages,
 			     unsigned int gup_flags, struct page **pages)
 {
@@ -3255,6 +3285,7 @@ int get_user_pages_fast_only(unsigned long start, int nr_pages,
 
 	return gup_fast_fallback(start, nr_pages, gup_flags, pages);
 }
+#endif
 EXPORT_SYMBOL_GPL(get_user_pages_fast_only);
 
 /**
@@ -3273,6 +3304,7 @@ EXPORT_SYMBOL_GPL(get_user_pages_fast_only);
  * If nr_pages is 0 or negative, returns 0. If no pages were pinned, returns
  * -errno.
  */
+#ifndef CONFIG_RUST_GUP_PIN_STATE
 int get_user_pages_fast(unsigned long start, int nr_pages,
 			unsigned int gup_flags, struct page **pages)
 {
@@ -3286,6 +3318,7 @@ int get_user_pages_fast(unsigned long start, int nr_pages,
 		return -EINVAL;
 	return gup_fast_fallback(start, nr_pages, gup_flags, pages);
 }
+#endif
 EXPORT_SYMBOL_GPL(get_user_pages_fast);
 
 /**
@@ -3307,6 +3340,7 @@ EXPORT_SYMBOL_GPL(get_user_pages_fast);
  * Note that if a zero_page is amongst the returned pages, it will not have
  * pins in it and unpin_user_page() will not remove pins from it.
  */
+#ifndef CONFIG_RUST_GUP_PIN_STATE
 int pin_user_pages_fast(unsigned long start, int nr_pages,
 			unsigned int gup_flags, struct page **pages)
 {
@@ -3314,6 +3348,7 @@ int pin_user_pages_fast(unsigned long start, int nr_pages,
 		return -EINVAL;
 	return gup_fast_fallback(start, nr_pages, gup_flags, pages);
 }
+#endif
 EXPORT_SYMBOL_GPL(pin_user_pages_fast);
 
 /**
@@ -3339,6 +3374,7 @@ EXPORT_SYMBOL_GPL(pin_user_pages_fast);
  * Note that if a zero_page is amongst the returned pages, it will not have
  * pins in it and unpin_user_page*() will not remove pins from it.
  */
+#ifndef CONFIG_RUST_GUP_PIN_STATE
 long pin_user_pages_remote(struct mm_struct *mm,
 			   unsigned long start, unsigned long nr_pages,
 			   unsigned int gup_flags, struct page **pages,
@@ -3353,6 +3389,7 @@ long pin_user_pages_remote(struct mm_struct *mm,
 				     locked ? locked : &local_locked,
 				     gup_flags);
 }
+#endif
 EXPORT_SYMBOL(pin_user_pages_remote);
 
 /**
@@ -3373,6 +3410,7 @@ EXPORT_SYMBOL(pin_user_pages_remote);
  * Note that if a zero_page is amongst the returned pages, it will not have
  * pins in it and unpin_user_page*() will not remove pins from it.
  */
+#ifndef CONFIG_RUST_GUP_PIN_STATE
 long pin_user_pages(unsigned long start, unsigned long nr_pages,
 		    unsigned int gup_flags, struct page **pages)
 {
@@ -3383,6 +3421,7 @@ long pin_user_pages(unsigned long start, unsigned long nr_pages,
 	return __gup_longterm_locked(current->mm, start, nr_pages,
 				     pages, &locked, gup_flags);
 }
+#endif
 EXPORT_SYMBOL(pin_user_pages);
 
 /*
@@ -3393,6 +3432,7 @@ EXPORT_SYMBOL(pin_user_pages);
  * Note that if a zero_page is amongst the returned pages, it will not have
  * pins in it and unpin_user_page*() will not remove pins from it.
  */
+#ifndef CONFIG_RUST_GUP_PIN_STATE
 long pin_user_pages_unlocked(unsigned long start, unsigned long nr_pages,
 			     struct page **pages, unsigned int gup_flags)
 {
@@ -3405,6 +3445,7 @@ long pin_user_pages_unlocked(unsigned long start, unsigned long nr_pages,
 	return __gup_longterm_locked(current->mm, start, nr_pages, pages,
 				     &locked, gup_flags);
 }
+#endif
 EXPORT_SYMBOL(pin_user_pages_unlocked);
 
 /**
@@ -3555,3 +3596,350 @@ int folio_add_pins(struct folio *folio, unsigned int pins)
 	return try_grab_folio(folio, pins, FOLL_PIN);
 }
 EXPORT_SYMBOL_GPL(folio_add_pins);
+
+#ifdef CONFIG_RUST_GUP_PIN_STATE
+
+static_assert(RUST_GUP_PIN_FOLL_WRITE == FOLL_WRITE, "FOLL_WRITE mismatch");
+static_assert(RUST_GUP_PIN_FOLL_GET == FOLL_GET, "FOLL_GET mismatch");
+static_assert(RUST_GUP_PIN_FOLL_DUMP == FOLL_DUMP, "FOLL_DUMP mismatch");
+static_assert(RUST_GUP_PIN_FOLL_FORCE == FOLL_FORCE, "FOLL_FORCE mismatch");
+static_assert(RUST_GUP_PIN_FOLL_NOWAIT == FOLL_NOWAIT, "FOLL_NOWAIT mismatch");
+static_assert(RUST_GUP_PIN_FOLL_NOFAULT == FOLL_NOFAULT,
+	      "FOLL_NOFAULT mismatch");
+static_assert(RUST_GUP_PIN_FOLL_HWPOISON == FOLL_HWPOISON,
+	      "FOLL_HWPOISON mismatch");
+static_assert(RUST_GUP_PIN_FOLL_ANON == FOLL_ANON, "FOLL_ANON mismatch");
+static_assert(RUST_GUP_PIN_FOLL_LONGTERM == FOLL_LONGTERM,
+	      "FOLL_LONGTERM mismatch");
+static_assert(RUST_GUP_PIN_FOLL_SPLIT_PMD == FOLL_SPLIT_PMD,
+	      "FOLL_SPLIT_PMD mismatch");
+static_assert(RUST_GUP_PIN_FOLL_PCI_P2PDMA == FOLL_PCI_P2PDMA,
+	      "FOLL_PCI_P2PDMA mismatch");
+static_assert(RUST_GUP_PIN_FOLL_INTERRUPTIBLE == FOLL_INTERRUPTIBLE,
+	      "FOLL_INTERRUPTIBLE mismatch");
+static_assert(RUST_GUP_PIN_FOLL_HONOR_NUMA_FAULT == FOLL_HONOR_NUMA_FAULT,
+	      "FOLL_HONOR_NUMA_FAULT mismatch");
+static_assert(RUST_GUP_PIN_FOLL_TOUCH == FOLL_TOUCH, "FOLL_TOUCH mismatch");
+static_assert(RUST_GUP_PIN_FOLL_TRIED == FOLL_TRIED, "FOLL_TRIED mismatch");
+static_assert(RUST_GUP_PIN_FOLL_REMOTE == FOLL_REMOTE, "FOLL_REMOTE mismatch");
+static_assert(RUST_GUP_PIN_FOLL_PIN == FOLL_PIN, "FOLL_PIN mismatch");
+static_assert(RUST_GUP_PIN_FOLL_FAST_ONLY == FOLL_FAST_ONLY,
+	      "FOLL_FAST_ONLY mismatch");
+static_assert(RUST_GUP_PIN_FOLL_UNLOCKABLE == FOLL_UNLOCKABLE,
+	      "FOLL_UNLOCKABLE mismatch");
+static_assert(RUST_GUP_PIN_FOLL_MADV_POPULATE == FOLL_MADV_POPULATE,
+	      "FOLL_MADV_POPULATE mismatch");
+
+unsigned long rust_helper_gup_pin_untagged_addr(unsigned long addr)
+{
+	return untagged_addr(addr);
+}
+
+unsigned long rust_helper_gup_pin_untagged_addr_remote(struct mm_struct *mm,
+						       unsigned long addr)
+{
+	return untagged_addr_remote(mm, addr);
+}
+
+struct mm_struct *rust_helper_gup_pin_current_mm(void)
+{
+	return current->mm;
+}
+
+bool rust_helper_gup_pin_fatal_signal_pending(void)
+{
+	return fatal_signal_pending(current);
+}
+
+bool rust_helper_gup_pin_signal_pending(void)
+{
+	return signal_pending(current);
+}
+
+void rust_helper_gup_pin_cond_resched(void)
+{
+	cond_resched();
+}
+
+bool rust_helper_gup_pin_warn_on_once(bool condition)
+{
+	if (!condition)
+		return false;
+	WARN_ON_ONCE(condition);
+	return true;
+}
+
+bool rust_helper_gup_pin_vm_warn_on_once(bool condition)
+{
+	if (!condition)
+		return false;
+	VM_WARN_ON_ONCE(condition);
+	return true;
+}
+
+void rust_helper_gup_pin_bug_on(bool condition)
+{
+	if (condition)
+		BUG();
+}
+
+bool rust_helper_gup_pin_is_err_value(unsigned long value)
+{
+	return IS_ERR_VALUE(value);
+}
+
+struct vm_area_struct *rust_helper_gup_pin_vma_lookup(struct mm_struct *mm,
+						      unsigned long addr)
+{
+	return gup_vma_lookup(mm, addr);
+}
+
+struct vm_area_struct *rust_helper_gup_pin_madv_vma_lookup(struct mm_struct *mm,
+							   unsigned long addr)
+{
+	return vma_lookup(mm, addr);
+}
+
+unsigned long rust_helper_gup_pin_vma_end(struct vm_area_struct *vma)
+{
+	return vma->vm_end;
+}
+
+vm_flags_t rust_helper_gup_pin_vma_flags(struct vm_area_struct *vma)
+{
+	return vma->vm_flags;
+}
+
+bool rust_helper_gup_pin_vma_is_anonymous(struct vm_area_struct *vma)
+{
+	return vma_is_anonymous(vma);
+}
+
+bool rust_helper_gup_pin_vma_is_fsdax(struct vm_area_struct *vma)
+{
+	return vma_is_fsdax(vma);
+}
+
+bool rust_helper_gup_pin_vma_is_hugetlb(struct vm_area_struct *vma)
+{
+	return is_vm_hugetlb_page(vma);
+}
+
+bool rust_helper_gup_pin_vma_is_secretmem(struct vm_area_struct *vma)
+{
+	return vma_is_secretmem(vma);
+}
+
+bool rust_helper_gup_pin_vma_needs_dirty_tracking(struct vm_area_struct *vma)
+{
+	return vma_needs_dirty_tracking(vma);
+}
+
+bool rust_helper_gup_pin_vma_is_cow(struct vm_area_struct *vma)
+{
+	return vma_is_cow_mapping(vma);
+}
+
+bool rust_helper_gup_pin_vma_is_shadow_stack(struct vm_area_struct *vma)
+{
+	return vma->vm_flags & VM_SHADOW_STACK;
+}
+
+bool rust_helper_gup_pin_arch_vma_access_permitted(struct vm_area_struct *vma,
+						   bool write, bool execute,
+						   bool foreign)
+{
+	return arch_vma_access_permitted(vma, write, execute, foreign);
+}
+
+bool rust_helper_gup_pin_in_gate_area(struct mm_struct *mm, unsigned long addr)
+{
+	return in_gate_area(mm, addr);
+}
+
+int rust_helper_gup_pin_get_gate_page(struct mm_struct *mm,
+				      unsigned long address,
+				      unsigned int gup_flags,
+				      struct vm_area_struct **vma,
+				      struct page **page)
+{
+	return get_gate_page(mm, address, gup_flags, vma, page);
+}
+
+int rust_helper_gup_pin_mmap_read_lock_killable(struct mm_struct *mm)
+{
+	return mmap_read_lock_killable(mm);
+}
+
+void rust_helper_gup_pin_mmap_read_unlock(struct mm_struct *mm)
+{
+	mmap_read_unlock(mm);
+}
+
+void rust_helper_gup_pin_mmap_assert_locked(const struct mm_struct *mm)
+{
+	mmap_assert_locked(mm);
+}
+
+void rust_helper_gup_pin_mm_set_has_pinned(struct mm_struct *mm)
+{
+	mm_set_has_pinned_flag(mm);
+}
+
+unsigned int rust_helper_gup_pin_memalloc_pin_save(void)
+{
+	return memalloc_pin_save();
+}
+
+void rust_helper_gup_pin_memalloc_pin_restore(unsigned int flags)
+{
+	memalloc_pin_restore(flags);
+}
+
+void rust_helper_gup_pin_might_lock_mmap(struct mm_struct *mm)
+{
+	might_lock_read(&mm->mmap_lock);
+}
+
+unsigned long rust_helper_gup_pin_task_size_max(void)
+{
+	return TASK_SIZE_MAX;
+}
+
+struct page *rust_helper_gup_pin_follow_page(struct vm_area_struct *vma,
+					     unsigned long addr,
+					     unsigned int flags,
+					     unsigned long *page_mask)
+{
+	return follow_page_mask(vma, addr, flags, page_mask);
+}
+
+vm_fault_t rust_helper_gup_pin_handle_mm_fault(struct vm_area_struct *vma,
+					       unsigned long address,
+					       unsigned int flags)
+{
+	return handle_mm_fault(vma, address, flags, NULL);
+}
+
+int rust_helper_gup_pin_vm_fault_to_errno(vm_fault_t fault, unsigned int flags)
+{
+	return vm_fault_to_errno(fault, flags);
+}
+
+int rust_helper_gup_pin_page_error_code(const struct page *page)
+{
+	if (!IS_ERR(page))
+		return 0;
+	return PTR_ERR(page);
+}
+
+int rust_helper_gup_pin_try_grab_folio(struct folio *folio, int refs,
+				       unsigned int flags)
+{
+	return try_grab_folio(folio, refs, flags);
+}
+
+void rust_helper_gup_pin_put_folio(struct folio *folio, int refs,
+				   unsigned int flags)
+{
+	gup_put_folio(folio, refs, flags);
+}
+
+struct folio *rust_helper_gup_pin_page_folio(struct page *page)
+{
+	if (!page)
+		return NULL;
+	return page_folio(page);
+}
+
+void rust_helper_gup_pin_flush_page(struct vm_area_struct *vma,
+				    struct page *page, unsigned long addr)
+{
+	flush_anon_page(vma, page, addr);
+	flush_dcache_page(page);
+}
+
+long rust_helper_gup_pin_migrate_longterm(unsigned long nr_pages,
+					  struct page **pages)
+{
+	return check_and_migrate_movable_pages(nr_pages, pages);
+}
+
+bool rust_helper_gup_pin_gup_fast_seq_begin(struct mm_struct *mm,
+					    unsigned int *seq)
+{
+	return raw_seqcount_try_begin(&mm->write_protect_seq, *seq);
+}
+
+bool rust_helper_gup_pin_gup_fast_seq_retry(struct mm_struct *mm,
+					    unsigned int seq)
+{
+	return read_seqcount_retry(&mm->write_protect_seq, seq);
+}
+
+unsigned long rust_helper_gup_pin_local_irq_save(void)
+{
+	unsigned long flags;
+
+	local_irq_save(flags);
+	return flags;
+}
+
+void rust_helper_gup_pin_local_irq_restore(unsigned long flags)
+{
+	local_irq_restore(flags);
+}
+
+bool rust_helper_gup_pin_fast_permitted(unsigned long start, unsigned long end)
+{
+#ifdef CONFIG_HAVE_GUP_FAST
+	return gup_fast_permitted(start, end);
+#else
+	return false;
+#endif
+}
+
+void rust_helper_gup_pin_fast_walk(unsigned long start, unsigned long end,
+				   unsigned int flags, struct page **pages,
+				   int *nr)
+{
+#ifdef CONFIG_HAVE_GUP_FAST
+	gup_fast_pgd_range(start, end, flags, pages, nr);
+#else
+	*nr = 0;
+#endif
+}
+
+void rust_helper_gup_pin_sanity_check_pages(struct page **pages,
+					    unsigned long npages)
+{
+	sanity_check_pinned_pages(pages, npages);
+}
+
+bool rust_helper_gup_pin_folio_is_dirty(const struct folio *folio)
+{
+	return folio_test_dirty(folio);
+}
+
+void rust_helper_gup_pin_folio_lock_mark_dirty_unlock(struct folio *folio)
+{
+	folio_lock(folio);
+	folio_mark_dirty(folio);
+	folio_unlock(folio);
+}
+
+struct folio *rust_helper_gup_pin_range_folio(struct page *page,
+					      unsigned long npages,
+					      unsigned long i,
+					      unsigned int *ntails)
+{
+	return gup_folio_range_next(page, npages, i, ntails);
+}
+
+bool rust_helper_gup_pin_page_range_contiguous(struct page *page,
+					       unsigned long npages)
+{
+	return page_range_contiguous(page, npages);
+}
+
+#endif /* CONFIG_RUST_GUP_PIN_STATE */

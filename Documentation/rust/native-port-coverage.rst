@@ -12709,6 +12709,55 @@ Native page-table map state
   and module ABI, complete fallbacks, and clean focused, adjacent, diagnostic,
   object, symbol, disassembly, documentation, and production-boot evidence.
 
+Native GUP pin state
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-wave7-gup-pin-state`.
+
+  Rust directly defines ``unpin_user_page()``,
+  ``unpin_user_pages_dirty_lock()``,
+  ``unpin_user_page_range_dirty_lock()``, ``unpin_user_pages()``,
+  ``unpin_user_folio()``, ``get_user_pages_remote()``,
+  ``get_user_pages()``, ``get_user_pages_unlocked()``,
+  ``get_user_pages_fast_only()``, ``get_user_pages_fast()``,
+  ``pin_user_pages_fast()``, ``pin_user_pages_remote()``,
+  ``pin_user_pages()``, and ``pin_user_pages_unlocked()``. The direct module
+  owns argument validation, VMA decisions, mmap-lock state, fault retry and
+  partial counts, long-term retry admission, fast sequence and interrupt
+  scope, fast fallback and rollback, release grouping, dirty ordering, and
+  final reference accounting.
+
+  C retains address tags, current task and signal state, VMA lookup and
+  predicates, locking and lockdep primitives, page-table follow and fault
+  dispatch, page and folio references, cache flushing, long-term migration
+  selection, the lockless page-table walk, sequence and IRQ primitives, folio
+  dirtying, range grouping, and diagnostics. Fifty-two narrow helpers form
+  the complete new C boundary. Native, KASAN Native, KCSAN, PREEMPT_RT, and
+  Production Rust objects define all fourteen entries. Their C objects define
+  none of the entries and exactly 52 helpers. Fallback and non-direct KASAN
+  retain complete C implementations. C-only retains all fourteen complete C
+  implementations. Eleven symbols keep their normal exports and three fast
+  entries keep their GPL-only exports. External-module probes resolve all
+  fourteen symbols in Native, Fallback, and Production builds.
+
+  Test: Native, KASAN Native, KCSAN, and PREEMPT_RT with lockdep passed 64
+  focused cases across SMP1 and SMP4 with no diagnostic report. Native SMP4
+  passed 34 adjacent cases covering MM lifetime, exit and duplicate mapping,
+  mmap, page-table map and walk, and process-VM access behavior. All eight
+  ``LLVM=1 W=1`` configurations passed. Production SMP1 and SMP4, Fallback
+  SMP4, and C-only SMP4 reached only the expected missing-root panic.
+
+  Risk: A lock, VMA, flag, fault, partial-count, or long-term retry defect can
+  retain a lock, misclassify an address, lose or leak page references, or
+  discard pages already returned to a caller. A fast-path defect can walk
+  without the required guard, ignore a fork-time race, or fall back when
+  fast-only was requested. A release defect can over-release a pin, dirty
+  the wrong folio, or return early while losing caller state. The exit
+  condition is fourteen direct Rust definitions, no Native or Production C
+  definitions, 52 documented helpers, unchanged ordinary and GPL exports,
+  complete fallbacks, and clean focused, adjacent, diagnostic, object,
+  symbol, disassembly, documentation, and production-boot evidence.
+
 Pending inventory
 -----------------
 

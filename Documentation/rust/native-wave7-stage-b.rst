@@ -8,8 +8,8 @@ Status
 
 Stage B is pending. Packages B1, ``mm-teardown-state``, B2,
 ``maple-tree-entry-state``, B3, ``xarray-entry-state``, and B4,
-``page-table-walk-state``, and B5, ``page-table-map-state``, are complete.
-Package B6 and the Stage B gate remain pending.
+``page-table-walk-state``, B5, ``page-table-map-state``, and B6,
+``gup-pin-state``, are complete. The Stage B gate remains pending.
 
 Scope
 -----
@@ -47,7 +47,7 @@ Package status
      - Pending stage integration
    * - B6
      - ``gup-pin-state``
-     - Pending
+     - Pending stage integration
 
 Gate conditions
 ---------------
@@ -100,4 +100,11 @@ classes, removes the same-named direct definitions from Native and Production
 objects, and retains complete fallback and C-only paths. Its commit remains
 pending stage integration.
 
-Stage B cannot pass until B6 completes and the integrated gate runs.
+Package B6 is recorded in :doc:`native-wave7-gup-pin-state`. It directly
+defines fourteen GUP acquisition and pin-release entries in Rust, keeps 52
+narrow C helpers, preserves eleven normal and three GPL-only exports, removes
+the same-named direct definitions from Native and Production objects, and
+retains complete fallback and C-only paths. Its commit remains pending stage
+integration.
+
+Stage B cannot pass until the integrated gate runs.

@@ -320,6 +320,17 @@ completed closures. An open adapter is not counted as a direct native entry.
        exports and three unexported classes remain unchanged. Shared
        ``get_locked_pte()`` and ``pfnmap_track_ctx_release()`` primitives
        remain in C.
+   * - GUP pin ownership (closed)
+     - ``get_user_pages*()``, ``pin_user_pages*()``, and the selected
+       ``unpin_user*()`` page and folio entries.
+     - Wave 7 directly defines fourteen selected entries in Rust. Native and
+       Production C objects have no selected entry and retain 52 narrow
+       address, VMA, lock, page-table, fault, migration, fast-walk, page,
+       folio, dirtying, and diagnostic helpers. Fallback and non-direct KASAN
+       retain complete C implementations. C-only retains all fourteen
+       complete implementations. Eleven normal exports and three GPL-only
+       exports remain unchanged. The folio-array and memfd pin APIs remain
+       outside this package boundary.
    * - Signal control
      - Inline ``signal_wake_up()``, ``ptrace_signal_wake_up()``,
        ``retarget_shared_pending()``, and ``synchronize_group_exit()``.

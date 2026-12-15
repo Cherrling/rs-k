@@ -6562,6 +6562,20 @@ config PAGE_TABLE_MAP_STATE_KUNIT_TEST
 
 	  If unsure, say N.
 
+config GUP_PIN_STATE_KUNIT_TEST
+	bool "KUnit Test for direct native GUP pin state" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y && RUST_GUP_PIN_STATE
+	default KUNIT_ALL_TESTS
+	help
+	  This builds KUnit tests for the direct Rust definitions of the public
+	  GUP acquisition and pin-release entries.
+
+	  The tests cover slow and fast acquisition, partial failure and
+	  rollback, pin and folio release, dirty-lock release, injected
+	  failures, validation, and concurrent workers.
+
+	  If unsure, say N.
+
 config LIST_KUNIT_TEST
 	tristate "KUnit Test for Kernel Linked-list structures" if !KUNIT_ALL_TESTS
 	depends on KUNIT

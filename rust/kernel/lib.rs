@@ -511,6 +511,8 @@ mod page_pool_lifecycle;
 mod page_table_map_state;
 #[cfg(CONFIG_RUST_PAGE_TABLE_WALK_STATE)]
 mod page_table_walk_state;
+#[cfg(CONFIG_RUST_GUP_PIN_STATE)]
+mod gup_pin_state;
 #[cfg(CONFIG_RUST_PATH_LOOKUP)]
 mod path_lookup;
 #[cfg(CONFIG_PCI)]
