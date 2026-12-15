@@ -2522,6 +2522,23 @@ config RUST_MPROTECT
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_MPROTECT_ENTRY_STATE
+	bool "Rust direct entries for memory protection operations"
+	depends on RUST_MPROTECT
+	depends on RUST_VMA_MODIFY_STATE
+	default y
+	help
+	  Use Rust for the production mprotect_fixup() and
+	  do_mprotect_pkey() entries. Rust owns each entry state and directly
+	  defines the selected symbol.
+
+	  Requests passed to the original ABI are initialized through retained C
+	  layout and field access. The lower-level operations remain split across
+	  their existing narrow helper boundaries.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_MMAP_ENTRY
 	bool "Rust orchestration for creating user mappings"
 	depends on RUST && MMU

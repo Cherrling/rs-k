@@ -7,12 +7,28 @@
 
 struct rust_mprotect_state;
 
+#ifdef CONFIG_RUST_MPROTECT
+
+struct rust_mprotect_state {
+	struct mm_struct *mm;
+	unsigned long start;
+	size_t len;
+	unsigned long prot;
+	int pkey;
+	struct vma_iterator *vmi;
+	struct mmu_gather *tlb;
+	struct vm_area_struct *prev;
+	vma_flags_t old_vma_flags;
+	vma_flags_t new_vma_flags;
+	vm_flags_t newflags;
+};
+
+#ifndef CONFIG_RUST_MPROTECT_ENTRY_STATE
 unsigned long rust_mprotect_do(struct rust_mprotect_state *state);
 int rust_mprotect_fixup(struct rust_mprotect_state *state,
 			struct vm_area_struct *vma,
 			unsigned long start, unsigned long end);
-
-#ifdef CONFIG_RUST_MPROTECT
+#endif
 
 enum rust_mprotect_constant {
 	RUST_MPROTECT_PROT_READ = PROT_READ,

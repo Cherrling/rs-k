@@ -343,3 +343,81 @@ new helpers and all component boundaries are reviewed and tested, Fallback
 and C-only remain complete, and the ABI, symbol, disassembly, focused,
 adjacent, userspace, diagnostic, documentation, and production-boot checks
 pass.
+
+Native mprotect entries
+-----------------------
+
+:doc:`native-wave7-mprotect-entry-state` directly defines
+``mprotect_fixup()`` and ``do_mprotect_pkey()``. Rust constructs both entry
+states and delegates to the existing protection-change state machine.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - Request and fixup layouts
+     - C ``mm/mprotect.c`` with the shared layout in
+       ``include/linux/mprotect-rust.h``
+     - The fixup state contains pointers to an iterator, TLB gather, VMA, and
+       previous-VMA output. The syscall state contains the current mm and
+       request arguments. Two helpers initialize these layouts. Rust owns
+       entry dispatch and result propagation.
+     - direct fixup, independent entry failures, four-worker transitions,
+       object ownership, and the userspace suite.
+   * - Direct entry ABI and dispatch
+     - Rust ``mprotect_entry_state.rs``
+     - Rust preserves both original symbols and argument forms, initializes
+       the retained layout, and enters the existing protection state machine.
+       Test failure injection returns the original error form before dispatch.
+     - all six focused cases, object ownership, three disassembly images,
+       and the external-module ABI probe.
+   * - Request validation and VMA loop
+     - Existing Rust ``mprotect`` module
+     - Rust owns argument validation, mmap locking, pkey checks, growth
+       selection, contiguous-range validation, architecture checks, security
+       callbacks, and loop completion. The direct entry layer does not
+       duplicate those branches.
+     - invalid requests, in-place and middle-range transitions, pkey and
+       sealed-VMA coverage in the userspace suite, KASAN Native and KCSAN.
+   * - Permission, accounting, and modification state
+     - Existing Rust ``mprotect`` module plus direct Rust VMA modification
+       entries
+     - Rust owns the sealed-VMA shortcut, PFN and commit checks, permission
+       conversion, VMA modification, accounting update, page-protection
+       update, population decision, statistics, and perf ordering.
+     - resident-data preservation, split and merge, failure rollback,
+       PREEMPT_RT with lockdep, and the complete userspace suite.
+   * - Output and concurrency invariants
+     - Rust ``mprotect_entry_state.rs`` and ``mprotect.rs``
+     - Rust publishes ``pprev`` only after a successful fixup, preserves the
+       existing output on failure, and releases the mmap lock after every
+       post-lock path. Four workers can split and restore independent pages
+       in one mm.
+     - direct ``pprev`` validation, injected failures, 64 SMP4 worker
+       transitions, map-count checks, and diagnostic configurations.
+   * - Retained MM, page-table, callback, and architecture primitives
+     - C helper family in ``mm/mprotect.c``
+     - Locking, field projections, flag conversion, page-table walks and
+       changes, TLB operations, security and filesystem callbacks, accounting,
+       population, perf, and architecture predicates depend on retained
+       layouts and hardware. Rust owns the branches and their order.
+     - all eight W=1 builds, seven userspace configurations, focused and
+       adjacent suites, KASAN Native, KCSAN, PREEMPT_RT with lockdep,
+       symbols, disassembly, and the module ABI probe.
+
+Risk: A changed internal linkage or argument width can break a syscall or
+``setup_arg_pages()`` caller. An incomplete ``mmu_gather`` binding can give
+Rust zero-sized TLB storage and corrupt adjacent entry state. A direct entry
+can bypass the existing permission state machine or publish ``pprev`` after
+failure. A cleanup-order defect can leave stale permissions, accounting, or
+page-table state.
+
+Exit condition: This package exits only when Native and Production define both
+entries directly in Rust, no C entry or old adapter remains there, both new
+helpers and the existing boundary are reviewed and tested, Fallback, KASAN,
+and C-only retain complete wrappers or implementations, and the ABI, symbol,
+disassembly, focused, adjacent, userspace, diagnostic, documentation, and
+production-boot checks pass.

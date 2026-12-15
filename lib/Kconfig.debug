@@ -3465,6 +3465,17 @@ config MREMAP_ENTRY_STATE_KUNIT_TEST
 
 	  If unsure, say N.
 
+config MPROTECT_ENTRY_STATE_KUNIT_TEST
+	bool "KUnit test for direct native memory protection entries" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y && RUST_MPROTECT_ENTRY_STATE
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit coverage for the direct native Rust memory
+	  protection entries. The tests cover parameter rejection, permission
+	  transitions, failure rollback, stage counters, and concurrent workers.
+
+	  If unsure, say N.
+
 config VMA_UNMAP_KUNIT_TEST
 	bool "KUnit test for address-space range unmapping" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y && RUST_VMA_UNMAP

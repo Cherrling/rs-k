@@ -246,6 +246,13 @@
 #include <linux/mremap-resize-rust.h>
 #include <linux/mremap-to-rust.h>
 #include <linux/miscdevice.h>
+#include <linux/mprotect-entry-state-rust.h>
+#ifdef CONFIG_RUST_MPROTECT_ENTRY_STATE
+/* Rust needs the generic layout; C supplies the architecture TLB flush. */
+#define tlb_flush(tlb) ((void)(tlb))
+#include <asm-generic/tlb.h>
+#undef tlb_flush
+#endif
 #include <linux/mutex-rust.h>
 #include <linux/nsproxy-rust.h>
 #include <linux/objpool-rust.h>

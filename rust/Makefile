@@ -1098,6 +1098,12 @@ rust_unexported_symbols := \
 	rust_vma_modify_state_test_fail_next \
 	rust_vma_modify_state_test_failures \
 	rust_vma_modify_state_test_count \
+	mprotect_fixup \
+	do_mprotect_pkey \
+	rust_mprotect_entry_state_test_reset \
+	rust_mprotect_entry_state_test_fail_next \
+	rust_mprotect_entry_state_test_failures \
+	rust_mprotect_entry_state_test_count \
 	do_xdp_generic \
 	generic_xdp_tx \
 	rust_xdp_action_test_plan \

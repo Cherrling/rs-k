@@ -6,9 +6,11 @@ Native Rust Memory Protection
 Status and scope
 ----------------
 
-The ``CONFIG_RUST_MPROTECT`` option selects native Rust for the production
-``mprotect()`` and ``pkey_mprotect()`` paths. The original C implementation
-remains available as a fallback.
+The ``CONFIG_RUST_MPROTECT`` option selects native Rust orchestration for the
+production ``mprotect()`` and ``pkey_mprotect()`` paths.
+``CONFIG_RUST_MPROTECT_ENTRY_STATE`` additionally selects direct Rust
+definitions of ``mprotect_fixup()`` and ``do_mprotect_pkey()``. The original
+C wrapper and complete C implementations remain available as fallbacks.
 
 The shared VMA construction and typed flag transitions used by this path are
 described in :doc:`native-wave5-vma-maple-tree-state`.
@@ -28,14 +30,19 @@ Rust owns these production decisions:
 11. Page-protection updates, population decisions, and mm statistics ordering.
 12. Success and error paths after the TLB gather starts.
 
-The C syscall adapter creates one private state object. The object contains the
-current mm, request arguments, VMA iterator, TLB gather state, previous VMA,
-and per-VMA flag projections. Rust holds one pointer to this object for the
-complete request.
+Direct-entry Rust creates one private state object per call. The object
+contains the current mm, request arguments, VMA iterator, TLB gather state,
+previous VMA, and per-VMA flag projections. Rust holds one pointer to this
+object for the complete request.
 
-The exported ``mprotect_fixup()`` entry remains for ``setup_arg_pages()``. Its
-C adapter initializes the same private state and calls the shared Rust fixup
-implementation. The adapter does not duplicate the fixup decisions.
+``do_mprotect_pkey()`` directly defines the syscall path, including its two C
+callers in ``mm/mprotect.c``. ``mprotect_fixup()`` directly defines the entry
+used by the syscall loop and ``setup_arg_pages()``. The direct fixup entry
+publishes the previous-VMA result only after the shared fixup succeeds.
+
+Two C helpers initialize these layouts. Rust owns entry dispatch and result
+propagation. The existing protection-change module retains ownership of the
+lower-level state machine.
 
 Retained C boundary
 -------------------
@@ -56,6 +63,11 @@ The retained boundary contains:
 
 These helpers do not select the request flow, choose an error, or order a
 cleanup path.
+
+The generic ``mmu_gather`` definition is visible to bindgen in the
+direct-entry configuration. Rust therefore allocates the full C layout for
+its private TLB storage. The architecture-specific flush implementation
+remains in C.
 
 Ordering and invariants
 -----------------------
@@ -93,6 +105,17 @@ check reports ``-ENOMEM`` only when the loop itself did not fail.
 Testing
 -------
 
+``CONFIG_MPROTECT_ENTRY_STATE_KUNIT_TEST`` registers the
+``mprotect-entry-state`` suite. It covers six paths:
+
+* Invalid alignment, growth, length, overflow, and protection requests.
+* In-place permission changes and restoration.
+* Middle-range split, permission enforcement, data preservation, and merge.
+* Direct ``mprotect_fixup()`` output and state validation.
+* Independent failure injection at both direct entries.
+* Four workers that toggle populated private pages in one shared address
+  space.
+
 The ``mprotect`` userspace suite covers:
 
 * Read, write, execute, and ``PROT_NONE`` transitions.
@@ -109,6 +132,25 @@ The ``mprotect`` userspace suite covers:
 
 Validation
 ----------
+
+Wave 7 validated the direct-entry configuration in eight builds:
+
+* Native.
+* Fallback with the C wrappers and Rust adapters.
+* C-only.
+* KASAN with the C wrappers and Rust adapters.
+* KASAN Native.
+* KCSAN.
+* PREEMPT_RT with lockdep.
+* Production.
+
+Native, KASAN Native, KCSAN, and PREEMPT_RT passed the focused suite at SMP1
+and SMP4. Native passed the focused suite and nine adjacent mm/VMA KUnit
+suites. All seven non-production configurations passed the complete userspace
+``mprotect`` suite. Production SMP1 and SMP4 reached only the expected
+missing-root panic.
+
+Earlier orchestration validation before the direct-entry package covered:
 
 The development branch passed the following configurations:
 

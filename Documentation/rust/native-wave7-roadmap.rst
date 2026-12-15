@@ -70,7 +70,7 @@ creation, VMA modification, remapping, and protection changes.
      - Complete
    * - ``mprotect-entry-state``
      - Direct protection entry, fixup, and page-protection transition state
-     - Pending
+     - Complete
 
 The Stage A gate runs after all six packages complete.
 

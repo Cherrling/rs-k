@@ -12454,6 +12454,40 @@ Native mremap entries
   and a clean focused, adjacent, diagnostic, documentation, and
   production-boot matrix.
 
+Native mprotect entries
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-wave7-mprotect-entry-state`.
+
+  Rust directly defines ``mprotect_fixup()`` and ``do_mprotect_pkey()``. The
+  entry module owns the original ABI, retained state construction, direct
+  dispatch, result propagation, and success-only publication of ``pprev``.
+  It delegates to the existing validation, lock, growth, VMA-loop, permission,
+  accounting, modification, protection, and population state machine. Two new
+  C helpers initialize the request and fixup layouts. Native, KASAN Native,
+  KCSAN, PREEMPT_RT, and Production Rust objects define both entries. Their C
+  objects define neither entry and exactly two helpers. Fallback and
+  non-direct KASAN retain both C wrappers and both Rust adapters. C-only
+  retains both complete C implementations. The direct entries remain
+  unexported, with automatic Rust GPL exports suppressed. An external-module
+  probe rejects imports in Native, Fallback, and Production builds.
+
+  Test: Native, KASAN Native, KCSAN, and PREEMPT_RT with lockdep passed 44
+  focused cases with four expected SMP1 concurrency skips across SMP1 and
+  SMP4. All seven non-production configurations passed the complete userspace
+  ``mprotect`` suite. Native passed the focused and nine adjacent KUnit
+  suites. All eight ``LLVM=1 W=1`` configurations passed. Production SMP1 and
+  SMP4 reached only the expected missing-root panic.
+
+  Risk: A wrong linkage, argument width, layout, or return conversion can
+  corrupt an entry. An incomplete ``mmu_gather`` binding can allocate
+  zero-sized TLB storage. A direct entry can bypass the existing protection
+  state machine or publish ``pprev`` after failure. The exit condition is two
+  direct Rust definitions, no Native or Production C entry or old adapter,
+  two documented helpers, complete fallbacks, unchanged unexported symbols
+  and module ABI, and a clean focused, adjacent, diagnostic, documentation,
+  and production-boot matrix.
+
 Pending inventory
 -----------------
 

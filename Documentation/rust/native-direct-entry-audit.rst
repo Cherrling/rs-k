@@ -180,7 +180,8 @@ review gives these dispositions:
        These are not public ABI adapters.
    * - ``mm/mprotect.c``
      - 2
-     - mprotect entry and fixup adapters.
+     - Historical ``mprotect`` entry and fixup adapters. Wave 7 removed both.
+       Rust now defines ``do_mprotect_pkey()`` and ``mprotect_fixup()``.
    * - ``mm/mmap.c``
      - 2
      - Historical ``brk`` and ``do_mmap()`` adapters. Wave 7 removed both.
@@ -258,10 +259,13 @@ completed closures. An open adapter is not counted as a direct native entry.
        no selected entry or component adapter in Native builds and keeps two
        layout initializers plus narrow primitives. Component fallback
        wrappers and complete C implementations remain.
-   * - mprotect
+   * - mprotect (closed)
      - ``do_mprotect_pkey()`` and ``mprotect_fixup()``.
-     - Rust exports both selected entries. The syscall and fixup wrappers
-       are removed.
+     - Wave 7 directly defines both entries in Rust. C has no selected entry
+       in Native builds and retains two layout helpers plus narrow
+       primitives. The original C wrappers and complete C implementations
+       remain under ``CONFIG_RUST_MPROTECT_ENTRY_STATE=n`` and for C-only
+       builds.
    * - mm finalization
      - ``__mmput()`` forwards to ``rust_mm_final()``.
      - ``__mmput()`` is a Rust definition. C retains only the workqueue

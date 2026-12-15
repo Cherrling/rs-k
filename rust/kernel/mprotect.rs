@@ -12,6 +12,7 @@
 use crate::bindings;
 use crate::page::{page_align, PAGE_MASK, PAGE_SHIFT};
 use core::ffi::c_int;
+#[cfg(not(CONFIG_RUST_MPROTECT_ENTRY_STATE))]
 use macros::export;
 
 type State = bindings::rust_mprotect_state;
@@ -39,7 +40,7 @@ fn errno(error: u32) -> c_int {
 ///
 /// `state` must be live, its mmap write lock must be held, and `vma` must
 /// overlap `[start, end)`. The state must contain flags prepared for this VMA.
-unsafe fn fixup(state: *mut State, vma: *mut Vma, start: usize, end: usize) -> c_int {
+pub(crate) unsafe fn fixup(state: *mut State, vma: *mut Vma, start: usize, end: usize) -> c_int {
     // SAFETY: The caller supplies a live state and VMA under the mmap write
     // lock. Helpers perform one projection, predicate, or fixed operation.
     unsafe {
@@ -132,6 +133,7 @@ unsafe fn fixup(state: *mut State, vma: *mut Vma, start: usize, end: usize) -> c
 ///
 /// `state` must be live, its mmap write lock must be held, and `vma` must
 /// overlap `[start, end)`. The state must contain flags prepared for this VMA.
+#[cfg(not(CONFIG_RUST_MPROTECT_ENTRY_STATE))]
 #[export]
 unsafe extern "C" fn rust_mprotect_fixup(
     state: *mut State,
@@ -274,7 +276,7 @@ unsafe fn run_locked(
 ///
 /// The caller must pass a live state for the current address space. This
 /// function acquires and releases the mmap write lock.
-unsafe fn do_mprotect(state: *mut State) -> usize {
+pub(crate) unsafe fn do_mprotect(state: *mut State) -> usize {
     // SAFETY: The caller supplies a live state for the current address space.
     unsafe {
         let start = bindings::rust_helper_mprotect_untagged_addr(
@@ -323,6 +325,7 @@ unsafe fn do_mprotect(state: *mut State) -> usize {
 /// # Safety
 ///
 /// The caller must satisfy the requirements of [`do_mprotect`].
+#[cfg(not(CONFIG_RUST_MPROTECT_ENTRY_STATE))]
 #[export]
 unsafe extern "C" fn rust_mprotect_do(state: *mut State) -> usize {
     // SAFETY: The C adapter upholds the state and address-space requirements.

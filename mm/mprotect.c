@@ -22,6 +22,7 @@
 #include <linux/swap.h>
 #include <linux/swapops.h>
 #include <linux/mmu_notifier.h>
+#include <linux/mprotect-entry-state-rust.h>
 #include <linux/mprotect-rust.h>
 #include <linux/migrate.h>
 #include <linux/perf_event.h>
@@ -870,8 +871,8 @@ fail:
 /*
  * pkey==-1 when doing a legacy mprotect()
  */
-static int do_mprotect_pkey(unsigned long start, size_t len,
-		unsigned long prot, int pkey)
+int do_mprotect_pkey(unsigned long start, size_t len, unsigned long prot,
+		     int pkey)
 {
 	unsigned long nstart, end, tmp, reqprot;
 	struct vm_area_struct *vma, *prev;
@@ -1019,20 +1020,6 @@ out:
 	return error;
 }
 #else
-
-struct rust_mprotect_state {
-	struct mm_struct *mm;
-	unsigned long start;
-	size_t len;
-	unsigned long prot;
-	int pkey;
-	struct vma_iterator *vmi;
-	struct mmu_gather *tlb;
-	struct vm_area_struct *prev;
-	vma_flags_t old_vma_flags;
-	vma_flags_t new_vma_flags;
-	vm_flags_t newflags;
-};
 
 unsigned long
 rust_helper_mprotect_state_start(struct rust_mprotect_state *state)
@@ -1428,6 +1415,45 @@ rust_helper_mprotect_perf_event(struct vm_area_struct *vma)
 	perf_event_mmap(vma);
 }
 
+#ifdef CONFIG_RUST_MPROTECT_ENTRY_STATE
+
+void rust_helper_mprotect_entry_state_fx(struct rust_mprotect_state *state,
+					 struct vma_iterator *vmi,
+					 struct mmu_gather *tlb,
+					 struct vm_area_struct *vma,
+					 struct vm_area_struct **pprev,
+					 vm_flags_t newflags)
+{
+	*state = (struct rust_mprotect_state){
+		.mm = vma->vm_mm,
+		.vmi = vmi,
+		.tlb = tlb,
+		.prev = *pprev,
+		.new_vma_flags = legacy_to_vma_flags(newflags),
+		.newflags = newflags,
+	};
+}
+
+void rust_helper_mprotect_entry_state_do(struct rust_mprotect_state *state,
+					 unsigned long start, size_t len,
+					 unsigned long prot, int pkey,
+					 struct vma_iterator *vmi,
+					 struct mmu_gather *tlb)
+{
+	*state = (struct rust_mprotect_state){
+		.mm = current->mm,
+		.start = start,
+		.len = len,
+		.prot = prot,
+		.pkey = pkey,
+		.vmi = vmi,
+		.tlb = tlb,
+	};
+}
+
+#endif /* CONFIG_RUST_MPROTECT_ENTRY_STATE */
+
+#ifndef CONFIG_RUST_MPROTECT_ENTRY_STATE
 int
 mprotect_fixup(struct vma_iterator *vmi, struct mmu_gather *tlb,
 	       struct vm_area_struct *vma, struct vm_area_struct **pprev,
@@ -1449,8 +1475,8 @@ mprotect_fixup(struct vma_iterator *vmi, struct mmu_gather *tlb,
 	return ret;
 }
 
-static int do_mprotect_pkey(unsigned long start, size_t len,
-			    unsigned long prot, int pkey)
+int do_mprotect_pkey(unsigned long start, size_t len, unsigned long prot,
+		     int pkey)
 {
 	struct vma_iterator vmi;
 	struct mmu_gather tlb;
@@ -1466,6 +1492,7 @@ static int do_mprotect_pkey(unsigned long start, size_t len,
 
 	return rust_mprotect_do(&state);
 }
+#endif /* !CONFIG_RUST_MPROTECT_ENTRY_STATE */
 #endif /* CONFIG_RUST_MPROTECT */
 
 SYSCALL_DEFINE3(mprotect, unsigned long, start, size_t, len,
