@@ -10,6 +10,15 @@ The ``CONFIG_RUST_MREMAP_RESIZE`` option selects native Rust for the production
 ``mremap_at()`` path. The original C implementation remains available as a
 fallback.
 
+When ``CONFIG_RUST_MREMAP_ENTRY_STATE`` is enabled, Rust directly defines
+``mremap_at()`` and the old ``rust_mremap_resize()`` adapter is absent. The
+direct entry module constructs the retained resize state and enters the shared
+state machine. Disabling the direct-entry option restores the C wrapper when
+this component option remains enabled.
+
+The validation record below covers the component before direct-entry closure.
+Current ownership is documented in :doc:`native-wave7-mremap-entry-state`.
+
 Rust owns these decisions:
 
 1. No-resize success without changing the mapping.
@@ -25,8 +34,10 @@ Rust owns these decisions:
 Retained C boundary
 -------------------
 
-The C adapter initializes one opaque resize state. The Rust entry receives the
-opaque state pointer and does not access the remap layout.
+In the direct-entry configuration, Rust constructs the resize state directly.
+Otherwise, the C wrapper constructs that state before it calls the component
+adapter. Both paths enter the same state machine. The state contains one
+retained remap state pointer.
 
 The C helpers expose one field projection, one predicate, or one existing
 operation. The boundary contains:

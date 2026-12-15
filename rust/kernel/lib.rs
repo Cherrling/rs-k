@@ -434,6 +434,8 @@ mod mremap_batch;
 mod mremap_copy;
 #[cfg(CONFIG_RUST_MREMAP_ENTRY)]
 mod mremap_entry;
+#[cfg(CONFIG_RUST_MREMAP_ENTRY_STATE)]
+mod mremap_entry_state;
 #[cfg(CONFIG_RUST_MREMAP_MOVE)]
 mod mremap_move;
 #[cfg(CONFIG_RUST_MREMAP_RESIZE)]

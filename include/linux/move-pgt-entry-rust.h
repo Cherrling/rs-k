@@ -16,8 +16,14 @@ enum pgt_entry {
 
 #ifdef CONFIG_RUST_MOVE_PGT_ENTRY
 
+struct rust_move_pgt_entry_state {
+	struct pagetable_move_control *pmc;
+};
+
+#ifndef CONFIG_RUST_MREMAP_ENTRY_STATE
 bool rust_move_pgt_entry(struct rust_move_pgt_entry_state *state,
 			 enum pgt_entry entry, void *old_entry, void *new_entry);
+#endif
 
 bool rust_helper_move_pgt_entry_need_rmap_locks(struct rust_move_pgt_entry_state *state);
 void rust_helper_move_pgt_entry_take_rmap_locks(struct rust_move_pgt_entry_state *state);

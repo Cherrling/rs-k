@@ -2,14 +2,27 @@
 #ifndef _LINUX_MREMAP_COPY_RUST_H
 #define _LINUX_MREMAP_COPY_RUST_H
 
+#include <linux/mm_types.h>
 #include <linux/types.h>
 
+struct vma_remap_struct;
 struct rust_mremap_copy_state;
 struct vm_area_struct;
 
 #ifdef CONFIG_RUST_MREMAP_COPY
 
+struct rust_mremap_copy_state {
+	struct vma_remap_struct *vrm;
+	struct vm_area_struct *vma;
+	struct vm_area_struct *new_vma;
+	struct vm_area_struct **new_vma_ptr;
+	struct pagetable_move_control pmc;
+	struct pagetable_move_control pmc_revert;
+};
+
+#ifndef CONFIG_RUST_MREMAP_ENTRY_STATE
 int rust_mremap_copy(struct rust_mremap_copy_state *state);
+#endif
 
 struct vm_area_struct *
 rust_helper_mremap_copy_vma(struct rust_mremap_copy_state *state);

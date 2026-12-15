@@ -3,13 +3,25 @@
 #define _LINUX_MOVE_PAGE_TABLES_RUST_H
 
 #include <linux/move-pgt-entry-rust.h>
+#include <linux/mmu_notifier.h>
 #include <linux/types.h>
 
 struct rust_move_page_tables_state;
 
 #ifdef CONFIG_RUST_MOVE_PAGE_TABLES
 
+struct rust_move_page_tables_state {
+	struct pagetable_move_control *pmc;
+	struct mmu_notifier_range range;
+	pmd_t *old_pmd;
+	pmd_t *new_pmd;
+	pud_t *old_pud;
+	pud_t *new_pud;
+};
+
+#ifndef CONFIG_RUST_MREMAP_ENTRY_STATE
 unsigned long rust_move_page_tables(struct rust_move_page_tables_state *state);
+#endif
 
 unsigned long rust_helper_move_page_tables_len(struct rust_move_page_tables_state *state);
 bool rust_helper_move_page_tables_is_hugetlb(struct rust_move_page_tables_state *state);

@@ -2,6 +2,7 @@
 #ifndef _LINUX_MREMAP_BATCH_RUST_H
 #define _LINUX_MREMAP_BATCH_RUST_H
 
+#include <linux/mm_types.h>
 #include <linux/types.h>
 
 struct rust_mremap_batch_state;
@@ -10,7 +11,15 @@ struct vm_area_struct;
 
 #ifdef CONFIG_RUST_MREMAP_BATCH
 
+struct rust_mremap_batch_state {
+	struct vma_iterator vmi;
+	struct vma_remap_struct *vrm;
+	unsigned long end;
+};
+
+#ifndef CONFIG_RUST_MREMAP_ENTRY_STATE
 unsigned long rust_mremap_batch(struct rust_mremap_batch_state *state);
+#endif
 
 void
 rust_helper_mremap_batch_state_init(struct rust_mremap_batch_state *state,

@@ -12419,6 +12419,41 @@ Native VMA modification entries
   unchanged non-exported ABI, and a clean focused, adjacent, diagnostic,
   documentation, and production-boot matrix.
 
+Native mremap entries
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-wave7-mremap-entry-state`.
+
+  Rust directly defines ``copy_vma_and_data()``, ``move_vma()``,
+  ``move_page_tables()``, ``move_pgt_entry()``, ``mremap_to()``,
+  ``mremap_at()``, ``remap_move()``, and ``do_mremap()``. The entry module
+  owns the original ABI, state construction, direct dispatch, and result
+  propagation. It delegates to the eight existing Rust component state
+  machines. Two new C helpers initialize the retained copy and page-table
+  range layouts. Native, KASAN Native, KCSAN, PREEMPT_RT, and Production Rust
+  objects define all eight entries. Their C objects define none of the entries
+  and exactly two helpers. Fallback and non-direct KASAN retain eight C
+  wrappers and eight component adapters. C-only retains all eight complete C
+  implementations. The direct entries remain unexported, with automatic Rust
+  GPL exports suppressed. An external-module probe rejects imports in Native,
+  Fallback, and Production builds.
+
+  Test: Native, KASAN Native, KCSAN, and PREEMPT_RT with lockdep passed 44
+  focused cases with four expected SMP1 concurrency skips across SMP1 and
+  SMP4. All seven non-production configurations passed the complete 26-case
+  userspace ``mremap_test`` suite. Native passed the focused and eight
+  adjacent KUnit suites. All eight ``LLVM=1 W=1`` configurations passed.
+  Production SMP1 and SMP4 reached only the expected missing-root panic.
+
+  Risk: A wrong linkage, enum width, layout, or return conversion can corrupt
+  an entry. A direct entry can bypass its component state machine or leave an
+  adapter in a Native object. A rollback defect can lose data or leave a
+  destination mapped after failure. The exit condition is eight direct Rust
+  definitions, no Native or Production C entry or old adapter, two documented
+  helpers, complete fallbacks, unchanged unexported symbols and module ABI,
+  and a clean focused, adjacent, diagnostic, documentation, and
+  production-boot matrix.
+
 Pending inventory
 -----------------
 

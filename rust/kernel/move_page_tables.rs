@@ -8,6 +8,7 @@
 //! updates, TLB and cache maintenance, and notifier operations.
 
 use crate::bindings;
+#[cfg(not(CONFIG_RUST_MREMAP_ENTRY_STATE))]
 use macros::export;
 
 type State = bindings::rust_move_page_tables_state;
@@ -58,7 +59,7 @@ unsafe fn get_extent(state: *mut State, entry: u32) -> usize {
 ///
 /// The caller must hold the mmap write lock. The move state and both VMAs must
 /// remain valid until this function returns.
-unsafe fn move_page_tables(state: *mut State) -> usize {
+pub(crate) unsafe fn move_page_tables(state: *mut State) -> usize {
     // SAFETY: The caller supplies a live page-table move state.
     unsafe {
         if bindings::rust_helper_move_page_tables_len(state) == 0 {
@@ -153,6 +154,7 @@ unsafe fn move_page_tables(state: *mut State) -> usize {
 /// # Safety
 ///
 /// The caller must satisfy the requirements of [`move_page_tables`].
+#[cfg(not(CONFIG_RUST_MREMAP_ENTRY_STATE))]
 #[export]
 unsafe extern "C" fn rust_move_page_tables(state: *mut State) -> usize {
     // SAFETY: The caller upholds the page-table move requirements.

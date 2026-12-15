@@ -10,6 +10,15 @@ The ``CONFIG_RUST_MOVE_PAGE_TABLES`` option selects native Rust for the
 production ``move_page_tables()`` path. The original C implementation remains
 available as a fallback.
 
+When ``CONFIG_RUST_MREMAP_ENTRY_STATE`` is enabled, Rust directly defines
+``move_page_tables()`` and the old ``rust_move_page_tables()`` adapter is
+absent. The direct entry module creates the retained range state and enters
+the shared state machine. Disabling the direct-entry option restores the C
+wrapper when this component option remains enabled.
+
+The validation record below covers the component before direct-entry closure.
+Current ownership is documented in :doc:`native-wave7-mremap-entry-state`.
+
 Rust owns these production decisions:
 
 1. The empty-range and hugetlb-VMA exits.
@@ -25,8 +34,11 @@ Rust owns these production decisions:
 Retained C boundary
 -------------------
 
-Rust receives an opaque range-move state. C helpers expose one architecture
-operation, page-table primitive, state transition, or field projection.
+In the direct-entry configuration, Rust constructs the retained range state
+through one layout helper. Otherwise, the C wrapper initializes that state
+before it calls the component adapter. Both paths enter the same Rust state
+machine. C helpers expose one architecture operation, page-table primitive,
+state transition, or field projection.
 
 The retained boundary contains:
 

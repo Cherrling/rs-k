@@ -10,6 +10,16 @@ The ``CONFIG_RUST_MREMAP_BATCH`` option selects native Rust for the production
 ``remap_move()`` path. The original C implementation remains available as a
 fallback.
 
+When ``CONFIG_RUST_MREMAP_ENTRY_STATE`` is enabled, Rust directly defines
+``remap_move()`` and the old ``rust_mremap_batch()`` adapter is absent. The
+direct entry module initializes the retained iterator and range state through
+``rust_helper_mremap_batch_state_init()`` and enters the shared state machine.
+Disabling the direct-entry option restores the C wrapper when this component
+option remains enabled.
+
+The validation record below covers the component before direct-entry closure.
+Current ownership is documented in :doc:`native-wave7-mremap-entry-state`.
+
 Rust owns these decisions:
 
 1. VMA iteration continuation.
@@ -27,8 +37,10 @@ Rust owns these decisions:
 Retained C boundary
 -------------------
 
-The C adapter owns one private iterator and remap-state pointer. Rust receives
-an opaque state pointer and does not access the VMA iterator or remap layout.
+In the direct-entry configuration, Rust calls the retained state initializer
+and enters the shared batch state machine. Otherwise, the C wrapper performs
+the same initialization before it calls the component adapter. The state
+contains one private iterator, one remap-state pointer, and one source end.
 
 The C helpers expose one iterator operation, field projection, predicate, or
 existing operation. The boundary contains:

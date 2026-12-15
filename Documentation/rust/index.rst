@@ -236,6 +236,7 @@ more details.
     native-wave7-boundary-inventory
     native-wave7-brk-entry-state
     native-wave7-mmap-entry-state
+    native-wave7-mremap-entry-state
     native-wave7-vma-modify-state
     native-wave7-vma-region-state
     native-wave7-stage-a

@@ -8,6 +8,7 @@
 
 use crate::bindings;
 use core::ffi::{c_int, c_uint};
+#[cfg(not(CONFIG_RUST_MREMAP_ENTRY_STATE))]
 use macros::export;
 
 type State = bindings::rust_mremap_resize_state;
@@ -70,7 +71,7 @@ unsafe fn expand(state: *mut State) -> usize {
 ///
 /// The caller must hold the mmap write lock. The remap state and source VMA
 /// must remain live until this function returns.
-unsafe fn mremap_at(state: *mut State) -> usize {
+pub(crate) unsafe fn mremap_at(state: *mut State) -> usize {
     // SAFETY: The caller supplies a live remap state. Each helper performs one
     // narrow access or one existing operation.
     unsafe {
@@ -102,6 +103,7 @@ unsafe fn mremap_at(state: *mut State) -> usize {
 /// # Safety
 ///
 /// The caller must satisfy the requirements of [`mremap_at`].
+#[cfg(not(CONFIG_RUST_MREMAP_ENTRY_STATE))]
 #[export]
 unsafe extern "C" fn rust_mremap_resize(state: *mut State) -> usize {
     // SAFETY: The caller upholds the mremap resize requirements.

@@ -10,6 +10,15 @@ The ``CONFIG_RUST_MOVE_PGT_ENTRY`` option selects native Rust for the production
 ``move_pgt_entry()`` path. The original C implementation remains available as a
 fallback.
 
+When ``CONFIG_RUST_MREMAP_ENTRY_STATE`` is enabled, Rust directly defines
+``move_pgt_entry()`` and the old ``rust_move_pgt_entry()`` adapter is absent.
+The direct entry module constructs the one-field state and enters the shared
+state machine. Disabling the direct-entry option restores the C wrapper when
+this component option remains enabled.
+
+The validation record below covers the component before direct-entry closure.
+Current ownership is documented in :doc:`native-wave7-mremap-entry-state`.
+
 Rust owns these decisions:
 
 1. Whether a normal PMD or PUD move needs rmap locks.
@@ -22,8 +31,10 @@ Rust owns these decisions:
 Retained C boundary
 -------------------
 
-The C adapter initializes one opaque page-table move state. Rust receives the
-opaque state pointer and does not access the page-table move layout.
+In the direct-entry configuration, Rust constructs the page-table move state
+directly. Otherwise, the C wrapper constructs that state before it calls the
+component adapter. Both paths enter the same state machine. The state contains
+one retained page-table move control pointer.
 
 The C helpers expose one field decision input or one existing architecture
 operation. The boundary contains:

@@ -11,6 +11,7 @@
 use crate::bindings;
 use core::ffi::c_int;
 use core::ptr;
+#[cfg(not(CONFIG_RUST_MREMAP_ENTRY_STATE))]
 use macros::export;
 
 type State = bindings::rust_mremap_copy_state;
@@ -26,7 +27,7 @@ fn errno(error: u32) -> c_int {
 /// The caller must hold the mmap write lock. The remap state, source VMA,
 /// destination range, and output pointer in `state` must remain live until
 /// this function returns.
-unsafe fn copy_vma_and_data(state: *mut State) -> c_int {
+pub(crate) unsafe fn copy_vma_and_data(state: *mut State) -> c_int {
     // SAFETY: The caller supplies the live remap state and output pointer.
     // Each helper performs one narrow access or one existing operation.
     unsafe {
@@ -81,6 +82,7 @@ unsafe fn copy_vma_and_data(state: *mut State) -> c_int {
 /// # Safety
 ///
 /// The caller must satisfy the requirements of [`copy_vma_and_data`].
+#[cfg(not(CONFIG_RUST_MREMAP_ENTRY_STATE))]
 #[export]
 unsafe extern "C" fn rust_mremap_copy(state: *mut State) -> c_int {
     // SAFETY: The caller upholds the mremap copy requirements.

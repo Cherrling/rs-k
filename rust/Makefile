@@ -1082,6 +1082,18 @@ rust_unexported_symbols := \
 	__split_vma \
 	vma_modify \
 	commit_merge \
+	copy_vma_and_data \
+	move_page_tables \
+	move_pgt_entry \
+	move_vma \
+	mremap_to \
+	mremap_at \
+	remap_move \
+	do_mremap \
+	rust_mremap_entry_state_test_reset \
+	rust_mremap_entry_state_test_fail_next \
+	rust_mremap_entry_state_test_failures \
+	rust_mremap_entry_state_test_count \
 	rust_vma_modify_state_test_reset \
 	rust_vma_modify_state_test_fail_next \
 	rust_vma_modify_state_test_failures \

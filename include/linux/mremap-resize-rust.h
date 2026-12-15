@@ -4,6 +4,7 @@
 
 #include <linux/types.h>
 
+struct vma_remap_struct;
 struct rust_mremap_resize_state;
 
 #define RUST_MREMAP_RESIZE_INVALID	0
@@ -13,7 +14,13 @@ struct rust_mremap_resize_state;
 
 #ifdef CONFIG_RUST_MREMAP_RESIZE
 
+struct rust_mremap_resize_state {
+	struct vma_remap_struct *vrm;
+};
+
+#ifndef CONFIG_RUST_MREMAP_ENTRY_STATE
 unsigned long rust_mremap_resize(struct rust_mremap_resize_state *state);
+#endif
 
 unsigned int rust_helper_mremap_resize_type(struct rust_mremap_resize_state *state);
 unsigned long

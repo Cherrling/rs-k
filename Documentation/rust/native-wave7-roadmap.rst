@@ -67,7 +67,7 @@ creation, VMA modification, remapping, and protection changes.
      - Complete
    * - ``mremap-entry-state``
      - Direct remap entry, movement, resize, and rollback state
-     - Pending
+     - Complete
    * - ``mprotect-entry-state``
      - Direct protection entry, fixup, and page-protection transition state
      - Pending

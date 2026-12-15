@@ -266,3 +266,80 @@ single new state helper and existing component boundaries are reviewed and
 tested, both component fallback and C-only implementations remain complete,
 and the ABI, symbol, disassembly, focused, adjacent, diagnostic,
 documentation, and production-boot checks pass.
+
+Native mremap entries
+---------------------
+
+:doc:`native-wave7-mremap-entry-state` directly defines
+``copy_vma_and_data()``, ``move_vma()``, ``move_page_tables()``,
+``move_pgt_entry()``, ``mremap_to()``, ``mremap_at()``, ``remap_move()``,
+and ``do_mremap()``. Rust delegates each operation to its existing component
+state machine.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - Copy and page-table range layouts
+     - C ``mm/mremap.c`` with layouts in the component headers
+     - The copy state contains retained VMA and page-table control objects. The
+       range state contains MMU notifier and page-table pointers. C initializes
+       these layouts through two helpers. Rust owns operation dispatch and
+       result propagation.
+     - independent entry failures, copy rollback, PMD move, page-table
+       rollback, four-worker moves, and the complete userspace suite.
+   * - Direct entry ABI and dispatch
+     - Rust ``mremap_entry_state.rs``
+     - Rust preserves all eight original symbols and argument forms, constructs
+       the retained state, and calls the existing component state machine.
+       Invalid test injection returns the original error form before dispatch.
+     - all six focused cases, object ownership, three disassembly images, and
+       the external-module ABI probe.
+   * - Copy, move, destination, and resize states
+     - Existing Rust ``mremap_copy``, ``mremap_move``, ``mremap_to``, and
+       ``mremap_resize`` modules
+     - These modules own copy rollback, accounting, source release, fixed
+       destination handling, in-place expansion, and moving expansion order.
+       The direct entry layer only constructs state and enters the selected
+       machine.
+     - PMD data preservation, failed move retry, destination failures,
+       resize cases, KASAN Native, KCSAN, PREEMPT_RT, and userspace moves.
+   * - Page-table move and entry states
+     - Existing Rust ``move_page_tables`` and ``move_pgt_entry`` modules
+     - These modules own rmap locking, PMD and PUD dispatch, range progression,
+       huge-page handling, allocation failure, and reverse movement. C retains
+       architecture page-table and TLB primitives.
+     - aligned PMD movement, injected entry failure, partial move rollback,
+       restored data, successful retry, and four-worker cases.
+   * - Batch and syscall entry states
+     - Existing Rust ``mremap_batch`` and ``mremap_entry`` modules
+     - These modules own multi-VMA gaps and progression, parameter validation,
+       mmap-lock ownership, source preparation, operation selection, unlock,
+       populated expansion, and userfaultfd notification.
+     - invalid requests, fixed-target moves, multi-VMA userspace cases,
+       independent failure injection, SMP4 workers, and adjacent KUnit suites.
+   * - Retained MM, page-table, and architecture primitives
+     - C helper families in ``mm/mremap.c``
+     - Page-table lookup and changes, TLB and cache operations, MMU notifier
+       state, reverse-map locks, userfaultfd, callbacks, accounting, and
+       architecture capability checks depend on retained layouts and hardware.
+       Rust owns the branches and their order.
+     - all eight W=1 builds, focused and adjacent suites, seven userspace
+       configurations, KASAN Native, KCSAN, PREEMPT_RT with lockdep, symbols,
+       disassembly, and the module ABI probe.
+
+Risk: A changed internal linkage, enum width, or return type can break a C
+caller. A layout mismatch can point a state machine at the wrong object. A
+direct entry can bypass its component state machine or leave an adapter in a
+direct configuration. A rollback-order defect can lose page data or leave a
+destination mapping after failure.
+
+Exit condition: This package exits only when Native and Production define all
+eight entries directly in Rust, no C entry or old adapter remains there, both
+new helpers and all component boundaries are reviewed and tested, Fallback
+and C-only remain complete, and the ABI, symbol, disassembly, focused,
+adjacent, userspace, diagnostic, documentation, and production-boot checks
+pass.

@@ -9,6 +9,7 @@
 use crate::bindings;
 use core::cmp::{max, min};
 use core::ffi::c_int;
+#[cfg(not(CONFIG_RUST_MREMAP_ENTRY_STATE))]
 use macros::export;
 
 type State = bindings::rust_mremap_batch_state;
@@ -27,7 +28,7 @@ fn error_value(error: c_int) -> usize {
 ///
 /// The caller supplies a live remap state, private iterator state, and the
 /// current address space with its mmap write lock held.
-unsafe fn remap_move(state: *mut State) -> usize {
+pub(crate) unsafe fn remap_move(state: *mut State) -> usize {
     // SAFETY: The caller supplies a live remap state.
     unsafe {
         let start = bindings::rust_helper_mremap_batch_start(state);
@@ -117,6 +118,7 @@ unsafe fn remap_move(state: *mut State) -> usize {
 /// # Safety
 ///
 /// The caller must satisfy the requirements of [`remap_move`].
+#[cfg(not(CONFIG_RUST_MREMAP_ENTRY_STATE))]
 #[export]
 unsafe extern "C" fn rust_mremap_batch(state: *mut State) -> usize {
     // SAFETY: The caller upholds the batch move requirements.

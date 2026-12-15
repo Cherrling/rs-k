@@ -27,6 +27,7 @@
 #include <linux/mremap-batch-rust.h>
 #include <linux/mremap-copy-rust.h>
 #include <linux/mremap-entry-rust.h>
+#include <linux/mremap-entry-state-rust.h>
 #include <linux/mremap-move-rust.h>
 #include <linux/mremap-resize-rust.h>
 #include <linux/mremap-to-rust.h>
@@ -608,8 +609,8 @@ static bool should_take_rmap_locks(struct pagetable_move_control *pmc,
  * pgt_entry. Returns true if the move was successful, else false.
  */
 #ifndef CONFIG_RUST_MOVE_PGT_ENTRY
-static bool move_pgt_entry(struct pagetable_move_control *pmc,
-			   enum pgt_entry entry, void *old_entry, void *new_entry)
+bool move_pgt_entry(struct pagetable_move_control *pmc, enum pgt_entry entry,
+		    void *old_entry, void *new_entry)
 {
 	bool moved = false;
 	bool need_rmap_locks = should_take_rmap_locks(pmc, entry);
@@ -647,12 +648,9 @@ static bool move_pgt_entry(struct pagetable_move_control *pmc,
 }
 #else
 
-struct rust_move_pgt_entry_state {
-	struct pagetable_move_control *pmc;
-};
-
-static bool move_pgt_entry(struct pagetable_move_control *pmc,
-			   enum pgt_entry entry, void *old_entry, void *new_entry)
+#ifndef CONFIG_RUST_MREMAP_ENTRY_STATE
+bool move_pgt_entry(struct pagetable_move_control *pmc, enum pgt_entry entry,
+		    void *old_entry, void *new_entry)
 {
 	struct rust_move_pgt_entry_state state = {
 		.pmc = pmc,
@@ -660,6 +658,7 @@ static bool move_pgt_entry(struct pagetable_move_control *pmc,
 
 	return rust_move_pgt_entry(&state, entry, old_entry, new_entry);
 }
+#endif
 
 bool rust_helper_move_pgt_entry_need_rmap_locks(struct rust_move_pgt_entry_state *state)
 {
@@ -965,15 +964,7 @@ again:
 
 #else /* CONFIG_RUST_MOVE_PAGE_TABLES */
 
-struct rust_move_page_tables_state {
-	struct pagetable_move_control *pmc;
-	struct mmu_notifier_range range;
-	pmd_t *old_pmd;
-	pmd_t *new_pmd;
-	pud_t *old_pud;
-	pud_t *new_pud;
-};
-
+#ifndef CONFIG_RUST_MREMAP_ENTRY_STATE
 unsigned long move_page_tables(struct pagetable_move_control *pmc)
 {
 	struct rust_move_page_tables_state state = {
@@ -982,6 +973,7 @@ unsigned long move_page_tables(struct pagetable_move_control *pmc)
 
 	return rust_move_page_tables(&state);
 }
+#endif
 
 unsigned long
 rust_helper_move_page_tables_len(struct rust_move_page_tables_state *state)
@@ -1613,17 +1605,9 @@ static void unmap_source_vma(struct vma_remap_struct *vrm)
  */
 #ifdef CONFIG_RUST_MREMAP_COPY
 
-struct rust_mremap_copy_state {
-	struct vma_remap_struct *vrm;
-	struct vm_area_struct *vma;
-	struct vm_area_struct *new_vma;
-	struct vm_area_struct **new_vma_ptr;
-	struct pagetable_move_control pmc;
-	struct pagetable_move_control pmc_revert;
-};
-
-static int copy_vma_and_data(struct vma_remap_struct *vrm,
-			     struct vm_area_struct **new_vma_ptr)
+#ifndef CONFIG_RUST_MREMAP_ENTRY_STATE
+int copy_vma_and_data(struct vma_remap_struct *vrm,
+		      struct vm_area_struct **new_vma_ptr)
 {
 	struct rust_mremap_copy_state state = {
 		.vrm = vrm,
@@ -1641,11 +1625,12 @@ static int copy_vma_and_data(struct vma_remap_struct *vrm,
 
 	return rust_mremap_copy(&state);
 }
+#endif
 
 #else
 
-static int copy_vma_and_data(struct vma_remap_struct *vrm,
-			     struct vm_area_struct **new_vma_ptr)
+int copy_vma_and_data(struct vma_remap_struct *vrm,
+		      struct vm_area_struct **new_vma_ptr)
 {
 	const pgoff_t new_pgoff = linear_page_index(vrm->vma, vrm->addr);
 	const pgoff_t new_anon_pgoff =
@@ -1880,12 +1865,8 @@ static void dontunmap_complete(struct vma_remap_struct *vrm,
 
 #ifdef CONFIG_RUST_MREMAP_MOVE
 
-struct rust_mremap_move_state {
-	struct vma_remap_struct *vrm;
-	struct vm_area_struct *new_vma;
-};
-
-static unsigned long move_vma(struct vma_remap_struct *vrm)
+#ifndef CONFIG_RUST_MREMAP_ENTRY_STATE
+unsigned long move_vma(struct vma_remap_struct *vrm)
 {
 	struct rust_mremap_move_state state = {
 		.vrm = vrm,
@@ -1893,10 +1874,11 @@ static unsigned long move_vma(struct vma_remap_struct *vrm)
 
 	return rust_mremap_move(&state);
 }
+#endif
 
 #else
 
-static unsigned long move_vma(struct vma_remap_struct *vrm)
+unsigned long move_vma(struct vma_remap_struct *vrm)
 {
 	const bool is_dontunmap = vrm->flags & MREMAP_DONTUNMAP;
 	struct mm_struct *mm = current->mm;
@@ -2061,15 +2043,12 @@ static unsigned long shrink_vma(struct vma_remap_struct *vrm,
 
 #ifdef CONFIG_RUST_MREMAP_TO
 
-struct rust_mremap_to_state {
-	struct vma_remap_struct *vrm;
-};
-
 /*
  * mremap_to() - remap a vma to a new location.
  * Returns: The new address of the vma or an error.
  */
-static unsigned long mremap_to(struct vma_remap_struct *vrm)
+#ifndef CONFIG_RUST_MREMAP_ENTRY_STATE
+unsigned long mremap_to(struct vma_remap_struct *vrm)
 {
 	struct rust_mremap_to_state state = {
 		.vrm = vrm,
@@ -2077,6 +2056,7 @@ static unsigned long mremap_to(struct vma_remap_struct *vrm)
 
 	return rust_mremap_to(&state);
 }
+#endif
 
 #else
 
@@ -2084,7 +2064,7 @@ static unsigned long mremap_to(struct vma_remap_struct *vrm)
  * mremap_to() - remap a vma to a new location.
  * Returns: The new address of the vma or an error.
  */
-static unsigned long mremap_to(struct vma_remap_struct *vrm)
+unsigned long mremap_to(struct vma_remap_struct *vrm)
 {
 	struct mm_struct *mm = current->mm;
 	unsigned long err;
@@ -2375,7 +2355,7 @@ static unsigned long expand_vma(struct vma_remap_struct *vrm)
  * Attempt to resize the VMA in-place, if we cannot, then move the VMA to the
  * first available address to perform the operation.
  */
-static unsigned long mremap_at(struct vma_remap_struct *vrm)
+unsigned long mremap_at(struct vma_remap_struct *vrm)
 {
 	unsigned long res;
 
@@ -2409,15 +2389,12 @@ static unsigned long mremap_at(struct vma_remap_struct *vrm)
 
 #else
 
-struct rust_mremap_resize_state {
-	struct vma_remap_struct *vrm;
-};
-
 /*
  * mremap_at() - resize an existing mapping, potentially moving it.
  * Returns: The mapping address or an error.
  */
-static unsigned long mremap_at(struct vma_remap_struct *vrm)
+#ifndef CONFIG_RUST_MREMAP_ENTRY_STATE
+unsigned long mremap_at(struct vma_remap_struct *vrm)
 {
 	struct rust_mremap_resize_state state = {
 		.vrm = vrm,
@@ -2425,6 +2402,7 @@ static unsigned long mremap_at(struct vma_remap_struct *vrm)
 
 	return rust_mremap_resize(&state);
 }
+#endif
 
 unsigned int rust_helper_mremap_resize_type(struct rust_mremap_resize_state *state)
 {
@@ -2735,7 +2713,7 @@ static unsigned long check_mremap_params(struct vma_remap_struct *vrm)
 
 #ifndef CONFIG_RUST_MREMAP_BATCH
 
-static unsigned long remap_move(struct vma_remap_struct *vrm)
+unsigned long remap_move(struct vma_remap_struct *vrm)
 {
 	struct vm_area_struct *vma;
 	unsigned long start = vrm->addr;
@@ -2826,19 +2804,15 @@ static unsigned long remap_move(struct vma_remap_struct *vrm)
 
 #else
 
-struct rust_mremap_batch_state {
-	struct vma_iterator vmi;
-	struct vma_remap_struct *vrm;
-	unsigned long end;
-};
-
-static unsigned long remap_move(struct vma_remap_struct *vrm)
+#ifndef CONFIG_RUST_MREMAP_ENTRY_STATE
+unsigned long remap_move(struct vma_remap_struct *vrm)
 {
 	struct rust_mremap_batch_state state = {};
 
 	rust_helper_mremap_batch_state_init(&state, vrm);
 	return rust_mremap_batch(&state);
 }
+#endif
 
 void
 rust_helper_mremap_batch_state_init(struct rust_mremap_batch_state *state,
@@ -2968,7 +2942,7 @@ rust_helper_mremap_batch_invalidate(struct rust_mremap_batch_state *state)
 
 #ifndef CONFIG_RUST_MREMAP_ENTRY
 
-static unsigned long do_mremap(struct vma_remap_struct *vrm)
+unsigned long do_mremap(struct vma_remap_struct *vrm)
 {
 	struct mm_struct *mm = current->mm;
 	unsigned long res;
@@ -3018,15 +2992,12 @@ out:
 
 #else
 
-struct rust_mremap_entry_state {
-	struct vma_remap_struct *vrm;
-};
-
 /*
  * do_mremap() - validate and execute a mremap operation.
  * Returns: The mapping address or an error.
  */
-static unsigned long do_mremap(struct vma_remap_struct *vrm)
+#ifndef CONFIG_RUST_MREMAP_ENTRY_STATE
+unsigned long do_mremap(struct vma_remap_struct *vrm)
 {
 	struct rust_mremap_entry_state state = {
 		.vrm = vrm,
@@ -3034,6 +3005,7 @@ static unsigned long do_mremap(struct vma_remap_struct *vrm)
 
 	return rust_mremap_entry(&state);
 }
+#endif
 
 void rust_helper_mremap_entry_align_lengths(struct rust_mremap_entry_state *state)
 {
@@ -3172,6 +3144,35 @@ void rust_helper_mremap_entry_notify_uffd(struct rust_mremap_entry_state *state,
 }
 
 #endif /* CONFIG_RUST_MREMAP_ENTRY */
+
+#ifdef CONFIG_RUST_MREMAP_ENTRY_STATE
+void rust_helper_mremap_entry_state_copy(struct rust_mremap_copy_state *state,
+					 struct vma_remap_struct *vrm,
+					 struct vm_area_struct **new_vma_ptr)
+{
+	*state = (struct rust_mremap_copy_state) {
+		.vrm = vrm,
+		.vma = vrm->vma,
+		.new_vma_ptr = new_vma_ptr,
+		.pmc = {
+			.old = NULL,
+			.new = NULL,
+			.old_addr = vrm->addr,
+			.old_end = vrm->addr + vrm->old_len,
+			.new_addr = vrm->new_addr,
+			.len_in = vrm->old_len,
+		},
+	};
+}
+
+void rust_helper_mremap_entry_state_pt(struct rust_move_page_tables_state *state,
+				       struct pagetable_move_control *pmc)
+{
+	*state = (struct rust_move_page_tables_state){
+		.pmc = pmc,
+	};
+}
+#endif
 
 /*
  * Expand (or shrink) an existing mapping, potentially moving it at the

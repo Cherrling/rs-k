@@ -10,6 +10,16 @@ The ``CONFIG_RUST_MREMAP_COPY`` option selects native Rust for the production
 ``copy_vma_and_data()`` path. The original C implementation remains available
 as a fallback.
 
+When ``CONFIG_RUST_MREMAP_ENTRY_STATE`` is enabled, Rust directly defines
+``copy_vma_and_data()`` and the old ``rust_mremap_copy()`` adapter is absent.
+The direct entry module initializes the retained copy state through
+``rust_helper_mremap_entry_state_copy()`` and enters the shared state
+machine. Disabling the direct-entry option restores the C wrapper when this
+component option remains enabled.
+
+The validation record below covers the component before direct-entry closure.
+Current ownership is documented in :doc:`native-wave7-mremap-entry-state`.
+
 Rust owns these decisions:
 
 1. VMA-copy failure handling and accounting correction.
@@ -26,9 +36,11 @@ Rust owns these decisions:
 Retained C boundary
 -------------------
 
-The C adapter initializes one remap operation object and one page-table move
-control object. The Rust entry receives an opaque state pointer and does not
-access the internal remap or page-table control layouts.
+In the direct-entry configuration, Rust calls one layout helper to initialize
+the retained copy state. Otherwise, the C wrapper initializes that state
+before it calls the component adapter. Both paths enter the same Rust state
+machine. The state contains one remap operation object and two page-table move
+control objects.
 
 The C helpers expose one field access, decision input, or existing operation.
 The boundary contains:

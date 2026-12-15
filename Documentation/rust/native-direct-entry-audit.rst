@@ -247,12 +247,17 @@ completed closures. An open adapter is not counted as a direct native entry.
        and ``commit_merge()`` in Rust. C has no selected entry or component
        adapter in Native builds and retains only narrow primitives. The
        component fallback wrappers and complete C implementations remain.
-   * - mremap
-     - ``do_mremap()``, ``move_page_tables()``, ``move_pgt_entry()``,
-       ``copy_vma()``, ``move_vma()``, ``mremap_to()``, ``mremap_at()``,
-       and ``remap_move()``.
-     - Rust exports the public entry or internal caller symbol. C has no
-       dispatch wrapper.
+   * - mremap (closed)
+     - The operation adapters in :doc:`move-page-tables`,
+       :doc:`move-pgt-entry`, :doc:`mremap-batch`, :doc:`mremap-copy`,
+       :doc:`mremap-entry`, :doc:`mremap-move`, :doc:`mremap-resize`, and
+       :doc:`mremap-to`.
+     - Wave 7 directly defines ``copy_vma_and_data()``, ``move_vma()``,
+       ``move_page_tables()``, ``move_pgt_entry()``, ``mremap_to()``,
+       ``mremap_at()``, ``remap_move()``, and ``do_mremap()`` in Rust. C has
+       no selected entry or component adapter in Native builds and keeps two
+       layout initializers plus narrow primitives. Component fallback
+       wrappers and complete C implementations remain.
    * - mprotect
      - ``do_mprotect_pkey()`` and ``mprotect_fixup()``.
      - Rust exports both selected entries. The syscall and fixup wrappers
@@ -485,12 +490,10 @@ hidden native Rust entry and no C-to-Rust public adapter.
        ``slab``, and network callbacks.
      - None. C owns the lifecycle.
 
-The audit searched calls to ``rust_*`` outside ``rust/helpers``. Existing
-adapter debt remains in earlier MM and VMA orchestration paths, including
-C wrappers that initialize opaque state and call ``rust_mmap_*``,
-``rust_mremap_*``, and ``rust_vma_*`` entries. Those components are not part
-of the VFS ownership chain and remain recorded as pending or
-boundary-retained by the existing coverage ledger.
+The audit searched calls to ``rust_*`` outside ``rust/helpers``. Wave 7
+replaced the remaining C mremap adapters with direct Rust entries. Component
+adapter debt remains in earlier MM and VMA orchestration paths recorded by the
+coverage ledger.
 
 Direct-entry rules
 ------------------

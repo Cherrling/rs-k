@@ -8,6 +8,7 @@
 
 use crate::bindings;
 use core::ffi::c_int;
+#[cfg(not(CONFIG_RUST_MREMAP_ENTRY_STATE))]
 use macros::export;
 
 type State = bindings::rust_mremap_entry_state;
@@ -70,7 +71,7 @@ unsafe fn validate(state: *mut State) -> usize {
 /// # Safety
 ///
 /// The caller supplies a live remap state and current address space.
-unsafe fn do_mremap(state: *mut State) -> usize {
+pub(crate) unsafe fn do_mremap(state: *mut State) -> usize {
     // SAFETY: The caller supplies a live remap state. Each helper performs one
     // narrow access, predicate, or existing operation.
     unsafe {
@@ -125,6 +126,7 @@ unsafe fn do_mremap(state: *mut State) -> usize {
 /// # Safety
 ///
 /// The caller must satisfy the requirements of [`do_mremap`].
+#[cfg(not(CONFIG_RUST_MREMAP_ENTRY_STATE))]
 #[export]
 unsafe extern "C" fn rust_mremap_entry(state: *mut State) -> usize {
     // SAFETY: The caller upholds the mremap entry requirements.

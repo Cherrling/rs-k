@@ -3453,6 +3453,18 @@ config VMA_MODIFY_STATE_KUNIT_TEST
 
 	  If unsure, say N.
 
+config MREMAP_ENTRY_STATE_KUNIT_TEST
+	bool "KUnit test for direct native mremap entries" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y && RUST_MREMAP_ENTRY_STATE && X86_64
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit coverage for the direct native Rust mremap
+	  entries. The tests cover parameter rejection, resize and destination
+	  transitions, page-table movement, copy failure recovery, and
+	  concurrent workers.
+
+	  If unsure, say N.
+
 config VMA_UNMAP_KUNIT_TEST
 	bool "KUnit test for address-space range unmapping" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y && RUST_VMA_UNMAP

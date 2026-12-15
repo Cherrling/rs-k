@@ -2705,6 +2705,31 @@ config RUST_MOVE_PAGE_TABLES
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_MREMAP_ENTRY_STATE
+	bool "Rust direct entries for mremap operations"
+	depends on RUST_MREMAP_COPY
+	depends on RUST_MREMAP_MOVE
+	depends on RUST_MREMAP_TO
+	depends on RUST_MREMAP_RESIZE
+	depends on RUST_MREMAP_ENTRY
+	depends on RUST_MREMAP_BATCH
+	depends on RUST_MOVE_PGT_ENTRY
+	depends on RUST_MOVE_PAGE_TABLES
+	depends on RUST_VMA_MODIFY_STATE
+	default y
+	help
+	  Use Rust for the production copy_vma_and_data(), move_page_tables(),
+	  move_pgt_entry(), move_vma(), mremap_to(), mremap_at(), remap_move(),
+	  and do_mremap() entries. Rust owns each entry state and directly
+	  defines the selected symbol.
+
+	  Requests passed to the original ABI are initialized through retained C
+	  layout and field access. The lower-level operations remain split across
+	  their existing narrow helper boundaries.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_COPY_MM
 	bool "Rust implementation of address-space construction and copying"
 	depends on RUST && MMU

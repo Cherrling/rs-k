@@ -17754,6 +17754,7 @@ F:	Documentation/rust/native-folio-writeback.rst
 F:	Documentation/rust/native-wave7-boundary-inventory.rst
 F:	Documentation/rust/native-wave7-brk-entry-state.rst
 F:	Documentation/rust/native-wave7-mmap-entry-state.rst
+F:	Documentation/rust/native-wave7-mremap-entry-state.rst
 F:	Documentation/rust/native-wave7-vma-modify-state.rst
 F:	Documentation/rust/native-wave7-vma-region-state.rst
 F:	Documentation/rust/native-wave7-roadmap.rst
@@ -17800,6 +17801,7 @@ F:	include/linux/move-pgt-entry-rust.h
 F:	include/linux/mremap-batch-rust.h
 F:	include/linux/mremap-copy-rust.h
 F:	include/linux/mremap-entry-rust.h
+F:	include/linux/mremap-entry-state-rust.h
 F:	include/linux/mremap-move-rust.h
 F:	include/linux/mremap-resize-rust.h
 F:	include/linux/mremap-to-rust.h
@@ -17827,6 +17829,7 @@ F:	lib/tests/test_folio_writeback.c
 F:	lib/tests/test_mm_lifetime.c
 F:	lib/tests/test_mm_lifetime_state.c
 F:	lib/tests/test_mmap_entry_state.c
+F:	lib/tests/test_mremap_entry_state.c
 F:	lib/tests/test_reclaim_migration_writeback_state.c
 F:	lib/tests/test_vma_modify_state.c
 F:	lib/tests/test_vma_state.c
@@ -17859,6 +17862,7 @@ F:	rust/kernel/move_pgt_entry.rs
 F:	rust/kernel/mremap_batch.rs
 F:	rust/kernel/mremap_copy.rs
 F:	rust/kernel/mremap_entry.rs
+F:	rust/kernel/mremap_entry_state.rs
 F:	rust/kernel/mremap_move.rs
 F:	rust/kernel/mremap_resize.rs
 F:	rust/kernel/mremap_to.rs

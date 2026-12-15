@@ -8,6 +8,7 @@
 
 use crate::bindings;
 use core::ffi::c_void;
+#[cfg(not(CONFIG_RUST_MREMAP_ENTRY_STATE))]
 use macros::export;
 
 type State = bindings::rust_move_pgt_entry_state;
@@ -33,7 +34,7 @@ fn needs_rmap_locks(state: *mut State, entry: u32) -> bool {
 ///
 /// The caller must hold the mmap write lock. The move state and both page-table
 /// entries must remain valid until this function returns.
-unsafe fn move_pgt_entry(
+pub(crate) unsafe fn move_pgt_entry(
     state: *mut State,
     entry: u32,
     old_entry: *mut c_void,
@@ -74,6 +75,7 @@ unsafe fn move_pgt_entry(
 /// # Safety
 ///
 /// The caller must satisfy the requirements of [`move_pgt_entry`].
+#[cfg(not(CONFIG_RUST_MREMAP_ENTRY_STATE))]
 #[export]
 unsafe extern "C" fn rust_move_pgt_entry(
     state: *mut State,

@@ -4,11 +4,18 @@
 
 #include <linux/types.h>
 
+struct vma_remap_struct;
 struct rust_mremap_entry_state;
 
 #ifdef CONFIG_RUST_MREMAP_ENTRY
 
+struct rust_mremap_entry_state {
+	struct vma_remap_struct *vrm;
+};
+
+#ifndef CONFIG_RUST_MREMAP_ENTRY_STATE
 unsigned long rust_mremap_entry(struct rust_mremap_entry_state *state);
+#endif
 
 void rust_helper_mremap_entry_align_lengths(struct rust_mremap_entry_state *state);
 bool rust_helper_mremap_entry_unsupported_flags(struct rust_mremap_entry_state *state);

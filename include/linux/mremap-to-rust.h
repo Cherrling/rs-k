@@ -4,11 +4,18 @@
 
 #include <linux/types.h>
 
+struct vma_remap_struct;
 struct rust_mremap_to_state;
 
 #ifdef CONFIG_RUST_MREMAP_TO
 
+struct rust_mremap_to_state {
+	struct vma_remap_struct *vrm;
+};
+
+#ifndef CONFIG_RUST_MREMAP_ENTRY_STATE
 unsigned long rust_mremap_to(struct rust_mremap_to_state *state);
+#endif
 
 bool rust_helper_mremap_to_is_fixed(struct rust_mremap_to_state *state);
 unsigned long

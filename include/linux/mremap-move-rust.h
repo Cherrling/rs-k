@@ -4,11 +4,20 @@
 
 #include <linux/types.h>
 
+struct vma_remap_struct;
+struct vm_area_struct;
 struct rust_mremap_move_state;
 
 #ifdef CONFIG_RUST_MREMAP_MOVE
 
+struct rust_mremap_move_state {
+	struct vma_remap_struct *vrm;
+	struct vm_area_struct *new_vma;
+};
+
+#ifndef CONFIG_RUST_MREMAP_ENTRY_STATE
 unsigned long rust_mremap_move(struct rust_mremap_move_state *state);
+#endif
 
 unsigned long
 rust_helper_mremap_move_prepare(struct rust_mremap_move_state *state);
