@@ -225,7 +225,7 @@ unsafe fn result(xas: *const XaState) -> *mut c_void {
 /// # Safety
 ///
 /// `xa` must point to a valid initialized XArray.
-unsafe fn store_range(
+pub(crate) unsafe fn store_range(
     xa: *mut XArray,
     mut first: usize,
     last: usize,
@@ -303,7 +303,7 @@ unsafe fn store_range(
 ///
 /// `xas` must be a valid loaded cursor that does not reference a sibling
 /// entry. The caller must hold the XArray lock or the RCU read lock.
-unsafe fn cursor_order(xas: *const XaState) -> i32 {
+pub(crate) unsafe fn cursor_order(xas: *const XaState) -> i32 {
     // SAFETY: The caller guarantees a valid loaded cursor.
     let state = unsafe { &*xas };
     let node = state.xa_node;
@@ -358,7 +358,7 @@ fn rcu_read_lock() -> RcuGuard {
 /// # Safety
 ///
 /// `xa` must point to a valid initialized XArray.
-unsafe fn public_order(xa: *const XArray, index: usize) -> i32 {
+pub(crate) unsafe fn public_order(xa: *const XArray, index: usize) -> i32 {
     let mut state = MaybeUninit::<XaState>::uninit();
     // SAFETY: The output points to writable storage for one full state.
     unsafe { bindings::xarray_state_init(state.as_mut_ptr(), xa.cast_mut(), index) };

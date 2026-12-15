@@ -1253,9 +1253,12 @@ config RUST_XARRAY_LOAD
 	help
 	  Use Rust for the production XArray root selection, node descent,
 	  sibling expansion, and RCU retry loop behind xa_load() and xas_load().
+	  When CONFIG_RUST_XARRAY_ENTRY_STATE is enabled, the direct Rust
+	  entry module defines those public entry points.
 
 	  RCU primitives, tagged entry encoding, node layout, and slot loads
-	  remain in C. The exported entry points remain as ABI adapters.
+	  remain in C. Otherwise, the exported entry points remain as ABI
+	  adapters.
 
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
@@ -1271,9 +1274,10 @@ config RUST_XARRAY_NOMEM
 	  Rust owns ENOMEM detection, pending-node chain cleanup, cursor
 	  restart, and the decision to retain or release a new preallocation.
 	  Slab allocation, node layout, RCU parent access, debug invariant
-	  checks, and node reclamation remain in C. The exported entry points
-	  remain as ABI adapters. The C fallback retains its existing
-	  allocation-lifecycle policy.
+	  checks, and node reclamation remain in C. When the direct entry
+	  option is disabled, the exported entry points remain as ABI
+	  adapters. The C fallback retains its existing allocation-lifecycle
+	  policy.
 
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
@@ -1288,9 +1292,10 @@ config RUST_XARRAY_FIND
 	  index and offset updates, and maximum-index boundaries.
 
 	  RCU and slot access primitives, node and cursor layouts, parent lookup,
-	  and error classification remain in C. The exported xas_find() entry
-	  point remains as an ABI adapter. The C fallback retains its existing
-	  forward-search policy.
+	  and error classification remain in C. The direct entry module defines
+	  xas_find() when enabled. Otherwise, the exported entry point remains
+	  as an ABI adapter. The C fallback retains its existing forward-search
+	  policy.
 
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
@@ -1305,7 +1310,8 @@ config RUST_XARRAY_FIND_CONFLICT
 	  skipping, locked slot access, and parent retreat.
 
 	  XArray node and state layouts and tagged pointer primitives remain
-	  in C. The exported xas_find_conflict() entry point remains as an ABI
+	  in C. The direct entry module defines xas_find_conflict() when
+	  enabled. Otherwise, the exported entry point remains as an ABI
 	  adapter. The C fallback retains its existing conflict-search policy.
 
 	  This is part of the experimental native Rust kernel migration.
@@ -1321,9 +1327,10 @@ config RUST_XARRAY_NEXT_PREV
 	  retreat, child descent, and restart and error dispatch.
 
 	  Cursor and tagged-entry layouts, RCU slot and parent access, frozen
-	  and node classification, and cursor loads remain in C. The exported
-	  __xas_prev() and __xas_next() entry points remain as ABI adapters.
-	  The C fallback retains its existing adjacent-index policy.
+	  and node classification, and cursor loads remain in C. The direct
+	  entry module defines __xas_prev() and __xas_next() when enabled.
+	  Otherwise, the exported entry points remain as ABI adapters. The C
+	  fallback retains its existing adjacent-index policy.
 
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
@@ -1338,8 +1345,9 @@ config RUST_XARRAY_PAUSE
 	  selection.
 
 	  XArray node, state, sibling, and tagged-entry layouts and RCU slot
-	  access remain in C. The exported xas_pause() entry point remains as
-	  an ABI adapter. The C fallback retains its existing pause policy.
+	  access remain in C. The direct entry module defines xas_pause() when
+	  enabled. Otherwise, the exported entry point remains as an ABI
+	  adapter. The C fallback retains its existing pause policy.
 
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
@@ -1355,9 +1363,10 @@ config RUST_XARRAY_FIND_MARKED
 	  and terminal cursor states.
 
 	  Mark bitmaps, node and cursor layouts, root mark storage, slot and
-	  parent access, and tagged encodings remain in C. The exported
-	  xas_find_marked() entry point remains as an ABI adapter. The C
-	  fallback retains its existing marked-search policy.
+	  parent access, and tagged encodings remain in C. The direct entry
+	  module defines xas_find_marked() when enabled. Otherwise, the exported
+	  entry point remains as an ABI adapter. The C fallback retains its
+	  existing marked-search policy.
 
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
@@ -1371,8 +1380,9 @@ config RUST_XARRAY_STORE
 	  and node accounting loop behind xas_store().
 
 	  Slot creation, node allocation and release, mark storage, RCU slot
-	  publication, and the node layout remain in C. The exported xas_store()
-	  entry point remains as an ABI adapter.
+	  publication, and the node layout remain in C. The direct entry module
+	  defines xas_store() when enabled. Otherwise, the exported entry point
+	  remains as an ABI adapter.
 
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
@@ -1421,7 +1431,8 @@ config RUST_XARRAY_CREATE_RANGE
 	  repositioning, and error-state restoration.
 
 	  Node and state layouts, parent lookup, error classification, node
-	  creation, and the public ABI remain in C. The C fallback retains its
+	  creation, and the public ABI remain in C. The direct entry module
+	  defines xas_create_range() when enabled. The C fallback retains its
 	  existing range creation and cursor recovery policy.
 
 	  This is part of the experimental native Rust kernel migration.
@@ -1441,8 +1452,10 @@ config RUST_XARRAY_RANGE_STORE
 	  retries, sibling-run order discovery, and the complete store
 	  control flow. XArray locking, RCU protection, tagged-entry encoding,
 	  protected slot access, node layout, and node creation and publication
-	  remain in C. The exported entry points remain as ABI adapters. The C
-	  fallback retains the complete range-store and order-query policies.
+	  remain in C. The direct entry module defines xa_store_range(),
+	  xas_get_order(), and xa_get_order() when enabled. Otherwise, the
+	  exported entry points remain as ABI adapters. The C fallback retains
+	  the complete range-store and order-query policies.
 
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
@@ -1487,8 +1500,10 @@ config RUST_XARRAY_MARKS
 	  xas_*_mark() interfaces.
 
 	  Mark bitmaps, root flag storage, parent traversal, locked roots, and
-	  the node layout remain in C. The exported entry points remain as ABI
-	  adapters.
+	  the node layout remain in C. The direct entry module defines
+	  xas_get_mark(), xas_set_mark(), xas_clear_mark(), and
+	  xas_init_marks() when enabled. Otherwise, the exported entry points
+	  remain as ABI adapters.
 
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
@@ -1505,8 +1520,36 @@ config RUST_XARRAY_DESTROY
 
 	  Interrupt-safe locking, root publication, flag storage, node layout,
 	  RCU reclamation, and locked state construction remain in C. The
+	  direct entry module defines xa_destroy() when enabled. Otherwise, the
 	  exported entry point remains as an ABI adapter. The C fallback retains
 	  the complete teardown policy.
+
+config RUST_XARRAY_ENTRY_STATE
+	bool "Rust direct definitions of XArray state entries"
+	depends on XARRAY_MULTI && RUST_XARRAY_LOAD && \
+		RUST_XARRAY_NOMEM && RUST_XARRAY_CREATE_RANGE && \
+		RUST_XARRAY_STORE && RUST_XARRAY_MARKS && \
+		RUST_XARRAY_SPLIT && RUST_XARRAY_TRY_SPLIT && \
+		RUST_XARRAY_FIND && RUST_XARRAY_FIND_MARKED && \
+		RUST_XARRAY_FIND_CONFLICT && RUST_XARRAY_NEXT_PREV && \
+		RUST_XARRAY_PAUSE && RUST_XARRAY_RANGE_STORE && \
+		RUST_XARRAY_DESTROY && X86_64
+	default y
+	help
+	  Use Rust to define the public XArray state operations directly.
+	  Rust owns precondition dispatch, calls into the native state modules,
+	  result publication, cleanup, cursor outcomes, and the locked teardown
+	  span.
+
+	  Rust directly defines twenty-four public load, preallocation, create,
+	  store, mark, split, iteration, search, order, range-store, and
+	  teardown entries. C retains locking primitives, node and entry layout,
+	  RCU and slot publication, allocation, debug checks, and the original
+	  export metadata. The C fallback and lower-level Rust ABI adapters
+	  remain available when this option is disabled.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
 
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
@@ -1594,8 +1637,10 @@ config RUST_XARRAY_SPLIT
 	  growth, child and sibling publication, mark propagation, and value
 	  accounting. Slab allocation, node and entry layout, RCU publication,
 	  mark bitmaps, update callbacks, and error encoding remain in C. The
-	  exported entry points remain as ABI adapters. The C fallback retains
-	  the complete split allocation and commit algorithms.
+	  direct entry module defines xas_split_alloc() and xas_split() when
+	  enabled. Otherwise, the exported entry points remain as ABI adapters.
+	  The C fallback retains the complete split allocation and commit
+	  algorithms.
 
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
@@ -1612,8 +1657,10 @@ config RUST_XARRAY_TRY_SPLIT
 	  allocation, prepared-node consumption, mark propagation, and value
 	  accounting. Slab allocation, node and entry layout, RCU publication,
 	  mark bitmaps, update callbacks, and error encoding remain in C. The
-	  exported entry points remain as ABI adapters. The C fallback retains
-	  the complete one-shot split policy.
+	  direct entry module defines xas_try_split_min_order() and
+	  xas_try_split() when enabled. Otherwise, the exported entry points
+	  remain as ABI adapters. The C fallback retains the complete one-shot
+	  split policy.
 
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.

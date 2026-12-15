@@ -789,6 +789,8 @@ mod xarray_create_range;
 mod xarray_delete_node;
 #[cfg(CONFIG_RUST_XARRAY_DESTROY)]
 mod xarray_destroy;
+#[cfg(CONFIG_RUST_XARRAY_ENTRY_STATE)]
+mod xarray_entry_state;
 #[cfg(CONFIG_RUST_XARRAY_EXPAND)]
 mod xarray_expand;
 #[cfg(CONFIG_RUST_XARRAY_FIND)]

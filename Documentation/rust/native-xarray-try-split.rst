@@ -29,8 +29,12 @@ Entry points and ownership
 The public ``xas_try_split_min_order()`` and ``xas_try_split()`` interfaces
 and their ``EXPORT_SYMBOL_GPL`` export classes do not change.
 
-With this option enabled, both entry points in ``lib/xarray.c`` forward
-directly to exported Rust functions. The production implementation is in
+With only this option enabled, both entry points in ``lib/xarray.c`` are C ABI
+adapters that call exported Rust functions. With
+``CONFIG_RUST_XARRAY_ENTRY_STATE`` enabled,
+``rust/kernel/xarray_entry_state.rs`` defines
+``xas_try_split_min_order()`` and ``xas_try_split()`` directly and the C
+adapters are absent. The production implementation is in
 ``rust/kernel/xarray_split.rs``.
 
 Retained C boundaries
@@ -139,3 +143,6 @@ Reopen a retained boundary decision if any of these conditions changes:
 * ``GFP_NOWAIT`` allocation or ``__GFP_ACCOUNT`` propagation changes.
 
 * The two-phase split implementation stops sharing the split-node helpers.
+
+* Native or Production again defines ``xas_try_split_min_order()`` or
+  ``xas_try_split()`` in C after the direct-entry option is enabled.

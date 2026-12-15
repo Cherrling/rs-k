@@ -24,9 +24,11 @@ Entry points and ownership
 --------------------------
 
 The public ``xa_load()`` and ``xas_load()`` interfaces and export classes do
-not change. With ``CONFIG_RUST_XARRAY_LOAD`` enabled, the definitions in
-``lib/xarray.c`` forward directly to Rust and do not execute a load traversal
-algorithm.
+not change. With only ``CONFIG_RUST_XARRAY_LOAD`` enabled, the definitions in
+``lib/xarray.c`` are C ABI adapters that call Rust and do not execute a load
+traversal algorithm. With ``CONFIG_RUST_XARRAY_ENTRY_STATE`` enabled,
+``rust/kernel/xarray_entry_state.rs`` defines both public entries directly and
+the C adapters are absent.
 
 The two Rust entry points are:
 
@@ -139,3 +141,5 @@ Reopen a retained boundary decision if any of these conditions changes:
 * A C adapter stops forwarding directly to Rust.
 * A public interface starts to execute a C load traversal again.
 * Performance data shows that an inline Rust path needs separate review.
+* Native or Production again defines ``xa_load()`` or ``xas_load()`` in C
+  after the direct-entry option is enabled.

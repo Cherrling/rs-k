@@ -12568,6 +12568,54 @@ Native Maple Tree entry state
   symbols and module ABI, and clean focused, runtime, adjacent, diagnostic,
   documentation, disassembly, and production-boot evidence.
 
+Native XArray entry state
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-wave7-xarray-entry-state`.
+
+  Rust directly defines ``xa_load()``, ``xas_load()``, ``xas_destroy()``,
+  ``xas_nomem()``, ``xas_create_range()``, ``xas_store()``,
+  ``xas_get_mark()``, ``xas_set_mark()``, ``xas_clear_mark()``,
+  ``xas_init_marks()``, ``xas_split_alloc()``, ``xas_split()``,
+  ``xas_try_split_min_order()``, ``xas_try_split()``, ``xas_pause()``,
+  ``__xas_prev()``, ``__xas_next()``, ``xas_find()``,
+  ``xas_find_marked()``, ``xas_find_conflict()``, ``xa_store_range()``,
+  ``xas_get_order()``, ``xa_get_order()``, and ``xa_destroy()``. The direct
+  module owns entry detection, failure injection, dispatch, result selection,
+  cleanup, and the complete interrupt-safe teardown span. It calls the native
+  Rust state modules directly and does not round-trip through exported
+  ``rust_xarray_*`` adapters.
+
+  C retains node, cursor, slot, sibling, tagged-entry, and mark layouts;
+  protected slot and parent access; RCU publication and reclamation;
+  allocation; node accounting; and export metadata. Two narrow lock helpers
+  serve the direct teardown entry. Native, KASAN Native, KCSAN, PREEMPT_RT,
+  and Production Rust objects define all twenty-four entries. Their C objects
+  define none of the entries and exactly two helpers. Fallback and non-direct
+  KASAN retain twenty-four C wrappers and lower-level Rust adapters. C-only
+  retains all twenty-four complete C implementations. Four entries retain
+  ordinary exports and twenty retain GPL exports, with automatic Rust exports
+  suppressed. A GPL external-module probe resolves all twenty-four symbols in
+  Native, Fallback, and Production builds.
+
+  Test: Native, KASAN Native, KCSAN, and PREEMPT_RT with lockdep passed 56
+  focused cases across SMP1 and SMP4. Native SMP4 passed the twenty existing
+  XArray KUnit suites, totaling 120 cases. Native, Fallback, and C-only SMP4
+  each passed 158825682 of 158825682 XArray runtime checks. All eight
+  ``LLVM=1 W=1`` configurations passed. Production SMP1 and SMP4 reached only
+  the expected missing-root panic.
+
+  Risk: A cursor, range, sibling, mark, or error-state defect can skip or
+  duplicate indices, lose a mark, or leave a retry state inconsistent. A
+  publication, allocation, or teardown defect can expose a partial split,
+  retain or free live nodes, or restore interrupts after releasing the lock.
+  A direct entry can accidentally call a retained exported adapter or recurse
+  through its public entry. The exit condition is twenty-four direct Rust
+  definitions, no Native or Production C entry or same-named adapter, two
+  documented helpers, complete fallbacks, unchanged export classes and module
+  ABI, and clean focused, runtime, adjacent, diagnostic, documentation,
+  disassembly, and production-boot evidence.
+
 Pending inventory
 -----------------
 

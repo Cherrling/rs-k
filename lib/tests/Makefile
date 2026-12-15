@@ -270,6 +270,7 @@ obj-$(CONFIG_XARRAY_RANGE_STORE_KUNIT_TEST) += xarray_range_store_kunit.o
 obj-$(CONFIG_XARRAY_FREE_NODES_KUNIT_TEST) += xarray_free_nodes_kunit.o
 obj-$(CONFIG_XARRAY_DELETE_NODE_KUNIT_TEST) += xarray_delete_node_kunit.o
 obj-$(CONFIG_XARRAY_DESTROY_KUNIT_TEST) += xarray_destroy_kunit.o
+obj-$(CONFIG_XARRAY_ENTRY_STATE_KUNIT_TEST) += xarray_entry_state_kunit.o
 obj-$(CONFIG_XARRAY_ALLOC_KUNIT_TEST) += xarray_alloc_kunit.o
 obj-$(CONFIG_IDR_ALLOC_KUNIT_TEST) += idr_alloc_kunit.o
 obj-$(CONFIG_IDR_NEXT_KUNIT_TEST) += idr_next_kunit.o

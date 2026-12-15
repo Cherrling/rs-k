@@ -389,6 +389,7 @@
 #include <linux/wait-rust.h>
 #include <linux/workqueue.h>
 #include <linux/xarray.h>
+#include <linux/xarray-entry-state-rust.h>
 #include <linux/xarray-rust.h>
 #include <net/genetlink.h>
 #include <net/dst.h>

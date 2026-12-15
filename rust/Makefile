@@ -1127,6 +1127,34 @@ rust_unexported_symbols := \
 	rust_maple_tree_entry_state_test_fail_next \
 	rust_maple_tree_entry_state_test_failures \
 	rust_maple_tree_entry_state_test_count \
+	xa_load \
+	xas_load \
+	xas_destroy \
+	xas_nomem \
+	xas_create_range \
+	xas_store \
+	xas_get_mark \
+	xas_set_mark \
+	xas_clear_mark \
+	xas_init_marks \
+	xas_split_alloc \
+	xas_split \
+	xas_try_split_min_order \
+	xas_try_split \
+	xas_pause \
+	__xas_prev \
+	__xas_next \
+	xas_find \
+	xas_find_marked \
+	xas_find_conflict \
+	xa_store_range \
+	xas_get_order \
+	xa_get_order \
+	xa_destroy \
+	rust_xarray_entry_state_test_reset \
+	rust_xarray_entry_state_test_fail_next \
+	rust_xarray_entry_state_test_failures \
+	rust_xarray_entry_state_test_count \
 	do_xdp_generic \
 	generic_xdp_tx \
 	rust_xdp_action_test_plan \

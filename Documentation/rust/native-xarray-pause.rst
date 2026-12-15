@@ -29,8 +29,11 @@ Entry points and ownership
 The public ``xas_pause()`` interface and its ``EXPORT_SYMBOL_GPL`` export class
 do not change.
 
-With this option enabled, ``xas_pause()`` in ``lib/xarray.c`` forwards directly
-to ``rust_xarray_pause()``. The production implementation is in
+With only this option enabled, ``xas_pause()`` in ``lib/xarray.c`` is a C ABI
+adapter that forwards to ``rust_xarray_pause()``. With
+``CONFIG_RUST_XARRAY_ENTRY_STATE`` enabled,
+``rust/kernel/xarray_entry_state.rs`` defines ``xas_pause()`` directly and the
+C adapter is absent. The production implementation is in
 ``rust/kernel/xarray_pause.rs``.
 
 Retained C boundaries
@@ -142,3 +145,6 @@ Reopen a retained boundary decision if any of these conditions changes:
 * The C fallback starts using a different pause policy.
 
 * A supported target needs different cursor or slot primitives.
+
+* Native or Production again defines ``xas_pause()`` in C after the
+  direct-entry option is enabled.

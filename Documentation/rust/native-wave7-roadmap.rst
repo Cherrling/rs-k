@@ -94,7 +94,7 @@ boundaries, page-table walks and maps, and GUP pin ownership.
      - Complete
    * - ``xarray-entry-state``
      - Public XArray load, find, store, and destruction entries
-     - Pending
+     - Complete
    * - ``page-table-walk-state``
      - Page-table traversal, bounds, and lock state
      - Pending

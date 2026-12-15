@@ -563,3 +563,81 @@ the ten helpers are the complete new C boundary, Fallback and non-direct KASAN
 retain C wrappers and Rust adapters, C-only retains complete C
 implementations, and the symbol, disassembly, ABI, focused, runtime, adjacent,
 diagnostic, documentation, and Production-boot gates pass.
+
+Native XArray entry state
+-------------------------
+
+:doc:`native-wave7-xarray-entry-state` directly defines twenty-four public
+load, allocation, creation, store, mark, split, iteration, search,
+range-store, order, and teardown entries. It delegates state transitions to
+the existing native Rust XArray modules.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - Node, cursor, slot, sibling, and tagged-entry layouts
+     - C ``lib/xarray.c`` and existing XArray source helpers
+     - Node shifts, sibling masks, slot arrays, parent links, protected slot
+       reads, and tagged entries use retained layout and memory ordering.
+       Rust owns node and slot selection, cursor normalization, range
+       progression, search results, and retry decisions.
+     - focused load, store, range, split, order, adjacent, and search cases;
+       injected failure at all twenty-four entries; four-worker SMP4 access;
+       existing XArray suites; and runtime regression.
+   * - Mark bitmaps, root flags, and free tracking
+     - C ``lib/xarray.c`` and existing mark helpers
+     - Mark bitmaps and root flags share the C node and array layouts. Rust
+       owns slot lookup, ancestor propagation, stop conditions, clearing, and
+       initialization, including split propagation.
+     - direct mark entries, multi-index split marks, pause, KASAN Native,
+       KCSAN, and PREEMPT_RT with lockdep.
+   * - Node allocation, pending chains, publication, and reclamation
+     - C ``lib/xarray.c`` allocator, RCU, and node-reclamation helpers
+     - Slab allocation, pending parent chains, RCU publication, and subtree
+       release use retained allocation and lifetime contracts. Rust owns
+       allocation retry, split-node construction, publication order, and
+       reclamation control.
+     - preallocation, cleanup, split preparation and commit, failure injection,
+       teardown and reuse, four workers, and the runtime self-test.
+   * - XArray locking and interrupt restoration
+     - C spin-lock helpers and two new entry-state helpers in
+       ``include/linux/xarray-entry-state-rust.h``
+     - Lock acquisition and interrupt restoration are retained primitives.
+       Rust owns the range-store retry boundary and the complete protected
+       teardown span.
+     - direct range store, teardown failure and retry, lockdep, KCSAN,
+       PREEMPT_RT, concurrent access, and disassembly.
+   * - High-level lock, RCU, and transaction composition
+     - C ``xa_store()``, ``xa_erase()``, iteration, search, compare-exchange,
+       insert, and allocation callers
+     - These interfaces establish protection and own the public transaction
+       around a selected state entry. They compose the direct entry and do
+       not duplicate its load, store, mark, split, search, retry, or teardown
+       policy.
+     - all existing XArray KUnit suites, runtime regression, diagnostic
+       configurations, and Production startup.
+   * - Direct symbol, export, and configuration ownership
+     - Rust entry module with C Kconfig, declarations, and export metadata
+     - Rust directly defines all twenty-four selected entries. C retains
+       complete fallback and C-only implementations, two narrow helpers, and
+       all original export metadata.
+     - eight builds, full symbol audit, three disassemblies, export classes,
+       and the external-module ABI probe.
+
+Risk: A cursor, range, sibling, mark, or error-state defect can skip or
+duplicate indices, lose a mark, or publish an inconsistent retry state. An
+allocation or publication defect can expose a partial split, retain nodes, or
+free a live subtree. A teardown defect can release the lock before interrupt
+restoration or publish a partially destroyed root.
+
+Exit condition: Remove a row when Rust can own the named layout or primitive
+without an opaque projection or unguarded shared access. This package exits
+only when Native and Production directly define all twenty-four selected
+entries, the two helpers are the complete new C boundary, Fallback and
+non-direct KASAN retain C wrappers and lower-level Rust adapters, C-only
+retains complete C implementations, and the symbol, disassembly, ABI, focused,
+runtime, adjacent, diagnostic, documentation, and Production-boot gates pass.

@@ -130,7 +130,7 @@ unsafe fn track_free(xa: *const XArray) -> bool {
 ///
 /// `xas` must point to a valid XArray state under the caller's RCU or lock
 /// protection.
-unsafe fn mark_get(xas: *const XaState, mark: Mark) -> bool {
+pub(crate) unsafe fn mark_get(xas: *const XaState, mark: Mark) -> bool {
     // SAFETY: Guaranteed by this function's contract.
     let state = unsafe { &*xas };
     let node = state.xa_node;
@@ -153,7 +153,7 @@ unsafe fn mark_get(xas: *const XaState, mark: Mark) -> bool {
 ///
 /// `xas` must point to a valid XArray state and the caller must hold the
 /// XArray lock.
-unsafe fn mark_set(xas: *const XaState, mark: Mark) {
+pub(crate) unsafe fn mark_set(xas: *const XaState, mark: Mark) {
     // SAFETY: Guaranteed by this function's contract.
     let state = unsafe { &*xas };
     let mut node = state.xa_node;

@@ -32,8 +32,11 @@ Entry points and ownership
 --------------------------
 
 The public ``xas_find()`` interface and its ``EXPORT_SYMBOL_GPL`` export class
-do not change. With this option enabled, the definition in ``lib/xarray.c``
-forwards to ``rust_xarray_find()``.
+do not change. With only this option enabled, the definition in
+``lib/xarray.c`` is a C ABI adapter that forwards to ``rust_xarray_find()``.
+With ``CONFIG_RUST_XARRAY_ENTRY_STATE`` enabled,
+``rust/kernel/xarray_entry_state.rs`` defines ``xas_find()`` directly and the
+C adapter is absent.
 
 The production implementation is in ``rust/kernel/xarray_find.rs``. It calls
 the native Rust advanced load implementation for restart cursors and uses
@@ -149,3 +152,6 @@ Reopen a retained boundary decision if any of these conditions changes:
 * The C fallback starts using a different search policy.
 
 * A supported target needs different cursor or parent primitives.
+
+* Native or Production again defines ``xas_find()`` in C after the
+  direct-entry option is enabled.

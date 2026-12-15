@@ -30,9 +30,11 @@ The public ``xas_get_mark()``, ``xas_set_mark()``, ``xas_clear_mark()``, and
 ``xas_init_marks()`` interfaces do not change. All four remain
 ``EXPORT_SYMBOL_GPL`` interfaces.
 
-With ``CONFIG_RUST_XARRAY_MARKS`` enabled, these definitions in
-``lib/xarray.c`` forward directly to Rust and do not execute a C mark
-algorithm.
+With only ``CONFIG_RUST_XARRAY_MARKS`` enabled, these definitions in
+``lib/xarray.c`` are C ABI adapters that call Rust and do not execute a C mark
+algorithm. With ``CONFIG_RUST_XARRAY_ENTRY_STATE`` enabled,
+``rust/kernel/xarray_entry_state.rs`` defines all four public entries directly
+and the C adapters are absent.
 
 The Rust production implementation is in ``rust/kernel/xarray_marks.rs``.
 It calls narrow C adapters for operations that depend on mark bitmaps, root
@@ -145,3 +147,5 @@ Reopen a retained boundary decision if any of these conditions changes:
 * A supported target needs a different mark bitmap representation.
 * Performance data shows that a retained primitive needs a different
   implementation.
+* Native or Production again defines one of the four selected mark entries in
+  C after the direct-entry option is enabled.

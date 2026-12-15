@@ -12,6 +12,7 @@
 #include <linux/panic.h>
 #include <linux/slab.h>
 #include <linux/xarray.h>
+#include <linux/xarray-entry-state-rust.h>
 #include <linux/xarray-rust.h>
 
 #include "radix-tree.h"
@@ -233,6 +234,20 @@ static __always_inline void *xas_descend(struct xa_state *xas,
 	return entry;
 }
 
+#ifdef CONFIG_RUST_XARRAY_ENTRY_STATE
+void rust_helper_xarray_entry_state_lock(struct xarray *xa,
+					 unsigned long *flags)
+{
+	xa_lock_irqsave(xa, *flags);
+}
+
+void rust_helper_xarray_entry_state_unlock(struct xarray *xa,
+					   unsigned long flags)
+{
+	xa_unlock_irqrestore(xa, flags);
+}
+#endif
+
 /**
  * xas_load() - Load an entry from the XArray (advanced).
  * @xas: XArray operation state.
@@ -248,6 +263,7 @@ static __always_inline void *xas_descend(struct xa_state *xas,
  * Context: Any context.  The caller should hold the xa_lock or the RCU lock.
  * Return: Usually an entry in the XArray, but see description for exceptions.
  */
+#ifndef CONFIG_RUST_XARRAY_ENTRY_STATE
 #ifndef CONFIG_RUST_XARRAY_LOAD
 void *xas_load(struct xa_state *xas)
 {
@@ -264,14 +280,14 @@ void *xas_load(struct xa_state *xas)
 	}
 	return entry;
 }
-EXPORT_SYMBOL_GPL(xas_load);
 #else
 void *xas_load(struct xa_state *xas)
 {
 	return rust_xarray_load_advanced(xas);
 }
-EXPORT_SYMBOL_GPL(xas_load);
 #endif
+#endif
+EXPORT_SYMBOL_GPL(xas_load);
 
 #define XA_RCU_FREE	((struct xarray *)1)
 
@@ -328,6 +344,7 @@ void rust_xarray_free_prealloc(struct xa_node *node)
  * Most users will not need to call this function; it is called for you
  * by xas_nomem().
  */
+#ifndef CONFIG_RUST_XARRAY_ENTRY_STATE
 #ifndef CONFIG_RUST_XARRAY_NOMEM
 void xas_destroy(struct xa_state *xas)
 {
@@ -345,6 +362,7 @@ void xas_destroy(struct xa_state *xas)
 {
 	rust_xarray_destroy(xas);
 }
+#endif
 #endif
 EXPORT_SYMBOL_GPL(xas_destroy);
 
@@ -366,6 +384,7 @@ EXPORT_SYMBOL_GPL(xas_destroy);
  *
  * Return: true if memory was needed, and was successfully allocated.
  */
+#ifndef CONFIG_RUST_XARRAY_ENTRY_STATE
 #ifndef CONFIG_RUST_XARRAY_NOMEM
 bool xas_nomem(struct xa_state *xas, gfp_t gfp)
 {
@@ -388,6 +407,7 @@ bool xas_nomem(struct xa_state *xas, gfp_t gfp)
 {
 	return rust_xarray_nomem(xas, gfp);
 }
+#endif
 #endif
 EXPORT_SYMBOL_GPL(xas_nomem);
 
@@ -837,6 +857,7 @@ static void *xas_create(struct xa_state *xas, bool allow_root)
  * range.  This is for the benefit of users which have not yet been
  * converted to use multi-index entries.
  */
+#ifndef CONFIG_RUST_XARRAY_ENTRY_STATE
 #ifndef CONFIG_RUST_XARRAY_CREATE_RANGE
 void xas_create_range(struct xa_state *xas)
 {
@@ -884,6 +905,7 @@ void xas_create_range(struct xa_state *xas)
 {
 	rust_xarray_create_range(xas);
 }
+#endif
 #endif
 EXPORT_SYMBOL_GPL(xas_create_range);
 
@@ -963,6 +985,7 @@ void rust_xarray_squash_marks(const struct xa_state *xas)
  *
  * Return: The old entry at this index.
  */
+#ifndef CONFIG_RUST_XARRAY_ENTRY_STATE
 #ifndef CONFIG_RUST_XARRAY_STORE
 void *xas_store(struct xa_state *xas, void *entry)
 {
@@ -1036,14 +1059,14 @@ void *xas_store(struct xa_state *xas, void *entry)
 	update_node(xas, node, count, values);
 	return first;
 }
-EXPORT_SYMBOL_GPL(xas_store);
 #else
 void *xas_store(struct xa_state *xas, void *entry)
 {
 	return rust_xarray_store(xas, entry);
 }
-EXPORT_SYMBOL_GPL(xas_store);
 #endif
+#endif
+EXPORT_SYMBOL_GPL(xas_store);
 
 /**
  * xas_get_mark() - Returns the state of this mark.
@@ -1053,6 +1076,7 @@ EXPORT_SYMBOL_GPL(xas_store);
  * Return: true if the mark is set, false if the mark is clear or @xas
  * is in an error state.
  */
+#ifndef CONFIG_RUST_XARRAY_ENTRY_STATE
 #ifndef CONFIG_RUST_XARRAY_MARKS
 bool xas_get_mark(const struct xa_state *xas, xa_mark_t mark)
 {
@@ -1068,6 +1092,7 @@ bool xas_get_mark(const struct xa_state *xas, xa_mark_t mark)
 	return rust_xarray_mark_get(xas, mark);
 }
 #endif
+#endif
 EXPORT_SYMBOL_GPL(xas_get_mark);
 
 /**
@@ -1079,6 +1104,7 @@ EXPORT_SYMBOL_GPL(xas_get_mark);
  * on all the ancestor entries.  Does nothing if @xas has not been walked to
  * an entry, or is in an error state.
  */
+#ifndef CONFIG_RUST_XARRAY_ENTRY_STATE
 #ifndef CONFIG_RUST_XARRAY_MARKS
 void xas_set_mark(const struct xa_state *xas, xa_mark_t mark)
 {
@@ -1104,6 +1130,7 @@ void xas_set_mark(const struct xa_state *xas, xa_mark_t mark)
 	rust_xarray_mark_set(xas, mark);
 }
 #endif
+#endif
 EXPORT_SYMBOL_GPL(xas_set_mark);
 
 /**
@@ -1115,6 +1142,7 @@ EXPORT_SYMBOL_GPL(xas_set_mark);
  * attempting to clear it on all the ancestor entries.  Does nothing if
  * @xas has not been walked to an entry, or is in an error state.
  */
+#ifndef CONFIG_RUST_XARRAY_ENTRY_STATE
 #ifndef CONFIG_RUST_XARRAY_MARKS
 void xas_clear_mark(const struct xa_state *xas, xa_mark_t mark)
 {
@@ -1143,6 +1171,7 @@ void xas_clear_mark(const struct xa_state *xas, xa_mark_t mark)
 	rust_xarray_mark_clear(xas, mark);
 }
 #endif
+#endif
 EXPORT_SYMBOL_GPL(xas_clear_mark);
 
 /**
@@ -1156,6 +1185,7 @@ EXPORT_SYMBOL_GPL(xas_clear_mark);
  * This implementation is not as efficient as it could be; we may walk
  * up the tree multiple times.
  */
+#ifndef CONFIG_RUST_XARRAY_ENTRY_STATE
 #ifndef CONFIG_RUST_XARRAY_MARKS
 void xas_init_marks(const struct xa_state *xas)
 {
@@ -1176,6 +1206,7 @@ void xas_init_marks(const struct xa_state *xas)
 {
 	rust_xarray_marks_init(xas);
 }
+#endif
 #endif
 EXPORT_SYMBOL_GPL(xas_init_marks);
 
@@ -1264,6 +1295,7 @@ static void __xas_init_node_for_split(struct xa_state *xas,
  *
  * Context: May sleep if @gfp flags permit.
  */
+#ifndef CONFIG_RUST_XARRAY_ENTRY_STATE
 #ifndef CONFIG_RUST_XARRAY_SPLIT
 void xas_split_alloc(struct xa_state *xas, void *entry, unsigned int order,
 		gfp_t gfp)
@@ -1303,6 +1335,7 @@ void xas_split_alloc(struct xa_state *xas, void *entry, unsigned int order,
 	rust_xarray_split_alloc(xas, entry, order, gfp);
 }
 #endif
+#endif
 EXPORT_SYMBOL_GPL(xas_split_alloc);
 
 /**
@@ -1316,6 +1349,7 @@ EXPORT_SYMBOL_GPL(xas_split_alloc);
  *
  * Context: Any context.  The caller should hold the xa_lock.
  */
+#ifndef CONFIG_RUST_XARRAY_ENTRY_STATE
 #ifndef CONFIG_RUST_XARRAY_SPLIT
 void xas_split(struct xa_state *xas, void *entry, unsigned int order)
 {
@@ -1372,6 +1406,7 @@ void xas_split(struct xa_state *xas, void *entry, unsigned int order)
 	rust_xarray_split(xas, entry, order);
 }
 #endif
+#endif
 EXPORT_SYMBOL_GPL(xas_split);
 
 /**
@@ -1387,6 +1422,7 @@ EXPORT_SYMBOL_GPL(xas_split);
  * Context: Any context.
  *
  */
+#ifndef CONFIG_RUST_XARRAY_ENTRY_STATE
 #ifndef CONFIG_RUST_XARRAY_TRY_SPLIT
 unsigned int xas_try_split_min_order(unsigned int order)
 {
@@ -1400,6 +1436,7 @@ unsigned int xas_try_split_min_order(unsigned int order)
 {
 	return rust_xarray_try_split_min_order(order);
 }
+#endif
 #endif
 EXPORT_SYMBOL_GPL(xas_try_split_min_order);
 
@@ -1419,6 +1456,7 @@ EXPORT_SYMBOL_GPL(xas_try_split_min_order);
  *
  * Context: Any context.  The caller should hold the xa_lock.
  */
+#ifndef CONFIG_RUST_XARRAY_ENTRY_STATE
 #ifndef CONFIG_RUST_XARRAY_TRY_SPLIT
 void xas_try_split(struct xa_state *xas, void *entry, unsigned int order)
 {
@@ -1508,6 +1546,7 @@ void xas_try_split(struct xa_state *xas, void *entry, unsigned int order)
 	rust_xarray_try_split(xas, entry, order);
 }
 #endif
+#endif
 EXPORT_SYMBOL_GPL(xas_try_split);
 #endif
 
@@ -1526,6 +1565,7 @@ EXPORT_SYMBOL_GPL(xas_try_split);
  * Note that xas_pause() only works for forward iteration.  If a user needs
  * to pause a reverse iteration, we will need a xas_pause_rev().
  */
+#ifndef CONFIG_RUST_XARRAY_ENTRY_STATE
 #ifndef CONFIG_RUST_XARRAY_PAUSE
 void xas_pause(struct xa_state *xas)
 {
@@ -1555,6 +1595,7 @@ void xas_pause(struct xa_state *xas)
 	rust_xarray_pause(xas);
 }
 #endif
+#endif
 EXPORT_SYMBOL_GPL(xas_pause);
 
 /*
@@ -1564,6 +1605,7 @@ EXPORT_SYMBOL_GPL(xas_pause);
  * Helper function for xas_prev() which handles all the complex cases
  * out of line.
  */
+#ifndef CONFIG_RUST_XARRAY_ENTRY_STATE
 #ifndef CONFIG_RUST_XARRAY_NEXT_PREV
 void *__xas_prev(struct xa_state *xas)
 {
@@ -1601,6 +1643,7 @@ void *__xas_prev(struct xa_state *xas)
 	return rust_xarray_prev(xas);
 }
 #endif
+#endif
 EXPORT_SYMBOL_GPL(__xas_prev);
 
 /*
@@ -1610,6 +1653,7 @@ EXPORT_SYMBOL_GPL(__xas_prev);
  * Helper function for xas_next() which handles all the complex cases
  * out of line.
  */
+#ifndef CONFIG_RUST_XARRAY_ENTRY_STATE
 #ifndef CONFIG_RUST_XARRAY_NEXT_PREV
 void *__xas_next(struct xa_state *xas)
 {
@@ -1647,6 +1691,7 @@ void *__xas_next(struct xa_state *xas)
 	return rust_xarray_next(xas);
 }
 #endif
+#endif
 EXPORT_SYMBOL_GPL(__xas_next);
 
 /**
@@ -1665,6 +1710,7 @@ EXPORT_SYMBOL_GPL(__xas_next);
  *
  * Return: The entry, if found, otherwise %NULL.
  */
+#ifndef CONFIG_RUST_XARRAY_ENTRY_STATE
 #ifndef CONFIG_RUST_XARRAY_FIND
 void *xas_find(struct xa_state *xas, unsigned long max)
 {
@@ -1718,6 +1764,7 @@ void *xas_find(struct xa_state *xas, unsigned long max)
 	return rust_xarray_find(xas, max);
 }
 #endif
+#endif
 EXPORT_SYMBOL_GPL(xas_find);
 
 /**
@@ -1741,6 +1788,7 @@ EXPORT_SYMBOL_GPL(xas_find);
  *
  * Return: The entry, if found, otherwise %NULL.
  */
+#ifndef CONFIG_RUST_XARRAY_ENTRY_STATE
 #ifndef CONFIG_RUST_XARRAY_FIND_MARKED
 void *xas_find_marked(struct xa_state *xas, unsigned long max, xa_mark_t mark)
 {
@@ -1827,6 +1875,7 @@ void *xas_find_marked(struct xa_state *xas, unsigned long max, xa_mark_t mark)
 	return rust_xarray_find_marked(xas, max, mark);
 }
 #endif
+#endif
 EXPORT_SYMBOL_GPL(xas_find_marked);
 
 /**
@@ -1838,6 +1887,7 @@ EXPORT_SYMBOL_GPL(xas_find_marked);
  * Context: Any context.  Expects xa_lock to be held.
  * Return: The next entry in the range covered by @xas or %NULL.
  */
+#ifndef CONFIG_RUST_XARRAY_ENTRY_STATE
 #ifndef CONFIG_RUST_XARRAY_FIND_CONFLICT
 void *xas_find_conflict(struct xa_state *xas)
 {
@@ -1895,6 +1945,7 @@ void *xas_find_conflict(struct xa_state *xas)
 	return rust_xarray_find_conflict(xas);
 }
 #endif
+#endif
 EXPORT_SYMBOL_GPL(xas_find_conflict);
 
 /**
@@ -1905,6 +1956,7 @@ EXPORT_SYMBOL_GPL(xas_find_conflict);
  * Context: Any context.  Takes and releases the RCU lock.
  * Return: The entry at @index in @xa.
  */
+#ifndef CONFIG_RUST_XARRAY_ENTRY_STATE
 #ifndef CONFIG_RUST_XARRAY_LOAD
 void *xa_load(struct xarray *xa, unsigned long index)
 {
@@ -1919,14 +1971,14 @@ void *xa_load(struct xarray *xa, unsigned long index)
 
 	return entry;
 }
-EXPORT_SYMBOL(xa_load);
 #else
 void *xa_load(struct xarray *xa, unsigned long index)
 {
 	return rust_xarray_load(xa, index);
 }
-EXPORT_SYMBOL(xa_load);
 #endif
+#endif
+EXPORT_SYMBOL(xa_load);
 
 static void *xas_result(struct xa_state *xas, void *curr)
 {
@@ -2124,6 +2176,7 @@ int __xa_insert(struct xarray *xa, unsigned long index, void *entry, gfp_t gfp)
 EXPORT_SYMBOL(__xa_insert);
 
 #ifdef CONFIG_XARRAY_MULTI
+#ifndef CONFIG_RUST_XARRAY_ENTRY_STATE
 #ifdef CONFIG_RUST_XARRAY_RANGE_STORE
 /**
  * xa_store_range() - Store this entry at a range of indices in the XArray.
@@ -2148,35 +2201,6 @@ void *xa_store_range(struct xarray *xa, unsigned long first,
 {
 	return rust_xarray_store_range(xa, first, last, entry, gfp);
 }
-EXPORT_SYMBOL(xa_store_range);
-
-/**
- * xas_get_order() - Get the order of an entry.
- * @xas: XArray operation state.
- *
- * Called after xas_load, the xas should not be in an error state.
- * The xas should not be pointing to a sibling entry.
- *
- * Return: A number between 0 and 63 indicating the order of the entry.
- */
-int xas_get_order(struct xa_state *xas)
-{
-	return rust_xarray_xas_get_order(xas);
-}
-EXPORT_SYMBOL_GPL(xas_get_order);
-
-/**
- * xa_get_order() - Get the order of an entry.
- * @xa: XArray.
- * @index: Index of the entry.
- *
- * Return: A number between 0 and 63 indicating the order of the entry.
- */
-int xa_get_order(struct xarray *xa, unsigned long index)
-{
-	return rust_xarray_get_order(xa, index);
-}
-EXPORT_SYMBOL(xa_get_order);
 #else
 static void xas_set_range(struct xa_state *xas, unsigned long first,
 		unsigned long last)
@@ -2261,8 +2285,26 @@ unlock:
 
 	return xas_result(&xas, NULL);
 }
+#endif
+#endif
 EXPORT_SYMBOL(xa_store_range);
 
+#ifndef CONFIG_RUST_XARRAY_ENTRY_STATE
+#ifdef CONFIG_RUST_XARRAY_RANGE_STORE
+/**
+ * xas_get_order() - Get the order of an entry.
+ * @xas: XArray operation state.
+ *
+ * Called after xas_load, the xas should not be in an error state.
+ * The xas should not be pointing to a sibling entry.
+ *
+ * Return: A number between 0 and 63 indicating the order of the entry.
+ */
+int xas_get_order(struct xa_state *xas)
+{
+	return rust_xarray_xas_get_order(xas);
+}
+#else
 /**
  * xas_get_order() - Get the order of an entry.
  * @xas: XArray operation state.
@@ -2294,8 +2336,24 @@ int xas_get_order(struct xa_state *xas)
 	order += xas->xa_node->shift;
 	return order;
 }
+#endif
+#endif
 EXPORT_SYMBOL_GPL(xas_get_order);
 
+#ifndef CONFIG_RUST_XARRAY_ENTRY_STATE
+#ifdef CONFIG_RUST_XARRAY_RANGE_STORE
+/**
+ * xa_get_order() - Get the order of an entry.
+ * @xa: XArray.
+ * @index: Index of the entry.
+ *
+ * Return: A number between 0 and 63 indicating the order of the entry.
+ */
+int xa_get_order(struct xarray *xa, unsigned long index)
+{
+	return rust_xarray_get_order(xa, index);
+}
+#else
 /**
  * xa_get_order() - Get the order of an entry.
  * @xa: XArray.
@@ -2317,8 +2375,9 @@ int xa_get_order(struct xarray *xa, unsigned long index)
 
 	return order;
 }
+#endif
+#endif
 EXPORT_SYMBOL(xa_get_order);
-#endif /* CONFIG_RUST_XARRAY_RANGE_STORE */
 #endif /* CONFIG_XARRAY_MULTI */
 
 /**
@@ -2743,6 +2802,7 @@ EXPORT_SYMBOL_GPL(xa_delete_node);	/* For the benefit of the test suite */
  *
  * Context: Any context.  Takes and releases the xa_lock, interrupt-safe.
  */
+#ifndef CONFIG_RUST_XARRAY_ENTRY_STATE
 #ifndef CONFIG_RUST_XARRAY_DESTROY
 void xa_destroy(struct xarray *xa)
 {
@@ -2773,6 +2833,7 @@ void xa_destroy(struct xarray *xa)
 	rust_xarray_destroy_tree(&xas);
 	xas_unlock_irqrestore(&xas, flags);
 }
+#endif
 #endif
 EXPORT_SYMBOL(xa_destroy);
 

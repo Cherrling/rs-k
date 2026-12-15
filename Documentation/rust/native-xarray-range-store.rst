@@ -31,8 +31,12 @@ Entry points and ownership
 --------------------------
 
 The public interfaces and their ``EXPORT_SYMBOL`` classes do not change. With
-this option enabled, each C entry point forwards directly to its matching Rust
-production function.
+only this option enabled, each C entry point is an ABI adapter that calls its
+matching Rust production function. With
+``CONFIG_RUST_XARRAY_ENTRY_STATE`` enabled,
+``rust/kernel/xarray_entry_state.rs`` defines ``xa_store_range()``,
+``xas_get_order()``, and ``xa_get_order()`` directly and the C adapters are
+absent.
 
 Rust owns the complete control flow in ``rust/kernel/xarray_range_store.rs``.
 It calls the native Rust creation, load, store, and preallocation units. The
@@ -140,3 +144,6 @@ Reopen a retained boundary decision if any of these conditions changes:
 * A C helper starts to select range policy instead of providing a primitive.
 
 * The fallback starts to use any new Rust range or order symbol.
+
+* Native or Production again defines ``xa_store_range()``, ``xas_get_order()``,
+  or ``xa_get_order()`` in C after the direct-entry option is enabled.

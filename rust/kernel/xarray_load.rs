@@ -286,8 +286,7 @@ unsafe extern "C" fn rust_xarray_load_advanced(xas: *mut XaState) -> *mut c_void
 /// # Safety
 ///
 /// `xa` must point to a valid, initialized XArray.
-#[export]
-unsafe extern "C" fn rust_xarray_load(xa: *mut XArray, index: usize) -> *mut c_void {
+pub(crate) unsafe fn load(xa: *mut XArray, index: usize) -> *mut c_void {
     let _rcu = rcu::read_lock();
     let mut state = MaybeUninit::<XaState>::uninit();
     let xas = state.as_mut_ptr();
@@ -311,4 +310,15 @@ unsafe extern "C" fn rust_xarray_load(xa: *mut XArray, index: usize) -> *mut c_v
         // SAFETY: A retry resets the existing state for another root walk.
         unsafe { bindings::xarray_reset(xas) };
     }
+}
+
+/// Loads an entry through the lower-level XArray ABI.
+///
+/// # Safety
+///
+/// `xa` must point to a valid, initialized XArray.
+#[export]
+unsafe extern "C" fn rust_xarray_load(xa: *mut XArray, index: usize) -> *mut c_void {
+    // SAFETY: Guaranteed by this function's contract.
+    unsafe { load(xa, index) }
 }

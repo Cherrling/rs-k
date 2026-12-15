@@ -30,8 +30,11 @@ Entry points and ownership
 --------------------------
 
 The public ``xas_find_marked()`` interface and its ``EXPORT_SYMBOL_GPL``
-export class do not change. With this option enabled, the definition in
-``lib/xarray.c`` forwards to ``rust_xarray_find_marked()``.
+export class do not change. With only this option enabled, the definition in
+``lib/xarray.c`` is a C ABI adapter that forwards to
+``rust_xarray_find_marked()``. With ``CONFIG_RUST_XARRAY_ENTRY_STATE``
+enabled, ``rust/kernel/xarray_entry_state.rs`` defines the public entry
+directly and the C adapter is absent.
 
 The production implementation is in ``rust/kernel/xarray_find_marked.rs``.
 It uses Rust for traversal state while calling narrow C primitives for slot,
@@ -155,3 +158,6 @@ Reopen a retained boundary decision if any of these conditions changes:
 * The C fallback starts using a different marked-search policy.
 
 * A supported target needs different cursor or mark primitives.
+
+* Native or Production again defines ``xas_find_marked()`` in C after the
+  direct-entry option is enabled.

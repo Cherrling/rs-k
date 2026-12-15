@@ -6,9 +6,9 @@ Wave 7 stage B gate
 Status
 ------
 
-Stage B is pending. Packages B1, ``mm-teardown-state``, and B2,
-``maple-tree-entry-state``, are complete. Packages B3 through B6 and the
-Stage B gate remain pending.
+Stage B is pending. Packages B1, ``mm-teardown-state``, B2,
+``maple-tree-entry-state``, and B3, ``xarray-entry-state``, are complete.
+Packages B4 through B6 and the Stage B gate remain pending.
 
 Scope
 -----
@@ -80,4 +80,10 @@ erase, and cleanup entries in Rust, keeps ten narrow C helpers, removes the
 same-named direct adapters from Native and Production objects, and keeps
 complete fallback and C-only paths.
 
-Stage B cannot pass until B3 through B6 complete and the integrated gate runs.
+Package B3 is recorded in :doc:`native-wave7-xarray-entry-state`. It directly
+defines twenty-four XArray load, allocation, creation, store, mark, split,
+iteration, search, range-store, order, and teardown entries in Rust. It keeps
+two narrow C lock helpers, removes the same-named direct adapters from Native
+and Production objects, and keeps complete fallback and C-only paths.
+
+Stage B cannot pass until B4 through B6 complete and the integrated gate runs.

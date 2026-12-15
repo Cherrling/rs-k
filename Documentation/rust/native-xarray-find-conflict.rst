@@ -30,9 +30,12 @@ Entry points and ownership
 The public ``xas_find_conflict()`` interface and its ``EXPORT_SYMBOL_GPL``
 export class do not change.
 
-With this option enabled, ``xas_find_conflict()`` in ``lib/xarray.c`` forwards
-directly to ``rust_xarray_find_conflict()``. The production implementation is
-in ``rust/kernel/xarray_find_conflict.rs``.
+With only this option enabled, ``xas_find_conflict()`` in ``lib/xarray.c`` is
+a C ABI adapter that forwards to ``rust_xarray_find_conflict()``. With
+``CONFIG_RUST_XARRAY_ENTRY_STATE`` enabled,
+``rust/kernel/xarray_entry_state.rs`` defines the public entry directly and
+the C adapter is absent. The production implementation is in
+``rust/kernel/xarray_find_conflict.rs``.
 
 Rust reuses the native Rust advanced-load start and descent helpers. These
 helpers remain internal to the Rust implementation.
@@ -148,3 +151,6 @@ Reopen a retained boundary decision if any of these conditions changes:
 * The C fallback starts using a different conflict-search policy.
 
 * A supported target needs different cursor, parent, or slot primitives.
+
+* Native or Production again defines ``xas_find_conflict()`` in C after the
+  direct-entry option is enabled.

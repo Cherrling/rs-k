@@ -152,7 +152,9 @@ review gives these dispositions:
      - Disposition
    * - ``lib/xarray.c``
      - 28
-     - Mixed public ABI adapters and retained XArray primitives.
+     - Wave 7 closes 24 selected public ABI adapters with direct Rust entries.
+       Retained primitives and disabled fallback adapters remain under their
+       configuration boundaries.
    * - ``mm/vma.c``
      - 26
      - Mixed VMA public and internal ABI adapters.
@@ -285,10 +287,18 @@ completed closures. An open adapter is not counted as a direct native entry.
        wrappers and Rust adapters. C-only retains complete implementations.
        The ``mt_*`` and ``mtree_*`` interfaces remain C composition callers
        for RCU, locking, allocation retry, and transaction policy.
-   * - XArray
+   * - XArray (closed)
      - Load, store, mark, destroy, and free-node adapters documented in the
        native XArray pages.
-     - Rust exports each public symbol. C wrappers are absent.
+     - Wave 7 directly defines ``xa_load()``, ``xas_load()``,
+       ``xas_destroy()``, ``xas_nomem()``, ``xas_create_range()``,
+       ``xas_store()``, the four mark entries, the four split entries,
+       ``xas_pause()``, ``__xas_prev()``, ``__xas_next()``, the three search
+       entries, ``xa_store_range()``, both order queries, and ``xa_destroy()``
+       in Rust. Native and Production C objects have no selected entry and
+       retain two narrow lock helpers. Fallback and non-direct KASAN retain
+       C wrappers and lower-level Rust adapters. C-only retains complete
+       implementations.
    * - Signal control
      - Inline ``signal_wake_up()``, ``ptrace_signal_wake_up()``,
        ``retarget_shared_pending()``, and ``synchronize_group_exit()``.

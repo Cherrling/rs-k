@@ -30852,9 +30852,11 @@ F:	Documentation/core-api/idr.rst
 F:	Documentation/core-api/xarray.rst
 F:	Documentation/rust/native-idr-alloc.rst
 F:	Documentation/rust/native-idr-next.rst
+F:	Documentation/rust/native-wave7-xarray-entry-state.rst
 F:	Documentation/rust/native-xarray-*.rst
 F:	include/linux/idr-rust.h
 F:	include/linux/idr.h
+F:	include/linux/xarray-entry-state-rust.h
 F:	include/linux/xarray-rust.h
 F:	include/linux/xarray.h
 F:	lib/idr.c
@@ -30867,6 +30869,7 @@ F:	lib/tests/xarray_create_kunit.c
 F:	lib/tests/xarray_create_range_kunit.c
 F:	lib/tests/xarray_delete_node_kunit.c
 F:	lib/tests/xarray_destroy_kunit.c
+F:	lib/tests/xarray_entry_state_kunit.c
 F:	lib/tests/xarray_expand_kunit.c
 F:	lib/tests/xarray_find_conflict_kunit.c
 F:	lib/tests/xarray_find_kunit.c
@@ -30901,6 +30904,7 @@ F:	rust/kernel/xarray_alloc.rs
 F:	rust/kernel/xarray_create.rs
 F:	rust/kernel/xarray_create_range.rs
 F:	rust/kernel/xarray_delete_node.rs
+F:	rust/kernel/xarray_entry_state.rs
 F:	rust/kernel/xarray_expand.rs
 F:	rust/kernel/xarray_find.rs
 F:	rust/kernel/xarray_find_conflict.rs

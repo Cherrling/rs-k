@@ -25,9 +25,12 @@ Entry points and ownership
 The public ``xas_nomem()`` and ``xas_destroy()`` interfaces and their
 ``EXPORT_SYMBOL_GPL`` export classes do not change.
 
-With this option enabled, both entry points in ``lib/xarray.c`` forward
-directly to exported Rust functions. The production implementation is in
-``rust/kernel/xarray_nomem.rs``.
+With only this option enabled, both entry points in ``lib/xarray.c`` are C ABI
+adapters that call exported Rust functions. With
+``CONFIG_RUST_XARRAY_ENTRY_STATE`` enabled,
+``rust/kernel/xarray_entry_state.rs`` defines ``xas_nomem()`` and
+``xas_destroy()`` directly and the C adapters are absent. The production
+implementation is in ``rust/kernel/xarray_nomem.rs``.
 
 The static ``__xas_nomem()`` locking variant remains in C. It continues to use
 the selected ``xas_destroy()`` implementation for stale preallocation cleanup.
@@ -145,3 +148,6 @@ Reopen a retained boundary decision if any of these conditions changes:
 * ``__xas_nomem()`` starts using a different cleanup policy.
 
 * A supported target needs different slab, RCU, or invariant primitives.
+
+* Native or Production again defines ``xas_nomem()`` or ``xas_destroy()`` in
+  C after the direct-entry option is enabled.

@@ -33,9 +33,12 @@ The public ``xas_prev()`` and ``xas_next()`` interfaces and the
 do not change.
 
 With this option enabled, the inline public functions call the exported
-out-of-line entry points for every movement. Those definitions in
-``lib/xarray.c`` forward directly to ``rust_xarray_prev()`` and
-``rust_xarray_next()``.
+out-of-line entry points for every movement. With only this option enabled,
+those definitions in ``lib/xarray.c`` are C ABI adapters that call
+``rust_xarray_prev()`` and ``rust_xarray_next()``. With
+``CONFIG_RUST_XARRAY_ENTRY_STATE`` enabled,
+``rust/kernel/xarray_entry_state.rs`` defines ``__xas_prev()`` and
+``__xas_next()`` directly and the C adapters are absent.
 
 The production implementation is in
 ``rust/kernel/xarray_next_prev.rs``. Rust calls the native Rust advanced-load
@@ -163,3 +166,6 @@ Reopen a retained boundary decision if any of these conditions changes:
 * The C fallback starts using a different adjacent-index policy.
 
 * A supported target needs different cursor or parent primitives.
+
+* Native or Production again defines ``__xas_prev()`` or ``__xas_next()`` in
+  C after the direct-entry option is enabled.

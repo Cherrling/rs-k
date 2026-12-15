@@ -23,12 +23,15 @@ Entry points and ownership
 The public ``xas_split_alloc()`` and ``xas_split()`` interfaces and their
 ``EXPORT_SYMBOL_GPL`` export classes do not change.
 
-With this option enabled, both entry points in ``lib/xarray.c`` forward
-directly to exported Rust functions. The production implementation is in
-``rust/kernel/xarray_split.rs``.
+With only this option enabled, both entry points in ``lib/xarray.c`` are C ABI
+adapters that call exported Rust functions. With
+``CONFIG_RUST_XARRAY_ENTRY_STATE`` enabled,
+``rust/kernel/xarray_entry_state.rs`` defines ``xas_split_alloc()`` and
+``xas_split()`` directly and the C adapters are absent. The production
+implementation is in ``rust/kernel/xarray_split.rs``.
 
-The separate ``xas_try_split()`` one-shot policy remains in C and is outside
-this unit.
+The separate ``xas_try_split()`` one-shot policy is owned by
+``RUST_XARRAY_TRY_SPLIT`` and also becomes direct under the entry-state option.
 
 Retained C boundaries
 ---------------------
@@ -159,3 +162,6 @@ Reopen a retained boundary decision if any of these conditions changes:
   policy.
 
 * A supported target needs different allocation, RCU, or mark primitives.
+
+* Native or Production again defines ``xas_split_alloc()`` or ``xas_split()``
+  in C after the direct-entry option is enabled.

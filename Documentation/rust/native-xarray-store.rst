@@ -24,8 +24,11 @@ Entry points and ownership
 --------------------------
 
 The public ``xas_store()`` interface and its ``EXPORT_SYMBOL_GPL`` export class
-do not change. With ``CONFIG_RUST_XARRAY_STORE`` enabled, the definition in
-``lib/xarray.c`` forwards directly to ``rust_xarray_store()``.
+do not change. With only ``CONFIG_RUST_XARRAY_STORE`` enabled, the definition
+in ``lib/xarray.c`` is a C ABI adapter that calls ``rust_xarray_store()``.
+With ``CONFIG_RUST_XARRAY_ENTRY_STATE`` enabled,
+``rust/kernel/xarray_entry_state.rs`` defines ``xas_store()`` directly and the
+C adapter is absent.
 
 The Rust production implementation is in ``rust/kernel/xarray_store.rs``. It
 calls narrow C adapters for operations that depend on the XArray node layout,
@@ -145,3 +148,5 @@ Reopen a retained boundary decision if any of these conditions changes:
 * A supported target needs a different root or sibling representation.
 * Performance data shows that a retained primitive needs a different
   implementation.
+* Native or Production again defines ``xas_store()`` in C after the
+  direct-entry option is enabled.

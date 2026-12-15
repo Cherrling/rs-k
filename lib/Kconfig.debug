@@ -6518,6 +6518,20 @@ config XARRAY_TRY_SPLIT_KUNIT_TEST
 
 	  If unsure, say N.
 
+config XARRAY_ENTRY_STATE_KUNIT_TEST
+	bool "KUnit Test for direct native XArray state entries" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y && RUST_XARRAY_ENTRY_STATE
+	default KUNIT_ALL_TESTS
+	help
+	  This builds KUnit tests for the direct Rust definitions of the public
+	  XArray load, preallocation, create, store, mark, split, iteration,
+	  search, order, range-store, and teardown entries.
+
+	  The tests cover the direct entry paths, failure injection, rollback,
+	  recovery, and concurrent access to shared XArray state.
+
+	  If unsure, say N.
+
 config LIST_KUNIT_TEST
 	tristate "KUnit Test for Kernel Linked-list structures" if !KUNIT_ALL_TESTS
 	depends on KUNIT

@@ -1,0 +1,53 @@
+/* SPDX-License-Identifier: GPL-2.0 */
+#ifndef _LINUX_XARRAY_ENTRY_STATE_RUST_H
+#define _LINUX_XARRAY_ENTRY_STATE_RUST_H
+
+#include <linux/types.h>
+#include <linux/xarray.h>
+
+#ifdef CONFIG_RUST_XARRAY_ENTRY_STATE
+
+void rust_helper_xarray_entry_state_lock(struct xarray *xa,
+					 unsigned long *flags);
+void rust_helper_xarray_entry_state_unlock(struct xarray *xa,
+					   unsigned long flags);
+
+#ifdef CONFIG_XARRAY_ENTRY_STATE_KUNIT_TEST
+
+#define RUST_XARRAY_ENTRY_STATE_LOAD 1
+#define RUST_XARRAY_ENTRY_STATE_LOAD_ADVANCED 2
+#define RUST_XARRAY_ENTRY_STATE_DESTROY 3
+#define RUST_XARRAY_ENTRY_STATE_NOMEM 4
+#define RUST_XARRAY_ENTRY_STATE_CREATE_RANGE 5
+#define RUST_XARRAY_ENTRY_STATE_STORE 6
+#define RUST_XARRAY_ENTRY_STATE_GET_MARK 7
+#define RUST_XARRAY_ENTRY_STATE_SET_MARK 8
+#define RUST_XARRAY_ENTRY_STATE_CLEAR_MARK 9
+#define RUST_XARRAY_ENTRY_STATE_INIT_MARKS 10
+#define RUST_XARRAY_ENTRY_STATE_SPLIT_ALLOC 11
+#define RUST_XARRAY_ENTRY_STATE_SPLIT 12
+#define RUST_XARRAY_ENTRY_STATE_TRY_SPLIT_MIN_ORDER 13
+#define RUST_XARRAY_ENTRY_STATE_TRY_SPLIT 14
+#define RUST_XARRAY_ENTRY_STATE_PAUSE 15
+#define RUST_XARRAY_ENTRY_STATE_PREV 16
+#define RUST_XARRAY_ENTRY_STATE_NEXT 17
+#define RUST_XARRAY_ENTRY_STATE_FIND 18
+#define RUST_XARRAY_ENTRY_STATE_FIND_MARKED 19
+#define RUST_XARRAY_ENTRY_STATE_FIND_CONFLICT 20
+#define RUST_XARRAY_ENTRY_STATE_STORE_RANGE 21
+#define RUST_XARRAY_ENTRY_STATE_XAS_GET_ORDER 22
+#define RUST_XARRAY_ENTRY_STATE_XA_GET_ORDER 23
+#define RUST_XARRAY_ENTRY_STATE_DESTROY_TREE 24
+
+#define RUST_XARRAY_ENTRY_STATE_STAGE_ENTRY 0
+#define RUST_XARRAY_ENTRY_STATE_STAGE_COMPLETE 1
+
+void rust_xarray_entry_state_test_reset(void);
+void rust_xarray_entry_state_test_fail_next(u32 entry);
+u32 rust_xarray_entry_state_test_failures(void);
+u32 rust_xarray_entry_state_test_count(u32 entry, u32 stage);
+
+#endif /* CONFIG_XARRAY_ENTRY_STATE_KUNIT_TEST */
+#endif /* CONFIG_RUST_XARRAY_ENTRY_STATE */
+
+#endif /* _LINUX_XARRAY_ENTRY_STATE_RUST_H */

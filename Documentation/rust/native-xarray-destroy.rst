@@ -27,10 +27,12 @@ Entry points and ownership
 The public ``xa_destroy()`` interface and its ``EXPORT_SYMBOL`` export class do
 not change.
 
-With this option enabled, the C entry point acquires the XArray lock with
-interrupts disabled, calls ``rust_xarray_destroy_tree()``, and restores the
-saved interrupt state. The Rust production implementation is in
-``rust/kernel/xarray_destroy.rs``.
+With only this option enabled, the C entry point acquires the XArray lock
+with interrupts disabled, calls ``rust_xarray_destroy_tree()``, and restores
+the saved interrupt state. With ``CONFIG_RUST_XARRAY_ENTRY_STATE`` enabled,
+``rust/kernel/xarray_entry_state.rs`` defines ``xa_destroy()`` directly,
+performs the same lock-protected call, and the C entry is absent. The Rust
+production implementation is in ``rust/kernel/xarray_destroy.rs``.
 
 Rust reuses the native mark lifecycle and subtree-reclamation modules. It does
 not call the C teardown algorithm.
@@ -132,3 +134,5 @@ Reopen a retained boundary decision if any of these conditions changes:
 * A C helper starts to select teardown policy instead of providing a primitive.
 * The C adapter stops restoring the saved interrupt state.
 * Destructible XArrays require a different reuse protocol.
+* Native or Production again defines ``xa_destroy()`` in C after the
+  direct-entry option is enabled.
