@@ -105,8 +105,7 @@ boundaries, page-table walks and maps, and GUP pin ownership.
      - GUP pin acquisition, failure recovery, and release state
      - Complete
 
-The Stage B gate runs after all six packages complete. It is tracked in
-:doc:`native-wave7-stage-b`.
+The integrated Stage B gate is recorded in :doc:`native-wave7-stage-b`.
 
 Stage C: reclaim and memory policy
 ----------------------------------
