@@ -117,10 +117,10 @@ Testing
 
 Native, KASAN Native, KCSAN, and PREEMPT_RT with lockdep passed SMP1 and SMP4.
 SMP1 passed three cases and skipped the concurrency case because fewer than
-four CPUs were online. SMP4 passed all four cases. The 12 SMP1 runs passed
-36 cases with four expected concurrency skips. The 12 SMP4 runs passed 48
-cases. The complete userspace ``mmap_entry`` suite passed on all seven
-non-production configurations at SMP4.
+four CPUs were online. SMP4 passed all four cases. The four SMP1 starts
+passed 12 cases with four expected concurrency skips. The four SMP4 starts
+passed 16 cases. The complete userspace ``mmap_entry`` suite passed on all
+seven non-production configurations at SMP4.
 
 Native SMP4 passed the adjacent ``dup_mmap`` suite with two cases, the
 ``exit_mmap`` suite with two cases, and ``vma_unmap`` with one case.

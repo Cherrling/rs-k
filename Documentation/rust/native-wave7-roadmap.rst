@@ -72,7 +72,7 @@ creation, VMA modification, remapping, and protection changes.
      - Direct protection entry, fixup, and page-protection transition state
      - Complete
 
-The Stage A gate runs after all six packages complete.
+The integrated Stage A gate is recorded in :doc:`native-wave7-stage-a`.
 
 Stage B: address-space teardown and page tables
 -----------------------------------------------
