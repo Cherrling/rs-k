@@ -359,12 +359,14 @@
 #include <linux/tracepoint.h>
 #include <linux/tracepoint-state-rust.h>
 #include <linux/usb.h>
+#include "../../mm/vma.h"
 #include <linux/vma-copy-rust.h>
 #include <linux/vma-merge-compat-rust.h>
 #include <linux/vma-merge-commit-rust.h>
 #include <linux/vma-merge-existing-rust.h>
 #include <linux/vma-merge-new-range-rust.h>
 #include <linux/vma-modify-rust.h>
+#include <linux/vma-modify-state-rust.h>
 #include <linux/vma-munmap-complete-rust.h>
 #include <linux/vma-munmap-gather-rust.h>
 #include <linux/vma-prepare-complete-rust.h>

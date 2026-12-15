@@ -741,6 +741,8 @@ mod vma_merge_existing;
 mod vma_merge_new_range;
 #[cfg(CONFIG_RUST_VMA_MODIFY)]
 mod vma_modify;
+#[cfg(CONFIG_RUST_VMA_MODIFY_STATE)]
+mod vma_modify_state;
 #[cfg(CONFIG_RUST_VMA_MUNMAP_COMPLETE)]
 mod vma_munmap_complete;
 #[cfg(CONFIG_RUST_VMA_MUNMAP_GATHER)]

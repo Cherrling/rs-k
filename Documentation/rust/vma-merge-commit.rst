@@ -11,10 +11,11 @@ structural commit shared by VMA merge paths. The original C implementation
 remains available as a fallback.
 
 The commit is used by existing-range merges, new-range merges, and
-``vma_expand()``. Native Rust orchestration calls the Rust commit through its
-operation adapter. The C ``commit_merge()`` adapter calls the same Rust entry
-for C merge orchestration. Rust expansion ownership is described in
-:doc:`vma-expand`.
+``vma_expand()``. When ``CONFIG_RUST_VMA_MODIFY_STATE`` is enabled, Rust
+directly defines ``commit_merge()``. Native Rust orchestration also calls the
+Rust commit implementation directly. Otherwise, the C ``commit_merge()``
+wrapper calls ``rust_vma_merge_commit()`` when the component option is
+enabled. Rust expansion ownership is described in :doc:`vma-expand`.
 
 Rust owns these decisions:
 
@@ -60,18 +61,20 @@ in :doc:`vma-prepare-complete`.
 Entry points and ownership
 --------------------------
 
-The exported Rust entry is ``rust_vma_merge_commit()``. It creates a
-Rust-owned ``struct vma_prepare`` value on the kernel stack and passes a
-pointer to the narrow C operations.
+The shared Rust implementation creates a Rust-owned ``struct vma_prepare``
+value on the kernel stack and passes a pointer to the narrow C operations.
+When ``CONFIG_RUST_VMA_MODIFY_STATE`` is enabled, ``commit_merge()`` is the
+direct Rust entry. Otherwise, ``rust_vma_merge_commit()`` is the exported
+component adapter used by the C wrapper.
 
 The C definition of ``struct vma_prepare`` is available through
 ``include/linux/vma-merge-commit-rust.h``. The commit module owns the storage.
 The shared preparation and completion module reads its fields when its option
 is enabled.
 
-The C ``commit_merge()`` function becomes an adapter when the option is
-enabled. The original C implementation is compiled when the option is
-disabled.
+The C ``commit_merge()`` function is the component adapter wrapper only when
+the direct-entry option is disabled and the component option is enabled. The
+original C implementation is compiled when the component option is disabled.
 
 Ordering and invariants
 -----------------------

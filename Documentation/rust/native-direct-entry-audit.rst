@@ -238,12 +238,15 @@ completed closures. An open adapter is not counted as a direct native entry.
      - Rust directly defines ``mmap_region()`` with the original ABI. C
        retains ten typed helpers and no public entry. The full C fallback
        remains under ``CONFIG_RUST_MMAP_REGION=n``.
-   * - VMA modification
+   * - VMA modification (closed)
      - The operation adapters in :doc:`vma-copy`, :doc:`vma-expand`,
        :doc:`vma-split`, :doc:`vma-shrink`, :doc:`vma-modify`, and
        :doc:`vma-merge-commit`.
-     - Rust exports the public or internal caller symbol and owns the entry
-       state. C retains narrow primitives.
+     - Wave 7 directly defines ``copy_vma()``, ``vma_expand()``,
+       ``split_vma()``, ``__split_vma()``, ``vma_shrink()``, ``vma_modify()``,
+       and ``commit_merge()`` in Rust. C has no selected entry or component
+       adapter in Native builds and retains only narrow primitives. The
+       component fallback wrappers and complete C implementations remain.
    * - mremap
      - ``do_mremap()``, ``move_page_tables()``, ``move_pgt_entry()``,
        ``copy_vma()``, ``move_vma()``, ``mremap_to()``, ``mremap_at()``,

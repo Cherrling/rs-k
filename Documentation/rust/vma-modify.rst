@@ -54,9 +54,11 @@ preparation and completion are Rust-owned through
 Entry points and ownership
 --------------------------
 
-The exported Rust entry is ``rust_vma_modify()``. The C ``vma_modify()``
-function becomes an adapter when the option is enabled. The original C
-implementation is compiled when the option is disabled.
+When ``CONFIG_RUST_VMA_MODIFY_STATE`` is enabled, Rust directly defines
+``vma_modify()`` and removes the C wrapper and ``rust_vma_modify()`` adapter.
+When the direct-entry option is disabled, the C ``vma_modify()`` function
+calls the component adapter if ``CONFIG_RUST_VMA_MODIFY`` is enabled.
+Disabling that component option restores the complete C implementation.
 
 The four public modification constructors remain in C. They initialize the
 merge state and retain the API boundary:

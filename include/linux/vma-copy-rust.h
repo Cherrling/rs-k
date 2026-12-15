@@ -9,7 +9,29 @@ struct vm_area_struct;
 
 #ifdef CONFIG_RUST_VMA_COPY
 
+/*
+ * The VMA iterator and merge layout are internal. The migration header is
+ * included after mm/vma.h by both production C and Rust bindgen users.
+ */
+struct rust_vma_copy_state {
+	struct vm_area_struct **vmap;
+	struct vm_area_struct *vma;
+	struct mm_struct *mm;
+	struct vma_iterator vmi;
+	struct vma_merge_struct vmg;
+	unsigned long old_vma_start;
+	unsigned long addr;
+	unsigned long len;
+	pgoff_t pgoff;
+	pgoff_t anon_pgoff;
+	bool *need_rmap_locks;
+	bool keep_source;
+	bool can_self_merge;
+};
+
+#ifndef CONFIG_RUST_VMA_MODIFY_STATE
 struct vm_area_struct *rust_vma_copy(struct rust_vma_copy_state *state);
+#endif
 
 bool rust_helper_vma_copy_has_anon_vma(struct rust_vma_copy_state *state);
 bool rust_helper_vma_copy_is_anonymous(struct rust_vma_copy_state *state);

@@ -9,6 +9,7 @@
 
 use crate::bindings;
 use core::mem::MaybeUninit;
+#[cfg(not(CONFIG_RUST_VMA_MODIFY_STATE))]
 use macros::export;
 
 type MergeParams = bindings::vma_merge_struct;
@@ -62,6 +63,7 @@ pub(crate) unsafe fn commit(vmg: *mut MergeParams) -> i32 {
 ///
 /// The caller must hold the mmap write lock and supply a live merge operation
 /// whose preallocation contract permits a structural commit.
+#[cfg(not(CONFIG_RUST_VMA_MODIFY_STATE))]
 #[export]
 unsafe extern "C" fn rust_vma_merge_commit(vmg: *mut MergeParams) -> i32 {
     // SAFETY: The caller upholds the merge-operation requirements.

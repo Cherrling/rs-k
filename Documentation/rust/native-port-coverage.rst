@@ -12383,6 +12383,42 @@ Native VMA region entry
   non-exported ABI, and a clean focused, adjacent, diagnostic, documentation,
   and production-boot matrix.
 
+Native VMA modification entries
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-wave7-vma-modify-state`.
+
+  Rust directly defines ``copy_vma()``, ``vma_expand()``, ``split_vma()``,
+  ``__split_vma()``, ``vma_shrink()``, ``vma_modify()``, and
+  ``commit_merge()``. The entry module owns symbol ABI, direct dispatch,
+  split map-count policy, and result conversion. It delegates to the existing
+  Rust component state machines for copy, expand, split, shrink, modify, and
+  structural commit. One new C helper initializes the retained copy request.
+  Native, KASAN Native, KCSAN, PREEMPT_RT, and Production Rust objects define
+  all seven entries. Their C objects define none of the entries and none of
+  the six removed adapters. Fallback and non-direct KASAN retain the C
+  wrappers and six component adapters. C-only retains all seven complete C
+  implementations. The direct entries remain unexported, with automatic Rust
+  GPL exports suppressed. An external-module probe rejects imports in Native,
+  Fallback, and Production builds.
+
+  Test: Native, KASAN Native, KCSAN, and PREEMPT_RT with lockdep passed 28
+  focused cases with four expected SMP1 concurrency skips across SMP1 and
+  SMP4. All seven non-production configurations passed the userspace
+  ``vma_merge``, ``copy_vma``, ``mmap_entry``, ``mprotect``, and ``brk``
+  suites. Native passed all eight relevant KUnit suites, and the standalone
+  VMA userspace unit test passed 26 of 26 cases. All eight ``LLVM=1 W=1``
+  configurations passed. Production SMP1 and SMP4 reached only the expected
+  missing-root panic.
+
+  Risk: A wrong internal linkage or copy-state layout can corrupt an entry.
+  A direct entry can bypass its component state machine or leave an adapter
+  in a Native object. A copy cleanup defect can leave partial VMA state. The
+  exit condition is seven direct Rust definitions, no Native or Production C
+  entry or old adapter, one documented new helper, complete fallbacks, an
+  unchanged non-exported ABI, and a clean focused, adjacent, diagnostic,
+  documentation, and production-boot matrix.
+
 Pending inventory
 -----------------
 

@@ -9,6 +9,7 @@
 //! individual split operation.
 
 use crate::bindings;
+#[cfg(not(CONFIG_RUST_VMA_MODIFY_STATE))]
 use macros::export;
 
 type MergeParams = bindings::vma_merge_struct;
@@ -20,7 +21,7 @@ type Vma = bindings::vm_area_struct;
 ///
 /// The caller must hold the mmap write lock and supply a live merge operation
 /// whose middle VMA overlaps the requested range.
-unsafe fn modify(vmg: *mut MergeParams) -> *mut Vma {
+pub(crate) unsafe fn modify(vmg: *mut MergeParams) -> *mut Vma {
     // SAFETY: The caller supplies a live merge operation. Each helper performs
     // one access or one split using that operation or its live VMA.
     unsafe {
@@ -64,6 +65,7 @@ unsafe fn modify(vmg: *mut MergeParams) -> *mut Vma {
 ///
 /// The caller must hold the mmap write lock and supply a live merge operation
 /// whose middle VMA overlaps the requested range.
+#[cfg(not(CONFIG_RUST_VMA_MODIFY_STATE))]
 #[export]
 unsafe extern "C" fn rust_vma_modify(vmg: *mut MergeParams) -> *mut Vma {
     // SAFETY: The caller upholds the merge-operation requirements.

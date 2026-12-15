@@ -64,7 +64,7 @@ creation, VMA modification, remapping, and protection changes.
      - Complete
    * - ``vma-modify-state``
      - Direct copy, expand, split, shrink, modify, and merge state
-     - Pending
+     - Complete
    * - ``mremap-entry-state``
      - Direct remap entry, movement, resize, and rollback state
      - Pending

@@ -10,6 +10,7 @@
 use crate::bindings;
 use core::ffi::c_int;
 use core::mem::MaybeUninit;
+#[cfg(not(CONFIG_RUST_VMA_MODIFY_STATE))]
 use macros::export;
 
 type Prepare = bindings::vma_prepare;
@@ -26,7 +27,7 @@ fn errno(error: u32) -> c_int {
 ///
 /// The caller must hold the mmap write lock. `vmi` and `vma` must remain live
 /// for the complete operation. `end` must not extend beyond the current end.
-unsafe fn shrink(vmi: *mut VmaIterator, vma: *mut Vma, end: usize) -> c_int {
+pub(crate) unsafe fn shrink(vmi: *mut VmaIterator, vma: *mut Vma, end: usize) -> c_int {
     // SAFETY: The caller supplies a live VMA and iterator. Each helper performs
     // one narrow access or one existing primitive operation on those objects.
     unsafe {
@@ -59,6 +60,7 @@ unsafe fn shrink(vmi: *mut VmaIterator, vma: *mut Vma, end: usize) -> c_int {
 /// # Safety
 ///
 /// The caller must hold the mmap write lock and supply a live VMA and iterator.
+#[cfg(not(CONFIG_RUST_VMA_MODIFY_STATE))]
 #[export]
 unsafe extern "C" fn rust_vma_shrink(vmi: *mut VmaIterator, vma: *mut Vma, end: usize) -> c_int {
     // SAFETY: The caller upholds the VMA shrink requirements.

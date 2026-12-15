@@ -203,3 +203,66 @@ Production define ``mmap_region()`` directly in Rust, no C entry remains, all
 ten helpers and nested creation operations are reviewed and tested, the
 fallback remains complete, and the symbol, ABI, focused, adjacent,
 diagnostic, documentation, and production-boot checks pass.
+
+Native VMA modification entries
+-------------------------------
+
+:doc:`native-wave7-vma-modify-state` directly defines ``copy_vma()``,
+``vma_expand()``, ``split_vma()``, ``__split_vma()``, ``vma_shrink()``,
+``vma_modify()``, and ``commit_merge()``. Rust delegates each operation to
+its existing component state machine.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - Copy request and iterator layout
+     - C ``mm/vma.c`` with the layout in ``vma-copy-rust.h``
+     - The state contains retained VMA iterator and merge-layout objects. Rust
+       directly calls one initializer, then owns the copy decision and result.
+     - ``copy_vma`` entry and link failures, cleanup, successful retry,
+       four-worker cases, and copied-VMA userspace suites.
+   * - Direct entry and error projection
+     - Rust ``vma_modify_state.rs``
+     - Rust selects each direct symbol, preserves the original arguments, and
+       converts a systematic split, shrink, expand, commit, or modification
+       failure into the original return form.
+     - every focused KUnit case, Native, KASAN Native, KCSAN, PREEMPT_RT with
+       lockdep, and Production object ownership.
+   * - Split and resize state machines
+     - Existing Rust ``vma_split``, ``vma_shrink``, and ``vma_expand`` modules
+     - The component modules already own validation, allocation and
+       preparation order, rollback, range updates, iterator positioning, and
+       structural completion. The new entry layer forwards to those states.
+     - split and shrink failure retries, existing-range merge, new-range
+       expansion, KASAN Native, KCSAN, PREEMPT_RT, and ``vma_merge``.
+   * - Modify, copy, and merge state machines
+     - Existing Rust ``vma_modify``, ``vma_copy``, and ``vma_merge_commit``
+       modules
+     - These modules own merge-versus-split selection, self-merge and copied
+       range policy, reverse cleanup, preallocation, and structural commit.
+       No C entry chooses those transitions in the direct configuration.
+     - injected modify and copy failures, copied-VMA rollback, four-worker
+       transitions, and userspace ``vma_merge`` and ``copy_vma`` suites.
+   * - Lower VMA and tree primitives
+     - C ``mm/vma.c`` helper families
+     - Flags, policies, anonymous-VMA state, file references, callbacks,
+       locking, maple-tree updates, reverse-map updates, huge pages, and debug
+       validation depend on retained VMA, MM, file, and tree layouts.
+     - all eight W=1 builds, focused SMP1 and SMP4, all eight object sets,
+       disassembly, and the external-module ABI probe.
+
+Risk: A changed internal linkage can break a same-object caller. A copy-layout
+mismatch can point the iterator or merge state at the wrong address. A direct
+entry can bypass its component state machine or leave a C adapter in a native
+object. A cleanup-order change can leave a partial VMA after copy link failure.
+
+Exit condition: This package exits only when Native and Production define all
+seven entries directly in Rust, no C entry or old adapter remains there, the
+single new state helper and existing component boundaries are reviewed and
+tested, both component fallback and C-only implementations remain complete,
+and the ABI, symbol, disassembly, focused, adjacent, diagnostic,
+documentation, and production-boot checks pass.

@@ -11,6 +11,7 @@
 use crate::bindings;
 use core::ffi::c_int;
 use core::mem::MaybeUninit;
+#[cfg(not(CONFIG_RUST_VMA_MODIFY_STATE))]
 use macros::export;
 
 type Prepare = bindings::vma_prepare;
@@ -27,7 +28,7 @@ fn errno(error: u32) -> c_int {
 ///
 /// The caller must hold the mmap write lock. `vmi` and `vma` must remain live
 /// for the complete operation. `addr` must lie strictly inside `vma`.
-unsafe fn split(
+pub(crate) unsafe fn split(
     vmi: *mut VmaIterator,
     vma: *mut Vma,
     addr: usize,
@@ -132,6 +133,7 @@ unsafe fn split(
 ///
 /// The caller must hold the mmap write lock. `vmi` and `vma` must remain live
 /// for the complete operation. `addr` must lie strictly inside `vma`.
+#[cfg(not(CONFIG_RUST_VMA_MODIFY_STATE))]
 #[export]
 unsafe extern "C" fn rust_vma_split(
     vmi: *mut VmaIterator,

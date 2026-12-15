@@ -2271,6 +2271,27 @@ config RUST_VMA_REGION_TEARDOWN
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_VMA_MODIFY_STATE
+	bool "Rust direct entries for VMA modification operations"
+	depends on RUST_VMA_COPY
+	depends on RUST_VMA_EXPAND
+	depends on RUST_VMA_SPLIT
+	depends on RUST_VMA_SHRINK
+	depends on RUST_VMA_MODIFY
+	depends on RUST_VMA_MERGE_COMMIT
+	default y
+	help
+	  Use Rust for the production copy_vma(), vma_expand(), split_vma(),
+	  __split_vma(), vma_shrink(), vma_modify(), and commit_merge() entries.
+	  Rust owns each entry state and directly defines the selected symbol.
+
+	  Requests passed to the original ABI are initialized through retained C
+	  layout and field access. The lower-level VMA operations remain split
+	  across their existing narrow helper boundaries.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_VMA_MERGE_EXISTING
 	bool "Rust orchestration for existing-range VMA merging"
 	depends on RUST && MMU

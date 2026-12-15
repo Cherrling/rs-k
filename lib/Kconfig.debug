@@ -3441,6 +3441,18 @@ config VMA_REGION_STATE_KUNIT_TEST
 
 	  If unsure, say N.
 
+config VMA_MODIFY_STATE_KUNIT_TEST
+	bool "KUnit test for direct native VMA modification entries" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y && RUST_VMA_MODIFY_STATE
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit coverage for the native Rust VMA
+	  modification entries. The tests cover split and shrink lifecycles,
+	  injected operation failures, VMA modification and merge transitions,
+	  copied-VMA link cleanup, and concurrent workers.
+
+	  If unsure, say N.
+
 config VMA_UNMAP_KUNIT_TEST
 	bool "KUnit test for address-space range unmapping" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y && RUST_VMA_UNMAP

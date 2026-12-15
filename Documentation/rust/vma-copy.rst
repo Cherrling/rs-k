@@ -10,6 +10,12 @@ The ``CONFIG_RUST_VMA_COPY`` option selects native Rust for the production
 ``copy_vma()`` path. The original C implementation remains available as a
 fallback.
 
+When ``CONFIG_RUST_VMA_MODIFY_STATE`` is enabled, Rust directly defines
+``copy_vma()`` and the old ``rust_vma_copy()`` adapter is absent. The fallback
+wrapper remains when the direct-entry option is disabled and
+``CONFIG_RUST_VMA_COPY`` is enabled. Disabling both options selects the
+complete C implementation.
+
 Rust owns these decisions:
 
 1. Anonymous page-offset selection for an unfaulted source.
@@ -26,9 +32,13 @@ Rust owns these decisions:
 Retained C boundary
 -------------------
 
-The C adapter initializes one iterator and merge-state object. Rust receives
-an opaque state pointer and performs no direct access to the internal merge
-state layout.
+In the direct-entry configuration, C initializes one iterator and merge-state
+object through the single helper
+``rust_helper_vma_modify_state_init()``. Rust constructs the entry and
+owns the copy decision, while the retained helper only populates the shared
+layout. When the direct-entry option is disabled, the original C
+``copy_vma()`` wrapper performs the same initialization before calling the
+component adapter.
 
 The C helpers expose one field access, decision input, or existing operation.
 The boundary contains:

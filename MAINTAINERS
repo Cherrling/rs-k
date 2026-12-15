@@ -17754,6 +17754,7 @@ F:	Documentation/rust/native-folio-writeback.rst
 F:	Documentation/rust/native-wave7-boundary-inventory.rst
 F:	Documentation/rust/native-wave7-brk-entry-state.rst
 F:	Documentation/rust/native-wave7-mmap-entry-state.rst
+F:	Documentation/rust/native-wave7-vma-modify-state.rst
 F:	Documentation/rust/native-wave7-vma-region-state.rst
 F:	Documentation/rust/native-wave7-roadmap.rst
 F:	Documentation/rust/native-wave7-stage-a.rst
@@ -17808,6 +17809,7 @@ F:	include/linux/vma-merge-compat-rust.h
 F:	include/linux/vma-merge-existing-rust.h
 F:	include/linux/vma-merge-new-range-rust.h
 F:	include/linux/vma-modify-rust.h
+F:	include/linux/vma-modify-state-rust.h
 F:	include/linux/vma-munmap-complete-rust.h
 F:	include/linux/vma-munmap-gather-rust.h
 F:	include/linux/vma-prepare-complete-rust.h
@@ -17826,6 +17828,7 @@ F:	lib/tests/test_mm_lifetime.c
 F:	lib/tests/test_mm_lifetime_state.c
 F:	lib/tests/test_mmap_entry_state.c
 F:	lib/tests/test_reclaim_migration_writeback_state.c
+F:	lib/tests/test_vma_modify_state.c
 F:	lib/tests/test_vma_state.c
 F:	lib/tests/test_vma_unmap.c
 F:	mm/reclaim_migration_writeback_state_helpers.c
@@ -17867,6 +17870,7 @@ F:	rust/kernel/vma_merge_compat.rs
 F:	rust/kernel/vma_merge_existing.rs
 F:	rust/kernel/vma_merge_new_range.rs
 F:	rust/kernel/vma_modify.rs
+F:	rust/kernel/vma_modify_state.rs
 F:	rust/kernel/vma_munmap_complete.rs
 F:	rust/kernel/vma_munmap_gather.rs
 F:	rust/kernel/vma_prepare_complete.rs

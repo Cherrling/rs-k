@@ -39,8 +39,11 @@ in :doc:`vma-prepare-complete`.
 Entry points and ownership
 --------------------------
 
-The C ``vma_shrink()`` adapter calls ``rust_vma_shrink()``. The Rust entry
-requires the mmap write lock, a live iterator, and a live VMA.
+When ``CONFIG_RUST_VMA_MODIFY_STATE`` is enabled, Rust directly defines
+``vma_shrink()`` and removes the C wrapper and ``rust_vma_shrink()`` adapter.
+Otherwise, the C wrapper calls the component adapter when
+``CONFIG_RUST_VMA_SHRINK`` is enabled. The selected entry requires the mmap
+write lock, a live iterator, and a live VMA.
 
 The caller may only reduce the VMA end. A proposed end beyond the current end
 triggers the original one-time warning. The callers rely on this precondition.

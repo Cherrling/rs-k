@@ -22,6 +22,7 @@
 #include <linux/vma-merge-existing-rust.h>
 #include <linux/vma-merge-new-range-rust.h>
 #include <linux/vma-modify-rust.h>
+#include <linux/vma-modify-state-rust.h>
 #include <linux/vma-munmap-complete-rust.h>
 #include <linux/vma-munmap-gather-rust.h>
 #include <linux/vma-prepare-complete-rust.h>
@@ -1102,17 +1103,21 @@ void rust_helper_vma_region_tlb_finish(struct mmu_gather *tlb)
  * has already been checked or doesn't make sense to fail.
  * VMA Iterator will point to the original VMA.
  */
-#ifdef CONFIG_RUST_VMA_SPLIT
-static __must_check int
-__split_vma(struct vma_iterator *vmi, struct vm_area_struct *vma,
-	    unsigned long addr, int new_below)
+#ifdef CONFIG_RUST_VMA_MODIFY_STATE
+
+/* Rust directly defines __split_vma(). */
+
+#elif defined(CONFIG_RUST_VMA_SPLIT)
+__must_check int __split_vma(struct vma_iterator *vmi,
+			     struct vm_area_struct *vma, unsigned long addr,
+			     int new_below)
 {
 	return rust_vma_split(vmi, vma, addr, new_below, false);
 }
 #else
-static __must_check int
-__split_vma(struct vma_iterator *vmi, struct vm_area_struct *vma,
-	    unsigned long addr, int new_below)
+__must_check int __split_vma(struct vma_iterator *vmi,
+			     struct vm_area_struct *vma, unsigned long addr,
+			     int new_below)
 {
 	struct vma_prepare vp;
 	struct vm_area_struct *new;
@@ -1199,13 +1204,17 @@ out_free_vma:
 	vm_area_free(new);
 	return err;
 }
-#endif /* CONFIG_RUST_VMA_SPLIT */
+#endif /* CONFIG_RUST_VMA_MODIFY_STATE */
 
 /*
  * Split a vma into two pieces at address 'addr', a new vma is allocated
  * either for the first part or the tail.
  */
-#ifdef CONFIG_RUST_VMA_SPLIT
+#ifdef CONFIG_RUST_VMA_MODIFY_STATE
+
+/* Rust directly defines split_vma(). */
+
+#elif defined(CONFIG_RUST_VMA_SPLIT)
 int split_vma(struct vma_iterator *vmi, struct vm_area_struct *vma,
 	      unsigned long addr, int new_below)
 {
@@ -1220,7 +1229,7 @@ int split_vma(struct vma_iterator *vmi, struct vm_area_struct *vma,
 
 	return __split_vma(vmi, vma, addr, new_below);
 }
-#endif /* CONFIG_RUST_VMA_SPLIT */
+#endif /* CONFIG_RUST_VMA_MODIFY_STATE */
 
 #ifdef CONFIG_RUST_VMA_SPLIT
 
@@ -1570,16 +1579,20 @@ static void vmg_adjust_set_range(struct vma_merge_struct *vmg)
  *
  * Returns 0 on success, or an error value on failure.
  */
-#ifdef CONFIG_RUST_VMA_MERGE_COMMIT
+#ifdef CONFIG_RUST_VMA_MODIFY_STATE
 
-static int commit_merge(struct vma_merge_struct *vmg)
+/* Rust directly defines commit_merge(). */
+
+#elif defined(CONFIG_RUST_VMA_MERGE_COMMIT)
+
+int commit_merge(struct vma_merge_struct *vmg)
 {
 	return rust_vma_merge_commit(vmg);
 }
 
 #else
 
-static int commit_merge(struct vma_merge_struct *vmg)
+int commit_merge(struct vma_merge_struct *vmg)
 {
 	struct vm_area_struct *vma;
 	struct vma_prepare vp;
@@ -1622,7 +1635,7 @@ static int commit_merge(struct vma_merge_struct *vmg)
 	return 0;
 }
 
-#endif /* CONFIG_RUST_VMA_MERGE_COMMIT */
+#endif /* CONFIG_RUST_VMA_MODIFY_STATE */
 
 #ifdef CONFIG_RUST_VMA_MERGE_COMMIT
 
@@ -2398,7 +2411,11 @@ static struct vm_area_struct *vma_merge_copied_range(struct vma_merge_struct *vm
  * - The caller must hold a WRITE lock on the mm_struct->mmap_lock.
  * - The caller must have set @vmg->target and @vmg->next.
  */
-#ifdef CONFIG_RUST_VMA_EXPAND
+#ifdef CONFIG_RUST_VMA_MODIFY_STATE
+
+/* Rust directly defines vma_expand(). */
+
+#elif defined(CONFIG_RUST_VMA_EXPAND)
 
 int vma_expand(struct vma_merge_struct *vmg)
 {
@@ -2481,7 +2498,7 @@ nomem:
 	return -ENOMEM;
 }
 
-#endif /* CONFIG_RUST_VMA_EXPAND */
+#endif /* CONFIG_RUST_VMA_MODIFY_STATE */
 
 #ifdef CONFIG_RUST_VMA_EXPAND
 
@@ -2709,7 +2726,11 @@ void rust_helper_vma_merge_new_range_khugepaged_enter(struct vma_merge_struct *v
  *
  * Returns: 0 on success, -ENOMEM otherwise
  */
-#ifdef CONFIG_RUST_VMA_SHRINK
+#ifdef CONFIG_RUST_VMA_MODIFY_STATE
+
+/* Rust directly defines vma_shrink(). */
+
+#elif defined(CONFIG_RUST_VMA_SHRINK)
 
 int vma_shrink(struct vma_iterator *vmi, struct vm_area_struct *vma,
 	       unsigned long end)
@@ -2743,7 +2764,7 @@ int vma_shrink(struct vma_iterator *vmi, struct vm_area_struct *vma,
 	return 0;
 }
 
-#endif /* CONFIG_RUST_VMA_SHRINK */
+#endif /* CONFIG_RUST_VMA_MODIFY_STATE */
 
 #ifdef CONFIG_RUST_VMA_SHRINK
 
@@ -3678,11 +3699,19 @@ int do_vmi_munmap(struct vma_iterator *vmi, struct mm_struct *mm,
  * The function returns either the merged VMA, the original VMA if a split was
  * required instead, or an error if the split failed.
  */
-static struct vm_area_struct *vma_modify(struct vma_merge_struct *vmg)
+#ifdef CONFIG_RUST_VMA_MODIFY_STATE
+
+/* Rust directly defines vma_modify(). */
+
+#elif defined(CONFIG_RUST_VMA_MODIFY)
+struct vm_area_struct *vma_modify(struct vma_merge_struct *vmg)
 {
-#ifdef CONFIG_RUST_VMA_MODIFY
 	return rust_vma_modify(vmg);
+}
+
 #else
+struct vm_area_struct *vma_modify(struct vma_merge_struct *vmg)
+{
 	struct vm_area_struct *vma = vmg->middle;
 	unsigned long start = vmg->start;
 	unsigned long end = vmg->end;
@@ -3719,8 +3748,8 @@ static struct vm_area_struct *vma_modify(struct vma_merge_struct *vmg)
 	}
 
 	return vma;
-#endif /* CONFIG_RUST_VMA_MODIFY */
 }
+#endif /* CONFIG_RUST_VMA_MODIFY_STATE */
 
 #ifdef CONFIG_RUST_VMA_MODIFY
 
@@ -3939,23 +3968,39 @@ static int vma_link(struct mm_struct *mm, struct vm_area_struct *vma)
  * Copy the vma structure to a new location in the same mm,
  * prior to moving page table entries, to effect an mremap move.
  */
-#ifdef CONFIG_RUST_VMA_COPY
+#ifdef CONFIG_RUST_VMA_MODIFY_STATE
 
-struct rust_vma_copy_state {
-	struct vm_area_struct **vmap;
-	struct vm_area_struct *vma;
-	struct mm_struct *mm;
-	struct vma_iterator vmi;
-	struct vma_merge_struct vmg;
-	unsigned long old_vma_start;
-	unsigned long addr;
-	unsigned long len;
-	pgoff_t pgoff;
-	pgoff_t anon_pgoff;
-	bool *need_rmap_locks;
-	bool keep_source;
-	bool can_self_merge;
-};
+void rust_helper_vma_modify_state_init(struct rust_vma_copy_state *state,
+				       struct vm_area_struct **vmap,
+				       unsigned long addr, unsigned long len,
+				       pgoff_t pgoff, pgoff_t anon_pgoff,
+				       bool *need_rmap_locks, bool keep_source)
+{
+	struct vm_area_struct *vma = *vmap;
+
+	VMA_ITERATOR(vmi, vma->vm_mm, addr);
+	VMG_VMA_STATE(vmg, &vmi, NULL, vma, addr, addr + len);
+
+	*state = (struct rust_vma_copy_state){
+		.vmap = vmap,
+		.vma = vma,
+		.mm = vma->vm_mm,
+		.vmi = vmi,
+		.vmg = vmg,
+		.old_vma_start = vma->vm_start,
+		.addr = addr,
+		.len = len,
+		.pgoff = pgoff,
+		.anon_pgoff = anon_pgoff,
+		.need_rmap_locks = need_rmap_locks,
+		.keep_source = keep_source,
+	};
+	state->vmg.vmi = &state->vmi;
+}
+
+/* Rust directly defines copy_vma(). */
+
+#elif defined(CONFIG_RUST_VMA_COPY)
 
 struct vm_area_struct *copy_vma(struct vm_area_struct **vmap,
 				unsigned long addr, unsigned long len,

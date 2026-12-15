@@ -59,13 +59,15 @@ leading versus trailing splits must move that branch into Rust.
 Entry points and ownership
 --------------------------
 
-The C ``split_vma()`` adapter calls ``rust_vma_split()`` with the map-count
-check enabled. The C ``__split_vma()`` adapter calls the same Rust entry with
-the check disabled.
+When ``CONFIG_RUST_VMA_MODIFY_STATE`` is enabled, Rust directly defines
+``split_vma()`` and ``__split_vma()`` with the same shared implementation.
+The public entry enables the map-count check and the internal entry disables
+it. The C wrappers and ``rust_vma_split()`` adapter are absent.
 
-The exported Rust entry is ``rust_vma_split()``. When the option is disabled,
-the two original C functions are compiled and the Rust entry and helpers are
-absent.
+When the direct-entry option is disabled, the C wrappers call
+``rust_vma_split()`` if ``CONFIG_RUST_VMA_SPLIT`` is enabled. Disabling that
+component option restores the two original C functions and removes the
+component entry and helpers.
 
 The caller must hold the mmap write lock. The original VMA and iterator must
 remain live for the complete operation. The split address must lie strictly

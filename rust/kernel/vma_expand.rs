@@ -12,6 +12,7 @@ use crate::bindings;
 use core::ffi::c_int;
 use core::mem::MaybeUninit;
 use core::ptr::null_mut;
+#[cfg(not(CONFIG_RUST_VMA_MODIFY_STATE))]
 use macros::export;
 
 type MergeParams = bindings::vma_merge_struct;
@@ -27,7 +28,7 @@ fn errno(error: u32) -> c_int {
 ///
 /// The caller must hold the mmap write lock and supply a live merge operation.
 /// The operation must have a target VMA and a valid next-VMA relationship.
-unsafe fn expand(vmg: *mut MergeParams) -> c_int {
+pub(crate) unsafe fn expand(vmg: *mut MergeParams) -> c_int {
     // SAFETY: The caller supplies a live merge operation. Each helper performs
     // one narrow access or one existing primitive operation on it.
     unsafe {
@@ -91,6 +92,7 @@ unsafe fn expand(vmg: *mut MergeParams) -> c_int {
 /// # Safety
 ///
 /// The caller must hold the mmap write lock and supply a live merge operation.
+#[cfg(not(CONFIG_RUST_VMA_MODIFY_STATE))]
 #[export]
 unsafe extern "C" fn rust_vma_expand(vmg: *mut MergeParams) -> c_int {
     // SAFETY: The caller upholds the VMA expansion requirements.

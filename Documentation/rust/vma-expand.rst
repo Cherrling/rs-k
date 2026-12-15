@@ -50,12 +50,15 @@ Otherwise, the original C structural commit is used.
 Entry points and ownership
 --------------------------
 
-The C ``vma_expand()`` adapter calls ``rust_vma_expand()``. The Rust entry
-returns zero after expansion or the original negative error code.
+When ``CONFIG_RUST_VMA_MODIFY_STATE`` is enabled, Rust directly defines
+``vma_expand()`` and removes the C wrapper and ``rust_vma_expand()`` adapter.
+Otherwise, the C wrapper calls the component adapter when
+``CONFIG_RUST_VMA_EXPAND`` is enabled. The entry returns zero after expansion
+or the original negative error code.
 
 ``vma_merge_new_range()`` calls expansion through its own Rust path when that
-option is enabled. ``relocate_vma_down()`` calls the same C adapter directly.
-The function address is unchanged for existing callers.
+option is enabled. ``relocate_vma_down()`` calls the selected direct or
+fallback entry. The function address is unchanged for existing callers.
 
 The caller must hold the mmap write lock and provide a valid target. The next
 VMA may be null. The proposed range must contain the target range.
