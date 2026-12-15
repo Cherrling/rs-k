@@ -12263,6 +12263,44 @@ Native Rust migration gate tool
   every ownership bypass, and a clean documentation, checkpatch, and diff
   matrix.
 
+Wave 7 native migrations
+------------------------
+
+Native user mapping entry
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-wave7-mmap-entry-state`.
+
+  Rust directly defines ``do_mmap()`` and constructs the complete request
+  state at the public entry. Rust owns validation, address selection, file
+  and anonymous policy, VMA flag policy, seal and reservation handling,
+  region dispatch, and population publication. C retains the shared request
+  layout, field and fact projections, encoded VMA flag operations, MM locks
+  and accounting, architecture address selection, file and seal predicates,
+  and the existing region primitive. Native and Production C objects do not
+  define ``do_mmap``. Fallback and C-only objects retain the complete C
+  implementation. ``do_mmap`` remains unexported. The old internal
+  ``rust_mmap_entry`` adapter and its accidental automatic GPL export are
+  removed, restoring the pre-adapter external-module ABI. An out-of-tree
+  module probe confirms that modpost rejects imports of ``do_mmap`` in
+  Native, Fallback, and Production builds.
+
+  Test: Native, KASAN Native, KCSAN, and PREEMPT_RT with lockdep passed 28
+  focused cases with four expected SMP1 concurrency skips across SMP1 and
+  SMP4. All seven non-production configurations passed the complete userspace
+  ``mmap_entry`` suite at SMP4. Native passed adjacent ``dup_mmap``,
+  ``exit_mmap``, and ``vma_unmap`` cases. All eight ``LLVM=1 W=1``
+  configurations passed. Production SMP1 and SMP4 reached only the expected
+  missing-root panic.
+
+  Risk: A layout mismatch can corrupt request state. A stale VMA flag,
+  file-fact, lock, or seal operation can select the wrong mapping policy. A
+  publication-order defect can install a VMA or write a population result
+  after a failed decision. The exit condition is one direct Rust definition,
+  no Native C entry, 45 documented helpers, an unchanged non-exported ABI,
+  and a clean focused, adjacent, diagnostic, documentation, and production
+  boot matrix.
+
 Pending inventory
 -----------------
 

@@ -6,9 +6,10 @@ Native Rust User Mapping Entry
 Status and scope
 ----------------
 
-The ``CONFIG_RUST_MMAP_ENTRY`` option selects native Rust for the production
-``do_mmap()`` path. The original C implementation remains available as a
-fallback.
+The ``CONFIG_RUST_MMAP_ENTRY`` option selects a direct native Rust definition
+of the production ``do_mmap()`` entry. Rust constructs the request state from
+the original arguments. The opaque ``rust_mmap_entry()`` C adapter has been
+removed. The original C implementation remains available as a fallback.
 
 The shared VMA construction and typed flag transitions used by this path are
 described in :doc:`native-wave5-vma-maple-tree-state`.
@@ -31,9 +32,10 @@ Rust owns these production decisions:
 Retained C boundary
 -------------------
 
-The C adapter initializes one opaque mapping state. Rust owns control flow and
-policy. Each helper exposes one field projection, one predicate, one fixed
-operation, or one existing mmap operation.
+The shared ``rust_mmap_entry_state`` layout is declared in
+``include/linux/mmap-entry-rust.h``. Rust constructs that state directly.
+Each helper exposes one field projection, one predicate, one fixed operation,
+or one existing mmap operation. Native C does not define ``do_mmap()``.
 
 The retained boundary contains:
 
@@ -107,30 +109,15 @@ The ``mmap_entry`` userspace suite covers:
 Validation record
 -----------------
 
-The migration gates passed on 2026-11-15 against baseline commit
-``0943769836de``. All configurations use ``CONFIG_WERROR=y`` and LLVM.
+The initial adapter migration gates passed on 2026-11-15 against baseline
+commit ``0943769836de``. Wave 7 replaced that adapter with a direct Rust
+entry. The current validation, symbols, retained boundary, and review
+conditions are recorded in :doc:`native-wave7-mmap-entry-state`.
 
-The production Rust image, the C fallback image, a KASAN image, a lockdep
-image, and a PREEMPT_RT image built successfully. The KASAN image uses
-``CONFIG_KASAN_GENERIC=y`` and ``CONFIG_KASAN_INLINE=y``. The lockdep image
-uses ``CONFIG_PROVE_LOCKING=y`` and ``CONFIG_LOCKDEP=y``.
-
-The ``mmap_entry`` userspace suite passed three times in each of the five
-configurations. The suite exercised the complete request path, including the
-new mixed read-execute mapping case.
-
-The production image passed the ``copy_vma``, ``dup_mmap``, ``exit_mmap``,
-``vma_unmap``, and ``vma_merge`` suites three times each. Log scans found no
-``BUG``, ``WARNING``, KASAN report, lockdep report, RCU stall, kernel panic, or
-call trace.
-
-The test program compiled with GCC and Clang using
-``-Wall -Wextra -Werror``. Rust format, Clippy, and documentation checks
-passed with ``rustfmtcheck``, ``CLIPPY=1``, and ``rustdoc``.
-
-The production ``System.map`` contains ``rust_mmap_entry``. Disassembly shows
-that ``do_mmap()`` calls it directly. The fallback ``System.map`` does not
-contain ``rust_mmap_entry``.
+The Native and Production ``System.map`` contains one Rust-defined
+``do_mmap()``. The symbol remains non-exported. Native ``mm/mmap.o`` contains
+only the retained helpers. Fallback and C-only ``System.map`` images contain
+the complete C entry and no ``rust_mmap_entry`` symbol.
 
 Review conditions
 -----------------

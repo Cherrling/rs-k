@@ -223,8 +223,8 @@ owns substantial policy. They are not counted as direct native entries.
      - Adapter boundary
      - Clear condition
    * - User mapping
-     - ``brk``, ``do_mmap()``, and the opaque ``rust_brk`` and
-       ``rust_mmap_entry`` state wrappers.
+     - ``brk`` and the opaque ``rust_brk`` wrapper. Wave 7 closed
+       ``do_mmap()`` and removed the ``rust_mmap_entry`` wrapper.
      - Rust exports both public symbols. The C object has no definitions.
        C keeps only primitive helpers.
    * - VMA region creation

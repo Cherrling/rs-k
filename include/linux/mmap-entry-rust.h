@@ -2,10 +2,42 @@
 #ifndef _LINUX_MMAP_ENTRY_RUST_H
 #define _LINUX_MMAP_ENTRY_RUST_H
 
+#include <linux/list.h>
 #include <linux/mman.h>
+#include <linux/mm_types.h>
 #include <linux/types.h>
 
-struct rust_mmap_entry_state;
+/*
+ * Request state owned by the native Rust do_mmap() implementation.
+ *
+ * C code may inspect this representation only through the narrow helpers
+ * declared below. Rust constructs the state directly at the public entry.
+ */
+struct rust_mmap_entry_state {
+	struct mm_struct *mm;
+	struct file *file;
+	unsigned long addr;
+	unsigned long len;
+	unsigned long prot;
+	unsigned long flags;
+	vma_flags_t vma_flags;
+	unsigned long pgoff;
+	unsigned long *populate;
+	struct list_head *uf;
+	unsigned long flags_mask;
+};
+
+enum rust_mmap_entry_state_test_stage {
+	RUST_MMAP_ENTRY_STATE_TEST_ENTRY = 1,
+	RUST_MMAP_ENTRY_STATE_TEST_VALIDATE,
+	RUST_MMAP_ENTRY_STATE_TEST_ADDRESS,
+	RUST_MMAP_ENTRY_STATE_TEST_FILE,
+	RUST_MMAP_ENTRY_STATE_TEST_ANONYMOUS,
+	RUST_MMAP_ENTRY_STATE_TEST_RESERVE,
+	RUST_MMAP_ENTRY_STATE_TEST_REGION,
+	RUST_MMAP_ENTRY_STATE_TEST_POPULATION,
+	RUST_MMAP_ENTRY_STATE_TEST_STAGE_COUNT,
+};
 
 #ifdef CONFIG_RUST_MMAP_ENTRY
 
@@ -37,8 +69,7 @@ enum rust_mmap_entry_file_fact {
 	RUST_MMAP_ENTRY_FILE_MMAP_SYNC = 1U << 6,
 };
 
-unsigned long rust_mmap_entry(struct rust_mmap_entry_state *state);
-
+struct mm_struct *rust_helper_mmap_entry_current_mm(void);
 void rust_helper_mmap_entry_clear_populate(struct rust_mmap_entry_state *state);
 void rust_helper_mmap_entry_assert_write_locked(struct rust_mmap_entry_state *state);
 unsigned long rust_helper_mmap_entry_len(struct rust_mmap_entry_state *state);
@@ -90,5 +121,12 @@ bool rust_helper_mmap_entry_vma_locked(struct rust_mmap_entry_state *state);
 void rust_helper_mmap_entry_set_populate(struct rust_mmap_entry_state *state);
 
 #endif /* CONFIG_RUST_MMAP_ENTRY */
+
+#ifdef CONFIG_MMAP_ENTRY_STATE_KUNIT_TEST
+void rust_mmap_entry_state_test_reset(void);
+void rust_mmap_entry_state_test_fail_next(unsigned int stage);
+unsigned int rust_mmap_entry_state_test_failures(void);
+unsigned int rust_mmap_entry_state_test_count(unsigned int stage);
+#endif
 
 #endif /* _LINUX_MMAP_ENTRY_RUST_H */

@@ -17751,6 +17751,10 @@ F:	Documentation/rust/mremap-resize.rst
 F:	Documentation/rust/mremap-to.rst
 F:	Documentation/rust/native-filemap-readahead.rst
 F:	Documentation/rust/native-folio-writeback.rst
+F:	Documentation/rust/native-wave7-boundary-inventory.rst
+F:	Documentation/rust/native-wave7-mmap-entry-state.rst
+F:	Documentation/rust/native-wave7-roadmap.rst
+F:	Documentation/rust/native-wave7-stage-a.rst
 F:	Documentation/rust/native-writeback-flusher.rst
 F:	Documentation/rust/vma-copy.rst
 F:	Documentation/rust/vma-expand.rst
@@ -17818,6 +17822,7 @@ F:	lib/tests/test_exit_mmap.c
 F:	lib/tests/test_folio_writeback.c
 F:	lib/tests/test_mm_lifetime.c
 F:	lib/tests/test_mm_lifetime_state.c
+F:	lib/tests/test_mmap_entry_state.c
 F:	lib/tests/test_reclaim_migration_writeback_state.c
 F:	lib/tests/test_vma_state.c
 F:	lib/tests/test_vma_unmap.c

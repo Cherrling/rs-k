@@ -1059,6 +1059,11 @@ rust_non_gpl_exports := \
 
 # Rust-defined production symbols that must not receive automatic exports.
 rust_unexported_symbols := \
+	do_mmap \
+	rust_mmap_entry_state_test_reset \
+	rust_mmap_entry_state_test_fail_next \
+	rust_mmap_entry_state_test_failures \
+	rust_mmap_entry_state_test_count \
 	do_xdp_generic \
 	generic_xdp_tx \
 	rust_xdp_action_test_plan \

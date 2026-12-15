@@ -3405,6 +3405,18 @@ config EXIT_MMAP_KUNIT_TEST
 
 	  If unsure, say N.
 
+config MMAP_ENTRY_STATE_KUNIT_TEST
+	bool "KUnit test for native user mapping entry state" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y && RUST_MMAP_ENTRY
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit coverage for the native Rust
+	  do_mmap() entry. The tests cover invalid requests, mapping
+	  lifecycle, fixed-address replacement, injected region failure,
+	  stage counters, and concurrent workers.
+
+	  If unsure, say N.
+
 config VMA_UNMAP_KUNIT_TEST
 	bool "KUnit test for address-space range unmapping" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y && RUST_VMA_UNMAP

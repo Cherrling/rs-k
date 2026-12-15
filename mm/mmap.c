@@ -729,40 +729,9 @@ unsigned long do_mmap(struct file *file, unsigned long addr,
 }
 #else
 
-struct rust_mmap_entry_state {
-	struct mm_struct *mm;
-	struct file *file;
-	unsigned long addr;
-	unsigned long len;
-	unsigned long prot;
-	unsigned long flags;
-	vma_flags_t vma_flags;
-	unsigned long pgoff;
-	unsigned long *populate;
-	struct list_head *uf;
-	unsigned long flags_mask;
-};
-
-unsigned long do_mmap(struct file *file, unsigned long addr,
-		      unsigned long len, unsigned long prot,
-		      unsigned long flags, vma_flags_t vma_flags,
-		      unsigned long pgoff, unsigned long *populate,
-		      struct list_head *uf)
+struct mm_struct *rust_helper_mmap_entry_current_mm(void)
 {
-	struct rust_mmap_entry_state state = {
-		.mm = current->mm,
-		.file = file,
-		.addr = addr,
-		.len = len,
-		.prot = prot,
-		.flags = flags,
-		.vma_flags = vma_flags,
-		.pgoff = pgoff,
-		.populate = populate,
-		.uf = uf,
-	};
-
-	return rust_mmap_entry(&state);
+	return current->mm;
 }
 
 void rust_helper_mmap_entry_clear_populate(struct rust_mmap_entry_state *state)

@@ -233,6 +233,10 @@ more details.
     native-wave6-pidfd-operation-state
     native-wave6-process-vm-access-state
     native-wave6-rseq-transition-state
+    native-wave7-boundary-inventory
+    native-wave7-mmap-entry-state
+    native-wave7-stage-a
+    native-wave7-roadmap
     native-wave6-seccomp-filter-state
     native-wave6-swap-slot-state
     native-wave6-wait-child-state

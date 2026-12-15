@@ -77,6 +77,7 @@ obj-$(CONFIG_VMA_STATE_KUNIT_TEST) += test_vma_state.o
 obj-$(CONFIG_DMAPOOL_KUNIT_TEST) += test_dmapool.o
 obj-$(CONFIG_COPY_MM_KUNIT_TEST) += test_copy_mm.o
 obj-$(CONFIG_EXIT_MMAP_KUNIT_TEST) += test_exit_mmap.o
+obj-$(CONFIG_MMAP_ENTRY_STATE_KUNIT_TEST) += test_mmap_entry_state.o
 obj-$(CONFIG_VMA_UNMAP_KUNIT_TEST) += test_vma_unmap.o
 obj-$(CONFIG_DUP_MMAP_KUNIT_TEST) += test_dup_mmap.o
 obj-$(CONFIG_DUP_TASK_STRUCT_KUNIT_TEST) += test_dup_task_struct.o
