@@ -59,6 +59,7 @@
 #include <linux/blk-mq-tag-state-rust.h>
 #include <linux/blk-merge-state-rust.h>
 #include <linux/pageblock-migratetype-state-rust.h>
+#include <linux/page-table-walk-state-rust.h>
 #include <linux/percpu-allocator-state-rust.h>
 #include <linux/netdev-lifecycle-rust.h>
 #include <linux/netfilter-hook-state-rust.h>

@@ -507,6 +507,8 @@ mod page_frag_lifecycle;
 mod pcp_page_lifecycle;
 #[cfg(CONFIG_RUST_PAGE_POOL_LIFECYCLE)]
 mod page_pool_lifecycle;
+#[cfg(CONFIG_RUST_PAGE_TABLE_WALK_STATE)]
+mod page_table_walk_state;
 #[cfg(CONFIG_RUST_PATH_LOOKUP)]
 mod path_lookup;
 #[cfg(CONFIG_PCI)]

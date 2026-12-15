@@ -742,6 +742,28 @@ config RUST_MAPLE_TREE_ENTRY_STATE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_PAGE_TABLE_WALK_STATE
+	bool "Rust direct range page-table walk state"
+	depends on RUST && X86_64
+	default y
+	help
+	  Use Rust for the direct definitions of the production page-table
+	  range-walk entries.
+
+	  Rust owns range bounds, VMA and mapping iteration, hierarchy selection,
+	  callback dispatch, hole and install handling, action restart and
+	  continuation, error propagation, lock-state selection, and hugetlb
+	  range progression. C retains page-table entry layout and protected
+	  access, topology lookup, allocation, huge-page splitting, PTE mapping
+	  and locking, VMA and MM lock assertions, and hugetlb primitives.
+
+	  The complete C implementations remain available when this option is
+	  disabled. The single-address folio lookup remains a separate C
+	  lifetime boundary.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_PERCPU_REFCOUNT
 	bool "Rust implementation of percpu_ref() state"
 	depends on RUST

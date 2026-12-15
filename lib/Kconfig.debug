@@ -6532,6 +6532,21 @@ config XARRAY_ENTRY_STATE_KUNIT_TEST
 
 	  If unsure, say N.
 
+config PAGE_TABLE_WALK_STATE_KUNIT_TEST
+	bool "KUnit Test for direct native page-table walk state" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y && RUST_PAGE_TABLE_WALK_STATE
+	default KUNIT_ALL_TESTS
+	help
+	  This builds KUnit tests for the direct Rust definitions of the public
+	  page-table range-walk entries.
+
+	  The tests cover hierarchy traversal, folded depths, hole and install
+	  callbacks, action restart and continuation, error propagation, range
+	  and lock validation, hugetlb routing, failure injection, and concurrent
+	  readers.
+
+	  If unsure, say N.
+
 config LIST_KUNIT_TEST
 	tristate "KUnit Test for Kernel Linked-list structures" if !KUNIT_ALL_TESTS
 	depends on KUNIT

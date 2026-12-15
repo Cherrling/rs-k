@@ -299,6 +299,15 @@ completed closures. An open adapter is not counted as a direct native entry.
        retain two narrow lock helpers. Fallback and non-direct KASAN retain
        C wrappers and lower-level Rust adapters. C-only retains complete
        implementations.
+   * - Page-table range walks (closed)
+     - ``walk_page_range*()``, ``walk_kernel_page_table_range*()``,
+       ``walk_page_vma()``, and ``walk_page_mapping()``.
+     - Wave 7 directly defines the nine selected entries in Rust. Native and
+       Production C objects have no selected entry and retain 54 narrow
+       layout, predicate, allocation, mapping, locking, and hugetlb helpers.
+       Fallback and non-direct KASAN retain complete C implementations. C-only
+       retains all nine complete implementations. The separate
+       ``folio_walk_start()`` lifetime boundary remains in C.
    * - Signal control
      - Inline ``signal_wake_up()``, ``ptrace_signal_wake_up()``,
        ``retarget_shared_pending()``, and ``synchronize_group_exit()``.

@@ -641,3 +641,85 @@ entries, the two helpers are the complete new C boundary, Fallback and
 non-direct KASAN retain C wrappers and lower-level Rust adapters, C-only
 retains complete C implementations, and the symbol, disassembly, ABI, focused,
 runtime, adjacent, diagnostic, documentation, and Production-boot gates pass.
+
+Native page-table walk state
+----------------------------
+
+:doc:`native-wave7-page-table-walk-state` directly defines nine public
+page-table range-walk entries. Rust owns range progression, hierarchy
+selection, callback dispatch, actions, errors, and lock-state selection.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - Page-table entry layout, hierarchy, ranges, and predicates
+     - C ``mm/pagewalk.c`` and architecture page-table interfaces
+     - Folded levels, address boundaries, index selection, entry predicates,
+       and bad-entry clearing use retained architecture definitions. Rust owns
+       level selection and range progression.
+     - folded-depth holes, missing-table allocation, cross-level progression,
+       PTE callbacks, KASAN Native, KCSAN, and disassembly.
+   * - VMA, MM, mapping, and hugetlb geometry
+     - C ``mm/pagewalk.c`` and retained MM structures
+     - VMA bounds, MM identity, page offsets, kernel-address classification,
+       mapping iteration, and hugetlb geometry use retained layouts. Rust
+       owns gaps, clipping, stop conditions, and range selection.
+     - MM, explicit-VMA, kernel, debug, mapping, and real hugetlb cases;
+       failure injection; and four-worker SMP4 access.
+   * - Page-table allocation and huge-page splitting
+     - C ``mm/pagewalk.c`` and architecture allocation interfaces
+     - Table allocation and huge-page splitting require retained page
+       ownership, allocator state, VMA state, and architecture rules. Rust
+       owns when those operations are required and how traversal recovers.
+     - missing P4D/PUD/PMD/PTE tables, failed allocation retry, successful
+       installation, splitting checks, KASAN Native, and PREEMPT_RT.
+   * - PTE lookup, mapping, locking, installation, and cache update
+     - C ``mm/pagewalk.c`` and architecture PTE interfaces
+     - Protected lookup, map and lock spans, unmap and unlock, installation,
+       diagnostics, and cache updates use retained primitives. Rust owns
+       callback choice, iteration, lock selection, and error propagation.
+     - empty and populated PTE ranges, replacement, post-callback behavior,
+       invalid installation, lockdep, KCSAN, and concurrent readers.
+   * - MM, VMA, and mapping lock assertions
+     - C ``mm/pagewalk.c`` and kernel lock interfaces
+     - Lock acquisition, assertions, and per-VMA locking remain synchronization
+       boundaries. Rust selects the protocol from ``mm_walk_ops.walk_lock``
+       and owns entry order.
+     - read, write, debug, explicit-VMA, and mapping walks; invalid lock
+       combinations; KCSAN; and PREEMPT_RT with lockdep.
+   * - Hugetlb state and protected lookup
+     - C ``mm/pagewalk.c`` and retained hugetlb interfaces
+     - Hugetlb VMA locking, page geometry, state lookup, and entry lookup use
+       retained ownership. Rust owns aligned ranges, callback selection, and
+       unlock ordering.
+     - preallocated 2 MiB hugetlb mappings, empty and populated slots, aligned
+       ranges, install rejection, failure paths, and lockdep.
+   * - Separate single-address folio lookup
+     - C ``folio_walk_start()``
+     - The operation owns a folio reference and a separate protected lookup
+       lifetime. It does not share the nine range-walk state machines.
+     - existing folio-walk tests and Production startup.
+   * - Direct symbol and configuration ownership
+     - Rust entry module with C Kconfig, declarations, and fallback
+       implementations
+     - Rust directly defines all nine selected entries. C retains complete
+       fallback and C-only implementations and the 54 narrow helpers.
+     - eight builds, object and helper audits, three disassemblies, export
+       checks, and external-module probes.
+
+Risk: A wrong depth, level, boundary, or action can skip or duplicate a
+range, cross a VMA or mapping clip, or return with an unreleased PTE mapping or
+lock. A failed installation can leave a value or cache state visible. A
+hugetlb path can use an unaligned entry or release a lock it did not acquire.
+
+Exit condition: Remove a row when Rust can own the named layout or primitive
+without an opaque projection or unguarded shared access. This package exits
+only when Native and Production directly define all nine entries, the 54
+helpers are the complete new C boundary, all nine entries remain unexported,
+Fallback and C-only retain complete implementations, and the symbol,
+disassembly, ABI, focused, adjacent, diagnostic, documentation, and
+Production-boot gates pass.

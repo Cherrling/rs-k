@@ -97,7 +97,7 @@ boundaries, page-table walks and maps, and GUP pin ownership.
      - Complete
    * - ``page-table-walk-state``
      - Page-table traversal, bounds, and lock state
-     - Pending
+     - Complete
    * - ``page-table-map-state``
      - Page-table installation, update, and TLB ordering state
      - Pending

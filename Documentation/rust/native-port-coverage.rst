@@ -12616,6 +12616,51 @@ Native XArray entry state
   ABI, and clean focused, runtime, adjacent, diagnostic, documentation,
   disassembly, and production-boot evidence.
 
+Native page-table walk state
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-wave7-page-table-walk-state`.
+
+  Rust directly defines ``walk_page_range_mm_unsafe()``,
+  ``walk_page_range()``, ``walk_kernel_page_table_range()``,
+  ``walk_kernel_page_table_range_lockless()``,
+  ``walk_page_range_debug()``, ``walk_page_range_vma_unsafe()``,
+  ``walk_page_range_vma()``, ``walk_page_vma()``, and
+  ``walk_page_mapping()``. The direct module owns range validation, VMA and
+  mapping progression, hierarchy selection, folded depths, hole dispatch,
+  callback and install handling, action transitions, error propagation, and
+  lock-state selection.
+
+  C retains page-table layout, topology lookup, predicates, allocation,
+  huge-page splitting, PTE mapping and locking, MM and VMA lock assertions,
+  hugetlb primitives, and the separate ``folio_walk_start()`` lifetime
+  boundary. Fifty-four narrow helpers form the complete new C boundary.
+  Native, KASAN Native, KCSAN, PREEMPT_RT, and Production Rust objects define
+  all nine entries. Their C objects define none of the entries and exactly 54
+  helpers. Fallback and non-direct KASAN retain complete C implementations.
+  C-only retains all nine complete C implementations. All nine symbols remain
+  unexported with automatic Rust exports suppressed, and external-module
+  probes report all nine symbols undefined in Native, Fallback, and Production
+  builds.
+
+  Test: Native, KASAN Native, KCSAN, and PREEMPT_RT with lockdep passed 72
+  focused cases across SMP1 and SMP4. Native SMP4 passed 25 adjacent cases
+  covering MM lifetime, exit and duplicate mapping, mmap, mprotect, VMA region,
+  and VMA unmap behavior. All eight ``LLVM=1 W=1`` configurations passed.
+  Production SMP1 and SMP4, Fallback SMP4, and C-only SMP4 reached only the
+  expected missing-root panic.
+
+  Risk: A hierarchy or range defect can skip or repeat entries, report a wrong
+  folded depth, or cross a VMA or mapping boundary. A locking, mapping, or
+  hugetlb defect can use unprotected entries, leave a mapping or lock
+  unreleased, or modify a PTE after a failed installation. A boundary defect
+  can move traversal policy into a C helper or leave a selected C definition
+  in Native or Production objects. The exit condition is nine direct Rust
+  definitions, no Native or Production C definitions, 54 documented helpers,
+  unchanged unexported linkage, complete fallbacks, and clean focused,
+  adjacent, diagnostic, object, symbol, ABI, disassembly, documentation, and
+  production-boot evidence.
+
 Pending inventory
 -----------------
 

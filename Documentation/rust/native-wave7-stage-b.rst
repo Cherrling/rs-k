@@ -7,8 +7,9 @@ Status
 ------
 
 Stage B is pending. Packages B1, ``mm-teardown-state``, B2,
-``maple-tree-entry-state``, and B3, ``xarray-entry-state``, are complete.
-Packages B4 through B6 and the Stage B gate remain pending.
+``maple-tree-entry-state``, B3, ``xarray-entry-state``, and B4,
+``page-table-walk-state``, are complete. Packages B5 and B6 and the Stage B
+gate remain pending.
 
 Scope
 -----
@@ -40,7 +41,7 @@ Package status
      - Pending
    * - B4
      - ``page-table-walk-state``
-     - Pending
+     - Pending stage integration
    * - B5
      - ``page-table-map-state``
      - Pending
@@ -86,4 +87,10 @@ iteration, search, range-store, order, and teardown entries in Rust. It keeps
 two narrow C lock helpers, removes the same-named direct adapters from Native
 and Production objects, and keeps complete fallback and C-only paths.
 
-Stage B cannot pass until B4 through B6 complete and the integrated gate runs.
+Package B4 is recorded in :doc:`native-wave7-page-table-walk-state`. It
+directly defines nine page-table range-walk entries in Rust, keeps 54 narrow C
+helpers, removes the same-named direct definitions from Native and Production
+objects, keeps all nine entries unexported, and retains complete fallback and
+C-only paths. Its commit remains pending stage integration.
+
+Stage B cannot pass until B5 and B6 complete and the integrated gate runs.

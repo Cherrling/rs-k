@@ -1155,6 +1155,19 @@ rust_unexported_symbols := \
 	rust_xarray_entry_state_test_fail_next \
 	rust_xarray_entry_state_test_failures \
 	rust_xarray_entry_state_test_count \
+	walk_page_range_mm_unsafe \
+	walk_page_range \
+	walk_kernel_page_table_range \
+	walk_kernel_page_table_range_lockless \
+	walk_page_range_debug \
+	walk_page_range_vma_unsafe \
+	walk_page_range_vma \
+	walk_page_vma \
+	walk_page_mapping \
+	rust_page_table_walk_state_test_reset \
+	rust_page_table_walk_state_test_fail_next \
+	rust_page_table_walk_state_test_failures \
+	rust_page_table_walk_state_test_count \
 	do_xdp_generic \
 	generic_xdp_tx \
 	rust_xdp_action_test_plan \

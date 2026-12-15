@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0
 #include <linux/pagewalk.h>
+#include <linux/page-table-walk-state-rust.h>
 #include <linux/highmem.h>
 #include <linux/sched.h>
 #include <linux/hugetlb.h>
@@ -9,6 +10,339 @@
 #include <asm/tlbflush.h>
 
 #include "internal.h"
+
+#ifdef CONFIG_RUST_PAGE_TABLE_WALK_STATE
+
+int rust_helper_page_table_walk_real_depth(int depth)
+{
+	if (depth == 3 && PTRS_PER_PMD == 1)
+		depth = 2;
+	if (depth == 2 && PTRS_PER_PUD == 1)
+		depth = 1;
+	if (depth == 1 && PTRS_PER_P4D == 1)
+		depth = 0;
+	return depth;
+}
+
+unsigned long rust_helper_page_table_walk_pgd_addr_end(unsigned long addr,
+						       unsigned long end)
+{
+	return pgd_addr_end(addr, end);
+}
+
+unsigned long rust_helper_page_table_walk_p4d_addr_end(unsigned long addr,
+						       unsigned long end)
+{
+	return p4d_addr_end(addr, end);
+}
+
+unsigned long rust_helper_page_table_walk_pud_addr_end(unsigned long addr,
+						       unsigned long end)
+{
+	return pud_addr_end(addr, end);
+}
+
+unsigned long rust_helper_page_table_walk_pmd_addr_end(unsigned long addr,
+						       unsigned long end)
+{
+	return pmd_addr_end(addr, end);
+}
+
+bool rust_helper_page_table_walk_is_kernel_addr(unsigned long addr)
+{
+	return addr >= TASK_SIZE;
+}
+
+bool rust_helper_page_table_walk_is_pfnmap(const struct vm_area_struct *vma)
+{
+	return vma->vm_flags & VM_PFNMAP;
+}
+
+bool
+rust_helper_page_table_walk_is_vm_hugetlb_page(const struct vm_area_struct *vma)
+{
+	return is_vm_hugetlb_page(vma);
+}
+
+struct mm_struct *
+rust_helper_page_table_walk_vma_mm(const struct vm_area_struct *vma)
+{
+	return vma->vm_mm;
+}
+
+unsigned long
+rust_helper_page_table_walk_vma_start(const struct vm_area_struct *vma)
+{
+	return vma->vm_start;
+}
+
+unsigned long
+rust_helper_page_table_walk_vma_end(const struct vm_area_struct *vma)
+{
+	return vma->vm_end;
+}
+
+unsigned long
+rust_helper_page_table_walk_vma_pgoff(const struct vm_area_struct *vma)
+{
+	return vma->vm_pgoff;
+}
+
+pgd_t *rust_helper_page_table_walk_pgd_offset(struct mm_struct *mm,
+					      unsigned long addr)
+{
+	return pgd_offset(mm, addr);
+}
+
+pgd_t *rust_helper_page_table_walk_pgd_from_root(pgd_t *pgd, unsigned long addr)
+{
+	return pgd + pgd_index(addr);
+}
+
+p4d_t *rust_helper_page_table_walk_p4d_offset(pgd_t *pgd, unsigned long addr)
+{
+	return p4d_offset(pgd, addr);
+}
+
+pud_t *rust_helper_page_table_walk_pud_offset(p4d_t *p4d, unsigned long addr)
+{
+	return pud_offset(p4d, addr);
+}
+
+pmd_t *rust_helper_page_table_walk_pmd_offset(pud_t *pud, unsigned long addr)
+{
+	return pmd_offset(pud, addr);
+}
+
+bool rust_helper_page_table_walk_pgd_none_or_clear_bad(pgd_t *pgd)
+{
+	return pgd_none_or_clear_bad(pgd);
+}
+
+bool rust_helper_page_table_walk_p4d_none_or_clear_bad(p4d_t *p4d)
+{
+	return p4d_none_or_clear_bad(p4d);
+}
+
+bool rust_helper_page_table_walk_pud_none(const pud_t *pud)
+{
+	return pud_none(*pud);
+}
+
+bool rust_helper_page_table_walk_pud_present(const pud_t *pud)
+{
+	return pud_present(*pud);
+}
+
+bool rust_helper_page_table_walk_pud_leaf(const pud_t *pud)
+{
+	return pud_leaf(*pud);
+}
+
+bool rust_helper_page_table_walk_pud_trans_huge(const pud_t *pud)
+{
+	return pud_trans_huge(*pud);
+}
+
+bool rust_helper_page_table_walk_pud_points_to_table(const pud_t *pud)
+{
+	pud_t value = pudp_get((pud_t *)pud);
+
+	return pud_present(value) && !pud_leaf(value);
+}
+
+bool rust_helper_page_table_walk_pmd_none(const pmd_t *pmd)
+{
+	return pmd_none(*pmd);
+}
+
+bool rust_helper_page_table_walk_pmd_present(const pmd_t *pmd)
+{
+	return pmd_present(*pmd);
+}
+
+bool rust_helper_page_table_walk_pmd_trans_huge(const pmd_t *pmd)
+{
+	return pmd_trans_huge(*pmd);
+}
+
+bool rust_helper_page_table_walk_pmd_leaf(const pmd_t *pmd)
+{
+	return pmd_leaf(*pmd);
+}
+
+bool rust_helper_page_table_walk_pte_slot_empty(pte_t *pte)
+{
+	return pte_none(ptep_get(pte));
+}
+
+int rust_helper_page_table_walk_alloc_p4d(struct mm_struct *mm, pgd_t *pgd,
+					  unsigned long addr)
+{
+	return __p4d_alloc(mm, pgd, addr);
+}
+
+int rust_helper_page_table_walk_alloc_pud(struct mm_struct *mm, p4d_t *p4d,
+					  unsigned long addr)
+{
+	return __pud_alloc(mm, p4d, addr);
+}
+
+int rust_helper_page_table_walk_alloc_pmd(struct mm_struct *mm, pud_t *pud,
+					  unsigned long addr)
+{
+	return __pmd_alloc(mm, pud, addr);
+}
+
+int rust_helper_page_table_walk_alloc_pte(struct mm_struct *mm, pmd_t *pmd)
+{
+	return __pte_alloc(mm, pmd);
+}
+
+void rust_helper_page_table_walk_split_huge_pud(struct vm_area_struct *vma,
+						pud_t *pud, unsigned long addr)
+{
+	split_huge_pud(vma, pud, addr);
+}
+
+void rust_helper_page_table_walk_split_huge_pmd(struct vm_area_struct *vma,
+						pmd_t *pmd, unsigned long addr)
+{
+	split_huge_pmd(vma, pmd, addr);
+}
+
+pte_t *rust_helper_page_table_walk_pte_offset_kernel(const pmd_t *pmd,
+						     unsigned long addr)
+{
+	return pte_offset_kernel((pmd_t *)pmd, addr);
+}
+
+pte_t *rust_helper_page_table_walk_pte_offset_map(const pmd_t *pmd,
+						  unsigned long addr)
+{
+	return pte_offset_map((pmd_t *)pmd, addr);
+}
+
+struct rust_page_table_walk_pte_map
+rust_helper_page_table_walk_pte_offset_map_lock(struct mm_struct *mm,
+						const pmd_t *pmd,
+						unsigned long addr)
+{
+	struct rust_page_table_walk_pte_map map = {};
+
+	map.pte = pte_offset_map_lock(mm, (pmd_t *)pmd, addr, &map.ptl);
+	return map;
+}
+
+void rust_helper_page_table_walk_pte_unmap(pte_t *pte)
+{
+	pte_unmap(pte);
+}
+
+void rust_helper_page_table_walk_pte_unmap_unlock(pte_t *pte, spinlock_t *ptl)
+{
+	pte_unmap_unlock(pte, ptl);
+}
+
+void rust_helper_page_table_walk_set_pte_at(struct mm_struct *mm,
+					    unsigned long addr, pte_t *pte,
+					    pte_t value)
+{
+	set_pte_at(mm, addr, pte, value);
+}
+
+bool rust_helper_page_table_walk_warn_on_no_vma(bool no_vma)
+{
+	return WARN_ON_ONCE(no_vma);
+}
+
+void rust_helper_page_table_walk_update_mmu_cache(struct vm_area_struct *vma,
+						  unsigned long addr,
+						  pte_t *pte)
+{
+	update_mmu_cache(vma, addr, pte);
+}
+
+void rust_helper_page_table_walk_mmap_assert_locked(struct mm_struct *mm)
+{
+	mmap_assert_locked(mm);
+}
+
+void rust_helper_page_table_walk_mmap_assert_write_locked(struct mm_struct *mm)
+{
+	mmap_assert_write_locked(mm);
+}
+
+void rust_helper_page_table_walk_vma_start_write(struct vm_area_struct *vma)
+{
+#ifdef CONFIG_PER_VMA_LOCK
+	vma_start_write(vma);
+#else
+	(void)vma;
+#endif
+}
+
+void
+rust_helper_page_table_walk_vma_assert_write_locked(struct vm_area_struct *vma)
+{
+#ifdef CONFIG_PER_VMA_LOCK
+	vma_assert_write_locked(vma);
+#else
+	(void)vma;
+#endif
+}
+
+void rust_helper_page_table_walk_vma_assert_locked(struct vm_area_struct *vma)
+{
+#ifdef CONFIG_PER_VMA_LOCK
+	vma_assert_locked(vma);
+#else
+	(void)vma;
+#endif
+}
+
+void
+rust_helper_page_table_walk_mapping_assert_locked(struct address_space *mapping)
+{
+	lockdep_assert_held(&mapping->i_mmap_rwsem);
+}
+
+#ifdef CONFIG_HUGETLB_PAGE
+void
+rust_helper_page_table_walk_hugetlb_vma_lock_read(struct vm_area_struct *vma)
+{
+	hugetlb_vma_lock_read(vma);
+}
+
+void
+rust_helper_page_table_walk_hugetlb_vma_unlock_read(struct vm_area_struct *vma)
+{
+	hugetlb_vma_unlock_read(vma);
+}
+
+unsigned long
+rust_helper_page_table_walk_hugetlb_vma_mask(const struct vm_area_struct *vma)
+{
+	return huge_page_mask(hstate_vma((struct vm_area_struct *)vma));
+}
+
+unsigned long
+rust_helper_page_table_walk_hugetlb_vma_size(const struct vm_area_struct *vma)
+{
+	return huge_page_size(hstate_vma((struct vm_area_struct *)vma));
+}
+
+pte_t *rust_helper_page_table_walk_hugetlb_walk(struct vm_area_struct *vma,
+						unsigned long addr,
+						unsigned long size)
+{
+	return hugetlb_walk(vma, addr, size);
+}
+#endif /* CONFIG_HUGETLB_PAGE */
+
+#endif /* CONFIG_RUST_PAGE_TABLE_WALK_STATE */
+
+#ifndef CONFIG_RUST_PAGE_TABLE_WALK_STATE
 
 /*
  * We want to know the real level where a entry is located ignoring any
@@ -846,6 +1180,8 @@ int walk_page_mapping(struct address_space *mapping, pgoff_t first_index,
 
 	return err;
 }
+
+#endif /* !CONFIG_RUST_PAGE_TABLE_WALK_STATE */
 
 /**
  * folio_walk_start - walk the page tables to a folio
