@@ -15887,10 +15887,13 @@ F:	Documentation/rust/native-maple-tree-spanning-store.rst
 F:	Documentation/rust/native-maple-tree-split-store.rst
 F:	Documentation/rust/native-maple-tree-store.rst
 F:	Documentation/rust/native-maple-tree-walk.rst
+F:	Documentation/rust/native-wave7-maple-tree-entry-state.rst
+F:	include/linux/maple-tree-entry-state-rust.h
 F:	include/linux/maple_tree.h
 F:	include/linux/maple_tree_rust.h
 F:	include/trace/events/maple_tree.h
 F:	lib/maple_tree.c
+F:	lib/tests/maple_tree_entry_state_kunit.c
 F:	lib/tests/maple_tree_find_kunit.c
 F:	lib/tests/maple_tree_leaf_gap_kunit.c
 F:	lib/tests/maple_tree_load_kunit.c
@@ -15903,6 +15906,7 @@ F:	lib/region_alloc_benchmark.c
 F:	lib/test_maple_tree.c
 F:	rust/helpers/maple_tree.c
 F:	rust/kernel/maple_tree_core.rs
+F:	rust/kernel/maple_tree_entry_state.rs
 F:	rust/kernel/maple_tree_find.rs
 F:	rust/kernel/maple_tree_leaf_gap.rs
 F:	rust/kernel/maple_tree_load.rs

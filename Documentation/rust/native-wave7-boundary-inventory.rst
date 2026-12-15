@@ -487,3 +487,79 @@ non-direct KASAN retain the C wrapper and Rust adapter, C-only retains the
 complete C body, all 15 existing helpers are reviewed, ``__mmput`` remains
 unexported, and the focused, adjacent, userspace, diagnostic, documentation,
 symbol, disassembly, module-ABI, and Production-boot gates pass.
+
+Native Maple Tree entry state
+-----------------------------
+
+:doc:`native-wave7-maple-tree-entry-state` directly defines fourteen advanced
+traversal, preallocation, store, erase, and cleanup entries and delegates
+their state to the existing Rust Maple Tree modules.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - Traversal node layout, encoded parents, and protected slots
+     - C ``lib/maple_tree.c`` and existing Maple Tree source helpers
+     - Parent encoding, pivot and slot layout, RCU slot reads, lock checking,
+       and dead-node barriers use retained layouts and memory ordering. Rust
+       owns state normalization, node and slot selection, range metadata, and
+       restart policy.
+     - focused traversal and failure injection, 64-worker operations, existing
+       traversal suites, KASAN Native, KCSAN, PREEMPT_RT with lockdep, and the
+       runtime self-test.
+   * - Write preparation and strategy execution
+     - C ``lib/maple_tree.c`` and existing native Rust strategy modules
+     - Locked write descent, node layout, protected slots, pivot ends, RCU
+       publication, and trace delivery retain layout or architecture
+       contracts. Rust owns validation, preparation, strategy choice, store
+       dispatch, error conversion, and source-entry cleanup.
+     - direct store, blocking store, preallocated store, erase, injected
+       failure, all write-strategy suites, the runtime self-test, and three
+       diagnostic configurations.
+   * - Allocation retry, lock restoration, and rollback
+     - C allocation, spin-lock, GFP, and scheduler helpers
+     - Node allocation and lock ownership are retained primitives. Rust owns
+       retry, internal-lock release, blocking-mode selection, no-fail retry,
+       range restoration, and cleanup.
+     - preallocation, store and erase retry, injected failure, KASAN Native,
+       KCSAN, PREEMPT_RT with lockdep, and concurrent writer and reader
+       coverage.
+   * - Node cleanup and preallocation flag
+     - C node-pool cleanup and the new destroy helper
+     - Staged sheaves and the single-node allocation require retained pool
+       ownership. Rust clears the preallocation flag, orders cleanup, and
+       keeps direct entries from recursively calling ``mas_destroy()``.
+     - preallocated store, explicit destroy, injected destroy failure and
+       retry, node-presence checks, and four-worker cleanup.
+   * - High-level lock, RCU, and transaction composition
+     - C ``mt_*`` and ``mtree_*`` callers
+     - These interfaces establish RCU or external write locking and own the
+       public transaction policy. They compose the selected state entry and
+       do not duplicate its traversal, store, erase, or cleanup policy.
+     - runtime self-test, seven non-production configurations, existing load
+       and mutation suites, and Production startup.
+   * - Direct symbol, export, and configuration ownership
+     - Rust entry module with C Kconfig, declarations, and export metadata
+     - Rust directly defines all fourteen selected entries. C retains complete
+       fallback and C-only implementations, ten narrow helpers, and the
+       original GPL export metadata.
+     - eight builds, full symbol audit, three disassemblies, export classes,
+       and the external-module ABI probe.
+
+Risk: A stack-state layout, range restoration, lock transition, or cleanup
+order defect can corrupt a tree, publish a partial write, deadlock under
+PREEMPT_RT, or retain staged nodes. A traversal defect can bypass pause,
+overflow, underflow, or dead-node restart. A store defect can lose an
+allocation failure or clean up before the write completes.
+
+Exit condition: Remove a row when Rust can own the named layout or primitive
+without an opaque projection or unguarded shared access. This package exits
+only when Native and Production directly define all fourteen selected entries,
+the ten helpers are the complete new C boundary, Fallback and non-direct KASAN
+retain C wrappers and Rust adapters, C-only retains complete C
+implementations, and the symbol, disassembly, ABI, focused, runtime, adjacent,
+diagnostic, documentation, and Production-boot gates pass.

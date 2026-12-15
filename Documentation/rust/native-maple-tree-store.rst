@@ -28,6 +28,14 @@ The internal ``mas_wr_store_entry()`` call sites do not change. With this
 option enabled, the C definition is a small adapter that calls
 ``rust_mas_wr_store_entry()``.
 
+The public store, erase, and cleanup entries are owned separately by
+``CONFIG_RUST_MAPLE_TREE_ENTRY_STATE``. When that option is enabled,
+``rust/kernel/maple_tree_entry_state.rs`` directly defines ``mas_store()``,
+``mas_store_gfp()``, ``mas_store_prealloc()``, ``mas_erase()``, and
+``mas_destroy()``. The C entry implementations and same-named adapters are
+absent in that configuration. The high-level ``mtree_*`` interfaces remain C
+lock and transaction callers.
+
 The Rust production implementation is in
 ``rust/kernel/maple_tree_store.rs``. No C helper selects exact-fit, append, or
 slot-store in place of Rust.
@@ -162,6 +170,11 @@ store, and erase paths.
 The fallback and C-only objects contain the complete C ``mas_wr_store_entry()``
 and no Rust write-dispatch symbols.
 
+When the direct-entry option is enabled, Native and Production Rust objects
+also define the five public store, erase, and cleanup entries directly.
+Fallback retains the C entry wrappers. Full ownership and validation evidence
+are recorded in :doc:`native-wave7-maple-tree-entry-state`.
+
 Review conditions
 -----------------
 
@@ -179,3 +192,6 @@ Reopen a retained boundary decision if any of these conditions changes:
 * A C helper starts to implement exact-fit, append, or slot-store policy.
 
 * The C adapter stops forwarding directly to Rust.
+
+* Native or Production again defines a selected public store, erase, or
+  cleanup entry in C after the direct-entry option is enabled.

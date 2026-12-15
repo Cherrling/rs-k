@@ -2556,7 +2556,7 @@ unsafe fn slot_store(wr_mas: *mut MaWrState) {
 ///
 /// `wr_mas` and `wr_mas.mas` must be valid and protected by the tree write
 /// lock.
-unsafe fn store_entry(wr_mas: *mut MaWrState) {
+pub(crate) unsafe fn store_entry(wr_mas: *mut MaWrState) {
     // SAFETY: The caller supplies a valid write state.
     let mas = unsafe { (*wr_mas).mas };
     // SAFETY: The caller supplies a valid selected store type.

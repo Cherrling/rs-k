@@ -130,7 +130,7 @@ unsafe fn find_setup(mas: *mut MaState, max: usize) -> SetupResult {
 /// # Safety
 ///
 /// `mas` must be valid and protected by RCU or the tree lock.
-unsafe fn find(mas: *mut MaState, max: usize, empty: bool) -> *mut c_void {
+pub(crate) unsafe fn find(mas: *mut MaState, max: usize, empty: bool) -> *mut c_void {
     // SAFETY: The caller supplies a valid initialized state.
     unsafe { may_init_lock_check(mas) };
 

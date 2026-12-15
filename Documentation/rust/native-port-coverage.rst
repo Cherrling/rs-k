@@ -12522,6 +12522,52 @@ Native address-space teardown
   unexported ABI, and clean focused, adjacent, userspace, diagnostic,
   documentation, and production-boot evidence.
 
+Native Maple Tree entry state
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-wave7-maple-tree-entry-state`.
+
+  Rust directly defines ``mas_next()``, ``mas_next_range()``, ``mas_prev()``,
+  ``mas_prev_range()``, ``mas_find()``, ``mas_find_range()``,
+  ``mas_find_rev()``, ``mas_find_range_rev()``, ``mas_preallocate()``,
+  ``mas_store()``, ``mas_store_gfp()``, ``mas_store_prealloc()``,
+  ``mas_erase()``, and ``mas_destroy()``. The direct module owns entry
+  detection, injected failure, dispatch, write validation, allocation retry,
+  lock restoration, range rollback, cleanup, and result conversion. It calls
+  the existing Rust traversal, find, preallocation, and store state modules
+  directly and does not round-trip through ``rust_mas_*`` adapters.
+
+  C retains node layout, encoded-parent metadata, protected slot access,
+  write descent, node allocation, spin locks, RCU publication, trace delivery,
+  diagnostics, and node-pool cleanup through ten narrow helpers. The
+  high-level ``mt_*`` and ``mtree_*`` interfaces remain C composition callers
+  for RCU, locking, allocation retry, and transaction policy. Native, KASAN
+  Native, KCSAN, PREEMPT_RT, and Production Rust objects define all fourteen
+  entries. Their C objects define none of the entries and exactly ten helpers.
+  Fallback and non-direct KASAN retain fourteen C wrappers and lower-level Rust
+  adapters. C-only retains all fourteen complete C implementations. All
+  fourteen symbols retain the original GPL export metadata, with automatic
+  Rust export suppressed. A GPL external-module probe resolves all fourteen
+  symbols in Native, Fallback, and Production builds.
+
+  Test: Native, KASAN Native, KCSAN, and PREEMPT_RT with lockdep passed 40
+  focused cases across SMP1 and SMP4. All seven non-production configurations
+  passed 3,809,321 of 3,809,321 Maple Tree runtime self-tests at SMP4. Native
+  SMP4 also passed the eight existing Maple Tree KUnit suites, totaling 56
+  cases. All eight ``LLVM=1 W=1`` configurations passed. Production SMP1 and
+  SMP4 reached only the expected missing-root panic.
+
+  Risk: A lock retry can unlock an external lock, reacquire in the wrong order,
+  or corrupt lockdep state under PREEMPT_RT. A range, allocation, rollback, or
+  cleanup defect can lose metadata, publish a partial write, retain nodes, or
+  deadlock. A traversal defect can bypass pause, overflow, underflow, or
+  dead-node restart. A direct entry can accidentally call an exported adapter
+  or recursively call the public destroy entry. The exit condition is fourteen
+  direct Rust definitions, no Native or Production C entry or same-named
+  adapter, ten documented helpers, complete fallbacks, unchanged exported
+  symbols and module ABI, and clean focused, runtime, adjacent, diagnostic,
+  documentation, disassembly, and production-boot evidence.
+
 Pending inventory
 -----------------
 

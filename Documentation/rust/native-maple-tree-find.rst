@@ -31,8 +31,11 @@ Entry point and ownership
 -------------------------
 
 The public interfaces and their ``EXPORT_SYMBOL_GPL`` classes do not change.
-With this option enabled, ``mas_find()`` and ``mas_find_range()`` are ABI
-adapters that call Rust.
+With only this option enabled, ``mas_find()`` and ``mas_find_range()`` are C
+ABI adapters that call Rust. With
+``CONFIG_RUST_MAPLE_TREE_ENTRY_STATE`` enabled,
+``rust/kernel/maple_tree_entry_state.rs`` defines both symbols directly and
+the C adapters are absent.
 
 Rust calls the existing native Rust ``mas_next_slot`` policy directly. Find
 setup does not change the public C entry point or expose a C-owned traversal
@@ -127,7 +130,8 @@ cross-reference warnings outside this document.
 The C-only build used ``CONFIG_RUST=n``. It compiled ``lib/maple_tree.o`` and
 ``lib/tests/maple_tree_find_kunit.o``.
 
-The Rust image contains ``rust_mas_find`` and ``rust_mas_find_range``. The
+With only this option enabled, the Rust image contains ``rust_mas_find`` and
+``rust_mas_find_range``. The
 ``mas_find`` and ``mas_find_range`` adapters tail-jump to Rust.
 
 The enabled C object has Rust relocations for both public adapters. The
@@ -151,3 +155,6 @@ Reopen a retained boundary decision if any of these conditions changes:
   policy.
 
 * The native Rust forward slot selector stops serving find traversal.
+
+* Native or Production again defines ``mas_find()`` or ``mas_find_range()``
+  in C after the direct-entry option is enabled.

@@ -182,6 +182,7 @@
 #include <linux/list_lru-rust.h>
 #include <linux/llist.h>
 #include <linux/lockref-rust.h>
+#include <linux/maple-tree-entry-state-rust.h>
 #include <linux/maple_tree_rust.h>
 #include <linux/mdio.h>
 #include <linux/memcg-lru-state-rust.h>

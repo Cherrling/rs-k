@@ -5927,6 +5927,21 @@ config MAPLE_TREE_LEAF_GAP_KUNIT_TEST
 
 	  If unsure, say N.
 
+config MAPLE_TREE_ENTRY_STATE_KUNIT_TEST
+	bool "KUnit Test for direct native Maple Tree entries" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y && RUST_MAPLE_TREE_ENTRY_STATE
+	default KUNIT_ALL_TESTS
+	help
+	  This builds KUnit tests for the direct Rust definitions of the public
+	  advanced Maple Tree traversal, preallocation, store, erase, and
+	  cleanup entries.
+
+	  The tests cover forward and reverse traversal, direct stores,
+	  preallocated stores, allocation retry, erase, cleanup, injected
+	  failures at every selected entry, and four concurrent workers.
+
+	  If unsure, say N.
+
 config TEST_RHASHTABLE
 	tristate "Perform selftest on resizable hash table"
 	help

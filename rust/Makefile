@@ -1109,6 +1109,24 @@ rust_unexported_symbols := \
 	rust_mm_teardown_state_test_fail_next \
 	rust_mm_teardown_state_test_failures \
 	rust_mm_teardown_state_test_count \
+	mas_next \
+	mas_next_range \
+	mas_prev \
+	mas_prev_range \
+	mas_find \
+	mas_find_range \
+	mas_find_rev \
+	mas_find_range_rev \
+	mas_preallocate \
+	mas_store \
+	mas_store_gfp \
+	mas_store_prealloc \
+	mas_erase \
+	mas_destroy \
+	rust_maple_tree_entry_state_test_reset \
+	rust_maple_tree_entry_state_test_fail_next \
+	rust_maple_tree_entry_state_test_failures \
+	rust_maple_tree_entry_state_test_count \
 	do_xdp_generic \
 	generic_xdp_tx \
 	rust_xdp_action_test_plan \

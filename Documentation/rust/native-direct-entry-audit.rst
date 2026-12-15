@@ -162,7 +162,9 @@ review gives these dispositions:
        branches. The selected public entries are Rust-defined.
    * - ``lib/maple_tree.c``
      - 19
-     - Maple Tree traversal, store, and preallocation ABI adapters.
+     - Wave 7 removed 14 public traversal, preallocation, store, erase, and
+       cleanup adapters. Retained call sites cover lower-level strategy
+       helpers and disabled fallback branches.
    * - ``mm/mremap.c``
      - 8
      - mremap entry and operation adapters.
@@ -274,10 +276,15 @@ completed closures. An open adapter is not counted as a direct native entry.
        and the workqueue callback ABI. The C wrapper and ``rust_mm_final()``
        adapter remain under ``CONFIG_RUST_MM_TEARDOWN_STATE=n``. C-only builds
        retain the complete C implementation.
-   * - Maple Tree traversal
+   * - Maple Tree traversal (closed)
      - ``mas_next*()``, ``mas_find*()``, ``mas_prev*()``,
        ``mas_preallocate()``, and store helpers.
-     - Rust exports each public symbol. The C traversal wrappers are absent.
+     - Wave 7 directly defines fourteen selected entries in Rust. Native and
+       Production C objects have no selected entry or same-named adapter and
+       retain ten narrow helpers. Fallback and non-direct KASAN retain the C
+       wrappers and Rust adapters. C-only retains complete implementations.
+       The ``mt_*`` and ``mtree_*`` interfaces remain C composition callers
+       for RCU, locking, allocation retry, and transaction policy.
    * - XArray
      - Load, store, mark, destroy, and free-node adapters documented in the
        native XArray pages.

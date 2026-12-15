@@ -347,7 +347,7 @@ unsafe fn prev_slot(mas: *mut MaState, min: usize, empty: bool) -> *mut c_void {
 /// # Safety
 ///
 /// `mas` must be valid and protected by RCU or the tree lock.
-unsafe fn prev(mas: *mut MaState, min: usize, empty: bool) -> *mut c_void {
+pub(crate) unsafe fn prev(mas: *mut MaState, min: usize, empty: bool) -> *mut c_void {
     // SAFETY: The caller supplies a valid initialized state.
     unsafe { may_init_lock_check(mas) };
 
@@ -460,7 +460,7 @@ unsafe fn find_rev_setup(mas: *mut MaState, min: usize) -> SetupResult {
 /// # Safety
 ///
 /// `mas` must be valid and protected by RCU or the tree lock.
-unsafe fn find_rev(mas: *mut MaState, min: usize, empty: bool) -> *mut c_void {
+pub(crate) unsafe fn find_rev(mas: *mut MaState, min: usize, empty: bool) -> *mut c_void {
     // SAFETY: The caller supplies a valid initialized state.
     unsafe { may_init_lock_check(mas) };
 

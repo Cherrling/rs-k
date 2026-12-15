@@ -370,7 +370,7 @@ pub(super) unsafe fn next_slot(mas: *mut MaState, max: usize, empty: bool) -> *m
 /// # Safety
 ///
 /// `mas` must be valid and protected by RCU or the tree lock.
-unsafe fn next(mas: *mut MaState, max: usize, empty: bool) -> *mut c_void {
+pub(crate) unsafe fn next(mas: *mut MaState, max: usize, empty: bool) -> *mut c_void {
     // SAFETY: The caller supplies a valid initialized state.
     unsafe { may_init_lock_check(mas) };
 

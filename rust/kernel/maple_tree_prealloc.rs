@@ -23,7 +23,7 @@ const MA_STATE_PREALLOC: u8 = 1;
 /// # Safety
 ///
 /// `mas` must identify a valid writable Maple state.
-unsafe fn stage_alloc_nodes(mas: *mut MaState, gfp: bindings::gfp_t) {
+pub(crate) unsafe fn stage_alloc_nodes(mas: *mut MaState, gfp: bindings::gfp_t) {
     #[cfg(CONFIG_RUST_MAPLE_TREE_NODE_ALLOC)]
     {
         // SAFETY: Guaranteed by this function's contract.
@@ -42,14 +42,26 @@ unsafe fn stage_alloc_nodes(mas: *mut MaState, gfp: bindings::gfp_t) {
 /// # Safety
 ///
 /// `mas` must identify a valid writable Maple state.
-unsafe fn drop_staged_nodes(mas: *mut MaState) {
-    #[cfg(CONFIG_RUST_MAPLE_TREE_NODE_ALLOC)]
+pub(crate) unsafe fn drop_staged_nodes(mas: *mut MaState) {
+    #[cfg(CONFIG_RUST_MAPLE_TREE_ENTRY_STATE)]
+    {
+        // SAFETY: Guaranteed by this function's contract.
+        unsafe { bindings::rust_helper_maple_tree_entry_state_destroy(mas) };
+    }
+
+    #[cfg(all(
+        not(CONFIG_RUST_MAPLE_TREE_ENTRY_STATE),
+        CONFIG_RUST_MAPLE_TREE_NODE_ALLOC
+    ))]
     {
         // SAFETY: Guaranteed by this function's contract.
         unsafe { super::maple_tree_node_alloc::empty_nodes(mas) };
     }
 
-    #[cfg(not(CONFIG_RUST_MAPLE_TREE_NODE_ALLOC))]
+    #[cfg(all(
+        not(CONFIG_RUST_MAPLE_TREE_ENTRY_STATE),
+        not(CONFIG_RUST_MAPLE_TREE_NODE_ALLOC)
+    ))]
     {
         // SAFETY: Guaranteed by this function's contract.
         unsafe { bindings::rust_maple_tree_destroy(mas) };
@@ -78,7 +90,7 @@ unsafe fn reset_content(wr_mas: *mut MaWrState) -> *mut c_void {
 ///
 /// `wr_mas` and `wr_mas.mas` must be valid and protected by RCU or the tree
 /// lock.
-unsafe fn prealloc_setup(wr_mas: *mut MaWrState) {
+pub(crate) unsafe fn prealloc_setup(wr_mas: *mut MaWrState) {
     // SAFETY: The caller supplies a valid write state.
     let mas = unsafe { (*wr_mas).mas };
     // SAFETY: The caller supplies a valid state.
@@ -144,7 +156,7 @@ fn slot_count(node_type: bindings::maple_type) -> u8 {
 ///
 /// `wr_mas` and `wr_mas.mas` must be valid and protected by the tree write
 /// lock or an equivalent external lock.
-unsafe fn store_type(wr_mas: *mut MaWrState) -> bindings::store_type {
+pub(crate) unsafe fn store_type(wr_mas: *mut MaWrState) -> bindings::store_type {
     // SAFETY: The caller supplies a valid write state.
     let mas = unsafe { (*wr_mas).mas };
 
@@ -227,7 +239,7 @@ unsafe fn store_type(wr_mas: *mut MaWrState) -> bindings::store_type {
 ///
 /// `wr_mas` and `wr_mas.mas` must be valid and the write type must have been
 /// selected.
-unsafe fn prealloc_count(wr_mas: *mut MaWrState, entry: *mut c_void) {
+pub(crate) unsafe fn prealloc_count(wr_mas: *mut MaWrState, entry: *mut c_void) {
     // SAFETY: The caller supplies a valid write state.
     let mas = unsafe { (*wr_mas).mas };
     // SAFETY: The caller supplies a valid initialized state.
@@ -292,7 +304,11 @@ unsafe fn prealloc_count(wr_mas: *mut MaWrState, entry: *mut c_void) {
 ///
 /// `mas` must identify a valid initialized Maple tree and `entry` must be a
 /// valid Maple Tree entry.
-unsafe fn preallocate(mas: *mut MaState, entry: *mut c_void, gfp: bindings::gfp_t) -> i32 {
+pub(crate) unsafe fn preallocate(
+    mas: *mut MaState,
+    entry: *mut c_void,
+    gfp: bindings::gfp_t,
+) -> i32 {
     let mut wr_mas = MaWrState {
         mas,
         entry,

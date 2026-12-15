@@ -91,7 +91,7 @@ boundaries, page-table walks and maps, and GUP pin ownership.
      - Complete
    * - ``maple-tree-entry-state``
      - Public Maple Tree traversal and store entries
-     - Pending
+     - Complete
    * - ``xarray-entry-state``
      - Public XArray load, find, store, and destruction entries
      - Pending

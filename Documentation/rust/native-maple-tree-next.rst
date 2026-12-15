@@ -29,8 +29,11 @@ Entry point and ownership
 -------------------------
 
 The public interfaces and their ``EXPORT_SYMBOL_GPL`` classes do not change.
-With this option enabled, ``mas_next()`` and ``mas_next_range()`` are ABI
-adapters that call Rust.
+With only this option enabled, ``mas_next()`` and ``mas_next_range()`` are C
+ABI adapters that call Rust. With
+``CONFIG_RUST_MAPLE_TREE_ENTRY_STATE`` enabled,
+``rust/kernel/maple_tree_entry_state.rs`` defines both public symbols directly
+and the C adapters are absent.
 
 The shared C consumers of ``mas_next_slot()``, ``mas_next_node()``, and
 ``mas_ascend()`` call Rust helpers when the option is enabled. The Rust policy
@@ -123,7 +126,8 @@ in ``rust/kernel/vma_unmap.rs``. This unit does not modify that file.
 The C-only build used ``CONFIG_RUST=n``. It compiled ``lib/maple_tree.o`` and
 ``lib/tests/maple_tree_next_kunit.o``.
 
-The Rust image contains ``rust_mas_next``, ``rust_mas_next_range``,
+With only this option enabled, the Rust image contains ``rust_mas_next``,
+``rust_mas_next_range``,
 ``rust_mas_ascend``, ``rust_mas_next_node``, and ``rust_mas_next_slot``. The
 ``mas_next`` and ``mas_next_range`` adapters tail-jump to Rust.
 
@@ -147,3 +151,6 @@ Reopen a retained boundary decision if any of these conditions changes:
 * A C helper starts to select iterator state transitions or traversal policy.
 
 * A shared C consumer stops using the native Rust forward helpers.
+
+* Native or Production again defines ``mas_next()`` or ``mas_next_range()``
+  in C after the direct-entry option is enabled.

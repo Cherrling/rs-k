@@ -54,11 +54,13 @@
 
 
 #include <linux/maple_tree.h>
+#include <linux/maple-tree-entry-state-rust.h>
 #include <linux/maple_tree_rust.h>
 #include <linux/xarray.h>
 #include <linux/types.h>
 #include <linux/export.h>
 #include <linux/slab.h>
+#include <linux/sched/mm.h>
 #include <linux/limits.h>
 #include <asm/barrier.h>
 
@@ -4432,7 +4434,11 @@ void rust_maple_tree_alloc_nodes(struct ma_state *mas, gfp_t gfp)
 
 void rust_maple_tree_destroy(struct ma_state *mas)
 {
+#ifdef CONFIG_RUST_MAPLE_TREE_ENTRY_STATE
+	mas_empty_nodes(mas);
+#else
 	mas_destroy(mas);
+#endif
 }
 
 int rust_maple_tree_error(struct ma_state *mas)
@@ -5576,6 +5582,67 @@ static inline void mte_destroy_walk(struct maple_enode *enode,
 		mt_destroy_walk(enode, mt, true);
 	}
 }
+
+#ifdef CONFIG_RUST_MAPLE_TREE_ENTRY_STATE
+bool rust_helper_maple_tree_entry_state_external_lock(const struct maple_tree *mt)
+{
+	return mt_external_lock(mt);
+}
+
+void rust_helper_maple_tree_entry_state_lock(struct maple_tree *mt)
+{
+	mtree_lock(mt);
+}
+
+void rust_helper_maple_tree_entry_state_unlock(struct maple_tree *mt)
+{
+	mtree_unlock(mt);
+}
+
+bool rust_helper_maple_tree_entry_state_gfp_allow_blocking(gfp_t gfp)
+{
+	return gfpflags_allow_blocking(gfp);
+}
+
+gfp_t rust_helper_maple_tree_entry_state_gfp_nofail(void)
+{
+	return GFP_KERNEL | __GFP_NOFAIL;
+}
+
+void rust_helper_maple_tree_entry_state_might_alloc(void)
+{
+	might_alloc(GFP_KERNEL);
+}
+
+void rust_helper_maple_tree_entry_state_bad_store(const struct ma_state *mas,
+						  void *entry)
+{
+#ifdef CONFIG_DEBUG_MAPLE_TREE
+	if (MAS_WARN_ON(mas, mas->index > mas->last))
+		pr_err("Error %lX > %lX " PTR_FMT "\n", mas->index, mas->last,
+		       entry);
+#else
+	(void)mas;
+	(void)entry;
+#endif
+}
+
+void rust_helper_maple_tree_entry_state_set_error(struct ma_state *mas, int err)
+{
+	mas_set_err(mas, err);
+}
+
+void rust_helper_maple_tree_entry_state_descend(struct ma_wr_state *wr_mas)
+{
+	mas_wr_walk_descend(wr_mas);
+}
+
+void rust_helper_maple_tree_entry_state_destroy(struct ma_state *mas)
+{
+	mas_empty_nodes(mas);
+}
+#endif /* CONFIG_RUST_MAPLE_TREE_ENTRY_STATE */
+
 /* Interface */
 
 /**
@@ -5587,6 +5654,7 @@ static inline void mte_destroy_walk(struct maple_enode *enode,
  *
  * Return: the first entry between mas->index and mas->last or %NULL.
  */
+#ifndef CONFIG_RUST_MAPLE_TREE_ENTRY_STATE
 void *mas_store(struct ma_state *mas, void *entry)
 {
 	MA_WR_STATE(wr_mas, mas, entry);
@@ -5632,6 +5700,7 @@ store:
 	mas_destroy(mas);
 	return wr_mas.content;
 }
+#endif /* CONFIG_RUST_MAPLE_TREE_ENTRY_STATE */
 EXPORT_SYMBOL_GPL(mas_store);
 
 /**
@@ -5643,6 +5712,7 @@ EXPORT_SYMBOL_GPL(mas_store);
  * Return: 0 on success, -EINVAL on invalid request, -ENOMEM if memory could not
  * be allocated.
  */
+#ifndef CONFIG_RUST_MAPLE_TREE_ENTRY_STATE
 int mas_store_gfp(struct ma_state *mas, void *entry, gfp_t gfp)
 {
 	unsigned long index = mas->index;
@@ -5669,6 +5739,7 @@ out:
 	mas_destroy(mas);
 	return ret;
 }
+#endif /* CONFIG_RUST_MAPLE_TREE_ENTRY_STATE */
 EXPORT_SYMBOL_GPL(mas_store_gfp);
 
 /**
@@ -5677,6 +5748,7 @@ EXPORT_SYMBOL_GPL(mas_store_gfp);
  * @mas: The maple state
  * @entry: The entry to store.
  */
+#ifndef CONFIG_RUST_MAPLE_TREE_ENTRY_STATE
 void mas_store_prealloc(struct ma_state *mas, void *entry)
 {
 	MA_WR_STATE(wr_mas, mas, entry);
@@ -5700,6 +5772,7 @@ store:
 	MAS_WR_BUG_ON(&wr_mas, mas_is_err(mas));
 	mas_destroy(mas);
 }
+#endif /* CONFIG_RUST_MAPLE_TREE_ENTRY_STATE */
 EXPORT_SYMBOL_GPL(mas_store_prealloc);
 
 /**
@@ -5710,6 +5783,7 @@ EXPORT_SYMBOL_GPL(mas_store_prealloc);
  *
  * Return: 0 on success, -ENOMEM if memory could not be allocated.
  */
+#ifndef CONFIG_RUST_MAPLE_TREE_ENTRY_STATE
 int mas_preallocate(struct ma_state *mas, void *entry, gfp_t gfp)
 {
 #ifdef CONFIG_RUST_MAPLE_TREE_PREALLOC
@@ -5740,6 +5814,7 @@ set_flag:
 	return 0;
 #endif /* CONFIG_RUST_MAPLE_TREE_PREALLOC */
 }
+#endif /* CONFIG_RUST_MAPLE_TREE_ENTRY_STATE */
 EXPORT_SYMBOL_GPL(mas_preallocate);
 
 /*
@@ -5750,11 +5825,13 @@ EXPORT_SYMBOL_GPL(mas_preallocate);
  * the right if necessary.  Frees any allocated nodes associated with this maple
  * state.
  */
+#ifndef CONFIG_RUST_MAPLE_TREE_ENTRY_STATE
 void mas_destroy(struct ma_state *mas)
 {
 	mas->mas_flags &= ~MA_STATE_PREALLOC;
 	mas_empty_nodes(mas);
 }
+#endif /* CONFIG_RUST_MAPLE_TREE_ENTRY_STATE */
 EXPORT_SYMBOL_GPL(mas_destroy);
 
 static __maybe_unused void mas_may_activate(struct ma_state *mas)
@@ -5841,6 +5918,7 @@ static bool mas_next_setup(struct ma_state *mas, unsigned long max,
  *
  * Return: The next entry or %NULL
  */
+#ifndef CONFIG_RUST_MAPLE_TREE_ENTRY_STATE
 void *mas_next(struct ma_state *mas, unsigned long max)
 {
 #ifdef CONFIG_RUST_MAPLE_TREE_NEXT
@@ -5856,6 +5934,7 @@ void *mas_next(struct ma_state *mas, unsigned long max)
 	return mas_next_slot(mas, max, false);
 #endif /* CONFIG_RUST_MAPLE_TREE_NEXT */
 }
+#endif /* CONFIG_RUST_MAPLE_TREE_ENTRY_STATE */
 EXPORT_SYMBOL_GPL(mas_next);
 
 /**
@@ -5869,6 +5948,7 @@ EXPORT_SYMBOL_GPL(mas_next);
  *
  * Return: The next entry or %NULL
  */
+#ifndef CONFIG_RUST_MAPLE_TREE_ENTRY_STATE
 void *mas_next_range(struct ma_state *mas, unsigned long max)
 {
 #ifdef CONFIG_RUST_MAPLE_TREE_NEXT
@@ -5884,6 +5964,7 @@ void *mas_next_range(struct ma_state *mas, unsigned long max)
 	return mas_next_slot(mas, max, true);
 #endif /* CONFIG_RUST_MAPLE_TREE_NEXT */
 }
+#endif /* CONFIG_RUST_MAPLE_TREE_ENTRY_STATE */
 EXPORT_SYMBOL_GPL(mas_next_range);
 
 /**
@@ -5984,6 +6065,7 @@ static bool mas_prev_setup(struct ma_state *mas, unsigned long min, void **entry
  *
  * Return: the previous value or %NULL.
  */
+#ifndef CONFIG_RUST_MAPLE_TREE_ENTRY_STATE
 void *mas_prev(struct ma_state *mas, unsigned long min)
 {
 #ifdef CONFIG_RUST_MAPLE_TREE_PREV
@@ -5998,6 +6080,7 @@ void *mas_prev(struct ma_state *mas, unsigned long min)
 	return mas_prev_slot(mas, min, false);
 #endif /* CONFIG_RUST_MAPLE_TREE_PREV */
 }
+#endif /* CONFIG_RUST_MAPLE_TREE_ENTRY_STATE */
 EXPORT_SYMBOL_GPL(mas_prev);
 
 /**
@@ -6012,6 +6095,7 @@ EXPORT_SYMBOL_GPL(mas_prev);
  *
  * Return: the previous value or %NULL.
  */
+#ifndef CONFIG_RUST_MAPLE_TREE_ENTRY_STATE
 void *mas_prev_range(struct ma_state *mas, unsigned long min)
 {
 #ifdef CONFIG_RUST_MAPLE_TREE_PREV
@@ -6026,6 +6110,7 @@ void *mas_prev_range(struct ma_state *mas, unsigned long min)
 	return mas_prev_slot(mas, min, true);
 #endif /* CONFIG_RUST_MAPLE_TREE_PREV */
 }
+#endif /* CONFIG_RUST_MAPLE_TREE_ENTRY_STATE */
 EXPORT_SYMBOL_GPL(mas_prev_range);
 
 /**
@@ -6174,6 +6259,7 @@ ptr_out_of_range:
  *
  * Return: The entry or %NULL.
  */
+#ifndef CONFIG_RUST_MAPLE_TREE_ENTRY_STATE
 void *mas_find(struct ma_state *mas, unsigned long max)
 {
 #ifdef CONFIG_RUST_MAPLE_TREE_FIND
@@ -6192,6 +6278,7 @@ void *mas_find(struct ma_state *mas, unsigned long max)
 	return entry;
 #endif /* CONFIG_RUST_MAPLE_TREE_FIND */
 }
+#endif /* CONFIG_RUST_MAPLE_TREE_ENTRY_STATE */
 EXPORT_SYMBOL_GPL(mas_find);
 
 /**
@@ -6206,6 +6293,7 @@ EXPORT_SYMBOL_GPL(mas_find);
  *
  * Return: The entry or %NULL.
  */
+#ifndef CONFIG_RUST_MAPLE_TREE_ENTRY_STATE
 void *mas_find_range(struct ma_state *mas, unsigned long max)
 {
 #ifdef CONFIG_RUST_MAPLE_TREE_FIND
@@ -6221,6 +6309,7 @@ void *mas_find_range(struct ma_state *mas, unsigned long max)
 	return mas_next_slot(mas, max, true);
 #endif /* CONFIG_RUST_MAPLE_TREE_FIND */
 }
+#endif /* CONFIG_RUST_MAPLE_TREE_ENTRY_STATE */
 EXPORT_SYMBOL_GPL(mas_find_range);
 
 /**
@@ -6324,6 +6413,7 @@ none:
  *
  * Return: The entry or %NULL.
  */
+#ifndef CONFIG_RUST_MAPLE_TREE_ENTRY_STATE
 void *mas_find_rev(struct ma_state *mas, unsigned long min)
 {
 #ifdef CONFIG_RUST_MAPLE_TREE_PREV
@@ -6340,6 +6430,7 @@ void *mas_find_rev(struct ma_state *mas, unsigned long min)
 
 #endif /* CONFIG_RUST_MAPLE_TREE_PREV */
 }
+#endif /* CONFIG_RUST_MAPLE_TREE_ENTRY_STATE */
 EXPORT_SYMBOL_GPL(mas_find_rev);
 
 /**
@@ -6355,6 +6446,7 @@ EXPORT_SYMBOL_GPL(mas_find_rev);
  *
  * Return: The entry or %NULL.
  */
+#ifndef CONFIG_RUST_MAPLE_TREE_ENTRY_STATE
 void *mas_find_range_rev(struct ma_state *mas, unsigned long min)
 {
 #ifdef CONFIG_RUST_MAPLE_TREE_PREV
@@ -6370,6 +6462,7 @@ void *mas_find_range_rev(struct ma_state *mas, unsigned long min)
 	return mas_prev_slot(mas, min, true);
 #endif /* CONFIG_RUST_MAPLE_TREE_PREV */
 }
+#endif /* CONFIG_RUST_MAPLE_TREE_ENTRY_STATE */
 EXPORT_SYMBOL_GPL(mas_find_range_rev);
 
 /**
@@ -6388,6 +6481,7 @@ EXPORT_SYMBOL_GPL(mas_find_range_rev);
  *
  * Return: the entry that was erased or %NULL, @mas->index and @mas->last are updated.
  */
+#ifndef CONFIG_RUST_MAPLE_TREE_ENTRY_STATE
 void *mas_erase(struct ma_state *mas)
 {
 	void *entry;
@@ -6419,6 +6513,7 @@ out:
 	mas_destroy(mas);
 	return entry;
 }
+#endif /* CONFIG_RUST_MAPLE_TREE_ENTRY_STATE */
 EXPORT_SYMBOL_GPL(mas_erase);
 
 /**

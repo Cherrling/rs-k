@@ -6,8 +6,9 @@ Wave 7 stage B gate
 Status
 ------
 
-Stage B is pending. Package B1, ``mm-teardown-state``, is complete. Packages
-B2 through B6 and the Stage B gate remain pending.
+Stage B is pending. Packages B1, ``mm-teardown-state``, and B2,
+``maple-tree-entry-state``, are complete. Packages B3 through B6 and the
+Stage B gate remain pending.
 
 Scope
 -----
@@ -30,10 +31,10 @@ Package status
      - Commit
    * - B1
      - ``mm-teardown-state``
-     - Pending stage integration
+     - ``ede87c59a807e2ddb1ef284425b125295a85b0a9``
    * - B2
      - ``maple-tree-entry-state``
-     - Pending
+     - Pending stage integration
    * - B3
      - ``xarray-entry-state``
      - Pending
@@ -73,4 +74,10 @@ defines ``__mmput()`` in Rust, keeps the 15 existing teardown helpers, retains
 the lower-level adapter only when direct entry is disabled, and keeps the
 complete C and C-only paths.
 
-Stage B cannot pass until B2 through B6 complete and the integrated gate runs.
+Package B2 is recorded in :doc:`native-wave7-maple-tree-entry-state`. It
+directly defines fourteen advanced Maple Tree traversal, preallocation, store,
+erase, and cleanup entries in Rust, keeps ten narrow C helpers, removes the
+same-named direct adapters from Native and Production objects, and keeps
+complete fallback and C-only paths.
+
+Stage B cannot pass until B3 through B6 complete and the integrated gate runs.

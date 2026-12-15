@@ -33,8 +33,11 @@ Entry point and ownership
 -------------------------
 
 The public interfaces and their ``EXPORT_SYMBOL_GPL`` classes do not change.
-With this option enabled, the four public reverse functions are ABI adapters
-that call Rust.
+With only this option enabled, the four public reverse functions are C ABI
+adapters that call Rust. With
+``CONFIG_RUST_MAPLE_TREE_ENTRY_STATE`` enabled,
+``rust/kernel/maple_tree_entry_state.rs`` defines them directly and the C
+adapters are absent.
 
 The shared C consumers of ``mas_prev_slot()`` and ``mas_prev_node()`` call
 Rust helpers when the option is enabled. Rust therefore also covers the
@@ -133,7 +136,8 @@ cross-reference warnings outside this document. The checkpatch
 The C-only build used ``CONFIG_RUST=n``. It compiled ``lib/maple_tree.o`` and
 ``lib/tests/maple_tree_prev_kunit.o``.
 
-The Rust image contains ``rust_mas_prev``, ``rust_mas_prev_range``,
+With only this option enabled, the Rust image contains ``rust_mas_prev``,
+``rust_mas_prev_range``,
 ``rust_mas_prev_node``, ``rust_mas_prev_slot``, ``rust_mas_find_rev``, and
 ``rust_mas_find_range_rev``. The four public adapters tail-jump to Rust.
 
@@ -158,3 +162,6 @@ Reopen a retained boundary decision if any of these conditions changes:
   traversal policy.
 
 * A shared C consumer stops using the native Rust reverse helpers.
+
+* Native or Production again defines a selected reverse entry in C after the
+  direct-entry option is enabled.

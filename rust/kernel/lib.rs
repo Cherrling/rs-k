@@ -362,6 +362,8 @@ mod lockref;
 pub mod maple_tree;
 #[cfg(any(CONFIG_RUST_MAPLE_TREE_LOAD, CONFIG_RUST_MAPLE_TREE_WALK))]
 mod maple_tree_core;
+#[cfg(CONFIG_RUST_MAPLE_TREE_ENTRY_STATE)]
+mod maple_tree_entry_state;
 #[cfg(CONFIG_RUST_MAPLE_TREE_FIND)]
 mod maple_tree_find;
 #[cfg(CONFIG_RUST_MAPLE_TREE_LEAF_GAP)]

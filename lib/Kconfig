@@ -463,9 +463,10 @@ config RUST_MAPLE_TREE_NEXT
 	  mas_next_range().
 
 	  Encoded parent metadata, node layout, protected slot access, lockdep
-	  checks, and one-time diagnostics remain in C. The exported C entry
-	  points remain as ABI adapters. The C fallback retains the complete
-	  forward iterator.
+	  checks, and one-time diagnostics remain in C. When direct entry state
+	  is disabled, the exported C entry points remain as ABI adapters. The
+	  direct-entry option defines them in Rust. The C fallback retains the
+	  complete forward iterator.
 
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
@@ -480,9 +481,10 @@ config RUST_MAPLE_TREE_PREV
 	  mas_prev_range(), mas_find_rev(), and mas_find_range_rev().
 
 	  Encoded parent metadata, node layout, protected slot access, lockdep
-	  checks, and one-time diagnostics remain in C. The exported C entry
-	  points remain as ABI adapters. The C fallback retains the complete
-	  reverse iterator.
+	  checks, and one-time diagnostics remain in C. When direct entry state
+	  is disabled, the exported C entry points remain as ABI adapters. The
+	  direct-entry option defines them in Rust. The C fallback retains the
+	  complete reverse iterator.
 
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
@@ -499,8 +501,10 @@ config RUST_MAPLE_TREE_FIND
 	  out-of-range state transitions. It calls the native Rust forward slot
 	  selector for traversal. Encoded parent metadata, node layout,
 	  protected slot access, lockdep checks, and one-time diagnostics remain
-	  in C. The exported C entry points remain as ABI adapters. The C
-	  fallback retains the complete find setup and both public functions.
+	  in C. When direct entry state is disabled, the exported C entry points
+	  remain as ABI adapters. The direct-entry option defines them in Rust.
+	  The C fallback retains the complete find setup and both public
+	  functions.
 
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
@@ -517,9 +521,10 @@ config RUST_MAPLE_TREE_PREALLOC
 	  request calculation, and error reset. Maple node layout, protected
 	  slot access, node-pool allocation, RCU publication, and lockdep
 	  checks remain as explicit boundaries. The node-staging lifecycle has
-	  a separate migration option. The exported C entry point remains as an
-	  ABI adapter. The C fallback retains the complete preallocation
-	  operation.
+	  a separate migration option. When direct entry state is disabled, the
+	  exported C entry point remains as an ABI adapter. The direct-entry
+	  option defines it in Rust. The C fallback retains the complete
+	  preallocation operation.
 
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
@@ -710,6 +715,29 @@ config RUST_MAPLE_TREE_ROOT_STORE
 	  metadata layout, protected slot access, and old-tree destruction.
 	  Split stores, rebalance stores, and root stores are separate migration
 	  units.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
+config RUST_MAPLE_TREE_ENTRY_STATE
+	bool "Rust direct entries for Maple Tree traversal and stores"
+	depends on RUST_MAPLE_TREE_PREV
+	depends on RUST_MAPLE_TREE_PREALLOC
+	depends on RUST_MAPLE_TREE_STORE_ENTRY
+	default y
+	help
+	  Use Rust for the direct definitions of the public advanced Maple Tree
+	  traversal, preallocation, store, erase, and cleanup entries.
+
+	  Rust owns entry dispatch, traversal state transitions, write
+	  preparation, allocation retry, rollback, cleanup, and result
+	  conversion. C retains node layout, encoded-node operations, protected
+	  slot access, locking primitives, tracepoints, diagnostics, and the
+	  lower-level allocation and store strategies.
+
+	  The complete C entry implementations remain available when this option
+	  is disabled. The existing Rust strategy modules remain available as
+	  lower-level internal implementations.
 
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.

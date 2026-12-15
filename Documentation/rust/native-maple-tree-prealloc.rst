@@ -33,8 +33,11 @@ Entry point and ownership
 -------------------------
 
 The public ``mas_preallocate()`` interface and its ``EXPORT_SYMBOL_GPL`` class
-do not change. With this option enabled, the C definition is an ABI adapter
-that calls ``rust_mas_preallocate()``.
+do not change. With only this option enabled, the C definition is an ABI
+adapter that calls ``rust_mas_preallocate()``. With
+``CONFIG_RUST_MAPLE_TREE_ENTRY_STATE`` enabled,
+``rust/kernel/maple_tree_entry_state.rs`` directly defines
+``mas_preallocate()`` and the C adapter is absent.
 
 The Rust production implementation is in
 ``rust/kernel/maple_tree_prealloc.rs``. Rust calls narrow C primitives for the
@@ -135,8 +138,9 @@ cross-reference warnings outside this document.
 The C-only build used ``CONFIG_RUST=n``. It compiled
 ``lib/maple_tree.o`` and ``lib/tests/maple_tree_prealloc_kunit.o``.
 
-The Rust image contains ``rust_mas_preallocate`` and the narrow C helper
-symbols. The ``mas_preallocate`` adapter tail-jumps to Rust.
+With only this option enabled, the Rust image contains
+``rust_mas_preallocate`` and the narrow C helper symbols. The
+``mas_preallocate`` adapter tail-jumps to Rust.
 
 The fallback object contains ``mas_preallocate`` and no Rust preallocation
 symbols. It retains the complete C preallocation operation.
@@ -160,3 +164,6 @@ Reopen a retained boundary decision if any of these conditions changes:
 * A C helper starts to select a write strategy or calculate the node request.
 
 * The C adapter stops forwarding directly to Rust.
+
+* Native or Production again defines ``mas_preallocate()`` in C after the
+  direct-entry option is enabled.

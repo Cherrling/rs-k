@@ -242,6 +242,7 @@ more details.
     native-wave7-vma-region-state
     native-wave7-stage-a
     native-wave7-mm-teardown-state
+    native-wave7-maple-tree-entry-state
     native-wave7-stage-b
     native-wave7-roadmap
     native-wave6-seccomp-filter-state
