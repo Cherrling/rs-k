@@ -183,7 +183,8 @@ review gives these dispositions:
      - mprotect entry and fixup adapters.
    * - ``mm/mmap.c``
      - 2
-     - ``brk`` and ``do_mmap()`` adapters.
+     - Historical ``brk`` and ``do_mmap()`` adapters. Wave 7 removed both.
+       Rust now defines ``do_mmap()`` and the x86 ``brk`` syscall entries.
    * - ``lib/vsprintf.c``
      - 1
      - C caller uses a Rust formatting service.
@@ -209,11 +210,11 @@ the scan. A call site is not a promotion claim. It records whether the C side
 defines a public adapter, performs a primitive call into Rust policy, or acts
 as an intentional consumer bridge.
 
-Public ABI adapter debt
------------------------
+Public ABI adapter status
+-------------------------
 
-The following groups preserve C public or internal ABI adapters while Rust
-owns substantial policy. They are not counted as direct native entries.
+The following groups record remaining C public or internal ABI adapters and
+completed closures. An open adapter is not counted as a direct native entry.
 
 .. list-table::
    :widths: 19 46 35
@@ -222,11 +223,12 @@ owns substantial policy. They are not counted as direct native entries.
    * - Area
      - Adapter boundary
      - Clear condition
-   * - User mapping
-     - ``brk`` and the opaque ``rust_brk`` wrapper. Wave 7 closed
-       ``do_mmap()`` and removed the ``rust_mmap_entry`` wrapper.
-     - Rust exports both public symbols. The C object has no definitions.
-       C keeps only primitive helpers.
+   * - User mapping (closed)
+     - Wave 7 closed ``brk`` and ``do_mmap()``. It removed the opaque
+       ``rust_brk`` and ``rust_mmap_entry`` wrappers.
+     - Rust defines ``do_mmap()``, ``__x64_sys_brk()``, and the optional IA32
+       entry. C has no definition of these production entries. C keeps only
+       helpers and syscall metadata descriptors.
    * - VMA region creation
      - The wrappers documented in :doc:`mmap-region`,
        :doc:`mmap-region-create`, :doc:`mmap-region-setup`,

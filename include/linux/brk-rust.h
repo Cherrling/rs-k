@@ -6,8 +6,7 @@
 #include <linux/mm.h>
 
 struct rust_brk_state;
-
-unsigned long rust_brk(struct rust_brk_state *state);
+struct pt_regs;
 
 #ifdef CONFIG_RUST_BRK
 
@@ -18,6 +17,13 @@ struct rust_brk_state {
 	struct list_head uf;
 };
 
+long __x64_sys_brk(const struct pt_regs *regs);
+#ifdef CONFIG_IA32_EMULATION
+long __ia32_sys_brk(const struct pt_regs *regs);
+#endif
+
+struct mm_struct *rust_helper_brk_current_mm(void);
+void rust_helper_brk_userfault_init(struct rust_brk_state *state);
 int rust_helper_brk_write_lock_killable(struct rust_brk_state *state);
 void rust_helper_brk_write_unlock(struct rust_brk_state *state);
 unsigned long rust_helper_brk_current(struct rust_brk_state *state);
@@ -47,5 +53,27 @@ void rust_helper_brk_userfault_complete(struct rust_brk_state *state);
 void rust_helper_brk_populate(unsigned long start, unsigned long len);
 
 #endif /* CONFIG_RUST_BRK */
+
+#ifdef CONFIG_BRK_ENTRY_STATE_KUNIT_TEST
+
+enum rust_brk_entry_state_test_stage {
+	RUST_BRK_ENTRY_STATE_TEST_ENTRY = 1,
+	RUST_BRK_ENTRY_STATE_TEST_LOCK,
+	RUST_BRK_ENTRY_STATE_TEST_VALIDATE,
+	RUST_BRK_ENTRY_STATE_TEST_SAME_PAGE,
+	RUST_BRK_ENTRY_STATE_TEST_SHRINK,
+	RUST_BRK_ENTRY_STATE_TEST_UNMAP,
+	RUST_BRK_ENTRY_STATE_TEST_EXPAND,
+	RUST_BRK_ENTRY_STATE_TEST_PUBLISH,
+	RUST_BRK_ENTRY_STATE_TEST_POPULATE,
+	RUST_BRK_ENTRY_STATE_TEST_STAGE_COUNT,
+};
+
+void rust_brk_entry_state_test_reset(void);
+void rust_brk_entry_state_test_fail_next(unsigned int stage);
+unsigned int rust_brk_entry_state_test_failures(void);
+unsigned int rust_brk_entry_state_test_count(unsigned int stage);
+
+#endif
 
 #endif /* _LINUX_BRK_RUST_H */

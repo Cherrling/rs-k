@@ -12301,6 +12301,49 @@ Native user mapping entry
   and a clean focused, adjacent, diagnostic, documentation, and production
   boot matrix.
 
+Native program break entry
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-wave7-brk-entry-state`.
+
+  Rust directly defines the production entries ``__x64_sys_brk()`` and
+  ``__ia32_sys_brk()`` for the x86 syscall dispatch paths. Rust decodes each
+  register frame and constructs the private state at the entry. Rust owns
+  minimum break selection, data-limit validation, alignment, the same-page,
+  shrink, and expansion decisions, stack-gap rejection, failure restoration,
+  unlock order, userfaultfd completion, and population selection. C retains
+  the shared state layout, current-mm and VMA projections, mmap locking,
+  range checks, existing VMA expansion and unmap operations, break and
+  population writes, and userfaultfd completion. C also retains trace metadata
+  and error-injection descriptors that reference the Rust entries without
+  defining them. Native and Production Rust objects define both entries.
+  Their C objects contain only undefined metadata references and 22 named
+  helpers. Fallback and C-only objects retain the complete C implementation.
+  ``CONFIG_RUST_BRK`` is limited to x86_64, so other architectures retain the
+  C path.
+
+  Both syscall entries remain unexported. The old internal ``rust_brk``
+  adapter is removed. Automatic Rust GPL exports are suppressed for both
+  entries and the four KUnit controls. An out-of-tree module probe confirms
+  that modpost rejects imports of both entries in Native, Fallback, and
+  Production builds.
+
+  Test: Native, KASAN Native, KCSAN, and PREEMPT_RT with lockdep passed 36
+  focused cases with four expected SMP1 concurrency skips across SMP1 and
+  SMP4. All seven non-production configurations passed the complete userspace
+  ``brk`` suite. Native passed the adjacent ``vma_merge`` and ``vma_unmap``
+  userspace suites and the ``vma_unmap`` KUnit case. All eight ``LLVM=1 W=1``
+  configurations passed. Production SMP1 and SMP4 reached only the expected
+  missing-root panic.
+
+  Risk: A register-width or compatibility-decoding defect can change the
+  requested break. A missing metadata relocation can lose syscall tracing or
+  error injection. A helper that chooses policy or order can prevent rollback
+  or publish a break after a failed mapping operation. The exit condition is
+  one direct Rust definition for each selected entry, no Native or Production
+  C entry, 22 documented helpers, an unchanged non-exported ABI, and a clean
+  focused, adjacent, diagnostic, documentation, and production-boot matrix.
+
 Pending inventory
 -----------------
 

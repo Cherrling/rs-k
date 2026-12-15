@@ -74,3 +74,71 @@ operations without an opaque C projection or policy primitive. The package
 itself exits only when Native and Production contain no C ``do_mmap()``, the
 fallback remains complete, all 45 helpers are documented and tested, and the
 symbol, ABI, focused, adjacent, diagnostic, and production-boot checks pass.
+
+Native program break entry
+--------------------------
+
+:doc:`native-wave7-brk-entry-state` defines the x86 syscall entries in Rust
+and constructs one ``rust_brk_state`` at each entry. Rust delegates only fixed
+address-space operations to C.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - Syscall trace metadata and error-injection descriptors
+     - C ``mm/mmap.c`` with direct references to Rust entries
+     - Trace events and the error-injection whitelist use C section macros
+       and kernel event layouts. The descriptors do not define an entry or
+       select break policy.
+     - Native build with ``FTRACE_SYSCALLS`` and
+       ``FUNCTION_ERROR_INJECTION``, linked symbol and relocation audit,
+       focused boots, and the direct-entry disassembly.
+   * - Current-mm, state-list, and break projections
+     - C ``mm/mmap.c`` with the layout in ``brk-rust.h``
+     - The state contains current task, MM, iterator, and list types. C
+       initializes and projects those retained types. Rust still writes the
+       requested value and owns every policy branch.
+     - invalid-request, growth, shrink, rollback, IA32-entry, and four-worker
+       cases plus Native, Fallback, and C-only userspace suites.
+   * - Mmap locking and address-space policy checks
+     - C ``mm/mmap.c``
+     - A killable mmap write lock and the data-limit, unmapped-range, and
+       locked-memory predicates depend on retained MM locks and task limits.
+       Rust chooses when each operation is required and owns both outcomes.
+     - data-limit rejection, rollback after injected failures, KASAN Native,
+       KCSAN, PREEMPT_RT with lockdep, and the userspace stack-gap and locked
+       expansion cases.
+   * - VMA lookup and fixed expansion and unmap operations
+     - C ``mm/mmap.c`` and existing VMA operations in ``mm/vma.c``
+     - Iterator construction, VMA lookup, gap projection,
+       ``do_brk_flags()``, and aligned unmap depend on retained VMA and
+       maple-tree representations. Rust selects the transition and orders
+       failure restoration, lock release, and completion.
+     - growth, shrink, injected unmap and expansion rollback, four-worker
+       transitions, and adjacent ``vma_merge`` and ``vma_unmap`` suites.
+   * - Break publication, userfaultfd completion, and population
+     - C ``mm/mmap.c``
+     - Exact break writes, list completion, and population use retained MM,
+       userfaultfd, and page-table operations. Rust chooses the value, orders
+       publication after success, and selects population from the retained
+       default policy.
+     - mapping publication and removal, injected rollback, userspace
+       userfaultfd shrink, locked expansion, KASAN Native, KCSAN, and the four
+       worker cases.
+
+Risk: A register-decoding mistake can change the requested break or its
+width. A metadata descriptor can lose tracing or error-injection behavior. A
+policy helper can select the wrong transition or prevent rollback. A
+publication-order mistake can expose a requested break after a failed mapping
+operation.
+
+Exit condition: Remove a row when Rust can own its named operation without
+an opaque C projection or policy primitive. This package exits only when
+Native and Production define both syscall entries in Rust, no C entry remains,
+all 22 helpers and both metadata boundaries are reviewed and tested, the
+fallback remains complete, and the symbol, ABI, focused, adjacent,
+diagnostic, and production-boot checks pass.

@@ -17752,6 +17752,7 @@ F:	Documentation/rust/mremap-to.rst
 F:	Documentation/rust/native-filemap-readahead.rst
 F:	Documentation/rust/native-folio-writeback.rst
 F:	Documentation/rust/native-wave7-boundary-inventory.rst
+F:	Documentation/rust/native-wave7-brk-entry-state.rst
 F:	Documentation/rust/native-wave7-mmap-entry-state.rst
 F:	Documentation/rust/native-wave7-roadmap.rst
 F:	Documentation/rust/native-wave7-stage-a.rst

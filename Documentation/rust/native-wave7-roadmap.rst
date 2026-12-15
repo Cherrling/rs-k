@@ -58,7 +58,7 @@ creation, VMA modification, remapping, and protection changes.
      - Complete
    * - ``brk-entry-state``
      - Direct ``brk`` entry and heap-growth state
-     - Pending
+     - Complete
    * - ``vma-region-state``
      - Direct VMA region creation and installation boundary
      - Pending

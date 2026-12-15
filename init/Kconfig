@@ -2470,13 +2470,14 @@ config RUST_MREMAP_ENTRY
 
 config RUST_BRK
 	bool "Rust orchestration for the brk syscall"
-	depends on RUST && MMU
+	depends on RUST && MMU && X86_64
 	default y
 	help
-	  Use Rust for the production brk() path. Rust owns minimum break
-	  selection, data-limit validation, page-aligned transition selection,
-	  shrink and expansion decisions, stack-gap rejection, lock release,
-	  userfaultfd completion, and population.
+	  Use Rust for the x86_64 production brk() path. Rust directly defines
+	  the native and compatible syscall entries and owns argument decoding,
+	  minimum break selection, data-limit validation, page-aligned
+	  transition selection, shrink and expansion decisions, stack-gap
+	  rejection, lock release, userfaultfd completion, and population.
 
 	  Existing mmap locking, VMA lookup, range checking, VMA expansion and
 	  unmapping, field updates, and population operations remain in C.

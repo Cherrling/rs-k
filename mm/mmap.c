@@ -221,15 +221,25 @@ out:
 }
 #else
 
-SYSCALL_DEFINE1(brk, unsigned long, brk)
-{
-	struct rust_brk_state state = {
-		.mm = current->mm,
-		.brk = brk,
-	};
+/*
+ * Rust directly defines the architecture syscall entries. Keep the trace
+ * metadata and error-injection whitelist here because they use C section
+ * declaration macros.
+ */
+SYSCALL_METADATA(_brk, 1, unsigned long, brk);
+ALLOW_ERROR_INJECTION(__x64_sys_brk, ERRNO);
+#ifdef CONFIG_IA32_EMULATION
+ALLOW_ERROR_INJECTION(__ia32_sys_brk, ERRNO);
+#endif
 
-	INIT_LIST_HEAD(&state.uf);
-	return rust_brk(&state);
+struct mm_struct *rust_helper_brk_current_mm(void)
+{
+	return current->mm;
+}
+
+void rust_helper_brk_userfault_init(struct rust_brk_state *state)
+{
+	INIT_LIST_HEAD(&state->uf);
 }
 
 int

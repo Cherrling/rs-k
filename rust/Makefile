@@ -1059,6 +1059,12 @@ rust_non_gpl_exports := \
 
 # Rust-defined production symbols that must not receive automatic exports.
 rust_unexported_symbols := \
+	__x64_sys_brk \
+	__ia32_sys_brk \
+	rust_brk_entry_state_test_reset \
+	rust_brk_entry_state_test_fail_next \
+	rust_brk_entry_state_test_failures \
+	rust_brk_entry_state_test_count \
 	do_mmap \
 	rust_mmap_entry_state_test_reset \
 	rust_mmap_entry_state_test_fail_next \
