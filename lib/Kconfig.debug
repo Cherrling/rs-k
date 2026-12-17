@@ -6604,6 +6604,20 @@ config KSWAPD_STATE_KUNIT_TEST
 
 	  If unsure, say N.
 
+config COMPACTION_STATE_KUNIT_TEST
+	bool "KUnit Test for native compaction state" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y && RUST_COMPACTION_STATE
+	default KUNIT_ALL_TESTS
+	help
+	  This builds KUnit tests for the direct Rust definitions of the
+	  production compaction entries.
+
+	  The tests cover deferral and suitability policy, entry failure and
+	  rollback, isolation and daemon lifecycle state, and four-worker
+	  concurrency.
+
+	  If unsure, say N.
+
 config LIST_KUNIT_TEST
 	tristate "KUnit Test for Kernel Linked-list structures" if !KUNIT_ALL_TESTS
 	depends on KUNIT

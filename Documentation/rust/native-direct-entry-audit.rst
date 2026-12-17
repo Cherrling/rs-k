@@ -355,6 +355,19 @@ completed closures. An open adapter is not counted as a direct native entry.
        selected entry and retain 79 new narrow helpers plus the completed
        direct-reclaim boundary. Fallback, non-direct KASAN, and C-only retain
        complete C implementations. All six entries remain unexported.
+   * - Compaction suitability and background scan (closed)
+     - ``try_to_compact_pages()``, ``reset_isolation_suitable()``,
+       ``compaction_suitable()``, ``compaction_defer_reset()``,
+       ``compaction_zonelist_suitable()``, ``wakeup_kcompactd()``,
+       ``kcompactd_run()``, and ``kcompactd_stop()``.
+     - Wave 7 directly defines all eight production entries. Rust owns
+       deferral, zone suitability, direct and background scan coordination,
+       migration call order, rollback, proactive scoring, wakeup, and daemon
+       lifecycle. Native and Production C objects have no selected entry and
+       retain 139 narrow layout, query, watermark, cpuset, signal, migration,
+       scheduler, wait, freezer, kthread, PSI, accounting, and tracing
+       helpers. Fallback, non-direct KASAN, and C-only retain complete C
+       implementations. All eight entries remain unexported.
    * - Signal control
      - Inline ``signal_wake_up()``, ``ptrace_signal_wake_up()``,
        ``retarget_shared_pending()``, and ``synchronize_group_exit()``.

@@ -517,6 +517,8 @@ mod gup_pin_state;
 mod direct_reclaim_state;
 #[cfg(CONFIG_RUST_KSWAPD_STATE)]
 mod kswapd_state;
+#[cfg(CONFIG_RUST_COMPACTION_STATE)]
+mod compaction_state;
 #[cfg(CONFIG_RUST_PATH_LOOKUP)]
 mod path_lookup;
 #[cfg(CONFIG_PCI)]

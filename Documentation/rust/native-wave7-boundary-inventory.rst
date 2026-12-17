@@ -893,6 +893,102 @@ unchanged, Fallback and C-only retain complete implementations, and the
 symbol, disassembly, ABI, focused, adjacent, diagnostic, documentation, and
 Production-boot gates pass.
 
+Native compaction state
+-----------------------
+
+:doc:`native-wave7-compaction-state` directly defines
+``try_to_compact_pages()``, ``reset_isolation_suitable()``,
+``compaction_suitable()``, ``compaction_defer_reset()``,
+``compaction_zonelist_suitable()``, ``wakeup_kcompactd()``,
+``kcompactd_run()``, and ``kcompactd_stop()``.
+
+The module owns the private compact-control state machine, rescan and
+migration ordering, node-wide compaction, and kcompactd worker. Rust owns
+deferral lifetime, zone and zonelist suitability, scanner initialization and
+meeting, rollback, proactive scoring, request merging, wait and sleep policy,
+and thread publication and stop.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - Zone, deferral, and pageblock cache state
+     - C zone layout, counters, flags, and scan cache interfaces
+     - Populated checks, PFN bounds, watermark marks, page state, and compact
+       counters and caches use retained zone state. Rust owns compare, update,
+       saturation, reset, restart, cache initialization, and rollback.
+     - deferral policy, suitability, scan setup, failure rollback, KASAN
+       Native, and KCSAN.
+   * - Watermarks, fragmentation, and allocator queries
+     - C allocator, vmstat, free-area, and fragmentation interfaces
+     - Watermark conversion and checks, free and reclaimable counts,
+       fragmentation scores, thresholds, free-area suitability, and CMA
+       fallback use retained allocator state. Rust owns guards, weighting,
+       order loops, threshold comparisons, and result selection.
+     - suitability, zonelist selection, proactive scoring, rollback, and
+       disassembly.
+   * - Zonelist, cpuset, signals, and capture
+     - C allocation context, cpuset, task, signal, reschedule, and capture
+       interfaces
+     - Zonelist iteration, cpuset permission, rescheduling, fatal signals,
+       and capture fields use retained allocator and task ownership. Rust
+       owns traversal, early stop, capture publication and clearing, and
+       failure ordering.
+     - direct compaction, cpuset skip, signal stop, capture, KCSAN, and
+       SMP4.
+   * - Pageblock isolation and migration primitives
+     - C ``mm/compaction.c`` page and block isolation and migration engine
+     - Pageblock selection, LRU and buddy isolation, migration allocation and
+       free callbacks, and migration batches use retained page, LRU, allocator,
+       and lock ownership. Rust owns compact-control policy, rescan, migration
+       calls, capture handling, and retry selection.
+     - scan sequencing, migration failure, rescan, rollback, KASAN Native,
+       KCSAN, and lockdep.
+   * - Free-page rollback and accounting
+     - C page release, vmstat, trace, and invariant interfaces
+     - Releasing isolated free pages, event counts, traces, and invariant
+       checks use retained allocator and instrumentation. Rust owns rollback
+       trigger, cache alignment and monotonic update, final list checks, and
+       result publication.
+     - injected failure, rollback and retry, scan completion, KASAN Native,
+       and disassembly.
+   * - kcompactd scheduling, request, and lifecycle
+     - C node, wait, scheduler, freezer, PSI, kthread, error, and diagnostic
+       interfaces
+     - Request fields, wait barriers, freezable timeout, stop checks, task
+       flags, PSI, node lookup, task creation, error pointers, reporting,
+       wakeup, and stop use retained scheduler state. Rust owns request
+       merging and clearing, node suitability, sleep and proactive decisions,
+       publication, rollback, and final stop.
+     - wakeup, run, stop, failure matrix, rollback and retry, KCSAN,
+       PREEMPT_RT lockdep, and workers.
+   * - Direct symbol and configuration ownership
+     - Rust entry module with C Kconfig, declarations, and fallback
+       implementations
+     - Rust directly defines all eight production entries. C retains complete
+       fallback and C-only implementations and 139 narrow helpers.
+     - eight builds, object and helper audits, three disassemblies, export
+       checks, and external-module probes.
+
+Risk: A deferral or suitability defect can discard a needed retry or start
+compaction without enough free memory. A scan defect can skip or reverse
+cached scanners, repeat a pageblock, miss capture success, or leave migration
+and free-page lists behind. A rollback defect can leak isolated pages, clear
+a newer cache, or report contention after failed migration. A daemon defect
+can merge or clear a live request, sleep after stop, miss a wakeup, retain a
+task flag, or publish an error pointer.
+
+Exit condition: Remove a row when Rust can own the named layout or primitive
+without an opaque projection or unguarded shared access. This package exits
+only when Native and Production directly define all eight production entries,
+the 139 helpers are the complete new C boundary, the original unexported ABI
+remains unchanged, Fallback and C-only retain complete implementations, and
+the symbol, disassembly, ABI, focused, adjacent, diagnostic, documentation,
+and Production-boot gates pass.
+
 Native GUP pin state
 --------------------
 

@@ -12852,6 +12852,56 @@ Native kswapd state
   clean focused, adjacent, diagnostic, object, symbol, ABI, disassembly,
   documentation, and production-boot evidence.
 
+Native compaction state
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-wave7-compaction-state`.
+
+  Rust directly defines ``try_to_compact_pages()``,
+  ``reset_isolation_suitable()``, ``compaction_suitable()``,
+  ``compaction_defer_reset()``, ``compaction_zonelist_suitable()``,
+  ``wakeup_kcompactd()``, ``kcompactd_run()``, and ``kcompactd_stop()``. The
+  module owns allocation-order and zone suitability, deferral transitions,
+  direct zonelist traversal, compact-control initialization, scan and rescan
+  ordering, migration call order, capture success, free-page rollback,
+  proactive scoring, request coalescing, and kcompactd lifecycle and error
+  recovery.
+
+  C retains pageblock and allocator state, watermarks, zone and node
+  accounting, cpuset admission, task and signal gates, page isolation and
+  migration primitives, allocation and locking callbacks, waitqueues,
+  freezable kthread state, PSI, tracing, and vm events. The direct-entry,
+  scan-control, and reclaim packages supply their retained boundaries. This
+  package adds 139 narrow helpers under
+  ``include/linux/compaction-state-rust.h``. Native, KASAN Native, KCSAN,
+  PREEMPT_RT, and Production Rust objects define all eight entries. Their C
+  objects define none of the entries and exactly 139 helpers. Fallback,
+  non-direct KASAN, and C-only retain all eight complete C implementations and
+  zero package helpers. All eight entries remain unexported, with automatic
+  Rust exports suppressed.
+
+  Test: Native, KASAN Native, KCSAN, and PREEMPT_RT with lockdep passed 32
+  focused cases across SMP1 and SMP4 with no diagnostic report. Native SMP4
+  passed 102 adjacent cases and skipped one huge-page case across 19 suites
+  covering direct and background reclaim, MM lifetime, teardown, mapping,
+  VMA, page-table, GUP, and process-VM access behavior. All eight
+  ``LLVM=1 W=1`` configurations passed. Production SMP1 and SMP4 and the
+  KUnit-disabled Fallback, C-only, and KASAN SMP4 starts reached only the
+  expected missing-root panic.
+
+  Risk: A suitability or deferral defect can start compaction with insufficient
+  free memory, emit the wrong trace order, discard a retry, or reset failure
+  state too early. A scan defect can reverse or skip cached scanners, rescan a
+  completed pageblock, miss capture success, or leave migration and free-page
+  lists behind. A rollback defect can leak isolated pages, clear a newer cache
+  position, or publish a contended result after migration failure. A daemon
+  defect can merge or clear a live request, sleep after stop, miss a wakeup,
+  leave a task marker set, or publish a failed thread pointer. The exit
+  condition is eight direct production Rust definitions, no Native or
+  Production C definitions, 139 documented helpers, unchanged unexported
+  linkage, complete fallbacks, and clean focused, adjacent, diagnostic, object,
+  symbol, ABI, disassembly, documentation, and production-boot evidence.
+
 Pending inventory
 -----------------
 

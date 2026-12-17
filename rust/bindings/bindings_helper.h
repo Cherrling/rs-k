@@ -27,12 +27,17 @@
  * headers are set up.
  */
 #include <linux/hrtimer_types.h>
+#ifdef CONFIG_RUST_COMPACTION_STATE
+#include "../../mm/page_alloc.h"
+#include "../../mm/internal.h"
+#endif
 
 #include <linux/acpi.h>
 #include <linux/address-space-state-rust.h>
 #include <linux/alarmtimer-state-rust.h>
 #include <linux/audit-syscall-state-rust.h>
 #include <linux/clocksource-watchdog-state-rust.h>
+#include <linux/compaction-state-rust.h>
 #include <linux/direct-reclaim-state-rust.h>
 #include <linux/kswapd-state-rust.h>
 #include <linux/tick-broadcast-state-rust.h>

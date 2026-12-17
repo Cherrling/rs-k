@@ -24,6 +24,7 @@
 #include <linux/page_owner.h>
 #include <linux/psi.h>
 #include <linux/cpuset.h>
+#include <linux/compaction-state-rust.h>
 #include "page_alloc.h"
 #include "internal.h"
 
@@ -119,6 +120,7 @@ static unsigned long release_free_list(struct list_head *freepages)
 /* Do not skip compaction more than 64 times */
 #define COMPACT_MAX_DEFER_SHIFT 6
 
+#ifndef CONFIG_RUST_COMPACTION_STATE
 /*
  * Compaction is deferred when compaction fails to result in a page
  * allocation success. 1 << compact_defer_shift, compactions are skipped up
@@ -184,6 +186,7 @@ static bool compaction_restarting(struct zone *zone, int order)
 	return zone->compact_defer_shift == COMPACT_MAX_DEFER_SHIFT &&
 		zone->compact_considered >= 1UL << zone->compact_defer_shift;
 }
+#endif /* CONFIG_RUST_COMPACTION_STATE */
 
 /* Returns true if the pageblock should be scanned for pages to isolate. */
 static inline bool isolation_suitable(struct compact_control *cc,
@@ -347,7 +350,7 @@ __reset_isolation_pfn(struct zone *zone, unsigned long pfn, bool check_source,
  * should be skipped for page isolation when the migrate and free page scanner
  * meet.
  */
-static void __reset_isolation_suitable(struct zone *zone)
+static void reset_isolation_suitable_scan(struct zone *zone)
 {
 	unsigned long migrate_pfn = zone->zone_start_pfn;
 	unsigned long free_pfn = zone_end_pfn(zone) - 1;
@@ -355,12 +358,6 @@ static void __reset_isolation_suitable(struct zone *zone)
 	unsigned long reset_free = migrate_pfn;
 	bool source_set = false;
 	bool free_set = false;
-
-	/* Only flush if a full compaction finished recently */
-	if (!zone->compact_blockskip_flush)
-		return;
-
-	zone->compact_blockskip_flush = false;
 
 	/*
 	 * Walk the zone and update pageblock skip information. Source looks
@@ -400,6 +397,17 @@ static void __reset_isolation_suitable(struct zone *zone)
 	}
 }
 
+#ifndef CONFIG_RUST_COMPACTION_STATE
+static void __reset_isolation_suitable(struct zone *zone)
+{
+	/* Only flush if a full compaction finished recently */
+	if (!zone->compact_blockskip_flush)
+		return;
+
+	zone->compact_blockskip_flush = false;
+	reset_isolation_suitable_scan(zone);
+}
+
 void reset_isolation_suitable(pg_data_t *pgdat)
 {
 	int zoneid;
@@ -412,6 +420,12 @@ void reset_isolation_suitable(pg_data_t *pgdat)
 		__reset_isolation_suitable(zone);
 	}
 }
+#else /* CONFIG_RUST_COMPACTION_STATE */
+void rust_helper_compaction_reset_zone_isolation(struct zone *zone)
+{
+	reset_isolation_suitable_scan(zone);
+}
+#endif /* CONFIG_RUST_COMPACTION_STATE */
 
 /*
  * Sets the pageblock skip bit if it was clear. Note that this is a hint as
@@ -2206,6 +2220,7 @@ static bool kswapd_is_running(pg_data_t *pgdat)
 	return running;
 }
 
+#ifndef CONFIG_RUST_COMPACTION_STATE
 /*
  * A zone's fragmentation score is the external fragmentation wrt to the
  * COMPACTION_HPAGE_ORDER. It returns a value in the range [0, 100].
@@ -2907,6 +2922,7 @@ enum compact_result try_to_compact_pages(gfp_t gfp_mask, unsigned int order,
 
 	return rc;
 }
+#endif /* CONFIG_RUST_COMPACTION_STATE */
 
 /*
  * compact_node() - compact all zones within a node
@@ -2921,6 +2937,9 @@ enum compact_result try_to_compact_pages(gfp_t gfp_mask, unsigned int order,
  */
 static int compact_node(pg_data_t *pgdat, bool proactive)
 {
+#ifdef CONFIG_RUST_COMPACTION_STATE
+	return rust_compaction_compact_node(pgdat, proactive);
+#else
 	int zoneid;
 	struct zone *zone;
 	struct compact_control cc = {
@@ -2953,6 +2972,7 @@ static int compact_node(pg_data_t *pgdat, bool proactive)
 	}
 
 	return 0;
+#endif /* CONFIG_RUST_COMPACTION_STATE */
 }
 
 /* Compact all zones of all nodes in the system */
@@ -3049,6 +3069,7 @@ void compaction_unregister_node(struct node *node)
 }
 #endif /* CONFIG_SYSFS && CONFIG_NUMA */
 
+#ifndef CONFIG_RUST_COMPACTION_STATE
 static inline bool kcompactd_work_requested(pg_data_t *pgdat)
 {
 	return pgdat->kcompactd_max_order > 0 || kthread_should_stop() ||
@@ -3292,6 +3313,818 @@ void __meminit kcompactd_stop(int nid)
 		NODE_DATA(nid)->kcompactd = NULL;
 	}
 }
+#endif /* CONFIG_RUST_COMPACTION_STATE */
+
+#ifdef CONFIG_RUST_COMPACTION_STATE
+int rust_helper_compaction_hpage_order(void)
+{
+	return COMPACTION_HPAGE_ORDER;
+}
+
+unsigned int rust_helper_compaction_alloc_wmark_min(void)
+{
+	return ALLOC_WMARK_MIN;
+}
+
+unsigned int rust_helper_compaction_alloc_wmark_high(void)
+{
+	return ALLOC_WMARK_HIGH;
+}
+
+unsigned int rust_helper_compaction_alloc_wmark_mask(void)
+{
+	return ALLOC_WMARK_MASK;
+}
+
+unsigned int rust_helper_compaction_alloc_cma(void)
+{
+	return ALLOC_CMA;
+}
+
+long rust_helper_compaction_max_schedule_timeout(void)
+{
+	return MAX_SCHEDULE_TIMEOUT;
+}
+
+unsigned long rust_helper_compaction_msecs_to_jiffies(unsigned int msecs)
+{
+	return msecs_to_jiffies(msecs);
+}
+
+unsigned long rust_helper_compaction_compact_gap(int order)
+{
+	return compact_gap(order);
+}
+
+unsigned long rust_helper_compaction_mul_div(unsigned long value,
+					     unsigned long factor,
+					     unsigned long divisor)
+{
+	return div64_ul(value * factor, divisor);
+}
+
+struct zone *rust_helper_compaction_zone_at(pg_data_t *pgdat, int index)
+{
+	return &pgdat->node_zones[index];
+}
+
+bool rust_helper_compaction_populated_zone(struct zone *zone)
+{
+	return populated_zone(zone);
+}
+
+unsigned long rust_helper_compaction_zone_start_pfn(struct zone *zone)
+{
+	return zone->zone_start_pfn;
+}
+
+unsigned long rust_helper_compaction_zone_end_pfn(struct zone *zone)
+{
+	return zone_end_pfn(zone);
+}
+
+pg_data_t *rust_helper_compaction_zone_pgdat(struct zone *zone)
+{
+	return zone->zone_pgdat;
+}
+
+int rust_helper_compaction_pgdat_nr_zones(pg_data_t *pgdat)
+{
+	return pgdat->nr_zones;
+}
+
+int rust_helper_compaction_pgdat_id(pg_data_t *pgdat)
+{
+	return pgdat->node_id;
+}
+
+unsigned long rust_helper_compaction_zone_present_pages(struct zone *zone)
+{
+	return zone->present_pages;
+}
+
+unsigned long rust_helper_compaction_node_present_pages(pg_data_t *pgdat)
+{
+	return pgdat->node_present_pages;
+}
+
+unsigned long rust_helper_compaction_min_wmark_pages(struct zone *zone)
+{
+	return min_wmark_pages(zone);
+}
+
+unsigned long rust_helper_compaction_low_wmark_pages(struct zone *zone)
+{
+	return low_wmark_pages(zone);
+}
+
+unsigned long rust_helper_compaction_high_wmark_pages(struct zone *zone)
+{
+	return high_wmark_pages(zone);
+}
+
+unsigned long rust_helper_compaction_wmark_pages(struct zone *zone,
+						 unsigned int alloc_flags)
+{
+	return wmark_pages(zone, alloc_flags & ALLOC_WMARK_MASK);
+}
+
+bool rust_helper_compaction_zone_watermark_ok(struct zone *zone, int order,
+					      unsigned long mark,
+					      int highest_zoneidx,
+					      unsigned int alloc_flags,
+					      unsigned long free_pages)
+{
+	return __zone_watermark_ok(zone, order, mark, highest_zoneidx,
+				   alloc_flags, free_pages);
+}
+
+unsigned long rust_helper_compaction_zone_page_state(struct zone *zone,
+						     int item)
+{
+	return zone_page_state(zone, item);
+}
+
+unsigned long rust_helper_compaction_zone_page_state_snapshot(struct zone *zone,
+							      int item)
+{
+	return zone_page_state_snapshot(zone, item);
+}
+
+unsigned long rust_helper_compaction_zone_reclaimable_pages(struct zone *zone)
+{
+	return zone_reclaimable_pages(zone);
+}
+
+bool rust_helper_compaction_defrag_mode(void)
+{
+	return defrag_mode;
+}
+
+bool rust_helper_compaction_cpuset_zone_allowed(struct zone *zone,
+						unsigned int alloc_flags,
+						gfp_t gfp_mask)
+{
+	if (!cpusets_enabled() || !(alloc_flags & ALLOC_CPUSET))
+		return true;
+
+	return __cpuset_zone_allowed(zone, gfp_mask);
+}
+
+bool rust_helper_compaction_kswapd_running(pg_data_t *pgdat)
+{
+	return kswapd_is_running(pgdat);
+}
+
+struct zone *
+rust_helper_compaction_zonelist_zone(const struct alloc_context *ac,
+				     unsigned int position)
+{
+	struct zoneref *z;
+	struct zone *zone;
+	unsigned int index = 0;
+
+	for_each_zone_zonelist_nodemask(zone, z, ac->zonelist,
+					ac->highest_zoneidx, ac->nodemask) {
+		if (index++ == position)
+			return zone;
+	}
+
+	return NULL;
+}
+
+int rust_helper_compaction_alloc_context_highest(const struct alloc_context *ac)
+{
+	return ac->highest_zoneidx;
+}
+
+bool rust_helper_compaction_gfp_allowed(gfp_t gfp_mask)
+{
+	return gfp_compaction_allowed(gfp_mask);
+}
+
+int rust_helper_compaction_gfp_migratetype(gfp_t gfp_mask)
+{
+	return gfp_migratetype(gfp_mask);
+}
+
+bool rust_helper_compaction_need_resched(void)
+{
+	return need_resched();
+}
+
+bool rust_helper_compaction_fatal_signal_pending(void)
+{
+	return fatal_signal_pending(current);
+}
+
+bool rust_helper_compaction_free_area_suitable(struct zone *zone, int order,
+					       int migratetype)
+{
+	struct free_area *area = &zone->free_area[order];
+
+	if (!free_area_empty(area, migratetype))
+		return true;
+
+#ifdef CONFIG_CMA
+	if (migratetype == MIGRATE_MOVABLE &&
+	    !free_area_empty(area, MIGRATE_CMA))
+		return true;
+#endif
+
+	return find_suitable_fallback(area, order, migratetype, true, NULL) ==
+	       FALLBACK_FOUND;
+}
+
+int rust_helper_compaction_fragmentation_index(struct zone *zone, int order)
+{
+	return fragmentation_index(zone, order);
+}
+
+unsigned int rust_helper_compaction_extfrag_for_order(struct zone *zone,
+						      unsigned int order)
+{
+	return extfrag_for_order(zone, order);
+}
+
+int rust_helper_compaction_extfrag_threshold(void)
+{
+	return sysctl_extfrag_threshold;
+}
+
+unsigned int rust_helper_compaction_proactiveness(void)
+{
+	return sysctl_compaction_proactiveness;
+}
+
+int rust_helper_compaction_compact_considered(struct zone *zone)
+{
+	return zone->compact_considered;
+}
+
+void rust_helper_compaction_set_compact_considered(struct zone *zone, int value)
+{
+	zone->compact_considered = value;
+}
+
+int rust_helper_compaction_compact_defer_shift(struct zone *zone)
+{
+	return zone->compact_defer_shift;
+}
+
+void rust_helper_compaction_set_compact_defer_shift(struct zone *zone,
+						    int value)
+{
+	zone->compact_defer_shift = value;
+}
+
+int rust_helper_compaction_compact_order_failed(struct zone *zone)
+{
+	return zone->compact_order_failed;
+}
+
+void rust_helper_compaction_set_compact_order_failed(struct zone *zone,
+						     int value)
+{
+	zone->compact_order_failed = value;
+}
+
+unsigned long rust_helper_compaction_cached_migrate(struct zone *zone,
+						    bool sync)
+{
+	return zone->compact_cached_migrate_pfn[sync];
+}
+
+void rust_helper_compaction_set_cached_migrate(struct zone *zone, bool sync,
+					       unsigned long pfn)
+{
+	zone->compact_cached_migrate_pfn[sync] = pfn;
+}
+
+unsigned long rust_helper_compaction_cached_free(struct zone *zone)
+{
+	return zone->compact_cached_free_pfn;
+}
+
+void rust_helper_compaction_set_cached_free(struct zone *zone,
+					    unsigned long pfn)
+{
+	zone->compact_cached_free_pfn = pfn;
+}
+
+unsigned long rust_helper_compaction_init_migrate(struct zone *zone)
+{
+	return zone->compact_init_migrate_pfn;
+}
+
+bool rust_helper_compaction_blockskip_flush(struct zone *zone)
+{
+	return zone->compact_blockskip_flush;
+}
+
+void rust_helper_compaction_set_blockskip_flush(struct zone *zone, bool flush)
+{
+	zone->compact_blockskip_flush = flush;
+}
+
+void rust_helper_compaction_reset_cached_positions(struct zone *zone)
+{
+	reset_cached_positions(zone);
+}
+
+void rust_helper_compaction_trace_defer(struct zone *zone, int order)
+{
+	trace_mm_compaction_defer_compaction(zone, order);
+}
+
+void rust_helper_compaction_trace_deferred(struct zone *zone, int order)
+{
+	trace_mm_compaction_deferred(zone, order);
+}
+
+void rust_helper_compaction_trace_defer_reset(struct zone *zone, int order)
+{
+	trace_mm_compaction_defer_reset(zone, order);
+}
+
+void rust_helper_compaction_control_init(
+	struct compact_control *cc, struct zone *zone, int order,
+	int search_order, gfp_t gfp_mask, int mode, unsigned int alloc_flags,
+	int highest_zoneidx, bool direct_compaction, bool proactive_compaction,
+	bool whole_zone, bool ignore_skip_hint, bool ignore_block_suitable,
+	bool alloc_contig)
+{
+	int index;
+
+	memset(cc, 0, sizeof(*cc));
+	for (index = 0; index < NR_PAGE_ORDERS; index++)
+		INIT_LIST_HEAD(&cc->freepages[index]);
+	INIT_LIST_HEAD(&cc->migratepages);
+
+	cc->zone = zone;
+	cc->order = order;
+	cc->search_order = search_order;
+	cc->gfp_mask = gfp_mask;
+	cc->mode = mode;
+	cc->alloc_flags = alloc_flags;
+	cc->highest_zoneidx = highest_zoneidx;
+	cc->direct_compaction = direct_compaction;
+	cc->proactive_compaction = proactive_compaction;
+	cc->whole_zone = whole_zone;
+	cc->ignore_skip_hint = ignore_skip_hint;
+	cc->ignore_block_suitable = ignore_block_suitable;
+	cc->alloc_contig = alloc_contig;
+}
+
+void rust_helper_compaction_prepare_scan(struct compact_control *cc,
+					 struct zone *zone, int migratetype)
+{
+	int order;
+
+	cc->zone = zone;
+	cc->total_migrate_scanned = 0;
+	cc->total_free_scanned = 0;
+	cc->nr_migratepages = 0;
+	cc->nr_freepages = 0;
+	for (order = 0; order < NR_PAGE_ORDERS; order++)
+		INIT_LIST_HEAD(&cc->freepages[order]);
+	INIT_LIST_HEAD(&cc->migratepages);
+	cc->migratetype = migratetype;
+}
+
+struct zone *
+rust_helper_compaction_control_zone(const struct compact_control *cc)
+{
+	return cc->zone;
+}
+
+void rust_helper_compaction_set_control_zone(struct compact_control *cc,
+					     struct zone *zone)
+{
+	cc->zone = zone;
+}
+
+int rust_helper_compaction_control_order(const struct compact_control *cc)
+{
+	return cc->order;
+}
+
+int rust_helper_compaction_control_mode(const struct compact_control *cc)
+{
+	return cc->mode;
+}
+
+gfp_t rust_helper_compaction_control_gfp(const struct compact_control *cc)
+{
+	return cc->gfp_mask;
+}
+
+unsigned int
+rust_helper_compaction_control_alloc_flags(const struct compact_control *cc)
+{
+	return cc->alloc_flags;
+}
+
+int rust_helper_compaction_control_highest(const struct compact_control *cc)
+{
+	return cc->highest_zoneidx;
+}
+
+bool rust_helper_compaction_control_direct(const struct compact_control *cc)
+{
+	return cc->direct_compaction;
+}
+
+bool rust_helper_compaction_control_ignore_skip(const struct compact_control *cc)
+{
+	return cc->ignore_skip_hint;
+}
+
+bool rust_helper_compaction_control_proactive(const struct compact_control *cc)
+{
+	return cc->proactive_compaction;
+}
+
+bool rust_helper_compaction_control_whole(const struct compact_control *cc)
+{
+	return cc->whole_zone;
+}
+
+void rust_helper_compaction_set_control_whole(struct compact_control *cc,
+					      bool whole)
+{
+	cc->whole_zone = whole;
+}
+
+bool rust_helper_compaction_control_finish(const struct compact_control *cc)
+{
+	return cc->finish_pageblock;
+}
+
+void rust_helper_compaction_set_control_finish(struct compact_control *cc,
+					       bool finish)
+{
+	cc->finish_pageblock = finish;
+}
+
+bool rust_helper_compaction_control_contended(const struct compact_control *cc)
+{
+	return cc->contended;
+}
+
+unsigned int
+rust_helper_compaction_control_nr_migrate(const struct compact_control *cc)
+{
+	return cc->nr_migratepages;
+}
+
+void rust_helper_compaction_set_control_nr_migrate(struct compact_control *cc,
+						   unsigned int value)
+{
+	cc->nr_migratepages = value;
+}
+
+unsigned int
+rust_helper_compaction_control_nr_free(const struct compact_control *cc)
+{
+	return cc->nr_freepages;
+}
+
+void rust_helper_compaction_set_control_nr_free(struct compact_control *cc,
+						unsigned int value)
+{
+	cc->nr_freepages = value;
+}
+
+unsigned long
+rust_helper_compaction_control_migrate_pfn(const struct compact_control *cc)
+{
+	return cc->migrate_pfn;
+}
+
+void rust_helper_compaction_set_control_migrate_pfn(struct compact_control *cc,
+						    unsigned long value)
+{
+	cc->migrate_pfn = value;
+}
+
+void rust_helper_compaction_set_control_free_pfn(struct compact_control *cc,
+						 unsigned long value)
+{
+	cc->free_pfn = value;
+}
+
+unsigned long
+rust_helper_compaction_control_total_migrate(const struct compact_control *cc)
+{
+	return cc->total_migrate_scanned;
+}
+
+unsigned long
+rust_helper_compaction_control_total_free(const struct compact_control *cc)
+{
+	return cc->total_free_scanned;
+}
+
+void rust_helper_compaction_set_control_fast_start(struct compact_control *cc,
+						   unsigned long pfn)
+{
+	cc->fast_start_pfn = pfn;
+}
+
+int rust_helper_compaction_control_migratetype(const struct compact_control *cc)
+{
+	return cc->migratetype;
+}
+
+bool rust_helper_compaction_control_migrate_empty(
+	const struct compact_control *cc)
+{
+	return list_empty(&cc->migratepages);
+}
+
+bool rust_helper_compaction_scanners_met(const struct compact_control *cc)
+{
+	return compact_scanners_met((struct compact_control *)cc);
+}
+
+unsigned long rust_helper_compaction_pageblock_start(unsigned long pfn)
+{
+	return pageblock_start_pfn(pfn);
+}
+
+unsigned long rust_helper_compaction_block_start(unsigned long pfn, int order)
+{
+	return block_start_pfn(pfn, order);
+}
+
+bool rust_helper_compaction_pageblock_aligned(unsigned long pfn)
+{
+	return pageblock_aligned(pfn);
+}
+
+int rust_helper_compaction_isolate_migrate(struct compact_control *cc)
+{
+	return isolate_migratepages(cc);
+}
+
+int rust_helper_compaction_migrate_pages(struct compact_control *cc,
+					 unsigned int *nr_succeeded)
+{
+	return migrate_pages(&cc->migratepages, compaction_alloc,
+			     compaction_free, (unsigned long)cc, cc->mode,
+			     MR_COMPACTION, nr_succeeded);
+}
+
+void rust_helper_compaction_putback_pages(struct compact_control *cc)
+{
+	putback_movable_pages(&cc->migratepages);
+}
+
+unsigned long
+rust_helper_compaction_release_free_pages(struct compact_control *cc)
+{
+	return release_free_list(cc->freepages);
+}
+
+void rust_helper_compaction_vm_bug_on(bool condition)
+{
+	VM_BUG_ON(condition);
+}
+
+void rust_helper_compaction_trace_begin(struct compact_control *cc,
+					unsigned long start_pfn,
+					unsigned long end_pfn, bool sync)
+{
+	trace_mm_compaction_begin(cc, start_pfn, end_pfn, sync);
+}
+
+void rust_helper_compaction_trace_end(struct compact_control *cc,
+				      unsigned long start_pfn,
+				      unsigned long end_pfn, bool sync,
+				      int result)
+{
+	trace_mm_compaction_end(cc, start_pfn, end_pfn, sync, result);
+}
+
+void rust_helper_compaction_trace_migrate(unsigned int nr_migratepages,
+					  unsigned int nr_succeeded)
+{
+	trace_mm_compaction_migratepages(nr_migratepages, nr_succeeded);
+}
+
+void rust_helper_compaction_trace_finished(struct zone *zone, int order,
+					   int result)
+{
+	trace_mm_compaction_finished(zone, order, result);
+}
+
+void rust_helper_compaction_trace_suitable(struct zone *zone, int order,
+					   int result)
+{
+	trace_mm_compaction_suitable(zone, order, result);
+}
+
+void rust_helper_compaction_trace_try(int order, gfp_t gfp_mask, int priority)
+{
+	trace_mm_compaction_try_to_compact_pages(order, gfp_mask, priority);
+}
+
+void rust_helper_compaction_lru_add_drain(void)
+{
+	lru_add_drain();
+}
+
+void rust_helper_compaction_lru_add_drain_zone(struct zone *zone)
+{
+	lru_add_drain_cpu_zone(zone);
+}
+
+void rust_helper_compaction_drain_all_pages(struct zone *zone)
+{
+	drain_all_pages(zone);
+}
+
+void rust_helper_compaction_set_capture_zone(struct capture_control *capc,
+					     struct zone *zone)
+{
+	WRITE_ONCE(capc->zone, zone);
+}
+
+struct page *
+rust_helper_compaction_capture_page(const struct capture_control *capc)
+{
+	return READ_ONCE(capc->page);
+}
+
+void rust_helper_compaction_count_migrate_scanned(unsigned long delta)
+{
+	count_compact_events(COMPACTMIGRATE_SCANNED, delta);
+}
+
+void rust_helper_compaction_count_free_scanned(unsigned long delta)
+{
+	count_compact_events(COMPACTFREE_SCANNED, delta);
+}
+
+void rust_helper_compaction_count_kcompactd_wake(void)
+{
+	count_compact_event(KCOMPACTD_WAKE);
+}
+
+void rust_helper_compaction_count_kcompactd_migrate(unsigned long delta)
+{
+	count_compact_events(KCOMPACTD_MIGRATE_SCANNED, delta);
+}
+
+void rust_helper_compaction_count_kcompactd_free(unsigned long delta)
+{
+	count_compact_events(KCOMPACTD_FREE_SCANNED, delta);
+}
+
+int rust_helper_compaction_request_order(pg_data_t *pgdat)
+{
+	return pgdat->kcompactd_max_order;
+}
+
+void rust_helper_compaction_set_request_order(pg_data_t *pgdat, int order)
+{
+	pgdat->kcompactd_max_order = order;
+}
+
+int rust_helper_compaction_request_highest(pg_data_t *pgdat)
+{
+	return pgdat->kcompactd_highest_zoneidx;
+}
+
+void rust_helper_compaction_set_request_highest(pg_data_t *pgdat, int highest)
+{
+	pgdat->kcompactd_highest_zoneidx = highest;
+}
+
+bool rust_helper_compaction_request_trigger(pg_data_t *pgdat)
+{
+	return pgdat->proactive_compact_trigger;
+}
+
+void rust_helper_compaction_set_request_trigger(pg_data_t *pgdat, bool trigger)
+{
+	pgdat->proactive_compact_trigger = trigger;
+}
+
+struct task_struct *rust_helper_compaction_task(pg_data_t *pgdat)
+{
+	return pgdat->kcompactd;
+}
+
+void rust_helper_compaction_set_task(pg_data_t *pgdat, struct task_struct *task)
+{
+	pgdat->kcompactd = task;
+}
+
+pg_data_t *rust_helper_compaction_node_data(int nid)
+{
+	return NODE_DATA(nid);
+}
+
+struct task_struct *
+rust_helper_compaction_create_task(pg_data_t *pgdat, int nid,
+				   rust_compaction_thread_fn threadfn)
+{
+	return kthread_create_on_node(threadfn, pgdat, nid, "kcompactd%d", nid);
+}
+
+void rust_helper_compaction_wake_task(struct task_struct *task)
+{
+	wake_up_process(task);
+}
+
+void rust_helper_compaction_stop_task(struct task_struct *task)
+{
+	kthread_stop(task);
+}
+
+bool rust_helper_compaction_task_is_err(const struct task_struct *task)
+{
+	return IS_ERR(task);
+}
+
+void rust_helper_compaction_report_create_error(int nid,
+						const struct task_struct *task)
+{
+	pr_err("Failed to start kcompactd on node %d\n", nid);
+}
+
+void rust_helper_compaction_set_task_flags(void)
+{
+	current->flags |= PF_KCOMPACTD;
+}
+
+void rust_helper_compaction_clear_task_flags(void)
+{
+	current->flags &= ~PF_KCOMPACTD;
+}
+
+bool rust_helper_compaction_task_has_flags(void)
+{
+	return current->flags & PF_KCOMPACTD;
+}
+
+void rust_helper_compaction_set_freezable(void)
+{
+	set_freezable();
+}
+
+bool rust_helper_compaction_should_stop(void)
+{
+	return kthread_should_stop();
+}
+
+long rust_helper_compaction_wait_freezable(
+	pg_data_t *pgdat, long timeout,
+	rust_compaction_wait_condition condition, void *data)
+{
+	return wait_event_freezable_timeout(pgdat->kcompactd_wait,
+					    condition(data), timeout);
+}
+
+bool rust_helper_compaction_wait_has_sleeper(pg_data_t *pgdat)
+{
+	return wq_has_sleeper(&pgdat->kcompactd_wait);
+}
+
+void rust_helper_compaction_wake_wait(pg_data_t *pgdat)
+{
+	wake_up_interruptible(&pgdat->kcompactd_wait);
+}
+
+void rust_helper_compaction_psi_enter(unsigned long *flags)
+{
+	psi_memstall_enter(flags);
+}
+
+void rust_helper_compaction_psi_leave(unsigned long *flags)
+{
+	psi_memstall_leave(flags);
+}
+
+void rust_helper_compaction_trace_kcompactd_wake(int nid, int order,
+						 int highest)
+{
+	trace_mm_compaction_kcompactd_wake(nid, order, highest);
+}
+
+void rust_helper_compaction_trace_kcompactd_sleep(int nid)
+{
+	trace_mm_compaction_kcompactd_sleep(nid);
+}
+
+void rust_helper_compaction_trace_wakeup_kcompactd(int nid, int order,
+						   int highest)
+{
+	trace_mm_compaction_wakeup_kcompactd(nid, order, highest);
+}
+#endif /* CONFIG_RUST_COMPACTION_STATE */
 
 static int proc_dointvec_minmax_warn_RT_change(const struct ctl_table *table,
 		int write, void *buffer, size_t *lenp, loff_t *ppos)

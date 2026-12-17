@@ -127,7 +127,7 @@ NUMA policy, and OOM selection state.
      - Complete
    * - ``compaction-state``
      - Compaction scan, migration, and rollback state
-     - Pending
+     - Complete
    * - ``hugepage-split-state``
      - Huge-page split admission and publication state
      - Pending

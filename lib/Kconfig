@@ -848,6 +848,28 @@ config RUST_KSWAPD_STATE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_COMPACTION_STATE
+	bool "Rust compaction state"
+	depends on RUST_KSWAPD_STATE && COMPACTION
+	default y
+	help
+	  Use Rust for the direct definitions of the compaction suitability,
+	  direct scan, deferral, isolation reset, wakeup, and daemon lifecycle
+	  entries.
+
+	  Rust owns zone selection, deferral lifetime, compact-control policy,
+	  scan and rescan order, migration call sequencing, free-page rollback,
+	  proactive scoring, wait and sleep transitions, and kcompactd
+	  creation, wake, stop, and rollback. C retains pageblock isolation,
+	  page migration and allocation, locks, watermarks, scheduler, and
+	  accounting primitives.
+
+	  The complete C implementations remain available when this option is
+	  disabled.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_PERCPU_REFCOUNT
 	bool "Rust implementation of percpu_ref() state"
 	depends on RUST

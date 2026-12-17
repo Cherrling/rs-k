@@ -1237,6 +1237,23 @@ rust_unexported_symbols := \
 	rust_kswapd_state_test_run \
 	rust_kswapd_state_test_policy \
 	rust_kswapd_state_test_task_state_clear \
+	try_to_compact_pages \
+	reset_isolation_suitable \
+	compaction_suitable \
+	compaction_defer_reset \
+	compaction_zonelist_suitable \
+	wakeup_kcompactd \
+	kcompactd_run \
+	kcompactd_stop \
+	rust_compaction_compact_node \
+	rust_compaction_state_test_reset \
+	rust_compaction_state_test_fail_next \
+	rust_compaction_state_test_fail_stage \
+	rust_compaction_state_test_failures \
+	rust_compaction_state_test_count \
+	rust_compaction_state_test_run \
+	rust_compaction_state_test_policy \
+	rust_compaction_state_test_task_state_clear \
 	do_xdp_generic \
 	generic_xdp_tx \
 	rust_xdp_action_test_plan \
