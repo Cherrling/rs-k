@@ -145,7 +145,7 @@ configuration cannot enable the package or verify direct Rust entries in all
 eight build classes. ``mlock-state`` closes a separate Stage C reclaim and
 memory-policy boundary and preserves the required package count.
 
-The Stage C gate runs after all six packages complete.
+The integrated Stage C gate is recorded in :doc:`native-wave7-stage-c`.
 
 Stage D: RCU and concurrency core
 ---------------------------------
