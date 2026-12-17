@@ -906,6 +906,52 @@ static void rcu_exp_print_detail_task_stall_rnp(struct rcu_node *rnp)
 
 #endif /* #else #ifdef CONFIG_PREEMPT_RCU */
 
+#ifdef CONFIG_RUST_RCU_GP_STATE
+
+unsigned long rust_helper_rcu_gp_exp_snapshot(void)
+{
+	return rcu_exp_gp_seq_snap();
+}
+
+bool rust_helper_rcu_gp_exp_funnel(unsigned long oldstate)
+{
+	return exp_funnel_lock(oldstate);
+}
+
+bool rust_helper_rcu_gp_exp_direct_needed(void)
+{
+	return rcu_scheduler_active == RCU_SCHEDULER_INIT ||
+	       !rcu_exp_worker_started();
+}
+
+void rust_helper_rcu_gp_exp_direct_run(unsigned long oldstate)
+{
+	struct rcu_node *rnp = rcu_get_root();
+
+	rcu_exp_sel_wait_wake(oldstate);
+	wait_event(rnp->exp_wq[rcu_seq_ctr(oldstate) & 0x3],
+		   sync_exp_work_done(oldstate));
+}
+
+void rust_helper_rcu_gp_exp_queue_wait(unsigned long oldstate)
+{
+	struct rcu_exp_work rew;
+	struct rcu_node *rnp;
+
+	rew.rew_s = oldstate;
+	synchronize_rcu_expedited_queue_work(&rew);
+	rnp = rcu_get_root();
+	wait_event(rnp->exp_wq[rcu_seq_ctr(oldstate) & 0x3],
+		   sync_exp_work_done(oldstate));
+}
+
+void rust_helper_rcu_gp_exp_unlock(void)
+{
+	mutex_unlock(&rcu_state.exp_mutex);
+}
+
+#endif /* CONFIG_RUST_RCU_GP_STATE */
+
 /**
  * synchronize_rcu_expedited - Brute-force RCU grace period
  *
@@ -926,6 +972,7 @@ static void rcu_exp_print_detail_task_stall_rnp(struct rcu_node *rnp)
  *
  * This has the same semantics as (but is more brutal than) synchronize_rcu().
  */
+#ifndef CONFIG_RUST_RCU_GP_STATE
 void synchronize_rcu_expedited(void)
 {
 	unsigned long flags;
@@ -984,6 +1031,7 @@ void synchronize_rcu_expedited(void)
 	/* Let the next expedited grace period start. */
 	mutex_unlock(&rcu_state.exp_mutex);
 }
+#endif /* CONFIG_RUST_RCU_GP_STATE */
 EXPORT_SYMBOL_GPL(synchronize_rcu_expedited);
 
 /*
@@ -1016,6 +1064,37 @@ static void sync_rcu_do_polled_gp(struct work_struct *wp)
 	raw_spin_unlock_irqrestore(&rnp->exp_poll_lock, flags);
 }
 
+#ifdef CONFIG_RUST_RCU_GP_STATE
+
+void rust_helper_rcu_gp_exp_poll_prepare(struct rust_rcu_gp_poll_ctx *context)
+{
+	struct rcu_data *rdp = per_cpu_ptr(&rcu_data, raw_smp_processor_id());
+
+	context->rnp = rdp->mynode;
+	context->invoked = rcu_init_invoked();
+	if (context->invoked)
+		raw_spin_lock_irqsave(&context->rnp->exp_poll_lock,
+				      context->flags);
+}
+
+void rust_helper_rcu_gp_exp_poll_arm(struct rust_rcu_gp_poll_ctx *context,
+				     unsigned long oldstate)
+{
+	if (!context->invoked)
+		return;
+	context->rnp->exp_seq_poll_rq = oldstate;
+	queue_work(rcu_gp_wq, &context->rnp->exp_poll_wq);
+}
+
+void rust_helper_rcu_gp_exp_poll_unlock(struct rust_rcu_gp_poll_ctx *context)
+{
+	if (context->invoked)
+		raw_spin_unlock_irqrestore(&context->rnp->exp_poll_lock,
+					   context->flags);
+}
+
+#endif /* CONFIG_RUST_RCU_GP_STATE */
+
 /**
  * start_poll_synchronize_rcu_expedited - Snapshot current RCU state and start expedited grace period
  *
@@ -1025,6 +1104,7 @@ static void sync_rcu_do_polled_gp(struct work_struct *wp)
  * elapsed in the meantime.  If the needed expedited grace period is not
  * already slated to start, initiates that grace period.
  */
+#ifndef CONFIG_RUST_RCU_GP_STATE
 unsigned long start_poll_synchronize_rcu_expedited(void)
 {
 	unsigned long flags;
@@ -1048,6 +1128,7 @@ unsigned long start_poll_synchronize_rcu_expedited(void)
 
 	return s;
 }
+#endif /* CONFIG_RUST_RCU_GP_STATE */
 EXPORT_SYMBOL_GPL(start_poll_synchronize_rcu_expedited);
 
 /**
@@ -1061,11 +1142,13 @@ EXPORT_SYMBOL_GPL(start_poll_synchronize_rcu_expedited);
  * If the needed expedited grace period is not already slated to start,
  * initiates that grace period.
  */
+#ifndef CONFIG_RUST_RCU_GP_STATE
 void start_poll_synchronize_rcu_expedited_full(struct rcu_gp_seq *gsp)
 {
 	get_state_synchronize_rcu_full(gsp);
 	(void)start_poll_synchronize_rcu_expedited();
 }
+#endif /* CONFIG_RUST_RCU_GP_STATE */
 EXPORT_SYMBOL_GPL(start_poll_synchronize_rcu_expedited_full);
 
 /**
@@ -1088,11 +1171,13 @@ EXPORT_SYMBOL_GPL(start_poll_synchronize_rcu_expedited_full);
  * to the function that provided @oldstate and that returned at the end
  * of this function.
  */
+#ifndef CONFIG_RUST_RCU_GP_STATE
 void cond_synchronize_rcu_expedited(unsigned long oldstate)
 {
 	if (!poll_state_synchronize_rcu(oldstate))
 		synchronize_rcu_expedited();
 }
+#endif /* CONFIG_RUST_RCU_GP_STATE */
 EXPORT_SYMBOL_GPL(cond_synchronize_rcu_expedited);
 
 /**
@@ -1115,9 +1200,11 @@ EXPORT_SYMBOL_GPL(cond_synchronize_rcu_expedited);
  * to the function that provided @gsp and that returned at the end of
  * this function.
  */
+#ifndef CONFIG_RUST_RCU_GP_STATE
 void cond_synchronize_rcu_expedited_full(struct rcu_gp_seq *gsp)
 {
 	if (!poll_state_synchronize_rcu_full(gsp))
 		synchronize_rcu_expedited();
 }
+#endif /* CONFIG_RUST_RCU_GP_STATE */
 EXPORT_SYMBOL_GPL(cond_synchronize_rcu_expedited_full);

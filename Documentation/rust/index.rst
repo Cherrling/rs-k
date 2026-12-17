@@ -255,6 +255,8 @@ more details.
     native-wave7-numa-mempolicy-state
     native-wave7-oom-kill-state
     native-wave7-stage-c
+    native-wave7-rcu-gp-state
+    native-wave7-stage-d
     native-wave7-roadmap
     native-wave6-seccomp-filter-state
     native-wave6-swap-slot-state

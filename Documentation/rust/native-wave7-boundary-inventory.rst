@@ -1406,3 +1406,105 @@ the 105 helpers are the complete new C boundary, the unexported ABI remains
 unchanged, Fallback and C-only retain complete implementations, and the
 symbol, disassembly, ABI, focused, adjacent, diagnostic, documentation, and
 Production-boot gates pass.
+
+Native Tree RCU grace-period state
+----------------------------------
+
+:doc:`native-wave7-rcu-gp-state` directly defines
+``synchronize_rcu()``, ``get_completed_synchronize_rcu_full()``,
+``get_state_synchronize_rcu()``, ``get_state_synchronize_rcu_full()``,
+``start_poll_synchronize_rcu()``, ``start_poll_synchronize_rcu_full()``,
+``poll_state_synchronize_rcu()``, ``poll_state_synchronize_rcu_full()``,
+``cond_synchronize_rcu()``, ``cond_synchronize_rcu_full()``,
+``synchronize_rcu_expedited()``,
+``start_poll_synchronize_rcu_expedited()``,
+``start_poll_synchronize_rcu_expedited_full()``,
+``cond_synchronize_rcu_expedited()``, and
+``cond_synchronize_rcu_expedited_full()``.
+
+Rust owns ordinary and expedited policy selection, blocking-grace-period
+classification, snapshot and request ordering, completion decisions,
+conditional public-entry composition, expedited funnel and worker selection,
+expedited polled request arming, rollback, and final result conversion.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - Global policy, boot classification, and read-side checks
+     - C ``rcu_gp_is_normal()``, ``rcu_gp_is_expedited()``,
+       ``rcu_blocking_is_gp()``, and lockdep maps
+     - Global normal and expedited policy, scheduler activation, early-boot
+       classification, read-side lock maps, and diagnostics use retained
+       state. Rust owns the branch order, normal-policy precedence, and
+       vacuous versus real grace-period selection.
+     - policy, failure matrix, rollback, and PREEMPT_RT lockdep.
+   * - Ordinary synchronous chain and wait state
+     - C RCU-head, completion, callback wait, trace, and sequence operations
+     - Stack request layout, completion initialization and wait, direct
+       callback wait, ordinary request publication, tracing, and sequence
+       arithmetic use retained ownership. Rust owns the direct-versus-chain
+       choice and calls the public Rust start entry.
+     - ordinary entries, failure matrix, rollback, KCSAN, and disassembly.
+   * - Polled snapshots and completion tests
+     - C polled, ordinary, root, and expedited sequence state
+     - The retained comparisons preserve sequence arithmetic and root-node
+       completion semantics. Rust owns completed and not-tracked cookies,
+       barrier placement, single and full completion policy, and final
+       boolean results.
+     - policy, all entries, KASAN Native, KCSAN, and rollback.
+   * - Grace-period start request and locking state
+     - C per-CPU data, RCU-node layout and lock, IRQ state, request start, and
+       kthread wake
+     - IRQ state, local RCU data, node locking, ``rcu_start_this_gp()``, and
+       kthread wake use retained primitives. Rust owns request start and
+       commit or abort ordering, wake selection, and rollback.
+     - start entries, progress failures, SMP4 workers, and PREEMPT_RT
+       lockdep.
+   * - Expedited funnel, worker, and wait state
+     - C expedited mutex, funnel lock, worker state, CPU selection, wait
+       event, queue handoff, and mutex release
+     - The expedited mutex, funnel outcome, scheduler and worker readiness,
+       direct and queued processing, CPU selection, wakeup, and wait event
+       use retained concurrency ownership. Rust owns normal fallback, funnel
+       return, direct-versus-queued selection, and final unlock sequence.
+     - expedited entries, four-worker concurrency, KCSAN, and PREEMPT_RT.
+   * - Expedited polled context and workqueue state
+     - C poll lock, request field, node work item, ``rcu_gp_wq``,
+       initialization query, and unlock
+     - The request lock, per-node request slot, work item, global workqueue,
+       initialization check, and wake handoff use retained ownership. Rust
+       owns completion precheck, arming or skip decisions, and lock
+       rollback.
+     - expedited start entries, rollback, SMP4 workers, KASAN Native, and
+       workqueue flush.
+   * - Direct symbols, configuration, and test controls
+     - Rust entry module with C Kconfig, declarations, metadata, fallback
+       bodies, and KUnit controls
+     - Rust directly defines all fifteen entries. C retains complete fallback
+       and C-only implementations, 37 helper functions, and two KUnit-only
+       controls. All fifteen GPL exports remain unchanged.
+     - eight builds, object and helper audits, three disassemblies, export
+       checks, external-module probes, and KUnit process isolation.
+
+Risk: A policy defect can select an ordinary wait during an expedited window,
+override normal-policy precedence, or miss early-boot vacuous semantics. An
+ordering defect can omit a full barrier, request the wrong generation, return
+a stale completion cookie, or release callers before required memory ordering.
+A conditional defect can skip public-entry policy selection or normal
+fallback. An expedited defect can return with the funnel mutex held, choose
+the wrong worker path, or fail to wake the retained worker. A rollback defect
+can restore wrong full-snapshot fields, retain IRQ state or a node lock, or
+leave a published expedited poll request. A test-control defect can observe
+unrelated RCU callers and corrupt failure injection.
+
+Exit condition: Remove a row when Rust can own the named layout or primitive
+without an opaque projection or unguarded shared access. This package exits
+only when Native and Production directly define all fifteen entries, the 37
+helpers and two KUnit controls are the complete new C boundary, all GPL
+exports remain unchanged, Fallback and C-only retain complete
+implementations, and the symbol, disassembly, ABI, focused, adjacent,
+diagnostic, documentation, and Production-boot gates pass.

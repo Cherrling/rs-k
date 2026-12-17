@@ -1,0 +1,73 @@
+.. SPDX-License-Identifier: GPL-2.0
+
+Wave 7 stage D gate
+===================
+
+Status
+------
+
+Stage D is pending. Package D1, ``rcu-gp-state``, is recorded. Packages D2
+through D6 and the Stage D gate remain pending.
+
+Scope
+-----
+
+Stage D moves Tree RCU and SRCU grace-period state, RCU tasks progression,
+per-CPU reader-writer semaphore admission, CPU stop sequencing, and rescuer
+lifecycle decisions.
+
+The stage contains six mandatory production packages. Each package directly
+defines its selected production entries in Rust and retains complete C
+fallback and C-only implementations.
+
+Package status
+--------------
+
+.. list-table::
+   :header-rows: 1
+
+   * - Order
+     - Package
+     - Commit
+   * - D1
+     - ``rcu-gp-state``
+     - Recorded; pending stage integration
+   * - D2
+     - ``srcu-gp-state``
+     - Pending
+   * - D3
+     - ``rcu-tasks-state``
+     - Pending
+   * - D4
+     - ``percpu-rwsem-state``
+     - Pending
+   * - D5
+     - ``stop-machine-state``
+     - Pending
+   * - D6
+     - ``workqueue-rescuer-state``
+     - Pending
+
+Gate conditions
+---------------
+
+The Stage D gate opens after all six packages commit on independent branches
+and pass their package gates. The gate must rerun all six focused KUnit
+suites in an integrated Native image at SMP1 and SMP4, with
+``CONFIG_KUNIT_ALL_TESTS`` disabled.
+
+The gate must record all eight package build classes, focused and adjacent
+tests, diagnostic configurations, direct symbol ownership, helper
+boundaries, fallback ownership, export classes, external-module ABI,
+disassembly, and Production SMP1 and SMP4 startup.
+
+Current evidence
+----------------
+
+Package D1 is recorded in :doc:`native-wave7-rcu-gp-state`. It directly
+defines the fifteen ordinary and expedited Tree RCU grace-period entries in
+Rust, retains 37 narrow helpers and two KUnit controls, and preserves all
+fifteen GPL entry exports.
+
+Stage D cannot pass until packages D2 through D6 and the integrated gate
+complete.

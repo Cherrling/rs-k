@@ -3140,6 +3140,30 @@ rust_unexported_symbols := \
 	call_rcu \
 	call_rcu_hurry \
 	rcu_do_batch \
+	synchronize_rcu \
+	get_completed_synchronize_rcu_full \
+	get_state_synchronize_rcu \
+	get_state_synchronize_rcu_full \
+	start_poll_synchronize_rcu \
+	start_poll_synchronize_rcu_full \
+	poll_state_synchronize_rcu \
+	poll_state_synchronize_rcu_full \
+	cond_synchronize_rcu \
+	cond_synchronize_rcu_full \
+	synchronize_rcu_expedited \
+	start_poll_synchronize_rcu_expedited \
+	start_poll_synchronize_rcu_expedited_full \
+	cond_synchronize_rcu_expedited \
+	cond_synchronize_rcu_expedited_full \
+	rust_rcu_gp_state_test_reset \
+	rust_rcu_gp_state_test_fail_next \
+	rust_rcu_gp_state_test_fail_stage \
+	rust_rcu_gp_state_test_failures \
+	rust_rcu_gp_state_test_count \
+	rust_rcu_gp_state_test_run \
+	rust_rcu_gp_state_test_policy \
+	rust_rcu_gp_state_test_state_clear \
+	rust_rcu_gp_state_test_observe_all \
 	rust_workqueue_pool_test_create \
 	rust_futex_test_wake_entry \
 	rust_futex_test_wake_limit \

@@ -413,6 +413,28 @@ completed closures. An open adapter is not counted as a direct native entry.
        non-direct KASAN, and C-only retain complete C implementations.
        ``register_oom_notifier()`` and ``unregister_oom_notifier()`` retain
        their GPL exports; the other nine entries remain unexported.
+   * - Tree RCU grace-period entry state (closed)
+     - ``synchronize_rcu()``, ``get_completed_synchronize_rcu_full()``,
+       ``get_state_synchronize_rcu()``,
+       ``get_state_synchronize_rcu_full()``,
+       ``start_poll_synchronize_rcu()``,
+       ``start_poll_synchronize_rcu_full()``,
+       ``poll_state_synchronize_rcu()``,
+       ``poll_state_synchronize_rcu_full()``,
+       ``cond_synchronize_rcu()``, ``cond_synchronize_rcu_full()``,
+       ``synchronize_rcu_expedited()``,
+       ``start_poll_synchronize_rcu_expedited()``,
+       ``start_poll_synchronize_rcu_expedited_full()``,
+       ``cond_synchronize_rcu_expedited()``, and
+       ``cond_synchronize_rcu_expedited_full()``.
+     - Wave 7 directly defines all fifteen production entries. Rust owns
+       blocking and policy classification, snapshot order, request order,
+       completion decisions, conditional public-entry composition, expedited
+       funnel and worker selection, polled request arming, rollback, and final
+       results. Native and Production C objects have no selected entry and
+       retain 37 narrow helper functions plus two KUnit controls. Fallback,
+       non-direct KASAN, and C-only retain complete C implementations. All
+       fifteen entries remain GPL exports.
    * - Signal control
      - Inline ``signal_wake_up()``, ``ptrace_signal_wake_up()``,
        ``retarget_shared_pending()``, and ``synchronize_group_exit()``.

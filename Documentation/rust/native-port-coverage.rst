@@ -13048,6 +13048,63 @@ Native OOM killer state
   adjacent, diagnostic, object, symbol, ABI, disassembly, documentation, and
   production-boot evidence.
 
+Native Tree RCU grace-period state
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-wave7-rcu-gp-state`.
+
+  Rust directly defines ``synchronize_rcu()``,
+  ``get_completed_synchronize_rcu_full()``,
+  ``get_state_synchronize_rcu()``, ``get_state_synchronize_rcu_full()``,
+  ``start_poll_synchronize_rcu()``,
+  ``start_poll_synchronize_rcu_full()``,
+  ``poll_state_synchronize_rcu()``,
+  ``poll_state_synchronize_rcu_full()``, ``cond_synchronize_rcu()``,
+  ``cond_synchronize_rcu_full()``, ``synchronize_rcu_expedited()``,
+  ``start_poll_synchronize_rcu_expedited()``,
+  ``start_poll_synchronize_rcu_expedited_full()``,
+  ``cond_synchronize_rcu_expedited()``, and
+  ``cond_synchronize_rcu_expedited_full()``. The module owns blocking and
+  early-boot classification, ordinary and expedited policy selection,
+  snapshot and completion policy, barrier placement, request start and
+  rollback order, ordinary direct-wait selection, conditional public-entry
+  composition, expedited funnel and worker selection, expedited polled
+  request arming, final unlock order, and results.
+
+  C retains RCU node, per-CPU, sequence, completion, stack-head, wait, and
+  RCU-head layouts, sequence arithmetic, root and expedited completion
+  comparisons, the grace-period node lock and IRQ state, callback waiting,
+  ordinary request publication, expedited funnel and mutex ownership, worker
+  readiness, CPU selection, workqueue handoff, poll-lock state, wakeups,
+  tracepoints, read-side maps, lockdep diagnostics, memory barriers, and
+  complete fallback bodies. This package adds 37 narrow helpers under
+  ``include/linux/rcu-gp-state-rust.h``. Native, KASAN Native, KCSAN,
+  PREEMPT_RT, and Production Rust objects define all fifteen entries. Their C
+  objects define none of the entries and exactly 37 helpers. Fallback,
+  non-direct KASAN, and C-only retain all fifteen complete C implementations
+  and zero package helpers. All fifteen entries retain their original GPL
+  exports.
+
+  Test: Native, KASAN Native, KCSAN, and PREEMPT_RT with lockdep passed 40
+  focused cases across SMP1 and SMP4 with no diagnostic report. Native SMP4
+  passed 60 adjacent cases across eight RCU callback, RCU wait, file RCU,
+  per-CPU reference, closure, workqueue, and completion suites. All eight
+  ``LLVM=1 W=1`` configurations passed. Production SMP1 and SMP4 and the
+  KUnit-disabled Fallback, C-only, and KASAN SMP4 starts reached only the
+  expected missing-root panic.
+
+  Risk: A policy defect can miss expedited precedence, normal fallback, or
+  early-boot vacuous handling. A sequence defect can omit a barrier, choose
+  the wrong request generation, misclassify a not-tracked component, or
+  return a stale cookie. A concurrency defect can retain the funnel mutex,
+  choose the wrong worker path, fail to wake a worker, or publish an
+  expedited poll request after rollback. A test-control defect can let
+  unrelated interrupt or softirq RCU calls consume an injected failure. The
+  exit condition is fifteen direct production Rust definitions, no Native or
+  Production C definitions, 37 documented helpers, unchanged GPL linkage,
+  complete fallbacks, and clean focused, adjacent, diagnostic, object,
+  symbol, ABI, disassembly, documentation, and production-boot evidence.
+
 Pending inventory
 -----------------
 

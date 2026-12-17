@@ -31,6 +31,7 @@
 #include <linux/bitops.h>
 #include <linux/export.h>
 #include <linux/completion.h>
+#include <linux/workqueue.h>
 #include <linux/kmemleak.h>
 #include <linux/moduleparam.h>
 #include <linux/panic.h>
@@ -54,6 +55,7 @@
 #include <linux/sysrq.h>
 #include <linux/kprobes.h>
 #include <linux/gfp.h>
+#include <linux/string.h>
 #include <linux/oom.h>
 #include <linux/smpboot.h>
 #include <linux/jiffies.h>
@@ -65,6 +67,7 @@
 #include <linux/kasan.h>
 #include <linux/context_tracking.h>
 #include <linux/rcu-callback-rust.h>
+#include <linux/rcu-gp-state-rust.h>
 #include "../time/tick-internal.h"
 
 #include "tree.h"
@@ -3580,9 +3583,218 @@ static int rcu_blocking_is_gp(void)
 	return true;
 }
 
+#ifdef CONFIG_RUST_RCU_GP_STATE
+
+void rust_helper_rcu_gp_mb(void)
+{
+	smp_mb(); /* Preserve RCU grace-period ordering. */
+}
+
+bool rust_helper_rcu_gp_blocking(void)
+{
+	return rcu_blocking_is_gp();
+}
+
+bool rust_helper_rcu_gp_is_normal(void)
+{
+	return rcu_gp_is_normal();
+}
+
+bool rust_helper_rcu_gp_is_expedited(void)
+{
+	return rcu_gp_is_expedited();
+}
+
+static bool __maybe_unused rcu_gp_read_side_held(void)
+{
+	return lock_is_held(&rcu_bh_lock_map) || lock_is_held(&rcu_lock_map) ||
+	       lock_is_held(&rcu_sched_lock_map);
+}
+
+#define RCU_GP_EXP_READ_MSG \
+	"Illegal synchronize_rcu_expedited() in RCU read-side critical section"
+#define RCU_GP_NORMAL_READ_MSG \
+	"Illegal synchronize_rcu() in RCU read-side critical section"
+
+void rust_helper_rcu_gp_check_read_side(bool expedited)
+{
+	if (expedited)
+		RCU_LOCKDEP_WARN(rcu_gp_read_side_held(), RCU_GP_EXP_READ_MSG);
+	else
+		RCU_LOCKDEP_WARN(rcu_gp_read_side_held(),
+				 RCU_GP_NORMAL_READ_MSG);
+}
+
+#undef RCU_GP_NORMAL_READ_MSG
+#undef RCU_GP_EXP_READ_MSG
+
+void rust_helper_rcu_gp_vacuous_polled(bool expedited)
+{
+	unsigned long *snap = expedited ? &rcu_state.gp_seq_polled_exp_snap :
+					  &rcu_state.gp_seq_polled_snap;
+
+	rcu_poll_gp_seq_start_unlocked(snap);
+	rcu_poll_gp_seq_end_unlocked(snap);
+}
+
+void rust_helper_rcu_gp_vacuous_advance(bool expedited)
+{
+	unsigned long flags;
+	struct rcu_node *rnp;
+
+	local_irq_save(flags);
+	WARN_ON_ONCE(num_online_cpus() > 1);
+	if (expedited) {
+		rcu_state.expedited_sequence += (1 << RCU_SEQ_CTR_SHIFT);
+	} else {
+		rcu_state.gp_seq += (1 << RCU_SEQ_CTR_SHIFT);
+		for (rnp = this_cpu_ptr(&rcu_data)->mynode; rnp;
+		     rnp = rnp->parent) {
+			rnp->gp_seq = rcu_state.gp_seq;
+			rnp->gp_seq_needed = rcu_state.gp_seq;
+		}
+	}
+	local_irq_restore(flags);
+}
+
+unsigned long rust_helper_rcu_gp_polled_snapshot(void)
+{
+	return rcu_seq_snap(&rcu_state.gp_seq_polled);
+}
+
+unsigned long rust_helper_rcu_gp_state_snapshot(void)
+{
+	return rcu_seq_snap(&rcu_state.gp_seq);
+}
+
+unsigned long rust_helper_rcu_gp_exp_sequence_snapshot(void)
+{
+	return rcu_seq_snap(&rcu_state.expedited_sequence);
+}
+
+bool rust_helper_rcu_gp_polled_done(unsigned long oldstate)
+{
+	return rcu_seq_done_exact(&rcu_state.gp_seq_polled, oldstate);
+}
+
+bool rust_helper_rcu_gp_root_done(unsigned long oldstate)
+{
+	struct rcu_node *rnp = rcu_get_root();
+
+	return rcu_seq_done_exact(&rnp->gp_seq, oldstate);
+}
+
+bool rust_helper_rcu_gp_exp_done(unsigned long oldstate)
+{
+	return rcu_seq_done_exact(&rcu_state.expedited_sequence, oldstate);
+}
+
+void rust_helper_rcu_gp_seq_set(struct rcu_gp_seq *gsp, unsigned long norm,
+				unsigned long exp)
+{
+	gsp->norm = norm;
+	gsp->exp = exp;
+}
+
+unsigned long rust_helper_rcu_gp_seq_norm(const struct rcu_gp_seq *gsp)
+{
+	return gsp->norm;
+}
+
+unsigned long rust_helper_rcu_gp_seq_exp(const struct rcu_gp_seq *gsp)
+{
+	return gsp->exp;
+}
+
+void rust_helper_rcu_gp_sync_begin(struct rcu_synchronize *rs)
+{
+	init_rcu_head_on_stack(&rs->head);
+	trace_rcu_sr_normal(rcu_state.name, &rs->head, TPS("request"));
+}
+
+void rust_helper_rcu_gp_sync_end(struct rcu_synchronize *rs)
+{
+	trace_rcu_sr_normal(rcu_state.name, &rs->head, TPS("complete"));
+	destroy_rcu_head_on_stack(&rs->head);
+}
+
+bool rust_helper_rcu_gp_sync_direct(void)
+{
+	return READ_ONCE(rcu_normal_wake_from_gp) < 1 ||
+	       READ_ONCE(rcu_sr_normal_latched);
+}
+
+void rust_helper_rcu_gp_wait_callback(void)
+{
+	wait_rcu_gp(call_rcu_hurry);
+}
+
+void rust_helper_rcu_gp_sync_wait_init(struct rcu_synchronize *rs)
+{
+	init_completion(&rs->completion);
+}
+
+void rust_helper_rcu_gp_sync_capture_oldstate(struct rcu_synchronize *rs)
+{
+	unsigned long norm;
+	unsigned long exp;
+
+	smp_mb(); /* Capture must follow caller updates. */
+	norm = rust_helper_rcu_gp_state_snapshot();
+	exp = rust_helper_rcu_gp_exp_sequence_snapshot();
+	rust_helper_rcu_gp_seq_set(&rs->oldstate, norm, exp);
+}
+
+void rust_helper_rcu_gp_sync_publish(struct rcu_synchronize *rs)
+{
+	rcu_sr_normal_add_req(rs);
+}
+
+void rust_helper_rcu_gp_sync_wait(struct rcu_synchronize *rs)
+{
+	wait_for_completion(&rs->completion);
+}
+
+void rust_helper_rcu_gp_start_begin(struct rust_rcu_gp_start_context *context)
+{
+	local_irq_save(context->flags);
+	context->rdp = this_cpu_ptr(&rcu_data);
+	context->rnp = context->rdp->mynode;
+	raw_spin_lock_rcu_node(context->rnp);
+	context->locked = true;
+}
+
+bool rust_helper_rcu_gp_start_commit(struct rust_rcu_gp_start_context *context)
+{
+	bool needwake;
+
+	needwake = rcu_start_this_gp(context->rnp, context->rdp,
+				     rcu_seq_snap(&rcu_state.gp_seq));
+	raw_spin_unlock_irqrestore_rcu_node(context->rnp, context->flags);
+	context->locked = false;
+	return needwake;
+}
+
+void rust_helper_rcu_gp_start_abort(struct rust_rcu_gp_start_context *context)
+{
+	if (context->locked) {
+		raw_spin_unlock_irqrestore_rcu_node(context->rnp,
+						    context->flags);
+		context->locked = false;
+	}
+}
+
+void rust_helper_rcu_gp_kthread_wake(void)
+{
+	rcu_gp_kthread_wake();
+}
+
+#endif /* CONFIG_RUST_RCU_GP_STATE */
+
 /*
  * Helper function for the synchronize_rcu() API.
  */
+#ifndef CONFIG_RUST_RCU_GP_STATE
 static void synchronize_rcu_normal(void)
 {
 	struct rcu_synchronize rs;
@@ -3617,6 +3829,7 @@ trace_complete_out:
 	trace_rcu_sr_normal(rcu_state.name, &rs.head, TPS("complete"));
 	destroy_rcu_head_on_stack(&rs.head);
 }
+#endif /* CONFIG_RUST_RCU_GP_STATE */
 
 /**
  * synchronize_rcu - wait until a grace period has elapsed.
@@ -3656,6 +3869,7 @@ trace_complete_out:
  * Implementation of these memory-ordering guarantees is described here:
  * Documentation/RCU/Design/Memory-Ordering/Tree-RCU-Memory-Ordering.rst.
  */
+#ifndef CONFIG_RUST_RCU_GP_STATE
 void synchronize_rcu(void)
 {
 	unsigned long flags;
@@ -3693,6 +3907,7 @@ void synchronize_rcu(void)
 		rnp->gp_seq_needed = rnp->gp_seq = rcu_state.gp_seq;
 	local_irq_restore(flags);
 }
+#endif /* CONFIG_RUST_RCU_GP_STATE */
 EXPORT_SYMBOL_GPL(synchronize_rcu);
 
 /**
@@ -3703,11 +3918,13 @@ EXPORT_SYMBOL_GPL(synchronize_rcu);
  * like poll_state_synchronize_rcu_full() as a cookie whose grace period
  * has already completed.
  */
+#ifndef CONFIG_RUST_RCU_GP_STATE
 void get_completed_synchronize_rcu_full(struct rcu_gp_seq *gsp)
 {
 	gsp->norm = RCU_GET_STATE_COMPLETED;
 	gsp->exp = RCU_GET_STATE_COMPLETED;
 }
+#endif /* CONFIG_RUST_RCU_GP_STATE */
 EXPORT_SYMBOL_GPL(get_completed_synchronize_rcu_full);
 
 /**
@@ -3717,6 +3934,7 @@ EXPORT_SYMBOL_GPL(get_completed_synchronize_rcu_full);
  * or poll_state_synchronize_rcu() to determine whether or not a full
  * grace period has elapsed in the meantime.
  */
+#ifndef CONFIG_RUST_RCU_GP_STATE
 unsigned long get_state_synchronize_rcu(void)
 {
 	/*
@@ -3726,6 +3944,7 @@ unsigned long get_state_synchronize_rcu(void)
 	smp_mb();  /* ^^^ */
 	return rcu_seq_snap(&rcu_state.gp_seq_polled);
 }
+#endif /* CONFIG_RUST_RCU_GP_STATE */
 EXPORT_SYMBOL_GPL(get_state_synchronize_rcu);
 
 /**
@@ -3744,6 +3963,7 @@ EXPORT_SYMBOL_GPL(get_state_synchronize_rcu);
  * This does not guarantee that the needed grace period will actually
  * start.
  */
+#ifndef CONFIG_RUST_RCU_GP_STATE
 void get_state_synchronize_rcu_full(struct rcu_gp_seq *gsp)
 {
 	/*
@@ -3759,12 +3979,14 @@ void get_state_synchronize_rcu_full(struct rcu_gp_seq *gsp)
 	gsp->norm = rcu_seq_snap(&rcu_state.gp_seq);
 	gsp->exp = rcu_seq_snap(&rcu_state.expedited_sequence);
 }
+#endif /* CONFIG_RUST_RCU_GP_STATE */
 EXPORT_SYMBOL_GPL(get_state_synchronize_rcu_full);
 
 /*
  * Helper function for start_poll_synchronize_rcu() and
  * start_poll_synchronize_rcu_full().
  */
+#ifndef CONFIG_RUST_RCU_GP_STATE
 static void start_poll_synchronize_rcu_common(void)
 {
 	unsigned long flags;
@@ -3787,6 +4009,7 @@ static void start_poll_synchronize_rcu_common(void)
 	if (needwake)
 		rcu_gp_kthread_wake();
 }
+#endif /* CONFIG_RUST_RCU_GP_STATE */
 
 /**
  * start_poll_synchronize_rcu - Snapshot and start RCU grace period
@@ -3797,6 +4020,7 @@ static void start_poll_synchronize_rcu_common(void)
  * is not already slated to start, notifies RCU core of the need for that
  * grace period.
  */
+#ifndef CONFIG_RUST_RCU_GP_STATE
 unsigned long start_poll_synchronize_rcu(void)
 {
 	unsigned long gp_seq = get_state_synchronize_rcu();
@@ -3804,6 +4028,7 @@ unsigned long start_poll_synchronize_rcu(void)
 	start_poll_synchronize_rcu_common();
 	return gp_seq;
 }
+#endif /* CONFIG_RUST_RCU_GP_STATE */
 EXPORT_SYMBOL_GPL(start_poll_synchronize_rcu);
 
 /**
@@ -3817,12 +4042,14 @@ EXPORT_SYMBOL_GPL(start_poll_synchronize_rcu);
  * If the needed grace period is not already slated to start, notifies
  * RCU core of the need for that grace period.
  */
+#ifndef CONFIG_RUST_RCU_GP_STATE
 void start_poll_synchronize_rcu_full(struct rcu_gp_seq *gsp)
 {
 	get_state_synchronize_rcu_full(gsp);
 
 	start_poll_synchronize_rcu_common();
 }
+#endif /* CONFIG_RUST_RCU_GP_STATE */
 EXPORT_SYMBOL_GPL(start_poll_synchronize_rcu_full);
 
 /**
@@ -3858,6 +4085,7 @@ EXPORT_SYMBOL_GPL(start_poll_synchronize_rcu_full);
  * to the function that provided @oldstate, and that returned at the end
  * of this function.
  */
+#ifndef CONFIG_RUST_RCU_GP_STATE
 bool poll_state_synchronize_rcu(unsigned long oldstate)
 {
 	if (oldstate == RCU_GET_STATE_COMPLETED ||
@@ -3867,6 +4095,7 @@ bool poll_state_synchronize_rcu(unsigned long oldstate)
 	}
 	return false;
 }
+#endif /* CONFIG_RUST_RCU_GP_STATE */
 EXPORT_SYMBOL_GPL(poll_state_synchronize_rcu);
 
 /*
@@ -3920,6 +4149,7 @@ static bool poll_state_synchronize_rcu_full_unordered(struct rcu_gp_seq *gsp)
  * cause a subsequent poll_state_synchronize_rcu_full() to return @true,
  * then the root rcu_node structure is the one that needs to be polled.
  */
+#ifndef CONFIG_RUST_RCU_GP_STATE
 bool poll_state_synchronize_rcu_full(struct rcu_gp_seq *gsp)
 {
 	smp_mb(); // Order against root rcu_node structure grace-period cleanup.
@@ -3929,6 +4159,7 @@ bool poll_state_synchronize_rcu_full(struct rcu_gp_seq *gsp)
 	}
 	return false;
 }
+#endif /* CONFIG_RUST_RCU_GP_STATE */
 EXPORT_SYMBOL_GPL(poll_state_synchronize_rcu_full);
 
 /**
@@ -3949,11 +4180,13 @@ EXPORT_SYMBOL_GPL(poll_state_synchronize_rcu_full);
  * to the function that provided @oldstate and that returned at the end
  * of this function.
  */
+#ifndef CONFIG_RUST_RCU_GP_STATE
 void cond_synchronize_rcu(unsigned long oldstate)
 {
 	if (!poll_state_synchronize_rcu(oldstate))
 		synchronize_rcu();
 }
+#endif /* CONFIG_RUST_RCU_GP_STATE */
 EXPORT_SYMBOL_GPL(cond_synchronize_rcu);
 
 /**
@@ -3976,11 +4209,13 @@ EXPORT_SYMBOL_GPL(cond_synchronize_rcu);
  * to the function that provided @gsp and that returned at the end of
  * this function.
  */
+#ifndef CONFIG_RUST_RCU_GP_STATE
 void cond_synchronize_rcu_full(struct rcu_gp_seq *gsp)
 {
 	if (!poll_state_synchronize_rcu_full(gsp))
 		synchronize_rcu();
 }
+#endif /* CONFIG_RUST_RCU_GP_STATE */
 EXPORT_SYMBOL_GPL(cond_synchronize_rcu_full);
 
 /*
@@ -5205,6 +5440,25 @@ static void __init rcu_dump_rcu_node_tree(void)
 }
 
 struct workqueue_struct *rcu_gp_wq;
+#ifdef CONFIG_RCU_GP_STATE_KUNIT_TEST
+bool rust_rcu_gp_state_test_active(void)
+{
+	/*
+	 * Softirq work inherits the interrupted task's command name. Exclude
+	 * interrupt contexts so unrelated RCU callers cannot consume a
+	 * failure or change the controlled entry counts.
+	 */
+	return in_task() &&
+	       (!strncmp(current->comm, "kunit_try_catch", TASK_COMM_LEN) ||
+		!strncmp(current->comm, "rcu-gp-test-",
+			 sizeof("rcu-gp-test-") - 1));
+}
+
+void rust_rcu_gp_state_test_flush_work(void)
+{
+	flush_workqueue(rcu_gp_wq);
+}
+#endif
 
 static struct cpumask rcu_stall_cpumask;
 static struct cpumask rcu_exp_stall_cpumask;

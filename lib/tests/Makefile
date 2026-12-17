@@ -71,6 +71,7 @@ obj-$(CONFIG_RTMUTEX_PI_TRANSITION_KUNIT_TEST) += test_rtmutex_pi_transition.o
 obj-$(CONFIG_WORKQUEUE_POOL_LIFECYCLE_KUNIT_TEST) += test_workqueue_pool_lifecycle.o
 obj-$(CONFIG_WORKQUEUE_WORK_LIFECYCLE_KUNIT_TEST) += test_workqueue_work_lifecycle.o
 obj-$(CONFIG_RCU_CALLBACK_LIFECYCLE_KUNIT_TEST) += test_rcu_callback_lifecycle.o
+obj-$(CONFIG_RCU_GP_STATE_KUNIT_TEST) += rcu_gp_state_kunit.o
 obj-$(CONFIG_MM_LIFETIME_KUNIT_TEST) += test_mm_lifetime.o
 obj-$(CONFIG_MM_LIFETIME_STATE_KUNIT_TEST) += test_mm_lifetime_state.o
 obj-$(CONFIG_VMA_STATE_KUNIT_TEST) += test_vma_state.o

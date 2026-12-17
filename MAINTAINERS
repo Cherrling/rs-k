@@ -23525,8 +23525,12 @@ S:	Supported
 W:	http://www.rdrop.com/users/paulmck/RCU/
 T:	git git://git.kernel.org/pub/scm/linux/kernel/git/rcu/linux.git rcu/dev
 F:	Documentation/RCU/
+F:	Documentation/rust/native-wave7-rcu-gp-state.rst
+F:	Documentation/rust/native-wave7-stage-d.rst
 F:	include/linux/rcu*
 F:	kernel/rcu/
+F:	lib/tests/rcu_gp_state_kunit.c
+F:	rust/kernel/rcu_gp_state.rs
 F:	rust/kernel/sync/rcu.rs
 X:	Documentation/RCU/torture.rst
 X:	include/linux/srcu*.h

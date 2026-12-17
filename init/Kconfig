@@ -1772,6 +1772,27 @@ config RUST_RCU_CALLBACK_LIFECYCLE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_RCU_GP_STATE
+	bool "Rust implementation of Tree RCU grace-period state"
+	depends on RUST && TREE_RCU
+	default y
+	help
+	  Use Rust to directly define the ordinary and expedited Tree RCU
+	  synchronize, snapshot, start, poll, and conditionally synchronize
+	  grace-period entries.
+
+	  Rust owns blocking-grace-period classification, ordinary and
+	  expedited policy selection, polled snapshot construction, start
+	  request ordering, completion classification, conditional waits,
+	  ordinary chain selection, expedited funnel outcomes, worker
+	  selection, rollback, and final results. C retains sequence
+	  arithmetic, RCU node and state layouts, locks, IRQ primitives,
+	  wait primitives, funneling, worker handoff, wakeups, tracepoints,
+	  diagnostics, and complete fallback definitions.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_SCHED_LOAD_BALANCE
 	bool "Rust implementation of periodic and idle scheduler balancing"
 	depends on RUST

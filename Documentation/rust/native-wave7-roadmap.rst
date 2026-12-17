@@ -161,7 +161,7 @@ semaphores, CPU stop sequencing, and rescuer lifecycle decisions.
      - Status
    * - ``rcu-gp-state``
      - RCU grace-period start, progression, and completion state
-     - Pending
+     - Complete
    * - ``srcu-gp-state``
      - SRCU grace-period and reader-index state
      - Pending
