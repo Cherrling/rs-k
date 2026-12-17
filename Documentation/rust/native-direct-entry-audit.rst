@@ -397,6 +397,22 @@ completed closures. An open adapter is not counted as a direct native entry.
        Fallback, non-direct KASAN, and C-only retain complete C
        implementations. ``get_task_policy()`` retains its module-restricted
        GPL export for ``kvm``; the other seven entries remain unexported.
+   * - OOM victim selection, exclusion, lifecycle, and reaping (closed)
+     - ``find_lock_task_mm()``, ``oom_badness()``, ``exit_oom_victim()``,
+       ``oom_killer_enable()``, ``oom_killer_disable()``,
+       ``register_oom_notifier()``, ``unregister_oom_notifier()``,
+       ``out_of_memory()``, ``pagefault_out_of_memory()``,
+       ``__x64_sys_process_mrelease()``, and ``__ia32_sys_process_mrelease()``.
+     - Wave 7 directly defines all eleven production entries. Rust owns
+       killer lifecycle, notifier ownership, constraint classification,
+       badness, victim selection and exclusion, process termination order,
+       reserve admission, group kills, page-fault cleanup, reaping, and
+       process-mrelease recovery. Native and Production C objects have no
+       selected entry and retain 129 narrow task, process, MM, VMA, lock,
+       callback, query, timer, pidfd, and diagnostic helpers. Fallback,
+       non-direct KASAN, and C-only retain complete C implementations.
+       ``register_oom_notifier()`` and ``unregister_oom_notifier()`` retain
+       their GPL exports; the other nine entries remain unexported.
    * - Signal control
      - Inline ``signal_wake_up()``, ``ptrace_signal_wake_up()``,
        ``retarget_shared_pending()``, and ``synchronize_group_exit()``.

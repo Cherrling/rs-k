@@ -136,7 +136,7 @@ NUMA policy, and OOM selection state.
      - Complete
    * - ``oom-kill-state``
      - OOM victim selection, exclusion, and reaping state
-     - Pending
+     - Complete
 
 Package C4 replaces the planned ``hugepage-split-state`` package. Transparent
 huge-page support depends on ``!PREEMPT_RT`` in ``mm/Kconfig``, so

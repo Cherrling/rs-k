@@ -523,6 +523,8 @@ mod compaction_state;
 mod mlock_state;
 #[cfg(CONFIG_RUST_NUMA_MEMPOLICY_STATE)]
 mod numa_mempolicy_state;
+#[cfg(CONFIG_RUST_OOM_KILL_STATE)]
+mod oom_kill_state;
 #[cfg(CONFIG_RUST_PATH_LOOKUP)]
 mod path_lookup;
 #[cfg(CONFIG_PCI)]

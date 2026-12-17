@@ -6,10 +6,10 @@ Wave 7 stage C gate
 Status
 ------
 
-Stage C is pending. Packages C1, ``direct-reclaim-state``, C2,
-``kswapd-state``, C3, ``compaction-state``, C4, ``mlock-state``, and C5,
-``numa-mempolicy-state``, are complete. Package C6 and the Stage C gate
-remain pending.
+Stage C packages are complete. Packages C1, ``direct-reclaim-state``, C2,
+``kswapd-state``, C3, ``compaction-state``, C4, ``mlock-state``, C5,
+``numa-mempolicy-state``, and C6, ``oom-kill-state``, are recorded. The
+integrated Stage C gate remains pending.
 
 Scope
 -----
@@ -47,7 +47,7 @@ Package status
      - Pending stage integration
    * - C6
      - ``oom-kill-state``
-     - Pending
+     - Pending stage integration
 
 Gate conditions
 ---------------
@@ -92,4 +92,9 @@ directly defines eight NUMA memory-policy lookup, rebind, zone, OOM-domain,
 and nodemask entries in Rust, retains 37 narrow C helpers, and preserves one
 module-restricted GPL export and seven unexported entry classes.
 
-Stage C cannot pass until C6 and the integrated gate complete.
+Package C6 is recorded in :doc:`native-wave7-oom-kill-state`. It directly
+defines eleven OOM victim selection, exclusion, lifecycle, notification,
+page-fault, reaping, and process-mrelease entries in Rust, retains 129 narrow
+C helpers, and preserves two GPL exports and nine unexported entry classes.
+
+Stage C cannot pass until the integrated gate completes.

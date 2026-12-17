@@ -1288,6 +1288,28 @@ rust_unexported_symbols := \
 	rust_mempolicy_state_test_run \
 	rust_mempolicy_state_test_policy \
 	rust_mempolicy_state_test_state_clear \
+	find_lock_task_mm \
+	oom_badness \
+	exit_oom_victim \
+	oom_killer_enable \
+	oom_killer_disable \
+	out_of_memory \
+	pagefault_out_of_memory \
+	__x64_sys_process_mrelease \
+	__ia32_sys_process_mrelease \
+	rust_oom_reaper \
+	rust_oom_wake_reaper \
+	rust_oom_evaluate_task \
+	rust_oom_kill_memcg_member \
+	rust_oom_kill_state_test_reset \
+	rust_oom_kill_state_test_schedule_bypass \
+	rust_oom_kill_state_test_fail_next \
+	rust_oom_kill_state_test_fail_stage \
+	rust_oom_kill_state_test_failures \
+	rust_oom_kill_state_test_count \
+	rust_oom_kill_state_test_run \
+	rust_oom_kill_state_test_policy \
+	rust_oom_kill_state_test_state_clear \
 	do_xdp_generic \
 	generic_xdp_tx \
 	rust_xdp_action_test_plan \
@@ -3360,6 +3382,11 @@ rust_non_gpl_exports += \
 # Preserve the module-restricted GPL metadata of the native NUMA lookup.
 rust_c_gpl_exports += \
 	get_task_policy
+
+# Preserve the module-restricted GPL metadata of the OOM notifier entries.
+rust_c_gpl_exports += \
+	register_oom_notifier \
+	unregister_oom_notifier
 
 rust_exports = $(NM) -p --defined-only $(1) | awk '$$2~/(T|R|D|B)/ && $$3!~/__(pfx|cfi|odr_asan)/ { printf $(2),$$3 }'
 rust_auto_export_skip := $(rust_non_gpl_exports) $(rust_c_gpl_exports) \

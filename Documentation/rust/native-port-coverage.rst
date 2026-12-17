@@ -12995,6 +12995,59 @@ Native NUMA memory-policy state
   fallbacks, and clean focused, adjacent, diagnostic, object, symbol, ABI,
   disassembly, documentation, and production-boot evidence.
 
+Native OOM killer state
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-wave7-oom-kill-state`.
+
+  Rust directly defines ``find_lock_task_mm()``, ``oom_badness()``,
+  ``exit_oom_victim()``, ``oom_killer_enable()``,
+  ``oom_killer_disable()``, ``register_oom_notifier()``,
+  ``unregister_oom_notifier()``, ``out_of_memory()``,
+  ``pagefault_out_of_memory()``, ``__x64_sys_process_mrelease()``, and
+  ``__ia32_sys_process_mrelease()``. The module owns killer lifecycle,
+  notifier call ownership, allocation constraint classification, candidate
+  scoring and selection, victim exclusion, process termination and reserve
+  ordering, memory-cgroup group kills, page-fault cleanup, the reaper worker
+  and timer state, retry and terminal failure decisions, and
+  process-mrelease admission and release.
+
+  C retains task, process, MM, VMA, control, timer, and notifier layout,
+  synchronization and references, RCU and process traversal, MM flags and
+  accounting, Maple Tree VMA walking, page-table reaping, memory-cgroup and
+  callback operations, node and cpuset queries, pidfd lookup, diagnostics,
+  sysctl and notifier metadata, and syscall trace metadata. This package
+  adds 129 narrow helpers under ``include/linux/oom-kill-state-rust.h``.
+  Native, KASAN Native, KCSAN, PREEMPT_RT, and Production Rust objects
+  define all eleven entries. Their C objects define none of the entries and
+  exactly 129 helpers. Fallback, non-direct KASAN, and C-only retain all
+  eleven complete C implementations and zero package helpers.
+  ``register_oom_notifier()`` and ``unregister_oom_notifier()`` retain their
+  GPL exports; the other nine entries remain unexported.
+
+  Test: Native, KASAN Native, KCSAN, and PREEMPT_RT with lockdep passed 32
+  focused cases across SMP1 and SMP4 with no diagnostic report. Native SMP4
+  passed 115 adjacent cases and skipped one configured huge-page case across
+  23 suites covering reclaim, compaction, memory locking, NUMA policy, MM
+  lifetime, teardown, mapping, VMA, maple and xarray, page tables, GUP,
+  process-VM access, and VMA unmapping. All eight ``LLVM=1 W=1``
+  configurations passed. Production SMP1 and SMP4 and the KUnit-disabled
+  Fallback, C-only, and KASAN SMP4 starts reached only the expected
+  missing-root panic.
+
+  Risk: A selection defect can choose an unkillable or ineligible task,
+  miscalculate badness, or release the wrong reference. A termination defect
+  can grant reserves before SIGKILL, skip a process sharing the victim MM,
+  or unbalance victim state. A lifecycle or reaper defect can fail to roll
+  back disable, queue twice, leak a task reference, sleep after the terminal
+  retry, omit a failed-reap diagnostic, or publish the wrong skip state. A
+  syscall defect can return the wrong error or release an MM incorrectly.
+  The exit condition is eleven direct production Rust definitions, no
+  Native or Production C definitions, 129 documented helpers, unchanged
+  GPL and unexported linkage, complete fallbacks, and clean focused,
+  adjacent, diagnostic, object, symbol, ABI, disassembly, documentation, and
+  production-boot evidence.
+
 Pending inventory
 -----------------
 

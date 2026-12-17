@@ -45,6 +45,7 @@
 #include <linux/mmu_notifier.h>
 #include <linux/cred.h>
 #include <linux/nmi.h>
+#include <linux/oom-kill-state-rust.h>
 
 #include <asm/tlb.h>
 #include "internal.h"
@@ -56,6 +57,12 @@
 static int sysctl_panic_on_oom;
 static int sysctl_oom_kill_allocating_task;
 static int sysctl_oom_dump_tasks = 1;
+static DEFINE_RATELIMIT_STATE(oom_rs, DEFAULT_RATELIMIT_INTERVAL,
+			      DEFAULT_RATELIMIT_BURST);
+static DEFINE_RATELIMIT_STATE(pfoom_rs, DEFAULT_RATELIMIT_INTERVAL,
+			      DEFAULT_RATELIMIT_BURST);
+
+#define OOM_REAPER_DELAY (2 * HZ)
 
 /*
  * Serializes oom killer invocations (out_of_memory()) from all contexts to
@@ -131,6 +138,8 @@ static bool oom_cpuset_eligible(struct task_struct *tsk, struct oom_control *oc)
  * pointer.  Return p, or any of its subthreads with a valid ->mm, with
  * task_lock() held.
  */
+#ifndef CONFIG_RUST_OOM_KILL_STATE
+
 struct task_struct *find_lock_task_mm(struct task_struct *p)
 {
 	struct task_struct *t;
@@ -146,6 +155,8 @@ struct task_struct *find_lock_task_mm(struct task_struct *p)
 
 	return NULL;
 }
+
+#endif /* !CONFIG_RUST_OOM_KILL_STATE */
 
 /*
  * order == -1 means the oom kill is required by sysrq, otherwise only
@@ -196,6 +207,8 @@ static bool should_dump_unreclaim_slab(void)
  * predictable as possible.  The goal is to return the highest value for the
  * task consuming the most memory to avoid subsequent oom failures.
  */
+#ifndef CONFIG_RUST_OOM_KILL_STATE
+
 long oom_badness(struct task_struct *p, unsigned long totalpages)
 {
 	long points;
@@ -236,7 +249,9 @@ long oom_badness(struct task_struct *p, unsigned long totalpages)
 	return points;
 }
 
-static const char * const oom_constraint_text[] = {
+#endif /* !CONFIG_RUST_OOM_KILL_STATE */
+
+static const char *const oom_constraint_text[] = {
 	[CONSTRAINT_NONE] = "CONSTRAINT_NONE",
 	[CONSTRAINT_CPUSET] = "CONSTRAINT_CPUSET",
 	[CONSTRAINT_MEMORY_POLICY] = "CONSTRAINT_MEMORY_POLICY",
@@ -246,6 +261,8 @@ static const char * const oom_constraint_text[] = {
 /*
  * Determine the type of allocation constraint.
  */
+#ifndef CONFIG_RUST_OOM_KILL_STATE
+
 static enum oom_constraint constrained_alloc(struct oom_control *oc)
 {
 	struct zone *zone;
@@ -375,6 +392,8 @@ static void select_bad_process(struct oom_control *oc)
 		rcu_read_unlock();
 	}
 }
+
+#endif /* !CONFIG_RUST_OOM_KILL_STATE */
 
 static int dump_task(struct task_struct *p, void *arg)
 {
@@ -509,6 +528,8 @@ static struct task_struct *oom_reaper_th;
 static DECLARE_WAIT_QUEUE_HEAD(oom_reaper_wait);
 static struct task_struct *oom_reaper_list;
 static DEFINE_SPINLOCK(oom_reaper_lock);
+
+#ifndef CONFIG_RUST_OOM_KILL_STATE
 
 static bool __oom_reap_task_mm(struct mm_struct *mm)
 {
@@ -682,7 +703,6 @@ static void wake_oom_reaper(struct timer_list *timer)
  * e.g. The futex robust list can sit in Anon|Private memory that gets reaped
  * before the exit path is able to wake the futex waiters.
  */
-#define OOM_REAPER_DELAY (2*HZ)
 static void queue_oom_reaper(struct task_struct *tsk)
 {
 	/* mm is already queued? */
@@ -695,37 +715,43 @@ static void queue_oom_reaper(struct task_struct *tsk)
 	add_timer(&tsk->oom_reaper_timer);
 }
 
+#endif /* !CONFIG_RUST_OOM_KILL_STATE */
+
 #ifdef CONFIG_SYSCTL
 static const struct ctl_table vm_oom_kill_table[] = {
 	{
-		.procname	= "panic_on_oom",
-		.data		= &sysctl_panic_on_oom,
-		.maxlen		= sizeof(sysctl_panic_on_oom),
-		.mode		= 0644,
-		.proc_handler	= proc_dointvec_minmax,
-		.extra1		= SYSCTL_ZERO,
-		.extra2		= SYSCTL_TWO,
+		.procname = "panic_on_oom",
+		.data = &sysctl_panic_on_oom,
+		.maxlen = sizeof(sysctl_panic_on_oom),
+		.mode = 0644,
+		.proc_handler = proc_dointvec_minmax,
+		.extra1 = SYSCTL_ZERO,
+		.extra2 = SYSCTL_TWO,
 	},
 	{
-		.procname	= "oom_kill_allocating_task",
-		.data		= &sysctl_oom_kill_allocating_task,
-		.maxlen		= sizeof(sysctl_oom_kill_allocating_task),
-		.mode		= 0644,
-		.proc_handler	= proc_dointvec,
+		.procname = "oom_kill_allocating_task",
+		.data = &sysctl_oom_kill_allocating_task,
+		.maxlen = sizeof(sysctl_oom_kill_allocating_task),
+		.mode = 0644,
+		.proc_handler = proc_dointvec,
 	},
 	{
-		.procname	= "oom_dump_tasks",
-		.data		= &sysctl_oom_dump_tasks,
-		.maxlen		= sizeof(sysctl_oom_dump_tasks),
-		.mode		= 0644,
-		.proc_handler	= proc_dointvec,
+		.procname = "oom_dump_tasks",
+		.data = &sysctl_oom_dump_tasks,
+		.maxlen = sizeof(sysctl_oom_dump_tasks),
+		.mode = 0644,
+		.proc_handler = proc_dointvec,
 	},
 };
 #endif
 
 static int __init oom_init(void)
 {
+#ifdef CONFIG_RUST_OOM_KILL_STATE
+	oom_reaper_th = kthread_run(rust_oom_reaper, NULL, "oom_reaper");
+#else
 	oom_reaper_th = kthread_run(oom_reaper, NULL, "oom_reaper");
+#endif
 #ifdef CONFIG_SYSCTL
 	register_sysctl_init("vm", vm_oom_kill_table);
 #endif
@@ -748,7 +774,9 @@ static inline void queue_oom_reaper(struct task_struct *tsk)
  * tsk->mm has to be non NULL and caller has to guarantee it is stable (either
  * under task_lock or operate on the current).
  */
-static void mark_oom_victim(struct task_struct *tsk)
+#ifndef CONFIG_RUST_OOM_KILL_STATE
+
+	static void mark_oom_victim(struct task_struct *tsk)
 {
 	const struct cred *cred;
 	struct mm_struct *mm = tsk->mm;
@@ -775,9 +803,13 @@ static void mark_oom_victim(struct task_struct *tsk)
 	put_cred(cred);
 }
 
+#endif /* !CONFIG_RUST_OOM_KILL_STATE */
+
 /**
  * exit_oom_victim - note the exit of an OOM victim
  */
+#ifndef CONFIG_RUST_OOM_KILL_STATE
+
 void exit_oom_victim(void)
 {
 	clear_thread_flag(TIF_MEMDIE);
@@ -833,6 +865,10 @@ bool oom_killer_disable(signed long timeout)
 
 	return true;
 }
+
+#endif /* !CONFIG_RUST_OOM_KILL_STATE */
+
+#ifndef CONFIG_RUST_OOM_KILL_STATE
 
 static inline bool __task_will_free_mem(struct task_struct *task)
 {
@@ -908,6 +944,10 @@ static bool task_will_free_mem(struct task_struct *task)
 
 	return ret;
 }
+
+#endif /* !CONFIG_RUST_OOM_KILL_STATE */
+
+#ifndef CONFIG_RUST_OOM_KILL_STATE
 
 static void __oom_kill_process(struct task_struct *victim, const char *message)
 {
@@ -1009,8 +1049,6 @@ static void oom_kill_process(struct oom_control *oc, const char *message)
 {
 	struct task_struct *victim = oc->chosen;
 	struct mem_cgroup *oom_group;
-	static DEFINE_RATELIMIT_STATE(oom_rs, DEFAULT_RATELIMIT_INTERVAL,
-					      DEFAULT_RATELIMIT_BURST);
 
 	/*
 	 * If the task is already exiting, don't alarm the sysadmin or kill
@@ -1074,21 +1112,33 @@ static void check_panic_on_oom(struct oom_control *oc)
 		return;
 	dump_header(oc);
 	panic("Out of memory: %s panic_on_oom is enabled\n",
-		sysctl_panic_on_oom == 2 ? "compulsory" : "system-wide");
+	      sysctl_panic_on_oom == 2 ? "compulsory" : "system-wide");
 }
 
+#endif /* !CONFIG_RUST_OOM_KILL_STATE */
+
 static BLOCKING_NOTIFIER_HEAD(oom_notify_list);
+
+#ifndef CONFIG_RUST_OOM_KILL_STATE
 
 int register_oom_notifier(struct notifier_block *nb)
 {
 	return blocking_notifier_chain_register(&oom_notify_list, nb);
 }
+
+#endif /* !CONFIG_RUST_OOM_KILL_STATE */
+
 EXPORT_SYMBOL_GPL(register_oom_notifier);
+
+#ifndef CONFIG_RUST_OOM_KILL_STATE
 
 int unregister_oom_notifier(struct notifier_block *nb)
 {
 	return blocking_notifier_chain_unregister(&oom_notify_list, nb);
 }
+
+#endif /* !CONFIG_RUST_OOM_KILL_STATE */
+
 EXPORT_SYMBOL_GPL(unregister_oom_notifier);
 
 /**
@@ -1100,6 +1150,8 @@ EXPORT_SYMBOL_GPL(unregister_oom_notifier);
  * OR try to be smart about which process to kill. Note that we
  * don't have to be perfect here, we just have to be good.
  */
+#ifndef CONFIG_RUST_OOM_KILL_STATE
+
 bool out_of_memory(struct oom_control *oc)
 {
 	unsigned long freed = 0;
@@ -1179,9 +1231,6 @@ bool out_of_memory(struct oom_control *oc)
  */
 void pagefault_out_of_memory(void)
 {
-	static DEFINE_RATELIMIT_STATE(pfoom_rs, DEFAULT_RATELIMIT_INTERVAL,
-				      DEFAULT_RATELIMIT_BURST);
-
 	if (mem_cgroup_oom_synchronize(true))
 		return;
 
@@ -1191,6 +1240,10 @@ void pagefault_out_of_memory(void)
 	if (__ratelimit(&pfoom_rs))
 		pr_warn("Huh VM_FAULT_OOM leaked out to the #PF handler. Retrying PF\n");
 }
+
+#endif /* !CONFIG_RUST_OOM_KILL_STATE */
+
+#ifndef CONFIG_RUST_OOM_KILL_STATE
 
 SYSCALL_DEFINE2(process_mrelease, int, pidfd, unsigned int, flags)
 {
@@ -1255,3 +1308,768 @@ put_task:
 	return -ENOSYS;
 #endif /* CONFIG_MMU */
 }
+
+#else /* CONFIG_RUST_OOM_KILL_STATE */
+
+SYSCALL_METADATA(_process_mrelease, 2, int, pidfd, unsigned int, flags);
+
+#ifdef CONFIG_X86_64
+ALLOW_ERROR_INJECTION(__x64_sys_process_mrelease, ERRNO);
+#endif
+
+#ifdef CONFIG_IA32_EMULATION
+ALLOW_ERROR_INJECTION(__ia32_sys_process_mrelease, ERRNO);
+#endif
+
+#endif /* CONFIG_RUST_OOM_KILL_STATE */
+
+#ifdef CONFIG_RUST_OOM_KILL_STATE
+
+struct task_struct *rust_helper_oom_current(void)
+{
+	return current;
+}
+
+struct mm_struct *rust_helper_oom_task_mm(const struct task_struct *task)
+{
+	return task->mm;
+}
+
+void rust_helper_oom_task_lock(struct task_struct *task)
+{
+	task_lock(task);
+}
+
+void rust_helper_oom_task_unlock(struct task_struct *task)
+{
+	task_unlock(task);
+}
+
+int rust_helper_oom_task_oom_score_adj(const struct task_struct *task)
+{
+	return task->signal->oom_score_adj;
+}
+
+struct mm_struct *rust_helper_oom_task_oom_mm(const struct task_struct *task)
+{
+	return task->signal->oom_mm;
+}
+
+bool rust_helper_oom_task_has_core_state(const struct task_struct *task)
+{
+	return task->signal->core_state;
+}
+
+bool rust_helper_oom_task_group_exit(const struct task_struct *task)
+{
+	return task->signal->flags & SIGNAL_GROUP_EXIT;
+}
+
+bool rust_helper_oom_thread_group_empty(const struct task_struct *task)
+{
+	return thread_group_empty((struct task_struct *)task);
+}
+
+bool rust_helper_oom_task_pf_exiting(const struct task_struct *task)
+{
+	return task->flags & PF_EXITING;
+}
+
+bool rust_helper_oom_task_oom_origin(const struct task_struct *task)
+{
+	return oom_task_origin(task);
+}
+
+bool rust_helper_oom_task_is_global_init(const struct task_struct *task)
+{
+	return is_global_init((struct task_struct *)task);
+}
+
+bool rust_helper_oom_task_is_kthread(const struct task_struct *task)
+{
+	return task->flags & PF_KTHREAD;
+}
+
+bool rust_helper_oom_task_in_vfork(const struct task_struct *task)
+{
+	return in_vfork((struct task_struct *)task);
+}
+
+bool rust_helper_oom_task_test_set_tif_memdie(struct task_struct *task)
+{
+	return test_and_set_tsk_thread_flag(task, TIF_MEMDIE);
+}
+
+void rust_helper_oom_task_clear_tif_memdie(struct task_struct *task)
+{
+	clear_tsk_thread_flag(task, TIF_MEMDIE);
+}
+
+void rust_helper_oom_task_bind_oom_mm(struct task_struct *task,
+				      struct mm_struct *mm)
+{
+	if (!cmpxchg(&task->signal->oom_mm, NULL, mm))
+		mmgrab(task->signal->oom_mm);
+}
+
+void rust_helper_oom_task_get(struct task_struct *task)
+{
+	get_task_struct(task);
+}
+
+void rust_helper_oom_task_put(struct task_struct *task)
+{
+	put_task_struct(task);
+}
+
+bool rust_helper_oom_same_thread_group(const struct task_struct *left,
+				       const struct task_struct *right)
+{
+	return same_thread_group((struct task_struct *)left,
+				 (struct task_struct *)right);
+}
+
+bool rust_helper_oom_process_shares_mm(const struct task_struct *task,
+				       const struct mm_struct *mm)
+{
+	return process_shares_mm(task, mm);
+}
+
+bool rust_helper_oom_task_cpuset_eligible(struct task_struct *task,
+					  struct oom_control *oc)
+{
+	return oom_cpuset_eligible(task, oc);
+}
+
+void rust_helper_oom_rcu_read_lock(void)
+{
+	rcu_read_lock();
+}
+
+void rust_helper_oom_rcu_read_unlock(void)
+{
+	rcu_read_unlock();
+}
+
+struct task_struct *rust_helper_oom_thread_first(struct task_struct *task)
+{
+	return list_first_entry_or_null(&task->signal->thread_head,
+					struct task_struct, thread_node);
+}
+
+struct task_struct *rust_helper_oom_thread_next_after(struct task_struct *task)
+{
+	if (list_is_last(&task->thread_node, &task->signal->thread_head))
+		return NULL;
+	return list_next_entry(task, thread_node);
+}
+
+struct task_struct *rust_helper_oom_process_head(void)
+{
+	return &init_task;
+}
+
+struct task_struct *rust_helper_oom_process_next(struct task_struct *task)
+{
+	return next_task(task);
+}
+
+bool rust_helper_oom_fatal_signal_pending_current(void)
+{
+	return fatal_signal_pending(current);
+}
+
+void rust_helper_oom_task_thaw(struct task_struct *task)
+{
+	thaw_process(task);
+}
+
+void rust_helper_oom_trace_mark_victim(struct task_struct *task)
+{
+	const struct cred *cred = get_task_cred(task);
+
+	trace_mark_victim(task, cred->uid.val);
+	put_cred(cred);
+}
+
+void rust_helper_oom_send_sigkill(struct task_struct *task)
+{
+	do_send_sig_info(SIGKILL, SEND_SIG_PRIV, task, PIDTYPE_TGID);
+}
+
+void rust_helper_oom_mm_get(struct mm_struct *mm)
+{
+	mmgrab(mm);
+}
+
+void rust_helper_oom_mm_put(struct mm_struct *mm)
+{
+	mmdrop(mm);
+}
+
+int rust_helper_oom_mm_users(const struct mm_struct *mm)
+{
+	return atomic_read(&mm->mm_users);
+}
+
+bool rust_helper_oom_mm_flags_test(const struct mm_struct *mm,
+				   unsigned int flag)
+{
+	return mm_flags_test(flag, mm);
+}
+
+void rust_helper_oom_mm_flags_set(struct mm_struct *mm, unsigned int flag)
+{
+	mm_flags_set(flag, mm);
+}
+
+bool rust_helper_oom_mm_flags_test_and_set(struct mm_struct *mm,
+					   unsigned int flag)
+{
+	return mm_flags_test_and_set(flag, mm);
+}
+
+unsigned long rust_helper_oom_mm_rss_sum(const struct mm_struct *mm)
+{
+	return get_mm_rss_sum((struct mm_struct *)mm);
+}
+
+unsigned long rust_helper_oom_mm_swapents(const struct mm_struct *mm)
+{
+	return get_mm_counter_sum((struct mm_struct *)mm, MM_SWAPENTS);
+}
+
+unsigned long rust_helper_oom_mm_pgtables_bytes(const struct mm_struct *mm)
+{
+	return mm_pgtables_bytes(mm);
+}
+
+unsigned long rust_helper_oom_page_size(void)
+{
+	return PAGE_SIZE;
+}
+
+bool rust_helper_oom_mmap_read_trylock(struct mm_struct *mm)
+{
+	return mmap_read_trylock(mm);
+}
+
+bool rust_helper_oom_mmap_read_lock_killable(struct mm_struct *mm)
+{
+	return mmap_read_lock_killable(mm);
+}
+
+void rust_helper_oom_mmap_read_unlock(struct mm_struct *mm)
+{
+	mmap_read_unlock(mm);
+}
+
+void rust_helper_oom_mas_rev_init(struct ma_state *mas, struct mm_struct *mm)
+{
+	mas_init(mas, &mm->mm_mt, ULONG_MAX);
+}
+
+struct vm_area_struct *rust_helper_oom_mas_rev_next(struct ma_state *mas)
+{
+	return mas_find_rev(mas, 0);
+}
+
+unsigned long rust_helper_oom_vma_flags(const struct vm_area_struct *vma)
+{
+	return vma->vm_flags;
+}
+
+bool rust_helper_oom_vma_is_anonymous(const struct vm_area_struct *vma)
+{
+	return vma_is_anonymous(vma);
+}
+
+bool rust_helper_oom_zap_vma(struct vm_area_struct *vma)
+{
+	return zap_vma_for_reaping(vma);
+}
+
+bool rust_helper_oom_killer_disabled(void)
+{
+	return oom_killer_disabled;
+}
+
+void rust_helper_oom_killer_set_disabled(bool disabled)
+{
+	oom_killer_disabled = disabled;
+}
+
+bool rust_helper_oom_mutex_lock_killable(void)
+{
+	return mutex_lock_killable(&oom_lock);
+}
+
+void rust_helper_oom_mutex_unlock(void)
+{
+	mutex_unlock(&oom_lock);
+}
+
+void rust_helper_oom_victims_inc(void)
+{
+	atomic_inc(&oom_victims);
+}
+
+int rust_helper_oom_victims_dec_return(void)
+{
+	return atomic_dec_return(&oom_victims);
+}
+
+void rust_helper_oom_victims_wake_all(void)
+{
+	wake_up_all(&oom_victims_wait);
+}
+
+long rust_helper_oom_victims_wait(long timeout)
+{
+	return wait_event_interruptible_timeout(
+		oom_victims_wait, !atomic_read(&oom_victims), timeout);
+}
+
+void rust_helper_oom_call_notifiers(unsigned long *freed)
+{
+	*freed = 0;
+	blocking_notifier_call_chain(&oom_notify_list, 0, freed);
+}
+
+int rust_helper_oom_register_notifier(struct notifier_block *nb)
+{
+	return blocking_notifier_chain_register(&oom_notify_list, nb);
+}
+
+int rust_helper_oom_unregister_notifier(struct notifier_block *nb)
+{
+	return blocking_notifier_chain_unregister(&oom_notify_list, nb);
+}
+
+int rust_helper_oom_sysctl_panic(void)
+{
+	return sysctl_panic_on_oom;
+}
+
+int rust_helper_oom_sysctl_allocating_task(void)
+{
+	return sysctl_oom_kill_allocating_task;
+}
+
+void rust_helper_oom_warn_if_disabled(void)
+{
+	WARN_ON(oom_killer_disabled);
+}
+
+struct mem_cgroup *rust_helper_oom_oc_memcg(const struct oom_control *oc)
+{
+	return oc->memcg;
+}
+
+struct zonelist *rust_helper_oom_oc_zonelist(const struct oom_control *oc)
+{
+	return oc->zonelist;
+}
+
+const nodemask_t *rust_helper_oom_oc_nodemask(const struct oom_control *oc)
+{
+	return oc->nodemask;
+}
+
+void rust_helper_oom_oc_set_nodemask(struct oom_control *oc,
+				     const nodemask_t *nodemask)
+{
+	oc->nodemask = nodemask;
+}
+
+unsigned int rust_helper_oom_oc_gfp_mask(const struct oom_control *oc)
+{
+	return oc->gfp_mask;
+}
+
+int rust_helper_oom_oc_order(const struct oom_control *oc)
+{
+	return oc->order;
+}
+
+unsigned long rust_helper_oom_oc_totalpages(const struct oom_control *oc)
+{
+	return oc->totalpages;
+}
+
+void rust_helper_oom_oc_set_totalpages(struct oom_control *oc,
+				       unsigned long totalpages)
+{
+	oc->totalpages = totalpages;
+}
+
+struct task_struct *rust_helper_oom_oc_chosen(const struct oom_control *oc)
+{
+	return oc->chosen;
+}
+
+void rust_helper_oom_oc_set_chosen(struct oom_control *oc,
+				   struct task_struct *chosen)
+{
+	oc->chosen = chosen;
+}
+
+long rust_helper_oom_oc_chosen_points(const struct oom_control *oc)
+{
+	return oc->chosen_points;
+}
+
+void rust_helper_oom_oc_set_chosen_points(struct oom_control *oc, long points)
+{
+	oc->chosen_points = points;
+}
+
+unsigned int rust_helper_oom_oc_constraint(const struct oom_control *oc)
+{
+	return oc->constraint;
+}
+
+void rust_helper_oom_oc_set_constraint(struct oom_control *oc,
+				       unsigned int constraint)
+{
+	oc->constraint = constraint;
+}
+
+unsigned long rust_helper_oom_memcg_max(struct mem_cgroup *memcg)
+{
+	return mem_cgroup_get_max(memcg);
+}
+
+unsigned long rust_helper_oom_totalram_pages(void)
+{
+	return totalram_pages();
+}
+
+unsigned long rust_helper_oom_total_swap_pages(void)
+{
+	return total_swap_pages;
+}
+
+unsigned int rust_helper_oom_gfp_zone(unsigned int gfp_mask)
+{
+	return gfp_zone(gfp_mask);
+}
+
+bool rust_helper_oom_gfp_has_fs(unsigned int gfp_mask)
+{
+	return gfp_mask & __GFP_FS;
+}
+
+bool rust_helper_oom_gfp_thisnode(unsigned int gfp_mask)
+{
+	return gfp_mask & __GFP_THISNODE;
+}
+
+bool rust_helper_oom_memory_nodes_subset(const nodemask_t *mask)
+{
+	return nodes_subset(node_states[N_MEMORY], *mask);
+}
+
+unsigned long rust_helper_oom_nodemask_present_pages(const nodemask_t *mask)
+{
+	unsigned long pages = 0;
+	int node;
+
+	for_each_node_mask(node, *mask)
+		pages += node_present_pages(node);
+
+	return pages;
+}
+
+bool rust_helper_oom_zonelist_cpuset_limited(struct zonelist *zonelist,
+					     unsigned int highest_zoneidx,
+					     const nodemask_t *nodemask,
+					     unsigned int gfp_mask)
+{
+	struct zone *zone;
+	struct zoneref *z;
+
+	for_each_zone_zonelist_nodemask(zone, z, zonelist, highest_zoneidx,
+					nodemask)
+		if (!cpuset_zone_allowed(zone, gfp_mask))
+			return true;
+
+	return false;
+}
+
+unsigned long rust_helper_oom_cpuset_current_present_pages(void)
+{
+	unsigned long pages = 0;
+	int node;
+
+	for_each_node_mask(node, cpuset_current_mems_allowed)
+		pages += node_present_pages(node);
+
+	return pages;
+}
+
+int rust_helper_oom_score_adj_min(void)
+{
+	return OOM_SCORE_ADJ_MIN;
+}
+
+void rust_helper_oom_memcg_scan_tasks(struct mem_cgroup *memcg,
+				      int (*visitor)(struct task_struct *,
+						     void *),
+				      void *arg)
+{
+	mem_cgroup_scan_tasks(memcg, visitor, arg);
+}
+
+struct mem_cgroup *
+rust_helper_oom_memcg_get_oom_group(struct task_struct *victim,
+				    struct mem_cgroup *memcg)
+{
+	return mem_cgroup_get_oom_group(victim, memcg);
+}
+
+void rust_helper_oom_memcg_put(struct mem_cgroup *memcg)
+{
+	mem_cgroup_put(memcg);
+}
+
+void rust_helper_oom_memcg_group_kill_event(struct mem_cgroup *memcg)
+{
+	memcg_memory_event(memcg, MEMCG_OOM_GROUP_KILL);
+}
+
+void rust_helper_oom_memcg_print_group(struct mem_cgroup *memcg)
+{
+	mem_cgroup_print_oom_group(memcg);
+}
+
+void rust_helper_oom_count_kill(struct mm_struct *mm)
+{
+	count_vm_event(OOM_KILL);
+	memcg_memory_event_mm(mm, MEMCG_OOM_KILL);
+}
+
+bool rust_helper_oom_memcg_synchronize(void)
+{
+	return mem_cgroup_oom_synchronize(true);
+}
+
+bool rust_helper_oom_task_ratelimit(void)
+{
+	return __ratelimit(&oom_rs);
+}
+
+void rust_helper_oom_dump_header(struct oom_control *oc)
+{
+	dump_header(oc);
+}
+
+void rust_helper_oom_dump_victim(struct oom_control *oc,
+				 struct task_struct *victim)
+{
+	dump_oom_victim(oc, victim);
+}
+
+void rust_helper_oom_log_victim_exiting(const char *message,
+					const struct task_struct *victim)
+{
+	pr_info("%s: OOM victim %d (%s) is already exiting. Skip killing the task\n",
+		message, task_pid_nr((struct task_struct *)victim),
+		victim->comm);
+}
+
+void rust_helper_oom_log_killed(const char *message,
+				const struct task_struct *victim,
+				const struct mm_struct *mm)
+{
+	pr_err("%s: Killed process %d (%s) total-vm:%lukB, anon-rss:%lukB, file-rss:%lukB, shmem-rss:%lukB, UID:%u pgtables:%lukB oom_score_adj:%d\n",
+	       message, task_pid_nr((struct task_struct *)victim), victim->comm,
+	       K(mm->total_vm),
+	       K(get_mm_counter_sum((struct mm_struct *)mm, MM_ANONPAGES)),
+	       K(get_mm_counter_sum((struct mm_struct *)mm, MM_FILEPAGES)),
+	       K(get_mm_counter_sum((struct mm_struct *)mm, MM_SHMEMPAGES)),
+	       from_kuid(&init_user_ns, task_uid(victim)),
+	       mm_pgtables_bytes(mm) >> 10, victim->signal->oom_score_adj);
+}
+
+void rust_helper_oom_log_mm_pinned(const struct task_struct *victim,
+				   const struct task_struct *pinned)
+{
+	pr_info("oom killer %d (%s) has mm pinned by %d (%s)\n",
+		task_pid_nr((struct task_struct *)victim), victim->comm,
+		task_pid_nr((struct task_struct *)pinned), pinned->comm);
+}
+
+void rust_helper_oom_log_no_killable(void)
+{
+	pr_warn("Out of memory and no killable processes...\n");
+}
+
+__noreturn void rust_helper_oom_panic(bool compulsory)
+{
+	panic("Out of memory: %s panic_on_oom is enabled\n",
+	      compulsory ? "compulsory" : "system-wide");
+}
+
+__noreturn void rust_helper_oom_panic_deadlock(void)
+{
+	panic("System is deadlocked on memory\n");
+}
+
+void rust_helper_oom_log_enabled(void)
+{
+	pr_info("OOM killer enabled.\n");
+}
+
+void rust_helper_oom_log_disabled(void)
+{
+	pr_info("OOM killer disabled.\n");
+}
+
+void rust_helper_oom_pagefault_log(void)
+{
+	if (__ratelimit(&pfoom_rs))
+		pr_warn("Huh VM_FAULT_OOM leaked out to the #PF handler. Retrying PF\n");
+}
+
+void rust_helper_oom_reaper_set_freezable(void)
+{
+	set_freezable();
+}
+
+void rust_helper_oom_reaper_wait(void)
+{
+	wait_event_freezable(oom_reaper_wait, oom_reaper_list);
+}
+
+void rust_helper_oom_reaper_lock_irq(void)
+{
+	spin_lock_irq(&oom_reaper_lock);
+}
+
+void rust_helper_oom_reaper_unlock_irq(void)
+{
+	spin_unlock_irq(&oom_reaper_lock);
+}
+
+unsigned long rust_helper_oom_reaper_lock_irqsave(void)
+{
+	unsigned long flags;
+
+	spin_lock_irqsave(&oom_reaper_lock, flags);
+	return flags;
+}
+
+void rust_helper_oom_reaper_unlock_irqrestore(unsigned long flags)
+{
+	spin_unlock_irqrestore(&oom_reaper_lock, flags);
+}
+
+struct task_struct *rust_helper_oom_reaper_list(void)
+{
+	return oom_reaper_list;
+}
+
+void rust_helper_oom_reaper_list_set(struct task_struct *task)
+{
+	oom_reaper_list = task;
+}
+
+struct task_struct *
+rust_helper_oom_task_reaper_next(const struct task_struct *task)
+{
+	return task->oom_reaper_list;
+}
+
+void rust_helper_oom_task_reaper_next_set(struct task_struct *task,
+					  struct task_struct *next)
+{
+	task->oom_reaper_list = next;
+}
+
+void rust_helper_oom_reaper_wake_up(void)
+{
+	wake_up(&oom_reaper_wait);
+}
+
+void rust_helper_oom_reaper_trace_wake(struct task_struct *task)
+{
+	trace_wake_reaper(task->pid);
+}
+
+struct task_struct *rust_helper_oom_task_from_timer(struct timer_list *timer)
+{
+	return container_of(timer, struct task_struct, oom_reaper_timer);
+}
+
+void rust_helper_oom_reaper_timer_start(struct task_struct *task,
+					void (*callback)(struct timer_list *))
+{
+	timer_setup(&task->oom_reaper_timer, callback, 0);
+	task->oom_reaper_timer.expires = jiffies + OOM_REAPER_DELAY;
+	add_timer(&task->oom_reaper_timer);
+}
+
+void rust_helper_oom_reaper_schedule_retry(void)
+{
+	schedule_timeout_idle(HZ / 10);
+}
+
+void rust_helper_oom_reaper_trace_skip(struct task_struct *task)
+{
+	trace_skip_task_reaping(task->pid);
+}
+
+void rust_helper_oom_reaper_trace_start(struct task_struct *task)
+{
+	trace_start_task_reaping(task->pid);
+}
+
+void rust_helper_oom_reaper_trace_finish(struct task_struct *task)
+{
+	trace_finish_task_reaping(task->pid);
+}
+
+void rust_helper_oom_log_reap_success(const struct task_struct *task,
+				      const struct mm_struct *mm)
+{
+	pr_info("oom_reaper: reaped process %d (%s), now anon-rss:%lukB, file-rss:%lukB, shmem-rss:%lukB\n",
+		task_pid_nr((struct task_struct *)task), task->comm,
+		K(get_mm_counter_sum((struct mm_struct *)mm, MM_ANONPAGES)),
+		K(get_mm_counter_sum((struct mm_struct *)mm, MM_FILEPAGES)),
+		K(get_mm_counter_sum((struct mm_struct *)mm, MM_SHMEMPAGES)));
+}
+
+void rust_helper_oom_log_reap_failed(struct task_struct *task)
+{
+	pr_info("oom_reaper: unable to reap pid:%d (%s)\n", task_pid_nr(task),
+		task->comm);
+	sched_show_task(task);
+	debug_show_all_locks();
+}
+
+long rust_helper_oom_pidfd_get_task(int pidfd, unsigned int *flags,
+				    struct task_struct **task)
+{
+	struct task_struct *found;
+
+	found = pidfd_get_task(pidfd, flags);
+	if (IS_ERR(found)) {
+		*task = NULL;
+		return PTR_ERR(found);
+	}
+
+	*task = found;
+	return 0;
+}
+
+#endif /* CONFIG_RUST_OOM_KILL_STATE */
+
+#ifdef CONFIG_OOM_KILL_STATE_KUNIT_TEST
+
+bool rust_oom_kill_state_test_current_thread(void)
+{
+	return strncmp(current->comm, "oom-kill-test-", 14) == 0;
+}
+
+#endif /* CONFIG_OOM_KILL_STATE_KUNIT_TEST */

@@ -1141,6 +1141,105 @@ unexported linkage remains unchanged, Fallback and C-only retain complete
 implementations, and all symbol, disassembly, ABI, focused, adjacent,
 diagnostic, documentation, and Production-boot gates pass.
 
+Native OOM killer state
+-----------------------
+
+:doc:`native-wave7-oom-kill-state` directly defines
+``find_lock_task_mm()``, ``oom_badness()``, ``exit_oom_victim()``,
+``oom_killer_enable()``, ``oom_killer_disable()``,
+``register_oom_notifier()``, ``unregister_oom_notifier()``,
+``out_of_memory()``, ``pagefault_out_of_memory()``,
+``__x64_sys_process_mrelease()``, and
+``__ia32_sys_process_mrelease()``.
+
+Rust owns killer lifecycle, notifier ownership, allocation-constraint
+classification, badness calculation, candidate iteration and exclusion,
+victim references, process-wide kill and reserve ordering, memory-cgroup
+group kills, panic selection, page-fault cleanup, the OOM reaper worker and
+timer state, retry and terminal decisions, and process-mrelease admission,
+errors, and release.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - Task, process, MM, and VMA state
+     - C task, signal, MM, VMA, and process-list layout and operations
+     - Current task, process and thread continuation, task locks, MM
+       references and flags, RSS, swap, and page-table counters, VMA flags
+       and anonymity, mmap read locking, Maple Tree traversal, and
+       page-table reaping use retained ownership. Rust owns scoring,
+       exclusion, kill order, and reaper policy.
+     - badness, victim selection, reaping, KASAN Native, KCSAN, and
+       PREEMPT_RT lockdep.
+   * - OOM-control and allocation domain
+     - C control layout, node and cpuset queries, and page counts
+     - Constraint selection reads control fields, total RAM and swap,
+       nodemask state, present pages, cpuset limits, GFP flags, zone
+       indices, and memory-cgroup limits. Rust owns constraint
+       classification and total-page publication.
+     - constraint policy, rollback, KCSAN, and disassembly.
+   * - Victim lifecycle and synchronization
+     - C killer flag, OOM mutex, victim count, wait queue, task flags, and
+       sysctls
+     - The disabled flag, serialization lock, victim count and wait queue,
+       TIF_MEMDIE, OOM signal binding, freezer state, and sysctl values use
+       retained synchronization and global ownership. Rust owns lifecycle
+       order, wait result handling, rollback, and release.
+     - lifecycle entries, PREEMPT_RT lockdep, SMP4 workers, and KCSAN.
+   * - Memory-cgroup and notifier callbacks
+     - C notifier chain, memory-cgroup scans, group lookup, events, and
+       callback ABI
+     - Notifier-chain operations, task scans, OOM-group selection, limits,
+       events, diagnostics, and release use retained callback and reference
+       ownership. Rust owns notifier forwarding and global and group kill
+       order.
+     - notifier entries, memcg policy, KASAN Native, and external-module ABI.
+   * - Reaper queue, timer, and scheduling state
+     - C reaper wait queue, list lock, task links, timer storage, and
+       scheduling operations
+     - Queue lock lifetime, list publication, timer setup and expiration,
+       wait wakeups, idle retry scheduling, and tracing use retained
+       ownership. Rust owns worker-loop state, retry count, terminal
+       failure, skip publication, and task release.
+     - reaper policy, failure matrix, SMP1 and SMP4, KASAN Native, and
+       disassembly.
+   * - Syscall, pidfd, and diagnostic boundary
+     - C syscall metadata, pidfd lookup, logs, ratelimit state, and panic
+     - Register frames, pidfd-to-task lookup, diagnostics, ratelimit state,
+       notifier calls, and fatal panic operations use retained architecture
+       and diagnostic ownership. Rust owns arguments, task selection,
+       error results, and release.
+     - syscall failure matrix, page-fault cleanup, Production disassembly,
+       and missing-root startup.
+   * - Direct symbols and configuration ownership
+     - Rust entry module with C Kconfig, declarations, metadata, and
+       fallback implementations
+     - Rust directly defines all eleven entries. C retains complete fallback
+       and C-only implementations and 129 helpers. Two GPL exports and nine
+       unexported entries remain unchanged.
+     - eight builds, object and helper audits, three disassemblies, export
+       checks, and external-module probes.
+
+Risk: A selection defect can choose an unkillable or ineligible task,
+miscalculate badness, or release the wrong reference. A termination defect
+can grant reserves before SIGKILL, skip a process sharing the victim MM, or
+unbalance victim state. A lifecycle or reaper defect can fail to roll back
+disable, queue twice, leak a task reference, sleep after the terminal retry,
+omit a failed-reap report, or publish a wrong skip state. A syscall defect
+can return a wrong error or release an MM incorrectly.
+
+Exit condition: Remove a row when Rust can own the named layout or primitive
+without an opaque projection or unguarded shared access. This package exits
+only when Native and Production directly define all eleven entries, the 129
+helpers are the complete new C boundary, the GPL and unexported linkage
+remains unchanged, Fallback and C-only retain complete implementations, and
+all symbol, disassembly, ABI, focused, adjacent, diagnostic, documentation,
+and Production-boot gates pass.
+
 Native GUP pin state
 --------------------
 

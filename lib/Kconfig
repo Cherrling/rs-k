@@ -913,6 +913,30 @@ config RUST_NUMA_MEMPOLICY_STATE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_OOM_KILL_STATE
+	bool "Rust OOM killer state"
+	depends on RUST_NUMA_MEMPOLICY_STATE && MMU
+	default y
+	help
+	  Use Rust for the direct definitions of OOM victim selection,
+	  exclusion, notification, killer lifecycle, reaping, and
+	  process-mrelease entries.
+
+	  Rust owns candidate scoring and selection, allocation-constraint
+	  classification, victim marking and process termination order, the
+	  global killer lifecycle, OOM notifier ownership, page-fault OOM
+	  cleanup, process-mrelease ordering, and the OOM reaper worker and
+	  timer transitions. C retains task, process, MM, VMA, and control
+	  layouts, locks, references, RCU traversal, callbacks, node and
+	  cpuset queries, memory-cgroup operations, diagnostics, and
+	  page-table reaping primitives.
+
+	  The complete C implementations remain available when this option is
+	  disabled.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_PERCPU_REFCOUNT
 	bool "Rust implementation of percpu_ref() state"
 	depends on RUST
