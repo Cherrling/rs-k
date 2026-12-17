@@ -17322,6 +17322,7 @@ F:	Documentation/rust/native-wave7-compaction-state.rst
 F:	Documentation/rust/native-wave7-direct-reclaim-state.rst
 F:	Documentation/rust/native-wave7-gup-pin-state.rst
 F:	Documentation/rust/native-wave7-kswapd-state.rst
+F:	Documentation/rust/native-wave7-mlock-state.rst
 F:	Documentation/rust/native-write-protect-fault.rst
 F:	Documentation/rust/native-filemap-page-cache.rst
 F:	Documentation/rust/native-folio-migration.rst
@@ -17350,6 +17351,7 @@ F:	include/linux/highmem.h
 F:	include/linux/kswapd-state-rust.h
 F:	include/linux/leafops.h
 F:	include/linux/memory.h
+F:	include/linux/mlock-state-rust.h
 F:	include/linux/mm.h
 F:	include/linux/mm_*.h
 F:	include/linux/mmzone.h
@@ -17376,6 +17378,7 @@ F:	lib/tests/direct_reclaim_state_kunit.c
 F:	lib/tests/filemap_page_cache_kunit.c
 F:	lib/tests/gup_pin_state_kunit.c
 F:	lib/tests/kswapd_state_kunit.c
+F:	lib/tests/mlock_state_kunit.c
 F:	lib/tests/page_alloc_free_kunit.c
 F:	lib/tests/page_fault_core_kunit.c
 F:	lib/tests/page_frag_lifecycle_kunit.c
@@ -17413,6 +17416,7 @@ F:	rust/kernel/compaction_state.rs
 F:	rust/kernel/direct_reclaim_state.rs
 F:	rust/kernel/file_page_fault.rs
 F:	rust/kernel/kswapd_state.rs
+F:	rust/kernel/mlock_state.rs
 F:	rust/kernel/page_table_map_state.rs
 F:	rust/kernel/page_table_walk_state.rs
 F:	rust/kernel/swap_page_fault.rs

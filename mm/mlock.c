@@ -24,6 +24,7 @@
 #include <linux/hugetlb.h>
 #include <linux/memcontrol.h>
 #include <linux/mm_inline.h>
+#include <linux/mlock-state-rust.h>
 #include <linux/secretmem.h>
 
 #include "internal.h"
@@ -37,6 +38,8 @@ static DEFINE_PER_CPU(struct mlock_fbatch, mlock_fbatch) = {
 	.lock = INIT_LOCAL_LOCK(lock),
 };
 
+#ifndef CONFIG_RUST_MLOCK_STATE
+
 bool can_do_mlock(void)
 {
 	if (rlimit(RLIMIT_MEMLOCK) != 0)
@@ -45,7 +48,12 @@ bool can_do_mlock(void)
 		return true;
 	return false;
 }
+
+#endif /* !CONFIG_RUST_MLOCK_STATE */
+
 EXPORT_SYMBOL(can_do_mlock);
+
+#ifndef CONFIG_RUST_MLOCK_STATE
 
 /*
  * Mlocked folios are marked with the PG_mlocked flag for efficient testing
@@ -303,6 +311,8 @@ void munlock_folio(struct folio *folio)
 		mlock_folio_batch(fbatch);
 	local_unlock(&mlock_fbatch.lock);
 }
+
+#endif /* !CONFIG_RUST_MLOCK_STATE */
 
 static inline unsigned int folio_mlock_step(struct folio *folio,
 		pte_t *pte, unsigned long addr, unsigned long end)
@@ -801,6 +811,8 @@ SYSCALL_DEFINE0(munlockall)
  */
 static DEFINE_SPINLOCK(shmlock_user_lock);
 
+#ifndef CONFIG_RUST_MLOCK_STATE
+
 int user_shm_lock(size_t size, struct ucounts *ucounts)
 {
 	unsigned long lock_limit, locked;
@@ -836,3 +848,268 @@ void user_shm_unlock(size_t size, struct ucounts *ucounts)
 	spin_unlock(&shmlock_user_lock);
 	put_ucounts(ucounts);
 }
+
+#endif /* !CONFIG_RUST_MLOCK_STATE */
+
+#ifdef CONFIG_RUST_MLOCK_STATE
+
+unsigned long rust_helper_mlock_memlock_limit(void)
+{
+	return rlimit(RLIMIT_MEMLOCK);
+}
+
+bool rust_helper_mlock_limit_is_unlimited(unsigned long limit)
+{
+	return limit == RLIM_INFINITY;
+}
+
+bool rust_helper_mlock_capable_ipc_lock(void)
+{
+	return capable(CAP_IPC_LOCK);
+}
+
+bool rust_helper_mlock_long_is_max(long value)
+{
+	return value == LONG_MAX;
+}
+
+unsigned long rust_helper_mlock_page_size(void)
+{
+	return PAGE_SIZE;
+}
+
+unsigned int rust_helper_mlock_page_shift(void)
+{
+	return PAGE_SHIFT;
+}
+
+void rust_helper_mlock_local_lock(void)
+{
+	local_lock(&mlock_fbatch.lock);
+}
+
+void rust_helper_mlock_local_unlock(void)
+{
+	local_unlock(&mlock_fbatch.lock);
+}
+
+struct folio_batch *rust_helper_mlock_this_batch(void)
+{
+	return this_cpu_ptr(&mlock_fbatch.fbatch);
+}
+
+struct folio_batch *rust_helper_mlock_remote_batch(int cpu)
+{
+	return &per_cpu(mlock_fbatch.fbatch, cpu);
+}
+
+unsigned int rust_helper_mlock_batch_count(const struct folio_batch *fbatch)
+{
+	return folio_batch_count(fbatch);
+}
+
+bool rust_helper_mlock_batch_add(struct folio_batch *fbatch,
+				 struct folio *tagged)
+{
+	return folio_batch_add(fbatch, tagged) != 0;
+}
+
+struct folio *rust_helper_mlock_batch_get(const struct folio_batch *fbatch,
+					  unsigned int index)
+{
+	return fbatch->folios[index];
+}
+
+void rust_helper_mlock_batch_replace(struct folio_batch *fbatch,
+				     unsigned int index, struct folio *folio)
+{
+	fbatch->folios[index] = folio;
+}
+
+void rust_helper_mlock_batch_put(struct folio_batch *fbatch)
+{
+	folios_put(fbatch);
+}
+
+bool rust_helper_mlock_may_be_lru_cached(const struct folio *folio)
+{
+	return folio_may_be_lru_cached(folio);
+}
+
+bool rust_helper_mlock_lru_cache_disabled(void)
+{
+	return lru_cache_disabled();
+}
+
+bool rust_helper_mlock_test_clear_lru(struct folio *folio)
+{
+	return folio_test_clear_lru(folio);
+}
+
+struct lruvec *rust_helper_mlock_relock_lru(struct folio *folio,
+					    struct lruvec *lruvec)
+{
+	return folio_lruvec_relock_irq(folio, lruvec);
+}
+
+bool rust_helper_mlock_evictable(struct folio *folio)
+{
+	return folio_evictable(folio);
+}
+
+bool rust_helper_mlock_unevictable(const struct folio *folio)
+{
+	return folio_test_unevictable(folio);
+}
+
+void rust_helper_mlock_set_unevictable(struct folio *folio)
+{
+	folio_set_unevictable(folio);
+}
+
+void rust_helper_mlock_clear_unevictable(struct folio *folio)
+{
+	folio_clear_unevictable(folio);
+}
+
+bool rust_helper_mlock_mlocked(const struct folio *folio)
+{
+	return folio_test_mlocked(folio);
+}
+
+void rust_helper_mlock_set_mlocked(struct folio *folio)
+{
+	folio_set_mlocked(folio);
+}
+
+bool rust_helper_mlock_test_set_mlocked(struct folio *folio)
+{
+	return folio_test_set_mlocked(folio);
+}
+
+bool rust_helper_mlock_test_clear_mlocked(struct folio *folio)
+{
+	return folio_test_clear_mlocked(folio);
+}
+
+int rust_helper_mlock_count(const struct folio *folio)
+{
+	return folio->mlock_count;
+}
+
+void rust_helper_mlock_set_count(struct folio *folio, int count)
+{
+	folio->mlock_count = count;
+}
+
+void rust_helper_mlock_inc_count(struct folio *folio)
+{
+	folio->mlock_count++;
+}
+
+void rust_helper_mlock_clear_active(struct folio *folio)
+{
+	folio_clear_active(folio);
+}
+
+void rust_helper_mlock_set_lru(struct folio *folio)
+{
+	folio_set_lru(folio);
+}
+
+unsigned long rust_helper_mlock_nr_pages(const struct folio *folio)
+{
+	return folio_nr_pages(folio);
+}
+
+void rust_helper_mlock_folio_get(struct folio *folio)
+{
+	folio_get(folio);
+}
+
+void rust_helper_mlock_lruvec_del(struct lruvec *lruvec, struct folio *folio)
+{
+	lruvec_del_folio(lruvec, folio);
+}
+
+void rust_helper_mlock_lruvec_add(struct lruvec *lruvec, struct folio *folio)
+{
+	lruvec_add_folio(lruvec, folio);
+}
+
+void rust_helper_mlock_lruvec_unlock_irq(struct lruvec *lruvec)
+{
+	lruvec_unlock_irq(lruvec);
+}
+
+void rust_helper_mlock_zone_stat(struct folio *folio, long delta)
+{
+	zone_stat_mod_folio(folio, NR_MLOCK, delta);
+}
+
+void rust_helper_mlock_count_rescued(unsigned long nr_pages)
+{
+	__count_vm_events(UNEVICTABLE_PGRESCUED, nr_pages);
+}
+
+void rust_helper_mlock_count_pulled(unsigned long nr_pages)
+{
+	__count_vm_events(UNEVICTABLE_PGCULLED, nr_pages);
+}
+
+void rust_helper_mlock_count_mlocked(unsigned long nr_pages)
+{
+	__count_vm_events(UNEVICTABLE_PGMLOCKED, nr_pages);
+}
+
+void rust_helper_mlock_count_munlocked(unsigned long nr_pages)
+{
+	__count_vm_events(UNEVICTABLE_PGMUNLOCKED, nr_pages);
+}
+
+void rust_helper_mlock_count_stranded(unsigned long nr_pages)
+{
+	__count_vm_events(UNEVICTABLE_PGSTRANDED, nr_pages);
+}
+
+void rust_helper_mlock_warn_online(int cpu)
+{
+	WARN_ON_ONCE(cpu_online(cpu));
+}
+
+void rust_helper_mlock_bug_on_new_lru(struct folio *folio)
+{
+	VM_BUG_ON_FOLIO(folio_test_lru(folio), folio);
+}
+
+void rust_helper_mlock_shm_lock(void)
+{
+	spin_lock(&shmlock_user_lock);
+}
+
+void rust_helper_mlock_shm_unlock(void)
+{
+	spin_unlock(&shmlock_user_lock);
+}
+
+long rust_helper_mlock_ucounts_inc(struct ucounts *ucounts, long count)
+{
+	return inc_rlimit_ucounts(ucounts, UCOUNT_RLIMIT_MEMLOCK, count);
+}
+
+void rust_helper_mlock_ucounts_dec(struct ucounts *ucounts, long count)
+{
+	dec_rlimit_ucounts(ucounts, UCOUNT_RLIMIT_MEMLOCK, count);
+}
+
+bool rust_helper_mlock_ucounts_get(struct ucounts *ucounts)
+{
+	return !!get_ucounts(ucounts);
+}
+
+void rust_helper_mlock_ucounts_put(struct ucounts *ucounts)
+{
+	put_ucounts(ucounts);
+}
+
+#endif /* CONFIG_RUST_MLOCK_STATE */

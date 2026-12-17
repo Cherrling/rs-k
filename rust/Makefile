@@ -1254,6 +1254,23 @@ rust_unexported_symbols := \
 	rust_compaction_state_test_run \
 	rust_compaction_state_test_policy \
 	rust_compaction_state_test_task_state_clear \
+	mlock_drain_local \
+	mlock_drain_remote \
+	need_mlock_drain \
+	mlock_folio \
+	mlock_new_folio \
+	munlock_folio \
+	user_shm_lock \
+	user_shm_unlock \
+	rust_mlock_state_test_reset \
+	rust_mlock_state_test_schedule_bypass \
+	rust_mlock_state_test_fail_next \
+	rust_mlock_state_test_fail_stage \
+	rust_mlock_state_test_failures \
+	rust_mlock_state_test_count \
+	rust_mlock_state_test_run \
+	rust_mlock_state_test_policy \
+	rust_mlock_state_test_state_clear \
 	do_xdp_generic \
 	generic_xdp_tx \
 	rust_xdp_action_test_plan \
@@ -3318,6 +3335,10 @@ rust_non_gpl_exports += \
 	ktime_get_raw_ts64 \
 	ktime_get_coarse_real_ts64 \
 	ktime_get_coarse_ts64
+
+# Preserve the ordinary export class of the native memory-locking entry.
+rust_non_gpl_exports += \
+	can_do_mlock
 
 rust_exports = $(NM) -p --defined-only $(1) | awk '$$2~/(T|R|D|B)/ && $$3!~/__(pfx|cfi|odr_asan)/ { printf $(2),$$3 }'
 rust_auto_export_skip := $(rust_non_gpl_exports) $(rust_c_gpl_exports) \

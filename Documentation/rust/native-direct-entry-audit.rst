@@ -368,6 +368,21 @@ completed closures. An open adapter is not counted as a direct native entry.
        scheduler, wait, freezer, kthread, PSI, accounting, and tracing
        helpers. Fallback, non-direct KASAN, and C-only retain complete C
        implementations. All eight entries remain unexported.
+   * - Memory-locking admission, drain, transition, and quota (closed)
+     - ``can_do_mlock()``, ``mlock_drain_local()``,
+       ``mlock_drain_remote()``, ``need_mlock_drain()``, ``mlock_folio()``,
+       ``mlock_new_folio()``, ``munlock_folio()``, ``user_shm_lock()``, and
+       ``user_shm_unlock()``.
+     - Wave 7 directly defines all nine production entries. Rust owns limit and
+       capability admission, drain decisions, pointer tags, batch order, folio
+       classification and transitions, LRU and accounting publication, quota
+       admission, rollback, and release. Native and Production C objects have
+       no selected entry and retain 51 narrow layout, query, lock, batch, LRU,
+       statistics, shared-memory, and ucount helpers. Fallback, non-direct
+       KASAN, and C-only retain complete C implementations. ``can_do_mlock()``
+       retains its ordinary export class and the other eight entries remain
+       unexported. This package replaces the huge-page-split candidate because
+       transparent huge pages depend on ``!PREEMPT_RT``.
    * - Signal control
      - Inline ``signal_wake_up()``, ``ptrace_signal_wake_up()``,
        ``retarget_shared_pending()``, and ``synchronize_group_exit()``.

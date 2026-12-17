@@ -277,6 +277,7 @@ obj-$(CONFIG_GUP_PIN_STATE_KUNIT_TEST) += gup_pin_state_kunit.o
 obj-$(CONFIG_DIRECT_RECLAIM_STATE_KUNIT_TEST) += direct_reclaim_state_kunit.o
 obj-$(CONFIG_KSWAPD_STATE_KUNIT_TEST) += kswapd_state_kunit.o
 obj-$(CONFIG_COMPACTION_STATE_KUNIT_TEST) += compaction_state_kunit.o
+obj-$(CONFIG_MLOCK_STATE_KUNIT_TEST) += mlock_state_kunit.o
 obj-$(CONFIG_XARRAY_ALLOC_KUNIT_TEST) += xarray_alloc_kunit.o
 obj-$(CONFIG_IDR_ALLOC_KUNIT_TEST) += idr_alloc_kunit.o
 obj-$(CONFIG_IDR_NEXT_KUNIT_TEST) += idr_next_kunit.o

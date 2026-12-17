@@ -6618,6 +6618,20 @@ config COMPACTION_STATE_KUNIT_TEST
 
 	  If unsure, say N.
 
+config MLOCK_STATE_KUNIT_TEST
+	bool "KUnit Test for native memory-locking state" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y && RUST_MLOCK_STATE
+	default KUNIT_ALL_TESTS
+	help
+	  This builds KUnit tests for the direct Rust definitions of the
+	  memory-locking admission, drain, folio transition, and quota
+	  entries.
+
+	  The tests cover permission, transition, and quota policy, entry
+	  failure and lock rollback, and four-worker concurrency.
+
+	  If unsure, say N.
+
 config LIST_KUNIT_TEST
 	tristate "KUnit Test for Kernel Linked-list structures" if !KUNIT_ALL_TESTS
 	depends on KUNIT

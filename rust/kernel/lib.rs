@@ -519,6 +519,8 @@ mod direct_reclaim_state;
 mod kswapd_state;
 #[cfg(CONFIG_RUST_COMPACTION_STATE)]
 mod compaction_state;
+#[cfg(CONFIG_RUST_MLOCK_STATE)]
+mod mlock_state;
 #[cfg(CONFIG_RUST_PATH_LOOKUP)]
 mod path_lookup;
 #[cfg(CONFIG_PCI)]

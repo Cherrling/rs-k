@@ -7,14 +7,14 @@ Status
 ------
 
 Stage C is pending. Packages C1, ``direct-reclaim-state``, C2,
-``kswapd-state``, and C3, ``compaction-state``, are complete. Packages C4
-through C6 and the Stage C gate remain pending.
+``kswapd-state``, C3, ``compaction-state``, and C4, ``mlock-state``, are
+complete. Packages C5, C6, and the Stage C gate remain pending.
 
 Scope
 -----
 
-Stage C closes direct reclaim, background reclaim, compaction, huge-page
-split, NUMA memory-policy, and out-of-memory victim state.
+Stage C closes direct reclaim, background reclaim, compaction, memory-locking,
+NUMA memory-policy, and out-of-memory victim state.
 
 The stage contains six mandatory production packages. Each package directly
 defines its selected production entries in Rust and retains a complete C
@@ -39,8 +39,8 @@ Package status
      - ``compaction-state``
      - Pending stage integration
    * - C4
-     - ``hugepage-split-state``
-     - Pending
+     - ``mlock-state``
+     - Pending stage integration
    * - C5
      - ``numa-mempolicy-state``
      - Pending
@@ -79,4 +79,11 @@ defines the eight production compaction entries in Rust and owns suitability,
 scan and rollback, deferral, proactive policy, and kcompactd state. It retains
 139 narrow C helpers and complete C fallback and C-only implementations.
 
-Stage C cannot pass until C4 through C6 complete and the integrated gate runs.
+Package C4 replaces the planned huge-page-split package because transparent
+huge-page support depends on ``!PREEMPT_RT``, which removes
+``mm/huge_memory.o`` from the required PREEMPT_RT build class. The replacement
+is recorded in :doc:`native-wave7-mlock-state`. It directly defines nine
+memory-locking entries in Rust, retains 51 narrow C helpers, and preserves one
+ordinary and eight unexported entry classes.
+
+Stage C cannot pass until C5, C6, and the integrated gate complete.

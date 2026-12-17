@@ -989,6 +989,82 @@ remains unchanged, Fallback and C-only retain complete implementations, and
 the symbol, disassembly, ABI, focused, adjacent, diagnostic, documentation,
 and Production-boot gates pass.
 
+Native memory-locking state
+---------------------------
+
+:doc:`native-wave7-mlock-state` directly defines ``can_do_mlock()``,
+``mlock_drain_local()``, ``mlock_drain_remote()``, ``need_mlock_drain()``,
+``mlock_folio()``, ``mlock_new_folio()``, ``munlock_folio()``,
+``user_shm_lock()``, and ``user_shm_unlock()``.
+
+Rust owns permission policy, drain decisions, pointer tag encoding, LRU and
+new and munlock batch ordering, folio classification and count maintenance,
+active and unevictable transitions, LRU publication and rollback, accounting
+order, and shared-memory quota admission and release.
+
+Package C4 replaces the planned huge-page-split package because transparent
+huge pages depend on ``!PREEMPT_RT`` and leave ``mm/huge_memory.o`` absent from
+the required PREEMPT_RT build class.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - Task policy and page constants
+     - C task, resource-limit, capability, and architecture interfaces
+     - The memlock limit, capability check, sentinel, page size, and page
+       shift use retained task and architecture state. Rust owns admission
+       and page rounding.
+     - policy, failure injection, KASAN Native, and Production.
+   * - Per-CPU batch and local locking
+     - C ``mm/mlock.c`` per-CPU storage and local-lock interfaces
+     - Batch address and local-lock lifetime use retained storage. Rust owns
+       when to lock, inspect, drain, and unlock.
+     - local and remote drains, PREEMPT_RT lockdep, and workers.
+   * - Folio layout, LRU membership, and references
+     - C folio, page-flag, reference, and LRU interfaces
+     - Folio flags, counts, references, active and LRU state, and mlock count
+       use retained layout. Rust owns classification and transition order.
+     - folio policy, rollback, KASAN Native, KCSAN, and disassembly.
+   * - Batch slots, locks, and statistics
+     - C folio batch, lruvec, list, vmstat, and event interfaces
+     - Array slots, LRU relock and unlock, list movement, zone counters, and
+       event counts use retained locks and accounting. Rust owns tag decoding,
+       per-entry rewriting, loop order, publication, and event selection.
+     - LRU and new policies, PREEMPT_RT lockdep, KASAN Native, and disassembly.
+   * - Shared-memory quota lock and references
+     - C spinlock and ucount interfaces
+     - The quota spinlock, ucount updates, reference acquisition, and final
+       release use retained synchronization and quota ownership. Rust owns
+       rounding, admission, denial rollback, and release order.
+     - quota policy, rollback, retry, KCSAN, and PREEMPT_RT lockdep.
+   * - Direct symbols and configuration ownership
+     - Rust entry module with C Kconfig, declarations, and fallback
+       implementations
+     - Rust directly defines all nine entries. C retains complete fallback
+       and C-only implementations and 51 helpers. One ordinary and eight
+       unexported entry classes remain unchanged.
+     - eight builds, object and helper audits, disassemblies, export checks,
+       and module probes.
+
+Risk: A policy defect can admit excess locked memory or skip a permitted
+operation. A batch defect can misclassify a tagged folio, drain in the wrong
+order, leak a reference, or unlock a stale lruvec. A transition defect can
+lose the shared mlock count, publish the wrong LRU state, or count the wrong
+event. A quota defect can leak an increment or reference. An injected failure
+can retain a local or shared-memory lock.
+
+Exit condition: Remove a row when Rust can own the named layout or primitive
+without an opaque projection or unguarded shared access. This package exits
+only when Native and Production directly define all nine entries, the 51
+helpers are the complete new C boundary, the original export classes remain
+unchanged, Fallback and C-only retain complete implementations, and all
+symbol, disassembly, ABI, focused, adjacent, diagnostic, documentation, and
+Production-boot gates pass.
+
 Native GUP pin state
 --------------------
 

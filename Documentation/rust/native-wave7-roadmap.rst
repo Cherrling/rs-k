@@ -110,7 +110,7 @@ The integrated Stage B gate is recorded in :doc:`native-wave7-stage-b`.
 Stage C: reclaim and memory policy
 ----------------------------------
 
-Stage C moves direct reclaim, background reclaim, compaction, huge-page split,
+Stage C moves direct reclaim, background reclaim, compaction, memory locking,
 NUMA policy, and OOM selection state.
 
 .. list-table::
@@ -128,15 +128,22 @@ NUMA policy, and OOM selection state.
    * - ``compaction-state``
      - Compaction scan, migration, and rollback state
      - Complete
-   * - ``hugepage-split-state``
-     - Huge-page split admission and publication state
-     - Pending
+   * - ``mlock-state``
+     - Memory-locking admission, folio transition, and quota state
+     - Complete
    * - ``numa-mempolicy-state``
      - NUMA policy lookup, fallback, and rebinding state
      - Pending
    * - ``oom-kill-state``
      - OOM victim selection, exclusion, and reaping state
      - Pending
+
+Package C4 replaces the planned ``hugepage-split-state`` package. Transparent
+huge-page support depends on ``!PREEMPT_RT`` in ``mm/Kconfig``, so
+``mm/huge_memory.o`` is absent from the required PREEMPT_RT build class. That
+configuration cannot enable the package or verify direct Rust entries in all
+eight build classes. ``mlock-state`` closes a separate Stage C reclaim and
+memory-policy boundary and preserves the required package count.
 
 The Stage C gate runs after all six packages complete.
 

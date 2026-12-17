@@ -870,6 +870,27 @@ config RUST_COMPACTION_STATE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_MLOCK_STATE
+	bool "Rust memory-locking state"
+	depends on RUST_COMPACTION_STATE
+	default y
+	help
+	  Use Rust for the direct definitions of memory-locking admission,
+	  per-CPU drain, folio transition, and shared-memory quota entries.
+
+	  Rust owns permission policy, local and remote batch drain decisions,
+	  folio classification and transition order, LRU and statistics
+	  publication, queue rollback, and shared-memory quota reservation and
+	  release. C retains task and capability queries, folios and LRU
+	  layout, flags, locks, batches, page accounting, counters, and
+	  callbacks.
+
+	  The complete C implementations remain available when this option is
+	  disabled.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_PERCPU_REFCOUNT
 	bool "Rust implementation of percpu_ref() state"
 	depends on RUST

@@ -12902,6 +12902,51 @@ Native compaction state
   linkage, complete fallbacks, and clean focused, adjacent, diagnostic, object,
   symbol, ABI, disassembly, documentation, and production-boot evidence.
 
+Native memory-locking state
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-wave7-mlock-state`.
+
+  Rust directly defines ``can_do_mlock()``, ``mlock_drain_local()``,
+  ``mlock_drain_remote()``, ``need_mlock_drain()``, ``mlock_folio()``,
+  ``mlock_new_folio()``, ``munlock_folio()``, ``user_shm_lock()``, and
+  ``user_shm_unlock()``. The module owns current-limit and capability
+  admission, local and remote drain decisions, pointer tag decoding, LRU, new,
+  and munlock batch order, folio classification and count maintenance, active
+  and unevictable transitions, LRU publication and rollback, accounting order,
+  and shared-memory quota admission and release.
+
+  C retains task and capability queries, per-CPU batch and local-lock storage,
+  batch insertion and drain primitives, folio and LRU layout and flags, LRU
+  locks and list operations, statistics, VM events, shared-memory locking,
+  and ucount operations. This package adds 51 narrow helpers under
+  ``include/linux/mlock-state-rust.h``. Native, KASAN Native, KCSAN,
+  PREEMPT_RT, and Production Rust objects define all nine entries. Their C
+  objects define none of the entries and exactly 51 helpers. Fallback,
+  non-direct KASAN, and C-only retain all nine complete C implementations and
+  zero package helpers. ``can_do_mlock()`` retains its ordinary export class;
+  the other eight entries remain unexported.
+
+  Test: Native, KASAN Native, KCSAN, and PREEMPT_RT with lockdep passed 32
+  focused cases across SMP1 and SMP4 with no diagnostic report. Native SMP4
+  passed 106 adjacent cases and skipped one huge-page case across 20 suites
+  covering reclaim, compaction, MM lifetime, teardown, mapping, VMA,
+  page-table, GUP, and process-VM access behavior. All eight
+  ``LLVM=1 W=1`` configurations passed. Production SMP1 and SMP4 and the
+  KUnit-disabled Fallback, C-only, and KASAN SMP4 starts reached only the
+  expected missing-root panic.
+
+  Risk: A policy defect can admit excess locked memory or ignore an allowed
+  operation. A batch defect can misclassify a tagged folio, drain in the wrong
+  order, leak a reference, or unlock a stale lruvec. A transition defect can
+  lose the shared mlock count, publish the wrong LRU state, or report the
+  wrong event. A quota defect can leak an increment or reference. An injected
+  failure can retain a local or shared-memory lock. The exit condition is nine
+  direct production Rust definitions, no Native or Production C definitions,
+  51 documented helpers, unchanged ordinary and unexported linkage, complete
+  fallbacks, and clean focused, adjacent, diagnostic, object, symbol, ABI,
+  disassembly, documentation, and production-boot evidence.
+
 Pending inventory
 -----------------
 
