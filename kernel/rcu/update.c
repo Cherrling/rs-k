@@ -680,6 +680,965 @@ void rcu_early_boot_tests(void) {}
 
 #include "tasks.h"
 
+#ifdef CONFIG_RUST_RCU_TASKS_STATE
+
+struct rcu_tasks *rust_helper_rcu_tasks_state(void)
+{
+	return &rcu_tasks;
+}
+
+void rust_helper_rcu_tasks_set_state(struct rcu_tasks *rtp, int state)
+{
+	set_tasks_gp_state(rtp, state);
+}
+
+unsigned long rust_helper_rcu_tasks_jiffies(void)
+{
+	return jiffies;
+}
+
+unsigned long rust_helper_rcu_tasks_gp_sleep(struct rcu_tasks *rtp)
+{
+	return rtp->gp_sleep;
+}
+
+unsigned long rust_helper_rcu_tasks_init_fract(struct rcu_tasks *rtp)
+{
+	return rtp->init_fract;
+}
+
+unsigned long rust_helper_rcu_tasks_lazy_jiffies(struct rcu_tasks *rtp)
+{
+	return rtp->lazy_jiffies;
+}
+
+unsigned long rust_helper_rcu_tasks_hz(void)
+{
+	return HZ;
+}
+
+void rust_helper_rcu_tasks_set_gp_start(struct rcu_tasks *rtp)
+{
+	rtp->gp_start = jiffies;
+}
+
+void rust_helper_rcu_tasks_seq_start(struct rcu_tasks *rtp)
+{
+	rcu_seq_start(&rtp->tasks_gp_seq);
+}
+
+void rust_helper_rcu_tasks_seq_end(struct rcu_tasks *rtp)
+{
+	rcu_seq_end(&rtp->tasks_gp_seq);
+}
+
+bool rust_helper_rcu_tasks_scheduler_inactive(void)
+{
+	return rcu_scheduler_active == RCU_SCHEDULER_INACTIVE;
+}
+
+void rust_helper_rcu_tasks_warn_too_soon(struct rcu_tasks *rtp)
+{
+	WARN_ONCE(1, "synchronize_%s() called too soon", rtp->name);
+}
+
+struct task_struct *rust_helper_rcu_tasks_kthread(struct rcu_tasks *rtp)
+{
+	/* Pair with the release publication of the kthread pointer. */
+	return smp_load_acquire(&rtp->kthread_ptr);
+}
+
+void rust_helper_rcu_tasks_publish_kthread(struct rcu_tasks *rtp)
+{
+	/* Publish the fully initialized kthread to concurrent enqueue paths. */
+	smp_store_release(&rtp->kthread_ptr, current);
+}
+
+void rust_helper_rcu_tasks_housekeeping_affine(void)
+{
+	housekeeping_affine(current, HK_TYPE_RCU);
+}
+
+void rust_helper_rcu_tasks_callback_init(struct rcu_head *rhp,
+					 rcu_callback_t func)
+{
+	rhp->next = NULL;
+	rhp->func = func;
+}
+
+void rust_helper_rcu_tasks_irq_save(unsigned long *flags)
+{
+	local_irq_save(*flags);
+}
+
+void rust_helper_rcu_tasks_irq_restore(unsigned long flags)
+{
+	local_irq_restore(flags);
+}
+
+void rust_helper_rcu_tasks_read_lock(void)
+{
+	rcu_read_lock();
+}
+
+void rust_helper_rcu_tasks_read_unlock(void)
+{
+	rcu_read_unlock();
+}
+
+int rust_helper_rcu_tasks_enqueue_cpu(struct rcu_tasks *rtp)
+{
+	int ideal_cpu;
+	int chosen_cpu;
+
+	ideal_cpu = smp_processor_id() >> READ_ONCE(rtp->percpu_enqueue_shift);
+	chosen_cpu = cpumask_next(ideal_cpu - 1, cpu_possible_mask);
+	WARN_ON_ONCE(chosen_cpu >= rcu_task_cpu_ids);
+	return chosen_cpu;
+}
+
+struct rcu_tasks_percpu *rust_helper_rcu_tasks_percpu(struct rcu_tasks *rtp,
+						      int cpu)
+{
+	return per_cpu_ptr(rtp->rtpcpu, cpu);
+}
+
+struct rcu_tasks *
+rust_helper_rcu_tasks_percpu_rtp(struct rcu_tasks_percpu *rtpcp)
+{
+	return rtpcp->rtpp;
+}
+
+struct rcu_tasks_percpu *
+rust_helper_rcu_tasks_timer_percpu(struct timer_list *tlp)
+{
+	return container_of(tlp, struct rcu_tasks_percpu, lazy_timer);
+}
+
+struct rcu_tasks_percpu *
+rust_helper_rcu_tasks_work_percpu(struct work_struct *work)
+{
+	return container_of(work, struct rcu_tasks_percpu, rtp_work);
+}
+
+bool rust_helper_rcu_tasks_percpu_trylock(struct rcu_tasks_percpu *rtpcp)
+{
+	return raw_spin_trylock_rcu_node(rtpcp);
+}
+
+void rust_helper_rcu_tasks_percpu_lock_irqsave(struct rcu_tasks_percpu *rtpcp,
+					       unsigned long *flags)
+{
+	raw_spin_lock_irqsave_rcu_node(rtpcp, *flags);
+}
+
+unsigned long rust_helper_rcu_tasks_enqueue_lock(struct rcu_tasks_percpu *rtpcp)
+{
+	unsigned long j;
+
+	raw_spin_lock_rcu_node(rtpcp);
+	j = jiffies;
+	if (rtpcp->rtp_jiffies != j) {
+		rtpcp->rtp_jiffies = j;
+		rtpcp->rtp_n_lock_retries = 0;
+	}
+	return ++rtpcp->rtp_n_lock_retries;
+}
+
+void rust_helper_rcu_tasks_percpu_unlock(struct rcu_tasks_percpu *rtpcp,
+					 unsigned long flags)
+{
+	raw_spin_unlock_irqrestore_rcu_node(rtpcp, flags);
+}
+
+bool rust_helper_rcu_tasks_cblist_enabled(struct rcu_tasks_percpu *rtpcp)
+{
+	bool enabled = rcu_segcblist_is_enabled(&rtpcp->cblist);
+
+	WARN_ON_ONCE(!enabled);
+	return enabled;
+}
+
+void rust_helper_rcu_tasks_cblist_init(struct rcu_tasks_percpu *rtpcp)
+{
+	rcu_segcblist_init(&rtpcp->cblist);
+}
+
+bool rust_helper_rcu_tasks_cblist_empty(struct rcu_tasks_percpu *rtpcp)
+{
+	return rcu_segcblist_empty(&rtpcp->cblist);
+}
+
+long rust_helper_rcu_tasks_cblist_count(struct rcu_tasks_percpu *rtpcp)
+{
+	return rcu_segcblist_n_cbs(&rtpcp->cblist);
+}
+
+void rust_helper_rcu_tasks_cblist_enqueue(struct rcu_tasks_percpu *rtpcp,
+					  struct rcu_head *rhp)
+{
+	rcu_segcblist_enqueue(&rtpcp->cblist, rhp);
+}
+
+bool rust_helper_rcu_tasks_is_wake_callback(rcu_callback_t func)
+{
+	return func == wakeme_after_rcu;
+}
+
+rcu_callback_t rust_helper_rcu_tasks_wake_callback(void)
+{
+	return wakeme_after_rcu;
+}
+
+bool rust_helper_rcu_tasks_timer_pending(struct rcu_tasks_percpu *rtpcp)
+{
+	return timer_pending(&rtpcp->lazy_timer);
+}
+
+void rust_helper_rcu_tasks_timer_start(struct rcu_tasks *rtp,
+				       struct rcu_tasks_percpu *rtpcp)
+{
+	mod_timer(&rtpcp->lazy_timer, rcu_tasks_lazy_time(rtp));
+}
+
+void rust_helper_rcu_tasks_timer_setup(struct rcu_tasks_percpu *rtpcp)
+{
+	timer_setup(&rtpcp->lazy_timer, call_rcu_tasks_generic_timer, 0);
+}
+
+void rust_helper_rcu_tasks_urgent_set(struct rcu_tasks_percpu *rtpcp,
+				      unsigned int value)
+{
+	rtpcp->urgent_gp = value;
+}
+
+bool rust_helper_rcu_tasks_adjust_enabled(void)
+{
+	return rcu_task_cb_adjust;
+}
+
+int rust_helper_rcu_tasks_cpu_ids(void)
+{
+	return rcu_task_cpu_ids;
+}
+
+int rust_helper_rcu_tasks_enqueue_limit(struct rcu_tasks *rtp)
+{
+	return READ_ONCE(rtp->percpu_enqueue_lim);
+}
+
+int rust_helper_rcu_tasks_dequeue_limit_read(struct rcu_tasks *rtp)
+{
+	return READ_ONCE(rtp->percpu_dequeue_lim);
+}
+
+void rust_helper_rcu_tasks_cbs_lock(struct rcu_tasks *rtp, unsigned long *flags)
+{
+	raw_spin_lock_irqsave(&rtp->cbs_gbl_lock, *flags);
+}
+
+void rust_helper_rcu_tasks_cbs_unlock(struct rcu_tasks *rtp,
+				      unsigned long flags)
+{
+	raw_spin_unlock_irqrestore(&rtp->cbs_gbl_lock, flags);
+}
+
+int rust_helper_rcu_tasks_contend_limit(void)
+{
+	return rcu_task_contend_lim;
+}
+
+int rust_helper_rcu_tasks_lazy_limit(void)
+{
+	return rcu_task_lazy_lim;
+}
+
+void rust_helper_rcu_tasks_switch_per_cpu(struct rcu_tasks *rtp)
+{
+	WRITE_ONCE(rtp->percpu_enqueue_shift, 0);
+	WRITE_ONCE(rtp->percpu_dequeue_lim, rcu_task_cpu_ids);
+	/* Publish per-CPU dequeue policy to concurrent callback workers. */
+	smp_store_release(&rtp->percpu_enqueue_lim, rcu_task_cpu_ids);
+	pr_info("Switching %s to per-CPU callback queuing.\n", rtp->name);
+}
+
+void rust_helper_rcu_tasks_switch_cpu0_enqueue(struct rcu_tasks *rtp)
+{
+	WRITE_ONCE(rtp->percpu_enqueue_shift, order_base_2(rcu_task_cpu_ids));
+	/* Restrict enqueue policy before publishing the shift update. */
+	smp_store_release(&rtp->percpu_enqueue_lim, 1);
+	rtp->percpu_dequeue_gpseq = get_state_synchronize_rcu();
+	pr_info("Starting switch %s to CPU-0 callback queuing.\n", rtp->name);
+}
+
+void rust_helper_rcu_tasks_finish_cpu0_dequeue(struct rcu_tasks *rtp)
+{
+	WRITE_ONCE(rtp->percpu_dequeue_lim, 1);
+	pr_info("Completing switch %s to CPU-0 callback queuing.\n", rtp->name);
+}
+
+void rust_helper_rcu_tasks_warn_nonzero_cbs(struct rcu_tasks_percpu *rtpcp)
+{
+	WARN_ON_ONCE(rcu_segcblist_n_cbs(&rtpcp->cblist));
+}
+
+void rust_helper_rcu_tasks_irq_work_queue(struct rcu_tasks_percpu *rtpcp)
+{
+	irq_work_queue(&rtpcp->rtp_irq_work);
+}
+
+int rust_helper_rcu_tasks_possible_first(void)
+{
+	int cpu = cpumask_first(cpu_possible_mask);
+
+	return cpu >= nr_cpu_ids ? -1 : cpu;
+}
+
+int rust_helper_rcu_tasks_possible_next(int cpu)
+{
+	int next = cpumask_next(cpu, cpu_possible_mask);
+
+	return next >= nr_cpu_ids ? -1 : next;
+}
+
+bool rust_helper_rcu_tasks_cpu_possible(int cpu)
+{
+	return cpu_possible(cpu);
+}
+
+int rust_helper_rcu_tasks_dequeue_limit(struct rcu_tasks *rtp)
+{
+	/* Pair with the release update of the retained dequeue limit. */
+	return smp_load_acquire(&rtp->percpu_dequeue_lim);
+}
+
+unsigned long rust_helper_rcu_tasks_dequeue_gpseq(struct rcu_tasks *rtp)
+{
+	return rtp->percpu_dequeue_gpseq;
+}
+
+unsigned int rust_helper_rcu_tasks_urgent_get(struct rcu_tasks_percpu *rtpcp)
+{
+	return rtpcp->urgent_gp;
+}
+
+void rust_helper_rcu_tasks_urgent_dec(struct rcu_tasks_percpu *rtpcp)
+{
+	rtpcp->urgent_gp--;
+}
+
+void rust_helper_rcu_tasks_urgent_reset(struct rcu_tasks_percpu *rtpcp)
+{
+	rtpcp->urgent_gp = 0;
+}
+
+void rust_helper_rcu_tasks_cblist_advance(struct rcu_tasks *rtp,
+					  struct rcu_tasks_percpu *rtpcp)
+{
+	srcu_segcblist_advance(&rtpcp->cblist,
+			       rcu_seq_current(&rtp->tasks_gp_seq));
+}
+
+void rust_helper_rcu_tasks_cblist_accelerate(struct rcu_tasks *rtp,
+					     struct rcu_tasks_percpu *rtpcp)
+{
+	(void)srcu_segcblist_accelerate(&rtpcp->cblist,
+					rcu_seq_snap(&rtp->tasks_gp_seq));
+}
+
+bool rust_helper_rcu_tasks_cblist_pending(struct rcu_tasks_percpu *rtpcp)
+{
+	return rcu_segcblist_pend_cbs(&rtpcp->cblist);
+}
+
+bool rust_helper_rcu_tasks_cblist_ready(struct rcu_tasks_percpu *rtpcp)
+{
+	return rcu_segcblist_ready_cbs(&rtpcp->cblist);
+}
+
+bool rust_helper_rcu_tasks_sync_rcu_done(unsigned long cookie)
+{
+	return poll_state_synchronize_rcu(cookie);
+}
+
+int rust_helper_rcu_tasks_collapse_limit(void)
+{
+	return rcu_task_collapse_lim;
+}
+
+int rust_helper_rcu_tasks_work_candidate(struct rcu_tasks *rtp,
+					 struct rcu_tasks_percpu *rtpcp)
+{
+	(void)rtp;
+	return rtpcp->index * 2 + 1;
+}
+
+int rust_helper_rcu_tasks_possible_count(void)
+{
+	return num_possible_cpus();
+}
+
+void rust_helper_rcu_tasks_cbs_wait_wake(struct rcu_tasks *rtp)
+{
+	rcuwait_wake_up(&rtp->cbs_wait);
+}
+
+struct rcu_tasks_percpu *rust_helper_rcu_tasks_array_item(struct rcu_tasks *rtp,
+							  int index)
+{
+	return rtp->rtpcp_array[index];
+}
+
+int rust_helper_rcu_tasks_rtpcp_cpu(struct rcu_tasks_percpu *rtpcp)
+{
+	return rtpcp->cpu;
+}
+
+int rust_helper_rcu_tasks_work_cpu(int cpu)
+{
+	return rcu_cpu_beenfullyonline(cpu) ? cpu : WORK_CPU_UNBOUND;
+}
+
+void rust_helper_rcu_tasks_queue_work(struct rcu_tasks_percpu *rtpcp, int cpu)
+{
+	queue_work_on(cpu, system_percpu_wq, &rtpcp->rtp_work);
+}
+
+void rust_helper_rcu_tasks_done_init(struct rcu_tasks_done_ctx *ctx)
+{
+	ctx->head = NULL;
+	ctx->tail = &ctx->head;
+	ctx->len = 0;
+}
+
+long rust_helper_rcu_tasks_done_extract(struct rcu_tasks_percpu *rtpcp,
+					struct rcu_tasks_done_ctx *ctx)
+{
+	struct rcu_cblist *rcl = (struct rcu_cblist *)ctx;
+
+	BUILD_BUG_ON(sizeof(*ctx) != sizeof(*rcl));
+	rcu_segcblist_extract_done_cbs(&rtpcp->cblist, rcl);
+	return rcl->len;
+}
+
+struct rcu_head *
+rust_helper_rcu_tasks_done_dequeue(struct rcu_tasks_done_ctx *ctx)
+{
+	return rcu_cblist_dequeue((struct rcu_cblist *)ctx);
+}
+
+void rust_helper_rcu_tasks_invoke_callback(struct rcu_head *rhp)
+{
+	debug_rcu_head_callback(rhp);
+	local_bh_disable();
+	rhp->func(rhp);
+	local_bh_enable();
+	cond_resched();
+}
+
+void rust_helper_rcu_tasks_cblist_add_len(struct rcu_tasks_percpu *rtpcp,
+					  long len)
+{
+	rcu_segcblist_add_len(&rtpcp->cblist, -len);
+}
+
+void rust_helper_rcu_tasks_mutex_lock(struct rcu_tasks *rtp)
+{
+	mutex_lock(&rtp->tasks_gp_mutex);
+}
+
+void rust_helper_rcu_tasks_mutex_unlock(struct rcu_tasks *rtp)
+{
+	mutex_unlock(&rtp->tasks_gp_mutex);
+}
+
+void rust_helper_rcu_tasks_cbs_wait_prepare(struct rcu_tasks *rtp)
+{
+	prepare_to_rcuwait(&rtp->cbs_wait);
+}
+
+void rust_helper_rcu_tasks_set_current_idle(void)
+{
+	set_current_state(TASK_IDLE);
+}
+
+void rust_helper_rcu_tasks_schedule(void)
+{
+	schedule();
+}
+
+void rust_helper_rcu_tasks_cbs_wait_finish(struct rcu_tasks *rtp)
+{
+	finish_rcuwait(&rtp->cbs_wait);
+}
+
+void rust_helper_rcu_tasks_schedule_timeout_idle(unsigned long timeout)
+{
+	schedule_timeout_idle(timeout);
+}
+
+void rust_helper_rcu_tasks_schedule_hrtimer_idle(unsigned long timeout)
+{
+	ktime_t exp = jiffies_to_nsecs(timeout);
+
+	__set_current_state(TASK_IDLE);
+	schedule_hrtimeout_range(&exp, jiffies_to_nsecs(HZ / 2),
+				 HRTIMER_MODE_REL_HARD);
+}
+
+void rust_helper_rcu_tasks_warn_signal_pending(void)
+{
+	WARN_ON(signal_pending(current));
+}
+
+void rust_helper_rcu_tasks_cond_resched(void)
+{
+	cond_resched();
+}
+
+void rust_helper_rcu_tasks_rcu_sync(void)
+{
+	synchronize_rcu();
+}
+
+void rust_helper_rcu_tasks_holdouts_init(struct list_head *holdouts)
+{
+	INIT_LIST_HEAD(holdouts);
+}
+
+bool rust_helper_rcu_tasks_holdouts_empty(struct list_head *holdouts)
+{
+	return list_empty(holdouts);
+}
+
+struct task_struct *
+rust_helper_rcu_tasks_holdouts_first(struct list_head *holdouts)
+{
+	if (list_empty(holdouts))
+		return NULL;
+	return list_first_entry(holdouts, struct task_struct,
+				rcu_tasks_holdout_list);
+}
+
+struct task_struct *
+rust_helper_rcu_tasks_holdouts_next(struct task_struct *task,
+				    struct list_head *holdouts)
+{
+	struct list_head *next = task->rcu_tasks_holdout_list.next;
+
+	if (next == holdouts)
+		return NULL;
+	return list_entry(next, struct task_struct, rcu_tasks_holdout_list);
+}
+
+struct task_struct *rust_helper_rcu_tasks_process_first(void)
+{
+	struct list_head *next = init_task.tasks.next;
+
+	if (next == &init_task.tasks)
+		return NULL;
+	return list_entry_rcu(next, struct task_struct, tasks);
+}
+
+struct task_struct *rust_helper_rcu_tasks_process_next(struct task_struct *g)
+{
+	struct list_head *next = g->tasks.next;
+
+	if (next == &init_task.tasks)
+		return NULL;
+	return list_entry_rcu(next, struct task_struct, tasks);
+}
+
+struct task_struct *rust_helper_rcu_tasks_thread_first(struct task_struct *g)
+{
+	struct list_head *head = &g->signal->thread_head;
+
+	if (list_empty(head))
+		return NULL;
+	return list_entry_rcu(head->next, struct task_struct, thread_node);
+}
+
+struct task_struct *rust_helper_rcu_tasks_thread_next(struct task_struct *t)
+{
+	struct list_head *head = &t->signal->thread_head;
+	struct list_head *next = t->thread_node.next;
+
+	if (next == head)
+		return NULL;
+	return list_entry_rcu(next, struct task_struct, thread_node);
+}
+
+bool rust_helper_rcu_tasks_is_current(struct task_struct *task)
+{
+	return task == current;
+}
+
+bool rust_helper_rcu_tasks_is_holdout(struct task_struct *task)
+{
+	return rcu_tasks_is_holdout(task);
+}
+
+bool rust_helper_rcu_tasks_task_holdout_list_empty(struct task_struct *task)
+{
+	return list_empty(&task->rcu_tasks_holdout_list);
+}
+
+bool rust_helper_rcu_tasks_task_holdout_flag(struct task_struct *task)
+{
+	return READ_ONCE(task->rcu_tasks_holdout);
+}
+
+bool rust_helper_rcu_tasks_task_nvcsw_changed(struct task_struct *task)
+{
+	return task->rcu_tasks_nvcsw != READ_ONCE(task->nvcsw);
+}
+
+bool rust_helper_rcu_tasks_task_nohz_idle(struct task_struct *task)
+{
+	return IS_ENABLED(CONFIG_NO_HZ_FULL) && !is_idle_task(task) &&
+	       READ_ONCE(task->rcu_tasks_idle_cpu) >= 0;
+}
+
+void rust_helper_rcu_tasks_holdout_pin(struct task_struct *task,
+				       struct list_head *holdouts)
+{
+	get_task_struct(task);
+	task->rcu_tasks_nvcsw = READ_ONCE(task->nvcsw);
+	WRITE_ONCE(task->rcu_tasks_holdout, true);
+	list_add(&task->rcu_tasks_holdout_list, holdouts);
+}
+
+void rust_helper_rcu_tasks_holdout_remove(struct task_struct *task)
+{
+	WRITE_ONCE(task->rcu_tasks_holdout, false);
+	list_del_init(&task->rcu_tasks_holdout_list);
+	put_task_struct(task);
+}
+
+void rust_helper_rcu_tasks_holdout_request_qs(struct task_struct *task)
+{
+	rcu_request_urgent_qs_task(task);
+}
+
+void rust_helper_rcu_tasks_holdout_report(struct task_struct *task,
+					  bool *firstreport)
+{
+	int cpu;
+
+	if (*firstreport) {
+		pr_err("INFO: rcu_tasks detected stalls on tasks:\n");
+		*firstreport = false;
+	}
+	cpu = task_cpu(task);
+	pr_alert("%p: %c%c nvcsw: %lu/%lu holdout: %d idle_cpu: %d/%d\n", task,
+		 ".I"[is_idle_task(task)],
+		 "N."[cpu < 0 || !tick_nohz_full_cpu(cpu)],
+		 task->rcu_tasks_nvcsw, task->nvcsw, task->rcu_tasks_holdout,
+		 /* Diagnostic reads race with the scheduler but do not guide policy. */
+		 data_race(task->rcu_tasks_idle_cpu), cpu);
+	sched_show_task(task);
+}
+
+void rust_helper_rcu_tasks_exit_timer_add(void)
+{
+	if (!IS_ENABLED(CONFIG_TINY_RCU)) {
+		tasks_rcu_exit_stall_timer.expires =
+			jiffies + READ_ONCE(rcu_task_stall_info);
+		add_timer(&tasks_rcu_exit_stall_timer);
+	}
+}
+
+void rust_helper_rcu_tasks_exit_timer_delete(void)
+{
+	if (!IS_ENABLED(CONFIG_TINY_RCU))
+		timer_delete_sync(&tasks_rcu_exit_stall_timer);
+}
+
+static struct task_struct *rcu_tasks_exit_first(struct rcu_tasks_percpu *rtpcp)
+{
+	if (list_empty(&rtpcp->rtp_exit_list))
+		return NULL;
+	return list_first_entry(&rtpcp->rtp_exit_list, struct task_struct,
+				rcu_tasks_exit_list);
+}
+
+static struct task_struct *rcu_tasks_exit_next(struct rcu_tasks_percpu *rtpcp,
+					       struct task_struct *task)
+{
+	struct list_head *next = task->rcu_tasks_exit_list.next;
+
+	if (next == &rtpcp->rtp_exit_list)
+		return NULL;
+	return list_entry(next, struct task_struct, rcu_tasks_exit_list);
+}
+
+bool rust_helper_rcu_tasks_exit_iter_begin(struct rcu_tasks *rtp, int cpu,
+					   struct rcu_tasks_exit_iter *iter)
+{
+	iter->rtpcp = per_cpu_ptr(rtp->rtpcpu, cpu);
+	raw_spin_lock_irqsave_rcu_node(iter->rtpcp, iter->flags);
+	iter->locked = true;
+	iter->task = rcu_tasks_exit_first(iter->rtpcp);
+	if (!iter->task) {
+		raw_spin_unlock_irqrestore_rcu_node(iter->rtpcp, iter->flags);
+		iter->locked = false;
+		iter->next = NULL;
+		return false;
+	}
+	iter->next = rcu_tasks_exit_next(iter->rtpcp, iter->task);
+	return true;
+}
+
+struct task_struct *
+rust_helper_rcu_tasks_exit_iter_task(struct rcu_tasks_exit_iter *iter)
+{
+	return iter->task;
+}
+
+void rust_helper_rcu_tasks_exit_iter_advance(struct rcu_tasks_exit_iter *iter)
+{
+	iter->task = iter->next;
+	if (!iter->task) {
+		iter->next = NULL;
+		return;
+	}
+	iter->next = rcu_tasks_exit_next(iter->rtpcp, iter->task);
+}
+
+void rust_helper_rcu_tasks_exit_iter_pause(struct rcu_tasks_exit_iter *iter)
+{
+	struct list_head *next;
+
+	list_add(&iter->marker, &iter->task->rcu_tasks_exit_list);
+	raw_spin_unlock_irqrestore_rcu_node(iter->rtpcp, iter->flags);
+	cond_resched();
+	raw_spin_lock_irqsave_rcu_node(iter->rtpcp, iter->flags);
+	next = iter->marker.next;
+	if (next == &iter->rtpcp->rtp_exit_list) {
+		iter->task = NULL;
+		iter->next = NULL;
+	} else {
+		iter->task = list_entry(next, struct task_struct,
+					rcu_tasks_exit_list);
+		iter->next = rcu_tasks_exit_next(iter->rtpcp, iter->task);
+	}
+	list_del(&iter->marker);
+}
+
+void rust_helper_rcu_tasks_exit_iter_end(struct rcu_tasks_exit_iter *iter)
+{
+	if (!iter->locked)
+		return;
+	raw_spin_unlock_irqrestore_rcu_node(iter->rtpcp, iter->flags);
+	iter->locked = false;
+}
+
+int rust_helper_rcu_tasks_stall_timeout(void)
+{
+	return READ_ONCE(rcu_task_stall_timeout);
+}
+
+int rust_helper_rcu_tasks_stall_info(void)
+{
+	return READ_ONCE(rcu_task_stall_info);
+}
+
+int rust_helper_rcu_tasks_stall_info_mult(void)
+{
+	return rcu_task_stall_info_mult;
+}
+
+void rust_helper_rcu_tasks_print_stall_info(struct rcu_tasks *rtp)
+{
+	pr_info("rcu_tasks_wait_gp: %s grace period number %lu (since boot) is %lu jiffies old.\n",
+		rtp->kname, rtp->tasks_gp_seq, jiffies - rtp->gp_start);
+}
+
+unsigned long rust_helper_rcu_tasks_barrier_snapshot(struct rcu_tasks *rtp)
+{
+	return rcu_seq_snap(&rtp->barrier_q_seq);
+}
+
+bool rust_helper_rcu_tasks_barrier_done(struct rcu_tasks *rtp,
+					unsigned long cookie)
+{
+	return rcu_seq_done(&rtp->barrier_q_seq, cookie);
+}
+
+void rust_helper_rcu_tasks_memory_barrier(void)
+{
+	/* Order retained callback publication before callback extraction. */
+	smp_mb();
+}
+
+void rust_helper_rcu_tasks_barrier_lock(struct rcu_tasks *rtp)
+{
+	mutex_lock(&rtp->barrier_q_mutex);
+}
+
+void rust_helper_rcu_tasks_barrier_unlock(struct rcu_tasks *rtp)
+{
+	mutex_unlock(&rtp->barrier_q_mutex);
+}
+
+void rust_helper_rcu_tasks_barrier_start(struct rcu_tasks *rtp)
+{
+	rtp->barrier_q_start = jiffies;
+	rcu_seq_start(&rtp->barrier_q_seq);
+	init_completion(&rtp->barrier_q_completion);
+	atomic_set(&rtp->barrier_q_count, 2);
+}
+
+bool rust_helper_rcu_tasks_barrier_queue(struct rcu_tasks *rtp, int cpu)
+{
+	struct rcu_tasks_percpu *rtpcp = per_cpu_ptr(rtp->rtpcpu, cpu);
+	unsigned long flags;
+	bool queued;
+
+	rtpcp->barrier_q_head.func = rcu_barrier_tasks_generic_cb;
+	raw_spin_lock_irqsave_rcu_node(rtpcp, flags);
+	queued = rcu_segcblist_entrain(&rtpcp->cblist, &rtpcp->barrier_q_head);
+	if (queued)
+		atomic_inc(&rtp->barrier_q_count);
+	raw_spin_unlock_irqrestore_rcu_node(rtpcp, flags);
+	return queued;
+}
+
+bool rust_helper_rcu_tasks_barrier_subtract(struct rcu_tasks *rtp, int value)
+{
+	return atomic_sub_and_test(value, &rtp->barrier_q_count);
+}
+
+void rust_helper_rcu_tasks_barrier_complete(struct rcu_tasks *rtp)
+{
+	complete(&rtp->barrier_q_completion);
+}
+
+void rust_helper_rcu_tasks_barrier_wait(struct rcu_tasks *rtp)
+{
+	wait_for_completion(&rtp->barrier_q_completion);
+}
+
+void rust_helper_rcu_tasks_barrier_end(struct rcu_tasks *rtp)
+{
+	rcu_seq_end(&rtp->barrier_q_seq);
+}
+
+void rust_helper_rcu_tasks_sync_init(struct rcu_synchronize *rs)
+{
+	init_completion(&rs->completion);
+	init_rcu_head_on_stack(&rs->head);
+}
+
+unsigned int rust_helper_rcu_tasks_wait_state(struct rcu_tasks *rtp)
+{
+	return rtp->wait_state;
+}
+
+void rust_helper_rcu_tasks_sync_wait(struct rcu_synchronize *rs,
+				     unsigned int state)
+{
+	wait_for_completion_state(&rs->completion, state);
+}
+
+void rust_helper_rcu_tasks_sync_end(struct rcu_synchronize *rs)
+{
+	destroy_rcu_head_on_stack(&rs->head);
+}
+
+void rust_helper_rcu_tasks_show(struct rcu_tasks *rtp)
+{
+	show_rcu_tasks_generic_gp_kthread(rtp, "");
+}
+
+void rust_helper_rcu_tasks_torture(struct rcu_tasks *rtp, char *tt, char *tf)
+{
+	rcu_tasks_torture_stats_print_generic(rtp, tt, tf, "");
+}
+
+void rust_helper_rcu_tasks_get_data(struct rcu_tasks *rtp, int *flags,
+				    unsigned long *gp_seq)
+{
+	*flags = 0;
+	*gp_seq = rcu_seq_current(&rtp->tasks_gp_seq);
+}
+
+void rust_helper_rcu_tasks_preempt_disable(void)
+{
+	preempt_disable();
+}
+
+void rust_helper_rcu_tasks_preempt_enable(void)
+{
+	preempt_enable();
+}
+
+bool rust_helper_rcu_tasks_current_exit_empty(void)
+{
+	return list_empty(&current->rcu_tasks_exit_list);
+}
+
+void rust_helper_rcu_tasks_current_exit_duplicate_warn(void)
+{
+	WARN_ON_ONCE(!list_empty(&current->rcu_tasks_exit_list));
+}
+
+void rust_helper_rcu_tasks_exit_cpu_set(void)
+{
+	current->rcu_tasks_exit_cpu = smp_processor_id();
+}
+
+struct rcu_tasks_percpu *rust_helper_rcu_tasks_exit_rtpcp(struct rcu_tasks *rtp)
+{
+	return per_cpu_ptr(rtp->rtpcpu, current->rcu_tasks_exit_cpu);
+}
+
+bool rust_helper_rcu_tasks_exit_list_ready(struct rcu_tasks_percpu *rtpcp)
+{
+	bool ready = !!rtpcp->rtp_exit_list.next;
+
+	WARN_ON_ONCE(!ready);
+	return ready;
+}
+
+void rust_helper_rcu_tasks_exit_task_add(struct rcu_tasks_percpu *rtpcp)
+{
+	list_add(&current->rcu_tasks_exit_list, &rtpcp->rtp_exit_list);
+}
+
+bool rust_helper_rcu_tasks_current_exit_empty_warn(void)
+{
+	bool empty = list_empty(&current->rcu_tasks_exit_list);
+
+	WARN_ON_ONCE(empty);
+	return empty;
+}
+
+void rust_helper_rcu_tasks_exit_task_remove(void)
+{
+	list_del_init(&current->rcu_tasks_exit_list);
+}
+
+#endif /* CONFIG_RUST_RCU_TASKS_STATE */
+
+#ifdef CONFIG_RCU_TASKS_STATE_KUNIT_TEST
+
+bool rust_rcu_tasks_state_test_active(void)
+{
+	return in_task() &&
+	       (!strncmp(current->comm, "kunit_try_catch", TASK_COMM_LEN) ||
+		!strncmp(current->comm, "rcu-tasks-test-",
+			 sizeof("rcu-tasks-test-") - 1));
+}
+
+void rust_rcu_tasks_state_test_flush(void)
+{
+	rcu_barrier_tasks();
+	synchronize_rcu_tasks();
+}
+
+#endif /* CONFIG_RCU_TASKS_STATE_KUNIT_TEST */
+
 #ifndef CONFIG_TINY_RCU
 
 /*

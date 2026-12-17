@@ -284,6 +284,8 @@ mod workqueue_work_lifecycle;
 mod rcu_callback_lifecycle;
 #[cfg(CONFIG_RUST_RCU_GP_STATE)]
 mod rcu_gp_state;
+#[cfg(CONFIG_RUST_RCU_TASKS_STATE)]
+mod rcu_tasks_state;
 #[cfg(CONFIG_RUST_SRCU_GP_STATE)]
 mod srcu_gp_state;
 #[cfg(CONFIG_RUST_GENRADIX)]

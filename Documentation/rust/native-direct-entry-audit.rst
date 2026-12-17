@@ -449,6 +449,21 @@ completed closures. An open adapter is not counted as a direct native entry.
        narrow helpers plus two KUnit controls. Fallback, non-direct KASAN,
        and C-only retain complete C implementations. All seven entries remain
        GPL exports.
+   * - Classic Tasks RCU state (closed)
+     - ``call_rcu_tasks()``, ``synchronize_rcu_tasks()``,
+       ``rcu_barrier_tasks()``, ``show_rcu_tasks_classic_gp_kthread()``,
+       ``rcu_tasks_torture_stats_print()``, ``get_rcu_tasks_gp_kthread()``,
+       ``rcu_tasks_get_gp_data()``, ``exit_tasks_rcu_start()``, and
+       ``exit_tasks_rcu_finish()``.
+     - Wave 7 directly defines all nine production entries. Rust owns callback
+       queue and wake policy, lazy timers, kthread setup, grace-period
+       scheduling, task and holdout scans, callback fanout and invocation,
+       barrier state, exit-list transitions, rollback, and final results.
+       Native and Production C objects have no selected entry and retain 147
+       narrow helpers plus two KUnit controls. Fallback, non-direct KASAN, and
+       C-only retain complete C implementations. Seven entries retain their
+       GPL exports and two exit entries remain internal without module
+       exports.
    * - Signal control
      - Inline ``signal_wake_up()``, ``ptrace_signal_wake_up()``,
        ``retarget_shared_pending()``, and ``synchronize_group_exit()``.

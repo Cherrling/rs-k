@@ -13157,6 +13157,53 @@ Native Tree SRCU grace-period state
   diagnostic, object, symbol, ABI, disassembly, documentation, and
   production-boot evidence.
 
+Native classic Tasks RCU state
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-wave7-rcu-tasks-state`.
+
+  Rust directly defines ``call_rcu_tasks()``, ``synchronize_rcu_tasks()``,
+  ``rcu_barrier_tasks()``, ``show_rcu_tasks_classic_gp_kthread()``,
+  ``rcu_tasks_torture_stats_print()``, ``get_rcu_tasks_gp_kthread()``,
+  ``rcu_tasks_get_gp_data()``, ``exit_tasks_rcu_start()``, and
+  ``exit_tasks_rcu_finish()``. The module owns callback enqueue and wake
+  policy, lazy timer scheduling, kthread setup and sleep policy, grace-period
+  scheduling and retry order, task and holdout scans, callback fanout and
+  invocation, barrier state, process-exit list transitions, rollback, and
+  final results.
+
+  C retains the classic Tasks RCU instance, per-CPU layout, locks and IRQ
+  state, RCU read-side guards, callback and timer ABI, workqueue, rcuwait,
+  task lists, holdout and exit lists, sequence arithmetic, diagnostics, and
+  complete fallback bodies. This package adds 147 narrow helpers under
+  ``include/linux/rcu-tasks-state-rust.h``. Native, KASAN Native, KCSAN,
+  PREEMPT_RT, and Production Rust objects define all nine entries. Their C
+  objects define none of the entries and exactly 147 helpers. Fallback,
+  non-direct KASAN, and C-only retain all nine complete C implementations and
+  zero package helpers. Seven entries retain their GPL exports and two exit
+  entries remain internal.
+
+  Test: Native, KASAN Native, KCSAN, and PREEMPT_RT with lockdep passed 40
+  focused cases across SMP1 and SMP4 with no diagnostic report. Temporary
+  KUnit configurations for Fallback and C-only passed 12 applicable cases
+  across SMP1 and SMP4. Native SMP4 passed 60 adjacent cases across eight RCU
+  callback, RCU wait, file RCU, per-CPU reference, closure, workqueue, and
+  completion suites. All eight ``LLVM=1 W=1`` configurations passed.
+  Production SMP1 and SMP4 and the KUnit-disabled Fallback, C-only, and KASAN
+  SMP4 starts reached only the expected missing-root panic.
+
+  Risk: An enqueue defect can select the wrong queue, release guards out of
+  order, or miss a wake. A grace-period defect can scan the wrong task lists,
+  lose a holdout pin, or release serialization with state outstanding. A
+  callback or barrier defect can queue excess work, omit a CPU marker, or
+  return before callbacks run. An exit-list defect can add or remove the task
+  in the wrong order. A test-control defect can let unrelated task callers
+  change controlled state. The exit condition is nine direct production Rust
+  definitions, no Native or Production C definitions, 147 documented helpers,
+  unchanged export classes, complete fallbacks, and clean focused, adjacent,
+  diagnostic, object, symbol, ABI, disassembly, documentation, and
+  production-boot evidence.
+
 Pending inventory
 -----------------
 

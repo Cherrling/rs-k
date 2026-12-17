@@ -3349,6 +3349,20 @@ config SRCU_GP_STATE_KUNIT_TEST
 
 	  If unsure, say N.
 
+config RCU_TASKS_STATE_KUNIT_TEST
+	bool "KUnit test for classic Tasks RCU state" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y && TASKS_RCU && !TASKS_RUDE_RCU
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit tests for classic Tasks RCU callback,
+	  grace-period, barrier, diagnostic, exit-list, failure recovery, and
+	  concurrency behavior.
+
+	  The tests run with either the complete C implementation or the native
+	  Rust implementation.
+
+	  If unsure, say N.
+
 config MM_LIFETIME_KUNIT_TEST
 	bool "KUnit test for address-space reference lifetime" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y && MMU

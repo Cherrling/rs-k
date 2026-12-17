@@ -167,7 +167,7 @@ semaphores, CPU stop sequencing, and rescuer lifecycle decisions.
      - Complete
    * - ``rcu-tasks-state``
      - RCU tasks grace-period progression and callback state
-     - Pending
+     - Complete
    * - ``percpu-rwsem-state``
      - Per-CPU reader-writer semaphore admission and wakeup state
      - Pending

@@ -126,6 +126,8 @@ struct rcu_tasks {
 	char *kname;
 };
 
+#include <linux/rcu-tasks-state-rust.h>
+
 static void call_rcu_tasks_iw_wakeup(struct irq_work *iwp);
 
 #define DEFINE_RCU_TASKS(rt_name, gp, call, n)						\
@@ -307,6 +309,9 @@ static unsigned long rcu_tasks_lazy_time(struct rcu_tasks *rtp)
 // Timer handler that unlazifies lazy callbacks.
 static void call_rcu_tasks_generic_timer(struct timer_list *tlp)
 {
+#ifdef CONFIG_RUST_RCU_TASKS_STATE
+	rust_rcu_tasks_timer_entry(tlp);
+#else
 	unsigned long flags;
 	bool needwake = false;
 	struct rcu_tasks *rtp;
@@ -324,6 +329,7 @@ static void call_rcu_tasks_generic_timer(struct timer_list *tlp)
 	raw_spin_unlock_irqrestore_rcu_node(rtpcp, flags);
 	if (needwake)
 		rcuwait_wake_up(&rtp->cbs_wait);
+#endif
 }
 
 // IRQ-work handler that does deferred wakeup for call_rcu_tasks_generic().
@@ -337,6 +343,7 @@ static void call_rcu_tasks_iw_wakeup(struct irq_work *iwp)
 }
 
 // Enqueue a callback for the specified flavor of Tasks RCU.
+#ifndef CONFIG_RUST_RCU_TASKS_STATE
 static void call_rcu_tasks_generic(struct rcu_head *rhp, rcu_callback_t func,
 				   struct rcu_tasks *rtp)
 {
@@ -403,6 +410,7 @@ static void call_rcu_tasks_generic(struct rcu_head *rhp, rcu_callback_t func,
 	if (needwake && READ_ONCE(rtp->kthread_ptr))
 		irq_work_queue(&rtpcp->rtp_irq_work);
 }
+#endif
 
 // RCU callback function for rcu_barrier_tasks_generic().
 static void rcu_barrier_tasks_generic_cb(struct rcu_head *rhp)
@@ -419,6 +427,7 @@ static void rcu_barrier_tasks_generic_cb(struct rcu_head *rhp)
 
 // Wait for all in-flight callbacks for the specified RCU Tasks flavor.
 // Operates in a manner similar to rcu_barrier().
+#ifndef CONFIG_RUST_RCU_TASKS_STATE
 static void __maybe_unused rcu_barrier_tasks_generic(struct rcu_tasks *rtp)
 {
 	int cpu;
@@ -452,9 +461,11 @@ static void __maybe_unused rcu_barrier_tasks_generic(struct rcu_tasks *rtp)
 	rcu_seq_end(&rtp->barrier_q_seq);
 	mutex_unlock(&rtp->barrier_q_mutex);
 }
+#endif
 
 // Advance callbacks and indicate whether either a grace period or
 // callback invocation is needed.
+#ifndef CONFIG_RUST_RCU_TASKS_STATE
 static int rcu_tasks_need_gpcb(struct rcu_tasks *rtp)
 {
 	int cpu;
@@ -535,8 +546,10 @@ static int rcu_tasks_need_gpcb(struct rcu_tasks *rtp)
 
 	return needgpcb;
 }
+#endif
 
 // Advance callbacks and invoke any that are ready.
+#ifndef CONFIG_RUST_RCU_TASKS_STATE
 static void rcu_tasks_invoke_cbs(struct rcu_tasks *rtp, struct rcu_tasks_percpu *rtpcp)
 {
 	int cpuwq;
@@ -583,18 +596,24 @@ static void rcu_tasks_invoke_cbs(struct rcu_tasks *rtp, struct rcu_tasks_percpu 
 	(void)srcu_segcblist_accelerate(&rtpcp->cblist, rcu_seq_snap(&rtp->tasks_gp_seq));
 	raw_spin_unlock_irqrestore_rcu_node(rtpcp, flags);
 }
+#endif
 
 // Workqueue flood to advance callbacks and invoke any that are ready.
 static void rcu_tasks_invoke_cbs_wq(struct work_struct *wp)
 {
+#ifdef CONFIG_RUST_RCU_TASKS_STATE
+	rust_rcu_tasks_work_entry(wp);
+#else
 	struct rcu_tasks *rtp;
 	struct rcu_tasks_percpu *rtpcp = container_of(wp, struct rcu_tasks_percpu, rtp_work);
 
 	rtp = rtpcp->rtpp;
 	rcu_tasks_invoke_cbs(rtp, rtpcp);
+#endif
 }
 
 // Wait for one grace period.
+#ifndef CONFIG_RUST_RCU_TASKS_STATE
 static void rcu_tasks_one_gp(struct rcu_tasks *rtp, bool midboot)
 {
 	int needgpcb;
@@ -627,8 +646,10 @@ static void rcu_tasks_one_gp(struct rcu_tasks *rtp, bool midboot)
 	rcu_tasks_invoke_cbs(rtp, per_cpu_ptr(rtp->rtpcpu, 0));
 	mutex_unlock(&rtp->tasks_gp_mutex);
 }
+#endif
 
 // RCU-tasks kthread that detects grace periods and invokes callbacks.
+#ifndef CONFIG_RUST_RCU_TASKS_STATE
 static int __noreturn rcu_tasks_kthread(void *arg)
 {
 	int cpu;
@@ -660,8 +681,10 @@ static int __noreturn rcu_tasks_kthread(void *arg)
 		schedule_timeout_idle(rtp->gp_sleep);
 	}
 }
+#endif
 
 // Wait for a grace period for the specified flavor of Tasks RCU.
+#ifndef CONFIG_RUST_RCU_TASKS_STATE
 static void synchronize_rcu_tasks_generic(struct rcu_tasks *rtp)
 {
 	/* Complain if the scheduler has not started.  */
@@ -676,8 +699,10 @@ static void synchronize_rcu_tasks_generic(struct rcu_tasks *rtp)
 	}
 	rcu_tasks_one_gp(rtp, true);
 }
+#endif
 
 /* Spawn RCU-tasks grace-period kthread. */
+#ifndef CONFIG_RUST_RCU_TASKS_STATE
 static void __init rcu_spawn_tasks_kthread_generic(struct rcu_tasks *rtp)
 {
 	struct task_struct *t;
@@ -686,6 +711,7 @@ static void __init rcu_spawn_tasks_kthread_generic(struct rcu_tasks *rtp)
 	if (WARN_ONCE(IS_ERR(t), "%s: Could not start %s grace-period kthread, OOM is now expected behavior\n", __func__, rtp->name))
 		return;
 }
+#endif
 
 #ifndef CONFIG_TINY_RCU
 
@@ -809,6 +835,7 @@ static void rcu_tasks_torture_stats_print_generic(struct rcu_tasks *rtp, char *t
 // Shared code between task-list-scanning variants of Tasks RCU.
 
 /* Wait for one RCU-tasks grace period. */
+#ifndef CONFIG_RUST_RCU_TASKS_STATE
 static void rcu_tasks_wait_gp(struct rcu_tasks *rtp)
 {
 	struct task_struct *g;
@@ -896,6 +923,7 @@ static void rcu_tasks_wait_gp(struct rcu_tasks *rtp)
 	set_tasks_gp_state(rtp, RTGS_POST_GP);
 	rtp->postgp_func(rtp);
 }
+#endif
 
 #endif /* #if defined(CONFIG_TASKS_RCU) */
 
@@ -958,6 +986,7 @@ static void rcu_tasks_wait_gp(struct rcu_tasks *rtp)
 // disabling.
 
 /* Pre-grace-period preparation. */
+#ifndef CONFIG_RUST_RCU_TASKS_STATE
 static void rcu_tasks_pregp_step(struct list_head *hop)
 {
 	/*
@@ -975,6 +1004,7 @@ static void rcu_tasks_pregp_step(struct list_head *hop)
 	 */
 	synchronize_rcu();
 }
+#endif
 
 /* Check for quiescent states since the pregp's synchronize_rcu() */
 static bool rcu_tasks_is_holdout(struct task_struct *t)
@@ -1012,6 +1042,7 @@ static bool rcu_tasks_is_holdout(struct task_struct *t)
 }
 
 /* Per-task initial processing. */
+#ifndef CONFIG_RUST_RCU_TASKS_STATE
 static void rcu_tasks_pertask(struct task_struct *t, struct list_head *hop)
 {
 	if (t != current && rcu_tasks_is_holdout(t)) {
@@ -1021,11 +1052,17 @@ static void rcu_tasks_pertask(struct task_struct *t, struct list_head *hop)
 		list_add(&t->rcu_tasks_holdout_list, hop);
 	}
 }
+#endif
 
 void call_rcu_tasks(struct rcu_head *rhp, rcu_callback_t func);
+#ifndef CONFIG_RUST_RCU_TASKS_STATE
 DEFINE_RCU_TASKS(rcu_tasks, rcu_tasks_wait_gp, call_rcu_tasks, "RCU Tasks");
+#else
+DEFINE_RCU_TASKS(rcu_tasks, NULL, call_rcu_tasks, "RCU Tasks");
+#endif
 
 /* Processing between scanning taskslist and draining the holdout list. */
+#ifndef CONFIG_RUST_RCU_TASKS_STATE
 static void rcu_tasks_postscan(struct list_head *hop)
 {
 	int cpu;
@@ -1088,8 +1125,10 @@ static void rcu_tasks_postscan(struct list_head *hop)
 	if (!IS_ENABLED(CONFIG_TINY_RCU))
 		timer_delete_sync(&tasks_rcu_exit_stall_timer);
 }
+#endif
 
 /* See if tasks are still holding out, complain if so. */
+#ifndef CONFIG_RUST_RCU_TASKS_STATE
 static void check_holdout_task(struct task_struct *t,
 			       bool needreport, bool *firstreport)
 {
@@ -1113,17 +1152,19 @@ static void check_holdout_task(struct task_struct *t,
 		*firstreport = false;
 	}
 	cpu = task_cpu(t);
-	pr_alert("%p: %c%c nvcsw: %lu/%lu holdout: %d idle_cpu: %d/%d\n",
-		 t, ".I"[is_idle_task(t)],
-		 "N."[cpu < 0 || !tick_nohz_full_cpu(cpu)],
-		 t->rcu_tasks_nvcsw, t->nvcsw, t->rcu_tasks_holdout,
+	pr_alert("%p: %c%c nvcsw: %lu/%lu holdout: %d idle_cpu: %d/%d\n", t,
+		 ".I"[is_idle_task(t)],
+		 "N."[cpu < 0 || !tick_nohz_full_cpu(cpu)], t->rcu_tasks_nvcsw,
+		 t->nvcsw, t->rcu_tasks_holdout,
 		 data_race(t->rcu_tasks_idle_cpu), cpu);
 	sched_show_task(t);
 }
+#endif
 
 /* Scan the holdout lists for tasks no longer holding out. */
-static void check_all_holdout_tasks(struct list_head *hop,
-				    bool needreport, bool *firstreport)
+#ifndef CONFIG_RUST_RCU_TASKS_STATE
+static void check_all_holdout_tasks(struct list_head *hop, bool needreport,
+				    bool *firstreport)
 {
 	struct task_struct *t, *t1;
 
@@ -1132,8 +1173,10 @@ static void check_all_holdout_tasks(struct list_head *hop,
 		cond_resched();
 	}
 }
+#endif
 
 /* Finish off the Tasks-RCU grace period. */
+#ifndef CONFIG_RUST_RCU_TASKS_STATE
 static void rcu_tasks_postgp(struct rcu_tasks *rtp)
 {
 	/*
@@ -1157,6 +1200,7 @@ static void rcu_tasks_postgp(struct rcu_tasks *rtp)
 	 */
 	synchronize_rcu();
 }
+#endif
 
 static void tasks_rcu_exit_stall(struct timer_list *unused)
 {
@@ -1191,10 +1235,12 @@ static void tasks_rcu_exit_stall(struct timer_list *unused)
  * See the description of call_rcu() for more detailed information on
  * memory ordering guarantees.
  */
+#ifndef CONFIG_RUST_RCU_TASKS_STATE
 void call_rcu_tasks(struct rcu_head *rhp, rcu_callback_t func)
 {
 	call_rcu_tasks_generic(rhp, func, &rcu_tasks);
 }
+#endif
 EXPORT_SYMBOL_GPL(call_rcu_tasks);
 
 /**
@@ -1215,10 +1261,12 @@ EXPORT_SYMBOL_GPL(call_rcu_tasks);
  * See the description of synchronize_rcu() for more detailed information
  * on memory ordering guarantees.
  */
+#ifndef CONFIG_RUST_RCU_TASKS_STATE
 void synchronize_rcu_tasks(void)
 {
 	synchronize_rcu_tasks_generic(&rcu_tasks);
 }
+#endif
 EXPORT_SYMBOL_GPL(synchronize_rcu_tasks);
 
 /**
@@ -1227,10 +1275,12 @@ EXPORT_SYMBOL_GPL(synchronize_rcu_tasks);
  * Although the current implementation is guaranteed to wait, it is not
  * obligated to, for example, if there are no pending callbacks.
  */
+#ifndef CONFIG_RUST_RCU_TASKS_STATE
 void rcu_barrier_tasks(void)
 {
 	rcu_barrier_tasks_generic(&rcu_tasks);
 }
+#endif
 EXPORT_SYMBOL_GPL(rcu_barrier_tasks);
 
 static int rcu_tasks_lazy_ms = -1;
@@ -1242,6 +1292,16 @@ static int __init rcu_spawn_tasks_kthread(void)
 	rcu_tasks.init_fract = HZ / 10;
 	if (rcu_tasks_lazy_ms >= 0)
 		rcu_tasks.lazy_jiffies = msecs_to_jiffies(rcu_tasks_lazy_ms);
+#ifdef CONFIG_RUST_RCU_TASKS_STATE
+	struct task_struct *t;
+
+	rcu_tasks.wait_state = TASK_IDLE;
+	t = kthread_run(rust_rcu_tasks_kthread_entry, &rcu_tasks, "%s_kthread",
+			rcu_tasks.kname);
+	WARN_ONCE(IS_ERR(t),
+		  "%s: Could not start %s grace-period kthread, OOM is now expected behavior\n",
+		  __func__, rcu_tasks.name);
+#else
 	rcu_tasks.pregp_func = rcu_tasks_pregp_step;
 	rcu_tasks.pertask_func = rcu_tasks_pertask;
 	rcu_tasks.postscan_func = rcu_tasks_postscan;
@@ -1249,34 +1309,43 @@ static int __init rcu_spawn_tasks_kthread(void)
 	rcu_tasks.postgp_func = rcu_tasks_postgp;
 	rcu_tasks.wait_state = TASK_IDLE;
 	rcu_spawn_tasks_kthread_generic(&rcu_tasks);
+#endif
 	return 0;
 }
 
 #if !defined(CONFIG_TINY_RCU)
+#ifndef CONFIG_RUST_RCU_TASKS_STATE
 void show_rcu_tasks_classic_gp_kthread(void)
 {
 	show_rcu_tasks_generic_gp_kthread(&rcu_tasks, "");
 }
+#endif
 EXPORT_SYMBOL_GPL(show_rcu_tasks_classic_gp_kthread);
 
+#ifndef CONFIG_RUST_RCU_TASKS_STATE
 void rcu_tasks_torture_stats_print(char *tt, char *tf)
 {
 	rcu_tasks_torture_stats_print_generic(&rcu_tasks, tt, tf, "");
 }
+#endif
 EXPORT_SYMBOL_GPL(rcu_tasks_torture_stats_print);
 #endif // !defined(CONFIG_TINY_RCU)
 
+#ifndef CONFIG_RUST_RCU_TASKS_STATE
 struct task_struct *get_rcu_tasks_gp_kthread(void)
 {
 	return rcu_tasks.kthread_ptr;
 }
+#endif
 EXPORT_SYMBOL_GPL(get_rcu_tasks_gp_kthread);
 
+#ifndef CONFIG_RUST_RCU_TASKS_STATE
 void rcu_tasks_get_gp_data(int *flags, unsigned long *gp_seq)
 {
 	*flags = 0;
 	*gp_seq = rcu_seq_current(&rcu_tasks.tasks_gp_seq);
 }
+#endif
 EXPORT_SYMBOL_GPL(rcu_tasks_get_gp_data);
 
 /*
@@ -1289,6 +1358,7 @@ EXPORT_SYMBOL_GPL(rcu_tasks_get_gp_data);
  * adds it to the holdout list, in which case rcu_tasks_pertask() supplies
  * the needed get_task_struct().
  */
+#ifndef CONFIG_RUST_RCU_TASKS_STATE
 void exit_tasks_rcu_start(void)
 {
 	unsigned long flags;
@@ -1305,11 +1375,13 @@ void exit_tasks_rcu_start(void)
 	raw_spin_unlock_irqrestore_rcu_node(rtpcp, flags);
 	preempt_enable();
 }
+#endif
 
 /*
  * Remove the task from the "yet another list" because do_exit() is now
  * non-preemptible, allowing synchronize_rcu() to wait beyond this point.
  */
+#ifndef CONFIG_RUST_RCU_TASKS_STATE
 void exit_tasks_rcu_finish(void)
 {
 	unsigned long flags;
@@ -1322,9 +1394,12 @@ void exit_tasks_rcu_finish(void)
 	list_del_init(&t->rcu_tasks_exit_list);
 	raw_spin_unlock_irqrestore_rcu_node(rtpcp, flags);
 }
+#endif
 
 #else /* #ifdef CONFIG_TASKS_RCU */
-void exit_tasks_rcu_start(void) { }
+void exit_tasks_rcu_start(void)
+{
+}
 void exit_tasks_rcu_finish(void) { }
 #endif /* #else #ifdef CONFIG_TASKS_RCU */
 

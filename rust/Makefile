@@ -3180,6 +3180,26 @@ rust_unexported_symbols := \
 	rust_srcu_gp_state_test_policy \
 	rust_srcu_gp_state_test_state_clear \
 	rust_srcu_gp_state_test_observe_all \
+	call_rcu_tasks \
+	synchronize_rcu_tasks \
+	rcu_barrier_tasks \
+	show_rcu_tasks_classic_gp_kthread \
+	rcu_tasks_torture_stats_print \
+	get_rcu_tasks_gp_kthread \
+	rcu_tasks_get_gp_data \
+	exit_tasks_rcu_start \
+	exit_tasks_rcu_finish \
+	rust_rcu_tasks_kthread_entry \
+	rust_rcu_tasks_timer_entry \
+	rust_rcu_tasks_work_entry \
+	rust_rcu_tasks_state_test_reset \
+	rust_rcu_tasks_state_test_fail_next \
+	rust_rcu_tasks_state_test_fail_stage \
+	rust_rcu_tasks_state_test_failures \
+	rust_rcu_tasks_state_test_count \
+	rust_rcu_tasks_state_test_run \
+	rust_rcu_tasks_state_test_state_clear \
+	rust_rcu_tasks_state_test_observe_all \
 	rust_workqueue_pool_test_create \
 	rust_futex_test_wake_entry \
 	rust_futex_test_wake_limit \

@@ -1593,3 +1593,91 @@ helpers and two KUnit controls are the complete new C boundary, all GPL
 exports remain unchanged, Fallback and C-only retain complete
 implementations, and the symbol, disassembly, ABI, focused, adjacent,
 diagnostic, documentation, and Production-boot gates pass.
+
+Native classic Tasks RCU state
+------------------------------
+
+:doc:`native-wave7-rcu-tasks-state` directly defines
+``call_rcu_tasks()``, ``synchronize_rcu_tasks()``, ``rcu_barrier_tasks()``,
+``show_rcu_tasks_classic_gp_kthread()``,
+``rcu_tasks_torture_stats_print()``, ``get_rcu_tasks_gp_kthread()``,
+``rcu_tasks_get_gp_data()``, ``exit_tasks_rcu_start()``, and
+``exit_tasks_rcu_finish()``.
+
+Rust owns callback enqueue and wake policy, lazy timer scheduling, kthread
+setup and sleep policy, grace-period scheduling, task and holdout scans,
+callback fanout and invocation, barrier ordering, exit-list transitions,
+rollback, and final results.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - Classic instance, state, scheduler gate, clocks, and diagnostics
+     - C ``rcu_tasks``, per-CPU layout, state values, scheduler state, clock
+       constants, and diagnostic formatters
+     - Retained state and clocks supply timing and status inputs. Rust owns
+       state order, scheduler-inactive completion, retry intervals, and
+       diagnostic selection.
+     - policy, failure matrix, rollback, PREEMPT_RT lockdep, and
+       disassembly.
+   * - Callback enqueue, lazy timer, wakeup, and callback ABI
+     - C per-CPU callback lists, queue lock, IRQ state, timers, IRQ work,
+       callback fields, and callback identity
+     - Retained callback and timer ABI preserve publication semantics. Rust
+       owns queue selection, contention, wake thresholds, timer decisions,
+       callback order, and guard release.
+     - entries, failure matrix, rollback, four workers, KASAN Native,
+       KCSAN, and PREEMPT_RT lockdep.
+   * - Task list, holdout list, and exit-list scanning primitives
+     - C process and thread lists, holdout flags and nodes, exit iterator,
+       exit lists, preemption guard, and task diagnostics
+     - Retained list and task layouts supply the scan boundary. Rust owns
+       holdout selection, scan order, removal, reporting, iterator pause, and
+       list lifetime order.
+     - tasks and holdouts case, failure matrix, rollback, four workers,
+       KASAN Native, KCSAN, and PREEMPT_RT lockdep.
+   * - Grace-period scheduling, callback extraction and invocation, fanout,
+       workqueue, and wait primitives
+     - C grace-period mutex, sequences, callback segments, workqueue,
+       rcuwait, and scheduling primitives
+     - Retained locks, sequences, queues, and waits supply concurrency
+       ownership. Rust owns serialization, callback-demand policy, limit
+       collapse, extraction, fanout, invocation, and final release.
+     - synchronize entry, failure matrix, four workers, KASAN Native, KCSAN,
+       and PREEMPT_RT lockdep.
+   * - Barrier state machine and process-exit list state
+     - C barrier sequence, completion, count, per-CPU markers, barrier mutex,
+       and process-exit list nodes
+     - Retained barrier accounting and exit list nodes preserve callback ABI.
+       Rust owns snapshot order, completed-cookie handling, marker placement,
+       count release, wait, sequence end, and exit-list transitions.
+     - barrier and exit entries, failure matrix, rollback, four workers,
+       KASAN Native, KCSAN, and PREEMPT_RT lockdep.
+   * - Direct symbols, Kconfig, 147 helper declarations, and KUnit controls
+     - Rust entry module, C declarations, fallback bodies, lifecycle hooks,
+       and KUnit controls
+     - Rust directly defines all nine entries. C retains complete fallback and
+       C-only implementations, 147 helpers, and two KUnit-only controls. Seven
+       GPL exports and two internal entries keep their original classes.
+     - eight builds, object and helper audits, three disassemblies, export
+       checks, external-module probes, and KUnit isolation.
+
+Risk: An enqueue defect can select the wrong queue, release guards in the
+wrong order, or miss a wake. A task scan defect can lose a holdout pin or
+pause an exit iterator unsafely. A callback defect can queue excess work or
+invoke with inconsistent accounting. A barrier defect can omit a CPU marker
+or release the initial count twice. An exit-list defect can add or remove the
+task in the wrong order. A test-control defect can observe unrelated task
+callers.
+
+Exit condition: Remove a row when Rust can own the named layout or primitive
+without an opaque projection or unguarded shared access. This package exits
+only when Native and Production directly define all nine entries, the 147
+helpers and two KUnit controls are the complete new C boundary, all export
+classes remain unchanged, Fallback and C-only retain complete
+implementations, and the symbol, disassembly, ABI, focused, adjacent,
+diagnostic, documentation, and Production-boot gates pass.
