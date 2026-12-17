@@ -6576,6 +6576,20 @@ config GUP_PIN_STATE_KUNIT_TEST
 
 	  If unsure, say N.
 
+config DIRECT_RECLAIM_STATE_KUNIT_TEST
+	bool "KUnit Test for direct native reclaim state" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y && RUST_DIRECT_RECLAIM_STATE
+	default KUNIT_ALL_TESTS
+	help
+	  This builds KUnit tests for the direct Rust definitions of the
+	  production direct-reclaim entries.
+
+	  The tests cover admission, throttling, scan-control preparation,
+	  priority and retry transitions, failure rollback, cgroup and node
+	  traversal, and four-worker concurrency.
+
+	  If unsure, say N.
+
 config LIST_KUNIT_TEST
 	tristate "KUnit Test for Kernel Linked-list structures" if !KUNIT_ALL_TESTS
 	depends on KUNIT

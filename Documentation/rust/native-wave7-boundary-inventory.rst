@@ -899,3 +899,80 @@ helpers are the complete new C boundary, original exports remain unchanged,
 Fallback and C-only retain complete implementations, and the symbol,
 disassembly, ABI, focused, adjacent, diagnostic, documentation, and
 Production-boot gates pass.
+
+Native direct reclaim state
+---------------------------
+
+:doc:`native-wave7-direct-reclaim-state` directly defines
+``allow_direct_reclaim()``, ``throttle_direct_reclaim()``,
+``shrink_node()``, ``shrink_zones()``, ``do_try_to_free_pages()``, and
+``try_to_free_pages()``. It also directly defines the shared
+``flush_reclaim_state()`` and ``snapshot_refaults()`` entries. Rust owns
+scan-control policy, cost folding and decay, deactivation and cache trim
+selection, traversal, call order, pressure and congestion updates, retry
+transitions, throttling, and failure recovery.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - Scan layout, task, signals, and callbacks
+     - C ``mm/vmscan.c``, task, signal, delay accounting, and trace
+       interfaces
+     - Stack allocation, field operations, current-task queries, reclaim
+       state binding, accounting, and tracing use retained layout and task
+       ownership. Rust owns every policy and lifetime transition.
+     - all entries, scan cycle, rollback, KASAN Native, KCSAN, lockdep, and
+       workers.
+   * - Counters, traversal, and locks
+     - C page-state, LRU, zone, zonelist, nodemask, cpuset, and lock
+       interfaces
+     - Counter snapshots, cost locks, identity, iterators, permission, and
+       watermark queries use retained state. Rust owns cost folding,
+       traversal order, deduplication, budget, restoration, and early stop.
+     - scan cycles, skipped cgroup retry, congestion, KASAN Native, and SMP4.
+   * - Allocator, compaction, swap, and demotion
+     - C page allocator, compaction, swap, and migration interfaces
+     - Watermark, compaction, compact gap, GFP compaction, swap, and
+       demotion queries use retained allocator and migration state. Rust owns
+       continuation, readiness, promotion, and anon-page decisions.
+     - compaction policy, high-order continuation, failure, and disassembly.
+   * - Memcg protection, waits, and congestion
+     - C memcg, wait-queue, kswapd, congestion, and throttle interfaces
+     - Memcg protection, low events, soft-limit iteration, wait and wake,
+       kswapd state, flags, and throttle requests use retained ownership.
+       Rust owns visit, skip, wait, wake, clear, mark, throttle, and wakeup
+       decisions.
+     - admission, throttle, low reclaim, congestion, rollback, KCSAN, and
+       PREEMPT_RT.
+   * - LRU and slab reclaim primitives
+     - C ``shrink_lruvec()`` and ``shrink_slab()``
+     - The primitives retain LRU scanning, slab callbacks, and allocator and
+       page ownership. Rust owns memcg visit order, accounting, call order,
+       pressure reporting, and stopping.
+     - scan, traversal, failure recovery, KASAN Native, and four workers.
+   * - Direct symbol and configuration ownership
+     - Rust entry module with C declarations and fallback implementations
+     - Rust directly defines all six production entries and both shared
+       entries. C retains complete fallback and C-only implementations and
+       105 helpers.
+     - eight builds, object and helper audits, disassemblies, exports, and
+       module probes.
+
+Risk: A scan-control defect can lose a counter, retain an obsolete priority,
+restore the wrong mask, or leave task reclaim state bound. A traversal or
+policy defect can scan a protected cgroup, skip an eligible node, abandon a
+retry, or stop before reclaim or compaction can proceed. A throttle defect
+can scan the wrong eligible range, miss a wakeup, wait after a fatal signal,
+or return the wrong signal outcome.
+
+Exit condition: Remove a row when Rust can own the named layout or primitive
+without an opaque projection or unguarded shared access. This package exits
+only when Native and Production directly define all six production entries,
+the 105 helpers are the complete new C boundary, the unexported ABI remains
+unchanged, Fallback and C-only retain complete implementations, and the
+symbol, disassembly, ABI, focused, adjacent, diagnostic, documentation, and
+Production-boot gates pass.

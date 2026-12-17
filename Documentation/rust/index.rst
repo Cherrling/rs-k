@@ -248,6 +248,8 @@ more details.
     native-wave7-page-table-map-state
     native-wave7-gup-pin-state
     native-wave7-stage-b
+    native-wave7-direct-reclaim-state
+    native-wave7-stage-c
     native-wave7-roadmap
     native-wave6-seccomp-filter-state
     native-wave6-swap-slot-state

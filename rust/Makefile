@@ -1206,6 +1206,23 @@ rust_unexported_symbols := \
 	rust_gup_pin_state_test_fail_after \
 	rust_gup_pin_state_test_failures \
 	rust_gup_pin_state_test_count \
+	allow_direct_reclaim \
+	throttle_direct_reclaim \
+	shrink_node \
+	shrink_zones \
+	do_try_to_free_pages \
+	flush_reclaim_state \
+	snapshot_refaults \
+	try_to_free_pages \
+	rust_direct_reclaim_state_test_reset \
+	rust_direct_reclaim_state_test_fail_next \
+	rust_direct_reclaim_state_test_fail_stage \
+	rust_direct_reclaim_state_test_failures \
+	rust_direct_reclaim_state_test_count \
+	rust_direct_reclaim_state_test_run \
+	rust_direct_reclaim_state_test_policy \
+	rust_direct_reclaim_state_test_last_gfp_mask \
+	rust_direct_reclaim_state_test_task_state_clear \
 	do_xdp_generic \
 	generic_xdp_tx \
 	rust_xdp_action_test_plan \

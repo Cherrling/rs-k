@@ -513,6 +513,8 @@ mod page_table_map_state;
 mod page_table_walk_state;
 #[cfg(CONFIG_RUST_GUP_PIN_STATE)]
 mod gup_pin_state;
+#[cfg(CONFIG_RUST_DIRECT_RECLAIM_STATE)]
+mod direct_reclaim_state;
 #[cfg(CONFIG_RUST_PATH_LOOKUP)]
 mod path_lookup;
 #[cfg(CONFIG_PCI)]

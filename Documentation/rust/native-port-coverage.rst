@@ -12758,6 +12758,53 @@ Native GUP pin state
   complete fallbacks, and clean focused, adjacent, diagnostic, object,
   symbol, disassembly, documentation, and production-boot evidence.
 
+Native direct reclaim state
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-wave7-direct-reclaim-state`.
+
+  Rust directly defines ``allow_direct_reclaim()``,
+  ``throttle_direct_reclaim()``, ``shrink_node()``, ``shrink_zones()``,
+  ``do_try_to_free_pages()``, and ``try_to_free_pages()``. It also directly
+  defines the shared ``flush_reclaim_state()`` and ``snapshot_refaults()``
+  entries. The direct module owns scan-control policy, scan-cost folding and
+  decay, deactivation and cache trimming, memcg and node traversal, LRU and
+  reclaim call order, counter snapshots, pressure and congestion updates,
+  progress recovery, priority and retry transitions, throttle admission and
+  wait outcomes, and result selection.
+
+  C retains scan-control layout, task and signal state, counter and lock
+  operations, zone and nodemask traversal, zone and watermark queries, memcg
+  protection and iteration, wait queues, congestion flags, reclaim engine
+  primitives, and accounting and trace ABI. One hundred five narrow helpers
+  form the complete new C boundary. Native, KASAN Native, KCSAN, PREEMPT_RT,
+  and Production Rust objects define all six production entries and both
+  shared entries. Their C objects define none of those entries and exactly
+  105 helpers. Fallback and non-direct KASAN retain complete C
+  implementations. C-only retains all six complete production entries. All
+  eight implementation entries remain unexported, with automatic Rust
+  exports suppressed.
+
+  Test: Native, KASAN Native, KCSAN, and PREEMPT_RT with lockdep passed 40
+  focused cases across SMP1 and SMP4 with no diagnostic report. Native SMP4
+  passed 61 adjacent cases with one expected configuration skip across twelve
+  suites covering MM lifetime, teardown, mapping, VMA, page-table, GUP, and
+  process-VM access behavior. All eight ``LLVM=1 W=1`` configurations passed.
+  Production SMP1 and SMP4 and the KUnit-disabled Fallback, C-only, and KASAN
+  SMP4 starts reached only the expected missing-root panic.
+
+  Risk: A scan-control or cost defect can lose a counter, retain an obsolete
+  priority, restore the wrong GFP mask, or leave task reclaim state bound. A
+  traversal or policy defect can scan a protected cgroup, skip an eligible
+  node, abandon a required retry, or stop before reclaim or compaction can
+  proceed. A throttle defect can miss a wakeup, wait after a fatal signal, or
+  turn an allocation failure into the wrong signal outcome. The exit
+  condition is six direct production Rust definitions, two direct shared
+  entries, no Native or Production C definitions, 105 documented helpers,
+  unchanged unexported linkage, complete fallbacks, and clean focused,
+  adjacent, diagnostic, object, symbol, ABI, disassembly, documentation, and
+  production-boot evidence.
+
 Pending inventory
 -----------------
 

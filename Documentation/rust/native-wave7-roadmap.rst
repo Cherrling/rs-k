@@ -121,7 +121,7 @@ NUMA policy, and OOM selection state.
      - Status
    * - ``direct-reclaim-state``
      - Direct reclaim admission, scan, and retry state
-     - Pending
+     - Complete
    * - ``kswapd-state``
      - Background reclaim wakeup, balance, and sleep state
      - Pending

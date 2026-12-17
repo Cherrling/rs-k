@@ -59,6 +59,7 @@
 #include <linux/random.h>
 #include <linux/mmu_notifier.h>
 #include <linux/parser.h>
+#include <linux/direct-reclaim-state-rust.h>
 #include <linux/reclaim-migration-writeback-state-rust-helpers.h>
 #include <linux/reclaim-folio-scan-rust.h>
 #include <linux/swap_ops.h>
@@ -289,7 +290,8 @@ static void set_task_reclaim_state(struct task_struct *task,
  * flush_reclaim_state(): add pages reclaimed outside of LRU-based reclaim to
  * scan_control->nr_reclaimed.
  */
-static void flush_reclaim_state(struct scan_control *sc)
+#ifndef CONFIG_RUST_DIRECT_RECLAIM_STATE
+static noinline void flush_reclaim_state(struct scan_control *sc)
 {
 	/*
 	 * Currently, reclaim_state->reclaimed includes three types of pages
@@ -324,6 +326,7 @@ static void flush_reclaim_state(struct scan_control *sc)
 		current->reclaim_state->reclaimed = 0;
 	}
 }
+#endif /* !CONFIG_RUST_DIRECT_RECLAIM_STATE */
 
 static bool can_demote(int nid, struct scan_control *sc,
 		       struct mem_cgroup *memcg)
@@ -2471,6 +2474,7 @@ enum scan_balance {
 	SCAN_FILE,
 };
 
+#ifndef CONFIG_RUST_DIRECT_RECLAIM_STATE
 static void prepare_scan_control(pg_data_t *pgdat, struct scan_control *sc)
 {
 	struct lru_cost *anon_cost, *file_cost;
@@ -2634,6 +2638,7 @@ static void prepare_scan_control(pg_data_t *pgdat, struct scan_control *sc)
 			anon >> sc->priority;
 	}
 }
+#endif /* !CONFIG_RUST_DIRECT_RECLAIM_STATE */
 
 static inline void calculate_pressure_balance(struct scan_control *sc,
 			int swappiness, u64 *fraction, u64 *denominator)
@@ -6262,7 +6267,8 @@ static void lru_gen_shrink_lruvec(struct lruvec *lruvec, struct scan_control *sc
 	BUILD_BUG();
 }
 
-static void lru_gen_shrink_node(struct pglist_data *pgdat, struct scan_control *sc)
+static void __maybe_unused lru_gen_shrink_node(struct pglist_data *pgdat,
+					       struct scan_control *sc)
 {
 	BUILD_BUG();
 }
@@ -6390,7 +6396,753 @@ static void shrink_lruvec(struct lruvec *lruvec, struct scan_control *sc)
 				   sc, LRU_ACTIVE_ANON);
 }
 
+#ifdef CONFIG_RUST_DIRECT_RECLAIM_STATE
+
+unsigned long
+rust_helper_direct_reclaim_run(void *data, rust_direct_reclaim_scan_cb callback)
+{
+	struct scan_control sc;
+
+	return callback(data, &sc);
+}
+
+void rust_helper_direct_reclaim_init(struct scan_control *sc,
+				     unsigned long nr_to_reclaim,
+				     const nodemask_t *nodemask, gfp_t gfp_mask,
+				     int reclaim_idx, int order, int priority,
+				     bool may_writepage, bool may_unmap,
+				     bool may_swap)
+{
+	memset(sc, 0, sizeof(*sc));
+	sc->nr_to_reclaim = nr_to_reclaim;
+	sc->nodemask = nodemask;
+	sc->gfp_mask = gfp_mask;
+	sc->reclaim_idx = reclaim_idx;
+	sc->order = order;
+	sc->priority = priority;
+	sc->may_writepage = may_writepage;
+	sc->may_unmap = may_unmap;
+	sc->may_swap = may_swap;
+}
+
+unsigned long
+rust_helper_direct_reclaim_sc_nr_to_reclaim(struct scan_control *sc)
+{
+	return sc->nr_to_reclaim;
+}
+
+const nodemask_t *
+rust_helper_direct_reclaim_sc_nodemask(struct scan_control *sc)
+{
+	return sc->nodemask;
+}
+
+struct mem_cgroup *
+rust_helper_direct_reclaim_sc_target_memcg(struct scan_control *sc)
+{
+	return sc->target_mem_cgroup;
+}
+
+int rust_helper_direct_reclaim_sc_order(struct scan_control *sc)
+{
+	return sc->order;
+}
+
+int rust_helper_direct_reclaim_sc_priority(struct scan_control *sc)
+{
+	return sc->priority;
+}
+
+void rust_helper_direct_reclaim_sc_set_priority(struct scan_control *sc,
+						int priority)
+{
+	sc->priority = priority;
+}
+
+int rust_helper_direct_reclaim_sc_reclaim_idx(struct scan_control *sc)
+{
+	return sc->reclaim_idx;
+}
+
+void rust_helper_direct_reclaim_sc_set_reclaim_idx(struct scan_control *sc,
+						   int reclaim_idx)
+{
+	sc->reclaim_idx = reclaim_idx;
+}
+
+gfp_t rust_helper_direct_reclaim_sc_gfp_mask(struct scan_control *sc)
+{
+	return sc->gfp_mask;
+}
+
+void rust_helper_direct_reclaim_sc_set_gfp_mask(struct scan_control *sc,
+						gfp_t gfp_mask)
+{
+	sc->gfp_mask = gfp_mask;
+}
+
+unsigned long rust_helper_direct_reclaim_sc_nr_scanned(struct scan_control *sc)
+{
+	return sc->nr_scanned;
+}
+
+void rust_helper_direct_reclaim_sc_set_nr_scanned(struct scan_control *sc,
+						  unsigned long nr_scanned)
+{
+	sc->nr_scanned = nr_scanned;
+}
+
+unsigned long
+rust_helper_direct_reclaim_sc_nr_reclaimed(struct scan_control *sc)
+{
+	return sc->nr_reclaimed;
+}
+
+void rust_helper_direct_reclaim_sc_set_nr_reclaimed(struct scan_control *sc,
+						    unsigned long nr_reclaimed)
+{
+	sc->nr_reclaimed = nr_reclaimed;
+}
+
+unsigned int rust_helper_direct_reclaim_sc_nr_stat(struct scan_control *sc,
+						   int stat)
+{
+	switch (stat) {
+	case RUST_DIRECT_RECLAIM_NR_DIRTY:
+		return sc->nr.dirty;
+	case RUST_DIRECT_RECLAIM_NR_CONGESTED:
+		return sc->nr.congested;
+	case RUST_DIRECT_RECLAIM_NR_WRITEBACK:
+		return sc->nr.writeback;
+	case RUST_DIRECT_RECLAIM_NR_IMMEDIATE:
+		return sc->nr.immediate;
+	case RUST_DIRECT_RECLAIM_NR_TAKEN:
+		return sc->nr.taken;
+	default:
+		return 0;
+	}
+}
+
+void rust_helper_direct_reclaim_sc_clear_nr_stats(struct scan_control *sc)
+{
+	memset(&sc->nr, 0, sizeof(sc->nr));
+}
+
+bool rust_helper_direct_reclaim_sc_flag(struct scan_control *sc, int flag)
+{
+	switch (flag) {
+	case RUST_DIRECT_RECLAIM_FLAG_FORCE_DEACTIVATE:
+		return sc->force_deactivate;
+	case RUST_DIRECT_RECLAIM_FLAG_SKIPPED_DEACTIVATE:
+		return sc->skipped_deactivate;
+	case RUST_DIRECT_RECLAIM_FLAG_MAY_WRITEPAGE:
+		return sc->may_writepage;
+	case RUST_DIRECT_RECLAIM_FLAG_MAY_UNMAP:
+		return sc->may_unmap;
+	case RUST_DIRECT_RECLAIM_FLAG_MAY_SWAP:
+		return sc->may_swap;
+	case RUST_DIRECT_RECLAIM_FLAG_NO_CACHE_TRIM_MODE:
+		return sc->no_cache_trim_mode;
+	case RUST_DIRECT_RECLAIM_FLAG_CACHE_TRIM_MODE_FAILED:
+		return sc->cache_trim_mode_failed;
+	case RUST_DIRECT_RECLAIM_FLAG_PROACTIVE:
+		return sc->proactive;
+	case RUST_DIRECT_RECLAIM_FLAG_MEMCG_LOW_RECLAIM:
+		return sc->memcg_low_reclaim;
+	case RUST_DIRECT_RECLAIM_FLAG_MEMCG_LOW_SKIPPED:
+		return sc->memcg_low_skipped;
+	case RUST_DIRECT_RECLAIM_FLAG_MEMCG_FULL_WALK:
+		return sc->memcg_full_walk;
+	case RUST_DIRECT_RECLAIM_FLAG_HIBERNATION_MODE:
+		return sc->hibernation_mode;
+	case RUST_DIRECT_RECLAIM_FLAG_COMPACTION_READY:
+		return sc->compaction_ready;
+	case RUST_DIRECT_RECLAIM_FLAG_CACHE_TRIM_MODE:
+		return sc->cache_trim_mode;
+	case RUST_DIRECT_RECLAIM_FLAG_FILE_IS_TINY:
+		return sc->file_is_tiny;
+	case RUST_DIRECT_RECLAIM_FLAG_NO_DEMOTION:
+		return sc->no_demotion;
+	default:
+		return false;
+	}
+}
+
+void rust_helper_direct_reclaim_sc_set_flag(struct scan_control *sc, int flag,
+					    bool value)
+{
+	switch (flag) {
+	case RUST_DIRECT_RECLAIM_FLAG_FORCE_DEACTIVATE:
+		sc->force_deactivate = value;
+		break;
+	case RUST_DIRECT_RECLAIM_FLAG_SKIPPED_DEACTIVATE:
+		sc->skipped_deactivate = value;
+		break;
+	case RUST_DIRECT_RECLAIM_FLAG_MAY_WRITEPAGE:
+		sc->may_writepage = value;
+		break;
+	case RUST_DIRECT_RECLAIM_FLAG_MAY_UNMAP:
+		sc->may_unmap = value;
+		break;
+	case RUST_DIRECT_RECLAIM_FLAG_MAY_SWAP:
+		sc->may_swap = value;
+		break;
+	case RUST_DIRECT_RECLAIM_FLAG_NO_CACHE_TRIM_MODE:
+		sc->no_cache_trim_mode = value;
+		break;
+	case RUST_DIRECT_RECLAIM_FLAG_CACHE_TRIM_MODE_FAILED:
+		sc->cache_trim_mode_failed = value;
+		break;
+	case RUST_DIRECT_RECLAIM_FLAG_PROACTIVE:
+		sc->proactive = value;
+		break;
+	case RUST_DIRECT_RECLAIM_FLAG_MEMCG_LOW_RECLAIM:
+		sc->memcg_low_reclaim = value;
+		break;
+	case RUST_DIRECT_RECLAIM_FLAG_MEMCG_LOW_SKIPPED:
+		sc->memcg_low_skipped = value;
+		break;
+	case RUST_DIRECT_RECLAIM_FLAG_MEMCG_FULL_WALK:
+		sc->memcg_full_walk = value;
+		break;
+	case RUST_DIRECT_RECLAIM_FLAG_HIBERNATION_MODE:
+		sc->hibernation_mode = value;
+		break;
+	case RUST_DIRECT_RECLAIM_FLAG_COMPACTION_READY:
+		sc->compaction_ready = value;
+		break;
+	case RUST_DIRECT_RECLAIM_FLAG_CACHE_TRIM_MODE:
+		sc->cache_trim_mode = value;
+		break;
+	case RUST_DIRECT_RECLAIM_FLAG_FILE_IS_TINY:
+		sc->file_is_tiny = value;
+		break;
+	case RUST_DIRECT_RECLAIM_FLAG_NO_DEMOTION:
+		sc->no_demotion = value;
+		break;
+	}
+}
+
+unsigned int
+rust_helper_direct_reclaim_sc_may_deactivate(struct scan_control *sc)
+{
+	return sc->may_deactivate;
+}
+
+void rust_helper_direct_reclaim_sc_set_may_deactivate(struct scan_control *sc,
+						      unsigned int value)
+{
+	sc->may_deactivate = value;
+}
+
+unsigned long rust_helper_direct_reclaim_sc_anon_cost(struct scan_control *sc)
+{
+	return sc->anon_cost;
+}
+
+void rust_helper_direct_reclaim_sc_set_anon_cost(struct scan_control *sc,
+						 unsigned long value)
+{
+	sc->anon_cost = value;
+}
+
+unsigned long rust_helper_direct_reclaim_sc_file_cost(struct scan_control *sc)
+{
+	return sc->file_cost;
+}
+
+void rust_helper_direct_reclaim_sc_set_file_cost(struct scan_control *sc,
+						 unsigned long value)
+{
+	sc->file_cost = value;
+}
+
+bool rust_helper_direct_reclaim_current_is_kswapd(void)
+{
+	return current_is_kswapd();
+}
+
+bool rust_helper_direct_reclaim_current_is_kthread(void)
+{
+	return current->flags & PF_KTHREAD;
+}
+
+bool rust_helper_direct_reclaim_current_may_throttle(void)
+{
+	return current_may_throttle();
+}
+
+bool rust_helper_direct_reclaim_fatal_signal_pending(void)
+{
+	return fatal_signal_pending(current);
+}
+
+gfp_t rust_helper_direct_reclaim_current_gfp_context(gfp_t gfp_mask)
+{
+	return current_gfp_context(gfp_mask);
+}
+
+int rust_helper_direct_reclaim_gfp_zone(gfp_t gfp_mask)
+{
+	return gfp_zone(gfp_mask);
+}
+
+bool rust_helper_direct_reclaim_gfp_compaction_allowed(gfp_t gfp_mask)
+{
+	return gfp_compaction_allowed(gfp_mask);
+}
+
+void rust_helper_direct_reclaim_task_state_bind(struct scan_control *sc,
+						bool enable)
+{
+	set_task_reclaim_state(current, enable ? &sc->reclaim_state : NULL);
+}
+
+bool rust_helper_direct_reclaim_current_has_reclaim_state(void)
+{
+	return current->reclaim_state;
+}
+
+unsigned long rust_helper_direct_reclaim_current_take_reclaimed(void)
+{
+	unsigned long reclaimed = current->reclaim_state->reclaimed;
+
+	current->reclaim_state->reclaimed = 0;
+	return reclaimed;
+}
+
+void rust_helper_direct_reclaim_delayacct_start(void)
+{
+	delayacct_freepages_start();
+}
+
+void rust_helper_direct_reclaim_delayacct_end(void)
+{
+	delayacct_freepages_end();
+}
+
+void rust_helper_direct_reclaim_account_allocstall(struct scan_control *sc)
+{
+	__count_zid_vm_events(ALLOCSTALL, sc->reclaim_idx, 1);
+}
+
+void rust_helper_direct_reclaim_vmpressure_prio(struct scan_control *sc)
+{
+	vmpressure_prio(sc->gfp_mask, sc->target_mem_cgroup, sc->priority);
+}
+
+void rust_helper_direct_reclaim_vmpressure(gfp_t gfp_mask, int order,
+					   struct mem_cgroup *memcg, bool tree,
+					   unsigned long scanned,
+					   unsigned long reclaimed)
+{
+	vmpressure(gfp_mask, order, memcg, tree, scanned, reclaimed);
+}
+
+bool rust_helper_direct_reclaim_sc_is_cgroup(struct scan_control *sc)
+{
+	return cgroup_reclaim(sc);
+}
+
+bool rust_helper_direct_reclaim_sc_is_root(struct scan_control *sc)
+{
+	return root_reclaim(sc);
+}
+
+bool rust_helper_direct_reclaim_wb_sane(struct scan_control *sc)
+{
+	return writeback_throttling_sane(sc);
+}
+
+void rust_helper_direct_reclaim_trace_begin(struct scan_control *sc, int order)
+{
+	trace_mm_vmscan_direct_reclaim_begin(sc->gfp_mask, order, NULL);
+}
+
+void rust_helper_direct_reclaim_trace_end(unsigned long nr_reclaimed)
+{
+	trace_mm_vmscan_direct_reclaim_end(nr_reclaimed, NULL);
+}
+
+bool rust_helper_direct_reclaim_lru_gen_enabled(void)
+{
+	return lru_gen_enabled();
+}
+
+bool rust_helper_direct_reclaim_lru_gen_switching(void)
+{
+	return lru_gen_switching();
+}
+
+void rust_helper_direct_reclaim_lru_gen_shrink_node(pg_data_t *pgdat,
+						    struct scan_control *sc)
+{
+#ifdef CONFIG_LRU_GEN
+	lru_gen_shrink_node(pgdat, sc);
+#else
+	(void)pgdat;
+	(void)sc;
+#endif
+}
+
+void rust_helper_direct_reclaim_flush_memcg(struct mem_cgroup *memcg)
+{
+	mem_cgroup_flush_stats_ratelimited(memcg);
+}
+
+struct lruvec *
+rust_helper_direct_reclaim_mem_cgroup_lruvec(struct mem_cgroup *memcg,
+					     pg_data_t *pgdat)
+{
+	return mem_cgroup_lruvec(memcg, pgdat);
+}
+
+unsigned long
+rust_helper_direct_reclaim_lruvec_page_state(struct lruvec *lruvec, int item)
+{
+	return lruvec_page_state(lruvec, (enum node_stat_item)item);
+}
+
+unsigned long
+rust_helper_direct_reclaim_lruvec_page_state_monotonic(struct lruvec *lruvec,
+						       int item)
+{
+	return lruvec_page_state_monotonic(lruvec, (enum node_stat_item)item);
+}
+
+void rust_helper_direct_reclaim_lruvec_cost_lock(struct lruvec *lruvec)
+{
+	spin_lock(&lruvec->cost_lock);
+}
+
+void rust_helper_direct_reclaim_lruvec_cost_unlock(struct lruvec *lruvec)
+{
+	spin_unlock(&lruvec->cost_lock);
+}
+
+unsigned long
+rust_helper_direct_reclaim_lruvec_get_refaults(struct lruvec *lruvec, bool file)
+{
+	return lruvec->refaults[file ? WORKINGSET_FILE : WORKINGSET_ANON];
+}
+
+void rust_helper_direct_reclaim_lruvec_set_refaults(struct lruvec *lruvec,
+						    bool file,
+						    unsigned long value)
+{
+	lruvec->refaults[file ? WORKINGSET_FILE : WORKINGSET_ANON] = value;
+}
+
+unsigned long rust_helper_direct_reclaim_int_sqrt(unsigned long value)
+{
+	return int_sqrt(value);
+}
+
+unsigned long rust_helper_direct_reclaim_node_page_state(pg_data_t *pgdat,
+							 int item)
+{
+	return node_page_state(pgdat, (enum node_stat_item)item);
+}
+
+unsigned long
+rust_helper_direct_reclaim_sum_zone_node_page_state(pg_data_t *pgdat, int item)
+{
+	return sum_zone_node_page_state(pgdat->node_id,
+					(enum zone_stat_item)item);
+}
+
+unsigned long rust_helper_direct_reclaim_zone_high_wmark(struct zone *zone)
+{
+	return high_wmark_pages(zone);
+}
+
+unsigned long rust_helper_direct_reclaim_zone_min_wmark(struct zone *zone)
+{
+	return min_wmark_pages(zone);
+}
+
+unsigned long rust_helper_direct_reclaim_zone_free_snapshot(struct zone *zone)
+{
+	return zone_page_state_snapshot(zone, NR_FREE_PAGES);
+}
+
+unsigned long
+rust_helper_direct_reclaim_zone_reclaimable_pages(struct zone *zone)
+{
+	return zone_reclaimable_pages(zone);
+}
+
+struct zone *rust_helper_direct_reclaim_next_managed_zone(pg_data_t *pgdat,
+							  int *index,
+							  int highest_zoneidx)
+{
+	for (; *index <= highest_zoneidx; (*index)++) {
+		struct zone *zone = &pgdat->node_zones[*index];
+
+		if (managed_zone(zone))
+			return zone;
+	}
+
+	return NULL;
+}
+
+int rust_helper_direct_reclaim_pgdat_node_id(pg_data_t *pgdat)
+{
+	return pgdat->node_id;
+}
+
+void rust_helper_direct_reclaim_count_direct_throttle_event(void)
+{
+	count_vm_event(PGSCAN_DIRECT_THROTTLE);
+}
+
+void rust_helper_direct_reclaim_mark_pgdat_writeback(pg_data_t *pgdat)
+{
+	set_bit(PGDAT_WRITEBACK, &pgdat->flags);
+}
+
+void rust_helper_direct_reclaim_reclaim_throttle(pg_data_t *pgdat, int reason)
+{
+	reclaim_throttle(pgdat, (enum vmscan_throttle_state)reason);
+}
+
+void rust_helper_direct_reclaim_set_cg_cong(struct lruvec *lruvec)
+{
+	set_bit(LRUVEC_CGROUP_CONGESTED, &lruvec->flags);
+}
+
+void rust_helper_direct_reclaim_lruvec_set_node_congested(struct lruvec *lruvec)
+{
+	set_bit(LRUVEC_NODE_CONGESTED, &lruvec->flags);
+}
+
+void rust_helper_direct_reclaim_clear_cg_cong(struct lruvec *lruvec)
+{
+	clear_bit(LRUVEC_CGROUP_CONGESTED, &lruvec->flags);
+}
+
+bool rust_helper_direct_reclaim_test_cg_cong(struct lruvec *lruvec)
+{
+	return test_bit(LRUVEC_CGROUP_CONGESTED, &lruvec->flags);
+}
+
+bool rust_helper_direct_reclaim_test_node_cong(struct lruvec *lruvec)
+{
+	return test_bit(LRUVEC_NODE_CONGESTED, &lruvec->flags);
+}
+
+struct zone *rust_helper_direct_reclaim_next_zl(struct zonelist *zonelist,
+						struct zoneref **cursor,
+						int highest_zoneidx,
+						const nodemask_t *nodemask,
+						bool first)
+{
+	if (first)
+		*cursor = first_zones_zonelist(zonelist, highest_zoneidx,
+					       nodemask);
+	else
+		*cursor = next_zones_zonelist(++(*cursor), highest_zoneidx,
+					      nodemask);
+
+	return zonelist_zone(*cursor);
+}
+
+pg_data_t *rust_helper_direct_reclaim_zone_pgdat(struct zone *zone)
+{
+	return zone->zone_pgdat;
+}
+
+int rust_helper_direct_reclaim_zone_index(struct zone *zone)
+{
+	return zone_idx(zone);
+}
+
+bool rust_helper_direct_reclaim_cpuset_zone_allowed(struct zone *zone)
+{
+	return cpuset_zone_allowed(zone, GFP_KERNEL | __GFP_HARDWALL);
+}
+
+bool rust_helper_direct_reclaim_buffer_heads_over_limit(void)
+{
+	return buffer_heads_over_limit;
+}
+
+bool rust_helper_direct_reclaim_zone_watermark_ok(struct zone *zone, int order,
+						  unsigned long watermark,
+						  int reclaim_idx)
+{
+	return zone_watermark_ok(zone, order, watermark, reclaim_idx, 0);
+}
+
+bool rust_helper_direct_reclaim_compaction_suitable(struct zone *zone,
+						    int order,
+						    unsigned long watermark,
+						    int reclaim_idx)
+{
+	return compaction_suitable(zone, order, watermark, reclaim_idx);
+}
+
+unsigned long rust_helper_direct_reclaim_compact_gap(int order)
+{
+	return compact_gap(order);
+}
+
+unsigned long rust_helper_direct_reclaim_soft_scan(pg_data_t *pgdat, int order,
+						   gfp_t gfp_mask,
+						   unsigned long *nr_scanned)
+{
+	return memcg1_soft_limit_reclaim(pgdat, order, gfp_mask, nr_scanned);
+}
+
+long rust_helper_direct_reclaim_get_nr_swap_pages(void)
+{
+	return get_nr_swap_pages();
+}
+
+long rust_helper_direct_reclaim_cg_swaps(struct mem_cgroup *memcg)
+{
+	return mem_cgroup_get_nr_swap_pages(memcg);
+}
+
+bool rust_helper_direct_reclaim_can_demote(int nid, struct scan_control *sc,
+					   struct mem_cgroup *memcg)
+{
+	return can_demote(nid, sc, memcg);
+}
+
+bool rust_helper_direct_reclaim_kswapd_wait_active(pg_data_t *pgdat)
+{
+	/* Paired with wake_up_interruptible() under the wait-queue lock. */
+	return waitqueue_active(&pgdat->kswapd_wait);
+}
+
+void rust_helper_direct_reclaim_wakeup_kswapd_wait(pg_data_t *pgdat)
+{
+	wake_up_interruptible(&pgdat->kswapd_wait);
+}
+
+int rust_helper_direct_reclaim_kswapd_highest_zoneidx(pg_data_t *pgdat)
+{
+	return READ_ONCE(pgdat->kswapd_highest_zoneidx);
+}
+
+void rust_helper_direct_reclaim_set_kswapd_highest_zoneidx(pg_data_t *pgdat,
+							   int zoneidx)
+{
+	WRITE_ONCE(pgdat->kswapd_highest_zoneidx, (enum zone_type)zoneidx);
+}
+
+bool rust_helper_direct_reclaim_noprog_wait_active(pg_data_t *pgdat)
+{
+	wait_queue_head_t *wqh;
+
+	wqh = &pgdat->reclaim_wait[VMSCAN_THROTTLE_NOPROGRESS];
+	/* Paired with wake_up() under the wait-queue lock. */
+	return waitqueue_active(wqh);
+}
+
+void rust_helper_direct_reclaim_wakeup_noprog_wait(pg_data_t *pgdat)
+{
+	wake_up(&pgdat->reclaim_wait[VMSCAN_THROTTLE_NOPROGRESS]);
+}
+
+bool rust_helper_direct_reclaim_kswapd_test_hopeless(pg_data_t *pgdat)
+{
+	return kswapd_test_hopeless(pgdat);
+}
+
+void rust_helper_direct_reclaim_kswapd_try_clear_hopeless(pg_data_t *pgdat,
+							  unsigned int order,
+							  int reclaim_idx)
+{
+	kswapd_try_clear_hopeless(pgdat, order, reclaim_idx);
+}
+
+int rust_helper_direct_reclaim_wait(pg_data_t *pgdat, bool timeout,
+				    bool (*allow)(pg_data_t *pgdat))
+{
+	if (timeout)
+		return wait_event_interruptible_timeout(pgdat->pfmemalloc_wait,
+							allow(pgdat), HZ);
+
+	wait_event_killable(pgdat->pfmemalloc_wait, allow(pgdat));
+	return 0;
+}
+
+void rust_helper_direct_reclaim_iter(struct rust_direct_reclaim_cursor *cursor,
+				     pg_data_t *pgdat)
+{
+	cursor->pgdat = pgdat;
+	cursor->generation = 0;
+}
+
+struct mem_cgroup *
+rust_helper_direct_reclaim_next(struct mem_cgroup *target,
+				struct mem_cgroup *previous, bool partial,
+				struct rust_direct_reclaim_cursor *cursor)
+{
+	struct mem_cgroup_reclaim_cookie reclaim = {
+		.pgdat = cursor->pgdat,
+		.generation = cursor->generation,
+	};
+	struct mem_cgroup *memcg;
+
+	memcg = mem_cgroup_iter(target, previous, partial ? &reclaim : NULL);
+	cursor->generation = reclaim.generation;
+	return memcg;
+}
+
+void rust_helper_direct_reclaim_memcg_iter_break(struct mem_cgroup *target,
+						 struct mem_cgroup *memcg)
+{
+	mem_cgroup_iter_break(target, memcg);
+}
+
+void rust_helper_direct_reclaim_cond_resched(void)
+{
+	cond_resched();
+}
+
+void rust_helper_direct_reclaim_calc_protect(struct mem_cgroup *target,
+					     struct mem_cgroup *memcg)
+{
+	mem_cgroup_calculate_protection(target, memcg);
+}
+
+bool rust_helper_direct_reclaim_mem_cgroup_below_min(struct mem_cgroup *target,
+						     struct mem_cgroup *memcg)
+{
+	return mem_cgroup_below_min(target, memcg);
+}
+
+bool rust_helper_direct_reclaim_mem_cgroup_below_low(struct mem_cgroup *target,
+						     struct mem_cgroup *memcg)
+{
+	return mem_cgroup_below_low(target, memcg);
+}
+
+void rust_helper_direct_reclaim_memcg_memory_event_low(struct mem_cgroup *memcg)
+{
+	memcg_memory_event(memcg, MEMCG_LOW);
+}
+
+void rust_helper_direct_reclaim_shrink_lruvec(struct lruvec *lruvec,
+					      struct scan_control *sc)
+{
+	shrink_lruvec(lruvec, sc);
+}
+
+void rust_helper_direct_reclaim_shrink_slab(gfp_t gfp_mask, int nid,
+					    struct mem_cgroup *memcg,
+					    int priority)
+{
+	shrink_slab(gfp_mask, nid, memcg, priority);
+}
+
+#endif /* CONFIG_RUST_DIRECT_RECLAIM_STATE */
+
 /* Use reclaim/compaction for costly allocs or under memory pressure */
+#ifndef CONFIG_RUST_DIRECT_RECLAIM_STATE
 static bool in_reclaim_compaction(struct scan_control *sc)
 {
 	if (gfp_compaction_allowed(sc->gfp_mask) && sc->order &&
@@ -6539,7 +7291,7 @@ static void shrink_node_memcgs(pg_data_t *pgdat, struct scan_control *sc)
 	} while ((memcg = mem_cgroup_iter(target_memcg, memcg, partial)));
 }
 
-static void shrink_node(pg_data_t *pgdat, struct scan_control *sc)
+static noinline void shrink_node(pg_data_t *pgdat, struct scan_control *sc)
 {
 	unsigned long nr_reclaimed, nr_scanned, nr_node_reclaimed;
 	struct lruvec *target_lruvec;
@@ -6724,7 +7476,8 @@ static void consider_reclaim_throttle(pg_data_t *pgdat, struct scan_control *sc)
  * If a zone is deemed to be full of pinned pages then just give it a light
  * scan then give up on it.
  */
-static void shrink_zones(struct zonelist *zonelist, struct scan_control *sc)
+static noinline void shrink_zones(struct zonelist *zonelist,
+				  struct scan_control *sc)
 {
 	struct zoneref *z;
 	struct zone *zone;
@@ -6816,7 +7569,9 @@ static void shrink_zones(struct zonelist *zonelist, struct scan_control *sc)
 	sc->gfp_mask = orig_mask;
 }
 
-static void snapshot_refaults(struct mem_cgroup *target_memcg, pg_data_t *pgdat)
+#ifndef CONFIG_RUST_DIRECT_RECLAIM_STATE
+static noinline void snapshot_refaults(struct mem_cgroup *target_memcg,
+				       pg_data_t *pgdat)
 {
 	struct lruvec *target_lruvec;
 	unsigned long refaults;
@@ -6830,6 +7585,7 @@ static void snapshot_refaults(struct mem_cgroup *target_memcg, pg_data_t *pgdat)
 	refaults = lruvec_page_state(target_lruvec, WORKINGSET_ACTIVATE_FILE);
 	target_lruvec->refaults[WORKINGSET_FILE] = refaults;
 }
+#endif /* !CONFIG_RUST_DIRECT_RECLAIM_STATE */
 
 /*
  * This is the main entry point to direct page reclaim.
@@ -6847,8 +7603,8 @@ static void snapshot_refaults(struct mem_cgroup *target_memcg, pg_data_t *pgdat)
  * returns:	0, if no pages reclaimed
  * 		else, the number of pages reclaimed
  */
-static unsigned long do_try_to_free_pages(struct zonelist *zonelist,
-					  struct scan_control *sc)
+static noinline unsigned long do_try_to_free_pages(struct zonelist *zonelist,
+						   struct scan_control *sc)
 {
 	int initial_priority = sc->priority;
 	pg_data_t *last_pgdat;
@@ -6944,7 +7700,7 @@ retry:
 	return 0;
 }
 
-static bool allow_direct_reclaim(pg_data_t *pgdat)
+static noinline bool allow_direct_reclaim(pg_data_t *pgdat)
 {
 	struct zone *zone;
 	unsigned long pfmemalloc_reserve = 0;
@@ -6989,8 +7745,9 @@ static bool allow_direct_reclaim(pg_data_t *pgdat)
  * Returns true if a fatal signal was delivered during throttling. If this
  * happens, the page allocator should not consider triggering the OOM killer.
  */
-static bool throttle_direct_reclaim(gfp_t gfp_mask, struct zonelist *zonelist,
-				    const nodemask_t *nodemask)
+static noinline bool throttle_direct_reclaim(gfp_t gfp_mask,
+					     struct zonelist *zonelist,
+					     const nodemask_t *nodemask)
 {
 	struct zoneref *z;
 	struct zone *zone;
@@ -7111,6 +7868,8 @@ unsigned long try_to_free_pages(struct zonelist *zonelist, int order,
 
 	return nr_reclaimed;
 }
+
+#endif /* !CONFIG_RUST_DIRECT_RECLAIM_STATE */
 
 #ifdef CONFIG_MEMCG
 

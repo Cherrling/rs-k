@@ -331,6 +331,20 @@ completed closures. An open adapter is not counted as a direct native entry.
        complete implementations. Eleven normal exports and three GPL-only
        exports remain unchanged. The folio-array and memfd pin APIs remain
        outside this package boundary.
+   * - Direct reclaim admission and scan (closed)
+     - ``allow_direct_reclaim()``, ``throttle_direct_reclaim()``,
+       ``shrink_node()``, ``shrink_zones()``, ``do_try_to_free_pages()``,
+       ``flush_reclaim_state()``, ``snapshot_refaults()``, and
+       ``try_to_free_pages()``.
+     - Wave 7 directly defines the six selected production entries and both
+       shared reclaim-state entries. Rust owns scan-control policy, cost
+       folding and decay, traversal, retry, throttling, pressure, congestion,
+       progress recovery, and result selection. Native and Production C
+       objects have no selected entry and retain 105 narrow layout, counter,
+       query, wait, callback, LRU, and reclaim primitives. Fallback and
+       non-direct KASAN retain complete C implementations. C-only retains all
+       six complete implementations. The six production entries and both
+       shared entries remain unexported.
    * - Signal control
      - Inline ``signal_wake_up()``, ``ptrace_signal_wake_up()``,
        ``retarget_shared_pending()``, and ``synchronize_group_exit()``.

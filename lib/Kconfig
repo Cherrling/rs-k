@@ -807,6 +807,27 @@ config RUST_GUP_PIN_STATE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_DIRECT_RECLAIM_STATE
+	bool "Rust direct reclaim state"
+	depends on RUST && X86_64
+	default y
+	help
+	  Use Rust for the direct definitions of the production page-reclaim
+	  admission, throttling, and scan entries.
+
+	  Rust owns scan-control lifetime and policy, scan-cost folding,
+	  reclaim admission, throttle and wait decisions, cgroup and node
+	  traversal, priority and retry transitions, congestion state, and
+	  progress recovery. C retains task, signal, wait-queue, memcg,
+	  zonelist, counter, watermark, compaction, LRU, slab, tracing, and
+	  accounting primitives.
+
+	  The complete C implementations remain available when this option is
+	  disabled.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_PERCPU_REFCOUNT
 	bool "Rust implementation of percpu_ref() state"
 	depends on RUST
