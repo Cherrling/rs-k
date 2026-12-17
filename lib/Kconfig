@@ -891,6 +891,28 @@ config RUST_MLOCK_STATE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_NUMA_MEMPOLICY_STATE
+	bool "Rust NUMA memory-policy state"
+	depends on RUST_MLOCK_STATE && NUMA
+	default y
+	help
+	  Use Rust for the direct definitions of NUMA memory-policy lookup,
+	  fallback, rebinding, zone eligibility, OOM-domain, and nodemask
+	  entries.
+
+	  Rust owns task and VMA fallback, interleave-index adjustment,
+	  mode and flag classification, static and relative nodemask
+	  rebinding, VMA rebind order, zone eligibility, OOM-domain
+	  intersection, and current-task nodemask recovery. C retains task,
+	  VMA, mempolicy, and nodemask layout, locks, iteration, callback ABI,
+	  node mapping, policy state, and invariant checks.
+
+	  The complete C implementations remain available when this option is
+	  disabled.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_PERCPU_REFCOUNT
 	bool "Rust implementation of percpu_ref() state"
 	depends on RUST

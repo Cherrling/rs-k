@@ -12947,6 +12947,54 @@ Native memory-locking state
   fallbacks, and clean focused, adjacent, diagnostic, object, symbol, ABI,
   disassembly, documentation, and production-boot evidence.
 
+Native NUMA memory-policy state
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-wave7-numa-mempolicy-state`.
+
+  Rust directly defines ``get_task_policy()``, ``__get_vma_policy()``,
+  ``get_vma_policy()``, ``mpol_rebind_task()``, ``mpol_rebind_mm()``,
+  ``apply_policy_zone()``, ``mempolicy_in_oom_domain()``, and
+  ``init_nodemask_of_mempolicy()``. The module owns task and VMA fallback,
+  interleave-index adjustment, policy mode and flag classification, static,
+  relative, and remapped nodemask selection, task and address-space rebind
+  sequencing, zone eligibility, OOM-domain intersection, and current-task
+  nodemask recovery.
+
+  C retains task, VMA, mempolicy, nodemask, and iterator layout, task and
+  mmap locks, VMA callback ABI, nodemask operations, node mapping, global
+  policy state, and invariant checks. This package adds 37 narrow helpers
+  under ``include/linux/numa-mempolicy-state-rust.h``. Native, KASAN Native,
+  KCSAN, PREEMPT_RT, and Production Rust objects define all eight entries.
+  Their C objects define none of the entries and exactly 37 helpers.
+  Fallback, non-direct KASAN, and C-only retain all eight complete C
+  implementations and zero package helpers. ``get_task_policy()`` retains
+  its module-restricted GPL export for ``kvm``; the other seven entries
+  remain unexported.
+
+  Test: Native, KASAN Native, KCSAN, and PREEMPT_RT with lockdep passed 32
+  focused cases across SMP1 and SMP4 with no diagnostic report. Native SMP4
+  passed 111 adjacent cases and skipped one huge-page case across 22 built
+  MM suites covering reclaim, compaction, memory locking, MM lifetime,
+  teardown, mapping, VMA, maple and xarray, page tables, GUP, process-VM
+  access, and VMA unmapping. One initial maple concurrent run exposed an
+  existing global-counter isolation race; the preserved log records the
+  extra natural call, and the isolated rerun passed 5 of 5. All eight
+  ``LLVM=1 W=1`` configurations passed. Production SMP1 and SMP4 and the
+  KUnit-disabled Fallback, C-only, and KASAN SMP4 starts reached only the
+  expected missing-root panic.
+
+  Risk: A lookup defect can return the wrong task or VMA policy, omit a
+  callback, or calculate the wrong interleave index. A rebind defect can
+  apply the wrong static, relative, or remap transform, publish cpuset state
+  too early, skip a VMA, or release a lock before policy update completes. A
+  zone or OOM defect can broaden an allocation domain or ignore a bind
+  restriction. The exit condition is eight direct production Rust
+  definitions, no Native or Production C definitions, 37 documented
+  helpers, unchanged module-restricted and unexported linkage, complete
+  fallbacks, and clean focused, adjacent, diagnostic, object, symbol, ABI,
+  disassembly, documentation, and production-boot evidence.
+
 Pending inventory
 -----------------
 

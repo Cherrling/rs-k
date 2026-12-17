@@ -6632,6 +6632,20 @@ config MLOCK_STATE_KUNIT_TEST
 
 	  If unsure, say N.
 
+config NUMA_MEMPOLICY_STATE_KUNIT_TEST
+	bool "KUnit Test for native numa-mempolicy state" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y && RUST_NUMA_MEMPOLICY_STATE
+	default KUNIT_ALL_TESTS
+	help
+	  Add KUnit tests for the direct Rust definitions of the NUMA
+	  memory-policy lookup, fallback, rebinding, zone, OOM-domain, and
+	  nodemask entries.
+
+	  The tests cover policy classification, entry failure and rollback,
+	  retry without retained state, and four-worker concurrency.
+
+	  If unsure, say N.
+
 config LIST_KUNIT_TEST
 	tristate "KUnit Test for Kernel Linked-list structures" if !KUNIT_ALL_TESTS
 	depends on KUNIT

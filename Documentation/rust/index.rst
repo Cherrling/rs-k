@@ -252,6 +252,7 @@ more details.
     native-wave7-kswapd-state
     native-wave7-compaction-state
     native-wave7-mlock-state
+    native-wave7-numa-mempolicy-state
     native-wave7-stage-c
     native-wave7-roadmap
     native-wave6-seccomp-filter-state

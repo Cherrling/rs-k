@@ -383,6 +383,20 @@ completed closures. An open adapter is not counted as a direct native entry.
        retains its ordinary export class and the other eight entries remain
        unexported. This package replaces the huge-page-split candidate because
        transparent huge pages depend on ``!PREEMPT_RT``.
+   * - NUMA memory-policy lookup and rebind (closed)
+     - ``get_task_policy()``, ``__get_vma_policy()``, ``get_vma_policy()``,
+       ``mpol_rebind_task()``, ``mpol_rebind_mm()``,
+       ``apply_policy_zone()``, ``mempolicy_in_oom_domain()``, and
+       ``init_nodemask_of_mempolicy()``.
+     - Wave 7 directly defines all eight production entries. Rust owns task
+       and VMA policy lookup, fallback, interleave-index adjustment, policy
+       and nodemask classification, rebind order, zone eligibility,
+       OOM-domain intersection, and current-task nodemask recovery. Native
+       and Production C objects have no selected entry and retain 37 narrow
+       layout, query, lock, nodemask, callback, and invariant helpers.
+       Fallback, non-direct KASAN, and C-only retain complete C
+       implementations. ``get_task_policy()`` retains its module-restricted
+       GPL export for ``kvm``; the other seven entries remain unexported.
    * - Signal control
      - Inline ``signal_wake_up()``, ``ptrace_signal_wake_up()``,
        ``retarget_shared_pending()``, and ``synchronize_group_exit()``.

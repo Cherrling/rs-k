@@ -112,6 +112,7 @@
 #include <linux/printk.h>
 #include <linux/leafops.h>
 #include <linux/gcd.h>
+#include <linux/numa-mempolicy-state-rust.h>
 
 #include <asm/tlbflush.h>
 #include <asm/tlb.h>
@@ -338,6 +339,8 @@ int nearest_node_nodemask(int node, nodemask_t *mask)
 }
 EXPORT_SYMBOL_GPL(nearest_node_nodemask);
 
+#ifndef CONFIG_RUST_NUMA_MEMPOLICY_STATE
+
 struct mempolicy *get_task_policy(struct task_struct *p)
 {
 	struct mempolicy *pol = p->mempolicy;
@@ -356,6 +359,9 @@ struct mempolicy *get_task_policy(struct task_struct *p)
 
 	return &default_policy;
 }
+
+#endif /* !CONFIG_RUST_NUMA_MEMPOLICY_STATE */
+
 EXPORT_SYMBOL_FOR_MODULES(get_task_policy, "kvm");
 
 static const struct mempolicy_operations {
@@ -498,6 +504,8 @@ void __mpol_put(struct mempolicy *pol)
 }
 EXPORT_SYMBOL_FOR_MODULES(__mpol_put, "kvm");
 
+#ifndef CONFIG_RUST_NUMA_MEMPOLICY_STATE
+
 static void mpol_rebind_default(struct mempolicy *pol, const nodemask_t *nodes)
 {
 }
@@ -603,6 +611,28 @@ static const struct mempolicy_operations mpol_ops[MPOL_MAX] = {
 		.rebind = mpol_rebind_nodemask,
 	},
 };
+
+#else /* CONFIG_RUST_NUMA_MEMPOLICY_STATE */
+
+static const struct mempolicy_operations mpol_ops[MPOL_MAX] = {
+	[MPOL_INTERLEAVE] = {
+		.create = mpol_new_nodemask,
+	},
+	[MPOL_PREFERRED] = {
+		.create = mpol_new_preferred,
+	},
+	[MPOL_BIND] = {
+		.create = mpol_new_nodemask,
+	},
+	[MPOL_PREFERRED_MANY] = {
+		.create = mpol_new_nodemask,
+	},
+	[MPOL_WEIGHTED_INTERLEAVE] = {
+		.create = mpol_new_nodemask,
+	},
+};
+
+#endif /* CONFIG_RUST_NUMA_MEMPOLICY_STATE */
 
 static bool migrate_folio_add(struct folio *folio, struct list_head *foliolist,
 				unsigned long flags);
@@ -2017,6 +2047,8 @@ bool vma_migratable(struct vm_area_struct *vma)
 	return true;
 }
 
+#ifndef CONFIG_RUST_NUMA_MEMPOLICY_STATE
+
 struct mempolicy *__get_vma_policy(struct vm_area_struct *vma,
 				   unsigned long addr, pgoff_t *ilx)
 {
@@ -2024,6 +2056,8 @@ struct mempolicy *__get_vma_policy(struct vm_area_struct *vma,
 	return (vma->vm_ops && vma->vm_ops->get_policy) ?
 		vma->vm_ops->get_policy(vma, addr, ilx) : vma->vm_policy;
 }
+
+#endif /* !CONFIG_RUST_NUMA_MEMPOLICY_STATE */
 
 /*
  * get_vma_policy(@vma, @addr, @order, @ilx)
@@ -2040,6 +2074,8 @@ struct mempolicy *__get_vma_policy(struct vm_area_struct *vma,
  * freeing by another task.  It is the caller's responsibility to free the
  * extra reference for shared policies.
  */
+#ifndef CONFIG_RUST_NUMA_MEMPOLICY_STATE
+
 struct mempolicy *get_vma_policy(struct vm_area_struct *vma,
 				 unsigned long addr, int order, pgoff_t *ilx)
 {
@@ -2056,6 +2092,8 @@ struct mempolicy *get_vma_policy(struct vm_area_struct *vma,
 	return pol;
 }
 
+#endif /* !CONFIG_RUST_NUMA_MEMPOLICY_STATE */
+
 bool vma_policy_mof(struct vm_area_struct *vma)
 {
 	struct mempolicy *pol;
@@ -2069,6 +2107,8 @@ bool vma_policy_mof(struct vm_area_struct *vma)
 	mpol_cond_put(pol);
 	return mof;
 }
+
+#ifndef CONFIG_RUST_NUMA_MEMPOLICY_STATE
 
 bool apply_policy_zone(struct mempolicy *policy, enum zone_type zone)
 {
@@ -2089,6 +2129,8 @@ bool apply_policy_zone(struct mempolicy *policy, enum zone_type zone)
 
 	return zone >= dynamic_policy_zone;
 }
+
+#endif /* !CONFIG_RUST_NUMA_MEMPOLICY_STATE */
 
 static unsigned int weighted_interleave_nodes(struct mempolicy *policy)
 {
@@ -2345,6 +2387,8 @@ int huge_node(struct vm_area_struct *vma, unsigned long addr, gfp_t gfp_flags,
  *
  * N.B., it is the caller's responsibility to free a returned nodemask.
  */
+#ifndef CONFIG_RUST_NUMA_MEMPOLICY_STATE
+
 bool init_nodemask_of_mempolicy(nodemask_t *mask)
 {
 	struct mempolicy *mempolicy;
@@ -2374,6 +2418,9 @@ bool init_nodemask_of_mempolicy(nodemask_t *mask)
 
 	return true;
 }
+
+#endif /* !CONFIG_RUST_NUMA_MEMPOLICY_STATE */
+
 #endif
 
 /*
@@ -2386,6 +2433,8 @@ bool init_nodemask_of_mempolicy(nodemask_t *mask)
  *
  * Takes task_lock(tsk) to prevent freeing of its mempolicy.
  */
+#ifndef CONFIG_RUST_NUMA_MEMPOLICY_STATE
+
 bool mempolicy_in_oom_domain(struct task_struct *tsk,
 					const nodemask_t *mask)
 {
@@ -2403,6 +2452,8 @@ bool mempolicy_in_oom_domain(struct task_struct *tsk,
 
 	return ret;
 }
+
+#endif /* !CONFIG_RUST_NUMA_MEMPOLICY_STATE */
 
 static struct page *alloc_pages_preferred_many(gfp_t gfp, unsigned int order,
 						int nid, nodemask_t *nodemask)
@@ -2843,7 +2894,11 @@ struct mempolicy *__mpol_dup(struct mempolicy *old)
 
 	if (current_cpuset_is_being_rebound()) {
 		nodemask_t mems = cpuset_mems_allowed(current);
+#ifdef CONFIG_RUST_NUMA_MEMPOLICY_STATE
+		rust_mempolicy_rebind_policy(new, &mems);
+#else
 		mpol_rebind_policy(new, &mems);
+#endif
 	}
 	atomic_set(&new->refcnt, 1);
 	return new;
@@ -3952,3 +4007,220 @@ err_kobj:
 
 late_initcall(mempolicy_sysfs_init);
 #endif /* CONFIG_SYSFS */
+
+#ifdef CONFIG_RUST_NUMA_MEMPOLICY_STATE
+
+struct mempolicy *rust_helper_mempolicy_task_policy(struct task_struct *task)
+{
+	return task->mempolicy;
+}
+
+struct task_struct *rust_helper_mempolicy_current(void)
+{
+	return current;
+}
+
+int rust_helper_mempolicy_numa_node_id(void)
+{
+	return numa_node_id();
+}
+
+struct mempolicy *rust_helper_mempolicy_preferred_policy(int node)
+{
+	return &preferred_node_policy[node];
+}
+
+struct mempolicy *rust_helper_mempolicy_default_policy(void)
+{
+	return &default_policy;
+}
+
+unsigned short rust_helper_mempolicy_mode(const struct mempolicy *pol)
+{
+	return pol->mode;
+}
+
+unsigned short rust_helper_mempolicy_flags(const struct mempolicy *pol)
+{
+	return pol->flags;
+}
+
+bool rust_helper_mempolicy_store_user_nodemask(const struct mempolicy *pol)
+{
+	return mpol_store_user_nodemask(pol);
+}
+
+struct mempolicy *
+rust_helper_mempolicy_vma_policy(const struct vm_area_struct *vma)
+{
+	return vma->vm_policy;
+}
+
+bool rust_helper_mempolicy_vma_has_get_policy(const struct vm_area_struct *vma)
+{
+	return vma->vm_ops && vma->vm_ops->get_policy;
+}
+
+struct mempolicy *
+rust_helper_mempolicy_vma_call_get_policy(struct vm_area_struct *vma,
+					  unsigned long addr, pgoff_t *ilx)
+{
+	return vma->vm_ops->get_policy(vma, addr, ilx);
+}
+
+unsigned long
+rust_helper_mempolicy_vma_start_pgoff(const struct vm_area_struct *vma)
+{
+	return vma_start_pgoff(vma);
+}
+
+unsigned long
+rust_helper_mempolicy_linear_page_delta(const struct vm_area_struct *vma,
+					unsigned long addr)
+{
+	return linear_page_delta(vma, addr);
+}
+
+void rust_helper_mempolicy_vma_start_write(struct vm_area_struct *vma)
+{
+	vma_start_write(vma);
+}
+
+void rust_helper_mempolicy_mmap_write_lock(struct mm_struct *mm)
+{
+	mmap_write_lock(mm);
+}
+
+void rust_helper_mempolicy_mmap_write_unlock(struct mm_struct *mm)
+{
+	mmap_write_unlock(mm);
+}
+
+void rust_helper_mempolicy_vma_iter_init(struct vma_iterator *vmi,
+					 struct mm_struct *mm,
+					 unsigned long addr)
+{
+	vma_iter_init(vmi, mm, addr);
+}
+
+struct vm_area_struct *
+rust_helper_mempolicy_vma_iter_next(struct vma_iterator *vmi)
+{
+	return vma_next(vmi);
+}
+
+void rust_helper_mempolicy_task_lock(struct task_struct *task)
+{
+	task_lock(task);
+}
+
+void rust_helper_mempolicy_task_unlock(struct task_struct *task)
+{
+	task_unlock(task);
+}
+
+nodemask_t *rust_helper_mempolicy_nodes(struct mempolicy *pol)
+{
+	return &pol->nodes;
+}
+
+nodemask_t *rust_helper_mempolicy_user_nodes(struct mempolicy *pol)
+{
+	return &pol->w.user_nodemask;
+}
+
+nodemask_t *rust_helper_mempolicy_cpuset_nodes(struct mempolicy *pol)
+{
+	return &pol->w.cpuset_mems_allowed;
+}
+
+void rust_helper_mempolicy_set_nodes(struct mempolicy *pol,
+				     const nodemask_t *nodes)
+{
+	pol->nodes = *nodes;
+}
+
+void rust_helper_mempolicy_set_cpuset(struct mempolicy *pol,
+				      const nodemask_t *nodes)
+{
+	pol->w.cpuset_mems_allowed = *nodes;
+}
+
+bool rust_helper_mempolicy_nodes_empty(const nodemask_t *nodes)
+{
+	return nodes_empty(*nodes);
+}
+
+bool rust_helper_mempolicy_nodes_equal(const nodemask_t *left,
+				       const nodemask_t *right)
+{
+	return nodes_equal(*left, *right);
+}
+
+bool rust_helper_mempolicy_nodes_intersects(const nodemask_t *left,
+					    const nodemask_t *right)
+{
+	return nodes_intersects(*left, *right);
+}
+
+void rust_helper_mempolicy_nodes_copy(nodemask_t *dest, const nodemask_t *src)
+{
+	nodes_copy(*dest, *src);
+}
+
+void rust_helper_mempolicy_nodes_and(nodemask_t *dest, const nodemask_t *left,
+				     const nodemask_t *right)
+{
+	nodes_and(*dest, *left, *right);
+}
+
+void rust_helper_mempolicy_nodes_remap(nodemask_t *dest,
+				       const nodemask_t *nodes,
+				       const nodemask_t *oldmask,
+				       const nodemask_t *newmask)
+{
+	nodes_remap(*dest, *nodes, *oldmask, *newmask);
+}
+
+void rust_helper_mempolicy_relative_nodemask(nodemask_t *dest,
+					     const nodemask_t *user,
+					     const nodemask_t *allowed)
+{
+	mpol_relative_nodemask(dest, user, allowed);
+}
+
+void rust_helper_mempolicy_init_nodemask_node(nodemask_t *mask, int node)
+{
+	init_nodemask_of_node(mask, node);
+}
+
+const nodemask_t *rust_helper_mempolicy_high_memory_nodes(void)
+{
+	return &node_states[N_HIGH_MEMORY];
+}
+
+enum zone_type rust_helper_mempolicy_policy_zone(void)
+{
+	return policy_zone;
+}
+
+void rust_helper_mempolicy_bug_on_zone_movable(enum zone_type zone)
+{
+	BUG_ON(zone == ZONE_MOVABLE);
+}
+
+__noreturn void rust_helper_mempolicy_bug(void)
+{
+	BUG();
+}
+
+#endif /* CONFIG_RUST_NUMA_MEMPOLICY_STATE */
+
+#ifdef CONFIG_NUMA_MEMPOLICY_STATE_KUNIT_TEST
+
+bool rust_mempolicy_state_test_current_thread(void)
+{
+	return strncmp(current->comm, "mpol-state-", 11) == 0;
+}
+
+#endif /* CONFIG_NUMA_MEMPOLICY_STATE_KUNIT_TEST */

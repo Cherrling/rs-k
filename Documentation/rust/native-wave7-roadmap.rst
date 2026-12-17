@@ -133,7 +133,7 @@ NUMA policy, and OOM selection state.
      - Complete
    * - ``numa-mempolicy-state``
      - NUMA policy lookup, fallback, and rebinding state
-     - Pending
+     - Complete
    * - ``oom-kill-state``
      - OOM victim selection, exclusion, and reaping state
      - Pending

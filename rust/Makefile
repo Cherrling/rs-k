@@ -1271,6 +1271,23 @@ rust_unexported_symbols := \
 	rust_mlock_state_test_run \
 	rust_mlock_state_test_policy \
 	rust_mlock_state_test_state_clear \
+	__get_vma_policy \
+	get_vma_policy \
+	mpol_rebind_task \
+	mpol_rebind_mm \
+	apply_policy_zone \
+	mempolicy_in_oom_domain \
+	init_nodemask_of_mempolicy \
+	rust_mempolicy_rebind_policy \
+	rust_mempolicy_state_test_reset \
+	rust_mempolicy_state_test_schedule_bypass \
+	rust_mempolicy_state_test_fail_next \
+	rust_mempolicy_state_test_fail_stage \
+	rust_mempolicy_state_test_failures \
+	rust_mempolicy_state_test_count \
+	rust_mempolicy_state_test_run \
+	rust_mempolicy_state_test_policy \
+	rust_mempolicy_state_test_state_clear \
 	do_xdp_generic \
 	generic_xdp_tx \
 	rust_xdp_action_test_plan \
@@ -3339,6 +3356,10 @@ rust_non_gpl_exports += \
 # Preserve the ordinary export class of the native memory-locking entry.
 rust_non_gpl_exports += \
 	can_do_mlock
+
+# Preserve the module-restricted GPL metadata of the native NUMA lookup.
+rust_c_gpl_exports += \
+	get_task_policy
 
 rust_exports = $(NM) -p --defined-only $(1) | awk '$$2~/(T|R|D|B)/ && $$3!~/__(pfx|cfi|odr_asan)/ { printf $(2),$$3 }'
 rust_auto_export_skip := $(rust_non_gpl_exports) $(rust_c_gpl_exports) \

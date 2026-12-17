@@ -7,8 +7,9 @@ Status
 ------
 
 Stage C is pending. Packages C1, ``direct-reclaim-state``, C2,
-``kswapd-state``, C3, ``compaction-state``, and C4, ``mlock-state``, are
-complete. Packages C5, C6, and the Stage C gate remain pending.
+``kswapd-state``, C3, ``compaction-state``, C4, ``mlock-state``, and C5,
+``numa-mempolicy-state``, are complete. Package C6 and the Stage C gate
+remain pending.
 
 Scope
 -----
@@ -43,7 +44,7 @@ Package status
      - Pending stage integration
    * - C5
      - ``numa-mempolicy-state``
-     - Pending
+     - Pending stage integration
    * - C6
      - ``oom-kill-state``
      - Pending
@@ -86,4 +87,9 @@ is recorded in :doc:`native-wave7-mlock-state`. It directly defines nine
 memory-locking entries in Rust, retains 51 narrow C helpers, and preserves one
 ordinary and eight unexported entry classes.
 
-Stage C cannot pass until C5, C6, and the integrated gate complete.
+Package C5 is recorded in :doc:`native-wave7-numa-mempolicy-state`. It
+directly defines eight NUMA memory-policy lookup, rebind, zone, OOM-domain,
+and nodemask entries in Rust, retains 37 narrow C helpers, and preserves one
+module-restricted GPL export and seven unexported entry classes.
+
+Stage C cannot pass until C6 and the integrated gate complete.

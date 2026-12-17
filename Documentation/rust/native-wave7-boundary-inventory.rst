@@ -1065,6 +1065,82 @@ unchanged, Fallback and C-only retain complete implementations, and all
 symbol, disassembly, ABI, focused, adjacent, diagnostic, documentation, and
 Production-boot gates pass.
 
+Native NUMA memory-policy state
+-------------------------------
+
+:doc:`native-wave7-numa-mempolicy-state` directly defines
+``get_task_policy()``, ``__get_vma_policy()``, ``get_vma_policy()``,
+``mpol_rebind_task()``, ``mpol_rebind_mm()``, ``apply_policy_zone()``,
+``mempolicy_in_oom_domain()``, and ``init_nodemask_of_mempolicy()``.
+
+Rust owns task and VMA policy lookup, preferred-node and default fallback,
+callback selection, interleave-index adjustment, policy and nodemask
+classification, task and address-space rebind order, zone eligibility,
+OOM-domain intersection, and current-task nodemask recovery.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - Task and global policy selection
+     - C task, node-map, preferred-node, and default-policy state
+     - The task policy field, current task, CPU node mapping, preferred-node
+       storage, and immutable default storage use retained task and node
+       ownership. Rust owns the lookup and fallback order.
+     - task policy, failure injection, KASAN Native, and Production.
+   * - VMA policy and callback ABI
+     - C VMA layout, backing-object callbacks, and page-offset queries
+     - The VMA policy field, callback presence and invocation, start offset,
+       and linear-page delta use retained VMA and mapping state. Rust owns
+       callback selection, task fallback, and interleave-index adjustment.
+     - VMA lookup, shared-policy, rollback, KCSAN, and disassembly.
+   * - Policy and nodemask layout
+     - C mempolicy and nodemask layout and operations
+     - Mode, flags, policy nodes, user nodes, cpuset nodes, intersection,
+       equality, copy, empty test, remapping, relative folding, and local-node
+       initialization use retained layout and nodemasks. Rust owns mode and
+       flag classification, transform selection, and empty-result fallback.
+     - rebind policy, rollback, KASAN Native, KCSAN, and workers.
+   * - Task and mmap locking and VMA iteration
+     - C task, mmap, VMA write locks and maple-backed VMA iterator
+     - Task policy protection, mmap write-lock lifetime, VMA stabilization,
+       iterator initialization, and VMA-next traversal use retained locking
+       and iterator state. Rust owns when to lock, iterate, stabilize, rebind,
+       and unlock.
+     - rebind entries, PREEMPT_RT lockdep, KCSAN, and rollback.
+   * - Zone and OOM-domain state
+     - C zone, high-memory node state, and invariant checks
+     - The global policy zone, high-memory nodemask, movable-zone invariant,
+       and invalid-mode bug check use retained global memory state. Rust
+       owns dynamic-zone selection, eligibility, and OOM-domain intersection.
+     - zone policy, OOM domain, KASAN Native, and PREEMPT_RT.
+   * - Direct symbols and configuration ownership
+     - Rust entry module with C Kconfig, declarations, and fallback
+       implementations
+     - Rust directly defines all eight entries. C retains complete fallback
+       and C-only implementations and 37 helpers. One module-restricted GPL
+       export and seven unexported entries remain unchanged.
+     - eight builds, object and helper audits, three disassemblies, export
+       checks, and external-module probes.
+
+Risk: A lookup defect can return the wrong task or VMA policy, omit a shared
+callback, or calculate the wrong interleave index. A rebind defect can apply
+the wrong static, relative, or remap transform, publish stale cpuset state,
+skip a VMA, or release a lock before the policy update completes. A zone or
+OOM defect can disable an eligible allocation domain or ignore a bind
+restriction.
+
+Exit condition: Remove a row when Rust can own the named layout or primitive
+without an opaque projection or unguarded shared access. This package exits
+only when Native and Production directly define all eight entries, the 37
+helpers are the complete new C boundary, the module-restricted and
+unexported linkage remains unchanged, Fallback and C-only retain complete
+implementations, and all symbol, disassembly, ABI, focused, adjacent,
+diagnostic, documentation, and Production-boot gates pass.
+
 Native GUP pin state
 --------------------
 
