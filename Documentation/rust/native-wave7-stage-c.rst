@@ -6,8 +6,9 @@ Wave 7 stage C gate
 Status
 ------
 
-Stage C is pending. Package C1, ``direct-reclaim-state``, is complete.
-Packages C2 through C6 and the Stage C gate remain pending.
+Stage C is pending. Packages C1, ``direct-reclaim-state``, and C2,
+``kswapd-state``, are complete. Packages C3 through C6 and the Stage C gate
+remain pending.
 
 Scope
 -----
@@ -30,10 +31,10 @@ Package status
      - Commit
    * - C1
      - ``direct-reclaim-state``
-     - Pending stage integration
+     - ``efcd1af3c35b``
    * - C2
      - ``kswapd-state``
-     - Pending
+     - Pending stage integration
    * - C3
      - ``compaction-state``
      - Pending
@@ -68,4 +69,9 @@ directly defines the six production direct-reclaim entries and both shared
 internal entries in Rust. It retains 105 narrow C helpers and complete C
 fallback and C-only implementations.
 
-Stage C cannot pass until C2 through C6 complete and the integrated gate runs.
+Package C2 is recorded in :doc:`native-wave7-kswapd-state`. It directly
+defines the six production background-reclaim entries in Rust and owns the
+background worker and balance implementation. It retains 79 narrow C helpers
+and complete C fallback and C-only implementations.
+
+Stage C cannot pass until C3 through C6 complete and the integrated gate runs.

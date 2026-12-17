@@ -1223,6 +1223,20 @@ rust_unexported_symbols := \
 	rust_direct_reclaim_state_test_policy \
 	rust_direct_reclaim_state_test_last_gfp_mask \
 	rust_direct_reclaim_state_test_task_state_clear \
+	wakeup_kswapd \
+	kswapd_clear_hopeless \
+	kswapd_try_clear_hopeless \
+	kswapd_test_hopeless \
+	kswapd_run \
+	kswapd_stop \
+	rust_kswapd_state_test_reset \
+	rust_kswapd_state_test_fail_next \
+	rust_kswapd_state_test_fail_stage \
+	rust_kswapd_state_test_failures \
+	rust_kswapd_state_test_count \
+	rust_kswapd_state_test_run \
+	rust_kswapd_state_test_policy \
+	rust_kswapd_state_test_task_state_clear \
 	do_xdp_generic \
 	generic_xdp_tx \
 	rust_xdp_action_test_plan \

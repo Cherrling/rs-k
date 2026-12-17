@@ -828,6 +828,26 @@ config RUST_DIRECT_RECLAIM_STATE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_KSWAPD_STATE
+	bool "Rust kswapd state"
+	depends on RUST_DIRECT_RECLAIM_STATE
+	default y
+	help
+	  Use Rust for the direct definitions of the background page-reclaim
+	  wakeup, balance, sleep, and lifecycle entries.
+
+	  Rust owns the kswapd worker loop, balance and priority transitions,
+	  watermark and boost decisions, wait and sleep sequencing, hopeless
+	  state, and thread start and stop lifecycles. C retains task, wait,
+	  scheduler, lock, memory, reclaim, compaction, accounting, and tracing
+	  primitives.
+
+	  The complete C implementations remain available when this option is
+	  disabled.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_PERCPU_REFCOUNT
 	bool "Rust implementation of percpu_ref() state"
 	depends on RUST

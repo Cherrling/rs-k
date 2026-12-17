@@ -60,6 +60,7 @@
 #include <linux/mmu_notifier.h>
 #include <linux/parser.h>
 #include <linux/direct-reclaim-state-rust.h>
+#include <linux/kswapd-state-rust.h>
 #include <linux/reclaim-migration-writeback-state-rust-helpers.h>
 #include <linux/reclaim-folio-scan-rust.h>
 #include <linux/swap_ops.h>
@@ -6257,7 +6258,8 @@ late_initcall(init_lru_gen);
 
 #else /* !CONFIG_LRU_GEN */
 
-static void lru_gen_age_node(struct pglist_data *pgdat, struct scan_control *sc)
+static void __maybe_unused lru_gen_age_node(struct pglist_data *pgdat,
+					    struct scan_control *sc)
 {
 	BUILD_BUG();
 }
@@ -7141,6 +7143,450 @@ void rust_helper_direct_reclaim_shrink_slab(gfp_t gfp_mask, int nid,
 
 #endif /* CONFIG_RUST_DIRECT_RECLAIM_STATE */
 
+#ifdef CONFIG_RUST_KSWAPD_STATE
+
+bool rust_helper_kswapd_zone_managed(struct zone *zone)
+{
+	return managed_zone(zone);
+}
+
+struct zone *rust_helper_kswapd_highest_zone(pg_data_t *pgdat)
+{
+	int index;
+
+	for (index = MAX_NR_ZONES - 1; index >= 0; index--) {
+		struct zone *zone = &pgdat->node_zones[index];
+
+		if (managed_zone(zone))
+			return zone;
+	}
+
+	return NULL;
+}
+
+int rust_helper_kswapd_zone_index(struct zone *zone)
+{
+	return zone_idx(zone);
+}
+
+pg_data_t *rust_helper_kswapd_zone_pgdat(struct zone *zone)
+{
+	return zone->zone_pgdat;
+}
+
+pg_data_t *rust_helper_kswapd_node_data(int nid)
+{
+	return NODE_DATA(nid);
+}
+
+bool rust_helper_kswapd_watermark_boosted(struct zone *zone)
+{
+	return zone->watermark_boost != 0;
+}
+
+unsigned long rust_helper_kswapd_watermark_boost(struct zone *zone)
+{
+	return zone->watermark_boost;
+}
+
+void rust_helper_kswapd_reduce_boost(struct zone *zone, unsigned long amount)
+{
+	unsigned long flags;
+
+	spin_lock_irqsave(&zone->lock, flags);
+	zone->watermark_boost -= amount;
+	spin_unlock_irqrestore(&zone->lock, flags);
+}
+
+unsigned long rust_helper_kswapd_zone_state(struct zone *zone, int item)
+{
+	return zone_page_state(zone, (enum zone_stat_item)item);
+}
+
+unsigned long rust_helper_kswapd_zone_state_snapshot(struct zone *zone,
+						     int item)
+{
+	return zone_page_state_snapshot(zone, (enum zone_stat_item)item);
+}
+
+unsigned long rust_helper_kswapd_zone_drift(struct zone *zone)
+{
+	return zone->percpu_drift_mark;
+}
+
+unsigned long rust_helper_kswapd_zone_high_wmark(struct zone *zone)
+{
+	return high_wmark_pages(zone);
+}
+
+unsigned long rust_helper_kswapd_zone_promo_wmark(struct zone *zone)
+{
+	return promo_wmark_pages(zone);
+}
+
+bool rust_helper_kswapd_zone_watermark_ok(struct zone *zone, int order,
+					  unsigned long mark,
+					  int highest_zoneidx,
+					  unsigned long free_pages)
+{
+	return __zone_watermark_ok(zone, order, mark, highest_zoneidx, 0,
+				   free_pages);
+}
+
+int rust_helper_kswapd_numa_mode(void)
+{
+	return sysctl_numa_balancing_mode;
+}
+
+bool rust_helper_kswapd_defrag_mode(void)
+{
+	return defrag_mode != 0;
+}
+
+void rust_helper_kswapd_zone_reclaim_active(struct zone *zone, bool active)
+{
+	if (active)
+		set_bit(ZONE_RECLAIM_ACTIVE, &zone->flags);
+	else
+		clear_bit(ZONE_RECLAIM_ACTIVE, &zone->flags);
+}
+
+void rust_helper_kswapd_lru_gen_age(pg_data_t *pgdat, struct scan_control *sc)
+{
+#ifdef CONFIG_LRU_GEN
+	lru_gen_age_node(pgdat, sc);
+#else
+	(void)pgdat;
+	(void)sc;
+#endif
+}
+
+void rust_helper_kswapd_sc_set_order(struct scan_control *sc, int order)
+{
+	sc->order = order;
+}
+
+void rust_helper_kswapd_sc_set_nr_to_reclaim(struct scan_control *sc,
+					     unsigned long value)
+{
+	sc->nr_to_reclaim = value;
+}
+
+bool rust_helper_kswapd_can_age_anon(struct lruvec *lruvec,
+				     struct scan_control *sc)
+{
+	return can_age_anon_pages(lruvec, sc);
+}
+
+bool rust_helper_kswapd_inactive_is_low(struct lruvec *lruvec, int lru)
+{
+	return inactive_is_low(lruvec, (enum lru_list)lru);
+}
+
+struct mem_cgroup *rust_helper_kswapd_memcg_next(struct mem_cgroup *root,
+						 struct mem_cgroup *prev)
+{
+	return mem_cgroup_iter(root, prev, NULL);
+}
+
+struct lruvec *rust_helper_kswapd_memcg_lruvec(struct mem_cgroup *memcg,
+					       pg_data_t *pgdat)
+{
+	return mem_cgroup_lruvec(memcg, pgdat);
+}
+
+void rust_helper_kswapd_shrink_active(struct lruvec *lruvec,
+				      struct scan_control *sc)
+{
+	shrink_active_list(SWAP_CLUSTER_MAX, lruvec, sc, LRU_ACTIVE_ANON);
+}
+
+void rust_helper_kswapd_clear_lruvec_congestion(struct lruvec *lruvec)
+{
+	clear_bit(LRUVEC_NODE_CONGESTED, &lruvec->flags);
+	clear_bit(LRUVEC_CGROUP_CONGESTED, &lruvec->flags);
+}
+
+void rust_helper_kswapd_clear_pgdat_writeback(pg_data_t *pgdat)
+{
+	clear_bit(PGDAT_WRITEBACK, &pgdat->flags);
+}
+
+int rust_helper_kswapd_read_order(pg_data_t *pgdat)
+{
+	return READ_ONCE(pgdat->kswapd_order);
+}
+
+void rust_helper_kswapd_write_order(pg_data_t *pgdat, int order)
+{
+	WRITE_ONCE(pgdat->kswapd_order, order);
+}
+
+int rust_helper_kswapd_read_highest(pg_data_t *pgdat)
+{
+	return READ_ONCE(pgdat->kswapd_highest_zoneidx);
+}
+
+void rust_helper_kswapd_write_highest(pg_data_t *pgdat, int highest)
+{
+	WRITE_ONCE(pgdat->kswapd_highest_zoneidx, (enum zone_type)highest);
+}
+
+int rust_helper_kswapd_failure_count(pg_data_t *pgdat)
+{
+	return atomic_read(&pgdat->kswapd_failures);
+}
+
+int rust_helper_kswapd_failure_inc(pg_data_t *pgdat)
+{
+	return atomic_inc_return(&pgdat->kswapd_failures);
+}
+
+int rust_helper_kswapd_failure_reset(pg_data_t *pgdat)
+{
+	return atomic_xchg(&pgdat->kswapd_failures, 0);
+}
+
+void rust_helper_kswapd_reset_writeback_throttled(pg_data_t *pgdat)
+{
+	atomic_set(&pgdat->nr_writeback_throttled, 0);
+}
+
+bool rust_helper_kswapd_wait_active(pg_data_t *pgdat)
+{
+	/* Paired with wake_up_interruptible() under the wait-queue lock. */
+	return waitqueue_active(&pgdat->kswapd_wait);
+}
+
+void rust_helper_kswapd_wake_wait(pg_data_t *pgdat)
+{
+	wake_up_interruptible(&pgdat->kswapd_wait);
+}
+
+bool rust_helper_kswapd_pfmem_wait_active(pg_data_t *pgdat)
+{
+	/* Paired with wake_up_all() under the wait-queue lock. */
+	return waitqueue_active(&pgdat->pfmemalloc_wait);
+}
+
+void rust_helper_kswapd_wake_pfmem_all(pg_data_t *pgdat)
+{
+	wake_up_all(&pgdat->pfmemalloc_wait);
+}
+
+void rust_helper_kswapd_lock(pg_data_t *pgdat)
+{
+	pgdat_kswapd_lock(pgdat);
+}
+
+void rust_helper_kswapd_unlock(pg_data_t *pgdat)
+{
+	pgdat_kswapd_unlock(pgdat);
+}
+
+struct task_struct *rust_helper_kswapd_task(pg_data_t *pgdat)
+{
+	return READ_ONCE(pgdat->kswapd);
+}
+
+void rust_helper_kswapd_set_task(pg_data_t *pgdat, struct task_struct *task)
+{
+	WRITE_ONCE(pgdat->kswapd, task);
+}
+
+struct task_struct *
+rust_helper_kswapd_create_task(pg_data_t *pgdat, int nid,
+			       rust_kswapd_thread_fn threadfn)
+{
+	return kthread_create_on_node(threadfn, pgdat, nid, "kswapd%d", nid);
+}
+
+void rust_helper_kswapd_wake_task(struct task_struct *task)
+{
+	wake_up_process(task);
+}
+
+void rust_helper_kswapd_stop_task(struct task_struct *task)
+{
+	kthread_stop(task);
+}
+
+bool rust_helper_kswapd_task_is_err(const struct task_struct *task)
+{
+	return IS_ERR(task);
+}
+
+void rust_helper_kswapd_report_create_error(int nid,
+					    const struct task_struct *task)
+{
+	pr_err("Failed to start kswapd on node %d, ret=%pe\n", nid, task);
+}
+
+bool rust_helper_kswapd_system_running(void)
+{
+	return system_state >= SYSTEM_RUNNING;
+}
+
+void rust_helper_kswapd_bug_boot(void)
+{
+	BUG();
+}
+
+void rust_helper_kswapd_set_task_flags(void)
+{
+	current->flags |= PF_MEMALLOC | PF_KSWAPD;
+}
+
+void rust_helper_kswapd_clear_task_flags(void)
+{
+	current->flags &= ~(PF_MEMALLOC | PF_KSWAPD);
+}
+
+void rust_helper_kswapd_set_freezable(void)
+{
+	set_freezable();
+}
+
+bool rust_helper_kswapd_freezing(void)
+{
+	return freezing(current);
+}
+
+bool rust_helper_kswapd_should_stop(void)
+{
+	return kthread_should_stop();
+}
+
+bool rust_helper_kswapd_freezable_should_stop(bool *was_frozen)
+{
+	return kthread_freezable_should_stop(was_frozen);
+}
+
+void rust_helper_kswapd_psi_enter(unsigned long *flags)
+{
+	psi_memstall_enter(flags);
+}
+
+void rust_helper_kswapd_psi_leave(unsigned long *flags)
+{
+	psi_memstall_leave(flags);
+}
+
+void rust_helper_kswapd_fs_acquire(void)
+{
+	__fs_reclaim_acquire(_THIS_IP_);
+}
+
+void rust_helper_kswapd_fs_release(void)
+{
+	__fs_reclaim_release(_THIS_IP_);
+}
+
+void rust_helper_kswapd_count_vm_event(int item)
+{
+	count_vm_event((enum vm_event_item)item);
+}
+
+void rust_helper_kswapd_trace_balance_begin(pg_data_t *pgdat, int order,
+					    int highest)
+{
+	trace_mm_vmscan_balance_pgdat_begin(pgdat->node_id, order, highest);
+}
+
+void rust_helper_kswapd_trace_balance_fail(pg_data_t *pgdat, int failures)
+{
+	trace_mm_vmscan_kswapd_reclaim_fail(pgdat->node_id, failures);
+}
+
+void rust_helper_kswapd_trace_balance_end(pg_data_t *pgdat, int order,
+					  int highest, unsigned long reclaimed)
+{
+	trace_mm_vmscan_balance_pgdat_end(pgdat->node_id, order, highest,
+					  reclaimed);
+}
+
+void rust_helper_kswapd_trace_wake(pg_data_t *pgdat, int highest, int order)
+{
+	trace_mm_vmscan_kswapd_wake(pgdat->node_id, highest, order);
+}
+
+void rust_helper_kswapd_trace_wakeup(pg_data_t *pgdat, int highest, int order,
+				     gfp_t gfp_mask)
+{
+	trace_mm_vmscan_wakeup_kswapd(pgdat->node_id, highest, order, gfp_mask);
+}
+
+void rust_helper_kswapd_trace_sleep(pg_data_t *pgdat)
+{
+	trace_mm_vmscan_kswapd_sleep(pgdat->node_id);
+}
+
+void rust_helper_kswapd_trace_clear_hopeless(pg_data_t *pgdat, int reason)
+{
+	trace_mm_vmscan_kswapd_clear_hopeless(pgdat->node_id, reason);
+}
+
+void rust_helper_kswapd_set_percpu_threshold(pg_data_t *pgdat, bool normal)
+{
+	set_pgdat_percpu_threshold(pgdat, normal ?
+						  calculate_normal_threshold :
+						  calculate_pressure_threshold);
+}
+
+void rust_helper_kswapd_reset_isolation(pg_data_t *pgdat)
+{
+	reset_isolation_suitable(pgdat);
+}
+
+void rust_helper_kswapd_wakeup_compact(pg_data_t *pgdat, int order, int highest)
+{
+	wakeup_kcompactd(pgdat, order, highest);
+}
+
+void rust_helper_kswapd_wakeup_compact_blocks(pg_data_t *pgdat, int highest)
+{
+	wakeup_kcompactd(pgdat, pageblock_order, highest);
+}
+
+void rust_helper_kswapd_wait_init(struct rust_kswapd_wait *wait)
+{
+	init_wait_entry(&wait->entry, 0);
+}
+
+void rust_helper_kswapd_prepare_wait(pg_data_t *pgdat,
+				     struct rust_kswapd_wait *wait)
+{
+	prepare_to_wait(&pgdat->kswapd_wait, &wait->entry, TASK_INTERRUPTIBLE);
+}
+
+void rust_helper_kswapd_finish_wait(pg_data_t *pgdat,
+				    struct rust_kswapd_wait *wait)
+{
+	finish_wait(&pgdat->kswapd_wait, &wait->entry);
+}
+
+long rust_helper_kswapd_schedule_timeout(long timeout)
+{
+	return schedule_timeout(timeout);
+}
+
+void rust_helper_kswapd_schedule(void)
+{
+	schedule();
+}
+
+int rust_helper_kswapd_max_retries(void)
+{
+	return MAX_RECLAIM_RETRIES;
+}
+
+long rust_helper_kswapd_short_sleep(void)
+{
+	return HZ / 10;
+}
+
+#endif /* CONFIG_RUST_KSWAPD_STATE */
+
 /* Use reclaim/compaction for costly allocs or under memory pressure */
 #ifndef CONFIG_RUST_DIRECT_RECLAIM_STATE
 static bool in_reclaim_compaction(struct scan_control *sc)
@@ -7965,6 +8411,8 @@ unsigned long try_to_free_mem_cgroup_pages(struct mem_cgroup *memcg,
 }
 #endif
 
+#ifndef CONFIG_RUST_KSWAPD_STATE
+
 static void kswapd_age_node(struct pglist_data *pgdat, struct scan_control *sc)
 {
 	struct mem_cgroup *memcg;
@@ -8703,6 +9151,8 @@ bool kswapd_test_hopeless(pg_data_t *pgdat)
 	return atomic_read(&pgdat->kswapd_failures) >= MAX_RECLAIM_RETRIES;
 }
 
+#endif /* !CONFIG_RUST_KSWAPD_STATE */
+
 #ifdef CONFIG_HIBERNATION
 /*
  * Try to free `nr_to_reclaim' of memory, system-wide, and return the number of
@@ -8741,6 +9191,8 @@ unsigned long shrink_all_memory(unsigned long nr_to_reclaim)
 	return nr_reclaimed;
 }
 #endif /* CONFIG_HIBERNATION */
+
+#ifndef CONFIG_RUST_KSWAPD_STATE
 
 /*
  * This kswapd start function will be called by init and node-hot-add.
@@ -8782,6 +9234,8 @@ void __meminit kswapd_stop(int nid)
 	}
 	pgdat_kswapd_unlock(pgdat);
 }
+
+#endif /* !CONFIG_RUST_KSWAPD_STATE */
 
 static const struct ctl_table vmscan_sysctl_table[] = {
 	{

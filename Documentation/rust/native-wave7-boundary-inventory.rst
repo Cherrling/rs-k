@@ -810,6 +810,89 @@ unchanged, Fallback and C-only retain complete implementations, and the
 symbol, disassembly, ABI, focused, adjacent, diagnostic, documentation, and
 Production-boot gates pass.
 
+Native kswapd state
+-------------------
+
+:doc:`native-wave7-kswapd-state` directly defines ``wakeup_kswapd()``,
+``kswapd_run()``, ``kswapd_stop()``, ``kswapd_clear_hopeless()``,
+``kswapd_try_clear_hopeless()``, and ``kswapd_test_hopeless()``.
+
+The module owns the private background worker and node balance
+implementation. Rust owns allocation-order fallback, priority selection,
+watermark boost lifetime, background aging and scan order, wait and sleep
+sequencing, freezer and stop outcomes, hopeless recovery, and thread
+publication and rollback.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - Node state, locks, failures, and congestion
+     - C node layout, atomic, flag, bit, and lifecycle-lock interfaces
+     - Request fields, failure count, writeback throttle, active-zone and
+       congestion bits, and node locks use retained state. Rust owns compare,
+       saturation, clear, reset, publication, and rollback transitions.
+     - wakeup, hopeless state, rollback, KCSAN, and workers.
+   * - Zone traversal and watermarks
+     - C zone, page-state, watermark, and boost interfaces
+     - Managed-zone order, state and snapshots, drift, marks, strict watermark
+       checks, and locked boost reduction use retained zone state. Rust owns
+       mode and item selection, snapshot admission, and boost lifetime.
+     - balance policy, wakeup, KASAN Native, KCSAN, and disassembly.
+   * - Memcg and LRU aging
+     - C memcg, LRU, generation, and active-list interfaces
+     - Full iteration, LRU lookup, anonymous aging, inactive ratio, active
+       movement, and generation aging use retained ownership. Rust owns
+       do-while order, mode switching, early stop, and traversal.
+     - balance policy, aging, KASAN Native, and PREEMPT_RT.
+   * - Scan and reclaim boundary
+     - Completed direct-reclaim helper boundary and Rust direct entries
+     - Scan layout, reclaim flags, ordered zones, watermark and compaction
+       queries, soft-limit scan, refault snapshots, direct admission, and
+       node shrink use the retained Stage C1 boundary. Rust owns background
+       limits, call order, updates, and results.
+     - full balance, wakeup, KUnit, KCSAN, and workers.
+   * - Wait queue, scheduler, and freezer
+     - C wait, scheduler, timer, and freezer interfaces
+     - Wait-entry lifetime, queue insertion and removal, scheduling, freezing,
+       and freezable stop use retained scheduler ownership. Rust owns short
+       and full sleep selection, premature-wakeup recovery, thresholds, and
+       events.
+     - sleep policy, rollback, KASAN Native, KCSAN, and lockdep.
+   * - Task accounting and compaction handoff
+     - C task, PSI, filesystem-reclaim, vmstat, trace, isolation, and
+       kcompactd interfaces
+     - Task flags, PSI and lock nesting, counts, trace points, isolation
+       reset, and compaction wakeup use retained instrument and compaction
+       state. Rust owns scope order, release, and handoff decisions.
+     - all entries, rollback, KASAN Native, KCSAN, and PREEMPT_RT.
+   * - Thread callback and direct symbol ownership
+     - C kthread, error, and boot interfaces with Rust entries and worker
+     - Delayed creation with the Rust callback, start, stop, error handling,
+       boot invariant, and callback ABI remain retained. Rust directly
+       defines the six selected entries and owns their lifecycle. C retains
+       complete fallback and C-only implementations and 79 helpers.
+     - eight builds, object and helper audits, disassemblies, exports, and
+       module probes.
+
+Risk: A request or lock defect can lose a wakeup, publish a task without a
+worker, keep a node lock after failure, or clear active state out of order. A
+balance defect can keep an obsolete boost, change priority without progress,
+write during boost-only reclaim, or stop before compaction can proceed. A
+sleep defect can miss a premature wakeup, retain thresholds, sleep after a
+stop request, or leave a wait entry queued.
+
+Exit condition: Remove a row when Rust can own the named layout or primitive
+without an opaque projection or unguarded shared access. This package exits
+only when Native and Production directly define all six production entries,
+the 79 helpers are the complete new C boundary, the unexported ABI remains
+unchanged, Fallback and C-only retain complete implementations, and the
+symbol, disassembly, ABI, focused, adjacent, diagnostic, documentation, and
+Production-boot gates pass.
+
 Native GUP pin state
 --------------------
 

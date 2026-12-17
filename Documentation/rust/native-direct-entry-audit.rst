@@ -345,6 +345,16 @@ completed closures. An open adapter is not counted as a direct native entry.
        non-direct KASAN retain complete C implementations. C-only retains all
        six complete implementations. The six production entries and both
        shared entries remain unexported.
+   * - Background reclaim state (closed)
+     - ``wakeup_kswapd()``, ``kswapd_run()``, ``kswapd_stop()``,
+       ``kswapd_clear_hopeless()``, ``kswapd_try_clear_hopeless()``, and
+       ``kswapd_test_hopeless()``.
+     - Wave 7 directly defines all six production entries. Rust owns the
+       background worker, balance, priority, boost, aging, sleep, hopeless,
+       and thread-lifecycle state. Native and Production C objects have no
+       selected entry and retain 79 new narrow helpers plus the completed
+       direct-reclaim boundary. Fallback, non-direct KASAN, and C-only retain
+       complete C implementations. All six entries remain unexported.
    * - Signal control
      - Inline ``signal_wake_up()``, ``ptrace_signal_wake_up()``,
        ``retarget_shared_pending()``, and ``synchronize_group_exit()``.

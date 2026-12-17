@@ -124,7 +124,7 @@ NUMA policy, and OOM selection state.
      - Complete
    * - ``kswapd-state``
      - Background reclaim wakeup, balance, and sleep state
-     - Pending
+     - Complete
    * - ``compaction-state``
      - Compaction scan, migration, and rollback state
      - Pending

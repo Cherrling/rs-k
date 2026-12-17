@@ -12805,6 +12805,53 @@ Native direct reclaim state
   adjacent, diagnostic, object, symbol, ABI, disassembly, documentation, and
   production-boot evidence.
 
+Native kswapd state
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-wave7-kswapd-state`.
+
+  Rust directly defines ``wakeup_kswapd()``, ``kswapd_run()``,
+  ``kswapd_stop()``, ``kswapd_clear_hopeless()``,
+  ``kswapd_try_clear_hopeless()``, and ``kswapd_test_hopeless()``. The module
+  owns the private background worker and node balance implementation:
+  allocation-order fallback, priority selection, watermark boost lifetime,
+  background aging and scan order, wait and sleep sequencing, freezer and
+  stop outcomes, hopeless recovery, and thread publication and rollback.
+
+  C retains task flags and role, node locks and fields, wait and scheduler
+  primitives, freezer and kthread callbacks, zone and watermark queries,
+  watermark-boost locking, memcg and LRU aging primitives, compaction
+  handoff, PSI and filesystem-reclaim scopes, vmstat and trace points, and
+  error and boot reporting. The module reuses the retained scan-control,
+  managed-zone, and direct-reclaim helper boundary from the completed
+  direct-reclaim package. Seventy-nine narrow helpers in the kswapd package
+  form its new C boundary. Native, KASAN Native, KCSAN, PREEMPT_RT, and
+  Production Rust objects define all six entries. Their C objects define none
+  of the entries and exactly 79 helpers. Fallback, non-direct KASAN, and
+  C-only retain all six complete C implementations and zero package helpers.
+  All six entries remain unexported, with automatic Rust exports suppressed.
+
+  Test: Native, KASAN Native, KCSAN, and PREEMPT_RT with lockdep passed 32
+  focused cases across SMP1 and SMP4 with no diagnostic report. Native SMP4
+  passed 58 adjacent cases across twelve suites covering direct reclaim, MM
+  lifetime, teardown, mapping, VMA, page-table, GUP, and process-VM access
+  behavior. All eight ``LLVM=1 W=1`` configurations passed. Production SMP1
+  and SMP4 and the KUnit-disabled Fallback, C-only, and KASAN SMP4 starts
+  reached only the expected missing-root panic.
+
+  Risk: A wakeup defect can raise the wrong request, clobber a concurrent
+  writer, wake an inactive queue, or skip needed compaction. A balance defect
+  can retain a boost, choose the wrong reclaim priority, write during
+  boost-only reclaim, or clear active and congestion state out of order. A
+  sleep defect can miss a premature wakeup, retain stale thresholds, sleep
+  after stop, or leave a wait entry queued. A lifecycle defect can publish a
+  task without a valid worker, hold the node lock after failure, or leave a
+  stopped task attached to a node. The exit condition is six direct
+  production Rust definitions, no Native or Production C definitions, 79
+  documented helpers, unchanged unexported linkage, complete fallbacks, and
+  clean focused, adjacent, diagnostic, object, symbol, ABI, disassembly,
+  documentation, and production-boot evidence.
+
 Pending inventory
 -----------------
 

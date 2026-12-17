@@ -6590,6 +6590,20 @@ config DIRECT_RECLAIM_STATE_KUNIT_TEST
 
 	  If unsure, say N.
 
+config KSWAPD_STATE_KUNIT_TEST
+	bool "KUnit Test for native kswapd state" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y && RUST_KSWAPD_STATE
+	default KUNIT_ALL_TESTS
+	help
+	  This builds KUnit tests for the direct Rust definitions of the
+	  production background-reclaim entries.
+
+	  The tests cover wakeup policy, thread lifecycle boundaries, hopeless
+	  state, failure rollback, reclaim transitions, and four-worker
+	  concurrency.
+
+	  If unsure, say N.
+
 config LIST_KUNIT_TEST
 	tristate "KUnit Test for Kernel Linked-list structures" if !KUNIT_ALL_TESTS
 	depends on KUNIT

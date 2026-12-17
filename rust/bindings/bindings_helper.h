@@ -34,6 +34,7 @@
 #include <linux/audit-syscall-state-rust.h>
 #include <linux/clocksource-watchdog-state-rust.h>
 #include <linux/direct-reclaim-state-rust.h>
+#include <linux/kswapd-state-rust.h>
 #include <linux/tick-broadcast-state-rust.h>
 #include <linux/timekeeping-read-state-rust.h>
 #include <linux/gpu_buddy.h>
