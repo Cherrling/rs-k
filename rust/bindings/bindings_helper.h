@@ -44,6 +44,7 @@
 #include <linux/numa-mempolicy-state-rust.h>
 #include <linux/oom-kill-state-rust.h>
 #include <linux/rcu-gp-state-rust.h>
+#include <linux/srcu-gp-state-rust.h>
 #include <linux/tick-broadcast-state-rust.h>
 #include <linux/timekeeping-read-state-rust.h>
 #include <linux/gpu_buddy.h>

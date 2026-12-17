@@ -13105,6 +13105,58 @@ Native Tree RCU grace-period state
   complete fallbacks, and clean focused, adjacent, diagnostic, object,
   symbol, ABI, disassembly, documentation, and production-boot evidence.
 
+Native Tree SRCU grace-period state
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-wave7-srcu-gp-state`.
+
+  Rust directly defines ``synchronize_srcu_expedited()``,
+  ``synchronize_srcu()``, ``get_state_synchronize_srcu()``,
+  ``start_poll_synchronize_srcu()``,
+  ``poll_state_synchronize_srcu()``, ``srcu_expedite_current()``, and
+  ``srcu_batches_completed()``. The module owns read-side and scheduler
+  checks, ordinary and expedited policy selection, scheduler-inactive
+  completion, snapshot and completed-cookie policy, callback lifecycle
+  selection, barrier placement, per-CPU request update and rollback, funnel
+  handoff, expedited-current transitions, migration release order, and final
+  results.
+
+  C retains SRCU reader-index counters and scans, sequence arithmetic,
+  per-CPU and node layouts, NMI-safe reader guards, per-CPU locks and IRQ
+  state, callback lists, completion and RCU-head layouts, funnel
+  publication, workqueues, timers, read-side lock maps, lockdep diagnostics,
+  memory barriers, kernel diagnostics, and complete fallback bodies. This
+  package adds 32 narrow helpers under
+  ``include/linux/srcu-gp-state-rust.h``. Native, KASAN Native, KCSAN,
+  PREEMPT_RT, and Production Rust objects define all seven entries. Their C
+  objects define none of the entries and exactly 32 helpers. Fallback,
+  non-direct KASAN, and C-only retain all seven complete C implementations
+  and zero package helpers. All seven entries retain their original GPL
+  exports.
+
+  Test: Native, KASAN Native, KCSAN, and PREEMPT_RT with lockdep passed 40
+  focused cases across SMP1 and SMP4 with no diagnostic report. Temporary
+  KUnit configurations for Fallback and C-only passed 12 applicable cases
+  across SMP1 and SMP4. Native SMP4 passed 60 adjacent cases across eight RCU
+  callback, RCU wait, file RCU, per-CPU reference, closure, workqueue, and
+  completion suites. All eight ``LLVM=1 W=1`` configurations passed.
+  Production SMP1 and SMP4 and the KUnit-disabled Fallback, C-only, and KASAN
+  SMP4 starts reached only the expected missing-root panic.
+
+  Risk: A policy defect can skip expedited selection or mishandle a
+  scheduler-inactive caller. A sequence defect can take a snapshot after a
+  request update, return a stale cookie, or omit a barrier. A callback
+  defect can publish unpublished stack state or skip teardown. A start
+  defect can select the wrong per-CPU data, omit funnel publication, or leak
+  a lock or reader index on rollback. An expedited-current defect can choose
+  the wrong transition, queue twice, or leave migration disabled. A
+  test-control defect can let unrelated interrupt or softirq callers change
+  controlled state. The exit condition is seven direct production Rust
+  definitions, no Native or Production C definitions, 32 documented helpers,
+  unchanged GPL linkage, complete fallbacks, and clean focused, adjacent,
+  diagnostic, object, symbol, ABI, disassembly, documentation, and
+  production-boot evidence.
+
 Pending inventory
 -----------------
 

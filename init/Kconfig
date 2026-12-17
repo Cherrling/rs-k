@@ -1793,6 +1793,25 @@ config RUST_RCU_GP_STATE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_SRCU_GP_STATE
+	bool "Rust implementation of Tree SRCU grace-period state"
+	depends on RUST && TREE_SRCU
+	default y
+	help
+	  Use Rust to directly define the ordinary and expedited SRCU
+	  synchronize, snapshot, poll, expedited-current, and batch-query
+	  entries.
+
+	  Rust owns reader and grace-period policy selection, snapshot and
+	  completion policy, request publication, expedited-current
+	  transitions, rollback, and final results. C retains reader-index
+	  counters and scans, sequence arithmetic, per-CPU and node layouts,
+	  locks, callback lists, workqueues, timers, diagnostics, and complete
+	  fallback definitions.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_SCHED_LOAD_BALANCE
 	bool "Rust implementation of periodic and idle scheduler balancing"
 	depends on RUST

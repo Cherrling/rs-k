@@ -1508,3 +1508,88 @@ helpers and two KUnit controls are the complete new C boundary, all GPL
 exports remain unchanged, Fallback and C-only retain complete
 implementations, and the symbol, disassembly, ABI, focused, adjacent,
 diagnostic, documentation, and Production-boot gates pass.
+
+Native Tree SRCU grace-period state
+-----------------------------------
+
+:doc:`native-wave7-srcu-gp-state` directly defines
+``synchronize_srcu_expedited()``, ``synchronize_srcu()``,
+``get_state_synchronize_srcu()``,
+``start_poll_synchronize_srcu()``,
+``poll_state_synchronize_srcu()``, ``srcu_expedite_current()``, and
+``srcu_batches_completed()``.
+
+Rust owns read-side and scheduler checks, ordinary and expedited policy
+selection, scheduler-inactive completion, snapshot and completed-cookie
+policy, callback lifecycle selection, barrier placement, requested-sequence
+ordering and rollback, funnel handoff, expedited-current state transitions,
+migration release order, and final results.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - Policy, scheduler, initialization, and read-side checks
+     - C normal and expedited policy, scheduler activation, SRCU
+       initialization, and lockdep maps
+     - Retained policy and lockdep state supply classification values. Rust
+       owns policy precedence, scheduler-inactive completion, initialization
+       order, and read-side diagnostics.
+     - policy, all entries, failure matrix, and PREEMPT_RT lockdep.
+   * - Sequence state, barriers, and batch reads
+     - C SRCU sequence storage, sequence arithmetic, RCU barriers, and
+       read-once access
+     - Sequence arithmetic and underlying reads use retained ownership. Rust
+       owns snapshot timing, completed-cookie handling, completion decisions,
+       barrier placement, and result conversion.
+     - poll entries, failure matrix, KASAN Native, KCSAN, and disassembly.
+   * - Synchronous callback lifecycle and stack state
+     - C completion and on-stack RCU-head layout, callback publication, wait,
+       and teardown
+     - Completion and callback stack state use retained ownership. Rust owns
+       lifecycle order, failure cleanup before progress, callback policy,
+       final barrier, and completion accounting.
+     - synchronize entries, rollback, four workers, and PREEMPT_RT lockdep.
+   * - Per-CPU request, locks, reader guard, and funnel
+     - C per-CPU data, CPU readiness, boot-CPU selection, RCU-node lock, IRQ
+       state, NMI-safe reader index, requested sequence, and funnel
+     - Locking and funnel publication use retained concurrency ownership.
+       Rust owns snapshot and compare order, request update, rollback,
+       unlock order, and funnel selection.
+     - start-poll, rollback, four workers, KASAN Native, KCSAN, and
+       PREEMPT_RT lockdep.
+   * - Expedited-current state and primitives
+     - C per-CPU state, migration guard, RCU-node lock, IRQ state, callback
+       publication, and unexpected-state diagnostic
+     - Per-CPU state and callback ABI use retained ownership. Rust owns
+       IDLE, PENDING, and REPOST transitions, callback selection, diagnostic
+       path, rollback, unlock order, and migration release.
+     - expedited-current, rollback, four workers, KASAN Native, KCSAN, and
+       PREEMPT_RT lockdep.
+   * - Direct symbols, configuration, and test controls
+     - Rust entry module with C declarations, metadata, fallback bodies, and
+       KUnit controls
+     - Rust directly defines all seven entries. C retains complete fallback
+       and C-only implementations, 32 helpers, and two KUnit-only controls.
+       All seven GPL exports remain unchanged.
+     - eight builds, object and helper audits, three disassemblies, export
+       checks, external-module probes, and KUnit isolation.
+
+Risk: A policy defect can skip expedition or mishandle early scheduler state.
+A sequence or callback defect can order state incorrectly, miss a barrier,
+or leave stack state outstanding. A start defect can advance the wrong
+request, omit funnel publication, or leak a lock or reader index. An
+expedited-current defect can queue twice, restore wrong state, or leave
+migration disabled. A test-control defect can let interrupt or softirq
+callers change controlled state.
+
+Exit condition: Remove a row when Rust can own the named layout or primitive
+without an opaque projection or unguarded shared access. This package exits
+only when Native and Production directly define all seven entries, the 32
+helpers and two KUnit controls are the complete new C boundary, all GPL
+exports remain unchanged, Fallback and C-only retain complete
+implementations, and the symbol, disassembly, ABI, focused, adjacent,
+diagnostic, documentation, and Production-boot gates pass.

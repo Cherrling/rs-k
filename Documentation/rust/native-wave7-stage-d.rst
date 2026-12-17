@@ -6,8 +6,9 @@ Wave 7 stage D gate
 Status
 ------
 
-Stage D is pending. Package D1, ``rcu-gp-state``, is recorded. Packages D2
-through D6 and the Stage D gate remain pending.
+Stage D is pending. Packages D1, ``rcu-gp-state``, and D2,
+``srcu-gp-state``, are recorded. Packages D3 through D6 and the Stage D gate
+remain pending.
 
 Scope
 -----
@@ -34,7 +35,7 @@ Package status
      - Recorded; pending stage integration
    * - D2
      - ``srcu-gp-state``
-     - Pending
+     - Recorded; pending stage integration
    * - D3
      - ``rcu-tasks-state``
      - Pending
@@ -69,5 +70,9 @@ defines the fifteen ordinary and expedited Tree RCU grace-period entries in
 Rust, retains 37 narrow helpers and two KUnit controls, and preserves all
 fifteen GPL entry exports.
 
-Stage D cannot pass until packages D2 through D6 and the integrated gate
+Package D2 is recorded in :doc:`native-wave7-srcu-gp-state`. It directly
+defines seven Tree SRCU grace-period entries in Rust, retains 32 narrow
+helpers and two KUnit controls, and preserves all seven GPL entry exports.
+
+Stage D cannot pass until packages D3 through D6 and the integrated gate
 complete.

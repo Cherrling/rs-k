@@ -27,6 +27,8 @@
 #include <linux/module.h>
 #include <linux/slab.h>
 #include <linux/srcu.h>
+#include <linux/srcu-gp-state-rust.h>
+#include <linux/string.h>
 
 #include "rcu.h"
 #include "rcu_segcblist.h"
@@ -1455,6 +1457,7 @@ EXPORT_SYMBOL_GPL(call_srcu);
 /*
  * Helper function for synchronize_srcu() and synchronize_srcu_expedited().
  */
+#ifndef CONFIG_RUST_SRCU_GP_STATE
 static void __synchronize_srcu(struct srcu_struct *ssp, bool do_norm)
 {
 	struct rcu_synchronize rcu;
@@ -1486,6 +1489,7 @@ static void __synchronize_srcu(struct srcu_struct *ssp, bool do_norm)
 	 */
 	smp_mb();
 }
+#endif /* CONFIG_RUST_SRCU_GP_STATE */
 
 /**
  * synchronize_srcu_expedited - Brute-force SRCU grace period
@@ -1497,10 +1501,12 @@ static void __synchronize_srcu(struct srcu_struct *ssp, bool do_norm)
  * Note that synchronize_srcu_expedited() has the same deadlock and
  * memory-ordering properties as does synchronize_srcu().
  */
+#ifndef CONFIG_RUST_SRCU_GP_STATE
 void synchronize_srcu_expedited(struct srcu_struct *ssp)
 {
 	__synchronize_srcu(ssp, rcu_gp_is_normal());
 }
+#endif /* CONFIG_RUST_SRCU_GP_STATE */
 EXPORT_SYMBOL_GPL(synchronize_srcu_expedited);
 
 /**
@@ -1552,6 +1558,7 @@ EXPORT_SYMBOL_GPL(synchronize_srcu_expedited);
  * Note that detecting idleness is heuristic and subject to both false
  * positives and negatives.
  */
+#ifndef CONFIG_RUST_SRCU_GP_STATE
 void synchronize_srcu(struct srcu_struct *ssp)
 {
 	if (srcu_should_expedite(ssp) || rcu_gp_is_expedited())
@@ -1559,6 +1566,7 @@ void synchronize_srcu(struct srcu_struct *ssp)
 	else
 		__synchronize_srcu(ssp, true);
 }
+#endif /* CONFIG_RUST_SRCU_GP_STATE */
 EXPORT_SYMBOL_GPL(synchronize_srcu);
 
 /**
@@ -1571,6 +1579,7 @@ EXPORT_SYMBOL_GPL(synchronize_srcu);
  * to make sure that grace period happens, for example, by invoking
  * call_srcu() after return from get_state_synchronize_srcu().
  */
+#ifndef CONFIG_RUST_SRCU_GP_STATE
 unsigned long get_state_synchronize_srcu(struct srcu_struct *ssp)
 {
 	// Any prior manipulation of SRCU-protected data must happen
@@ -1578,6 +1587,7 @@ unsigned long get_state_synchronize_srcu(struct srcu_struct *ssp)
 	smp_mb();
 	return rcu_seq_snap(&ssp->srcu_sup->srcu_gp_seq);
 }
+#endif /* CONFIG_RUST_SRCU_GP_STATE */
 EXPORT_SYMBOL_GPL(get_state_synchronize_srcu);
 
 /**
@@ -1590,10 +1600,12 @@ EXPORT_SYMBOL_GPL(get_state_synchronize_srcu);
  * this function also ensures that any needed SRCU grace period will be
  * started.  This convenience does come at a cost in terms of CPU overhead.
  */
+#ifndef CONFIG_RUST_SRCU_GP_STATE
 unsigned long start_poll_synchronize_srcu(struct srcu_struct *ssp)
 {
 	return srcu_gp_start_if_needed(ssp, NULL, true);
 }
+#endif /* CONFIG_RUST_SRCU_GP_STATE */
 EXPORT_SYMBOL_GPL(start_poll_synchronize_srcu);
 
 /**
@@ -1621,6 +1633,7 @@ EXPORT_SYMBOL_GPL(start_poll_synchronize_srcu);
  * few minutes.  If this proves to be a problem, this counter will be
  * expanded to the same size as for Tree SRCU.
  */
+#ifndef CONFIG_RUST_SRCU_GP_STATE
 bool poll_state_synchronize_srcu(struct srcu_struct *ssp, unsigned long cookie)
 {
 	if (cookie != SRCU_GET_STATE_COMPLETED &&
@@ -1631,6 +1644,7 @@ bool poll_state_synchronize_srcu(struct srcu_struct *ssp, unsigned long cookie)
 	smp_mb(); // ^^^
 	return true;
 }
+#endif /* CONFIG_RUST_SRCU_GP_STATE */
 EXPORT_SYMBOL_GPL(poll_state_synchronize_srcu);
 
 /*
@@ -1744,6 +1758,7 @@ static void srcu_expedite_current_cb(struct rcu_head *rhp)
  * period is currently sleeping, that sleep will complete before expediting
  * will take effect.
  */
+#ifndef CONFIG_RUST_SRCU_GP_STATE
 void srcu_expedite_current(struct srcu_struct *ssp)
 {
 	unsigned long flags;
@@ -1767,7 +1782,231 @@ void srcu_expedite_current(struct srcu_struct *ssp)
 		__call_srcu(ssp, &sdp->srcu_ec_head, srcu_expedite_current_cb, false);
 	migrate_enable();
 }
+#endif /* CONFIG_RUST_SRCU_GP_STATE */
 EXPORT_SYMBOL_GPL(srcu_expedite_current);
+
+#ifdef CONFIG_RUST_SRCU_GP_STATE
+
+static bool srcu_gp_read_side_held(struct srcu_struct *ssp)
+{
+	return lockdep_is_held(ssp) || lock_is_held(&rcu_bh_lock_map) ||
+	       lock_is_held(&rcu_lock_map) || lock_is_held(&rcu_sched_lock_map);
+}
+
+#define SRCU_GP_READ_MSG \
+	"Illegal synchronize_srcu() in same-type SRCU (or in RCU) read-side critical section"
+
+void rust_helper_srcu_gp_check_read_side(struct srcu_struct *ssp)
+{
+	srcu_lock_sync(&ssp->dep_map);
+	RCU_LOCKDEP_WARN(srcu_gp_read_side_held(ssp), SRCU_GP_READ_MSG);
+}
+
+#undef SRCU_GP_READ_MSG
+
+bool rust_helper_srcu_gp_is_normal(void)
+{
+	return rcu_gp_is_normal();
+}
+
+bool rust_helper_srcu_gp_is_expedited(void)
+{
+	return rcu_gp_is_expedited();
+}
+
+bool rust_helper_srcu_gp_should_expedite(struct srcu_struct *ssp)
+{
+	return srcu_should_expedite(ssp);
+}
+
+bool rust_helper_srcu_gp_scheduler_inactive(void)
+{
+	return rcu_scheduler_active == RCU_SCHEDULER_INACTIVE;
+}
+
+void rust_helper_srcu_gp_might_sleep(void)
+{
+	might_sleep();
+}
+
+void rust_helper_srcu_gp_check_init(struct srcu_struct *ssp)
+{
+	check_init_srcu_struct(ssp);
+}
+
+void rust_helper_srcu_gp_mb(void)
+{
+	smp_mb(); /* Preserve SRCU read-side and grace-period ordering. */
+}
+
+unsigned long rust_helper_srcu_gp_snapshot(struct srcu_struct *ssp)
+{
+	return rcu_seq_snap(&ssp->srcu_sup->srcu_gp_seq);
+}
+
+bool rust_helper_srcu_gp_done(struct srcu_struct *ssp, unsigned long cookie)
+{
+	return rcu_seq_done_exact(&ssp->srcu_sup->srcu_gp_seq, cookie);
+}
+
+void rust_helper_srcu_gp_sync_init(struct rcu_synchronize *rs)
+{
+	init_completion(&rs->completion);
+	init_rcu_head_on_stack(&rs->head);
+}
+
+void rust_helper_srcu_gp_sync_enqueue(struct srcu_struct *ssp,
+				      struct rcu_synchronize *rs, bool do_norm)
+{
+	__call_srcu(ssp, &rs->head, wakeme_after_rcu, do_norm);
+}
+
+void rust_helper_srcu_gp_sync_wait(struct rcu_synchronize *rs)
+{
+	wait_for_completion(&rs->completion);
+}
+
+void rust_helper_srcu_gp_sync_end(struct rcu_synchronize *rs)
+{
+	destroy_rcu_head_on_stack(&rs->head);
+}
+
+int rust_helper_srcu_gp_start_lock_begin(struct srcu_struct *ssp)
+{
+	return __srcu_read_lock_nmisafe(ssp);
+}
+
+int rust_helper_srcu_gp_size_state(struct srcu_struct *ssp)
+{
+	/* Pair with release publication before selecting per-CPU SRCU data. */
+	return smp_load_acquire(&ssp->srcu_sup->srcu_size_state);
+}
+
+bool rust_helper_srcu_gp_cpu_online(void)
+{
+	return rcu_cpu_beenfullyonline(raw_smp_processor_id());
+}
+
+void rust_helper_srcu_gp_start_data_begin(struct srcu_struct *ssp,
+					  struct srcu_gp_start_ctx *context,
+					  bool use_local)
+{
+	if (use_local)
+		context->sdp = raw_cpu_ptr(ssp->sda);
+	else
+		context->sdp = per_cpu_ptr(ssp->sda, get_boot_cpu_id());
+	raw_spin_lock_irqsave_sdp_contention(context->sdp, &context->flags);
+	context->locked = true;
+}
+
+void rust_helper_srcu_gp_start_unlock(struct srcu_gp_start_ctx *context)
+{
+	if (!context->locked)
+		return;
+	raw_spin_unlock_irqrestore_rcu_node(context->sdp, context->flags);
+	context->locked = false;
+}
+
+unsigned long
+rust_helper_srcu_gp_needed(const struct srcu_gp_start_ctx *context)
+{
+	return context->sdp->srcu_gp_seq_needed;
+}
+
+void rust_helper_srcu_gp_set_needed(struct srcu_gp_start_ctx *context,
+				    unsigned long seq)
+{
+	context->sdp->srcu_gp_seq_needed = seq;
+}
+
+void rust_helper_srcu_gp_funnel_start(struct srcu_struct *ssp,
+				      const struct srcu_gp_start_ctx *context,
+				      unsigned long seq)
+{
+	srcu_funnel_gp_start(ssp, context->sdp, seq, true);
+}
+
+void rust_helper_srcu_gp_start_lock_end(struct srcu_struct *ssp, int idx)
+{
+	__srcu_read_unlock_nmisafe(ssp, idx);
+}
+
+void rust_helper_srcu_gp_migrate_disable(void)
+{
+	migrate_disable();
+}
+
+void rust_helper_srcu_gp_migrate_enable(void)
+{
+	migrate_enable();
+}
+
+void rust_helper_srcu_gp_ec_begin(struct srcu_struct *ssp,
+				  struct srcu_ec_ctx *context)
+{
+	context->sdp = this_cpu_ptr(ssp->sda);
+	raw_spin_lock_irqsave_sdp_contention(context->sdp, &context->flags);
+	context->locked = true;
+}
+
+int rust_helper_srcu_gp_ec_state(const struct srcu_ec_ctx *context)
+{
+	return context->sdp->srcu_ec_state;
+}
+
+void rust_helper_srcu_gp_ec_state_set(struct srcu_ec_ctx *context, int state)
+{
+	context->sdp->srcu_ec_state = state;
+}
+
+void rust_helper_srcu_gp_ec_unlock(struct srcu_ec_ctx *context)
+{
+	if (!context->locked)
+		return;
+	raw_spin_unlock_irqrestore_rcu_node(context->sdp, context->flags);
+	context->locked = false;
+}
+
+void rust_helper_srcu_gp_ec_enqueue(struct srcu_struct *ssp,
+				    const struct srcu_ec_ctx *context)
+{
+	__call_srcu(ssp, &context->sdp->srcu_ec_head, srcu_expedite_current_cb,
+		    false);
+}
+
+void rust_helper_srcu_gp_ec_warn_unexpected(const struct srcu_ec_ctx *context)
+{
+	WARN_ON_ONCE(context->sdp->srcu_ec_state != SRCU_EC_REPOST);
+}
+
+unsigned long rust_helper_srcu_gp_batches(struct srcu_struct *ssp)
+{
+	return READ_ONCE(ssp->srcu_sup->srcu_gp_seq);
+}
+
+#endif /* CONFIG_RUST_SRCU_GP_STATE */
+
+#ifdef CONFIG_SRCU_GP_STATE_KUNIT_TEST
+
+bool rust_srcu_gp_state_test_active(void)
+{
+	/*
+	 * Softirq work inherits the interrupted task's command name. Exclude
+	 * interrupt contexts so unrelated SRCU callers cannot consume a
+	 * failure or change the controlled entry counts.
+	 */
+	return in_task() &&
+	       (!strncmp(current->comm, "kunit_try_catch", TASK_COMM_LEN) ||
+		!strncmp(current->comm, "srcu-gp-test-",
+			 sizeof("srcu-gp-test-") - 1));
+}
+
+void rust_srcu_gp_state_test_flush(struct srcu_struct *ssp)
+{
+	srcu_barrier(ssp);
+}
+
+#endif /* CONFIG_SRCU_GP_STATE_KUNIT_TEST */
 
 /**
  * srcu_batches_completed - return batches completed.
@@ -1776,10 +2015,12 @@ EXPORT_SYMBOL_GPL(srcu_expedite_current);
  * Report the number of batches, correlated with, but not necessarily
  * precisely the same as, the number of grace periods that have elapsed.
  */
+#ifndef CONFIG_RUST_SRCU_GP_STATE
 unsigned long srcu_batches_completed(struct srcu_struct *ssp)
 {
 	return READ_ONCE(ssp->srcu_sup->srcu_gp_seq);
 }
+#endif /* CONFIG_RUST_SRCU_GP_STATE */
 EXPORT_SYMBOL_GPL(srcu_batches_completed);
 
 /*

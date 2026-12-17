@@ -435,6 +435,20 @@ completed closures. An open adapter is not counted as a direct native entry.
        retain 37 narrow helper functions plus two KUnit controls. Fallback,
        non-direct KASAN, and C-only retain complete C implementations. All
        fifteen entries remain GPL exports.
+   * - Tree SRCU grace-period entry state (closed)
+     - ``synchronize_srcu_expedited()``, ``synchronize_srcu()``,
+       ``get_state_synchronize_srcu()``,
+       ``start_poll_synchronize_srcu()``,
+       ``poll_state_synchronize_srcu()``, ``srcu_expedite_current()``, and
+       ``srcu_batches_completed()``.
+     - Wave 7 directly defines all seven production entries. Rust owns
+       policy and scheduler checks, snapshot and completion decisions,
+       synchronous callback lifecycle selection, request update and rollback,
+       funnel handoff, expedited-current transitions, and final results.
+       Native and Production C objects have no selected entry and retain 32
+       narrow helpers plus two KUnit controls. Fallback, non-direct KASAN,
+       and C-only retain complete C implementations. All seven entries remain
+       GPL exports.
    * - Signal control
      - Inline ``signal_wake_up()``, ``ptrace_signal_wake_up()``,
        ``retarget_shared_pending()``, and ``synchronize_group_exit()``.

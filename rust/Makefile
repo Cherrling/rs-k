@@ -3164,6 +3164,22 @@ rust_unexported_symbols := \
 	rust_rcu_gp_state_test_policy \
 	rust_rcu_gp_state_test_state_clear \
 	rust_rcu_gp_state_test_observe_all \
+	synchronize_srcu \
+	synchronize_srcu_expedited \
+	get_state_synchronize_srcu \
+	start_poll_synchronize_srcu \
+	poll_state_synchronize_srcu \
+	srcu_expedite_current \
+	srcu_batches_completed \
+	rust_srcu_gp_state_test_reset \
+	rust_srcu_gp_state_test_fail_next \
+	rust_srcu_gp_state_test_fail_stage \
+	rust_srcu_gp_state_test_failures \
+	rust_srcu_gp_state_test_count \
+	rust_srcu_gp_state_test_run \
+	rust_srcu_gp_state_test_policy \
+	rust_srcu_gp_state_test_state_clear \
+	rust_srcu_gp_state_test_observe_all \
 	rust_workqueue_pool_test_create \
 	rust_futex_test_wake_entry \
 	rust_futex_test_wake_limit \
