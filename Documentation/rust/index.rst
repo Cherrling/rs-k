@@ -258,7 +258,7 @@ more details.
     native-wave7-rcu-gp-state
     native-wave7-srcu-gp-state
     native-wave7-rcu-tasks-state
-   native-wave7-percpu-rwsem-state
+    native-wave7-percpu-rwsem-state
     native-wave7-stop-machine-state
     native-wave7-workqueue-rescuer-state
     native-wave7-stage-d
