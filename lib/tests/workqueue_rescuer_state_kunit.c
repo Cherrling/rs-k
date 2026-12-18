@@ -116,6 +116,25 @@ static bool wq_resc_wait_failure(void)
 	return false;
 }
 
+static u32 wq_resc_count(u32 entry, u32 stage)
+{
+	return rust_workqueue_rescuer_state_test_count(entry, stage);
+}
+
+static bool wq_resc_wait_thread_entry(void)
+{
+	unsigned long deadline = jiffies + WQ_RESC_TIMEOUT;
+
+	do {
+		if (wq_resc_count(RUST_WORKQUEUE_RESCUER_ENTRY_THREAD,
+				  RUST_WORKQUEUE_RESCUER_STAGE_ENTRY) > 0)
+			return true;
+		msleep(WQ_RESC_POLL_MS);
+	} while (time_before(jiffies, deadline));
+
+	return false;
+}
+
 static void wq_resc_test_lifecycle(struct kunit *test)
 {
 	struct wq_resc_work work;
@@ -125,6 +144,7 @@ static void wq_resc_test_lifecycle(struct kunit *test)
 	wq = alloc_workqueue("wq-resc-life", WQ_RESC_FLAGS, 0);
 	KUNIT_ASSERT_NOT_NULL(test, wq);
 	KUNIT_EXPECT_TRUE(test, workqueue_rescuer_state_test_has_rescuer(wq));
+	KUNIT_EXPECT_TRUE(test, wq_resc_wait_thread_entry());
 
 	memset(&work, 0, sizeof(work));
 	INIT_WORK(&work.work, wq_resc_workfn);
