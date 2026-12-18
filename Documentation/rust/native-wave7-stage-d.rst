@@ -7,8 +7,9 @@ Status
 ------
 
 Stage D is pending. Packages D1, ``rcu-gp-state``, D2,
-``srcu-gp-state``, and D3, ``rcu-tasks-state``, are recorded. Packages D4
-through D6 and the Stage D gate remain pending.
+``srcu-gp-state``, D3, ``rcu-tasks-state``, and D4,
+``percpu-rwsem-state``, are recorded. Packages D5 and D6 and the Stage D gate
+remain pending.
 
 Scope
 -----
@@ -41,7 +42,7 @@ Package status
      - Recorded; pending stage integration
    * - D4
      - ``percpu-rwsem-state``
-     - Pending
+     - Recorded; pending stage integration
    * - D5
      - ``stop-machine-state``
      - Pending
@@ -79,5 +80,9 @@ defines nine classic Tasks RCU entries in Rust, retains 147 narrow helpers and
 two KUnit controls, preserves seven GPL exports and two internal entries, and
 keeps Trace Tasks RCU and Rude Tasks RCU on their existing C paths.
 
-Stage D cannot pass until packages D4 through D6 and the integrated gate
-complete.
+Package D4 is recorded in :doc:`native-wave7-percpu-rwsem-state`. It directly
+defines seven per-CPU reader-writer semaphore entries in Rust, retains 48
+narrow helpers, one waitqueue callback entry, and two KUnit controls, and
+preserves all seven GPL exports.
+
+Stage D cannot pass until packages D5 and D6 and the integrated gate complete.

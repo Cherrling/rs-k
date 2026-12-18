@@ -464,6 +464,18 @@ completed closures. An open adapter is not counted as a direct native entry.
        C-only retain complete C implementations. Seven entries retain their
        GPL exports and two exit entries remain internal without module
        exports.
+   * - Per-CPU reader-writer semaphore state (closed)
+     - ``__percpu_init_rwsem()``, ``percpu_free_rwsem()``,
+       ``__percpu_down_read()``, ``percpu_is_read_locked()``,
+       ``percpu_down_write()``, ``percpu_up_write()``, and
+       ``__percpu_up_read()``.
+     - Wave 7 directly defines all seven production entries. Rust owns reader
+       and writer admission, contention waits, waiter selection, reader
+       draining, release ordering, rollback, and final results. Native and
+       Production C objects have no selected entry and retain 48 narrow
+       helpers, one waitqueue callback entry, and two KUnit controls. Fallback,
+       non-direct KASAN, and C-only retain complete C implementations. All
+       seven entries retain their GPL exports.
    * - Signal control
      - Inline ``signal_wake_up()``, ``ptrace_signal_wake_up()``,
        ``retarget_shared_pending()``, and ``synchronize_group_exit()``.

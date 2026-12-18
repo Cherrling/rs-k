@@ -1681,3 +1681,87 @@ helpers and two KUnit controls are the complete new C boundary, all export
 classes remain unchanged, Fallback and C-only retain complete
 implementations, and the symbol, disassembly, ABI, focused, adjacent,
 diagnostic, documentation, and Production-boot gates pass.
+
+Native per-CPU reader-writer semaphore state
+--------------------------------------------
+
+:doc:`native-wave7-percpu-rwsem-state` directly defines
+``__percpu_init_rwsem()``, ``percpu_free_rwsem()``,
+``__percpu_down_read()``, ``percpu_is_read_locked()``,
+``percpu_down_write()``, ``percpu_up_write()``, and
+``__percpu_up_read()``.
+
+Rust owns reader and writer admission, contention waits, waiter selection,
+reader draining, release ordering, rollback, and final results.
+The public inline fast paths remain retained in C.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - Semaphore layout, per-CPU counters, atomics, and memory barriers
+     - C ``percpu_rw_semaphore`` layout, per-CPU allocation, per-CPU
+       increments and decrements, atomic block operations, and memory barriers
+     - Retained state and atomic access preserve the public layout and memory
+       ordering. Rust owns admission, count balancing, and ordering decisions.
+     - all entries, failure matrix, rollback, four workers, KASAN Native,
+       KCSAN, PREEMPT_RT lockdep, and disassembly.
+   * - RCU synchronization, rcuwait, and initialization/free lifetime
+     - C ``rcu_sync`` operations, retained writer wait owner, allocation and
+       free, and initialization and teardown primitives
+     - Retained RCU synchronization and wait-owner lifetime preserve
+       integration. Rust owns initialization order, teardown decisions, writer
+       waits, retry decisions, and rollback.
+     - initialization, free, writer, rollback, four workers, KASAN Native,
+       KCSAN, PREEMPT_RT lockdep, and external-module ABI.
+   * - Waitqueue layouts, waiter insertion, callback ABI, and task wakeup
+     - C waitqueue layouts, list insertion, task references, waitqueue locking,
+       wake selection, and scheduler wakeup
+     - Retained waitqueue and task operations preserve callback ABI and wake
+       publication. Rust owns FIFO admission, waiter kind, callback result,
+       removal order, and wait-loop termination.
+     - all entries, failure matrix, rollback, four workers, KASAN Native,
+       KCSAN, and PREEMPT_RT lockdep.
+   * - Scheduler state, scheduling, preemption, lockdep, and tracing
+     - C task state, scheduling, preemption assertions, lockdep maps and
+       acquisition records, and contention tracepoints
+     - Retained scheduler and lockdep primitives preserve ownership and trace
+       ABI. Rust owns when these primitives run, their order, and rollback
+       paths.
+     - PREEMPT_RT lockdep, failure matrix, rollback, four workers, and
+       disassembly.
+   * - Writer admission, reader draining, release, and rollback transitions
+     - Rust entry state machine over C ``rcu_sync``, atomic block, per-CPU
+       counters, rcuwait, and waitqueue primitives
+     - Rust owns writer serialization, reader draining, writer-writer
+       contention, release order, rollback, and final results. Retained C
+       primitives supply state changes and wake effects.
+     - initialization, free, reader, writer, release, failure matrix,
+       rollback, four workers, KASAN Native, KCSAN, and PREEMPT_RT lockdep.
+   * - Direct symbols, Kconfig, 48 helpers, wake callback, and KUnit controls
+     - Rust entry module, C declarations, metadata, fallback bodies, one Rust
+       callback entry, and two C KUnit-only controls
+     - Rust directly defines all seven entries. C retains complete fallback and
+       C-only implementations, 48 helpers, and two KUnit controls. All seven
+       entries keep their GPL exports.
+     - eight builds, object and helper audits, disassembly, export checks,
+       external-module probes, and KUnit isolation.
+
+Risk: An admission defect can unbalance a reader counter or grant the wrong
+waiter kind. A wait defect can corrupt FIFO order, pair the waiter store and
+load incorrectly, or sleep after admission. A writer defect can drain readers
+before RCU synchronization or miss a wake. A release defect can publish block
+release in the wrong order or release a reader on the wrong CPU. A rollback
+defect can drop a reader twice or lose writer synchronization state. A
+test-control defect can observe unrelated task callers.
+
+Exit condition: Remove a row when Rust can own the named layout or primitive
+without an opaque projection or unguarded shared access. This package exits
+only when Native and Production directly define all seven entries, the 48
+helpers, callback entry, and two KUnit controls are the complete new C
+boundary, all GPL exports remain unchanged, Fallback and C-only retain
+complete implementations, and the symbol, disassembly, ABI, focused, adjacent,
+diagnostic, documentation, and Production-boot gates pass.

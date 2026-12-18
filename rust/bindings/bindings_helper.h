@@ -76,6 +76,8 @@
 #include <linux/page-table-map-state-rust.h>
 #include <linux/page-table-walk-state-rust.h>
 #include <linux/percpu-allocator-state-rust.h>
+#include <linux/percpu-rwsem.h>
+#include <linux/percpu-rwsem-state-rust.h>
 #include <linux/netdev-lifecycle-rust.h>
 #include <linux/netfilter-hook-state-rust.h>
 #include <linux/netfilter.h>

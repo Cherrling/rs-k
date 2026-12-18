@@ -1008,6 +1008,24 @@ config RUST_RWSEM
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_PERCPU_RWSEM_STATE
+	bool "Rust implementation of per-CPU rw_semaphore state"
+	depends on RUST
+	default y
+	help
+	  Use Rust to directly define the initialization, release, slow-path
+	  reader, read-status, and writer entries of the per-CPU reader-writer
+	  semaphore.
+
+	  Rust owns reader and writer admission, contention waits, wake
+	  selection, writer draining, release ordering, rollback, and final
+	  results. C retains layout, per-CPU counters, atomics, RCU
+	  synchronization, waitqueues, scheduling, lockdep, tracing, the inline
+	  fast-path boundary, and complete fallback implementations.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_RWLOCK
 	bool "Rust implementation of queued read-write spinlock protocol"
 	depends on RUST && QUEUED_RWLOCKS

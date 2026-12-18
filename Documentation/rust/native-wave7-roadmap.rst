@@ -170,7 +170,7 @@ semaphores, CPU stop sequencing, and rescuer lifecycle decisions.
      - Complete
    * - ``percpu-rwsem-state``
      - Per-CPU reader-writer semaphore admission and wakeup state
-     - Pending
+     - Complete
    * - ``stop-machine-state``
      - Stop-CPU request, acknowledgment, and release state
      - Pending

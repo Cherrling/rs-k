@@ -572,6 +572,8 @@ mod route_neighbour_state;
 mod rwlock_core;
 #[cfg(CONFIG_RUST_RWSEM)]
 mod rwsem_core;
+#[cfg(CONFIG_RUST_PERCPU_RWSEM_STATE)]
+mod percpu_rwsem_state;
 pub mod safety;
 pub mod scatterlist;
 #[cfg(any(

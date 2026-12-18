@@ -13204,6 +13204,48 @@ Native classic Tasks RCU state
   diagnostic, object, symbol, ABI, disassembly, documentation, and
   production-boot evidence.
 
+Native per-CPU reader-writer semaphore state
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-wave7-percpu-rwsem-state`.
+
+  Rust directly defines ``__percpu_init_rwsem()``,
+  ``percpu_free_rwsem()``, ``__percpu_down_read()``,
+  ``percpu_is_read_locked()``, ``percpu_down_write()``,
+  ``percpu_up_write()``, and ``__percpu_up_read()``. The module owns reader
+  and writer admission, contention waits, waiter selection, reader draining,
+  release ordering, rollback, and final results.
+
+  C retains the semaphore layout, per-CPU counters, atomics, memory barriers,
+  ``rcu_sync``, ``rcuwait``, waitqueues, scheduling, preemption, lockdep,
+  tracing, inline fast paths, and complete fallback bodies. This package adds
+  48 narrow helpers under ``include/linux/percpu-rwsem-state-rust.h`` plus one
+  Rust waitqueue callback entry. Native, KASAN Native, KCSAN, PREEMPT_RT, and
+  Production Rust objects define all seven entries. Their C objects define
+  none of the entries and exactly 48 helpers. Fallback, non-direct KASAN, and
+  C-only retain all seven complete C implementations and zero package
+  helpers. All seven entries retain their GPL exports.
+
+  Test: Native, KASAN Native, KCSAN, and PREEMPT_RT with lockdep passed 40
+  focused cases across SMP1 and SMP4 with no diagnostic report. Temporary
+  KUnit configurations for Fallback and C-only passed 12 applicable cases
+  across SMP1 and SMP4. Native SMP4 passed 60 adjacent cases across eight
+  related suites. All eight ``LLVM=1 W=1`` configurations passed. Production
+  and final startup checks reached only the expected missing-root panic.
+
+  Risk: An admission defect can unbalance a reader counter or grant the wrong
+  waiter kind. A wait defect can corrupt FIFO order, pair the waiter store and
+  load incorrectly, or sleep after admission. A writer defect can drain
+  readers before RCU synchronization or miss a wake. A release defect can
+  publish block release in the wrong order or release a reader on the wrong
+  CPU. A rollback defect can drop a reader twice or lose writer synchronization
+  state. A test-control defect can let unrelated task callers change
+  controlled state. The exit condition is seven direct production Rust
+  definitions, no Native or Production C definitions, 48 documented helpers,
+  unchanged GPL linkage, complete fallbacks, and clean focused, adjacent,
+  diagnostic, object, symbol, ABI, disassembly, documentation, and
+  production-boot evidence.
+
 Pending inventory
 -----------------
 

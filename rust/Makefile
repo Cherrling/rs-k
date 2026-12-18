@@ -2911,6 +2911,22 @@ rust_unexported_symbols := \
 	rust_rwsem_up_read \
 	rust_rwsem_up_write \
 	rust_rwsem_downgrade_write \
+	__percpu_init_rwsem \
+	percpu_free_rwsem \
+	__percpu_down_read \
+	percpu_is_read_locked \
+	percpu_down_write \
+	percpu_up_write \
+	__percpu_up_read \
+	rust_percpu_rwsem_wake_function \
+	rust_percpu_rwsem_state_test_reset \
+	rust_percpu_rwsem_state_test_fail_next \
+	rust_percpu_rwsem_state_test_fail_stage \
+	rust_percpu_rwsem_state_test_failures \
+	rust_percpu_rwsem_state_test_count \
+	rust_percpu_rwsem_state_test_run \
+	rust_percpu_rwsem_state_test_state_clear \
+	rust_percpu_rwsem_state_test_observe_all \
 	mutex_get_owner \
 	mutex_lock_io \
 	mutex_lock_nested \

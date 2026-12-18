@@ -3363,6 +3363,20 @@ config RCU_TASKS_STATE_KUNIT_TEST
 
 	  If unsure, say N.
 
+config PERCPU_RWSEM_STATE_KUNIT_TEST
+	bool "KUnit test for per-CPU rw_semaphore state" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit tests for per-CPU reader-writer semaphore
+	  admission, wakeup, lifecycle, failure recovery, and concurrency
+	  behavior.
+
+	  The tests run with either the complete C implementation or the native
+	  Rust implementation.
+
+	  If unsure, say N.
+
 config MM_LIFETIME_KUNIT_TEST
 	bool "KUnit test for address-space reference lifetime" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y && MMU
