@@ -3,26 +3,18 @@
 Wave 7 stage D gate
 ===================
 
-Status
-------
-
-Stage D is pending. Packages D1, ``rcu-gp-state``, D2,
-``srcu-gp-state``, D3, ``rcu-tasks-state``, D4,
-``percpu-rwsem-state``, D5, ``stop-machine-state``, and D6,
-``workqueue-rescuer-state``, are recorded. The Stage D gate remains pending.
-
 Scope
 -----
 
-Stage D moves Tree RCU and SRCU grace-period state, RCU tasks progression,
-per-CPU reader-writer semaphore admission, CPU stop sequencing, and rescuer
-lifecycle decisions.
+Stage D closes Tree RCU grace-period state, SRCU grace-period state, classic
+Tasks RCU state, per-CPU reader-writer semaphore admission, CPU stop
+sequencing, and workqueue rescuer lifecycle state.
 
 The stage contains six mandatory production packages. Each package directly
 defines its selected production entries in Rust and retains complete C
 fallback and C-only implementations.
 
-Package status
+Package record
 --------------
 
 .. list-table::
@@ -33,66 +25,241 @@ Package status
      - Commit
    * - D1
      - ``rcu-gp-state``
-     - Recorded; pending stage integration
+     - ``1b30e469b281``
    * - D2
      - ``srcu-gp-state``
-     - Recorded; pending stage integration
+     - ``41bb6377e870``
    * - D3
      - ``rcu-tasks-state``
-     - Recorded; pending stage integration
+     - ``f01e26232f38``
    * - D4
      - ``percpu-rwsem-state``
-     - Recorded; pending stage integration
+     - ``65fdf98e2cbe``
    * - D5
      - ``stop-machine-state``
-     - Recorded; pending stage integration
+     - ``1739548dbbd4``
    * - D6
      - ``workqueue-rescuer-state``
-     - Recorded; pending stage integration
+     - ``89ac1759ccef``, ``7ff9d9a4abb2``
 
-Gate conditions
----------------
+The D6 fix commit stabilizes the rescuer lifecycle KUnit synchronization. It
+does not change a production entry or a C fallback path.
 
-The Stage D gate opens after all six packages commit on independent branches
-and pass their package gates. The gate must rerun all six focused KUnit
-suites in an integrated Native image at SMP1 and SMP4, with
-``CONFIG_KUNIT_ALL_TESTS`` disabled.
+Direct-entry ownership
+----------------------
 
-The gate must record all eight package build classes, focused and adjacent
-tests, diagnostic configurations, direct symbol ownership, helper
-boundaries, fallback ownership, export classes, external-module ABI,
-disassembly, and Production SMP1 and SMP4 startup.
+Native, KASAN Native, KCSAN, PREEMPT_RT, and Production Rust objects directly
+define the selected entries in ``rust/kernel.o``:
 
-Current evidence
-----------------
+* D1 defines the fifteen ordinary and expedited Tree RCU grace-period entries
+  and adds 37 ``rust_helper_rcu_gp_*`` helpers.
+* D2 defines the seven Tree SRCU grace-period entries and adds 32
+  ``rust_helper_srcu_gp_*`` helpers.
+* D3 defines the nine classic Tasks RCU entries and adds 147
+  ``rust_helper_rcu_tasks_*`` helpers.
+* D4 defines the seven per-CPU rwsem entries and adds 48
+  ``rust_helper_percpu_rwsem_*`` helpers. Its retained Rust wake callback
+  remains outside the helper prefix.
+* D5 defines the four stop-machine entries and adds 40
+  ``rust_helper_stop_machine_*`` helpers. Its retained callback ABI remains
+  separate from the entries.
+* D6 defines the seven rescuer entries and adds 62
+  ``rust_helper_workqueue_rescuer_*`` helpers. Eight C test controls and seven
+  Rust observers stay behind the KUnit configuration.
 
-Package D1 is recorded in :doc:`native-wave7-rcu-gp-state`. It directly
-defines the fifteen ordinary and expedited Tree RCU grace-period entries in
-Rust, retains 37 narrow helpers and two KUnit controls, and preserves all
-fifteen GPL entry exports.
+The six packages directly define 49 selected entry symbols and add 366 named
+helpers. Rust owns state-machine admission, progression, ordering, rollback,
+publication, wakeup, attachment, release, retry, concurrency lifetimes,
+recovery, and final result conversion. C retains layouts, locks, RCU and
+scheduler primitives, allocation, task and kthread primitives, timers, work
+and pool primitives, CPU masks, diagnostics, and complete fallback and C-only
+bodies.
 
-Package D2 is recorded in :doc:`native-wave7-srcu-gp-state`. It directly
-defines seven Tree SRCU grace-period entries in Rust, retains 32 narrow
-helpers and two KUnit controls, and preserves all seven GPL entry exports.
+The original export classes remain unchanged. The 49 entries contain 38
+GPL-only exports and 11 unexported symbols. No selected entry has an ordinary
+export, and no entry has a module namespace.
 
-Package D3 is recorded in :doc:`native-wave7-rcu-tasks-state`. It directly
-defines nine classic Tasks RCU entries in Rust, retains 147 narrow helpers and
-two KUnit controls, preserves seven GPL exports and two internal entries, and
-keeps Trace Tasks RCU and Rude Tasks RCU on their existing C paths.
+* D1, D2, and D4 retain all selected entries as GPL-only exports.
+* D3 keeps seven entries as GPL-only exports and two as unexported symbols.
+* D5 keeps two entries as GPL-only exports and two as unexported symbols.
+* D6 keeps all seven entries unexported.
 
-Package D4 is recorded in :doc:`native-wave7-percpu-rwsem-state`. It directly
-defines seven per-CPU reader-writer semaphore entries in Rust, retains 48
-narrow helpers, one waitqueue callback entry, and two KUnit controls, and
-preserves all seven GPL exports.
+Integrated runtime gate
+-----------------------
 
-Package D5 is recorded in :doc:`native-wave7-stop-machine-state`. It directly
-defines four stop-machine entries in Rust, retains 40 narrow helpers, five
-KUnit controls, and a separate callback ABI, preserves two GPL exports and
-two internal entries, and keeps complete C fallback and C-only paths.
+The final Native image enabled all six Stage D KUnit suites and kept
+``CONFIG_KUNIT_ALL_TESTS`` disabled. Each exact selector ran at SMP1 and
+SMP4.
 
-Package D6 is recorded in :doc:`native-wave7-workqueue-rescuer-state`. It
-directly defines seven internal production entries in Rust, retains 62 narrow
-helpers and eight C KUnit controls, preserves all seven unexported entry
-classes, and keeps complete C fallback and C-only paths.
+.. list-table::
+   :header-rows: 1
 
-Stage D cannot pass until the integrated gate completes.
+   * - Suite
+     - SMP1
+     - SMP4
+   * - ``rcu-gp-state``
+     - 5 pass
+     - 5 pass
+   * - ``srcu-gp-state``
+     - 5 pass
+     - 5 pass
+   * - ``rcu-tasks-state``
+     - 5 pass
+     - 5 pass
+   * - ``percpu-rwsem-state``
+     - 5 pass
+     - 5 pass
+   * - ``stop-machine-state``
+     - 8 pass
+     - 8 pass
+   * - ``workqueue-rescuer-state``
+     - 8 pass
+     - 8 pass
+   * - Total
+     - 36 pass
+     - 36 pass
+
+The 12 final integrated starts selected 72 cases. All 72 passed, with no
+failure, skip, or diagnostic report.
+
+The same six suites ran in Native, KASAN Native, KCSAN, and PREEMPT_RT with
+lockdep at SMP1 and SMP4:
+
+.. list-table::
+   :header-rows: 1
+
+   * - Configuration
+     - SMP1 across six suites
+     - SMP4 across six suites
+   * - Native
+     - 36 pass
+     - 36 pass
+   * - KASAN Native
+     - 36 pass
+     - 36 pass
+   * - KCSAN
+     - 36 pass
+     - 36 pass
+   * - PREEMPT_RT with lockdep
+     - 36 pass
+     - 36 pass
+   * - Total
+     - 144 pass
+     - 144 pass
+
+The 48 focused starts selected 288 cases. All 288 passed, with no failure,
+skip, or diagnostic report.
+
+Adjacent and startup coverage
+-----------------------------
+
+The final Native SMP4 image passed 15 adjacent KUnit suites:
+``completion`` (7 cases), ``waitqueue`` (19), ``swait`` (6),
+``wait_bit`` (7), ``rcuwait`` (8), ``percpu_ref`` (8),
+``workqueue_pool_lifecycle`` (8), ``workqueue_work_lifecycle`` (6),
+``rcu_callback_lifecycle`` (5), ``rcu-gp-state`` (5),
+``srcu-gp-state`` (5), ``rcu-tasks-state`` (5),
+``percpu-rwsem-state`` (5), ``stop-machine-state`` (8), and
+``workqueue-rescuer-state`` (8).
+
+The 15 starts selected 110 cases. All 110 passed, with no failure, skip, or
+diagnostic report.
+
+Production, Fallback, C-only, and KASAN SMP1 and SMP4 starts reached only the
+expected missing-root-filesystem panic. KUnit stayed disabled in all eight
+starts and no image reported a diagnostic.
+
+Diagnostics and failure recovery
+--------------------------------
+
+Every package exercised independent injected failures and restored paths:
+
+* D1 injects entry and progress failures through each of the fifteen
+  production entries, restores request, node, worker, and sequence state, and
+  retries ordinary and expedited paths.
+* D2 injects failures through each of the seven entries, restores per-CPU,
+  stack, sequence, callback, and funnel state, and retries synchronous and
+  polled paths.
+* D3 injects failures through each of the nine entries, releases queues,
+  locks, callbacks, timers, and read-side guards, and retries each path.
+* D4 injects failures through each of the seven entries, restores counters,
+  synchronization state, wait owners, and block flags, and retries admission
+  and release paths.
+* D5 injects failures through each of the four entries, releases CPU hotplug
+  serialization and restores participant, callback, and interrupt state
+  before retry.
+* D6 injects failures through each of the seven entries, restores worker,
+  task, mayday, timer, cursor, reference, and attachment state, and retries
+  creation and release paths.
+
+All packages run four-worker concurrency cases. The final Native, KASAN
+Native, KCSAN, PREEMPT_RT, and adjacent logs contain no unexpected ``BUG``,
+warning, Oops, KASAN report, KCSAN report, lock dependency complaint, RCU
+stall, or call trace. KCSAN ran with ``nohz=off``. PREEMPT_RT enabled
+lockdep. KASAN Native and KCSAN used
+``KCFLAGS=-Wno-frame-larger-than``.
+
+The first integrated Native run exposed one real KUnit race. The D6 SMP4
+lifecycle case observed zero ``rescuer_thread`` completions when
+``kthread_stop()`` set the stop bit before the new kthread entered its thread
+function. The kernel can skip ``threadfn()`` in that normal start-stop
+interval. Commit ``7ff9d9a4abb2`` waits for the rescuer entry observer before
+teardown and leaves the production and fallback semantics unchanged. Eight
+consecutive D6 SMP4 stress starts then passed 64 of 64 cases. The final
+integrated and diagnostic matrices passed all recorded cases.
+
+Static and ABI gate
+-------------------
+
+The eight final Stage D builds passed ``LLVM=1 W=1`` in Native, Fallback,
+C-only, KASAN, KASAN Native, KCSAN, PREEMPT_RT with lockdep, and Production.
+No build reported a source warning or error.
+
+The final object audit covers all 49 selected entries and 366 helpers across
+all eight configurations. Native, KASAN Native, KCSAN, PREEMPT_RT, and
+Production ``rust/kernel.o`` objects own all 49 entries. Their C objects own
+none of the entries and retain exactly 366 package helpers. Fallback, KASAN,
+and C-only C objects own all 49 complete C entries with zero package helpers,
+and their Rust objects define none of the entries.
+
+The six KUnit test objects are present only in Native, KASAN Native, KCSAN,
+and PREEMPT_RT. Each Rust observation prefix is present in those four builds
+and absent from Fallback, KASAN, C-only, and Production objects. Temporary
+Fallback and C-only runs passed the common five-case suite at SMP1 and SMP4.
+
+All eight ``Module.symvers`` files preserve 38 GPL-only exports and 11
+unexported entries. No helper, KUnit observer, or KUnit control enters
+``Module.symvers``. The selected GPL exports use no module namespace.
+
+An external GPL module references all 49 entries in Native, Fallback, and
+Production builds. Modpost resolves the 38 original GPL exports and reports
+exactly the 11 expected unexported entries as unresolved. No namespace
+violation or additional module ABI appears.
+
+Disassembly contains 49 non-empty Native Rust bodies with 3970 instructions,
+49 Production Rust bodies with 1685 instructions, and 49 Fallback C bodies
+with 2815 instructions. Native and Production C objects define none of the
+selected entries, so Rust does not call a same-named C implementation in
+those configurations.
+
+Package Rustfmt, Clippy, Rustdoc, focused Sphinx, changed-hunk clang-format,
+strict checkpatch, ``git diff --check``, and commit-message checks passed.
+The gate fix passes strict checkpatch, clang-format, and ``git diff --check``.
+Commit ``483ecd98a153`` corrects the D4 toctree indentation that caused
+Sphinx to treat existing Wave 7 documents as missing. The focused Sphinx build
+then reports only the pre-existing unresolved ``kernel-docs`` reference.
+The stage gate documentation checks pass for this record and the roadmap
+update.
+
+Gate decision
+-------------
+
+Stage D passes. All six packages are complete. The 48 focused starts passed
+288 of 288 cases. The adjacent matrix passed 110 of 110 cases. All eight
+KUnit-disabled starts reached only the expected missing-root panic. Final
+object, helper, export, external-module, and disassembly audits report no
+mismatch.
+
+No Stage D package or gate dependent remains pending. Wave 7 progress is now
+24 completed mandatory packages and four completed stage gates. Stage E may
+start with ``irq-domain-state``.

@@ -178,7 +178,7 @@ semaphores, CPU stop sequencing, and rescuer lifecycle decisions.
      - Worker-pool rescuer creation, wakeup, and release state
      - Complete
 
-The Stage D gate runs after all six packages complete.
+The integrated Stage D gate is recorded in :doc:`native-wave7-stage-d`.
 
 Stage E: interrupt and time writes
 ----------------------------------
