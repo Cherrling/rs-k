@@ -47,6 +47,7 @@ obj-$(CONFIG_CLOCKSOURCE_WATCHDOG_STATE_KUNIT_TEST) += test_clocksource_watchdog
 obj-$(CONFIG_TICK_BROADCAST_STATE_KUNIT_TEST) += test_tick_broadcast_state.o
 obj-$(CONFIG_CLOCKEVENT_STATE_KUNIT_TEST) += clockevent_state_kunit.o
 obj-$(CONFIG_TIMEKEEPING_READ_STATE_KUNIT_TEST) += test_timekeeping_read_state.o
+obj-$(CONFIG_TIMEKEEPING_WRITE_STATE_KUNIT_TEST) += timekeeping_write_state_kunit.o
 obj-$(CONFIG_HRTIMER_KUNIT_TEST) += test_hrtimer_core.o
 obj-$(CONFIG_SCHED_WAKE_KUNIT_TEST) += test_sched_wake.o
 obj-$(CONFIG_SCHED_RQ_LOCK_KUNIT_TEST) += test_sched_rq_lock.o

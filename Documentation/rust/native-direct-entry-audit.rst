@@ -568,6 +568,27 @@ completed closures. An open adapter is not counted as a direct native entry.
        non-direct KASAN, and C-only retain complete C implementations. Four
        entries preserve their GPL exports and fifteen entries remain
        internal without module exports.
+   * - Timekeeping write state (closed)
+     - ``do_settimeofday64()``, ``__timekeeping_inject_offset()``,
+       ``timekeeping_inject_offset()``, ``timekeeping_warp_clock()``,
+       ``__timekeeping_set_tai_offset()``, ``tk_set_xtime()``,
+       ``tk_xtime_add()``, ``tk_set_wall_to_mono()``,
+       ``tk_update_sleep_time()``, ``timekeeping_forward_now()``,
+       ``timekeeping_restore_shadow()``,
+       ``timekeeping_update_from_shadow()``,
+       ``__timekeeping_inject_sleeptime()``, and
+       ``timekeeping_inject_sleeptime64()``.
+     - Wave 7 directly defines all fourteen production entries. Rust owns
+       validation, forward progression, shadow mutation and restoration,
+       publication, rollback, lock lifetime, seqcount ordering, offset
+       consistency, sleep accounting, and outer notification ordering.
+       Native and Production C objects have no selected entry and retain 32
+       narrow helpers plus the documented KUnit controls. Fallback,
+       non-direct KASAN, and C-only retain complete C implementations. One
+       entry preserves its ordinary export and thirteen entries remain
+       internal without module exports. The package requires ``PM_SLEEP``
+       and ``RTC_HCTOSYS`` because it includes the conditional RTC sleep
+       wrapper.
    * - Signal control
      - Inline ``signal_wake_up()``, ``ptrace_signal_wake_up()``,
        ``retarget_shared_pending()``, and ``synchronize_group_exit()``.

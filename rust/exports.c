@@ -52,6 +52,12 @@ _EXPORT_SYMBOL(ktime_get_coarse_ts64, "");
 
 #endif /* CONFIG_RUST_TIMEKEEPING_READ_STATE */
 
+#ifdef CONFIG_RUST_TIMEKEEPING_WRITE_STATE
+#include <linux/timekeeping-write-exports.h>
+
+_EXPORT_SYMBOL(do_settimeofday64, "");
+#endif /* CONFIG_RUST_TIMEKEEPING_WRITE_STATE */
+
 #ifdef CONFIG_RUST_UDP_SEND_STATE
 #include <linux/udp-send-exports.h>
 

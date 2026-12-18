@@ -6414,6 +6414,24 @@ config RUST_TIMEKEEPING_READ_STATE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_TIMEKEEPING_WRITE_STATE
+	bool "Rust implementation of timekeeping write state"
+	depends on RUST && PM_SLEEP && RTC_HCTOSYS
+	default y
+	help
+	  Use Rust to directly define wall-clock writes, offset and sleep
+	  injection, TAI updates, shadow progression and restoration, and
+	  complete timekeeper publication.
+
+	  Rust owns validation, shadow mutation, offset consistency, failure
+	  rollback, locking lifetime, seqcount ordering, and outer notification
+	  order. C retains timekeeper layouts, raw locks, seqcount primitives,
+	  clocksource conversion, VDSO and notifier callbacks, NTP transitions,
+	  scalar time conversion, diagnostics, and complete fallback definitions.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_POSIX_ITIMER_STATE
 	bool "Rust implementation of POSIX interval timer state"
 	depends on RUST_ITIMER

@@ -21,6 +21,7 @@
 #include <linux/tick.h>
 #include <linux/time.h>
 #include <linux/timekeeping-read-state-rust.h>
+#include <linux/timekeeping-write-state-rust.h>
 #include <linux/timex.h>
 #include <linux/timekeeper_internal.h>
 
@@ -29,30 +30,6 @@
 #include "tick-internal.h"
 #include "timekeeping_internal.h"
 #include "ntp_internal.h"
-
-#define TK_CLEAR_NTP		(1 << 0)
-#define TK_CLOCK_WAS_SET	(1 << 1)
-
-#define TK_UPDATE_ALL		(TK_CLEAR_NTP | TK_CLOCK_WAS_SET)
-
-enum timekeeping_adv_mode {
-	/* Update timekeeper when a tick has passed */
-	TK_ADV_TICK,
-
-	/* Update timekeeper on a direct frequency change */
-	TK_ADV_FREQ
-};
-
-/*
- * The most important data for readout fits into a single 64 byte
- * cache line.
- */
-struct tk_data {
-	seqcount_raw_spinlock_t	seq;
-	struct timekeeper	timekeeper;
-	struct timekeeper	shadow_timekeeper;
-	raw_spinlock_t		lock;
-} ____cacheline_aligned;
 
 static struct tk_data timekeeper_data[TIMEKEEPERS_MAX];
 
@@ -190,6 +167,7 @@ void timekeeper_unlock_irqrestore(unsigned long flags)
  */
 static __cacheline_aligned_in_smp atomic64_t mg_floor;
 
+#ifndef CONFIG_RUST_TIMEKEEPING_WRITE_STATE
 static inline void tk_normalize_xtime(struct timekeeper *tk)
 {
 	while (tk->tkr_mono.xtime_nsec >= ((u64)NSEC_PER_SEC << tk->tkr_mono.shift)) {
@@ -201,6 +179,7 @@ static inline void tk_normalize_xtime(struct timekeeper *tk)
 		tk->raw_sec++;
 	}
 }
+#endif /* !CONFIG_RUST_TIMEKEEPING_WRITE_STATE */
 
 static inline struct timespec64 tk_xtime(const struct timekeeper *tk)
 {
@@ -234,14 +213,17 @@ static inline void tk_update_coarse_nsecs(struct timekeeper *tk)
 	tk->coarse_nsec = tk->tkr_mono.xtime_nsec >> tk->tkr_mono.shift;
 }
 
-static void tk_set_xtime(struct timekeeper *tk, const struct timespec64 *ts)
+#ifndef CONFIG_RUST_TIMEKEEPING_WRITE_STATE
+static noinline void tk_set_xtime(struct timekeeper *tk,
+				  const struct timespec64 *ts)
 {
 	tk->xtime_sec = ts->tv_sec;
 	tk->tkr_mono.xtime_nsec = (u64)ts->tv_nsec << tk->tkr_mono.shift;
 	tk_update_coarse_nsecs(tk);
 }
 
-static void tk_xtime_add(struct timekeeper *tk, const struct timespec64 *ts)
+static noinline void tk_xtime_add(struct timekeeper *tk,
+				  const struct timespec64 *ts)
 {
 	tk->xtime_sec += ts->tv_sec;
 	tk->tkr_mono.xtime_nsec += (u64)ts->tv_nsec << tk->tkr_mono.shift;
@@ -267,7 +249,7 @@ static void tk_set_wall_to_mono(struct timekeeper *tk, struct timespec64 wtm)
 	WRITE_ONCE(tk->offs_tai, ktime_add(tk->offs_real, ktime_set(tk->tai_offset, 0)));
 }
 
-static inline void tk_update_sleep_time(struct timekeeper *tk, ktime_t delta)
+static noinline void tk_update_sleep_time(struct timekeeper *tk, ktime_t delta)
 {
 	/* Paired with READ_ONCE() in ktime_mono_to_any() */
 	WRITE_ONCE(tk->offs_boot, ktime_add(tk->offs_boot, delta));
@@ -277,6 +259,7 @@ static inline void tk_update_sleep_time(struct timekeeper *tk, ktime_t delta)
 	 */
 	tk->monotonic_to_boot = ktime_to_timespec64(tk->offs_boot);
 }
+#endif /* !CONFIG_RUST_TIMEKEEPING_WRITE_STATE */
 
 #ifdef CONFIG_ARCH_WANTS_CLOCKSOURCE_READ_INLINE
 #include <asm/clock_inlined.h>
@@ -931,7 +914,8 @@ static inline void tk_update_ns_to_cyc(struct timekeeper *tks, struct timekeeper
 /*
  * Restore the shadow timekeeper from the real timekeeper.
  */
-static void timekeeping_restore_shadow(struct tk_data *tkd)
+#ifndef CONFIG_RUST_TIMEKEEPING_WRITE_STATE
+static noinline void timekeeping_restore_shadow(struct tk_data *tkd)
 {
 	lockdep_assert_held(&tkd->lock);
 	memcpy(&tkd->shadow_timekeeper, &tkd->timekeeper, sizeof(tkd->timekeeper));
@@ -990,6 +974,7 @@ static void timekeeping_update_from_shadow(struct tk_data *tkd, unsigned int act
 	memcpy(&tkd->timekeeper, tk, sizeof(*tk));
 	write_seqcount_end(&tkd->seq);
 }
+#endif /* !CONFIG_RUST_TIMEKEEPING_WRITE_STATE */
 
 /**
  * timekeeping_forward_now - update clock to the current time
@@ -999,6 +984,7 @@ static void timekeeping_update_from_shadow(struct tk_data *tkd, unsigned int act
  * update_wall_time(). This is useful before significant clock changes,
  * as it avoids having to deal with this time offset explicitly.
  */
+#ifndef CONFIG_RUST_TIMEKEEPING_WRITE_STATE
 static void timekeeping_forward_now(struct timekeeper *tk)
 {
 	u64 cycle_now, delta;
@@ -1020,6 +1006,7 @@ static void timekeeping_forward_now(struct timekeeper *tk)
 	}
 	tk_update_coarse_nsecs(tk);
 }
+#endif /* !CONFIG_RUST_TIMEKEEPING_WRITE_STATE */
 
 /*
  * ktime_expiry_to_cycles - Convert a expiry time to clocksource cycles
@@ -1826,6 +1813,7 @@ EXPORT_SYMBOL_GPL(timekeeping_clocksource_has_base);
  *
  * Sets the time of day to the new time and update NTP and notify hrtimers
  */
+#ifndef CONFIG_RUST_TIMEKEEPING_WRITE_STATE
 int do_settimeofday64(const struct timespec64 *ts)
 {
 	struct timespec64 ts_delta, xt;
@@ -1859,6 +1847,7 @@ int do_settimeofday64(const struct timespec64 *ts)
 	return 0;
 }
 EXPORT_SYMBOL(do_settimeofday64);
+#endif /* !CONFIG_RUST_TIMEKEEPING_WRITE_STATE */
 
 static inline bool timekeeper_is_core_tk(struct timekeeper *tk)
 {
@@ -1872,6 +1861,7 @@ static inline bool timekeeper_is_core_tk(struct timekeeper *tk)
  *
  * Adds or subtracts an offset value from the current time.
  */
+#ifndef CONFIG_RUST_TIMEKEEPING_WRITE_STATE
 static int __timekeeping_inject_offset(struct tk_data *tkd, const struct timespec64 *ts)
 {
 	struct timekeeper *tks = &tkd->shadow_timekeeper;
@@ -1914,7 +1904,7 @@ static int __timekeeping_inject_offset(struct tk_data *tkd, const struct timespe
 	return 0;
 }
 
-static int timekeeping_inject_offset(const struct timespec64 *ts)
+static noinline int timekeeping_inject_offset(const struct timespec64 *ts)
 {
 	int ret;
 
@@ -1926,6 +1916,7 @@ static int timekeeping_inject_offset(const struct timespec64 *ts)
 		clock_was_set(CLOCK_SET_WALL);
 	return ret;
 }
+#endif /* !CONFIG_RUST_TIMEKEEPING_WRITE_STATE */
 
 /*
  * Indicates if there is an offset between the system clock and the hardware
@@ -1949,6 +1940,7 @@ int persistent_clock_is_local;
  * as real UNIX machines always do it. This avoids all headaches about
  * daylight saving times and warping kernel clocks.
  */
+#ifndef CONFIG_RUST_TIMEKEEPING_WRITE_STATE
 void timekeeping_warp_clock(void)
 {
 	if (sys_tz.tz_minuteswest != 0) {
@@ -1960,15 +1952,19 @@ void timekeeping_warp_clock(void)
 		timekeeping_inject_offset(&adjust);
 	}
 }
+#endif /* !CONFIG_RUST_TIMEKEEPING_WRITE_STATE */
 
 /*
  * __timekeeping_set_tai_offset - Sets the TAI offset from UTC and monotonic
  */
-static void __timekeeping_set_tai_offset(struct timekeeper *tk, s32 tai_offset)
+#ifndef CONFIG_RUST_TIMEKEEPING_WRITE_STATE
+static noinline void __timekeeping_set_tai_offset(struct timekeeper *tk,
+						  s32 tai_offset)
 {
 	tk->tai_offset = tai_offset;
 	tk->offs_tai = ktime_add(tk->offs_real, ktime_set(tai_offset, 0));
 }
+#endif /* !CONFIG_RUST_TIMEKEEPING_WRITE_STATE */
 
 /*
  * change_clocksource - Swaps clocksources if a new one is available
@@ -2170,6 +2166,223 @@ static bool suspend_timing_needed;
 /* Flag for if there is a persistent clock on this platform */
 static bool persistent_clock_exists;
 
+#ifdef CONFIG_RUST_TIMEKEEPING_WRITE_STATE
+
+struct tk_data *rust_helper_timekeeping_write_core(void)
+{
+	return &tk_core;
+}
+
+unsigned long rust_helper_timekeeping_write_lock(struct tk_data *tkd)
+{
+	unsigned long flags;
+
+	raw_spin_lock_irqsave(&tkd->lock, flags);
+	return flags;
+}
+
+void rust_helper_timekeeping_write_unlock(struct tk_data *tkd,
+					  unsigned long flags)
+{
+	raw_spin_unlock_irqrestore(&tkd->lock, flags);
+}
+
+void rust_helper_timekeeping_write_lock_assert(struct tk_data *tkd)
+{
+	lockdep_assert_held(&tkd->lock);
+}
+
+void rust_helper_timekeeping_write_seq_begin(struct tk_data *tkd)
+{
+	write_seqcount_begin(&tkd->seq);
+}
+
+void rust_helper_timekeeping_write_seq_end(struct tk_data *tkd)
+{
+	write_seqcount_end(&tkd->seq);
+}
+
+void rust_helper_timekeeping_write_copy_timekeeper(struct timekeeper *dst,
+						   const struct timekeeper *src)
+{
+	memcpy(dst, src, sizeof(*dst));
+}
+
+u64 rust_helper_timekeeping_write_clock_read(const struct timekeeper *tk)
+{
+	return tk_clock_read(&tk->tkr_mono);
+}
+
+u64 rust_helper_timekeeping_write_clock_delta(u64 now,
+					      const struct timekeeper *tk)
+{
+	return clocksource_delta(now, tk->tkr_mono.cycle_last,
+				 tk->tkr_mono.mask,
+				 tk->tkr_mono.clock->max_raw_delta);
+}
+
+u64 rust_helper_timekeeping_write_get_ns(const struct tk_read_base *tkr)
+{
+	return timekeeping_get_ns(tkr);
+}
+
+void rust_helper_timekeeping_write_set_normalized_timespec(
+	struct timespec64 *ts, time64_t sec, s64 nsec)
+{
+	set_normalized_timespec64(ts, sec, nsec);
+}
+
+ktime_t rust_helper_timekeeping_write_timespec_to_ktime(struct timespec64 ts)
+{
+	return timespec64_to_ktime(ts);
+}
+
+struct timespec64 rust_helper_timekeeping_write_ktime_to_timespec(ktime_t kt)
+{
+	return ktime_to_timespec64(kt);
+}
+
+void rust_helper_timekeeping_write_ntp_clear(struct timekeeper *tk)
+{
+	ntp_clear(tk->id, tk->cs_tick_adj);
+}
+
+ktime_t rust_helper_timekeeping_write_next_leap(struct timekeeper *tk)
+{
+	return ntp_get_next_leap(tk->id);
+}
+
+void rust_helper_timekeeping_write_update_ns_to_cyc(struct timekeeper *shadow,
+						    struct timekeeper *live)
+{
+	tk_update_ns_to_cyc(shadow, live);
+}
+
+void rust_helper_timekeeping_write_update_vsyscall(struct timekeeper *tk)
+{
+	update_vsyscall(tk);
+}
+
+void rust_helper_timekeeping_write_update_pvclock(struct timekeeper *tk,
+						  bool was_set)
+{
+	update_pvclock_gtod(tk, was_set);
+}
+
+void rust_helper_timekeeping_write_update_fast_mono(const struct timekeeper *tk)
+{
+	update_fast_timekeeper(&tk->tkr_mono, &tk_fast_mono);
+}
+
+void rust_helper_timekeeping_write_update_fast_raw(const struct timekeeper *tk)
+{
+	update_fast_timekeeper(&tk->tkr_raw, &tk_fast_raw);
+}
+
+void rust_helper_timekeeping_write_update_aux(struct timekeeper *tk)
+{
+#ifdef CONFIG_POSIX_AUX_CLOCKS
+	vdso_time_update_aux(tk);
+#else
+	/*
+	 * Native calls this helper only after tk_is_aux() succeeds. Without
+	 * auxiliary clocks, tk_is_aux() is false and the VDSO update does not
+	 * exist.
+	 */
+	(void)tk;
+#endif
+}
+
+bool rust_helper_timekeeping_write_is_aux(const struct timekeeper *tk)
+{
+	return tk_is_aux(tk);
+}
+
+void rust_helper_timekeeping_write_clock_was_set_wall(void)
+{
+	clock_was_set(CLOCK_SET_WALL);
+}
+
+void rust_helper_timekeeping_write_clock_was_set_wall_boot(void)
+{
+	clock_was_set(CLOCK_SET_WALL | CLOCK_SET_BOOT);
+}
+
+void rust_helper_timekeeping_write_audit_offset(const struct timespec64 *delta)
+{
+	audit_tk_injoffset(*delta);
+}
+
+void rust_helper_timekeeping_write_device_randomness(const struct timespec64 *ts)
+{
+	add_device_randomness(ts, sizeof(*ts));
+}
+
+void rust_helper_timekeeping_write_account_sleep_time(
+	const struct timespec64 *delta)
+{
+	tk_debug_account_sleep_time(delta);
+}
+
+void rust_helper_timekeeping_write_warn_invalid_sleep(bool invalid)
+{
+	if (invalid)
+		printk_deferred(KERN_WARNING
+				"__timekeeping_inject_sleeptime: Invalid "
+				"sleep delta value!\n");
+}
+
+void rust_helper_timekeeping_write_warn_offs_real(bool mismatch)
+{
+	WARN_ON_ONCE(mismatch);
+}
+
+void rust_helper_timekeeping_write_set_suspend_timing_needed(bool needed)
+{
+	suspend_timing_needed = needed;
+}
+
+int rust_helper_timekeeping_write_tz_minuteswest(void)
+{
+	return sys_tz.tz_minuteswest;
+}
+
+void rust_helper_timekeeping_write_set_persistent_clock_local(bool local)
+{
+	persistent_clock_is_local = local;
+}
+
+#endif /* CONFIG_RUST_TIMEKEEPING_WRITE_STATE */
+
+#ifdef CONFIG_TIMEKEEPING_WRITE_STATE_KUNIT_TEST
+
+void timekeeping_write_test_init(struct tk_data *tkd)
+{
+	unsigned long flags;
+
+	memset(tkd, 0, sizeof(*tkd));
+	raw_spin_lock_init(&tkd->lock);
+	seqcount_raw_spinlock_init(&tkd->seq, &tkd->lock);
+
+	raw_spin_lock_irqsave(&tk_core.lock, flags);
+	memcpy(&tkd->timekeeper, &tk_core.timekeeper, sizeof(tkd->timekeeper));
+	raw_spin_unlock_irqrestore(&tk_core.lock, flags);
+	memcpy(&tkd->shadow_timekeeper, &tkd->timekeeper,
+	       sizeof(tkd->shadow_timekeeper));
+}
+
+bool timekeeping_write_test_lock_is_locked(struct tk_data *tkd)
+{
+	return raw_spin_is_locked(&tkd->lock);
+}
+
+unsigned int timekeeping_write_test_seq_sequence(struct tk_data *tkd)
+{
+	return READ_ONCE(tkd->seq.seqcount.sequence);
+}
+
+#endif /* CONFIG_TIMEKEEPING_WRITE_STATE_KUNIT_TEST */
+
 /*
  * timekeeping_init - Initializes the clocksource and common timekeeping values
  */
@@ -2234,6 +2447,7 @@ static struct timespec64 timekeeping_suspend_time;
  * Takes a timespec offset measuring a suspend interval and properly
  * adds the sleep offset to the timekeeping variables.
  */
+#ifndef CONFIG_RUST_TIMEKEEPING_WRITE_STATE
 static void __timekeeping_inject_sleeptime(struct timekeeper *tk,
 					   const struct timespec64 *delta)
 {
@@ -2248,6 +2462,7 @@ static void __timekeeping_inject_sleeptime(struct timekeeper *tk,
 	tk_update_sleep_time(tk, timespec64_to_ktime(*delta));
 	tk_debug_account_sleep_time(delta);
 }
+#endif /* !CONFIG_RUST_TIMEKEEPING_WRITE_STATE */
 
 #if defined(CONFIG_PM_SLEEP) && defined(CONFIG_RTC_HCTOSYS_DEVICE)
 /*
@@ -2296,6 +2511,7 @@ bool timekeeping_rtc_skipsuspend(void)
  * This function should only be called by rtc_resume(), and allows
  * a suspend offset to be injected into the timekeeping values.
  */
+#ifndef CONFIG_RUST_TIMEKEEPING_WRITE_STATE
 void timekeeping_inject_sleeptime64(const struct timespec64 *delta)
 {
 	scoped_guard(raw_spinlock_irqsave, &tk_core.lock) {
@@ -2310,6 +2526,7 @@ void timekeeping_inject_sleeptime64(const struct timespec64 *delta)
 	/* Signal hrtimers about time change */
 	clock_was_set(CLOCK_SET_WALL | CLOCK_SET_BOOT);
 }
+#endif /* !CONFIG_RUST_TIMEKEEPING_WRITE_STATE */
 #endif
 
 /**

@@ -7,8 +7,8 @@ Status
 ------
 
 Stage E is pending.
-Packages E1 through E4 are recorded.
-Packages E5 and E6 and the Stage E gate remain pending.
+Packages E1 through E5 are recorded.
+Package E6 and the Stage E gate remain pending.
 
 Scope
 -----
@@ -44,7 +44,7 @@ Package status
      - Recorded; pending stage integration
    * - E5
      - ``timekeeping-write-state``
-     - Pending
+     - Recorded; pending stage integration
    * - E6
      - ``posix-timer-clock-state``
      - Pending
@@ -85,5 +85,10 @@ It directly defines nineteen clock-event entries in Rust, retains 78 narrow
 helpers and the documented KUnit controls, preserves four GPL exports and
 fifteen internal entries, and keeps complete C fallback and C-only paths.
 
-Stage E cannot pass until packages E5 and E6 and the integrated gate
-complete.
+Package E5 is recorded in :doc:`native-wave7-timekeeping-write-state`.
+It directly defines fourteen timekeeping write entries in Rust, retains 32
+narrow helpers and the documented KUnit controls, preserves one ordinary
+export and thirteen internal entries, requires ``PM_SLEEP`` and
+``RTC_HCTOSYS``, and keeps complete C fallback and C-only paths.
+
+Stage E cannot pass until package E6 and the integrated gate complete.

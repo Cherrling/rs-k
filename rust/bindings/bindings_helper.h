@@ -49,6 +49,7 @@
 #include <linux/srcu-gp-state-rust.h>
 #include <linux/tick-broadcast-state-rust.h>
 #include <linux/timekeeping-read-state-rust.h>
+#include <linux/timekeeping-write-state-rust.h>
 #include <linux/gpu_buddy.h>
 #include <linux/gup-pin-state-rust.h>
 #include <linux/iov-iter-state-rust.h>

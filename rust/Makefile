@@ -2976,6 +2976,35 @@ rust_unexported_symbols := \
 	rust_clockevent_state_test_count \
 	rust_clockevent_state_test_state_clear \
 	rust_clockevent_state_test_observe_all \
+	__timekeeping_inject_offset \
+	timekeeping_inject_offset \
+	timekeeping_warp_clock \
+	__timekeeping_set_tai_offset \
+	tk_set_xtime \
+	tk_xtime_add \
+	tk_set_wall_to_mono \
+	tk_update_sleep_time \
+	timekeeping_restore_shadow \
+	timekeeping_update_from_shadow \
+	timekeeping_forward_now \
+	__timekeeping_inject_sleeptime \
+	timekeeping_inject_sleeptime64 \
+	rust_timekeeping_write_test_reset \
+	rust_timekeeping_write_test_set_active \
+	rust_timekeeping_write_test_fail_next \
+	rust_timekeeping_write_test_failure_count \
+	rust_timekeeping_write_test_count \
+	rust_timekeeping_write_test_set_tz \
+	rust_timekeeping_write_test_tz \
+	rust_timekeeping_write_test_persistent_local \
+	rust_timekeeping_write_test_set_suspend_timing_needed \
+	rust_timekeeping_write_test_suspend_timing_needed \
+	rust_timekeeping_write_test_observe_all \
+	rust_timekeeping_write_test_trace_count \
+	rust_timekeeping_write_test_trace_at \
+	rust_timekeeping_write_test_critical_locked \
+	rust_timekeeping_write_test_critical_seq \
+	rust_timekeeping_write_test_wall_after_unlock \
 	swake_up_all_locked \
 	__prepare_to_swait \
 	__finish_swait \
@@ -3563,6 +3592,10 @@ rust_non_gpl_exports += \
 	ktime_get_raw_ts64 \
 	ktime_get_coarse_real_ts64 \
 	ktime_get_coarse_ts64
+
+# Preserve the ordinary export class of the native timekeeper write entry.
+rust_non_gpl_exports += \
+	do_settimeofday64
 
 # Preserve the ordinary export class of the native memory-locking entry.
 rust_non_gpl_exports += \

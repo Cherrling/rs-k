@@ -13571,6 +13571,68 @@ Native clock-event state
   adjacent, diagnostic, object, symbol, ABI, disassembly, documentation, and
   production-boot evidence.
 
+Native timekeeping write state
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-wave7-timekeeping-write-state`.
+
+  Rust directly defines ``do_settimeofday64()``,
+  ``__timekeeping_inject_offset()``, ``timekeeping_inject_offset()``,
+  ``timekeeping_warp_clock()``, ``__timekeeping_set_tai_offset()``,
+  ``tk_set_xtime()``, ``tk_xtime_add()``, ``tk_set_wall_to_mono()``,
+  ``tk_update_sleep_time()``, ``timekeeping_forward_now()``,
+  ``timekeeping_restore_shadow()``,
+  ``timekeeping_update_from_shadow()``,
+  ``__timekeeping_inject_sleeptime()``, and
+  ``timekeeping_inject_sleeptime64()``. The module owns validation, time
+  progress, shadow mutation and restoration, derived offset consistency,
+  seqcount publication order, failure rollback, sleep accounting, and outer
+  timer notification order.
+
+  C retains timekeeper, shadow, read-base, auxiliary, and shared ``tk_data``
+  layouts, raw locks, sequence operations, clocksource and scalar
+  conversions, NTP, VDSO, pvclock, fast-counter and auxiliary callbacks,
+  timer and audit notifications, randomness, diagnostics, timezone state,
+  suspend state, and complete fallback bodies. This package adds 32 narrow
+  helpers under ``include/linux/timekeeping-write-state-rust.h``. It also
+  adds three global C KUnit controls and sixteen Rust KUnit observers outside
+  the production helper count. The package requires ``PM_SLEEP`` and
+  ``RTC_HCTOSYS`` to preserve the original conditional RTC sleep wrapper.
+  Native, KASAN Native, KCSAN, PREEMPT_RT, and Production Rust objects define
+  all fourteen entries. Their C objects define none of the entries and
+  exactly 32 helpers. Fallback, non-direct KASAN, and C-only retain all
+  fourteen complete C implementations and zero package helpers. One entry
+  preserves its ordinary export class and thirteen entries remain internal.
+
+  Test: Native, KASAN Native, KCSAN, and PREEMPT_RT with lockdep passed 82
+  focused cases across SMP1 and SMP4 with no diagnostic report. Temporary
+  KUnit configurations for Fallback and C-only passed eight applicable cases
+  across SMP1 and SMP4. Native SMP4 passed 168 adjacent cases across
+  twenty-two completion, wait, workqueue, RCU, stop-machine, per-CPU rwsem,
+  IRQ, clock-event, timekeeping-read, timekeeping-write, and tick-broadcast
+  suites. External proprietary probes resolved the ordinary entry on Native,
+  Fallback, and Production and rejected all thirteen internal entries in
+  modpost. Production, Fallback, C-only, and KASAN final startup checks
+  passed eight starts at SMP1 and SMP4 with only the expected missing-root
+  panic. Native, Fallback, C-only, KASAN, KASAN Native, KCSAN, PREEMPT_RT,
+  and Production passed final ``W=1`` package-object builds. Package objects
+  passed strict 2048-byte KASAN builds. Final KASAN images used a 4096-byte
+  threshold for two existing unrelated stack-frame limits.
+
+  Risk: A validation defect can accept an invalid wall time, regress
+  monotonic time, or accept a negative auxiliary time. A lock or sequence
+  defect can expose a torn live layout. An offset defect can desynchronize
+  real, TAI, coarse, or boot projections. A progression defect can exceed
+  clocksource bounds or break normalization. A publication or rollback defect
+  can invoke callbacks in the wrong order, notify timers before unlock,
+  retain a rejected shadow change, or leave an odd sequence. A sleep defect
+  can accept a non-strict interval or omit a wall and boot notification. The
+  exit condition is fourteen direct Rust definitions, no Native or Production
+  C definitions, 32 documented helpers, one ordinary export, thirteen
+  internal entries, the preserved sleep and RTC configuration gate, complete
+  fallbacks, and clean focused, adjacent, diagnostic, object, symbol, ABI,
+  disassembly, documentation, and production-boot evidence.
+
 Pending inventory
 -----------------
 

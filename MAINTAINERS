@@ -28764,9 +28764,12 @@ R:	Miroslav Lichvar <mlichvar@redhat.com>
 L:	linux-kernel@vger.kernel.org
 S:	Supported
 T:	git git://git.kernel.org/pub/scm/linux/kernel/git/tip/tip.git timers/core
+F:	Documentation/rust/native-wave7-timekeeping-write-state.rst
 F:	include/linux/clocksource.h
 F:	include/linux/time.h
 F:	include/linux/timekeeper_internal.h
+F:	include/linux/timekeeping-write-exports.h
+F:	include/linux/timekeeping-write-state-rust.h
 F:	include/linux/timekeeping.h
 F:	include/linux/timex.h
 F:	include/uapi/linux/time.h
@@ -28781,6 +28784,8 @@ F:	kernel/time/timeconv.c
 F:	kernel/time/timecounter.c
 F:	kernel/time/timekeeping*
 F:	kernel/time/time_test.c
+F:	lib/tests/timekeeping_write_state_kunit.c
+F:	rust/kernel/timekeeping_write_state.rs
 F:	tools/testing/selftests/timers/
 
 TIPC NETWORK LAYER

@@ -207,7 +207,7 @@ clock selection.
      - Complete
    * - ``timekeeping-write-state``
      - Time write validation, sequencing, and publication state
-     - Pending
+     - Complete
    * - ``posix-timer-clock-state``
      - POSIX timer clock selection, migration, and expiry state
      - Pending

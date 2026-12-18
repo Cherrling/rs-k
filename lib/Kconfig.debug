@@ -2955,6 +2955,22 @@ config TIMEKEEPING_READ_STATE_KUNIT_TEST
 
 	  If unsure, say N.
 
+config TIMEKEEPING_WRITE_STATE_KUNIT_TEST
+	bool "KUnit test for timekeeping write state" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y && PM_SLEEP
+	depends on RTC_HCTOSYS
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit tests for time validation, wall-clock
+	  writes, offset and sleep injection, offset consistency, shadow
+	  progression and restoration, publication ordering, rollback,
+	  failure injection, and concurrent updates.
+
+	  The tests run with either the complete C implementation or the native
+	  Rust implementation.
+
+	  If unsure, say N.
+
 config HRTIMER_KUNIT_TEST
 	bool "KUnit test for hrtimer queue state" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y

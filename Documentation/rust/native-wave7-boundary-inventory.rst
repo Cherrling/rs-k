@@ -2313,3 +2313,99 @@ helpers and documented KUnit controls are the complete new C boundary, four
 GPL exports and fifteen internal entries are preserved, Fallback and C-only
 keep complete implementations, and the symbol, disassembly, ABI, focused,
 adjacent, diagnostic, documentation, and Production-boot gates pass.
+
+Native timekeeping write state
+------------------------------
+
+:doc:`native-wave7-timekeeping-write-state` directly defines
+``do_settimeofday64()``, ``__timekeeping_inject_offset()``,
+``timekeeping_inject_offset()``, ``timekeeping_warp_clock()``,
+``__timekeeping_set_tai_offset()``, ``tk_set_xtime()``,
+``tk_xtime_add()``, ``tk_set_wall_to_mono()``,
+``tk_update_sleep_time()``, ``timekeeping_forward_now()``,
+``timekeeping_restore_shadow()``,
+``timekeeping_update_from_shadow()``,
+``__timekeeping_inject_sleeptime()``, and
+``timekeeping_inject_sleeptime64()``.
+
+The package requires ``PM_SLEEP`` and ``RTC_HCTOSYS`` because the original
+RTC sleep wrapper exists only when those configuration gates are active.
+Rust owns validation, forward progression, shadow mutation and restoration,
+complete publication, lock lifetime, sequence order, derived offset
+consistency, sleep accounting, rollback, and post-unlock timer notification.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - Timekeeper, shadow, read-base, and auxiliary layouts
+     - C embedded state, conversion fields, offset fields, sequence storage,
+       and shared ``tk_data``
+     - Retained layouts preserve the crate, binding, and readout boundary.
+       Rust reads reviewed state and owns every transition, publication, and
+       rollback decision.
+     - assignment, offset, sleep, forward, shadow, publication, failure
+       matrices, and object audits.
+   * - Raw locks, seqcount, clocksource, and scalar conversion
+     - C raw lock set, sequence operations, clocksource reads and deltas, and
+       normalized timespec and scalar conversions
+     - Retained primitives preserve lock and conversion contracts. Rust owns
+       lock lifetime, progress bounds, sequence open-close order, and
+       publication.
+     - concurrency, KASAN Native, KCSAN, PREEMPT_RT lockdep, forward, ordering
+       traces, and all-entry observation.
+   * - NTP, visibility, fast, paravirtual, and auxiliary updates
+     - C NTP transitions, VDSO, pvclock, fast monotonic and raw, and
+       auxiliary-clock callbacks
+     - Retained callbacks preserve their ABI and configuration guards. Rust
+       owns callback selection, base calculation, and invocation order.
+     - state primitives, forward and update, auxiliary-clock case, diagnostic
+       builds, and external-module ABI probes.
+   * - Timer, audit, randomness, sleep, and timezone operations
+     - C wall and boot timer notifications, audit and randomness callbacks,
+       sleep accounting, warnings, timezone access, and suspend state
+     - Retained callbacks preserve notification and diagnostic behavior. Rust
+       owns when they run and their order relative to unlock.
+     - assignment, offset, sleep, warp, ordering traces, rollback, all
+       fourteen entry failures, and final startup.
+   * - Diagnostics, failure injection, and KUnit observation
+     - C warning and logging callbacks, three global C controls, and sixteen
+       Rust observers
+     - Retained controls preserve target scope and report formats. Rust owns
+       instrumentation points, failure stages, rollback, counters, and
+       traces.
+     - focused isolation, commit rollback, four workers, all-entry
+       observation, and negative gate records.
+   * - Direct symbols, configuration, 32 helpers, and KUnit controls
+     - Rust entry module, package headers, export metadata, complete fallback
+       definitions, three C controls, sixteen Rust observers, and the KUnit
+       object
+     - Rust directly defines all fourteen entries. C retains complete
+       fallback and C-only implementations, exactly 32 helpers, and the
+       documented controls. One entry preserves its ordinary export and
+       thirteen remain internal.
+     - eight builds, object and helper audits, export checks, proprietary and
+       internal module probes, disassembly, focused tests, adjacent tests, and
+       KUnit isolation.
+
+Risk: A validation defect can accept an overflowing timespec, regress
+monotonic time, or accept a negative auxiliary time. A lock or sequence
+defect can expose a torn layout or mutate live state before serialization. An
+offset defect can desynchronize real, TAI, coarse, or boot projections. A
+progression defect can exceed clocksource bounds or break normalization. A
+publication or rollback defect can invoke callbacks in the wrong order, notify
+timers before unlock, retain a rejected shadow change, or leave an odd
+sequence. A sleep defect can accept a non-strict interval or omit a wall and
+boot notification.
+
+Exit condition: Remove a row when Rust can own the named layout or primitive
+without an opaque projection or unguarded shared access. This package exits
+only when Native and Production directly define all fourteen entries, the 32
+helpers and documented KUnit controls are the complete new C boundary, one
+ordinary export and thirteen internal entries are preserved, the
+``PM_SLEEP`` and ``RTC_HCTOSYS`` gate is intact, Fallback and C-only keep
+complete implementations, and the symbol, disassembly, ABI, focused,
+adjacent, diagnostic, documentation, and Production-boot gates pass.
