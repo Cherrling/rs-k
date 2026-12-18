@@ -183,6 +183,7 @@
 #include <linux/irq-affinity-state-rust.h>
 #include <linux/irq-domain-state-rust.h>
 #include <linux/irq-event-rust.h>
+#include <linux/irq-thread-state-rust.h>
 #include <linux/irq-resend-rust.h>
 #include <linux/irq-spurious-rust.h>
 #include <linux/irq-work-rust.h>

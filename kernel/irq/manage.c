@@ -10,6 +10,7 @@
 
 #include <linux/irq.h>
 #include <linux/irq-affinity-state-rust.h>
+#include <linux/irq-thread-state-rust.h>
 #include <linux/kthread.h>
 #include <linux/module.h>
 #include <linux/random.h>
@@ -1434,7 +1435,8 @@ static irqreturn_t irq_forced_secondary_handler(int irq, void *dev_id)
 /*
  * Check whether we need to change the affinity of the interrupt thread.
  */
-static void irq_thread_check_affinity(struct irq_desc *desc, struct irqaction *action)
+#ifndef CONFIG_RUST_IRQ_THREAD_STATE
+void irq_thread_check_affinity(struct irq_desc *desc, struct irqaction *action)
 {
 	cpumask_var_t mask;
 
@@ -1462,12 +1464,13 @@ static void irq_thread_check_affinity(struct irq_desc *desc, struct irqaction *a
 	set_cpus_allowed_ptr(current, mask);
 	free_cpumask_var(mask);
 }
+#endif
 #else
 static inline void irq_thread_check_affinity(struct irq_desc *desc, struct irqaction *action) { }
 #endif
 
-static int irq_wait_for_interrupt(struct irq_desc *desc,
-				  struct irqaction *action)
+#ifndef CONFIG_RUST_IRQ_THREAD_STATE
+int irq_wait_for_interrupt(struct irq_desc *desc, struct irqaction *action)
 {
 	for (;;) {
 		set_current_state(TASK_INTERRUPTIBLE);
@@ -1498,8 +1501,7 @@ static int irq_wait_for_interrupt(struct irq_desc *desc,
  * handler finished. unmask if the interrupt has not been disabled and
  * is marked MASKED.
  */
-static void irq_finalize_oneshot(struct irq_desc *desc,
-				 struct irqaction *action)
+void irq_finalize_oneshot(struct irq_desc *desc, struct irqaction *action)
 {
 	if (!(desc->istate & IRQS_ONESHOT) ||
 	    action->handler == irq_forced_secondary_handler)
@@ -1553,7 +1555,7 @@ out_unlock:
  * preemptible - many of them need to sleep and wait for slow busses to
  * complete.
  */
-static irqreturn_t irq_thread_fn(struct irq_desc *desc,	struct irqaction *action)
+irqreturn_t irq_thread_fn(struct irq_desc *desc, struct irqaction *action)
 {
 	irqreturn_t ret = action->thread_fn(action->irq, action->dev_id);
 
@@ -1570,7 +1572,8 @@ static irqreturn_t irq_thread_fn(struct irq_desc *desc,	struct irqaction *action
  * context. So we need to disable bh here to avoid deadlocks and other
  * side effects.
  */
-static irqreturn_t irq_forced_thread_fn(struct irq_desc *desc, struct irqaction *action)
+irqreturn_t irq_forced_thread_fn(struct irq_desc *desc,
+				 struct irqaction *action)
 {
 	irqreturn_t ret;
 
@@ -1614,7 +1617,7 @@ static void __irq_thread_dtor(struct irqaction *action)
 	irq_finalize_oneshot(desc, action);
 }
 
-static void irq_thread_dtor(struct callback_head *work)
+void irq_thread_dtor(struct callback_head *work)
 {
 	struct irqaction *action = container_of(work, struct irqaction, thread_dtor);
 
@@ -1622,7 +1625,7 @@ static void irq_thread_dtor(struct callback_head *work)
 	clear_and_wake_up_bit(IRQTF_EXIT_WORK, &action->thread_flags);
 }
 
-static void irq_wake_secondary(struct irq_desc *desc, struct irqaction *action)
+void irq_wake_secondary(struct irq_desc *desc, struct irqaction *action)
 {
 	struct irqaction *secondary = action->secondary;
 
@@ -1636,8 +1639,7 @@ static void irq_wake_secondary(struct irq_desc *desc, struct irqaction *action)
 /*
  * Internal function to notify that a interrupt thread is ready.
  */
-static void irq_thread_set_ready(struct irq_desc *desc,
-				 struct irqaction *action)
+void irq_thread_set_ready(struct irq_desc *desc, struct irqaction *action)
 {
 	set_bit(IRQTF_READY, &action->thread_flags);
 	wake_up(&desc->wait_for_threads);
@@ -1647,8 +1649,8 @@ static void irq_thread_set_ready(struct irq_desc *desc,
  * Internal function to wake up a interrupt thread and wait until it is
  * ready.
  */
-static void wake_up_and_wait_for_irq_thread_ready(struct irq_desc *desc,
-						  struct irqaction *action)
+void wake_up_and_wait_for_irq_thread_ready(struct irq_desc *desc,
+					   struct irqaction *action)
 {
 	if (!action || !action->thread)
 		return;
@@ -1661,7 +1663,7 @@ static void wake_up_and_wait_for_irq_thread_ready(struct irq_desc *desc,
 /*
  * Interrupt handler thread
  */
-static int irq_thread(void *data)
+int irq_thread(void *data)
 {
 	struct irqaction *action = data;
 	struct irq_desc *desc = irq_to_desc(action->irq);
@@ -1728,9 +1730,11 @@ void irq_wake_thread(unsigned int irq, void *dev_id)
 		}
 	}
 }
+#endif
 EXPORT_SYMBOL_GPL(irq_wake_thread);
 
-static int irq_setup_forced_threading(struct irqaction *new)
+#ifndef CONFIG_RUST_IRQ_THREAD_STATE
+int irq_setup_forced_threading(struct irqaction *new)
 {
 	if (!force_irqthreads())
 		return 0;
@@ -1768,6 +1772,513 @@ static int irq_setup_forced_threading(struct irqaction *new)
 	new->handler = irq_default_primary_handler;
 	return 0;
 }
+#endif
+
+#ifdef CONFIG_RUST_IRQ_THREAD_STATE
+
+struct irq_desc *rust_helper_irq_thread_state_desc(unsigned int irq)
+{
+	return irq_to_desc(irq);
+}
+
+struct irq_desc *
+rust_helper_irq_thread_state_action_desc(const struct irqaction *action)
+{
+	return irq_to_desc(action->irq);
+}
+
+bool rust_helper_irq_thread_state_desc_per_cpu_devid(struct irq_desc *desc)
+{
+	return irq_settings_is_per_cpu_devid(desc);
+}
+
+bool rust_helper_irq_thread_state_action_is_forced_secondary(
+	const struct irqaction *action)
+{
+	return action->handler == irq_forced_secondary_handler;
+}
+
+bool rust_helper_irq_thread_state_action_is_default_primary(
+	const struct irqaction *action)
+{
+	return action->handler == irq_default_primary_handler;
+}
+
+bool rust_helper_irq_thread_state_action_has_handler(
+	const struct irqaction *action)
+{
+	return action->handler;
+}
+
+bool rust_helper_irq_thread_state_action_has_thread_fn(
+	const struct irqaction *action)
+{
+	return action->thread_fn;
+}
+
+struct irqaction *
+rust_helper_irq_thread_state_action_secondary(const struct irqaction *action)
+{
+	return action->secondary;
+}
+
+void rust_helper_irq_thread_state_set_action_secondary(
+	struct irqaction *action, struct irqaction *secondary)
+{
+	action->secondary = secondary;
+}
+
+struct irqaction *
+rust_helper_irq_thread_state_action_next(const struct irqaction *action)
+{
+	return action->next;
+}
+
+void *rust_helper_irq_thread_state_action_dev_id(const struct irqaction *action)
+{
+	return action->dev_id;
+}
+
+struct task_struct *
+rust_helper_irq_thread_state_action_thread(const struct irqaction *action)
+{
+	return action->thread;
+}
+
+void rust_helper_irq_thread_state_set_action_thread(struct irqaction *action,
+						    struct task_struct *thread)
+{
+	action->thread = thread;
+}
+
+unsigned int
+rust_helper_irq_thread_state_action_flags(const struct irqaction *action)
+{
+	return action->flags;
+}
+
+void rust_helper_irq_thread_state_action_add_oneshot(struct irqaction *action)
+{
+	action->flags |= IRQF_ONESHOT;
+}
+
+unsigned long
+rust_helper_irq_thread_state_action_thread_mask(const struct irqaction *action)
+{
+	return action->thread_mask;
+}
+
+irqreturn_t
+rust_helper_irq_thread_state_call_thread_fn(struct irqaction *action)
+{
+	return action->thread_fn(action->irq, action->dev_id);
+}
+
+void rust_helper_irq_thread_state_set_default_primary_handler(
+	struct irqaction *action)
+{
+	action->handler = irq_default_primary_handler;
+}
+
+void rust_helper_irq_thread_state_move_handler_to_thread_fn(
+	struct irqaction *action)
+{
+	action->thread_fn = action->handler;
+}
+
+bool rust_helper_irq_thread_state_action_test_and_clear_affinity(
+	struct irqaction *action)
+{
+	return test_and_clear_bit(IRQTF_AFFINITY, &action->thread_flags);
+}
+
+void rust_helper_irq_thread_state_action_set_affinity(struct irqaction *action)
+{
+	set_bit(IRQTF_AFFINITY, &action->thread_flags);
+}
+
+void rust_helper_irq_thread_state_action_set_forced_thread(
+	struct irqaction *action)
+{
+	set_bit(IRQTF_FORCED_THREAD, &action->thread_flags);
+}
+
+bool rust_helper_irq_thread_state_action_test_and_clear_runthread(
+	struct irqaction *action)
+{
+	return test_and_clear_bit(IRQTF_RUNTHREAD, &action->thread_flags);
+}
+
+bool rust_helper_irq_thread_state_action_test_runthread(
+	const struct irqaction *action)
+{
+	return test_bit(IRQTF_RUNTHREAD, &action->thread_flags);
+}
+
+bool rust_helper_irq_thread_state_action_test_forced_thread(
+	const struct irqaction *action)
+{
+	return test_bit(IRQTF_FORCED_THREAD, &action->thread_flags);
+}
+
+void rust_helper_irq_thread_state_action_set_ready(struct irqaction *action)
+{
+	set_bit(IRQTF_READY, &action->thread_flags);
+}
+
+void rust_helper_irq_thread_state_action_set_exit_work(struct irqaction *action)
+{
+	set_bit(IRQTF_EXIT_WORK, &action->thread_flags);
+}
+
+void rust_helper_irq_thread_state_action_clear_wake_exit_work(
+	struct irqaction *action)
+{
+	clear_and_wake_up_bit(IRQTF_EXIT_WORK, &action->thread_flags);
+}
+
+struct irqaction *
+rust_helper_irq_thread_state_desc_first_action(const struct irq_desc *desc)
+{
+	return desc->action;
+}
+
+bool rust_helper_irq_thread_state_desc_has_oneshot(const struct irq_desc *desc)
+{
+	return desc->istate & IRQS_ONESHOT;
+}
+
+bool rust_helper_irq_thread_state_desc_inprogress(struct irq_desc *desc)
+{
+	return irqd_irq_inprogress(&desc->irq_data);
+}
+
+bool rust_helper_irq_thread_state_desc_irq_disabled(struct irq_desc *desc)
+{
+	return irqd_irq_disabled(&desc->irq_data);
+}
+
+bool rust_helper_irq_thread_state_desc_irq_masked(struct irq_desc *desc)
+{
+	return irqd_irq_masked(&desc->irq_data);
+}
+
+void rust_helper_irq_thread_state_desc_clear_oneshot(struct irq_desc *desc,
+						     unsigned long mask)
+{
+	desc->threads_oneshot &= ~mask;
+}
+
+bool rust_helper_irq_thread_state_desc_oneshot_empty(const struct irq_desc *desc)
+{
+	return !desc->threads_oneshot;
+}
+
+void rust_helper_irq_thread_state_desc_inc_threads_handled(struct irq_desc *desc)
+{
+	atomic_inc(&desc->threads_handled);
+}
+
+bool rust_helper_irq_thread_state_desc_dec_threads_active(struct irq_desc *desc)
+{
+	return atomic_dec_and_test(&desc->threads_active);
+}
+
+void rust_helper_irq_thread_state_desc_wake_thread_waiters(struct irq_desc *desc)
+{
+	wake_up(&desc->wait_for_threads);
+}
+
+void rust_helper_irq_thread_state_desc_wait_thread_ready(
+	struct irq_desc *desc, const struct irqaction *action)
+{
+	wait_event(desc->wait_for_threads,
+		   test_bit(IRQTF_READY, &action->thread_flags));
+}
+
+void rust_helper_irq_thread_state_desc_unmask_threaded(struct irq_desc *desc)
+{
+	unmask_threaded_irq(desc);
+}
+
+void rust_helper_irq_thread_state_chip_bus_lock(struct irq_desc *desc)
+{
+	chip_bus_lock(desc);
+}
+
+void rust_helper_irq_thread_state_chip_bus_sync_unlock(struct irq_desc *desc)
+{
+	chip_bus_sync_unlock(desc);
+}
+
+void rust_helper_irq_thread_state_cpu_relax(void)
+{
+	cpu_relax();
+}
+
+void rust_helper_irq_thread_state_lock_desc_irqsave(struct irq_desc *desc,
+						    unsigned long *flags)
+{
+	raw_spin_lock_irqsave(&desc->lock, *flags);
+}
+
+void rust_helper_irq_thread_state_unlock_desc_irqrestore(struct irq_desc *desc,
+							 unsigned long flags)
+{
+	raw_spin_unlock_irqrestore(&desc->lock, flags);
+}
+
+void rust_helper_irq_thread_state_lock_desc_irq(struct irq_desc *desc)
+{
+	raw_spin_lock_irq(&desc->lock);
+}
+
+void rust_helper_irq_thread_state_unlock_desc_irq(struct irq_desc *desc)
+{
+	raw_spin_unlock_irq(&desc->lock);
+}
+
+bool rust_helper_irq_thread_state_kthread_should_stop(void)
+{
+	return kthread_should_stop();
+}
+
+void rust_helper_irq_thread_state_set_current_interruptible(void)
+{
+	set_current_state(TASK_INTERRUPTIBLE);
+}
+
+void rust_helper_irq_thread_state_set_current_running(void)
+{
+	__set_current_state(TASK_RUNNING);
+}
+
+void rust_helper_irq_thread_state_schedule(void)
+{
+	schedule();
+}
+
+void rust_helper_irq_thread_state_local_bh_disable(void)
+{
+	local_bh_disable();
+}
+
+void rust_helper_irq_thread_state_local_bh_enable(void)
+{
+	local_bh_enable();
+}
+
+void rust_helper_irq_thread_state_local_irq_disable(void)
+{
+	local_irq_disable();
+}
+
+void rust_helper_irq_thread_state_local_irq_enable(void)
+{
+	local_irq_enable();
+}
+
+bool rust_helper_irq_thread_state_force_irqthreads(void)
+{
+	return force_irqthreads();
+}
+
+void rust_helper_irq_thread_state_sched_fifo(void)
+{
+	sched_set_fifo(current);
+}
+
+void rust_helper_irq_thread_state_sched_fifo_secondary(void)
+{
+	sched_set_fifo_secondary(current);
+}
+
+bool rust_helper_irq_thread_state_refresh_thread_affinity(struct irq_desc *desc)
+{
+	cpumask_var_t mask;
+
+	if (!alloc_cpumask_var(&mask, GFP_KERNEL))
+		return false;
+
+	scoped_guard(raw_spinlock_irq, &desc->lock) {
+		const struct cpumask *effective;
+
+		effective =
+			irq_data_get_effective_affinity_mask(&desc->irq_data);
+		cpumask_copy(mask, effective);
+	}
+
+	set_cpus_allowed_ptr(current, mask);
+	free_cpumask_var(mask);
+	return true;
+}
+
+bool rust_helper_irq_thread_state_current_exiting(void)
+{
+	return current->flags & PF_EXITING;
+}
+
+void rust_helper_irq_thread_state_warn_unexpected_dtor(void)
+{
+	WARN_ON_ONCE(1);
+}
+
+void rust_helper_irq_thread_state_report_dying_action(
+	const struct irqaction *action)
+{
+	pr_err("exiting task \"%s\" (%d) is an active IRQ thread (irq %d)\n",
+	       current->comm, current->pid, action->irq);
+}
+
+void rust_helper_irq_thread_state_warn_no_secondary(void)
+{
+	WARN_ON_ONCE(1);
+}
+
+void rust_helper_irq_thread_state_warn_per_cpu_devid(void)
+{
+	WARN_ON_ONCE(1);
+}
+
+void rust_helper_irq_thread_state_init_dtor_work(struct irqaction *action)
+{
+	init_task_work(&action->thread_dtor, irq_thread_dtor);
+}
+
+void rust_helper_irq_thread_state_task_work_add(struct irqaction *action)
+{
+	task_work_add(current, &action->thread_dtor, TWA_NONE);
+}
+
+void rust_helper_irq_thread_state_task_work_cancel_dtor_current(void)
+{
+	task_work_cancel_func(current, irq_thread_dtor);
+}
+
+struct irqaction *
+rust_helper_irq_thread_state_task_work_action(const struct callback_head *work)
+{
+	return container_of(work, struct irqaction, thread_dtor);
+}
+
+void rust_helper_irq_thread_state_wake_task(struct task_struct *task)
+{
+	wake_up_process(task);
+}
+
+struct task_struct *
+rust_helper_irq_thread_state_create_thread_primary(struct irqaction *action,
+						   unsigned int irq, int *err)
+{
+	struct task_struct *thread;
+
+	thread = kthread_create(irq_thread, action, "irq/%d-%s", irq,
+				action->name);
+
+	if (IS_ERR(thread)) {
+		*err = PTR_ERR(thread);
+		return NULL;
+	}
+
+	*err = 0;
+	return thread;
+}
+
+struct task_struct *
+rust_helper_irq_thread_state_create_thread_secondary(struct irqaction *action,
+						     unsigned int irq, int *err)
+{
+	struct task_struct *thread;
+
+	thread = kthread_create(irq_thread, action, "irq/%d-s-%s", irq,
+				action->name);
+
+	if (IS_ERR(thread)) {
+		*err = PTR_ERR(thread);
+		return NULL;
+	}
+
+	*err = 0;
+	return thread;
+}
+
+void rust_helper_irq_thread_state_get_task_ref(struct task_struct *task)
+{
+	get_task_struct(task);
+}
+
+void rust_helper_irq_thread_state_bind_thread(struct task_struct *task)
+{
+	kthread_bind_mask(task, cpu_possible_mask);
+}
+
+struct irqaction *rust_helper_irq_thread_state_alloc_secondary_action(void)
+{
+	return kzalloc_obj(struct irqaction);
+}
+
+void rust_helper_irq_thread_state_init_secondary_action(
+	struct irqaction *secondary, const struct irqaction *source)
+{
+	secondary->handler = irq_forced_secondary_handler;
+	secondary->thread_fn = source->thread_fn;
+	secondary->dev_id = source->dev_id;
+	secondary->irq = source->irq;
+	secondary->name = source->name;
+}
+
+void rust_helper_irq_thread_state_stop_thread_put(struct task_struct *thread)
+{
+	kthread_stop_put(thread);
+}
+
+void rust_helper_irq_thread_state_wait_exit_work(struct irqaction *action)
+{
+	wait_on_bit(&action->thread_flags, IRQTF_EXIT_WORK,
+		    TASK_UNINTERRUPTIBLE);
+}
+
+#endif /* CONFIG_RUST_IRQ_THREAD_STATE */
+
+#ifdef CONFIG_IRQ_THREAD_STATE_KUNIT_TEST
+
+static bool irq_thread_state_test_prefix(const char *name)
+{
+	return name && !strncmp(name, "w7-ithread-", 11);
+}
+
+bool irq_thread_state_test_active_action(const struct irqaction *action)
+{
+	return action && irq_thread_state_test_prefix(action->name);
+}
+
+bool irq_thread_state_test_active_desc(const struct irq_desc *desc)
+{
+	return desc && desc->irq_data.chip &&
+	       irq_thread_state_test_prefix(desc->irq_data.chip->name);
+}
+
+void irq_thread_state_test_set_force(bool enable)
+{
+#if defined(CONFIG_IRQ_FORCED_THREADING) && !defined(CONFIG_PREEMPT_RT)
+	if (enable)
+		static_branch_enable(&force_irqthreads_key);
+	else
+		static_branch_disable(&force_irqthreads_key);
+#else
+	(void)enable;
+#endif
+}
+
+void irq_thread_state_test_set_exiting(bool exiting)
+{
+	if (exiting)
+		current->flags |= PF_EXITING;
+	else
+		current->flags &= ~PF_EXITING;
+}
+
+#endif /* CONFIG_IRQ_THREAD_STATE_KUNIT_TEST */
 
 static int irq_request_resources(struct irq_desc *desc)
 {
@@ -1819,8 +2330,8 @@ static void irq_nmi_teardown(struct irq_desc *desc)
 		c->irq_nmi_teardown(d);
 }
 
-static int
-setup_irq_thread(struct irqaction *new, unsigned int irq, bool secondary)
+#ifndef CONFIG_RUST_IRQ_THREAD_STATE
+int setup_irq_thread(struct irqaction *new, unsigned int irq, bool secondary)
 {
 	struct task_struct *t;
 
@@ -1860,6 +2371,7 @@ setup_irq_thread(struct irqaction *new, unsigned int irq, bool secondary)
 
 	return 0;
 }
+#endif
 
 static bool valid_percpu_irqaction(struct irqaction *old, struct irqaction *new)
 {
@@ -2273,11 +2785,13 @@ out_mput:
 	return ret;
 }
 
-static void irq_stop_thread(struct irqaction *action)
+#ifndef CONFIG_RUST_IRQ_THREAD_STATE
+void irq_stop_thread(struct irqaction *action)
 {
 	kthread_stop_put(action->thread);
 	wait_on_bit(&action->thread_flags, IRQTF_EXIT_WORK, TASK_UNINTERRUPTIBLE);
 }
+#endif
 
 /*
  * Internal function to unregister an irqaction - used to free

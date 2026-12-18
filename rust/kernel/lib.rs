@@ -321,6 +321,8 @@ pub mod irq;
 mod irq_descriptor;
 #[cfg(CONFIG_RUST_IRQ_AFFINITY_STATE)]
 mod irq_affinity_state;
+#[cfg(CONFIG_RUST_IRQ_THREAD_STATE)]
+mod irq_thread_state;
 #[cfg(CONFIG_RUST_IRQ_DOMAIN_STATE)]
 mod irq_domain_state;
 #[cfg(CONFIG_RUST_IRQ_EVENT)]

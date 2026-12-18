@@ -201,7 +201,7 @@ clock selection.
      - Complete
    * - ``irq-thread-state``
      - Threaded-interrupt wakeup, completion, and teardown state
-     - Pending
+     - Complete
    * - ``clockevent-state``
      - Clock-event programming, broadcast, and replacement state
      - Pending

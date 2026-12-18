@@ -2925,6 +2925,28 @@ rust_unexported_symbols := \
 	rust_irq_affinity_state_test_count \
 	rust_irq_affinity_state_test_state_clear \
 	rust_irq_affinity_state_test_observe_all \
+	irq_wake_thread \
+	irq_thread \
+	irq_wait_for_interrupt \
+	irq_thread_check_affinity \
+	irq_thread_fn \
+	irq_forced_thread_fn \
+	irq_finalize_oneshot \
+	irq_wake_secondary \
+	irq_thread_set_ready \
+	wake_threads_waitq \
+	wake_up_and_wait_for_irq_thread_ready \
+	irq_setup_forced_threading \
+	setup_irq_thread \
+	irq_thread_dtor \
+	irq_stop_thread \
+	rust_irq_thread_state_test_reset \
+	rust_irq_thread_state_test_fail_next \
+	rust_irq_thread_state_test_fail_stage \
+	rust_irq_thread_state_test_failures \
+	rust_irq_thread_state_test_count \
+	rust_irq_thread_state_test_state_clear \
+	rust_irq_thread_state_test_observe_all \
 	swake_up_all_locked \
 	__prepare_to_swait \
 	__finish_swait \

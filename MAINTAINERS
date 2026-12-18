@@ -13966,9 +13966,11 @@ F:	Documentation/rust/native-wave5-irq-descriptor-action-state.rst
 F:	Documentation/rust/native-wave5-irq-resend-spurious-state.rst
 F:	Documentation/rust/native-wave5-irq-work-delivery-state.rst
 F:	Documentation/rust/native-wave7-irq-affinity-state.rst
+F:	Documentation/rust/native-wave7-irq-thread-state.rst
 F:	Documentation/rust/native-wave7-stage-e.rst
 F:	include/linux/group_cpus.h
 F:	include/linux/irq-affinity-state-rust.h
+F:	include/linux/irq-thread-state-rust.h
 F:	include/linux/irq.h
 F:	include/linux/irqhandler.h
 F:	include/linux/irqnr.h
@@ -13976,7 +13978,9 @@ F:	include/linux/irqreturn.h
 F:	kernel/irq/
 F:	lib/group_cpus.c
 F:	lib/tests/irq_affinity_state_kunit.c
+F:	lib/tests/irq_thread_state_kunit.c
 F:	rust/kernel/irq_affinity_state.rs
+F:	rust/kernel/irq_thread_state.rs
 
 IRQCHIP DRIVERS
 M:	Thomas Gleixner <tglx@kernel.org>

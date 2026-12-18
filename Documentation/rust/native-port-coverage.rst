@@ -13442,6 +13442,68 @@ Native IRQ affinity state
   object, symbol, ABI, disassembly, documentation, and production-boot
   evidence.
 
+Native IRQ thread state
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-wave7-irq-thread-state`.
+
+  Rust directly defines ``irq_wake_thread()``, ``irq_thread()``,
+  ``irq_wait_for_interrupt()``, ``irq_thread_check_affinity()``,
+  ``irq_thread_fn()``, ``irq_forced_thread_fn()``,
+  ``irq_finalize_oneshot()``, ``irq_wake_secondary()``,
+  ``irq_thread_set_ready()``, ``wake_threads_waitq()``,
+  ``wake_up_and_wait_for_irq_thread_ready()``,
+  ``irq_setup_forced_threading()``, ``setup_irq_thread()``,
+  ``irq_thread_dtor()``, and ``irq_stop_thread()``. The module owns action
+  selection, dispatch, forced setup, secondary publication, thread creation
+  and binding, deferred affinity, readiness, wake and stop draining, forced
+  context, oneshot completion, active-count release, abnormal exit cleanup,
+  and final stop.
+
+  C retains IRQ descriptor, data, action, thread, waitqueue, thread-mask,
+  task-work, and callback layouts, descriptor lookup, locks, counters,
+  kthread and task-reference operations, binding, scheduler operations, task
+  work, context control, diagnostics, and complete fallback bodies. This
+  package adds 77 narrow helpers under
+  ``include/linux/irq-thread-state-rust.h``. It also adds four C KUnit
+  controls and seven Rust KUnit observers outside the production helper
+  count. Native, KASAN Native, KCSAN, PREEMPT_RT, and Production Rust
+  objects define all fifteen entries. Their C objects define none of the
+  entries and retain exactly 77 helpers. Fallback, non-direct KASAN, and
+  C-only retain all fifteen complete C implementations and zero package
+  helpers. One entry preserves its GPL export class and fourteen entries
+  remain internal.
+
+  Test: Native, KASAN Native, KCSAN, and PREEMPT_RT with lockdep passed 48
+  focused cases across SMP1 and SMP4 with no diagnostic report. Temporary
+  KUnit configurations for Fallback and C-only passed 12 applicable cases
+  across SMP1 and SMP4. Native SMP4 passed 132 adjacent cases across eighteen
+  completion, wait, workqueue, RCU, stop-machine, per-CPU rwsem, and IRQ
+  suites. Six external probe builds resolved the one GPL entry on Native,
+  Fallback, and Production and rejected all fourteen internal entries in
+  modpost. Production, Fallback, C-only, and KASAN final startup checks
+  passed eight starts at SMP1 and SMP4 with only the expected missing-root
+  panic. Native, Fallback, C-only, KASAN, KASAN Native, KCSAN, PREEMPT_RT,
+  and Production passed final ``W=1`` package-object builds. Package objects
+  passed strict 2048-byte KASAN builds. Final KASAN images used a 4096-byte
+  threshold for two existing unrelated stack-frame limits.
+
+  Risk: A wake defect can skip or select the wrong action, scan past the first
+  match, or wake an IRQ thread without a valid active count. A setup defect
+  can lose a task reference, bind in the wrong order, publish a secondary
+  action early, or clear a deferred affinity retry. A wait defect can lose a
+  final stop-time run or return in the wrong task state. A oneshot defect can
+  clear another action mask, retry during a hard handler, or unmask a live
+  mask. A forced-context defect can leak interrupts or bottom-half state. An
+  abnormal-exit defect can suppress cleanup, retain an active count, or clear
+  exit-work early. A lock defect can hold the descriptor lock across
+  scheduling, callback, or task-work work. The exit condition is fifteen
+  direct Rust definitions, no Native or Production C definitions, 77
+  documented helpers, four KUnit controls, one preserved GPL export, fourteen
+  internal entries, complete fallbacks, and clean focused, adjacent,
+  diagnostic, object, symbol, ABI, disassembly, documentation, and
+  production-boot evidence.
+
 Pending inventory
 -----------------
 

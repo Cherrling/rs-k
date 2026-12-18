@@ -529,6 +529,24 @@ completed closures. An open adapter is not counted as a direct native entry.
        helpers plus three KUnit controls. Fallback, non-direct KASAN, and
        C-only retain complete C implementations. Six entries preserve their
        GPL exports and six entries remain internal without module exports.
+   * - Threaded IRQ state (closed)
+     - ``irq_wake_thread()``, ``irq_thread()``,
+       ``irq_wait_for_interrupt()``, ``irq_thread_check_affinity()``,
+       ``irq_thread_fn()``, ``irq_forced_thread_fn()``,
+       ``irq_finalize_oneshot()``, ``irq_wake_secondary()``,
+       ``irq_thread_set_ready()``, ``wake_threads_waitq()``,
+       ``wake_up_and_wait_for_irq_thread_ready()``,
+       ``irq_setup_forced_threading()``, ``setup_irq_thread()``,
+       ``irq_thread_dtor()``, and ``irq_stop_thread()``.
+     - Wave 7 directly defines all fifteen production entries. Rust owns
+       action selection, dispatch, forced setup, secondary publication,
+       thread creation and binding, deferred affinity reconciliation, wait and
+       stop draining, forced context, oneshot completion, active-count
+       release, abnormal exit recovery, and final stop. Native and Production
+       C objects have no selected entry and retain 77 narrow helpers plus four
+       KUnit controls. Fallback, non-direct KASAN, and C-only retain complete
+       C implementations. One entry preserves a GPL export and fourteen
+       entries remain internal without module exports.
    * - Signal control
      - Inline ``signal_wake_up()``, ``ptrace_signal_wake_up()``,
        ``retarget_shared_pending()``, and ``synchronize_group_exit()``.

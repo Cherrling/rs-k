@@ -1048,6 +1048,23 @@ config RUST_IRQ_AFFINITY_STATE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_IRQ_THREAD_STATE
+	bool "Rust implementation of threaded IRQ lifecycle state"
+	depends on RUST && SMP && IRQ_DOMAIN
+	default y
+	help
+	  Use Rust to directly define threaded-IRQ creation, readiness, wait,
+	  wake, normal and forced execution, secondary-action dispatch, oneshot
+	  completion, abnormal exit cleanup, and final stop.
+
+	  Rust owns every threaded-IRQ state transition and ordering rule. C
+	  retains IRQ descriptor and action layouts, locks, waitqueues, kthread
+	  creation and references, masks, callbacks, scheduler operations,
+	  task-work primitives, diagnostics, and complete fallback definitions.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_PERCPU_RWSEM_STATE
 	bool "Rust implementation of per-CPU rw_semaphore state"
 	depends on RUST

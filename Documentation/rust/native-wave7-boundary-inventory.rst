@@ -2118,3 +2118,100 @@ helpers and three KUnit controls are the complete new C boundary, six entries
 preserve GPL exports and six remain internal, Fallback and C-only retain
 complete implementations, and the symbol, disassembly, ABI, focused, adjacent,
 diagnostic, documentation, and Production-boot gates pass.
+
+Native IRQ thread state
+-----------------------
+
+:doc:`native-wave7-irq-thread-state` directly defines
+``irq_wake_thread()``, ``irq_thread()``, ``irq_wait_for_interrupt()``,
+``irq_thread_check_affinity()``, ``irq_thread_fn()``,
+``irq_forced_thread_fn()``, ``irq_finalize_oneshot()``,
+``irq_wake_secondary()``, ``irq_thread_set_ready()``,
+``wake_threads_waitq()``, ``wake_up_and_wait_for_irq_thread_ready()``,
+``irq_setup_forced_threading()``, ``setup_irq_thread()``,
+``irq_thread_dtor()``, and ``irq_stop_thread()``.
+
+Rust owns action selection, dispatch, forced setup, secondary publication,
+thread creation and binding, deferred affinity reconciliation, readiness,
+wake and stop draining, forced context, oneshot completion, active-count
+release, abnormal exit recovery, and final stop.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - IRQ descriptor, IRQ data, action, thread, waitqueue, thread-mask, and
+       task-work layouts
+     - C embedded state fields, list links, callback pointers, waitqueues,
+       thread masks, task references, and embedded task-work storage
+     - Retained layouts preserve the crate and callback boundary. Rust reads
+       reviewed state and owns selection, publication, ordering, completion,
+       recovery, and release decisions.
+     - oneshot, forced, concurrency, all-entry observation, entry and progress
+       failures, four workers, KASAN Native, KCSAN, and PREEMPT_RT lockdep.
+   * - Action flags, handlers, device identifiers, and descriptor state
+     - C action flag tests and updates, callback presence and role queries,
+       device identifiers, descriptor relation, state queries, and counter
+       operations
+     - Retained accessors project reviewed fields. Rust owns every transition
+       condition, role decision, callback choice, result conversion, and
+       rollback path.
+     - oneshot, forced setup, public wake, secondary dispatch, all-entry
+       observation, failure matrices, and object audits.
+   * - Thread creation, references, binding, scheduling, and stop
+     - C kthread creation, task-reference acquisition and release, CPU binding,
+       FIFO policy selection, task wake, stop-and-put, and exit-work wait
+     - Retained operations preserve the task lifetime and scheduler contract.
+       Rust owns creation ordering, error propagation, reference publication,
+       binding order, deferred retry, and final wait.
+     - thread setup, readiness, stop, abnormal exit, concurrency, four workers,
+       KASAN Native, KCSAN, and PREEMPT_RT lockdep.
+   * - Descriptor locks, chip bus locks, oneshot masks, and active counters
+     - C raw descriptor lock variants, chip bus lock and synchronization,
+       oneshot mask reads and writes, active and wake counters, progress,
+       disabled and masked queries, wake, and unmask
+     - Retained primitives enforce lock order and mask ownership. Rust owns
+       retry, preservation, decrement-and-wake, final unmask, and completion
+       order.
+     - oneshot completion, abnormal exit, public wake, active release,
+       progress failures, concurrency, four workers, and diagnostic configs.
+   * - Callback invocation, task work, current context, and diagnostics
+     - C thread callback invocation, bottom-half and local-IRQ control,
+       kthread stop query, current-state transitions, scheduling, current task
+       flags, task-work operations, affinity reconciliation, and report
+       callbacks
+     - Retained primitives preserve callback and task context contracts. Rust
+       owns invocation order, context brackets, task-work lifetime, exit
+       recovery, and diagnostic decisions.
+     - forced execution, abnormal exit, task-work observation, public wake,
+       entry and progress failures, four workers, and diagnostic configurations.
+   * - Direct symbols, configuration, 77 helpers, and KUnit controls
+     - Rust entry module, C declarations, export metadata, complete fallback
+       bodies, four C test controls, seven Rust observers, and the KUnit object
+     - Rust directly defines all fifteen entries. C retains complete fallback
+       and C-only implementations, exactly 77 helpers, and four controls. One
+       entry preserves GPL export and fourteen remain internal.
+     - eight builds, object and helper audits, export checks, external-module
+       probes, disassembly, focused tests, adjacent tests, and KUnit isolation.
+
+Risk: A wake defect can skip or select the wrong action, scan past the first
+match, or wake an IRQ thread without a valid active count. A setup defect can
+lose a task reference, bind in the wrong order, publish a secondary action
+early, or clear a deferred affinity retry. A wait defect can lose a final
+stop-time run or return in the wrong task state. A oneshot defect can clear
+another action mask, retry while a hard handler runs, or unmask a live mask.
+A forced-context defect can leak interrupts or bottom-half state. An
+abnormal-exit defect can suppress cleanup, retain an active count, or clear
+exit-work early. A lock-order defect can retain the descriptor lock across
+scheduling, callback, or task-work work.
+
+Exit condition: Remove a row when Rust can own the named layout or primitive
+without an opaque projection or unguarded shared access. This package exits
+only when Native and Production directly define all fifteen entries, the 77
+helpers and four KUnit controls are the complete new C boundary, one entry
+preserves a GPL export and fourteen remain internal, Fallback and C-only keep
+complete implementations, and the symbol, disassembly, ABI, focused, adjacent,
+diagnostic, documentation, and Production-boot gates pass.
