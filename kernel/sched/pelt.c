@@ -24,7 +24,9 @@
  *  Author: Vincent Guittot <vincent.guittot@linaro.org>
  */
 #include "pelt.h"
+#include <linux/sched-rust.h>
 
+#ifndef CONFIG_RUST_SCHED_PELT_STATE
 /*
  * Approximate:
  *   val * y^n,    where y^32 ~= 0.5 (~1 scheduling period)
@@ -488,3 +490,192 @@ bool update_other_load_avgs(struct rq *rq)
 		update_hw_load_avg(rq_clock_task(rq), rq, hw_pressure) |
 		update_irq_load_avg(rq, 0);
 }
+#else /* CONFIG_RUST_SCHED_PELT_STATE */
+
+unsigned long rust_helper_sched_pelt_se_weight(const struct sched_entity *se)
+{
+	return se_weight((struct sched_entity *)se);
+}
+
+unsigned long rust_helper_sched_pelt_se_runnable(const struct sched_entity *se)
+{
+	return (unsigned long)se_runnable((struct sched_entity *)se);
+}
+
+unsigned long rust_helper_sched_pelt_scale_load_down(unsigned long weight)
+{
+	return scale_load_down(weight);
+}
+
+bool rust_helper_sched_pelt_entity_is_task(const struct sched_entity *se)
+{
+	return entity_is_task((struct sched_entity *)se);
+}
+
+bool rust_helper_sched_pelt_util_est_enabled(void)
+{
+	return sched_feat(UTIL_EST);
+}
+
+struct sched_avg *rust_helper_sched_pelt_cfs_avg(struct cfs_rq *cfs_rq)
+{
+	return &cfs_rq->avg;
+}
+
+unsigned long
+rust_helper_sched_pelt_cfs_load_weight(const struct cfs_rq *cfs_rq)
+{
+	return scale_load_down(cfs_rq->load.weight);
+}
+
+unsigned long
+rust_helper_sched_pelt_cfs_h_nr_runnable(const struct cfs_rq *cfs_rq)
+{
+	return cfs_rq->h_nr_runnable;
+}
+
+bool rust_helper_sched_pelt_cfs_running(const struct cfs_rq *cfs_rq)
+{
+	return cfs_rq->h_curr;
+}
+
+bool rust_helper_sched_pelt_se_running(const struct cfs_rq *cfs_rq,
+				       const struct sched_entity *se)
+{
+	return cfs_rq->h_curr == se;
+}
+
+struct sched_avg *rust_helper_sched_pelt_rq_avg_rt(struct rq *rq)
+{
+	return &rq->avg_rt;
+}
+
+struct sched_avg *rust_helper_sched_pelt_rq_avg_dl(struct rq *rq)
+{
+	return &rq->avg_dl;
+}
+
+#ifdef CONFIG_SCHED_HW_PRESSURE
+struct sched_avg *rust_helper_sched_pelt_rq_avg_hw(struct rq *rq)
+{
+	return &rq->avg_hw;
+}
+#endif
+
+#ifdef CONFIG_HAVE_SCHED_AVG_IRQ
+struct sched_avg *rust_helper_sched_pelt_rq_avg_irq(struct rq *rq)
+{
+	return &rq->avg_irq;
+}
+#endif
+
+bool rust_helper_sched_pelt_rq_runs_rt(const struct rq *rq)
+{
+	return rq->donor->sched_class == &rt_sched_class;
+}
+
+bool rust_helper_sched_pelt_rq_runs_dl(const struct rq *rq)
+{
+	return rq->donor->sched_class == &dl_sched_class;
+}
+
+u64 rust_helper_sched_pelt_rq_clock_pelt(struct rq *rq)
+{
+	return rq_clock_pelt(rq);
+}
+
+u64 rust_helper_sched_pelt_rq_clock_task(struct rq *rq)
+{
+	return rq_clock_task(rq);
+}
+
+u64 rust_helper_sched_pelt_rq_clock(struct rq *rq)
+{
+	return rq_clock(rq);
+}
+
+u64 rust_helper_sched_pelt_rq_hw_pressure(const struct rq *rq)
+{
+	return arch_scale_hw_pressure(cpu_of((struct rq *)rq));
+}
+
+u64 rust_helper_sched_pelt_rq_irq_time(const struct rq *rq, u64 running)
+{
+	running = cap_scale(running,
+			    arch_scale_freq_capacity(cpu_of((struct rq *)rq)));
+	running = cap_scale(running,
+			    arch_scale_cpu_capacity(cpu_of((struct rq *)rq)));
+	return running;
+}
+
+void rust_helper_sched_pelt_assert_rq_held(struct rq *rq)
+{
+	lockdep_assert_rq_held(rq);
+}
+
+void rust_helper_sched_pelt_trace_se(struct sched_entity *se)
+{
+	trace_pelt_se_tp(se);
+}
+
+void rust_helper_sched_pelt_trace_cfs(struct cfs_rq *cfs_rq)
+{
+	trace_pelt_cfs_tp(cfs_rq);
+}
+
+void rust_helper_sched_pelt_trace_rt(struct rq *rq)
+{
+	trace_pelt_rt_tp(rq);
+}
+
+void rust_helper_sched_pelt_trace_dl(struct rq *rq)
+{
+	trace_pelt_dl_tp(rq);
+}
+
+void rust_helper_sched_pelt_trace_hw(struct rq *rq)
+{
+	trace_pelt_hw_tp(rq);
+}
+
+void rust_helper_sched_pelt_trace_irq(struct rq *rq)
+{
+	trace_pelt_irq_tp(rq);
+}
+
+struct sched_entity *rust_helper_sched_pelt_task_se(struct task_struct *p)
+{
+	return &p->se;
+}
+
+struct cfs_rq *rust_helper_sched_pelt_task_cfs_rq(struct task_struct *p)
+{
+	return cfs_rq_of(&p->se);
+}
+
+bool rust_helper_sched_pelt_task_is_fair(const struct task_struct *p)
+{
+	return p->sched_class == &fair_sched_class;
+}
+
+u64 rust_helper_sched_pelt_cfs_clock(struct cfs_rq *cfs_rq)
+{
+	return cfs_rq_clock_pelt(cfs_rq);
+}
+
+long rust_helper_sched_pelt_cfs_cpu_capacity(const struct cfs_rq *cfs_rq)
+{
+	return arch_scale_cpu_capacity(cpu_of(rq_of((struct cfs_rq *)cfs_rq)));
+}
+
+#ifdef CONFIG_SCHED_PELT_STATE_KUNIT_TEST
+u32 sched_pelt_state_test_decay_coefficient(u32 index)
+{
+	if (index >= LOAD_AVG_PERIOD)
+		return 0;
+
+	return runnable_avg_yN_inv[index];
+}
+#endif
+
+#endif /* CONFIG_RUST_SCHED_PELT_STATE */

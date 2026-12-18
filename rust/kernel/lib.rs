@@ -624,6 +624,8 @@ mod sched_fair_entity;
 mod sched_fair_runtime;
 #[cfg(CONFIG_RUST_SCHED_CFS_BANDWIDTH_STATE)]
 mod sched_cfs_bandwidth;
+#[cfg(CONFIG_RUST_SCHED_PELT_STATE)]
+mod sched_pelt_state;
 #[cfg(CONFIG_RUST_SCHED_RT_GROUP_STATE)]
 mod sched_rt_group;
 #[cfg(CONFIG_RUST_SCHED_UCLAMP_STATE)]

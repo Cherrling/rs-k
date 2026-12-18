@@ -2614,6 +2614,26 @@ rust_unexported_symbols := \
 	rust_sched_fair_tick_test_count \
 	rust_sched_fair_tick_test_failure_count \
 	rust_sched_fair_tick_test_fail_next \
+	__update_load_avg_blocked_se \
+	__update_load_avg_se \
+	__update_load_avg_cfs_rq \
+	update_rt_rq_load_avg \
+	update_dl_rq_load_avg \
+	update_hw_load_avg \
+	update_irq_load_avg \
+	update_other_load_avgs \
+	init_entity_runnable_average \
+	post_init_entity_util_avg \
+	rust_sched_pelt_state_test_decay \
+	rust_sched_pelt_state_test_update \
+	rust_sched_pelt_state_test_init \
+	rust_sched_pelt_state_test_post_init \
+	rust_sched_pelt_state_test_reset \
+	rust_sched_pelt_state_test_fail_next \
+	rust_sched_pelt_state_test_failure_count \
+	rust_sched_pelt_state_test_count \
+	rust_sched_pelt_state_test_state_clear \
+	rust_sched_pelt_state_test_observe_all \
 	exchange_tids \
 	exit_creds \
 	free_pid \

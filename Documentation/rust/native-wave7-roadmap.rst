@@ -228,7 +228,7 @@ NUMA balancing, pressure stall information, and scheduler stop state.
      - Status
    * - ``sched-pelt-state``
      - PELT decay, update, and propagation state
-     - Pending
+     - Complete
    * - ``sched-idle-state``
      - Idle selection, entry, and exit state
      - Pending

@@ -11,6 +11,7 @@ struct cpumask;
 struct sched_class;
 struct sched_domain;
 struct sched_entity;
+struct sched_avg;
 struct cfs_rq;
 struct cfs_bandwidth;
 struct rt_rq;
@@ -1108,6 +1109,92 @@ bool rust_cfsb_test_should_fail(unsigned int stage);
 #endif
 
 #endif /* CONFIG_RUST_SCHED_CFS_BANDWIDTH_STATE */
+
+#ifdef CONFIG_RUST_SCHED_PELT_STATE
+
+#define RUST_SCHED_PELT_LOAD_AVG_PERIOD 32U
+#define RUST_SCHED_PELT_LOAD_AVG_MAX 47742U
+#define RUST_SCHED_PELT_MIN_DIVIDER (RUST_SCHED_PELT_LOAD_AVG_MAX - 1024U)
+
+int __update_load_avg_blocked_se(u64 now, struct sched_entity *se);
+int __update_load_avg_se(u64 now, struct cfs_rq *cfs_rq,
+			 struct sched_entity *se);
+int __update_load_avg_cfs_rq(u64 now, struct cfs_rq *cfs_rq);
+int update_rt_rq_load_avg(u64 now, struct rq *rq, int running);
+int update_dl_rq_load_avg(u64 now, struct rq *rq, int running);
+bool update_other_load_avgs(struct rq *rq);
+
+#ifdef CONFIG_SCHED_HW_PRESSURE
+int update_hw_load_avg(u64 now, struct rq *rq, u64 capacity);
+#endif
+
+#ifdef CONFIG_HAVE_SCHED_AVG_IRQ
+int update_irq_load_avg(struct rq *rq, u64 running);
+#endif
+
+void init_entity_runnable_average(struct sched_entity *se);
+void post_init_entity_util_avg(struct task_struct *p);
+
+#include <linux/sched-pelt-state-rust.h>
+
+#ifdef CONFIG_SCHED_PELT_STATE_KUNIT_TEST
+
+#define RUST_SCHED_PELT_STATE_STAGE_ENTRY 0U
+#define RUST_SCHED_PELT_STATE_STAGE_PROGRESS 1U
+#define RUST_SCHED_PELT_STATE_STAGE_ROLLBACK 2U
+#define RUST_SCHED_PELT_STATE_STAGE_COMPLETE 3U
+#define RUST_SCHED_PELT_STATE_STAGE_COUNT 4U
+
+#define RUST_SCHED_PELT_STATE_ENTRY_BLOCKED 1U
+#define RUST_SCHED_PELT_STATE_ENTRY_ENTITY 2U
+#define RUST_SCHED_PELT_STATE_ENTRY_CFS 3U
+#define RUST_SCHED_PELT_STATE_ENTRY_RT 4U
+#define RUST_SCHED_PELT_STATE_ENTRY_DL 5U
+#define RUST_SCHED_PELT_STATE_ENTRY_HW 6U
+#define RUST_SCHED_PELT_STATE_ENTRY_IRQ 7U
+#define RUST_SCHED_PELT_STATE_ENTRY_OTHER 8U
+#define RUST_SCHED_PELT_STATE_ENTRY_INIT 9U
+#define RUST_SCHED_PELT_STATE_ENTRY_POST_INIT 10U
+#define RUST_SCHED_PELT_STATE_ENTRY_COUNT 10U
+
+struct rust_sched_pelt_test_state {
+	u64 last_update_time;
+	u64 load_sum;
+	u64 runnable_sum;
+	u32 util_sum;
+	u32 period_contrib;
+	unsigned long load_avg;
+	unsigned long runnable_avg;
+	unsigned long util_avg;
+};
+
+struct rust_sched_pelt_test_post_init {
+	u64 last_update_time;
+	unsigned long util_avg;
+	unsigned long runnable_avg;
+};
+
+u32 sched_pelt_state_test_decay_coefficient(u32 index);
+u64 rust_sched_pelt_state_test_decay(u64 value, u64 periods);
+u32 rust_sched_pelt_state_test_update(struct rust_sched_pelt_test_state *state,
+				      u64 now, unsigned long load,
+				      unsigned long runnable, int running,
+				      bool update_avg, unsigned long weight,
+				      u32 entry);
+unsigned long rust_sched_pelt_state_test_init(bool task, unsigned long weight);
+struct rust_sched_pelt_test_post_init rust_sched_pelt_state_test_post_init(
+	bool fair, unsigned long cfs_util_avg, unsigned long cfs_load_avg,
+	unsigned long weight, long cpu_scale, u64 cfs_clock);
+void rust_sched_pelt_state_test_reset(void);
+void rust_sched_pelt_state_test_fail_next(u32 entry, u32 stage);
+u32 rust_sched_pelt_state_test_failure_count(void);
+u32 rust_sched_pelt_state_test_count(u32 entry, u32 stage);
+bool rust_sched_pelt_state_test_state_clear(void);
+void rust_sched_pelt_state_test_observe_all(void);
+
+#endif /* CONFIG_SCHED_PELT_STATE_KUNIT_TEST */
+
+#endif /* CONFIG_RUST_SCHED_PELT_STATE */
 
 #ifdef CONFIG_RUST_SCHED_FAIR_WAKE_AFFINE
 

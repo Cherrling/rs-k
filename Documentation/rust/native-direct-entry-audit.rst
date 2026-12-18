@@ -609,6 +609,23 @@ completed closures. An open adapter is not counted as a direct native entry.
        controls. Fallback, non-direct KASAN, and C-only retain complete C
        implementations. All seventeen entries remain internal without module
        exports.
+   * - Scheduler PELT state (closed)
+     - ``__update_load_avg_blocked_se()``, ``__update_load_avg_se()``,
+       ``__update_load_avg_cfs_rq()``, ``update_rt_rq_load_avg()``,
+       ``update_dl_rq_load_avg()``, ``update_irq_load_avg()``,
+       ``update_other_load_avgs()``, ``init_entity_runnable_average()``, and
+       ``post_init_entity_util_avg()``.
+     - Wave 7 directly defines all nine active production entries. Rust owns
+       decay, coefficient application, timestamp handling, period
+       accumulation, load, runnable, and utilization sums and averages, RT
+       and deadline class updates, IRQ ordering, aggregate propagation,
+       entity initialization, utilization extrapolation, failure rollback,
+       and completion ordering. Native and Production C objects have no
+       selected entry and retain 32 narrow helpers plus the documented KUnit
+       controls. Fallback, non-direct KASAN, and C-only retain complete C
+       implementations. All nine entries remain internal without module
+       exports. The conditional hardware-pressure implementation and helper
+       remain isolated under ``CONFIG_SCHED_HW_PRESSURE``.
    * - Signal control
      - Inline ``signal_wake_up()``, ``ptrace_signal_wake_up()``,
        ``retarget_shared_pending()``, and ``synchronize_group_exit()``.

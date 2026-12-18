@@ -1398,6 +1398,7 @@ static int select_idle_sibling(struct task_struct *p, int prev_cpu, int cpu);
 static unsigned long task_h_load(struct task_struct *p);
 static unsigned long capacity_of(int cpu);
 
+#ifndef CONFIG_RUST_SCHED_PELT_STATE
 /* Give new sched_entity start runnable values to heavy its load in infant time */
 void init_entity_runnable_average(struct sched_entity *se)
 {
@@ -1481,6 +1482,7 @@ void post_init_entity_util_avg(struct task_struct *p)
 
 	sa->runnable_avg = sa->util_avg;
 }
+#endif /* CONFIG_RUST_SCHED_PELT_STATE */
 
 static inline void account_mm_sched(struct rq *rq, struct task_struct *p, s64 delta_exec);
 

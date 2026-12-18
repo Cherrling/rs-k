@@ -2507,3 +2507,104 @@ entries remain unexported, the 34 helpers and documented KUnit controls are
 the complete new C boundary, Fallback and C-only keep complete
 implementations, and the symbol, disassembly, ABI, focused, adjacent,
 diagnostic, documentation, and Production-boot gates pass.
+
+Native scheduler PELT state
+---------------------------
+
+:doc:`native-wave7-sched-pelt-state` directly defines
+``__update_load_avg_blocked_se()``, ``__update_load_avg_se()``,
+``__update_load_avg_cfs_rq()``, ``update_rt_rq_load_avg()``,
+``update_dl_rq_load_avg()``, ``update_irq_load_avg()``,
+``update_other_load_avgs()``, ``init_entity_runnable_average()``, and
+``post_init_entity_util_avg()``.
+
+Rust owns decay and coefficient application, timestamp handling, period
+accumulation, load, runnable, and utilization sums and averages, RT and
+deadline class updates, IRQ ordering, aggregate propagation, entity
+initialization, utilization extrapolation, failure rollback, and completion
+ordering.
+All nine active entries remain internal.
+The separate conditional ``update_hw_load_avg()`` implementation and helper
+remain isolated under ``CONFIG_SCHED_HW_PRESSURE`` and outside the
+nine-entry gate record.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - Scheduler layouts, weights, features, and capacity
+     - C scheduler-entity, fair-runqueue, runqueue, and average layouts,
+       weight and runnable-weight conversions, entity identity,
+       scheduler-feature query, and architecture capacity and frequency
+       scaling
+     - Retained layouts and primitive conversions preserve the generated
+       binding and architecture boundary. Rust owns decay, sums, period
+       accumulation, average division, initialization, and propagation
+       decisions.
+     - decay, boundary and period updates, init and post-init, diagnostic
+       builds, four workers, and object audits.
+   * - Clocks, class relations, and IRQ scaling
+     - C PELT, task, and runqueue clocks, fair and RT/deadline class
+       relations, task entity and fair-runqueue projection, hardware
+       pressure value, and IRQ frequency and capacity scaling
+     - Retained clocks and queries preserve scheduler time, class selection,
+       task lifetime, and architecture scaling. Rust owns timestamp
+       adjustment, interval sequencing, class plans, and aggregate ordering.
+     - boundary updates, IRQ sequencing, aggregate ordering, KASAN Native,
+       KCSAN, PREEMPT_RT lockdep, and all-entry observation.
+   * - Trace callbacks and runqueue-lock assertions
+     - C entity, fair, RT, deadline, hardware-pressure, and IRQ trace
+       callbacks and runqueue-lock assertion
+     - Retained callbacks preserve tracepoint and lock-dependency ABIs. Rust
+       owns callback selection, commit-before-trace order, nonzero-result
+       gating, and aggregate assertion placement.
+     - stage and period traces, aggregate rollback, PREEMPT_RT lockdep, and
+       final startup.
+   * - Conditional hardware-pressure layout and helper
+     - Separate C hardware-pressure average projection guarded by
+       ``CONFIG_SCHED_HW_PRESSURE``
+     - Hardware-pressure configurations are architecture-dependent and
+       absent from the validated x86 classes. The conditional helper remains
+       isolated from the 32-helper main boundary.
+     - conditional header audit, all-eight object audit, and zero hardware
+       symbols in every validated class.
+   * - Diagnostics, failure injection, and KUnit observation
+     - C decay-coefficient control, static KUnit harness, and ten Rust
+       observers
+     - Retained controls preserve expected coefficient input and focused
+       scheduling observation. Rust owns failure stages, rollback, counters,
+       completion traces, and all-entry observation.
+     - focused isolation, direct rollback, ten-entry failure matrix, stage
+       order, four workers, and negative gate records.
+   * - Direct symbols, configuration, 32 helpers, and KUnit controls
+     - Rust entry module, main and conditional package headers, complete
+       fallback definitions, one C KUnit control, ten Rust observers, and the
+       KUnit object
+     - Rust directly defines all nine active unexported entries. C retains
+       complete fallback and C-only implementations, exactly 32 active narrow
+       helpers, and the documented controls.
+     - eight builds, strict frame-limit builds, object and helper audits,
+       export checks, external-module probes, disassembly, focused tests,
+       adjacent tests, and KUnit isolation.
+
+Risk: A decay defect can use the wrong coefficient, skip a whole-period
+shift, or return a nonzero result beyond the supported range. A period defect
+can drop residual time, mix load and runnable weights, omit the utilization
+shift, or advance a rejected timestamp. A class defect can read the wrong
+identity, running relation, or clock. An aggregate defect can commit one
+class before a later plan fails. An initialization defect can preserve old
+group state or skip scaled task load. A post-initialization defect can exceed
+capacity or publish only one of the paired averages.
+
+Exit condition: Remove a row when Rust can own the named layout, clock,
+architecture scaling, trace callback, or lock primitive without an opaque
+projection or unguarded shared access. This package exits only when Native
+and Production directly define all nine active entries, all nine remain
+unexported, the 32 active helpers and documented KUnit controls are the
+complete new C boundary, the conditional hardware-pressure path remains
+isolated, Fallback and C-only keep complete implementations, and the symbol,
+disassembly, ABI, focused, adjacent, diagnostic, documentation, and
+Production-boot gates pass.

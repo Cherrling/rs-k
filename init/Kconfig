@@ -1650,6 +1650,26 @@ config RUST_SCHED_FAIR_ENTITY_HIERARCHY_STATE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_SCHED_PELT_STATE
+	bool "Rust implementation of scheduler PELT state"
+	depends on RUST
+	default y
+	help
+	  Use Rust to directly define PELT entity, fair-runqueue, real-time,
+	  deadline, hardware-pressure, IRQ, aggregate load, and entity
+	  initialization state.
+
+	  Rust owns decay, period accumulation, load, runnable, utilization,
+	  timestamp, initialization, and cross-class propagation decisions.
+
+	  Scheduler-entity, fair-runqueue, runqueue, and average layouts,
+	  scheduler features, architecture scaling, runqueue clocks, trace
+	  callbacks, locking assertions, and the complete fallback definitions
+	  remain in C.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_SCHED_RT_PLACE_PICK
 	bool "Rust implementation of real-time placement and pickup"
 	depends on RUST && SMP

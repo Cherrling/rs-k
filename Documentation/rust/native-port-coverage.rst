@@ -13684,6 +13684,57 @@ Native POSIX timer clock state
   clean focused, adjacent, diagnostic, object, symbol, ABI, disassembly,
   documentation, and production-boot evidence.
 
+Native scheduler PELT state
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-wave7-sched-pelt-state`.
+
+  Rust directly defines ``__update_load_avg_blocked_se()``,
+  ``__update_load_avg_se()``, ``__update_load_avg_cfs_rq()``,
+  ``update_rt_rq_load_avg()``, ``update_dl_rq_load_avg()``,
+  ``update_irq_load_avg()``, ``update_other_load_avgs()``,
+  ``init_entity_runnable_average()``, and
+  ``post_init_entity_util_avg()``. The module owns PELT decay, coefficient
+  application, timestamp handling, period accumulation, load, runnable, and
+  utilization sums and averages, RT and deadline class updates, IRQ update
+  sequencing, aggregate propagation order, entity initialization,
+  utilization extrapolation, failure rollback, and completion ordering.
+
+  C retains scheduler layouts, weight and runtime conversions, scheduler
+  feature queries, runqueue clocks, architecture frequency and capacity
+  scaling, trace callbacks, runqueue-lock assertions, diagnostics, and
+  complete fallback bodies. This package adds 32 narrow helpers under
+  ``include/linux/sched-pelt-state-rust.h``. A separate conditional helper in
+  ``include/linux/sched-pelt-hw-rust.h`` supports
+  ``update_hw_load_avg()`` only with ``CONFIG_SCHED_HW_PRESSURE`` and stays
+  outside the validated nine-entry gate record. The package also adds one
+  global C KUnit control and ten Rust KUnit observers outside the production
+  helper count. Native, KASAN Native, KCSAN, PREEMPT_RT, and Production Rust
+  objects define all nine active entries. Their C objects define none of the
+  entries and exactly 32 helpers. Fallback, non-direct KASAN, and C-only
+  retain all nine complete C implementations and zero package helpers. All
+  nine entries remain internal without module exports.
+
+  Test: Native, KASAN Native, KCSAN, and PREEMPT_RT with lockdep passed 88
+  focused cases across SMP1 and SMP4 with no diagnostic report. Temporary
+  KUnit configurations for Fallback and C-only passed 12 applicable cases
+  across SMP1 and SMP4. Final adjacent, startup, strict frame-limit, object,
+  external-module ABI, and disassembly evidence is recorded in the package
+  document.
+
+  Risk: A decay or period defect can apply the wrong coefficient, drop
+  residual time, mix load and runnable weights, or advance a rejected
+  timestamp. A division defect can select the wrong divider or weight
+  runnable and utilization sums. A class defect can read the wrong identity,
+  current relation, or clock. An aggregate defect can commit a class before
+  a later plan fails. An initialization defect can preserve old group state
+  or skip scaled task load. A post-initialization defect can exceed capacity
+  or publish only one paired average. The exit condition is nine direct
+  unexported Rust definitions, no Native or Production C definitions, 32
+  documented active helpers, an isolated conditional hardware-pressure path,
+  complete fallbacks, and clean focused, adjacent, diagnostic, object,
+  symbol, ABI, disassembly, documentation, and production-boot evidence.
+
 Pending inventory
 -----------------
 
