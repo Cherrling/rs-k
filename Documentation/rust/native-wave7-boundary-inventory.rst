@@ -2409,3 +2409,101 @@ ordinary export and thirteen internal entries are preserved, the
 ``PM_SLEEP`` and ``RTC_HCTOSYS`` gate is intact, Fallback and C-only keep
 complete implementations, and the symbol, disassembly, ABI, focused,
 adjacent, diagnostic, documentation, and Production-boot gates pass.
+
+Native POSIX timer clock state
+------------------------------
+
+:doc:`native-wave7-posix-timer-clock-state` directly defines
+``clockid_to_kclock()``, ``common_timer_create()``,
+``posix_timer_fn()``, ``posix_timer_queue_signal()``,
+``__posixtimer_deliver_signal()``, ``posixtimer_deliver_signal()``,
+``common_hrtimer_rearm()``, ``common_hrtimer_remaining()``,
+``common_hrtimer_forward()``, ``common_timer_get()``,
+``common_hrtimer_arm()``, ``common_hrtimer_try_to_cancel()``,
+``common_timer_wait_running()``, ``timer_wait_running()``,
+``posix_timer_set_common()``, ``common_timer_set()``, and
+``common_timer_del()``.
+
+Rust owns clock selection, clock-ID encoding and table bounds, shared timer
+creation, expiry callback dispatch, relative realtime migration, cancellation
+retry, remaining and periodic-forward calculation, overrun accounting,
+signal queue publication, delivery sequence checks, periodic rearming,
+rollback, and final timer state transitions.
+All seventeen direct entries remain internal.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - Clock table, dynamic clock, and CPU clock
+     - C immutable clock table, clock-ID encoding, dynamic clock, CPU clock,
+       and selected clock callbacks
+     - Retained clock descriptors and callback ABIs preserve the immutable
+       table boundary. Rust owns classification, bounds checks, callback
+       dispatch, migration, retry, and publication.
+     - clock selection, create and migration, remaining and forward, arm,
+       cancellation and wait, ordering traces, and object audits.
+   * - Timer, hrtimer, signal, and scalar layouts
+     - C ``struct k_itimer`` access, hrtimer and sigqueue conversion,
+       timespec conversion, time-namespace conversion, and hrtimer expiry or
+       remaining adjustment
+     - Retained layouts and conversions preserve the generated binding and
+       signal-object boundary. Rust owns validation, field update order,
+       overrun accounting, and final state transitions.
+     - get and set round trips, signal sequence checks, failure rollback,
+       KASAN Native, KCSAN, PREEMPT_RT lockdep, and all-entry observation.
+   * - Timer locks and delivery lock order
+     - C timer lock assertion, IRQ-safe lock and unlock, sighand unlock and
+       relock, hrtimer setup and start, try-cancel, wait-running, and timer
+       reference release
+     - Retained primitives preserve lock ownership, IRQ state, signal
+       reference ownership, and hrtimer lifetime. Rust owns invocation order
+       and publication boundaries.
+     - four-worker replacement, expiry and queue traces, delivery and
+       rollback, PREEMPT_RT lockdep, and startup.
+   * - Signal queue and diagnostic callbacks
+     - C signal queue publication, invalid-timer warning, and
+       non-requeue warning
+     - Retained callbacks preserve signal allocation, task wakeup, and
+       diagnostic formats. Rust owns validity checks, status selection,
+       retry, no-send behavior, and completion order.
+     - invalid queue, expiry, queue and delivery, all seventeen entry
+       failures, progress rollback, and final startup.
+   * - Diagnostics, failure injection, and KUnit observation
+     - C warning callbacks, twelve global C controls, and nine Rust observers
+     - Retained controls preserve focused target selection and direct-clock
+       inspection. Rust owns instrumentation points, failure stages,
+       rollback, counters, traces, and all-entry observation.
+     - focused isolation, commit rollback, four workers, trace ordering,
+       all-entry observation, and negative gate records.
+   * - Direct symbols, configuration, 34 helpers, and KUnit controls
+     - Rust entry module, package header, complete fallback definitions,
+       twelve C controls, nine Rust observers, and the KUnit object
+     - Rust directly defines all seventeen unexported entries. C retains
+       complete fallback and C-only implementations, exactly 34 narrow
+       helpers, and the documented controls.
+     - eight builds, object and helper audits, export checks, external-module
+       probes, disassembly, focused tests, adjacent tests, and KUnit
+       isolation.
+
+Risk: A selection defect can confuse dynamic and CPU clocks or index outside
+the retained table. A migration or cancellation defect can retain the wrong
+clock callback or return the wrong retry result. A delivery defect can queue
+an invalid timer, reuse a signal sequence, publish a stale overrun, or omit
+periodic rearming. A lock defect can call a signal path under the wrong lock
+or release a timer reference early. A get or set defect can lose the old
+specification, skip time-namespace conversion, or leave a failed replacement
+armed. A rollback defect can retain a new interval or overrun or report
+completion after failure.
+
+Exit condition: Remove a row when Rust can own the clock table, timer or
+hrtimer layout, lock, signal callback, allocation, or primitive without an
+opaque projection or unguarded shared access. This package exits only when
+Native and Production directly define all seventeen entries, all seventeen
+entries remain unexported, the 34 helpers and documented KUnit controls are
+the complete new C boundary, Fallback and C-only keep complete
+implementations, and the symbol, disassembly, ABI, focused, adjacent,
+diagnostic, documentation, and Production-boot gates pass.

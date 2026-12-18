@@ -6432,6 +6432,26 @@ config RUST_TIMEKEEPING_WRITE_STATE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_POSIX_TIMER_CLOCK_STATE
+	bool "Rust implementation of POSIX timer clock state"
+	depends on RUST && POSIX_TIMERS
+	default y
+	help
+	  Use Rust to directly define POSIX timer clock selection, shared
+	  timer creation, clock migration, cancellation, remaining-time and
+	  periodic-forward calculations, expiry publication, signal queue
+	  transitions, delivery, and rearming.
+
+	  Rust owns clock selection, relative realtime migration, expiry and
+	  overrun ordering, queue publication, cancellation retry, rearm
+	  rollback, and final state transitions. C retains timer and clock
+	  layouts, spinlocks, hrtimer primitives, signal and user-copy
+	  boundaries, allocation, hashing, diagnostics, and complete fallback
+	  definitions.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_POSIX_ITIMER_STATE
 	bool "Rust implementation of POSIX interval timer state"
 	depends on RUST_ITIMER

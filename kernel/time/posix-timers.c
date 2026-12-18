@@ -18,6 +18,7 @@
 #include <linux/memblock.h>
 #include <linux/nospec.h>
 #include <linux/posix-clock.h>
+#include <linux/posix-timer-clock-state-rust.h>
 #include <linux/posix-timers.h>
 #include <linux/prctl.h>
 #include <linux/sched/task.h>
@@ -55,7 +56,9 @@ static struct {
 #define posix_timers_cache	(__timer_data.cache)
 
 static const struct k_clock * const posix_clocks[];
+#ifndef CONFIG_RUST_POSIX_TIMER_CLOCK_STATE
 static const struct k_clock *clockid_to_kclock(const clockid_t id);
+#endif /* !CONFIG_RUST_POSIX_TIMER_CLOCK_STATE */
 static const struct k_clock clock_realtime, clock_monotonic;
 
 #define TIMER_ANY_ID		INT_MIN
@@ -288,7 +291,8 @@ static inline int timer_overrun_to_int(struct k_itimer *timr)
 	return (int)timr->it_overrun_last;
 }
 
-static bool common_hrtimer_rearm(struct k_itimer *timr)
+#ifndef CONFIG_RUST_POSIX_TIMER_CLOCK_STATE
+static noinline bool common_hrtimer_rearm(struct k_itimer *timr)
 {
 	struct hrtimer *timer = &timr->it.real.timer;
 
@@ -296,7 +300,8 @@ static bool common_hrtimer_rearm(struct k_itimer *timr)
 	return hrtimer_start_expires_user(timer, HRTIMER_MODE_ABS);
 }
 
-static bool __posixtimer_deliver_signal(struct kernel_siginfo *info, struct k_itimer *timr)
+static noinline bool __posixtimer_deliver_signal(struct kernel_siginfo *info,
+						 struct k_itimer *timr)
 {
 	bool queued;
 
@@ -334,7 +339,8 @@ static bool __posixtimer_deliver_signal(struct kernel_siginfo *info, struct k_it
  * timer can be unconditionally accessed as there is a reference held on
  * it.
  */
-bool posixtimer_deliver_signal(struct kernel_siginfo *info, struct sigqueue *timer_sigq)
+bool posixtimer_deliver_signal(struct kernel_siginfo *info,
+			       struct sigqueue *timer_sigq)
 {
 	struct k_itimer *timr = container_of(timer_sigq, struct k_itimer, sigq);
 	bool ret;
@@ -372,7 +378,7 @@ void posix_timer_queue_signal(struct k_itimer *timr)
  * Handles CLOCK_REALTIME, CLOCK_MONOTONIC, CLOCK_BOOTTIME and CLOCK_TAI
  * based timers.
  */
-static enum hrtimer_restart posix_timer_fn(struct hrtimer *timer)
+static noinline enum hrtimer_restart posix_timer_fn(struct hrtimer *timer)
 {
 	struct k_itimer *timr = container_of(timer, struct k_itimer, it.real.timer);
 
@@ -380,6 +386,7 @@ static enum hrtimer_restart posix_timer_fn(struct hrtimer *timer)
 	posix_timer_queue_signal(timr);
 	return HRTIMER_NORESTART;
 }
+#endif /* !CONFIG_RUST_POSIX_TIMER_CLOCK_STATE */
 
 long posixtimer_create_prctl(unsigned long ctrl)
 {
@@ -456,11 +463,13 @@ static void posix_timer_unhash_and_free(struct k_itimer *tmr)
 	posixtimer_putref(tmr);
 }
 
-static int common_timer_create(struct k_itimer *new_timer)
+#ifndef CONFIG_RUST_POSIX_TIMER_CLOCK_STATE
+static noinline int common_timer_create(struct k_itimer *new_timer)
 {
 	hrtimer_setup(&new_timer->it.real.timer, posix_timer_fn, new_timer->it_clock, 0);
 	return 0;
 }
+#endif /* !CONFIG_RUST_POSIX_TIMER_CLOCK_STATE */
 
 /* Create a POSIX.1b interval timer. */
 static int do_timer_create(clockid_t which_clock, struct sigevent *event,
@@ -655,14 +664,16 @@ static struct k_itimer *lock_timer(timer_t timer_id)
 	return NULL;
 }
 
-static ktime_t common_hrtimer_remaining(struct k_itimer *timr, ktime_t now)
+#ifndef CONFIG_RUST_POSIX_TIMER_CLOCK_STATE
+static noinline ktime_t common_hrtimer_remaining(struct k_itimer *timr,
+						 ktime_t now)
 {
 	struct hrtimer *timer = &timr->it.real.timer;
 
 	return __hrtimer_expires_remaining_adjusted(timer, now);
 }
 
-static s64 common_hrtimer_forward(struct k_itimer *timr, ktime_t now)
+static noinline s64 common_hrtimer_forward(struct k_itimer *timr, ktime_t now)
 {
 	struct hrtimer *timer = &timr->it.real.timer;
 
@@ -731,6 +742,7 @@ void common_timer_get(struct k_itimer *timr, struct itimerspec64 *cur_setting)
 		cur_setting->it_value = ktime_to_timespec64(remaining);
 	}
 }
+#endif /* !CONFIG_RUST_POSIX_TIMER_CLOCK_STATE */
 
 static int do_timer_gettime(timer_t timer_id,  struct itimerspec64 *setting)
 {
@@ -795,8 +807,9 @@ SYSCALL_DEFINE1(timer_getoverrun, timer_t, timer_id)
 		return timer_overrun_to_int(scoped_timer);
 }
 
-static bool common_hrtimer_arm(struct k_itimer *timr, ktime_t expires,
-			       bool absolute, bool sigev_none)
+#ifndef CONFIG_RUST_POSIX_TIMER_CLOCK_STATE
+static noinline bool common_hrtimer_arm(struct k_itimer *timr, ktime_t expires,
+					bool absolute, bool sigev_none)
 {
 	struct hrtimer *timer = &timr->it.real.timer;
 	enum hrtimer_mode mode;
@@ -827,12 +840,12 @@ static bool common_hrtimer_arm(struct k_itimer *timr, ktime_t expires,
 	return hrtimer_start_expires_user(timer, HRTIMER_MODE_ABS);
 }
 
-static int common_hrtimer_try_to_cancel(struct k_itimer *timr)
+static noinline int common_hrtimer_try_to_cancel(struct k_itimer *timr)
 {
 	return hrtimer_try_to_cancel(&timr->it.real.timer);
 }
 
-static void common_timer_wait_running(struct k_itimer *timer)
+static noinline void common_timer_wait_running(struct k_itimer *timer)
 {
 	hrtimer_cancel_wait_running(&timer->it.real.timer);
 }
@@ -851,7 +864,7 @@ static void common_timer_wait_running(struct k_itimer *timer)
  * when the task which tries to delete or disarm the timer has preempted
  * the task which runs the expiry in task work context.
  */
-static void timer_wait_running(struct k_itimer *timer)
+static noinline void timer_wait_running(struct k_itimer *timer)
 {
 	/*
 	 * kc->timer_wait_running() might drop RCU lock. So @timer
@@ -859,10 +872,12 @@ static void timer_wait_running(struct k_itimer *timer)
 	 */
 	timer->kclock->timer_wait_running(timer);
 }
+#endif /* !CONFIG_RUST_POSIX_TIMER_CLOCK_STATE */
 
 /*
  * Set up the new interval and reset the signal delivery data
  */
+#ifndef CONFIG_RUST_POSIX_TIMER_CLOCK_STATE
 void posix_timer_set_common(struct k_itimer *timer, struct itimerspec64 *new_setting)
 {
 	if (new_setting->it_value.tv_sec || new_setting->it_value.tv_nsec)
@@ -922,6 +937,7 @@ int common_timer_set(struct k_itimer *timr, int flags,
 	}
 	return 0;
 }
+#endif /* !CONFIG_RUST_POSIX_TIMER_CLOCK_STATE */
 
 static int do_timer_settime(timer_t timer_id, int tmr_flags, struct itimerspec64 *new_spec64,
 			    struct itimerspec64 *old_spec64)
@@ -1003,6 +1019,7 @@ SYSCALL_DEFINE4(timer_settime32, timer_t, timer_id, int, flags,
 }
 #endif
 
+#ifndef CONFIG_RUST_POSIX_TIMER_CLOCK_STATE
 int common_timer_del(struct k_itimer *timer)
 {
 	const struct k_clock *kc = timer->kclock;
@@ -1012,6 +1029,7 @@ int common_timer_del(struct k_itimer *timer)
 	timer->it_status = POSIX_TIMER_DISARMED;
 	return 0;
 }
+#endif /* !CONFIG_RUST_POSIX_TIMER_CLOCK_STATE */
 
 /*
  * If the deleted timer is on the ignored list, remove it and
@@ -1537,7 +1555,8 @@ static const struct k_clock * const posix_clocks[] = {
 #endif
 };
 
-static const struct k_clock *clockid_to_kclock(const clockid_t id)
+#ifndef CONFIG_RUST_POSIX_TIMER_CLOCK_STATE
+static noinline const struct k_clock *clockid_to_kclock(const clockid_t id)
 {
 	clockid_t idx = id;
 
@@ -1551,6 +1570,279 @@ static const struct k_clock *clockid_to_kclock(const clockid_t id)
 
 	return posix_clocks[array_index_nospec(idx, ARRAY_SIZE(posix_clocks))];
 }
+#endif /* !CONFIG_RUST_POSIX_TIMER_CLOCK_STATE */
+
+#ifdef CONFIG_RUST_POSIX_TIMER_CLOCK_STATE
+
+u32 rust_helper_posix_timer_clock_count(void)
+{
+	return ARRAY_SIZE(posix_clocks);
+}
+
+const struct k_clock *rust_helper_posix_timer_clock_table(u32 index)
+{
+	return posix_clocks[index];
+}
+
+const struct k_clock *rust_helper_posix_timer_clock_cpu(void)
+{
+	return &clock_posix_cpu;
+}
+
+const struct k_clock *rust_helper_posix_timer_clock_dynamic(void)
+{
+	return &clock_posix_dynamic;
+}
+
+u32 rust_helper_posix_timer_clock_array_index(clockid_t id, u32 count)
+{
+	return array_index_nospec((unsigned long)id, count);
+}
+
+const struct k_clock *rust_helper_posix_timer_clock_realtime(void)
+{
+	return &clock_realtime;
+}
+
+const struct k_clock *rust_helper_posix_timer_clock_monotonic(void)
+{
+	return &clock_monotonic;
+}
+
+ktime_t rust_helper_posix_timer_clock_get_ktime(const struct k_clock *kc,
+						clockid_t clock)
+{
+	return kc->clock_get_ktime(clock);
+}
+
+s64 rust_helper_posix_timer_clock_forward(const struct k_clock *kc,
+					  struct k_itimer *timr, ktime_t now)
+{
+	return kc->timer_forward(timr, now);
+}
+
+ktime_t rust_helper_posix_timer_clock_remaining(const struct k_clock *kc,
+						struct k_itimer *timr,
+						ktime_t now)
+{
+	return kc->timer_remaining(timr, now);
+}
+
+bool rust_helper_posix_timer_clock_rearm(const struct k_clock *kc,
+					 struct k_itimer *timr)
+{
+	return kc->timer_rearm(timr);
+}
+
+int rust_helper_posix_timer_clock_try_to_cancel(const struct k_clock *kc,
+						struct k_itimer *timr)
+{
+	return kc->timer_try_to_cancel(timr);
+}
+
+bool rust_helper_posix_timer_clock_arm(const struct k_clock *kc,
+				       struct k_itimer *timr, ktime_t expires,
+				       bool absolute, bool sigev_none)
+{
+	return kc->timer_arm(timr, expires, absolute, sigev_none);
+}
+
+void rust_helper_posix_timer_clock_wait_running(const struct k_clock *kc,
+						struct k_itimer *timr)
+{
+	kc->timer_wait_running(timr);
+}
+
+void rust_helper_posix_timer_lock_assert(struct k_itimer *timr)
+{
+	lockdep_assert_held(&timr->it_lock);
+}
+
+void rust_helper_posix_timer_lock(struct k_itimer *timr)
+{
+	spin_lock(&timr->it_lock);
+}
+
+void rust_helper_posix_timer_unlock(struct k_itimer *timr)
+{
+	spin_unlock(&timr->it_lock);
+}
+
+unsigned long rust_helper_posix_timer_lock_irqsave(struct k_itimer *timr)
+{
+	unsigned long flags;
+
+	spin_lock_irqsave(&timr->it_lock, flags);
+	return flags;
+}
+
+void rust_helper_posix_timer_unlock_irqrestore(struct k_itimer *timr,
+					       unsigned long flags)
+{
+	spin_unlock_irqrestore(&timr->it_lock, flags);
+}
+
+bool rust_helper_posix_timer_valid(struct k_itimer *timr)
+{
+	return posixtimer_valid(timr);
+}
+
+struct hrtimer *rust_helper_posix_timer_to_hrtimer(struct k_itimer *timr)
+{
+	return &timr->it.real.timer;
+}
+
+struct k_itimer *rust_helper_posix_timer_from_hrtimer(struct hrtimer *timer)
+{
+	return container_of(timer, struct k_itimer, it.real.timer);
+}
+
+void rust_helper_posix_timer_queue_signal(struct k_itimer *timr)
+{
+	posixtimer_send_sigqueue(timr);
+}
+
+struct k_itimer *
+rust_helper_posix_timer_from_sigqueue(struct sigqueue *timer_sigq)
+{
+	return container_of(timer_sigq, struct k_itimer, sigq);
+}
+
+void rust_helper_posix_timer_deliver_unlock(void)
+{
+	spin_unlock(&current->sighand->siglock);
+}
+
+void rust_helper_posix_timer_deliver_lock(void)
+{
+	spin_lock(&current->sighand->siglock);
+}
+
+void rust_helper_posix_timer_putref(struct k_itimer *timr)
+{
+	posixtimer_putref(timr);
+}
+
+ktime_t rust_helper_posix_timer_timespec_to_ktime(const struct timespec64 *ts)
+{
+	return timespec64_to_ktime(*ts);
+}
+
+struct timespec64 rust_helper_posix_timer_ktime_to_timespec(ktime_t kt)
+{
+	return ktime_to_timespec64(kt);
+}
+
+ktime_t rust_helper_posix_timer_timens_to_host(clockid_t clock, ktime_t expires)
+{
+	return timens_ktime_to_host(clock, expires);
+}
+
+u64 rust_helper_posix_timer_hrtimer_remaining_adjust(bool is_rel)
+{
+	if (IS_ENABLED(CONFIG_TIME_LOW_RES) && is_rel)
+		return hrtimer_resolution;
+	return 0;
+}
+
+void rust_helper_posix_timer_hrtimer_cancel_wait_running(struct hrtimer *timer)
+{
+	hrtimer_cancel_wait_running(timer);
+}
+
+void rust_helper_posix_timer_warn_invalid(void)
+{
+	WARN_ON_ONCE(1);
+}
+
+void rust_helper_posix_timer_warn_not_requeue(void)
+{
+	WARN_ON_ONCE(1);
+}
+
+#endif /* CONFIG_RUST_POSIX_TIMER_CLOCK_STATE */
+
+#ifdef CONFIG_POSIX_TIMER_CLOCK_STATE_KUNIT_TEST
+
+static struct k_itimer *posix_timer_clock_state_test_active;
+
+void posix_timer_clock_state_test_set_active_timer(struct k_itimer *timer)
+{
+	WRITE_ONCE(posix_timer_clock_state_test_active, timer);
+}
+
+bool posix_timer_clock_state_test_active_timer(struct k_itimer *timer)
+{
+	return timer && READ_ONCE(posix_timer_clock_state_test_active) == timer;
+}
+
+bool posix_timer_clock_state_test_active_any(void)
+{
+	return READ_ONCE(posix_timer_clock_state_test_active);
+}
+
+void posix_timer_clock_state_test_init_timer(struct k_itimer *timer,
+					     clockid_t clock, s64 interval,
+					     int sigev_notify)
+{
+	memset(timer, 0, sizeof(*timer));
+	spin_lock_init(&timer->it_lock);
+	rcuref_init(&timer->rcuref, 2);
+	timer->it_clock = clock;
+	timer->kclock = clockid_to_kclock(clock);
+	timer->it_interval = interval;
+	timer->it_sigev_notify = sigev_notify;
+	timer->it_overrun = -1LL;
+	timer->it_signal =
+		(struct signal_struct *)((unsigned long)current->signal | 1UL);
+	hrtimer_setup(&timer->it.real.timer, posix_timer_fn, clock, 0);
+}
+
+void posix_timer_clock_state_test_cleanup_timer(struct k_itimer *timer)
+{
+	hrtimer_cancel(&timer->it.real.timer);
+}
+
+bool posix_timer_clock_state_test_lock_is_locked(struct k_itimer *timer)
+{
+	return spin_is_locked(&timer->it_lock);
+}
+
+void posix_timer_clock_state_test_set_valid(struct k_itimer *timer, bool valid)
+{
+	unsigned long signal = (unsigned long)current->signal;
+
+	if (!valid)
+		signal |= 1UL;
+	WRITE_ONCE(timer->it_signal, (struct signal_struct *)signal);
+}
+
+const struct k_clock *posix_timer_clock_state_test_select(clockid_t clock)
+{
+	return clockid_to_kclock(clock);
+}
+
+const struct k_clock *posix_timer_clock_state_test_clock_cpu(void)
+{
+	return &clock_posix_cpu;
+}
+
+const struct k_clock *posix_timer_clock_state_test_clock_dynamic(void)
+{
+	return &clock_posix_dynamic;
+}
+
+const struct k_clock *posix_timer_clock_state_test_clock_realtime(void)
+{
+	return &clock_realtime;
+}
+
+const struct k_clock *posix_timer_clock_state_test_clock_monotonic(void)
+{
+	return &clock_monotonic;
+}
+
+#endif /* CONFIG_POSIX_TIMER_CLOCK_STATE_KUNIT_TEST */
 
 static int __init posixtimer_init(void)
 {

@@ -2971,6 +2971,21 @@ config TIMEKEEPING_WRITE_STATE_KUNIT_TEST
 
 	  If unsure, say N.
 
+config POSIX_TIMER_CLOCK_STATE_KUNIT_TEST
+	bool "KUnit test for POSIX timer clock state" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y && POSIX_TIMERS
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit tests for POSIX timer clock selection,
+	  shared timer creation, relative clock migration, cancellation,
+	  remaining time, periodic forwarding, queueing, delivery, rearming,
+	  failure injection, rollback, and concurrent replacement.
+
+	  The tests run with either the complete C implementation or the native
+	  Rust implementation.
+
+	  If unsure, say N.
+
 config HRTIMER_KUNIT_TEST
 	bool "KUnit test for hrtimer queue state" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y

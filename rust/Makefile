@@ -3005,6 +3005,44 @@ rust_unexported_symbols := \
 	rust_timekeeping_write_test_critical_locked \
 	rust_timekeeping_write_test_critical_seq \
 	rust_timekeeping_write_test_wall_after_unlock \
+	clockid_to_kclock \
+	common_timer_create \
+	posix_timer_fn \
+	posix_timer_queue_signal \
+	__posixtimer_deliver_signal \
+	posixtimer_deliver_signal \
+	common_hrtimer_rearm \
+	common_hrtimer_remaining \
+	common_hrtimer_forward \
+	common_timer_get \
+	common_hrtimer_arm \
+	common_hrtimer_try_to_cancel \
+	common_timer_wait_running \
+	timer_wait_running \
+	posix_timer_set_common \
+	common_timer_set \
+	common_timer_del \
+	posix_timer_clock_state_test_set_active_timer \
+	posix_timer_clock_state_test_active_timer \
+	posix_timer_clock_state_test_active_any \
+	posix_timer_clock_state_test_init_timer \
+	posix_timer_clock_state_test_cleanup_timer \
+	posix_timer_clock_state_test_lock_is_locked \
+	posix_timer_clock_state_test_set_valid \
+	posix_timer_clock_state_test_select \
+	posix_timer_clock_state_test_clock_cpu \
+	posix_timer_clock_state_test_clock_dynamic \
+	posix_timer_clock_state_test_clock_realtime \
+	posix_timer_clock_state_test_clock_monotonic \
+	rust_posix_timer_clock_state_test_reset \
+	rust_posix_timer_clock_state_test_fail_next \
+	rust_posix_timer_clock_state_test_failures \
+	rust_posix_timer_clock_state_test_count \
+	rust_posix_timer_clock_state_test_state_clear \
+	rust_posix_timer_clock_state_test_observe_all \
+	rust_posix_timer_clock_state_test_trace_count \
+	rust_posix_timer_clock_state_test_trace_at \
+	rust_posix_timer_clock_state_test_critical_locked \
 	swake_up_all_locked \
 	__prepare_to_swait \
 	__finish_swait \

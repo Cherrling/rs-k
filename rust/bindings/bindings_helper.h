@@ -80,6 +80,7 @@
 #include <linux/percpu-allocator-state-rust.h>
 #include <linux/percpu-rwsem.h>
 #include <linux/percpu-rwsem-state-rust.h>
+#include <linux/posix-timer-clock-state-rust.h>
 #include <linux/stop-machine-state-rust.h>
 #include <linux/workqueue-rescuer-state-rust.h>
 #include <linux/netdev-lifecycle-rust.h>

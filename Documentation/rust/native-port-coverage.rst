@@ -13633,6 +13633,57 @@ Native timekeeping write state
   fallbacks, and clean focused, adjacent, diagnostic, object, symbol, ABI,
   disassembly, documentation, and production-boot evidence.
 
+Native POSIX timer clock state
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-wave7-posix-timer-clock-state`.
+
+  Rust directly defines ``clockid_to_kclock()``,
+  ``common_timer_create()``, ``posix_timer_fn()``,
+  ``posix_timer_queue_signal()``, ``__posixtimer_deliver_signal()``,
+  ``posixtimer_deliver_signal()``, ``common_hrtimer_rearm()``,
+  ``common_hrtimer_remaining()``, ``common_hrtimer_forward()``,
+  ``common_timer_get()``, ``common_hrtimer_arm()``,
+  ``common_hrtimer_try_to_cancel()``,
+  ``common_timer_wait_running()``, ``timer_wait_running()``,
+  ``posix_timer_set_common()``, ``common_timer_set()``, and
+  ``common_timer_del()``. The module owns clock selection, shared timer
+  creation, expiry dispatch, relative realtime migration, cancellation retry,
+  remaining and periodic-forward calculation, overrun accounting, signal
+  queue publication, delivery sequence checks, periodic rearming, rollback,
+  and final timer transitions.
+
+  C retains immutable clock tables, timer, hrtimer, signal, and scalar
+  layouts, timer and sighand locks, hrtimer setup and cancellation, signal
+  queue and diagnostic callbacks, and complete fallback bodies. This package
+  adds 34 narrow helpers under
+  ``include/linux/posix-timer-clock-state-rust.h``. It also adds twelve global
+  C KUnit controls and nine Rust KUnit observers outside the production
+  helper count. Native, KASAN Native, KCSAN, PREEMPT_RT, and Production Rust
+  objects
+  define all seventeen entries. Their C objects define none of the entries
+  and exactly 34 helpers. Fallback, non-direct KASAN, and C-only retain all
+  seventeen complete C implementations and zero package helpers. All
+  seventeen entries remain internal without module exports.
+
+  Test: Native, KASAN Native, KCSAN, and PREEMPT_RT with lockdep passed 88
+  focused cases across SMP1 and SMP4 with no diagnostic report. Temporary
+  KUnit configurations for Fallback and C-only passed sixteen applicable
+  cases across SMP1 and SMP4. Final adjacent, startup, object, external-module
+  ABI, and disassembly evidence is recorded in the package document.
+
+  Risk: A clock-selection defect can confuse dynamic and CPU clocks or accept
+  an out-of-range table index. A migration or cancellation defect can keep
+  the wrong callback or retry result. A delivery defect can send an invalid
+  timer, reuse a signal sequence, publish stale overruns, or skip periodic
+  rearming. A lock defect can violate timer and sighand lock order or release
+  a timer reference early. A set defect can lose the old specification, skip
+  time-namespace conversion, or retain a failed replacement. The exit
+  condition is seventeen direct unexported Rust definitions, no Native or
+  Production C definitions, 34 documented helpers, complete fallbacks, and
+  clean focused, adjacent, diagnostic, object, symbol, ABI, disassembly,
+  documentation, and production-boot evidence.
+
 Pending inventory
 -----------------
 

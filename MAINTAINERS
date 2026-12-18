@@ -22324,7 +22324,9 @@ L:	linux-kernel@vger.kernel.org
 S:	Maintained
 P:	Documentation/process/maintainer-tip.rst
 T:	git git://git.kernel.org/pub/scm/linux/kernel/git/tip/tip.git timers/core
+F:	Documentation/rust/native-wave7-posix-timer-clock-state.rst
 F:	fs/timerfd.c
+F:	include/linux/posix-timer-clock-state-rust.h
 F:	include/linux/time_namespace.h
 F:	include/linux/timerfd.h
 F:	include/uapi/linux/time.h
@@ -22334,6 +22336,8 @@ F:	kernel/time/itimer.c
 F:	kernel/time/posix-*
 F:	kernel/time/namespace.c
 F:	kernel/time/namespace_vdso.c
+F:	lib/tests/posix_timer_clock_state_kunit.c
+F:	rust/kernel/posix_timer_clock_state.rs
 
 POWER MANAGEMENT CORE
 M:	"Rafael J. Wysocki" <rafael@kernel.org>

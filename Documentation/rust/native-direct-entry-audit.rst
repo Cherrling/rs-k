@@ -589,6 +589,26 @@ completed closures. An open adapter is not counted as a direct native entry.
        internal without module exports. The package requires ``PM_SLEEP``
        and ``RTC_HCTOSYS`` because it includes the conditional RTC sleep
        wrapper.
+   * - POSIX timer clock state (closed)
+     - ``clockid_to_kclock()``, ``common_timer_create()``,
+       ``posix_timer_fn()``, ``posix_timer_queue_signal()``,
+       ``__posixtimer_deliver_signal()``,
+       ``posixtimer_deliver_signal()``, ``common_hrtimer_rearm()``,
+       ``common_hrtimer_remaining()``, ``common_hrtimer_forward()``,
+       ``common_timer_get()``, ``common_hrtimer_arm()``,
+       ``common_hrtimer_try_to_cancel()``,
+       ``common_timer_wait_running()``, ``timer_wait_running()``,
+       ``posix_timer_set_common()``, ``common_timer_set()``, and
+       ``common_timer_del()``.
+     - Wave 7 directly defines all seventeen production entries. Rust owns
+       clock selection, shared timer creation, expiry dispatch, relative
+       realtime migration, cancellation, remaining and forward calculation,
+       expiry queue publication, delivery, rearming, rollback, and final
+       state transitions. Native and Production C objects have no selected
+       entry and retain 34 narrow helpers plus the documented KUnit
+       controls. Fallback, non-direct KASAN, and C-only retain complete C
+       implementations. All seventeen entries remain internal without module
+       exports.
    * - Signal control
      - Inline ``signal_wake_up()``, ``ptrace_signal_wake_up()``,
        ``retarget_shared_pending()``, and ``synchronize_group_exit()``.

@@ -210,7 +210,7 @@ clock selection.
      - Complete
    * - ``posix-timer-clock-state``
      - POSIX timer clock selection, migration, and expiry state
-     - Pending
+     - Complete
 
 The Stage E gate runs after all six packages complete.
 
