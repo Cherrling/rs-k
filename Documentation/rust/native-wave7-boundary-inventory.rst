@@ -1935,3 +1935,90 @@ helpers and eight KUnit controls are the complete new C boundary, all seven
 entries remain unexported, Fallback and C-only retain complete
 implementations, and the symbol, disassembly, ABI, focused, adjacent,
 diagnostic, documentation, and Production-boot gates pass.
+
+Native IRQ domain state
+-----------------------
+
+:doc:`native-wave7-irq-domain-state` directly defines
+``irq_domain_instantiate()``, ``irq_domain_remove()``,
+``irq_domain_update_bus_token()``, ``irq_domain_create_simple()``,
+``irq_domain_create_legacy()``, ``irq_find_matching_fwspec()``,
+``irq_set_default_domain()``, and ``irq_get_default_domain()``.
+
+Rust owns validation, name selection, allocation and reference rollback,
+root-lock setup, hierarchy linking, generic-chip setup, initializer cleanup,
+publication, descriptor and terminal association policy, removal, bus-token
+updates, lookup priority, default-domain policy, and final release.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - IRQ-domain, firmware-node, ops, info, and fwspec layouts
+     - C domain and firmware-node fields, callback tables, mapping storage,
+       and input metadata
+     - Retained layouts preserve the crate boundary. Rust owns validation,
+       publication, hierarchy, removal, lookup, and default-domain
+       transitions over the reviewed fields.
+     - lifecycle, simple and legacy creation, lookup, failure matrix,
+       rollback, four workers, KASAN Native, KCSAN, and PREEMPT_RT lockdep.
+   * - Allocation, name resolution, and reference ownership
+     - C node-aware allocation, domain-name selection and formatting,
+       firmware-node get and put, initialized marking, and raw release
+     - Retained allocation and reference operations establish storage
+       ownership. Rust owns selection order, failure cleanup, publication,
+       and terminal release.
+     - lifecycle failure and retry, creation, bus-token update, removal, four
+       workers, and disassembly.
+   * - Global mutex, list, radix-tree, debug output, and diagnostics
+     - C mutex, list operations, radix-tree emptiness warning, debugfs
+       operations, and diagnostic logging
+     - Retained primitives preserve list and debugfs serialization. Rust owns
+       every lock order, publish and removal order, diagnostic position, and
+       default-domain clearing.
+     - lifecycle, update, lookup and default selection, entry and progress
+       failures, KASAN Native, KCSAN, and PREEMPT_RT lockdep.
+   * - Generic chips, initializers, descriptors, and association
+     - C generic-chip allocation and removal, initializer and exit callbacks,
+       descriptor allocation, hierarchy checking, and range association
+     - Retained operations change retained chip and descriptor state. Rust
+       owns operation timing, rollback, terminal association policy, callback
+       selection, and result conversion.
+     - initializer rollback, simple and legacy association, failure matrix,
+       four workers, and diagnostic configurations.
+   * - Lookup callbacks, fwnode comparison, and default-domain storage
+     - C select and match dispatch, pointer comparison, domain fields, and
+       default-domain storage
+     - Retained callbacks and storage preserve the callback and pointer ABI.
+       Rust owns callback priority, traversal, token policy, and default
+       stores.
+     - lookup and default selection, callback observation, failure matrix,
+       rollback, four workers, and object audits.
+   * - Direct symbols, configuration, 72 helpers, and KUnit controls
+     - Rust entry module, C declarations, export metadata, fallback bodies,
+       four C test controls, seven Rust observers, and KUnit object
+     - Rust directly defines all eight entries. C retains complete fallback
+       and C-only implementations, exactly 72 helpers, and four controls. All
+       eight entries preserve their GPL exports.
+     - eight builds, object and helper audits, export checks, external-module
+       probes, disassembly, focused tests, adjacent tests, and KUnit
+       isolation.
+
+Risk: A validation defect can accept incompatible mapping limits. A name or
+reference defect can leak storage or free it too early. A publication defect
+can expose a domain before initializer, parent, or generic-chip completion.
+A rollback defect can leave a fwnode, name, chip, or domain allocated after
+failure. A removal defect can free the domain before observation or clear
+another default domain. A lookup defect can choose the wrong callback
+priority or token.
+
+Exit condition: Remove a row when Rust can own the named layout or primitive
+without an opaque projection or unguarded shared access. This package exits
+only when Native and Production directly define all eight entries, the 72
+helpers and four KUnit controls are the complete new C boundary, all eight
+entries preserve GPL exports, Fallback and C-only retain complete
+implementations, and the symbol, disassembly, ABI, focused, adjacent,
+diagnostic, documentation, and Production-boot gates pass.

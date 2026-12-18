@@ -2891,6 +2891,21 @@ rust_unexported_symbols := \
 	clear_irq_resend \
 	irq_resend_init \
 	resend_irqs \
+	irq_domain_instantiate \
+	irq_domain_remove \
+	irq_domain_update_bus_token \
+	irq_domain_create_simple \
+	irq_domain_create_legacy \
+	irq_find_matching_fwspec \
+	irq_set_default_domain \
+	irq_get_default_domain \
+	rust_irq_domain_state_test_reset \
+	rust_irq_domain_state_test_fail_next \
+	rust_irq_domain_state_test_fail_stage \
+	rust_irq_domain_state_test_failures \
+	rust_irq_domain_state_test_count \
+	rust_irq_domain_state_test_state_clear \
+	rust_irq_domain_state_test_observe_all \
 	swake_up_all_locked \
 	__prepare_to_swait \
 	__finish_swait \

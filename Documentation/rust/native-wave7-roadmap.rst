@@ -195,7 +195,7 @@ clock selection.
      - Status
    * - ``irq-domain-state``
      - IRQ-domain allocation, hierarchy, and release state
-     - Pending
+     - Complete
    * - ``irq-affinity-state``
      - IRQ affinity selection, migration, and update state
      - Pending

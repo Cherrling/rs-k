@@ -9,6 +9,7 @@
 #include <linux/irq.h>
 #include <linux/irqdesc.h>
 #include <linux/irqdomain.h>
+#include <linux/irq-domain-state-rust.h>
 #include <linux/module.h>
 #include <linux/mutex.h>
 #include <linux/of.h>
@@ -236,6 +237,490 @@ static int irq_domain_set_name(struct irq_domain *domain, const struct irq_domai
 	return alloc_unknown_name(domain, bus_token);
 }
 
+#ifdef CONFIG_RUST_IRQ_DOMAIN_STATE
+
+struct fwnode_handle *
+rust_helper_irq_domain_state_info_fwnode(const struct irq_domain_info *info)
+{
+	return info->fwnode;
+}
+
+unsigned int rust_helper_irq_domain_state_info_domain_flags(
+	const struct irq_domain_info *info)
+{
+	return info->domain_flags;
+}
+
+unsigned int
+rust_helper_irq_domain_state_info_size(const struct irq_domain_info *info)
+{
+	return info->size;
+}
+
+unsigned long
+rust_helper_irq_domain_state_info_hwirq_max(const struct irq_domain_info *info)
+{
+	return info->hwirq_max;
+}
+
+int rust_helper_irq_domain_state_info_direct_max(
+	const struct irq_domain_info *info)
+{
+	return info->direct_max;
+}
+
+unsigned int
+rust_helper_irq_domain_state_info_hwirq_base(const struct irq_domain_info *info)
+{
+	return info->hwirq_base;
+}
+
+unsigned int
+rust_helper_irq_domain_state_info_virq_base(const struct irq_domain_info *info)
+{
+	return info->virq_base;
+}
+
+unsigned int
+rust_helper_irq_domain_state_info_bus_token(const struct irq_domain_info *info)
+{
+	return info->bus_token;
+}
+
+const struct irq_domain_ops *
+rust_helper_irq_domain_state_info_ops(const struct irq_domain_info *info)
+{
+	return info->ops;
+}
+
+void *
+rust_helper_irq_domain_state_info_host_data(const struct irq_domain_info *info)
+{
+	return info->host_data;
+}
+
+struct device *
+rust_helper_irq_domain_state_info_dev(const struct irq_domain_info *info)
+{
+	return info->dev;
+}
+
+struct irq_domain *
+rust_helper_irq_domain_state_info_parent(const struct irq_domain_info *info)
+{
+	return info->parent;
+}
+
+struct irq_domain_chip_generic_info *
+rust_helper_irq_domain_state_info_dgc_info(const struct irq_domain_info *info)
+{
+	return info->dgc_info;
+}
+
+int rust_helper_irq_domain_state_call_initializer(
+	const struct irq_domain_info *info, struct irq_domain *domain)
+{
+	return info->init ? info->init(domain) : 0;
+}
+
+struct irq_domain *
+rust_helper_irq_domain_state_alloc_domain(const struct irq_domain_info *info)
+{
+	return kzalloc_node(
+		struct_size((struct irq_domain *)NULL, revmap, info->size),
+		GFP_KERNEL, of_node_to_nid(to_of_node(info->fwnode)));
+}
+
+int rust_helper_irq_domain_state_resolve_name(
+	struct irq_domain *domain, const struct irq_domain_info *info)
+{
+	return irq_domain_set_name(domain, info);
+}
+
+struct fwnode_handle *
+rust_helper_irq_domain_state_fwnode_get(struct fwnode_handle *fwnode)
+{
+	return fwnode_handle_get(fwnode);
+}
+
+void rust_helper_irq_domain_state_mark_fwnode(struct fwnode_handle *fwnode,
+					      bool initialized)
+{
+	fwnode_dev_initialized(fwnode, initialized);
+}
+
+void rust_helper_irq_domain_state_put_fwnode(struct fwnode_handle *fwnode)
+{
+	fwnode_handle_put(fwnode);
+}
+
+void rust_helper_irq_domain_state_set_fwnode(struct irq_domain *domain,
+					     struct fwnode_handle *fwnode)
+{
+	domain->fwnode = fwnode;
+}
+
+void rust_helper_irq_domain_state_set_ops(struct irq_domain *domain,
+					  const struct irq_domain_ops *ops)
+{
+	domain->ops = ops;
+}
+
+void rust_helper_irq_domain_state_set_host_data(struct irq_domain *domain,
+						void *host_data)
+{
+	domain->host_data = host_data;
+}
+
+void rust_helper_irq_domain_state_set_bus_token(struct irq_domain *domain,
+						unsigned int bus_token)
+{
+	domain->bus_token = bus_token;
+}
+
+void rust_helper_irq_domain_state_set_hwirq_max(struct irq_domain *domain,
+						unsigned long hwirq_max)
+{
+	domain->hwirq_max = hwirq_max;
+}
+
+void rust_helper_irq_domain_state_set_revmap_size(struct irq_domain *domain,
+						  unsigned int revmap_size)
+{
+	domain->revmap_size = revmap_size;
+}
+
+void rust_helper_irq_domain_state_or_flags(struct irq_domain *domain,
+					   unsigned int flags)
+{
+	domain->flags |= flags;
+}
+
+void rust_helper_irq_domain_state_set_exit(struct irq_domain *domain,
+					   const struct irq_domain_info *info)
+{
+	domain->exit = info->exit;
+}
+
+void rust_helper_irq_domain_state_set_dev(struct irq_domain *domain,
+					  const struct irq_domain_info *info)
+{
+	domain->dev = info->dev;
+}
+
+void rust_helper_irq_domain_state_set_parent(struct irq_domain *domain,
+					     struct irq_domain *parent)
+{
+	domain->root = parent->root;
+	domain->parent = parent;
+}
+
+void rust_helper_irq_domain_state_init_mutex(struct irq_domain *domain)
+{
+	mutex_init(&domain->mutex);
+	domain->root = domain;
+}
+
+void rust_helper_irq_domain_state_init_revmap(struct irq_domain *domain)
+{
+	INIT_RADIX_TREE(&domain->revmap_tree, GFP_KERNEL);
+}
+
+void rust_helper_irq_domain_state_check_hierarchy(struct irq_domain *domain)
+{
+	irq_domain_check_hierarchy(domain);
+}
+
+int rust_helper_irq_domain_state_alloc_generic_chips(
+	struct irq_domain *domain, const struct irq_domain_info *info)
+{
+	if (!info->dgc_info)
+		return 0;
+	return irq_domain_alloc_generic_chips(domain, info->dgc_info);
+}
+
+void rust_helper_irq_domain_state_remove_generic_chips(struct irq_domain *domain)
+{
+	irq_domain_remove_generic_chips(domain);
+}
+
+bool rust_helper_irq_domain_state_has_destroy_gc(const struct irq_domain *domain)
+{
+	return domain->flags & IRQ_DOMAIN_FLAG_DESTROY_GC;
+}
+
+void rust_helper_irq_domain_state_lock(void)
+{
+	mutex_lock(&irq_domain_mutex);
+}
+
+void rust_helper_irq_domain_state_unlock(void)
+{
+	mutex_unlock(&irq_domain_mutex);
+}
+
+void rust_helper_irq_domain_state_debugfs_add(struct irq_domain *domain)
+{
+	debugfs_add_domain_dir(domain);
+}
+
+void rust_helper_irq_domain_state_debugfs_remove(struct irq_domain *domain)
+{
+	debugfs_remove_domain_dir(domain);
+}
+
+void rust_helper_irq_domain_state_list_add(struct irq_domain *domain)
+{
+	list_add(&domain->link, &irq_domain_list);
+}
+
+void rust_helper_irq_domain_state_list_del(struct irq_domain *domain)
+{
+	list_del(&domain->link);
+}
+
+void rust_helper_irq_domain_state_warn_radix_nonempty(struct irq_domain *domain)
+{
+	WARN_ON(!radix_tree_empty(&domain->revmap_tree));
+}
+
+void rust_helper_irq_domain_state_log_added(struct irq_domain *domain)
+{
+	pr_debug("Added domain %s\n", domain->name);
+}
+
+void rust_helper_irq_domain_state_log_removed(struct irq_domain *domain)
+{
+	pr_debug("Removed domain %s\n", domain->name);
+}
+
+int rust_helper_irq_domain_state_instantiate_descs(
+	const struct irq_domain_info *info)
+{
+	int err;
+
+	err = irq_alloc_descs(info->virq_base, info->virq_base, info->size,
+			      of_node_to_nid(to_of_node(info->fwnode)));
+	if (err < 0)
+		pr_info("Cannot allocate irq_descs @ IRQ%d, assuming pre-allocated\n",
+			info->virq_base);
+	return err;
+}
+
+void rust_helper_irq_domain_state_associate_range(struct irq_domain *domain,
+						  unsigned int irq_base,
+						  unsigned long hwirq_base,
+						  int count)
+{
+	irq_domain_associate_many(domain, irq_base, hwirq_base, count);
+}
+
+const char *
+rust_helper_irq_domain_state_domain_name(const struct irq_domain *domain)
+{
+	return domain->name;
+}
+
+unsigned int
+rust_helper_irq_domain_state_domain_bus_token(const struct irq_domain *domain)
+{
+	return domain->bus_token;
+}
+
+struct fwnode_handle *
+rust_helper_irq_domain_state_domain_fwnode(const struct irq_domain *domain)
+{
+	return domain->fwnode;
+}
+
+bool rust_helper_irq_domain_state_name_allocated(const struct irq_domain *domain)
+{
+	return domain->flags & IRQ_DOMAIN_NAME_ALLOCATED;
+}
+
+void rust_helper_irq_domain_state_set_name_allocated(struct irq_domain *domain)
+{
+	domain->flags |= IRQ_DOMAIN_NAME_ALLOCATED;
+}
+
+void rust_helper_irq_domain_state_set_name(struct irq_domain *domain,
+					   char *name)
+{
+	domain->name = name;
+}
+
+void rust_helper_irq_domain_state_free_name(char *name)
+{
+	kfree(name);
+}
+
+void rust_helper_irq_domain_state_free_domain(struct irq_domain *domain)
+{
+	kfree(domain);
+}
+
+char *
+rust_helper_irq_domain_state_format_bus_name(const struct irq_domain *domain,
+					     unsigned int bus_token)
+{
+	return kasprintf(GFP_KERNEL, "%s-%d", domain->name, bus_token);
+}
+
+struct irq_domain *rust_helper_irq_domain_state_get_default_domain(void)
+{
+	return irq_default_domain;
+}
+
+void rust_helper_irq_domain_state_set_default_domain(struct irq_domain *domain)
+{
+	irq_default_domain = domain;
+}
+
+void rust_helper_irq_domain_state_log_default_domain(struct irq_domain *domain)
+{
+	pr_debug("Default domain set to @0x%p\n", domain);
+}
+
+bool rust_helper_irq_domain_state_default_is(struct irq_domain *domain)
+{
+	return irq_default_domain == domain;
+}
+
+bool rust_helper_irq_domain_state_has_exit(const struct irq_domain *domain)
+{
+	return domain->exit;
+}
+
+void rust_helper_irq_domain_state_call_exit(struct irq_domain *domain)
+{
+	domain->exit(domain);
+}
+
+struct irq_domain *rust_helper_irq_domain_state_first_domain(void)
+{
+	if (list_empty(&irq_domain_list))
+		return NULL;
+	return list_first_entry(&irq_domain_list, struct irq_domain, link);
+}
+
+struct irq_domain *
+rust_helper_irq_domain_state_next_domain(struct irq_domain *domain)
+{
+	if (list_is_last(&domain->link, &irq_domain_list))
+		return NULL;
+	return list_next_entry(domain, link);
+}
+
+bool rust_helper_irq_domain_state_has_select(const struct irq_domain *domain)
+{
+	return domain->ops->select;
+}
+
+bool rust_helper_irq_domain_state_has_match(const struct irq_domain *domain)
+{
+	return domain->ops->match;
+}
+
+int rust_helper_irq_domain_state_call_select(struct irq_domain *domain,
+					     struct irq_fwspec *fwspec,
+					     unsigned int bus_token)
+{
+	return domain->ops->select(domain, fwspec, bus_token);
+}
+
+int rust_helper_irq_domain_state_call_match(struct irq_domain *domain,
+					    const struct irq_fwspec *fwspec,
+					    unsigned int bus_token)
+{
+	return domain->ops->match(domain, to_of_node(fwspec->fwnode),
+				  bus_token);
+}
+
+struct fwnode_handle *
+rust_helper_irq_domain_state_fwspec_fwnode(const struct irq_fwspec *fwspec)
+{
+	return fwspec->fwnode;
+}
+
+bool rust_helper_irq_domain_state_same_fwnode(const struct fwnode_handle *left,
+					      const struct fwnode_handle *right)
+{
+	return left == right;
+}
+
+void rust_helper_irq_domain_state_init_simple_info(
+	struct irq_domain_info *info, struct fwnode_handle *fwnode,
+	unsigned int size, unsigned int first_irq,
+	const struct irq_domain_ops *ops, void *host_data)
+{
+	memset(info, 0, sizeof(*info));
+	info->fwnode = fwnode;
+	info->size = size;
+	info->hwirq_max = size;
+	info->virq_base = first_irq;
+	info->ops = ops;
+	info->host_data = host_data;
+}
+
+void rust_helper_irq_domain_state_init_legacy_info(
+	struct irq_domain_info *info, struct fwnode_handle *fwnode,
+	unsigned int size, unsigned int first_irq, unsigned long first_hwirq,
+	const struct irq_domain_ops *ops, void *host_data)
+{
+	memset(info, 0, sizeof(*info));
+	info->fwnode = fwnode;
+	info->size = first_hwirq + size;
+	info->hwirq_max = first_hwirq + size;
+	info->hwirq_base = first_hwirq;
+	info->virq_base = first_irq;
+	info->ops = ops;
+	info->host_data = host_data;
+}
+
+bool rust_helper_irq_domain_state_warn_invalid_info(
+	const struct irq_domain_info *info)
+{
+	return WARN_ON(
+		(info->size && info->direct_max) ||
+		(!IS_ENABLED(CONFIG_IRQ_DOMAIN_NOMAP) && info->direct_max) ||
+		(info->direct_max && info->direct_max != info->hwirq_max));
+}
+
+#endif /* CONFIG_RUST_IRQ_DOMAIN_STATE */
+
+#ifdef CONFIG_IRQ_DOMAIN_STATE_KUNIT_TEST
+
+static bool irq_domain_state_test_prefix(const char *name)
+{
+	return name && !strncmp(name, "w7-ird-", 7);
+}
+
+bool irq_domain_state_test_active_domain(const struct irq_domain *domain)
+{
+	return domain && irq_domain_state_test_prefix(domain->name);
+}
+
+bool irq_domain_state_test_active_fwnode(const struct fwnode_handle *fwnode)
+{
+	if (IS_ERR_OR_NULL(fwnode))
+		return false;
+	return irq_domain_state_test_prefix(fwnode_get_name(fwnode));
+}
+
+bool irq_domain_state_test_active_fwspec(const struct irq_fwspec *fwspec)
+{
+	return irq_domain_state_test_active_fwnode(fwspec->fwnode);
+}
+
+bool irq_domain_state_test_active_info(const struct irq_domain_info *info)
+{
+	return irq_domain_state_test_active_fwnode(info->fwnode);
+}
+
+#endif /* CONFIG_IRQ_DOMAIN_STATE_KUNIT_TEST */
+
+#ifndef CONFIG_RUST_IRQ_DOMAIN_STATE
+
 static struct irq_domain *__irq_domain_create(const struct irq_domain_info *info)
 {
 	struct irq_domain *domain;
@@ -377,16 +862,20 @@ err_domain_free:
 	return ERR_PTR(err);
 }
 
+#endif /* CONFIG_RUST_IRQ_DOMAIN_STATE */
+
 /**
  * irq_domain_instantiate() - Instantiate a new irq domain data structure
  * @info: Domain information pointer pointing to the information for this domain
  *
  * Return: A pointer to the instantiated irq domain or an ERR_PTR value.
  */
+#ifndef CONFIG_RUST_IRQ_DOMAIN_STATE
 struct irq_domain *irq_domain_instantiate(const struct irq_domain_info *info)
 {
 	return __irq_domain_instantiate(info, false, false);
 }
+#endif /* CONFIG_RUST_IRQ_DOMAIN_STATE */
 EXPORT_SYMBOL_GPL(irq_domain_instantiate);
 
 /**
@@ -397,6 +886,7 @@ EXPORT_SYMBOL_GPL(irq_domain_instantiate);
  * that all mappings within the domain have been disposed of prior to
  * use, depending on the revmap type.
  */
+#ifndef CONFIG_RUST_IRQ_DOMAIN_STATE
 void irq_domain_remove(struct irq_domain *domain)
 {
 	if (domain->exit)
@@ -423,8 +913,10 @@ void irq_domain_remove(struct irq_domain *domain)
 	pr_debug("Removed domain %s\n", domain->name);
 	irq_domain_free(domain);
 }
+#endif /* CONFIG_RUST_IRQ_DOMAIN_STATE */
 EXPORT_SYMBOL_GPL(irq_domain_remove);
 
+#ifndef CONFIG_RUST_IRQ_DOMAIN_STATE
 void irq_domain_update_bus_token(struct irq_domain *domain,
 				 enum irq_domain_bus_token bus_token)
 {
@@ -455,6 +947,7 @@ void irq_domain_update_bus_token(struct irq_domain *domain,
 
 	mutex_unlock(&irq_domain_mutex);
 }
+#endif /* CONFIG_RUST_IRQ_DOMAIN_STATE */
 EXPORT_SYMBOL_GPL(irq_domain_update_bus_token);
 
 /**
@@ -475,6 +968,7 @@ EXPORT_SYMBOL_GPL(irq_domain_update_bus_token);
  * irqs get mapped dynamically on the fly. However, if the controller requires
  * static virq assignments (non-DT boot) then it will set that up correctly.
  */
+#ifndef CONFIG_RUST_IRQ_DOMAIN_STATE
 struct irq_domain *irq_domain_create_simple(struct fwnode_handle *fwnode,
 					    unsigned int size,
 					    unsigned int first_irq,
@@ -493,8 +987,10 @@ struct irq_domain *irq_domain_create_simple(struct fwnode_handle *fwnode,
 
 	return IS_ERR(domain) ? NULL : domain;
 }
+#endif /* CONFIG_RUST_IRQ_DOMAIN_STATE */
 EXPORT_SYMBOL_GPL(irq_domain_create_simple);
 
+#ifndef CONFIG_RUST_IRQ_DOMAIN_STATE
 struct irq_domain *irq_domain_create_legacy(struct fwnode_handle *fwnode,
 					 unsigned int size,
 					 unsigned int first_irq,
@@ -515,6 +1011,7 @@ struct irq_domain *irq_domain_create_legacy(struct fwnode_handle *fwnode,
 
 	return IS_ERR(domain) ? NULL : domain;
 }
+#endif /* CONFIG_RUST_IRQ_DOMAIN_STATE */
 EXPORT_SYMBOL_GPL(irq_domain_create_legacy);
 
 /**
@@ -522,6 +1019,7 @@ EXPORT_SYMBOL_GPL(irq_domain_create_legacy);
  * @fwspec: FW specifier for an interrupt
  * @bus_token: domain-specific data
  */
+#ifndef CONFIG_RUST_IRQ_DOMAIN_STATE
 struct irq_domain *irq_find_matching_fwspec(struct irq_fwspec *fwspec,
 					    enum irq_domain_bus_token bus_token)
 {
@@ -558,6 +1056,7 @@ struct irq_domain *irq_find_matching_fwspec(struct irq_fwspec *fwspec,
 	mutex_unlock(&irq_domain_mutex);
 	return found;
 }
+#endif /* CONFIG_RUST_IRQ_DOMAIN_STATE */
 EXPORT_SYMBOL_GPL(irq_find_matching_fwspec);
 
 /**
@@ -569,12 +1068,14 @@ EXPORT_SYMBOL_GPL(irq_find_matching_fwspec);
  * platforms that want to manipulate a few hard coded interrupt numbers that
  * aren't properly represented in the device-tree.
  */
+#ifndef CONFIG_RUST_IRQ_DOMAIN_STATE
 void irq_set_default_domain(struct irq_domain *domain)
 {
 	pr_debug("Default domain set to @0x%p\n", domain);
 
 	irq_default_domain = domain;
 }
+#endif /* CONFIG_RUST_IRQ_DOMAIN_STATE */
 EXPORT_SYMBOL_GPL(irq_set_default_domain);
 
 /**
@@ -586,10 +1087,12 @@ EXPORT_SYMBOL_GPL(irq_set_default_domain);
  * systems that cannot implement a firmware->fwnode mapping (which
  * both DT and ACPI provide).
  */
+#ifndef CONFIG_RUST_IRQ_DOMAIN_STATE
 struct irq_domain *irq_get_default_domain(void)
 {
 	return irq_default_domain;
 }
+#endif /* CONFIG_RUST_IRQ_DOMAIN_STATE */
 EXPORT_SYMBOL_GPL(irq_get_default_domain);
 
 static bool irq_domain_is_nomap(struct irq_domain *domain)

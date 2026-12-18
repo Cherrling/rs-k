@@ -13335,6 +13335,56 @@ Native workqueue rescuer state
   focused, adjacent, diagnostic, object, symbol, ABI, disassembly,
   documentation, and production-boot evidence.
 
+Native IRQ domain state
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-wave7-irq-domain-state`.
+
+  Rust directly defines ``irq_domain_instantiate()``,
+  ``irq_domain_remove()``, ``irq_domain_update_bus_token()``,
+  ``irq_domain_create_simple()``, ``irq_domain_create_legacy()``,
+  ``irq_find_matching_fwspec()``, ``irq_set_default_domain()``, and
+  ``irq_get_default_domain()``. The module owns input validation, name
+  selection, reference and allocation rollback, root locking setup,
+  hierarchy linking, generic-chip setup, initializer cleanup, publication,
+  descriptor and terminal association policy, removal, bus-token updates,
+  lookup priority, default-domain storage policy, and final release.
+
+  C retains IRQ-domain, firmware-node, ops, info, fwspec, generic-chip, and
+  callback layouts, allocation and reference primitives, the global mutex,
+  list and radix-tree storage, descriptor allocation, association, hierarchy
+  checks, diagnostic output, and complete fallback bodies. This package adds
+  72 narrow helpers under ``include/linux/irq-domain-state-rust.h``. It also
+  adds four C KUnit controls and seven Rust KUnit observers outside the
+  production helper count. Native, KASAN Native, KCSAN, PREEMPT_RT, and
+  Production Rust objects define all eight entries. Their C objects define
+  none of the entries and exactly 72 helpers. Fallback, non-direct KASAN, and
+  C-only retain all eight complete C implementations and zero package
+  helpers. All eight entries preserve their GPL export class.
+
+  Test: Native, KASAN Native, KCSAN, and PREEMPT_RT with lockdep passed 56
+  focused cases across SMP1 and SMP4 with no diagnostic report. Temporary
+  KUnit configurations for Fallback and C-only passed 16 applicable cases
+  across SMP1 and SMP4. Native SMP4 passed 117 adjacent cases across sixteen
+  completion, wait, workqueue, RCU, stop-machine, per-CPU rwsem, and IRQ
+  domain suites. All eight ``LLVM=1 W=1`` configurations passed. Production,
+  Fallback, C-only, and KASAN final startup checks reached only the expected
+  missing-root panic. External modules resolved all eight GPL symbols on
+  Native, Fallback, and Production.
+
+  Risk: A validation defect can accept incompatible mapping limits. A name
+  or reference defect can leak or free owned storage too early. A publication
+  defect can expose a domain before initializer, parent, or generic-chip
+  completion. A rollback defect can leave a fwnode, name, chip, or domain
+  allocated after failure. A removal defect can free the domain before
+  observation or clear another default domain. A lookup defect can choose
+  the wrong callback priority or token. A test-control defect can observe
+  unrelated callers. The exit condition is eight direct GPL Rust definitions,
+  no Native or Production C definitions, 72 documented helpers, four KUnit
+  controls, complete fallbacks, and clean focused, adjacent, diagnostic,
+  object, symbol, ABI, disassembly, documentation, and production-boot
+  evidence.
+
 Pending inventory
 -----------------
 

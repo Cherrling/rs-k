@@ -1008,6 +1008,25 @@ config RUST_RWSEM
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_IRQ_DOMAIN_STATE
+	bool "Rust implementation of IRQ domain lifecycle state"
+	depends on RUST && IRQ_DOMAIN && IRQ_DOMAIN_HIERARCHY && SPARSE_IRQ
+	default y
+	help
+	  Use Rust to directly define IRQ domain instantiation, simple and
+	  legacy creation, removal, bus-token updates, fwspec matching, and
+	  default-domain selection.
+
+	  Rust owns validation, name resolution order, publication, hierarchy
+	  linking, generic-chip setup, initializer and cleanup ordering,
+	  rollback, terminal association, lookup policy, and final release.
+	  C retains IRQ domain and firmware-node layouts, allocation, locks,
+	  lists, radix-tree storage, callbacks, descriptor allocation, debug
+	  output, association primitives, and complete fallback definitions.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_PERCPU_RWSEM_STATE
 	bool "Rust implementation of per-CPU rw_semaphore state"
 	depends on RUST

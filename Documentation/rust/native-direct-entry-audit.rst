@@ -501,6 +501,19 @@ completed closures. An open adapter is not counted as a direct native entry.
        helpers plus eight KUnit controls. Fallback, non-direct KASAN, and
        C-only retain complete C implementations. All seven entries remain
        internal without module exports.
+   * - IRQ domain state (closed)
+     - ``irq_domain_instantiate()``, ``irq_domain_remove()``,
+       ``irq_domain_update_bus_token()``, ``irq_domain_create_simple()``,
+       ``irq_domain_create_legacy()``, ``irq_find_matching_fwspec()``,
+       ``irq_set_default_domain()``, and ``irq_get_default_domain()``.
+     - Wave 7 directly defines all eight production entries. Rust owns
+       validation, name resolution, allocation rollback, hierarchy linking,
+       generic-chip setup, initializer cleanup, publication, association,
+       removal, bus-token update, lookup priority, default policy, and final
+       release. Native and Production C objects have no selected entry and
+       retain 72 narrow helpers plus four KUnit controls. Fallback, non-direct
+       KASAN, and C-only retain complete C implementations. All eight entries
+       preserve their GPL exports.
    * - Signal control
      - Inline ``signal_wake_up()``, ``ptrace_signal_wake_up()``,
        ``retarget_shared_pending()``, and ``synchronize_group_exit()``.

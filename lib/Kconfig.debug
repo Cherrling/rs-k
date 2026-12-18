@@ -3377,6 +3377,20 @@ config RCU_TASKS_STATE_KUNIT_TEST
 
 	  If unsure, say N.
 
+config IRQ_DOMAIN_STATE_KUNIT_TEST
+	bool "KUnit test for IRQ domain lifecycle state" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y && IRQ_DOMAIN && IRQ_DOMAIN_HIERARCHY && SPARSE_IRQ
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit tests for IRQ domain instantiation,
+	  removal, bus-token state, fwspec lookup, and default-domain
+	  selection.
+
+	  The tests run with either the complete C implementation or the native
+	  Rust implementation.
+
+	  If unsure, say N.
+
 config PERCPU_RWSEM_STATE_KUNIT_TEST
 	bool "KUnit test for per-CPU rw_semaphore state" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y
