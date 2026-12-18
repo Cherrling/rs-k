@@ -1026,6 +1026,24 @@ config RUST_PERCPU_RWSEM_STATE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_STOP_MACHINE_STATE
+	bool "Rust implementation of stop-machine state"
+	depends on RUST && SMP
+	default y
+	help
+	  Use Rust to directly define the stop_machine, CPUs-locked,
+	  core-locked, and inactive-CPU request entries.
+
+	  Rust owns CPU request setup, completion accounting, multi-CPU
+	  state transitions, acknowledgment, IRQ disable and restore order,
+	  callback selection, inactive-CPU busy-wait settlement, rollback,
+	  and final results. C retains per-CPU stoppers, work queues, raw
+	  locks, completions, CPU masks, IRQ and RCU diagnostics, callback
+	  ABI, and complete fallback implementations.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_RWLOCK
 	bool "Rust implementation of queued read-write spinlock protocol"
 	depends on RUST && QUEUED_RWLOCKS

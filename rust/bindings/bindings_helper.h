@@ -78,6 +78,7 @@
 #include <linux/percpu-allocator-state-rust.h>
 #include <linux/percpu-rwsem.h>
 #include <linux/percpu-rwsem-state-rust.h>
+#include <linux/stop-machine-state-rust.h>
 #include <linux/netdev-lifecycle-rust.h>
 #include <linux/netfilter-hook-state-rust.h>
 #include <linux/netfilter.h>

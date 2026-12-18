@@ -574,6 +574,8 @@ mod rwlock_core;
 mod rwsem_core;
 #[cfg(CONFIG_RUST_PERCPU_RWSEM_STATE)]
 mod percpu_rwsem_state;
+#[cfg(CONFIG_RUST_STOP_MACHINE_STATE)]
+mod stop_machine_state;
 pub mod safety;
 pub mod scatterlist;
 #[cfg(any(

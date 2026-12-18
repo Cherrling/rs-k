@@ -2927,6 +2927,20 @@ rust_unexported_symbols := \
 	rust_percpu_rwsem_state_test_run \
 	rust_percpu_rwsem_state_test_state_clear \
 	rust_percpu_rwsem_state_test_observe_all \
+	stop_machine_cpuslocked \
+	stop_machine \
+	stop_core_cpuslocked \
+	stop_machine_from_inactive_cpu \
+	rust_stop_machine_multi_cpu_stop \
+	rust_stop_machine_state_test_reset \
+	rust_stop_machine_state_test_fail_next \
+	rust_stop_machine_state_test_fail_stage \
+	rust_stop_machine_state_test_failures \
+	rust_stop_machine_state_test_count \
+	rust_stop_machine_state_test_force_early_boot \
+	rust_stop_machine_state_test_force_inactive \
+	rust_stop_machine_state_test_state_clear \
+	rust_stop_machine_state_test_observe_all \
 	mutex_get_owner \
 	mutex_lock_io \
 	mutex_lock_nested \

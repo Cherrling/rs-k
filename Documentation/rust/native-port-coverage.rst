@@ -13246,6 +13246,50 @@ Native per-CPU reader-writer semaphore state
   diagnostic, object, symbol, ABI, disassembly, documentation, and
   production-boot evidence.
 
+Native stop-machine state
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-wave7-stop-machine-state`.
+
+  Rust directly defines ``stop_machine()``, ``stop_machine_cpuslocked()``,
+  ``stop_core_cpuslocked()``, and ``stop_machine_from_inactive_cpu()``. The
+  module owns request setup, completion accounting, multi-CPU state
+  transitions, acknowledgment, IRQ disable and restore order, callback
+  selection, inactive-CPU busy-wait settlement, rollback, and final results.
+  It also implements the retained multi-CPU callback ABI.
+
+  C retains per-CPU stoppers, work queues, raw locks, completions, CPU masks,
+  interrupt and RCU operations, callback ABI layouts, serialization locks,
+  and complete fallback bodies. This package adds 40 narrow helpers under
+  ``include/linux/stop-machine-state-rust.h`` and five C KUnit controls.
+  Native, KASAN Native, KCSAN, PREEMPT_RT, and Production Rust objects define
+  all four entries and the retained callback. Their C objects define none of
+  the entries and exactly 40 helpers. Fallback, non-direct KASAN, and C-only
+  retain all four complete C implementations and zero package helpers. Two
+  entries retain their GPL exports and two entries remain internal.
+
+  Test: Native, KASAN Native, KCSAN, and PREEMPT_RT with lockdep passed 64
+  focused cases across SMP1 and SMP4 with no diagnostic report. The true SMT
+  topology added eight passing cases. Temporary KUnit configurations for
+  Fallback and C-only passed 12 applicable cases across SMP1 and SMP4. Native
+  SMP4 passed 84 adjacent cases across eleven concurrency, workqueue, RCU,
+  wait, and sibling state suites. All eight ``LLVM=1 W=1`` configurations
+  passed. Production and final startup checks reached only the expected
+  missing-root panic.
+
+  Risk: A request defect can use the wrong mask, participant count, or
+  early-boot path. A completion defect can observe a result before
+  publication or unlock before stoppers finish. A protocol defect can publish
+  a state in the wrong order, omit an acknowledgment, run the callback on the
+  wrong CPU, or restore interrupts early. An inactive-CPU defect can sleep in
+  the busy-wait path or release serialization early. A test-control defect
+  can let unrelated task callers change controlled state. The exit condition
+  is four direct production Rust definitions, no Native or Production C
+  definitions, 40 documented helpers, unchanged export classes, an internal
+  callback ABI, complete fallbacks, and clean focused, adjacent, diagnostic,
+  object, symbol, ABI, disassembly, documentation, and production-boot
+  evidence.
+
 Pending inventory
 -----------------
 

@@ -3377,6 +3377,20 @@ config PERCPU_RWSEM_STATE_KUNIT_TEST
 
 	  If unsure, say N.
 
+config STOP_MACHINE_STATE_KUNIT_TEST
+	bool "KUnit test for stop-machine state" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y && SMP && SCHED_SMT
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit tests for stop-machine request setup,
+	  CPU acknowledgment, interrupt transitions, inactive-CPU settlement,
+	  failure recovery, and concurrency behavior.
+
+	  The tests run with either the complete C implementation or the native
+	  Rust implementation.
+
+	  If unsure, say N.
+
 config MM_LIFETIME_KUNIT_TEST
 	bool "KUnit test for address-space reference lifetime" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y && MMU

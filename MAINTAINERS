@@ -6834,14 +6834,19 @@ L:	linux-kernel@vger.kernel.org
 S:	Maintained
 P:	Documentation/process/maintainer-tip.rst
 T:	git git://git.kernel.org/pub/scm/linux/kernel/git/tip/tip.git smp/core
+F:	Documentation/rust/native-wave7-stop-machine-state.rst
 F:	include/linux/cpu.h
 F:	include/linux/cpuhotplug.h
 F:	include/linux/cpuhplock.h
 F:	include/linux/smpboot.h
+F:	include/linux/stop-machine-state-rust.h
 F:	kernel/cpu.c
 F:	kernel/smpboot.*
+F:	kernel/stop_machine.c
+F:	lib/tests/stop_machine_state_kunit.c
 F:	rust/helpers/cpu.c
 F:	rust/kernel/cpu.rs
+F:	rust/kernel/stop_machine_state.rs
 
 CPU IDLE TIME MANAGEMENT FRAMEWORK
 M:	"Rafael J. Wysocki" <rafael@kernel.org>

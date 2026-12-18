@@ -476,6 +476,19 @@ completed closures. An open adapter is not counted as a direct native entry.
        helpers, one waitqueue callback entry, and two KUnit controls. Fallback,
        non-direct KASAN, and C-only retain complete C implementations. All
        seven entries retain their GPL exports.
+   * - Stop-machine state (closed)
+     - ``stop_machine()``, ``stop_machine_cpuslocked()``,
+       ``stop_core_cpuslocked()``, and
+       ``stop_machine_from_inactive_cpu()``.
+     - Wave 7 directly defines all four production entries. Rust owns request
+       setup, completion accounting, multi-CPU state transitions,
+       acknowledgment, IRQ disable and restore order, callback selection,
+       inactive-CPU busy-wait settlement, rollback, and final results. Rust
+       also implements the retained multi-CPU callback ABI. Native and
+       Production C objects have no selected entry and retain 40 narrow
+       helpers plus five KUnit controls. Fallback, non-direct KASAN, and
+       C-only retain complete C implementations. Two entries retain GPL
+       exports and two entries remain internal without module exports.
    * - Signal control
      - Inline ``signal_wake_up()``, ``ptrace_signal_wake_up()``,
        ``retarget_shared_pending()``, and ``synchronize_group_exit()``.

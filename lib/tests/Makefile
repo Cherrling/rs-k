@@ -75,6 +75,7 @@ obj-$(CONFIG_RCU_GP_STATE_KUNIT_TEST) += rcu_gp_state_kunit.o
 obj-$(CONFIG_SRCU_GP_STATE_KUNIT_TEST) += srcu_gp_state_kunit.o
 obj-$(CONFIG_RCU_TASKS_STATE_KUNIT_TEST) += rcu_tasks_state_kunit.o
 obj-$(CONFIG_PERCPU_RWSEM_STATE_KUNIT_TEST) += percpu_rwsem_state_kunit.o
+obj-$(CONFIG_STOP_MACHINE_STATE_KUNIT_TEST) += stop_machine_state_kunit.o
 obj-$(CONFIG_MM_LIFETIME_KUNIT_TEST) += test_mm_lifetime.o
 obj-$(CONFIG_MM_LIFETIME_STATE_KUNIT_TEST) += test_mm_lifetime_state.o
 obj-$(CONFIG_VMA_STATE_KUNIT_TEST) += test_vma_state.o

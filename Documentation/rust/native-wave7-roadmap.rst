@@ -173,7 +173,7 @@ semaphores, CPU stop sequencing, and rescuer lifecycle decisions.
      - Complete
    * - ``stop-machine-state``
      - Stop-CPU request, acknowledgment, and release state
-     - Pending
+     - Complete
    * - ``workqueue-rescuer-state``
      - Worker-pool rescuer creation, wakeup, and release state
      - Pending

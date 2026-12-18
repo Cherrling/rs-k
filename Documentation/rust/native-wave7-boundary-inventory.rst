@@ -1765,3 +1765,88 @@ helpers, callback entry, and two KUnit controls are the complete new C
 boundary, all GPL exports remain unchanged, Fallback and C-only retain
 complete implementations, and the symbol, disassembly, ABI, focused, adjacent,
 diagnostic, documentation, and Production-boot gates pass.
+
+Native stop-machine state
+-------------------------
+
+:doc:`native-wave7-stop-machine-state` directly defines
+``stop_machine()``, ``stop_machine_cpuslocked()``,
+``stop_core_cpuslocked()``, and
+``stop_machine_from_inactive_cpu()``.
+
+Rust owns request setup, completion accounting, multi-CPU state transitions,
+acknowledgment, IRQ disable and restore order, callback selection,
+inactive-CPU busy-wait settlement, rollback, and final results.
+Rust also implements the retained multi-CPU callback ABI.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - Initialization, CPU counts, masks, and SMT topology
+     - C stop-machine initialization state, CPU counts, online and active
+       masks, SMT sibling masks, and current-CPU identity
+     - Retained CPU and topology state supplies the participant set. Rust
+       selects early boot or initialized operation, computes counts, and
+       chooses the callback mask.
+     - policy, all entries, early boot, inactive CPU, failure matrix,
+       rollback, four workers, KASAN Native, KCSAN, and PREEMPT_RT lockdep.
+   * - Request, completion, and acknowledgment layouts
+     - C multi-stop request, stop completion, state values, atomic count,
+       result field, and completion storage
+     - Retained layouts preserve the crate boundary. Rust initializes
+       requests, publishes state, accounts participants, waits for
+       completion, reads results, and rolls back failures.
+     - policy, all entries, early boot, inactive CPU, failure matrix,
+       rollback, four workers, and disassembly.
+   * - Stopper queues, serialization, locks, and completions
+     - C per-CPU stoppers, stop work queues, stop-CPU mutex, completion
+       operations, and CPU hotplug read locks
+     - Retained queues, locks, and completion state supply serialization.
+       Rust owns lock order, queue decisions, completion order, inactive
+       trylock settlement, and unlock paths.
+     - all entries, early boot, inactive CPU, failure matrix, rollback, four
+       workers, KASAN Native, KCSAN, and PREEMPT_RT lockdep.
+   * - Interrupt transitions, callback invocation, and diagnostics
+     - C interrupt save, disable, hard-disable, and restore; NMI watchdog and
+       RCU diagnostics; callback invocation; lockdep and inactive assertions
+     - Retained primitives preserve architecture and diagnostic contracts.
+       Rust owns when these operations run, callback selection, interrupt
+       order, error propagation, and final restoration.
+     - policy, all entries, early boot, inactive CPU, failure matrix,
+       rollback, PREEMPT_RT lockdep, and disassembly.
+   * - Multi-stop protocol and entry state machines
+     - Rust direct entries over retained request, stopper, completion, lock,
+       mask, interrupt, and callback primitives
+     - Rust owns request setup, entry checks, progress checks, all state
+       transitions, acknowledgment, callback selection, inactive local
+       execution, remote settlement, rollback, and final results.
+     - policy, all entries, early boot, inactive CPU, failure matrix,
+       rollback, four workers, KASAN Native, KCSAN, and PREEMPT_RT lockdep.
+   * - Direct symbols, configuration, 40 helpers, callback, and KUnit controls
+     - Rust entry module, C declarations, metadata, fallback bodies, retained
+       callback ABI, five C KUnit controls, and KUnit object
+     - Rust directly defines all four entries. C retains complete fallback and
+       C-only implementations, 40 helpers, and five KUnit controls. Two
+       entries keep GPL exports and two entries remain internal. The callback
+       ABI remains internal.
+     - eight builds, object and helper audits, export checks, external-module
+       probes, disassembly, focused tests, and KUnit isolation.
+
+Risk: A request defect can use the wrong mask, count, or early-boot path. A
+completion defect can observe a result before publication or unlock before
+stoppers finish. A protocol defect can publish a state in the wrong order,
+omit a participant, run the callback on the wrong CPU, or restore interrupts
+early. An inactive-CPU defect can sleep in the busy-wait path or release
+serialization early. A test-control defect can observe unrelated task callers.
+
+Exit condition: Remove a row when Rust can own the named layout or primitive
+without an opaque projection or unguarded shared access. This package exits
+only when Native and Production directly define all four entries, the 40
+helpers, five KUnit controls, and separate callback ABI are the complete new
+C boundary, all export classes remain unchanged, Fallback and C-only retain
+complete implementations, and the symbol, disassembly, ABI, focused, adjacent,
+diagnostic, documentation, and Production-boot gates pass.

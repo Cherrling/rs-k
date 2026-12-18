@@ -17,22 +17,13 @@
 #include <linux/percpu.h>
 #include <linux/sched.h>
 #include <linux/stop_machine.h>
+#include <linux/stop-machine-state-rust.h>
 #include <linux/interrupt.h>
 #include <linux/kallsyms.h>
 #include <linux/smpboot.h>
 #include <linux/atomic.h>
 #include <linux/nmi.h>
 #include <linux/sched/wake_q.h>
-
-/*
- * Structure to determine completion condition and record errors.  May
- * be shared by works on different cpus.
- */
-struct cpu_stop_done {
-	atomic_t		nr_todo;	/* nr left to execute */
-	int			ret;		/* collected return value */
-	struct completion	completion;	/* fired if nr_todo reaches 0 */
-};
 
 /* the actual stopper, one per every possible cpu, enabled on online cpus */
 struct cpu_stopper {
@@ -67,6 +58,11 @@ void print_stop_info(const char *log_lvl, struct task_struct *task)
 /* static data for stop_cpus */
 static DEFINE_MUTEX(stop_cpus_mutex);
 static bool stop_cpus_in_progress;
+
+#if defined(CONFIG_RUST_STOP_MACHINE_STATE) && \
+	defined(CONFIG_STOP_MACHINE_STATE_KUNIT_TEST)
+static atomic_t stop_machine_test_trylock_failures = ATOMIC_INIT(0);
+#endif
 
 static void cpu_stop_init_done(struct cpu_stop_done *done, unsigned int nr_todo)
 {
@@ -151,31 +147,6 @@ int stop_one_cpu(unsigned int cpu, cpu_stop_fn_t fn, void *arg)
 	wait_for_completion(&done.completion);
 	return done.ret;
 }
-
-/* This controls the threads on each CPU. */
-enum multi_stop_state {
-	/* Dummy starting state for thread. */
-	MULTI_STOP_NONE,
-	/* Awaiting everyone to be scheduled. */
-	MULTI_STOP_PREPARE,
-	/* Disable interrupts. */
-	MULTI_STOP_DISABLE_IRQ,
-	/* Run the function */
-	MULTI_STOP_RUN,
-	/* Exit */
-	MULTI_STOP_EXIT,
-};
-
-struct multi_stop_data {
-	cpu_stop_fn_t		fn;
-	void			*data;
-	/* Like num_online_cpus(), but hotplug cpu uses us, so we need this. */
-	unsigned int		num_threads;
-	const struct cpumask	*active_cpus;
-
-	enum multi_stop_state	state;
-	atomic_t		thread_ack;
-};
 
 static void set_state(struct multi_stop_data *msdata,
 		      enum multi_stop_state newstate)
@@ -419,6 +390,7 @@ static bool queue_stop_cpus_work(const struct cpumask *cpumask,
 	return queued;
 }
 
+#ifndef CONFIG_RUST_STOP_MACHINE_STATE
 static int __stop_cpus(const struct cpumask *cpumask,
 		       cpu_stop_fn_t fn, void *arg)
 {
@@ -469,6 +441,274 @@ static int stop_cpus(const struct cpumask *cpumask, cpu_stop_fn_t fn, void *arg)
 	mutex_unlock(&stop_cpus_mutex);
 	return ret;
 }
+#endif /* !CONFIG_RUST_STOP_MACHINE_STATE */
+
+#ifdef CONFIG_RUST_STOP_MACHINE_STATE
+
+bool rust_helper_stop_machine_initialized(void)
+{
+	return stop_machine_initialized;
+}
+
+unsigned int rust_helper_stop_machine_num_online_cpus(void)
+{
+	return num_online_cpus();
+}
+
+unsigned int rust_helper_stop_machine_num_active_cpus(void)
+{
+	return num_active_cpus();
+}
+
+unsigned int rust_helper_stop_machine_cpumask_weight(const struct cpumask *mask)
+{
+	return cpumask_weight(mask);
+}
+
+const struct cpumask *rust_helper_stop_machine_online_mask(void)
+{
+	return cpu_online_mask;
+}
+
+const struct cpumask *rust_helper_stop_machine_active_mask(void)
+{
+	return cpu_active_mask;
+}
+
+#ifdef CONFIG_SCHED_SMT
+const struct cpumask *rust_helper_stop_machine_smt_mask(unsigned int cpu)
+{
+	return cpu_smt_mask(cpu);
+}
+#endif
+
+int rust_helper_stop_machine_first_cpu(const struct cpumask *mask)
+{
+	return cpumask_first(mask);
+}
+
+bool rust_helper_stop_machine_test_cpu(int cpu, const struct cpumask *mask)
+{
+	return cpumask_test_cpu(cpu, mask);
+}
+
+void rust_helper_stop_machine_init_data(struct multi_stop_data *msdata,
+					cpu_stop_fn_t fn, void *data,
+					unsigned int num_threads,
+					const struct cpumask *active_cpus)
+{
+	msdata->fn = fn;
+	msdata->data = data;
+	msdata->num_threads = num_threads;
+	msdata->active_cpus = active_cpus;
+	msdata->state = MULTI_STOP_NONE;
+	atomic_set(&msdata->thread_ack, 0);
+}
+
+const struct cpumask *
+rust_helper_stop_machine_active_cpus(struct multi_stop_data *msdata)
+{
+	return msdata->active_cpus;
+}
+
+void rust_helper_stop_machine_ack_reset(struct multi_stop_data *msdata)
+{
+	atomic_set(&msdata->thread_ack, msdata->num_threads);
+}
+
+bool rust_helper_stop_machine_ack_dec_test(struct multi_stop_data *msdata)
+{
+	return atomic_dec_and_test(&msdata->thread_ack);
+}
+
+unsigned int rust_helper_stop_machine_state_get(struct multi_stop_data *msdata)
+{
+	return READ_ONCE(msdata->state);
+}
+
+void rust_helper_stop_machine_state_set(struct multi_stop_data *msdata,
+					unsigned int state)
+{
+	WRITE_ONCE(msdata->state, state);
+}
+
+void rust_helper_stop_machine_wmb(void)
+{
+	/* Order the acknowledgment reset before the following state publication. */
+	smp_wmb();
+}
+
+int rust_helper_stop_machine_cpu_id(void)
+{
+	return smp_processor_id();
+}
+
+unsigned long rust_helper_stop_machine_save_flags(void)
+{
+	unsigned long flags;
+
+	local_save_flags(flags);
+	return flags;
+}
+
+void rust_helper_stop_machine_disable_irq(void)
+{
+	local_irq_disable();
+}
+
+void rust_helper_stop_machine_hard_irq_disable(void)
+{
+	hard_irq_disable();
+}
+
+void rust_helper_stop_machine_restore_irq(unsigned long flags)
+{
+	local_irq_restore(flags);
+}
+
+void rust_helper_stop_machine_yield(const struct cpumask *cpumask)
+{
+	stop_machine_yield(cpumask);
+}
+
+void rust_helper_stop_machine_touch_nmi_watchdog(void)
+{
+	touch_nmi_watchdog();
+}
+
+void rust_helper_stop_machine_rcu_momentary_eqs(void)
+{
+	rcu_momentary_eqs();
+}
+
+int rust_helper_stop_machine_invoke(cpu_stop_fn_t fn, void *data)
+{
+	return fn(data);
+}
+
+int rust_helper_stop_machine_invoke_state(struct multi_stop_data *msdata)
+{
+	return msdata->fn(msdata->data);
+}
+
+void rust_helper_stop_machine_warn_threads(unsigned int num_threads)
+{
+	WARN_ON_ONCE(num_threads != 1);
+}
+
+void rust_helper_stop_machine_lockdep_assert_cpus(void)
+{
+	lockdep_assert_cpus_held();
+}
+
+void rust_helper_stop_machine_assert_inactive(int cpu)
+{
+	BUG_ON(cpu_active(cpu));
+}
+
+void rust_helper_stop_machine_done_init(struct cpu_stop_done *done,
+					unsigned int nr_todo)
+{
+	cpu_stop_init_done(done, nr_todo);
+}
+
+void rust_helper_stop_machine_done_wait(struct cpu_stop_done *done)
+{
+	wait_for_completion(&done->completion);
+}
+
+bool rust_helper_stop_machine_done_complete(struct cpu_stop_done *done)
+{
+	return completion_done(&done->completion);
+}
+
+int rust_helper_stop_machine_done_result(struct cpu_stop_done *done)
+{
+	return done->ret;
+}
+
+bool rust_helper_stop_machine_queue_cpus(const struct cpumask *mask,
+					 cpu_stop_fn_t fn, void *arg,
+					 struct cpu_stop_done *done)
+{
+	return queue_stop_cpus_work(mask, fn, arg, done);
+}
+
+void rust_helper_stop_machine_stop_cpus_lock(void)
+{
+	mutex_lock(&stop_cpus_mutex);
+}
+
+bool rust_helper_stop_machine_stop_cpus_trylock(void)
+{
+	bool locked = mutex_trylock(&stop_cpus_mutex);
+
+#ifdef CONFIG_STOP_MACHINE_STATE_KUNIT_TEST
+	if (!locked && rust_stop_machine_state_test_active())
+		atomic_inc(&stop_machine_test_trylock_failures);
+#endif
+
+	return locked;
+}
+
+void rust_helper_stop_machine_stop_cpus_unlock(void)
+{
+	mutex_unlock(&stop_cpus_mutex);
+}
+
+void rust_helper_stop_machine_cpu_relax(void)
+{
+	cpu_relax();
+}
+
+void rust_helper_stop_machine_cpus_read_lock(void)
+{
+	cpus_read_lock();
+}
+
+void rust_helper_stop_machine_cpus_read_unlock(void)
+{
+	cpus_read_unlock();
+}
+
+#ifdef CONFIG_STOP_MACHINE_STATE_KUNIT_TEST
+
+bool rust_stop_machine_state_test_active(void)
+{
+	return in_task() &&
+	       (!strncmp(current->comm, "kunit_try_catch", TASK_COMM_LEN) ||
+		!strncmp(current->comm, "stop-machine-",
+			 sizeof("stop-machine-") - 1));
+}
+
+bool rust_stop_machine_state_test_active_mask(struct cpumask *mask, int cpu)
+{
+	if (!rust_stop_machine_state_test_active())
+		return false;
+
+	cpumask_copy(mask, cpu_active_mask);
+	cpumask_clear_cpu(cpu, mask);
+	return true;
+}
+
+void rust_stop_machine_state_test_lock(void)
+{
+	atomic_set(&stop_machine_test_trylock_failures, 0);
+	mutex_lock(&stop_cpus_mutex);
+}
+
+void rust_stop_machine_state_test_unlock(void)
+{
+	mutex_unlock(&stop_cpus_mutex);
+}
+
+u32 rust_stop_machine_state_test_trylock_failures(void)
+{
+	return atomic_read(&stop_machine_test_trylock_failures);
+}
+
+#endif /* CONFIG_STOP_MACHINE_STATE_KUNIT_TEST */
+#endif /* CONFIG_RUST_STOP_MACHINE_STATE */
 
 static int cpu_stop_should_run(unsigned int cpu)
 {
@@ -582,6 +822,7 @@ static int __init cpu_stop_init(void)
 }
 early_initcall(cpu_stop_init);
 
+#ifndef CONFIG_RUST_STOP_MACHINE_STATE
 int stop_machine_cpuslocked(cpu_stop_fn_t fn, void *data,
 			    const struct cpumask *cpus)
 {
@@ -617,7 +858,9 @@ int stop_machine_cpuslocked(cpu_stop_fn_t fn, void *data,
 	set_state(&msdata, MULTI_STOP_PREPARE);
 	return stop_cpus(cpu_online_mask, multi_cpu_stop, &msdata);
 }
+#endif /* !CONFIG_RUST_STOP_MACHINE_STATE */
 
+#ifndef CONFIG_RUST_STOP_MACHINE_STATE
 int stop_machine(cpu_stop_fn_t fn, void *data, const struct cpumask *cpus)
 {
 	int ret;
@@ -628,9 +871,11 @@ int stop_machine(cpu_stop_fn_t fn, void *data, const struct cpumask *cpus)
 	cpus_read_unlock();
 	return ret;
 }
+#endif /* !CONFIG_RUST_STOP_MACHINE_STATE */
 EXPORT_SYMBOL_GPL(stop_machine);
 
 #ifdef CONFIG_SCHED_SMT
+#ifndef CONFIG_RUST_STOP_MACHINE_STATE
 /*
  * INTEL_IFS is the only user of this API. That selftest can
  * only be compiled if SMP=y. On x86 it selects SCHED_SMT.
@@ -653,6 +898,7 @@ int stop_core_cpuslocked(unsigned int cpu, cpu_stop_fn_t fn, void *data)
 	set_state(&msdata, MULTI_STOP_PREPARE);
 	return stop_cpus(smt_mask, multi_cpu_stop, &msdata);
 }
+#endif /* !CONFIG_RUST_STOP_MACHINE_STATE */
 EXPORT_SYMBOL_GPL(stop_core_cpuslocked);
 #endif
 
@@ -678,6 +924,7 @@ EXPORT_SYMBOL_GPL(stop_core_cpuslocked);
  * 0 if all executions of @fn returned 0, any non zero return value if any
  * returned non zero.
  */
+#ifndef CONFIG_RUST_STOP_MACHINE_STATE
 int stop_machine_from_inactive_cpu(cpu_stop_fn_t fn, void *data,
 				  const struct cpumask *cpus)
 {
@@ -708,3 +955,4 @@ int stop_machine_from_inactive_cpu(cpu_stop_fn_t fn, void *data,
 	mutex_unlock(&stop_cpus_mutex);
 	return ret ?: done.ret;
 }
+#endif /* !CONFIG_RUST_STOP_MACHINE_STATE */
