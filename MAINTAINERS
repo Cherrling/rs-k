@@ -11817,7 +11817,9 @@ F:	Documentation/rust/native-wave5-hrtimer-clockevent-state.rst
 F:	Documentation/rust/native-wave5-posix-itimer-state.rst
 F:	Documentation/rust/native-wave5-tasklet-softirq-state.rst
 F:	Documentation/rust/native-wave5-timer-wheel-state-hotplug.rst
+F:	Documentation/rust/native-wave7-clockevent-state.rst
 F:	Documentation/timers/
+F:	include/linux/clockevent-state-rust.h
 F:	include/linux/clockchips.h
 F:	include/linux/delay.h
 F:	include/linux/hrtimer.h
@@ -11829,7 +11831,9 @@ F:	kernel/time/sleep_timeout.c
 F:	kernel/time/timer.c
 F:	kernel/time/timer_list.c
 F:	kernel/time/timer_migration.*
+F:	lib/tests/clockevent_state_kunit.c
 F:	lib/tests/test_timer_wheel.c
+F:	rust/kernel/clockevent_state.rs
 F:	rust/kernel/timer_wheel.rs
 F:	tools/testing/selftests/timers/
 

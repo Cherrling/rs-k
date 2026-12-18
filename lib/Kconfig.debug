@@ -2925,6 +2925,22 @@ config TICK_BROADCAST_STATE_KUNIT_TEST
 
 	  If unsure, say N.
 
+config CLOCKEVENT_STATE_KUNIT_TEST
+	bool "KUnit test for clock event state" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y && GENERIC_CLOCKEVENTS
+	depends on HOTPLUG_CPU
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit tests for clock-event conversion, state
+	  transitions, shutdown and resume, event programming, retry policy,
+	  registration, replacement and unbind decisions, frequency updates,
+	  exchange, failure injection, and concurrency.
+
+	  The tests run with either the complete C implementation or the native
+	  Rust implementation.
+
+	  If unsure, say N.
+
 config TIMEKEEPING_READ_STATE_KUNIT_TEST
 	bool "KUnit test for timekeeping read state" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y

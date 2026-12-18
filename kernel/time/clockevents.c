@@ -14,6 +14,8 @@
 #include <linux/smp.h>
 #include <linux/device.h>
 
+#include <linux/clockevent-state-rust.h>
+
 #include "tick-internal.h"
 
 /* The registered clock event devices */
@@ -24,20 +26,16 @@ static DEFINE_RAW_SPINLOCK(clockevents_lock);
 /* Protection for unbind operations */
 static DEFINE_MUTEX(clockevents_mutex);
 
-struct ce_unbind {
-	struct clock_event_device *ce;
-	int res;
-};
-
+#ifndef CONFIG_RUST_CLOCKEVENT_STATE
 static u64 cev_delta2ns(unsigned long latch, struct clock_event_device *evt,
 			bool ismax)
 {
-	u64 clc = (u64) latch << evt->shift;
+	u64 clc = (u64)latch << evt->shift;
 	u64 rnd;
 
 	if (WARN_ON(!evt->mult))
 		evt->mult = 1;
-	rnd = (u64) evt->mult - 1;
+	rnd = (u64)evt->mult - 1;
 
 	/*
 	 * Upper bound sanity check. If the backwards conversion is
@@ -86,8 +84,10 @@ u64 clockevent_delta2ns(unsigned long latch, struct clock_event_device *evt)
 {
 	return cev_delta2ns(latch, evt, false);
 }
+#endif
 EXPORT_SYMBOL_GPL(clockevent_delta2ns);
 
+#ifndef CONFIG_RUST_CLOCKEVENT_STATE
 static int __clockevents_switch_state(struct clock_event_device *dev,
 				      enum clock_event_state state)
 {
@@ -126,8 +126,7 @@ static int __clockevents_switch_state(struct clock_event_device *dev,
 	case CLOCK_EVT_STATE_ONESHOT_STOPPED:
 		/* Core internal bug */
 		if (WARN_ONCE(!clockevent_state_oneshot(dev),
-			      "Current state: %d\n",
-			      clockevent_get_state(dev)))
+			      "Current state: %d\n", clockevent_get_state(dev)))
 			return -EINVAL;
 
 		if (dev->set_state_oneshot_stopped)
@@ -191,11 +190,13 @@ int clockevents_tick_resume(struct clock_event_device *dev)
 
 	return ret;
 }
+#endif
 
+#ifndef CONFIG_RUST_CLOCKEVENT_STATE
 #ifdef CONFIG_GENERIC_CLOCKEVENTS_MIN_ADJUST
 
 /* Limit min_delta to a jiffy */
-#define MIN_DELTA_LIMIT		(NSEC_PER_SEC / HZ)
+#define MIN_DELTA_LIMIT (NSEC_PER_SEC / HZ)
 
 /**
  * clockevents_increase_min_delta - raise minimum delta of a clock event device
@@ -224,7 +225,7 @@ static int clockevents_increase_min_delta(struct clock_event_device *dev)
 	printk_deferred(KERN_WARNING
 			"CE: %s increased min_delta_ns to %llu nsec\n",
 			dev->name ? dev->name : "?",
-			(unsigned long long) dev->min_delta_ns);
+			(unsigned long long)dev->min_delta_ns);
 	return 0;
 }
 
@@ -248,8 +249,8 @@ static int clockevents_program_min_delta(struct clock_event_device *dev)
 			return 0;
 
 		dev->retries++;
-		clc = ((unsigned long long) delta * dev->mult) >> dev->shift;
-		if (dev->set_next_event((unsigned long) clc, dev) == 0)
+		clc = ((unsigned long long)delta * dev->mult) >> dev->shift;
+		if (dev->set_next_event((unsigned long)clc, dev) == 0)
 			return 0;
 
 		if (++i > 2) {
@@ -265,7 +266,7 @@ static int clockevents_program_min_delta(struct clock_event_device *dev)
 	}
 }
 
-#else  /* CONFIG_GENERIC_CLOCKEVENTS_MIN_ADJUST */
+#else /* CONFIG_GENERIC_CLOCKEVENTS_MIN_ADJUST */
 
 /**
  * clockevents_program_min_delta - Set clock event device to the minimum delay.
@@ -287,24 +288,29 @@ static int clockevents_program_min_delta(struct clock_event_device *dev)
 			return 0;
 
 		dev->retries++;
-		clc = ((unsigned long long) delta * dev->mult) >> dev->shift;
-		if (dev->set_next_event((unsigned long) clc, dev) == 0)
+		clc = ((unsigned long long)delta * dev->mult) >> dev->shift;
+		if (dev->set_next_event((unsigned long)clc, dev) == 0)
 			return 0;
 	}
 	return -ETIME;
 }
 
 #endif /* CONFIG_GENERIC_CLOCKEVENTS_MIN_ADJUST */
+#endif /* !CONFIG_RUST_CLOCKEVENT_STATE */
 
 #ifdef CONFIG_GENERIC_CLOCKEVENTS_COUPLED
 #ifdef CONFIG_GENERIC_CLOCKEVENTS_COUPLED_INLINE
 #include <asm/clock_inlined.h>
 #else
 static __always_inline void
-arch_inlined_clockevent_set_next_coupled(u64 cycles, struct clock_event_device *dev) { }
+arch_inlined_clockevent_set_next_coupled(u64 cycles,
+					 struct clock_event_device *dev)
+{
+}
 #endif
 
-static inline bool clockevent_set_next_coupled(struct clock_event_device *dev, ktime_t expires)
+static inline bool clockevent_set_next_coupled(struct clock_event_device *dev,
+					       ktime_t expires)
 {
 	u64 cycles;
 
@@ -322,7 +328,8 @@ static inline bool clockevent_set_next_coupled(struct clock_event_device *dev, k
 }
 
 #else
-static inline bool clockevent_set_next_coupled(struct clock_event_device *dev, ktime_t expires)
+static inline bool clockevent_set_next_coupled(struct clock_event_device *dev,
+					       ktime_t expires)
 {
 	return false;
 }
@@ -336,7 +343,9 @@ static inline bool clockevent_set_next_coupled(struct clock_event_device *dev, k
  *
  * Returns 0 on success, -ETIME when the event is in the past.
  */
-int clockevents_program_event(struct clock_event_device *dev, ktime_t expires, bool force)
+#ifndef CONFIG_RUST_CLOCKEVENT_STATE
+int clockevents_program_event(struct clock_event_device *dev, ktime_t expires,
+			      bool force)
 {
 	int64_t delta;
 	u64 cycles;
@@ -367,9 +376,9 @@ int clockevents_program_event(struct clock_event_device *dev, ktime_t expires, b
 		return -ETIME;
 
 	if (delta > (int64_t)dev->min_delta_ns) {
-		delta = min(delta, (int64_t) dev->max_delta_ns);
+		delta = min_t(int64_t, delta, dev->max_delta_ns);
 		cycles = ((u64)delta * dev->mult) >> dev->shift;
-		if (!dev->set_next_event((unsigned long) cycles, dev)) {
+		if (!dev->set_next_event((unsigned long)cycles, dev)) {
 			dev->next_event_forced = 0;
 			return 0;
 		}
@@ -385,7 +394,9 @@ int clockevents_program_event(struct clock_event_device *dev, ktime_t expires, b
 	dev->next_event_forced = 1;
 	return 0;
 }
+#endif
 
+#ifndef CONFIG_RUST_CLOCKEVENT_STATE
 /*
  * Called after a clockevent has been added which might
  * have replaced a current regular or broadcast device. A
@@ -441,7 +452,7 @@ static int clockevents_replace(struct clock_event_device *ced)
 /*
  * Called with clockevents_mutex and clockevents_lock held
  */
-static int __clockevents_try_unbind(struct clock_event_device *ced, int cpu)
+int __clockevents_try_unbind(struct clock_event_device *ced, int cpu)
 {
 	/* Fast track. Device is unused */
 	if (clockevent_state_detached(ced)) {
@@ -455,7 +466,7 @@ static int __clockevents_try_unbind(struct clock_event_device *ced, int cpu)
 /*
  * SMP function call to unbind a device
  */
-static void __clockevents_unbind(void *arg)
+void __clockevents_unbind(void *arg)
 {
 	struct ce_unbind *cu = arg;
 	int res;
@@ -472,17 +483,19 @@ static void __clockevents_unbind(void *arg)
  * Issues smp function call to unbind a per cpu device. Called with
  * clockevents_mutex held.
  */
-static int clockevents_unbind(struct clock_event_device *ced, int cpu)
+int clockevents_unbind(struct clock_event_device *ced, int cpu)
 {
 	struct ce_unbind cu = { .ce = ced, .res = -ENODEV };
 
 	smp_call_function_single(cpu, __clockevents_unbind, &cu, 1);
 	return cu.res;
 }
+#endif
 
 /*
  * Unbind a clockevents device.
  */
+#ifndef CONFIG_RUST_CLOCKEVENT_STATE
 int clockevents_unbind_device(struct clock_event_device *ced, int cpu)
 {
 	int ret;
@@ -492,12 +505,14 @@ int clockevents_unbind_device(struct clock_event_device *ced, int cpu)
 	mutex_unlock(&clockevents_mutex);
 	return ret;
 }
+#endif
 EXPORT_SYMBOL_GPL(clockevents_unbind_device);
 
 /**
  * clockevents_register_device - register a clock event device
  * @dev:	device to register
  */
+#ifndef CONFIG_RUST_CLOCKEVENT_STATE
 void clockevents_register_device(struct clock_event_device *dev)
 {
 	unsigned long flags;
@@ -511,7 +526,8 @@ void clockevents_register_device(struct clock_event_device *dev)
 	}
 
 	if (dev->cpumask == cpu_all_mask) {
-		WARN(1, "%s cpumask == cpu_all_mask, using cpu_possible_mask instead\n",
+		WARN(1,
+		     "%s cpumask == cpu_all_mask, using cpu_possible_mask instead\n",
 		     dev->name);
 		dev->cpumask = cpu_possible_mask;
 	}
@@ -524,8 +540,10 @@ void clockevents_register_device(struct clock_event_device *dev)
 
 	raw_spin_unlock_irqrestore(&clockevents_lock, flags);
 }
+#endif
 EXPORT_SYMBOL_GPL(clockevents_register_device);
 
+#ifndef CONFIG_RUST_CLOCKEVENT_STATE
 static void clockevents_config(struct clock_event_device *dev, u32 freq)
 {
 	u64 sec;
@@ -559,8 +577,8 @@ static void clockevents_config(struct clock_event_device *dev, u32 freq)
  *
  * min/max_delta can be 0 for devices which do not support oneshot mode.
  */
-void clockevents_config_and_register(struct clock_event_device *dev,
-				     u32 freq, unsigned long min_delta,
+void clockevents_config_and_register(struct clock_event_device *dev, u32 freq,
+				     unsigned long min_delta,
 				     unsigned long max_delta)
 {
 	dev->min_delta_ticks = min_delta;
@@ -568,8 +586,10 @@ void clockevents_config_and_register(struct clock_event_device *dev,
 	clockevents_config(dev, freq);
 	clockevents_register_device(dev);
 }
+#endif
 EXPORT_SYMBOL_GPL(clockevents_config_and_register);
 
+#ifndef CONFIG_RUST_CLOCKEVENT_STATE
 int __clockevents_update_freq(struct clock_event_device *dev, u32 freq)
 {
 	clockevents_config(dev, freq);
@@ -578,7 +598,8 @@ int __clockevents_update_freq(struct clock_event_device *dev, u32 freq)
 		return clockevents_program_event(dev, dev->next_event, false);
 
 	if (clockevent_state_periodic(dev))
-		return __clockevents_switch_state(dev, CLOCK_EVT_STATE_PERIODIC);
+		return __clockevents_switch_state(dev,
+						  CLOCK_EVT_STATE_PERIODIC);
 
 	return 0;
 }
@@ -672,6 +693,7 @@ void clockevents_resume(void)
 		if (dev->resume && !clockevent_state_detached(dev))
 			dev->resume(dev);
 }
+#endif
 
 #ifdef CONFIG_HOTPLUG_CPU
 
@@ -683,6 +705,7 @@ void clockevents_resume(void)
  *
  * Called by the dying CPU during teardown.
  */
+#ifndef CONFIG_RUST_CLOCKEVENT_STATE
 void tick_offline_cpu(unsigned int cpu)
 {
 	struct clock_event_device *dev, *tmp;
@@ -714,19 +737,19 @@ void tick_offline_cpu(unsigned int cpu)
 	raw_spin_unlock(&clockevents_lock);
 }
 #endif
+#endif
 
 #ifdef CONFIG_SYSFS
 static const struct bus_type clockevents_subsys = {
-	.name		= "clockevents",
-	.dev_name       = "clockevent",
+	.name = "clockevents",
+	.dev_name = "clockevent",
 };
 
 static DEFINE_PER_CPU(struct device, tick_percpu_dev);
 static struct tick_device *tick_get_tick_dev(struct device *dev);
 
 static ssize_t current_device_show(struct device *dev,
-				   struct device_attribute *attr,
-				   char *buf)
+				   struct device_attribute *attr, char *buf)
 {
 	struct tick_device *td;
 	ssize_t count = 0;
@@ -775,15 +798,15 @@ static DEVICE_ATTR_WO(unbind_device);
 
 #ifdef CONFIG_GENERIC_CLOCKEVENTS_BROADCAST
 static struct device tick_bc_dev = {
-	.init_name	= "broadcast",
-	.id		= 0,
-	.bus		= &clockevents_subsys,
+	.init_name = "broadcast",
+	.id = 0,
+	.bus = &clockevents_subsys,
 };
 
 static struct tick_device *tick_get_tick_dev(struct device *dev)
 {
 	return dev == &tick_bc_dev ? tick_get_broadcast_device() :
-		&per_cpu(tick_cpu_device, dev->id);
+				     &per_cpu(tick_cpu_device, dev->id);
 }
 
 static __init int tick_broadcast_init_sysfs(void)
@@ -791,7 +814,8 @@ static __init int tick_broadcast_init_sysfs(void)
 	int err = device_register(&tick_bc_dev);
 
 	if (!err)
-		err = device_create_file(&tick_bc_dev, &dev_attr_current_device);
+		err = device_create_file(&tick_bc_dev,
+					 &dev_attr_current_device);
 	return err;
 }
 #else
@@ -799,7 +823,11 @@ static struct tick_device *tick_get_tick_dev(struct device *dev)
 {
 	return &per_cpu(tick_cpu_device, dev->id);
 }
-static inline int tick_broadcast_init_sysfs(void) { return 0; }
+
+static inline int tick_broadcast_init_sysfs(void)
+{
+	return 0;
+}
 #endif
 
 static int __init tick_init_sysfs(void)
@@ -833,3 +861,576 @@ static int __init clockevents_init_sysfs(void)
 }
 device_initcall(clockevents_init_sysfs);
 #endif /* SYSFS */
+
+#ifdef CONFIG_RUST_CLOCKEVENT_STATE
+
+#define ce_log_deferred(level, fmt, ...) \
+	printk_deferred(level fmt, ##__VA_ARGS__)
+
+u32 rust_helper_clockevent_state_features(struct clock_event_device *dev)
+{
+	return dev->features;
+}
+
+int rust_helper_clockevent_state_get_state(struct clock_event_device *dev)
+{
+	return clockevent_get_state(dev);
+}
+
+void rust_helper_clockevent_state_set_state(struct clock_event_device *dev,
+					    int state)
+{
+	clockevent_set_state(dev, state);
+}
+
+u32 rust_helper_clockevent_state_mult(struct clock_event_device *dev)
+{
+	return dev->mult;
+}
+
+void rust_helper_clockevent_state_mult_set(struct clock_event_device *dev,
+					   u32 mult)
+{
+	dev->mult = mult;
+}
+
+u32 rust_helper_clockevent_state_shift(struct clock_event_device *dev)
+{
+	return dev->shift;
+}
+
+ktime_t rust_helper_clockevent_state_next_event(struct clock_event_device *dev)
+{
+	return dev->next_event;
+}
+
+void rust_helper_clockevent_state_next_event_set(struct clock_event_device *dev,
+						 ktime_t next_event)
+{
+	dev->next_event = next_event;
+}
+
+unsigned int
+rust_helper_clockevent_state_next_event_forced(struct clock_event_device *dev)
+{
+	return dev->next_event_forced;
+}
+
+void rust_helper_clockevent_state_next_event_forced_set(
+	struct clock_event_device *dev, unsigned int forced)
+{
+	dev->next_event_forced = forced;
+}
+
+u64 rust_helper_clockevent_state_min_delta_ns(struct clock_event_device *dev)
+{
+	return dev->min_delta_ns;
+}
+
+void rust_helper_clockevent_state_min_delta_ns_set(
+	struct clock_event_device *dev, u64 delta)
+{
+	dev->min_delta_ns = delta;
+}
+
+u64 rust_helper_clockevent_state_max_delta_ns(struct clock_event_device *dev)
+{
+	return dev->max_delta_ns;
+}
+
+void rust_helper_clockevent_state_max_delta_ns_set(
+	struct clock_event_device *dev, u64 delta)
+{
+	dev->max_delta_ns = delta;
+}
+
+unsigned long
+rust_helper_clockevent_state_min_delta_ticks(struct clock_event_device *dev)
+{
+	return dev->min_delta_ticks;
+}
+
+void rust_helper_clockevent_state_min_delta_ticks_set(
+	struct clock_event_device *dev, unsigned long ticks)
+{
+	dev->min_delta_ticks = ticks;
+}
+
+unsigned long
+rust_helper_clockevent_state_max_delta_ticks(struct clock_event_device *dev)
+{
+	return dev->max_delta_ticks;
+}
+
+void rust_helper_clockevent_state_max_delta_ticks_set(
+	struct clock_event_device *dev, unsigned long ticks)
+{
+	dev->max_delta_ticks = ticks;
+}
+
+void rust_helper_clockevent_state_retries_increment(
+	struct clock_event_device *dev)
+{
+	dev->retries++;
+}
+
+int rust_helper_clockevent_state_call_set_state_periodic(
+	struct clock_event_device *dev, bool *called)
+{
+	if (!dev->set_state_periodic) {
+		*called = false;
+		return 0;
+	}
+
+	*called = true;
+	return dev->set_state_periodic(dev);
+}
+
+int rust_helper_clockevent_state_call_set_state_shutdown(
+	struct clock_event_device *dev, bool *called)
+{
+	if (!dev->set_state_shutdown) {
+		*called = false;
+		return 0;
+	}
+
+	*called = true;
+	return dev->set_state_shutdown(dev);
+}
+
+int rust_helper_clockevent_state_call_set_state_oneshot(
+	struct clock_event_device *dev, bool *called)
+{
+	if (!dev->set_state_oneshot) {
+		*called = false;
+		return 0;
+	}
+
+	*called = true;
+	return dev->set_state_oneshot(dev);
+}
+
+int rust_helper_clockevent_state_call_set_state_oneshot_stopped(
+	struct clock_event_device *dev, bool *called)
+{
+	if (!dev->set_state_oneshot_stopped) {
+		*called = false;
+		return 0;
+	}
+
+	*called = true;
+	return dev->set_state_oneshot_stopped(dev);
+}
+
+int rust_helper_clockevent_state_call_set_next_event(
+	struct clock_event_device *dev, unsigned long cycles)
+{
+	return dev->set_next_event(cycles, dev);
+}
+
+int rust_helper_clockevent_state_call_set_next_ktime(
+	struct clock_event_device *dev, ktime_t expires)
+{
+	return dev->set_next_ktime(expires, dev);
+}
+
+bool rust_helper_clockevent_state_program_coupled(
+	struct clock_event_device *dev, ktime_t expires)
+{
+	return clockevent_set_next_coupled(dev, expires);
+}
+
+int rust_helper_clockevent_state_call_tick_resume(struct clock_event_device *dev)
+{
+	return dev->tick_resume ? dev->tick_resume(dev) : 0;
+}
+
+bool rust_helper_clockevent_state_call_suspend(struct clock_event_device *dev)
+{
+	if (!dev->suspend)
+		return false;
+
+	dev->suspend(dev);
+	return true;
+}
+
+bool rust_helper_clockevent_state_call_resume(struct clock_event_device *dev)
+{
+	if (!dev->resume)
+		return false;
+
+	dev->resume(dev);
+	return true;
+}
+
+ktime_t rust_helper_clockevent_state_delta_from_now(ktime_t expires)
+{
+	return ktime_to_ns(ktime_sub(expires, ktime_get()));
+}
+
+ktime_t rust_helper_clockevent_state_now_add_ns(u64 delta)
+{
+	return ktime_add_ns(ktime_get(), delta);
+}
+
+void rust_helper_clockevent_state_calc_mult_shift(
+	struct clock_event_device *dev, u32 freq, u32 maxsec)
+{
+	clockevents_calc_mult_shift(dev, freq, maxsec);
+}
+
+void rust_helper_clockevent_state_warn_negative_expiry(void)
+{
+	WARN_ON_ONCE(1);
+}
+
+void rust_helper_clockevent_state_warn_not_oneshot(int state)
+{
+	WARN_ONCE(1, "Current state: %d\n", state);
+}
+
+void rust_helper_clockevent_state_warn_invalid_oneshot_stopped(int state)
+{
+	WARN_ONCE(1, "Current state: %d\n", state);
+}
+
+void rust_helper_clockevent_state_warn_no_mult(void)
+{
+	WARN_ON(1);
+}
+
+void rust_helper_clockevent_state_warn_multi_cpu_no_mask(void)
+{
+	WARN_ON(1);
+}
+
+void rust_helper_clockevent_state_warn_all_cpumask(
+	struct clock_event_device *dev)
+{
+	WARN(1, "%s cpumask == cpu_all_mask, using cpu_possible_mask instead\n",
+	     dev->name);
+}
+
+void rust_helper_clockevent_state_warn_new_not_detached(void)
+{
+	WARN_ON(1);
+}
+
+void rust_helper_clockevent_state_warn_unbind_not_detached(void)
+{
+	WARN_ON(1);
+}
+
+void rust_helper_clockevent_state_log_give_up(void)
+{
+	ce_log_deferred(KERN_WARNING, "CE: Reprogramming failure. Giving up\n");
+}
+
+void rust_helper_clockevent_state_log_min_delta(struct clock_event_device *dev)
+{
+	ce_log_deferred(KERN_WARNING,
+			"CE: %s increased min_delta_ns to %llu nsec\n",
+			dev->name ? dev->name : "?",
+			(unsigned long long)dev->min_delta_ns);
+}
+
+unsigned long rust_helper_clockevent_state_lock_irqsave(void)
+{
+	unsigned long flags;
+
+	raw_spin_lock_irqsave(&clockevents_lock, flags);
+	return flags;
+}
+
+void rust_helper_clockevent_state_unlock_irqrestore(unsigned long flags)
+{
+	raw_spin_unlock_irqrestore(&clockevents_lock, flags);
+}
+
+void rust_helper_clockevent_state_lock(void)
+{
+	raw_spin_lock(&clockevents_lock);
+}
+
+void rust_helper_clockevent_state_unlock(void)
+{
+	raw_spin_unlock(&clockevents_lock);
+}
+
+void rust_helper_clockevent_state_mutex_lock(void)
+{
+	mutex_lock(&clockevents_mutex);
+}
+
+void rust_helper_clockevent_state_mutex_unlock(void)
+{
+	mutex_unlock(&clockevents_mutex);
+}
+
+struct clock_event_device *rust_helper_clockevent_state_devices_first(void)
+{
+	if (list_empty(&clockevent_devices))
+		return NULL;
+
+	return list_first_entry(&clockevent_devices, struct clock_event_device,
+				list);
+}
+
+struct clock_event_device *rust_helper_clockevent_state_devices_last(void)
+{
+	if (list_empty(&clockevent_devices))
+		return NULL;
+
+	return list_last_entry(&clockevent_devices, struct clock_event_device,
+			       list);
+}
+
+struct clock_event_device *
+rust_helper_clockevent_state_devices_next(struct clock_event_device *dev)
+{
+	if (dev->list.next == &clockevent_devices)
+		return NULL;
+
+	return list_next_entry(dev, list);
+}
+
+struct clock_event_device *
+rust_helper_clockevent_state_devices_prev(struct clock_event_device *dev)
+{
+	if (dev->list.prev == &clockevent_devices)
+		return NULL;
+
+	return list_prev_entry(dev, list);
+}
+
+bool rust_helper_clockevent_state_released_empty(void)
+{
+	return list_empty(&clockevents_released);
+}
+
+struct clock_event_device *rust_helper_clockevent_state_released_first(void)
+{
+	if (list_empty(&clockevents_released))
+		return NULL;
+
+	return list_first_entry(&clockevents_released,
+				struct clock_event_device, list);
+}
+
+void rust_helper_clockevent_state_list_add_devices(
+	struct clock_event_device *dev)
+{
+	list_add(&dev->list, &clockevent_devices);
+}
+
+void rust_helper_clockevent_state_list_move_devices(
+	struct clock_event_device *dev)
+{
+	list_move(&dev->list, &clockevent_devices);
+}
+
+void rust_helper_clockevent_state_list_move_released(
+	struct clock_event_device *dev)
+{
+	list_move(&dev->list, &clockevents_released);
+}
+
+void rust_helper_clockevent_state_list_del_device(struct clock_event_device *dev)
+{
+	list_del(&dev->list);
+}
+
+void rust_helper_clockevent_state_list_del_init_device(
+	struct clock_event_device *dev)
+{
+	list_del_init(&dev->list);
+}
+
+void rust_helper_clockevent_state_unbind_init(struct ce_unbind *cu,
+					      struct clock_event_device *dev)
+{
+	cu->ce = dev;
+	cu->res = -ENODEV;
+}
+
+struct clock_event_device *
+rust_helper_clockevent_state_unbind_device(struct ce_unbind *cu)
+{
+	return cu->ce;
+}
+
+int rust_helper_clockevent_state_unbind_result(struct ce_unbind *cu)
+{
+	return cu->res;
+}
+
+void rust_helper_clockevent_state_unbind_result_set(struct ce_unbind *cu,
+						    int res)
+{
+	cu->res = res;
+}
+
+static void clockevent_state_smp_unbind(void *arg)
+{
+	__clockevents_unbind(arg);
+}
+
+void rust_helper_clockevent_state_call_unbind_on_cpu(int cpu,
+						     struct ce_unbind *cu)
+{
+	smp_call_function_single(cpu, clockevent_state_smp_unbind, cu, 1);
+}
+
+u32 rust_helper_clockevent_state_num_possible_cpus(void)
+{
+	return num_possible_cpus();
+}
+
+u32 rust_helper_clockevent_state_current_cpu(void)
+{
+	return smp_processor_id();
+}
+
+const struct cpumask *
+rust_helper_clockevent_state_device_cpumask(struct clock_event_device *dev)
+{
+	return dev->cpumask;
+}
+
+void rust_helper_clockevent_state_device_cpumask_set(
+	struct clock_event_device *dev, const struct cpumask *mask)
+{
+	dev->cpumask = mask;
+}
+
+const struct cpumask *rust_helper_clockevent_state_all_cpus_mask(void)
+{
+	return cpu_all_mask;
+}
+
+const struct cpumask *rust_helper_clockevent_state_cpumask_single(u32 cpu)
+{
+	return cpumask_of(cpu);
+}
+
+const struct cpumask *rust_helper_clockevent_state_possible_cpus_mask(void)
+{
+	return cpu_possible_mask;
+}
+
+bool rust_helper_clockevent_state_device_cpumask_test_cpu(
+	struct clock_event_device *dev, u32 cpu)
+{
+	return cpumask_test_cpu(cpu, dev->cpumask);
+}
+
+u32 rust_helper_clockevent_state_device_cpumask_weight(
+	struct clock_event_device *dev)
+{
+	return cpumask_weight(dev->cpumask);
+}
+
+struct clock_event_device *
+rust_helper_clockevent_state_cpu_event_device(u32 cpu)
+{
+	return per_cpu(tick_cpu_device, cpu).evtdev;
+}
+
+bool rust_helper_clockevent_state_module_get(struct clock_event_device *dev)
+{
+	return try_module_get(dev->owner);
+}
+
+void rust_helper_clockevent_state_module_put(struct clock_event_device *dev)
+{
+	module_put(dev->owner);
+}
+
+unsigned long rust_helper_clockevent_state_local_irq_save(void)
+{
+	unsigned long flags;
+
+	local_irq_save(flags);
+	return flags;
+}
+
+void rust_helper_clockevent_state_local_irq_restore(unsigned long flags)
+{
+	local_irq_restore(flags);
+}
+
+#endif /* CONFIG_RUST_CLOCKEVENT_STATE */
+
+#ifdef CONFIG_CLOCKEVENT_STATE_KUNIT_TEST
+
+static struct clock_event_device *clockevent_state_test_device;
+static struct ce_unbind *clockevent_state_test_unbind_ctx;
+static bool clockevent_state_test_global_active;
+
+void clockevent_state_test_set_active_device(struct clock_event_device *dev)
+{
+	WRITE_ONCE(clockevent_state_test_device, dev);
+}
+
+void clockevent_state_test_set_active_unbind(struct ce_unbind *cu)
+{
+	WRITE_ONCE(clockevent_state_test_unbind_ctx, cu);
+}
+
+void clockevent_state_test_set_active_global(bool active)
+{
+	WRITE_ONCE(clockevent_state_test_global_active, active);
+}
+
+bool clockevent_state_test_active_device(struct clock_event_device *dev)
+{
+	return dev && READ_ONCE(clockevent_state_test_device) == dev;
+}
+
+bool clockevent_state_test_active_unbind(struct ce_unbind *cu)
+{
+	return cu && READ_ONCE(clockevent_state_test_unbind_ctx) == cu;
+}
+
+bool clockevent_state_test_active_global(void)
+{
+	return READ_ONCE(clockevent_state_test_global_active);
+}
+
+#ifndef CONFIG_RUST_CLOCKEVENT_STATE
+
+unsigned int clockevent_state_test_register_action(bool has_mask,
+						   bool multiple_cpus,
+						   bool mask_is_all)
+{
+	unsigned int action = 0;
+
+	if (!has_mask) {
+		if (multiple_cpus)
+			action |= 1;
+		action |= 2;
+	}
+	if (mask_is_all)
+		action |= 4 | 8;
+	return action;
+}
+
+int clockevent_state_test_unbind_action(bool detached, bool current_device)
+{
+	if (detached)
+		return 0;
+	return current_device ? -EAGAIN : -EBUSY;
+}
+
+unsigned int clockevent_state_test_offline_action(bool in_cpumask,
+						  bool single_cpu,
+						  bool broadcast, bool detached)
+{
+	if (!in_cpumask || !single_cpu || broadcast)
+		return 0;
+	return detached ? 1 : 2;
+}
+
+#endif /* !CONFIG_RUST_CLOCKEVENT_STATE */
+
+#endif /* CONFIG_CLOCKEVENT_STATE_KUNIT_TEST */

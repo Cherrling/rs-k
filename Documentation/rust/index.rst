@@ -265,6 +265,7 @@ more details.
     native-wave7-irq-domain-state
     native-wave7-irq-affinity-state
     native-wave7-irq-thread-state
+    native-wave7-clockevent-state
     native-wave7-stage-e
     native-wave7-roadmap
     native-wave6-seccomp-filter-state

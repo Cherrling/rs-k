@@ -7,8 +7,8 @@ Status
 ------
 
 Stage E is pending.
-Packages E1 through E3 are recorded.
-Packages E4 through E6 and the Stage E gate remain pending.
+Packages E1 through E4 are recorded.
+Packages E5 and E6 and the Stage E gate remain pending.
 
 Scope
 -----
@@ -41,7 +41,7 @@ Package status
      - Recorded; pending stage integration
    * - E4
      - ``clockevent-state``
-     - Pending
+     - Recorded; pending stage integration
    * - E5
      - ``timekeeping-write-state``
      - Pending
@@ -80,5 +80,10 @@ It directly defines fifteen threaded-IRQ entries in Rust, retains 77 narrow
 helpers and four KUnit controls, preserves one GPL export and fourteen internal
 entries, and keeps complete C fallback and C-only paths.
 
-Stage E cannot pass until packages E4 through E6 and the integrated gate
+Package E4 is recorded in :doc:`native-wave7-clockevent-state`.
+It directly defines nineteen clock-event entries in Rust, retains 78 narrow
+helpers and the documented KUnit controls, preserves four GPL exports and
+fifteen internal entries, and keeps complete C fallback and C-only paths.
+
+Stage E cannot pass until packages E5 and E6 and the integrated gate
 complete.

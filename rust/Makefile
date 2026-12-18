@@ -2947,6 +2947,35 @@ rust_unexported_symbols := \
 	rust_irq_thread_state_test_count \
 	rust_irq_thread_state_test_state_clear \
 	rust_irq_thread_state_test_observe_all \
+	clockevent_delta2ns \
+	clockevents_switch_state \
+	clockevents_shutdown \
+	clockevents_tick_resume \
+	clockevents_program_event \
+	__clockevents_try_unbind \
+	__clockevents_unbind \
+	clockevents_unbind \
+	clockevents_unbind_device \
+	clockevents_register_device \
+	clockevents_config_and_register \
+	__clockevents_update_freq \
+	clockevents_update_freq \
+	clockevents_handle_noop \
+	__clockevents_exchange_device \
+	clockevents_exchange_device \
+	clockevents_suspend \
+	clockevents_resume \
+	tick_offline_cpu \
+	clockevent_state_test_register_action \
+	clockevent_state_test_unbind_action \
+	clockevent_state_test_offline_action \
+	rust_clockevent_state_test_reset \
+	rust_clockevent_state_test_fail_next \
+	rust_clockevent_state_test_fail_stage \
+	rust_clockevent_state_test_failures \
+	rust_clockevent_state_test_count \
+	rust_clockevent_state_test_state_clear \
+	rust_clockevent_state_test_observe_all \
 	swake_up_all_locked \
 	__prepare_to_swait \
 	__finish_swait \

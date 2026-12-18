@@ -6363,6 +6363,24 @@ config RUST_CLOCKSOURCE_WATCHDOG_STATE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_CLOCKEVENT_STATE
+	bool "Rust implementation of clock event state"
+	depends on RUST && GENERIC_CLOCKEVENTS
+	default y
+	help
+	  Use Rust to directly define clock-event conversion, state transitions,
+	  shutdown, resume, event programming, minimum-delta retry, device
+	  registration and replacement, unbinding, frequency updates, exchange,
+	  suspend and resume ordering, and CPU offline cleanup.
+
+	  Rust owns all clock-event state decisions and ordering. C retains
+	  device and unbind layouts, raw locks, lists, field access, callbacks,
+	  CPU and cpumask operations, module references, time conversion,
+	  diagnostics, and complete fallback definitions.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_TICK_BROADCAST_STATE
 	bool "Rust implementation of timer tick broadcast state"
 	depends on RUST && GENERIC_CLOCKEVENTS_BROADCAST

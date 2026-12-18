@@ -2215,3 +2215,101 @@ helpers and four KUnit controls are the complete new C boundary, one entry
 preserves a GPL export and fourteen remain internal, Fallback and C-only keep
 complete implementations, and the symbol, disassembly, ABI, focused, adjacent,
 diagnostic, documentation, and Production-boot gates pass.
+
+Native clock-event state
+------------------------
+
+:doc:`native-wave7-clockevent-state` directly defines
+``clockevent_delta2ns()``, ``clockevents_unbind_device()``,
+``clockevents_register_device()``, ``clockevents_config_and_register()``,
+``clockevents_switch_state()``, ``clockevents_shutdown()``,
+``clockevents_tick_resume()``, ``clockevents_program_event()``,
+``__clockevents_try_unbind()``, ``__clockevents_unbind()``,
+``clockevents_unbind()``, ``__clockevents_update_freq()``,
+``clockevents_update_freq()``, ``clockevents_handle_noop()``,
+``__clockevents_exchange_device()``, ``clockevents_exchange_device()``,
+``clockevents_suspend()``, ``clockevents_resume()``, and
+``tick_offline_cpu()``.
+
+Rust owns latch conversion, callback validation, state commit, scale repair,
+shutdown and resume ordering, expiry validation, event programming, retry
+limits, registration and replacement selection, unbind decisions, frequency
+reconfiguration, device exchange, module-reference release, suspend and
+resume traversal, and CPU offline removal.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - Clock-event device and unbind layouts
+     - C embedded state, conversion fields, expiry fields, callback pointers,
+       list links, CPU masks, and shared ``ce_unbind`` storage
+     - Retained layouts preserve the crate and callback boundary. Rust reads
+       reviewed state and owns every transition, selection, ordering,
+       publication, rollback, and release decision.
+     - delta, state, programming, registration, replacement, and unbind
+       cases, failure matrices, four workers, diagnostic builds, and object
+       audits.
+   * - Scale, delta, state, expiry, and counter access
+     - C field reads and writes, multiplier repair, minimum and maximum
+       deltas, retry increment, and state queries
+     - Retained accessors project reviewed fields. Rust owns conversion,
+       clamping, state validity, retry limits, and final field update order.
+     - delta conversion, state transitions, programming retries, frequency
+       updates, all-entry observation, and shared policy cases.
+   * - Clock-event lists, raw locks, and callback invocation
+     - C active and released lists, raw lock variants, state and suspend
+       callbacks, next-event callbacks, and time conversions
+     - Retained primitives preserve lock and callback contracts. Rust owns
+       list selection, traversal, callback choice, result conversion, and
+       publication order.
+     - registration, replacement, exchange, suspend, resume, concurrency,
+       KASAN Native, KCSAN, and PREEMPT_RT lockdep.
+   * - CPU masks, hotplug, module references, and unbind trampoline
+     - C CPU and cpumask queries, per-CPU tick device lookup, module reference
+       operations, local IRQ control, and the SMP unbind trampoline
+     - Retained operations preserve CPU lifetime and the module reference
+       contract. Rust owns mask policy, offline removal, reference
+       publication, and unbind result handling.
+     - registration policies, unbind cases, CPU offline cases, four workers,
+       diagnostic configurations, and external-module ABI probes.
+   * - Diagnostics and rollback observation
+     - C warning and log callbacks, active-target controls, fallback policy
+       callbacks, and seven Rust observers
+     - Retained diagnostics preserve expected kernel report formats. Rust
+       owns diagnostic conditions, test-target scope, failure injection,
+       rollback state, and success counters.
+     - policy actions, all nineteen entry failures, progress rollback,
+       focused KUnit isolation, and negative gate records.
+   * - Direct symbols, configuration, 78 helpers, and KUnit controls
+     - Rust entry module, package header, export metadata, complete fallback
+       definitions, six global C controls, three shared policy controls, seven
+       Rust observers, and the KUnit object
+     - Rust directly defines all nineteen entries. C retains complete
+       fallback and C-only implementations, exactly 78 helpers, and the test
+       controls. Four entries preserve GPL exports and fifteen remain
+       internal.
+     - eight builds, object and helper audits, export checks, external-module
+       probes, disassembly, focused tests, adjacent tests, and KUnit
+       isolation.
+
+Risk: A conversion defect can overflow the shift, repair the wrong scale, or
+clamp an invalid delta. A state defect can accept an unsupported callback or
+commit a rejected transition. A programming defect can corrupt an expiry, skip
+an hrtimer or coupled callback, lose a forced retry, or return success before
+the callback accepts the request. A registration or replacement defect can
+publish with the wrong mask, leak or release the wrong module reference, invoke
+tick core early, or remove the wrong device. An unbind or exchange defect can
+drop the raw lock, replace an attached device, store a result after unlock, or
+release an old reference early.
+
+Exit condition: Remove a row when Rust can own the named layout or primitive
+without an opaque projection or unguarded shared access. This package exits
+only when Native and Production directly define all nineteen entries, the 78
+helpers and documented KUnit controls are the complete new C boundary, four
+GPL exports and fifteen internal entries are preserved, Fallback and C-only
+keep complete implementations, and the symbol, disassembly, ABI, focused,
+adjacent, diagnostic, documentation, and Production-boot gates pass.

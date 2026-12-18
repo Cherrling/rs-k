@@ -547,6 +547,27 @@ completed closures. An open adapter is not counted as a direct native entry.
        KUnit controls. Fallback, non-direct KASAN, and C-only retain complete
        C implementations. One entry preserves a GPL export and fourteen
        entries remain internal without module exports.
+   * - Clock-event state (closed)
+     - ``clockevent_delta2ns()``, ``clockevents_unbind_device()``,
+       ``clockevents_register_device()``,
+       ``clockevents_config_and_register()``,
+       ``clockevents_switch_state()``, ``clockevents_shutdown()``,
+       ``clockevents_tick_resume()``, ``clockevents_program_event()``,
+       ``__clockevents_try_unbind()``, ``__clockevents_unbind()``,
+       ``clockevents_unbind()``, ``__clockevents_update_freq()``,
+       ``clockevents_update_freq()``, ``clockevents_handle_noop()``,
+       ``__clockevents_exchange_device()``,
+       ``clockevents_exchange_device()``, ``clockevents_suspend()``,
+       ``clockevents_resume()``, and ``tick_offline_cpu()``.
+     - Wave 7 directly defines all nineteen production entries. Rust owns
+       conversion, callback validation, state commit, shutdown and resume,
+       expiry programming, retry limits, registration, replacement, unbind,
+       frequency update, exchange, suspend and resume, and CPU offline
+       cleanup. Native and Production C objects have no selected entry and
+       retain 78 narrow helpers plus the documented KUnit controls. Fallback,
+       non-direct KASAN, and C-only retain complete C implementations. Four
+       entries preserve their GPL exports and fifteen entries remain
+       internal without module exports.
    * - Signal control
      - Inline ``signal_wake_up()``, ``ptrace_signal_wake_up()``,
        ``retarget_shared_pending()``, and ``synchronize_group_exit()``.

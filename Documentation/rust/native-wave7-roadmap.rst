@@ -204,7 +204,7 @@ clock selection.
      - Complete
    * - ``clockevent-state``
      - Clock-event programming, broadcast, and replacement state
-     - Pending
+     - Complete
    * - ``timekeeping-write-state``
      - Time write validation, sequencing, and publication state
      - Pending

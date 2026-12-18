@@ -36,6 +36,7 @@
 #include <linux/address-space-state-rust.h>
 #include <linux/alarmtimer-state-rust.h>
 #include <linux/audit-syscall-state-rust.h>
+#include <linux/clockevent-state-rust.h>
 #include <linux/clocksource-watchdog-state-rust.h>
 #include <linux/compaction-state-rust.h>
 #include <linux/direct-reclaim-state-rust.h>

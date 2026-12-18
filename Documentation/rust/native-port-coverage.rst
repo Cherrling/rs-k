@@ -13504,6 +13504,73 @@ Native IRQ thread state
   diagnostic, object, symbol, ABI, disassembly, documentation, and
   production-boot evidence.
 
+Native clock-event state
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-wave7-clockevent-state`.
+
+  Rust directly defines ``clockevent_delta2ns()``,
+  ``clockevents_unbind_device()``, ``clockevents_register_device()``,
+  ``clockevents_config_and_register()``, ``clockevents_switch_state()``,
+  ``clockevents_shutdown()``, ``clockevents_tick_resume()``,
+  ``clockevents_program_event()``, ``__clockevents_try_unbind()``,
+  ``__clockevents_unbind()``, ``clockevents_unbind()``,
+  ``__clockevents_update_freq()``, ``clockevents_update_freq()``,
+  ``clockevents_handle_noop()``, ``__clockevents_exchange_device()``,
+  ``clockevents_exchange_device()``, ``clockevents_suspend()``,
+  ``clockevents_resume()``, and ``tick_offline_cpu()``. The module owns
+  latch conversion, callback validation, state commit, scale repair,
+  shutdown and resume ordering, expiry programming, retry bounds,
+  registration and replacement, unbind decisions, frequency update,
+  exchange, suspend and resume traversal, and CPU offline cleanup.
+
+  C retains clock-event device, conversion field, expiry field, callback,
+  list, cpumask, and unbind layouts, raw locks, list and field access,
+  callbacks, CPU and cpumask operations, module references, time
+  conversions, diagnostics, and complete fallback bodies. This package adds
+  78 narrow helpers under ``include/linux/clockevent-state-rust.h``. It also
+  adds six global C KUnit controls, three shared policy controls, and seven
+  Rust KUnit observers outside the production helper count. Native, KASAN
+  Native, KCSAN, and PREEMPT_RT define the shared policy controls in Rust;
+  Fallback and C-only KUnit configurations define them in C. Native,
+  KASAN Native, KCSAN, PREEMPT_RT, and Production Rust objects define all
+  nineteen entries. Their C objects define none of the entries and exactly
+  78 helpers. Fallback, non-direct KASAN, and C-only retain all nineteen
+  complete C implementations and zero package helpers. Four entries preserve
+  their GPL export class and fifteen entries remain internal.
+
+  Test: Native, KASAN Native, KCSAN, and PREEMPT_RT with lockdep passed 72
+  focused cases across SMP1 and SMP4 with no diagnostic report. Temporary
+  KUnit configurations for Fallback and C-only passed 28 applicable cases
+  across SMP1 and SMP4. Native SMP4 passed 150 adjacent cases across twenty
+  completion, wait, workqueue, RCU, stop-machine, per-CPU rwsem, IRQ,
+  clock-event, and tick-broadcast suites. Six external probe builds resolved
+  all four GPL entries on Native, Fallback, and Production and rejected all
+  fifteen internal entries in modpost. Production, Fallback, C-only, and
+  KASAN final startup checks passed eight starts at SMP1 and SMP4 with only
+  the expected missing-root panic. Native, Fallback, C-only, KASAN, KASAN
+  Native, KCSAN, PREEMPT_RT, and Production passed final ``W=1``
+  package-object builds. Package objects passed strict
+  2048-byte KASAN builds. Final KASAN images used a 4096-byte threshold for
+  two existing unrelated stack-frame limits.
+
+  Risk: A conversion defect can overflow the shift, repair the wrong scale,
+  or clamp an invalid delta. A state defect can accept an unsupported
+  callback or commit a rejected transition. A programming defect can corrupt
+  an expiry, skip an hrtimer or coupled callback, lose a forced retry, or
+  return success before the callback accepts the request. A registration or
+  replacement defect can publish with the wrong mask, leak or release the
+  wrong module reference, invoke tick core early, or remove the wrong device.
+  An unbind or exchange defect can drop the raw lock, replace an attached
+  device, store a result after unlock, or release an old reference early. A
+  suspend, resume, or offline defect can visit detached devices, reverse a
+  traversal, remove a broadcast device, or skip the retained warning. The
+  exit condition is nineteen direct Rust definitions, no Native or
+  Production C definitions, 78 documented helpers, four GPL exports,
+  fifteen internal entries, complete fallbacks, and clean focused,
+  adjacent, diagnostic, object, symbol, ABI, disassembly, documentation, and
+  production-boot evidence.
+
 Pending inventory
 -----------------
 
