@@ -212,7 +212,7 @@ clock selection.
      - POSIX timer clock selection, migration, and expiry state
      - Complete
 
-The Stage E gate runs after all six packages complete.
+The integrated Stage E gate is recorded in :doc:`native-wave7-stage-e`.
 
 Stage F: scheduler core
 -----------------------
