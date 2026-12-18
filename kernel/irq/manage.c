@@ -9,6 +9,7 @@
 #define pr_fmt(fmt) "genirq: " fmt
 
 #include <linux/irq.h>
+#include <linux/irq-affinity-state-rust.h>
 #include <linux/kthread.h>
 #include <linux/module.h>
 #include <linux/random.h>
@@ -155,6 +156,7 @@ EXPORT_SYMBOL(synchronize_irq);
 #ifdef CONFIG_SMP
 cpumask_var_t irq_default_affinity;
 
+#ifndef CONFIG_RUST_IRQ_AFFINITY_STATE
 static bool __irq_can_set_affinity(struct irq_desc *desc)
 {
 	if (!desc || !irqd_can_balance(&desc->irq_data) ||
@@ -162,16 +164,19 @@ static bool __irq_can_set_affinity(struct irq_desc *desc)
 		return false;
 	return true;
 }
+#endif
 
 /**
  * irq_can_set_affinity - Check if the affinity of a given irq can be set
  * @irq:	Interrupt to check
  *
  */
+#ifndef CONFIG_RUST_IRQ_AFFINITY_STATE
 int irq_can_set_affinity(unsigned int irq)
 {
 	return __irq_can_set_affinity(irq_to_desc(irq));
 }
+#endif
 EXPORT_SYMBOL_GPL(irq_can_set_affinity);
 
 /**
@@ -181,6 +186,7 @@ EXPORT_SYMBOL_GPL(irq_can_set_affinity);
  * Like irq_can_set_affinity() above, but additionally checks for the
  * AFFINITY_MANAGED flag.
  */
+#ifndef CONFIG_RUST_IRQ_AFFINITY_STATE
 bool irq_can_set_affinity_usr(unsigned int irq)
 {
 	struct irq_desc *desc = irq_to_desc(irq);
@@ -188,7 +194,9 @@ bool irq_can_set_affinity_usr(unsigned int irq)
 	return __irq_can_set_affinity(desc) &&
 		!irqd_affinity_is_managed(&desc->irq_data);
 }
+#endif
 
+#ifndef CONFIG_RUST_IRQ_AFFINITY_STATE
 /**
  * irq_set_thread_affinity - Notify irq threads to adjust affinity
  * @desc:	irq descriptor which has affinity changed
@@ -213,7 +221,9 @@ static void irq_set_thread_affinity(struct irq_desc *desc)
 		}
 	}
 }
+#endif
 
+#ifndef CONFIG_RUST_IRQ_AFFINITY_STATE
 #ifdef CONFIG_GENERIC_IRQ_EFFECTIVE_AFF_MASK
 static void irq_validate_effective_affinity(struct irq_data *data)
 {
@@ -228,9 +238,11 @@ static void irq_validate_effective_affinity(struct irq_data *data)
 #else
 static inline void irq_validate_effective_affinity(struct irq_data *data) { }
 #endif
+#endif
 
 static DEFINE_PER_CPU(struct cpumask, __tmp_mask);
 
+#ifndef CONFIG_RUST_IRQ_AFFINITY_STATE
 int irq_do_set_affinity(struct irq_data *data, const struct cpumask *mask, bool force)
 {
 	struct cpumask *tmp_mask = this_cpu_ptr(&__tmp_mask);
@@ -302,7 +314,9 @@ int irq_do_set_affinity(struct irq_data *data, const struct cpumask *mask, bool 
 
 	return ret;
 }
+#endif
 
+#ifndef CONFIG_RUST_IRQ_AFFINITY_STATE
 #ifdef CONFIG_GENERIC_PENDING_IRQ
 static inline int irq_set_affinity_pending(struct irq_data *data,
 					   const struct cpumask *dest)
@@ -359,11 +373,13 @@ static bool irq_set_affinity_deactivated(struct irq_data *data,
 	irqd_set(data, IRQD_AFFINITY_SET);
 	return true;
 }
+#endif
 
 /**
  * irq_affinity_schedule_notify_work - Schedule work to notify about affinity change
  * @desc:  Interrupt descriptor whose affinity changed
  */
+#ifndef CONFIG_RUST_IRQ_AFFINITY_STATE
 void irq_affinity_schedule_notify_work(struct irq_desc *desc)
 {
 	lockdep_assert_held(&desc->lock);
@@ -374,7 +390,9 @@ void irq_affinity_schedule_notify_work(struct irq_desc *desc)
 		kref_put(&desc->affinity_notify->kref, desc->affinity_notify->release);
 	}
 }
+#endif
 
+#ifndef CONFIG_RUST_IRQ_AFFINITY_STATE
 int irq_set_affinity_locked(struct irq_data *data, const struct cpumask *mask,
 			    bool force)
 {
@@ -402,6 +420,7 @@ int irq_set_affinity_locked(struct irq_data *data, const struct cpumask *mask,
 
 	return ret;
 }
+#endif
 
 /**
  * irq_update_affinity_desc - Update affinity management for an interrupt
@@ -418,6 +437,7 @@ int irq_set_affinity_locked(struct irq_data *data, const struct cpumask *mask,
  * an interrupt which is already started or which has already been configured
  * as managed will also fail, as these mean invalid init state or double init.
  */
+#ifndef CONFIG_RUST_IRQ_AFFINITY_STATE
 int irq_update_affinity_desc(unsigned int irq, struct irq_affinity_desc *affinity)
 {
 	/*
@@ -460,7 +480,9 @@ int irq_update_affinity_desc(unsigned int irq, struct irq_affinity_desc *affinit
 	}
 	return -EINVAL;
 }
+#endif
 
+#ifndef CONFIG_RUST_IRQ_AFFINITY_STATE
 static int __irq_set_affinity(unsigned int irq, const struct cpumask *mask,
 			      bool force)
 {
@@ -472,6 +494,7 @@ static int __irq_set_affinity(unsigned int irq, const struct cpumask *mask,
 	guard(raw_spinlock_irqsave)(&desc->lock);
 	return irq_set_affinity_locked(irq_desc_get_irq_data(desc), mask, force);
 }
+#endif
 
 /**
  * irq_set_affinity - Set the irq affinity of a given irq
@@ -480,10 +503,12 @@ static int __irq_set_affinity(unsigned int irq, const struct cpumask *mask,
  *
  * Fails if cpumask does not contain an online CPU
  */
+#ifndef CONFIG_RUST_IRQ_AFFINITY_STATE
 int irq_set_affinity(unsigned int irq, const struct cpumask *cpumask)
 {
 	return __irq_set_affinity(irq, cpumask, false);
 }
+#endif
 EXPORT_SYMBOL_GPL(irq_set_affinity);
 
 /**
@@ -497,12 +522,15 @@ EXPORT_SYMBOL_GPL(irq_set_affinity);
  * Solely for low level cpu hotplug code, where we need to make per
  * cpu interrupts affine before the cpu becomes online.
  */
+#ifndef CONFIG_RUST_IRQ_AFFINITY_STATE
 int irq_force_affinity(unsigned int irq, const struct cpumask *cpumask)
 {
 	return __irq_set_affinity(irq, cpumask, true);
 }
+#endif
 EXPORT_SYMBOL_GPL(irq_force_affinity);
 
+#ifndef CONFIG_RUST_IRQ_AFFINITY_STATE
 int __irq_apply_affinity_hint(unsigned int irq, const struct cpumask *m, bool setaffinity)
 {
 	int ret = -EINVAL;
@@ -516,6 +544,7 @@ int __irq_apply_affinity_hint(unsigned int irq, const struct cpumask *m, bool se
 		__irq_set_affinity(irq, m, false);
 	return ret;
 }
+#endif
 EXPORT_SYMBOL_GPL(__irq_apply_affinity_hint);
 
 static void irq_affinity_notify(struct work_struct *work)
@@ -541,6 +570,384 @@ out:
 	kref_put(&notify->kref, notify->release);
 }
 
+#ifdef CONFIG_RUST_IRQ_AFFINITY_STATE
+
+struct irq_desc *rust_helper_irq_affinity_state_desc(unsigned int irq)
+{
+	return irq_to_desc(irq);
+}
+
+struct irq_data *rust_helper_irq_affinity_state_desc_data(struct irq_desc *desc)
+{
+	return irq_desc_get_irq_data(desc);
+}
+
+struct irq_desc *rust_helper_irq_affinity_state_data_desc(struct irq_data *data)
+{
+	return irq_data_to_desc(data);
+}
+
+int rust_helper_irq_affinity_state_desc_node(struct irq_desc *desc)
+{
+	return irq_desc_get_node(desc);
+}
+
+struct irq_chip *rust_helper_irq_affinity_state_data_chip(struct irq_data *data)
+{
+	return irq_data_get_irq_chip(data);
+}
+
+struct irq_data *
+rust_helper_irq_affinity_state_data_parent(struct irq_data *data)
+{
+	return irqd_get_parent_data(data);
+}
+
+u32 rust_helper_irq_affinity_state_data_state(struct irq_data *data)
+{
+	return irqd_get(data);
+}
+
+void rust_helper_irq_affinity_state_or_state(struct irq_data *data, u32 state)
+{
+	irqd_set(data, state);
+}
+
+void rust_helper_irq_affinity_state_clear_state(struct irq_data *data,
+						u32 state)
+{
+	irqd_clear(data, state);
+}
+
+bool rust_helper_irq_affinity_state_chip_has_affinity(
+	const struct irq_chip *chip)
+{
+	return chip && chip->irq_set_affinity;
+}
+
+unsigned long
+rust_helper_irq_affinity_state_chip_flags(const struct irq_chip *chip)
+{
+	return chip ? chip->flags : 0;
+}
+
+bool rust_helper_irq_affinity_state_chip_has_vcpu_affinity(
+	const struct irq_chip *chip)
+{
+	return chip && chip->irq_set_vcpu_affinity;
+}
+
+bool rust_helper_irq_affinity_state_desc_is_nmi(const struct irq_desc *desc)
+{
+	return desc->istate & IRQS_NMI;
+}
+
+const struct cpumask *
+rust_helper_irq_affinity_state_data_affinity(const struct irq_data *data)
+{
+	return data->common->affinity;
+}
+
+const struct cpumask *rust_helper_irq_affinity_state_data_effective_affinity(
+	const struct irq_data *data)
+{
+#ifdef CONFIG_GENERIC_IRQ_EFFECTIVE_AFF_MASK
+	return data->common->effective_affinity;
+#else
+	return data->common->affinity;
+#endif
+}
+
+void rust_helper_irq_affinity_state_copy_affinity(struct irq_data *data,
+						  const struct cpumask *mask)
+{
+	irq_data_update_affinity(data, mask);
+}
+
+void rust_helper_irq_affinity_state_update_effective_affinity(
+	struct irq_data *data, const struct cpumask *mask)
+{
+	irq_data_update_effective_affinity(data, mask);
+}
+
+void rust_helper_irq_affinity_state_copy_pending(struct irq_desc *desc,
+						 const struct cpumask *mask)
+{
+	irq_copy_pending(desc, mask);
+}
+
+void rust_helper_irq_affinity_state_set_affinity_hint(
+	struct irq_desc *desc, const struct cpumask *mask)
+{
+	desc->affinity_hint = mask;
+}
+
+const struct cpumask *rust_helper_irq_affinity_state_cpu_online_mask(void)
+{
+	return cpu_online_mask;
+}
+
+const struct cpumask *rust_helper_irq_affinity_state_default_affinity(void)
+{
+	return irq_default_affinity;
+}
+
+bool rust_helper_irq_affinity_state_managed_housekeeping_enabled(void)
+{
+	return housekeeping_enabled(HK_TYPE_MANAGED_IRQ);
+}
+
+const struct cpumask *
+rust_helper_irq_affinity_state_managed_housekeeping_mask(void)
+{
+	return housekeeping_cpumask(HK_TYPE_MANAGED_IRQ);
+}
+
+struct cpumask *rust_helper_irq_affinity_state_tmp_mask(void)
+{
+	return this_cpu_ptr(&__tmp_mask);
+}
+
+bool rust_helper_irq_affinity_state_cpumask_empty(const struct cpumask *mask)
+{
+	return cpumask_empty(mask);
+}
+
+bool rust_helper_irq_affinity_state_cpumask_intersects(
+	const struct cpumask *left, const struct cpumask *right)
+{
+	return cpumask_intersects(left, right);
+}
+
+void rust_helper_irq_affinity_state_cpumask_and(struct cpumask *dest,
+						const struct cpumask *left,
+						const struct cpumask *right)
+{
+	cpumask_and(dest, left, right);
+}
+
+void rust_helper_irq_affinity_state_cpumask_copy(struct cpumask *dest,
+						 const struct cpumask *source)
+{
+	cpumask_copy(dest, source);
+}
+
+const struct cpumask *rust_helper_irq_affinity_state_node_mask(int node)
+{
+	return cpumask_of_node(node);
+}
+
+static DEFINE_RAW_SPINLOCK(rust_irq_affinity_mask_lock);
+static struct cpumask rust_irq_affinity_setup_mask;
+
+void rust_helper_irq_affinity_state_setup_mask_lock(void)
+{
+	raw_spin_lock(&rust_irq_affinity_mask_lock);
+}
+
+void rust_helper_irq_affinity_state_setup_mask_unlock(void)
+{
+	raw_spin_unlock(&rust_irq_affinity_mask_lock);
+}
+
+struct cpumask *rust_helper_irq_affinity_state_setup_mask(void)
+{
+	return &rust_irq_affinity_setup_mask;
+}
+
+int rust_helper_irq_affinity_state_chip_set_affinity(struct irq_data *data,
+						     const struct cpumask *mask,
+						     bool force)
+{
+	return data->chip->irq_set_affinity(data, mask, force);
+}
+
+int rust_helper_irq_affinity_state_chip_set_vcpu_affinity(struct irq_data *data,
+							  void *vcpu_info)
+{
+	return data->chip->irq_set_vcpu_affinity(data, vcpu_info);
+}
+
+void rust_helper_irq_affinity_state_notify_threads(struct irq_desc *desc)
+{
+	struct irqaction *action;
+
+	for (action = desc->action; action; action = action->next) {
+		if (action->thread) {
+			set_bit(IRQTF_AFFINITY, &action->thread_flags);
+			wake_up_process(action->thread);
+		}
+		if (action->secondary && action->secondary->thread) {
+			set_bit(IRQTF_AFFINITY,
+				&action->secondary->thread_flags);
+			wake_up_process(action->secondary->thread);
+		}
+	}
+}
+
+void rust_helper_irq_affinity_state_warn_empty_effective(
+	const struct irq_data *data)
+{
+#ifdef CONFIG_GENERIC_IRQ_EFFECTIVE_AFF_MASK
+	pr_warn_once(
+		"irq_chip %s did not update eff. affinity mask of irq %u\n",
+		data->chip->name, data->irq);
+#else
+	(void)data;
+#endif
+}
+
+void rust_helper_irq_affinity_state_assert_desc_locked(
+	const struct irq_desc *desc)
+{
+	lockdep_assert_held(&desc->lock);
+}
+
+void rust_helper_irq_affinity_state_might_sleep(void)
+{
+	might_sleep();
+}
+
+void rust_helper_irq_affinity_state_domain_deactivate(struct irq_data *data)
+{
+	irq_domain_deactivate_irq(data);
+}
+
+int rust_helper_irq_affinity_state_domain_activate(struct irq_data *data,
+						   bool reserve)
+{
+	return irq_domain_activate_irq(data, reserve);
+}
+
+struct irq_desc *rust_helper_irq_affinity_state_get_desc_lock(
+	unsigned int irq, unsigned long *flags, bool bus, unsigned int check)
+{
+	return __irq_get_desc_lock(irq, flags, bus, check);
+}
+
+void rust_helper_irq_affinity_state_put_desc_unlock(struct irq_desc *desc,
+						    unsigned long flags,
+						    bool bus)
+{
+	__irq_put_desc_unlock(desc, flags, bus);
+}
+
+void rust_helper_irq_affinity_state_lock_desc_irqsave(struct irq_desc *desc,
+						      unsigned long *flags)
+{
+	raw_spin_lock_irqsave(&desc->lock, *flags);
+}
+
+void rust_helper_irq_affinity_state_unlock_desc_irqrestore(
+	struct irq_desc *desc, unsigned long flags)
+{
+	raw_spin_unlock_irqrestore(&desc->lock, flags);
+}
+
+void rust_helper_irq_affinity_state_lock_desc_irq(struct irq_desc *desc)
+{
+	raw_spin_lock_irq(&desc->lock);
+}
+
+void rust_helper_irq_affinity_state_unlock_desc_irq(struct irq_desc *desc)
+{
+	raw_spin_unlock_irq(&desc->lock);
+}
+
+struct irq_affinity_notify *
+rust_helper_irq_affinity_state_desc_notify(struct irq_desc *desc)
+{
+	return desc->affinity_notify;
+}
+
+void rust_helper_irq_affinity_state_set_desc_notify(
+	struct irq_desc *desc, struct irq_affinity_notify *notify)
+{
+	desc->affinity_notify = notify;
+}
+
+void rust_helper_irq_affinity_state_notify_set_irq(
+	struct irq_affinity_notify *notify, unsigned int irq)
+{
+	notify->irq = irq;
+}
+
+void rust_helper_irq_affinity_state_notify_init_kref(
+	struct irq_affinity_notify *notify)
+{
+	kref_init(&notify->kref);
+}
+
+void rust_helper_irq_affinity_state_notify_init_work(
+	struct irq_affinity_notify *notify)
+{
+	INIT_WORK(&notify->work, irq_affinity_notify);
+}
+
+void rust_helper_irq_affinity_state_notify_get(
+	struct irq_affinity_notify *notify)
+{
+	kref_get(&notify->kref);
+}
+
+bool rust_helper_irq_affinity_state_notify_schedule(
+	struct irq_affinity_notify *notify)
+{
+	return schedule_work(&notify->work);
+}
+
+void rust_helper_irq_affinity_state_notify_put(
+	struct irq_affinity_notify *notify)
+{
+	kref_put(&notify->kref, notify->release);
+}
+
+bool rust_helper_irq_affinity_state_notify_cancel_sync(
+	struct irq_affinity_notify *notify)
+{
+	return cancel_work_sync(&notify->work);
+}
+
+const struct cpumask *rust_helper_irq_affinity_state_desc_affinity_mask(
+	const struct irq_affinity_desc *affinity)
+{
+	return &affinity->mask;
+}
+
+bool rust_helper_irq_affinity_state_desc_affinity_managed(
+	const struct irq_affinity_desc *affinity)
+{
+	return affinity->is_managed;
+}
+
+#endif /* CONFIG_RUST_IRQ_AFFINITY_STATE */
+
+#ifdef CONFIG_IRQ_AFFINITY_STATE_KUNIT_TEST
+
+static bool irq_affinity_state_test_prefix(const char *name)
+{
+	return name && !strncmp(name, "w7-iqaff-", 9);
+}
+
+bool irq_affinity_state_test_active_desc(const struct irq_desc *desc)
+{
+	return desc && desc->irq_data.chip &&
+	       irq_affinity_state_test_prefix(desc->irq_data.chip->name);
+}
+
+bool irq_affinity_state_test_active_data(const struct irq_data *data)
+{
+	return data && data->chip &&
+	       irq_affinity_state_test_prefix(data->chip->name);
+}
+
+bool irq_affinity_state_test_active_irq(unsigned int irq)
+{
+	return irq_affinity_state_test_active_desc(irq_to_desc(irq));
+}
+
+#endif /* CONFIG_IRQ_AFFINITY_STATE_KUNIT_TEST */
+
 /**
  * irq_set_affinity_notifier - control notification of IRQ affinity changes
  * @irq:	Interrupt for which to enable/disable notification
@@ -552,6 +959,7 @@ out:
  * after the IRQ is allocated and must be disabled before the IRQ is freed
  * using free_irq().
  */
+#ifndef CONFIG_RUST_IRQ_AFFINITY_STATE
 int irq_set_affinity_notifier(unsigned int irq, struct irq_affinity_notify *notify)
 {
 	struct irq_desc *desc = irq_to_desc(irq);
@@ -585,12 +993,14 @@ int irq_set_affinity_notifier(unsigned int irq, struct irq_affinity_notify *noti
 
 	return 0;
 }
+#endif
 EXPORT_SYMBOL_GPL(irq_set_affinity_notifier);
 
 #ifndef CONFIG_AUTO_IRQ_AFFINITY
 /*
  * Generic version of the affinity autoselector.
  */
+#ifndef CONFIG_RUST_IRQ_AFFINITY_STATE
 int irq_setup_affinity(struct irq_desc *desc)
 {
 	struct cpumask *set = irq_default_affinity;
@@ -630,6 +1040,7 @@ int irq_setup_affinity(struct irq_desc *desc)
 	}
 	return irq_do_set_affinity(&desc->irq_data, &mask, false);
 }
+#endif
 #else
 /* Wrapper for ALPHA specific affinity selector magic */
 int irq_setup_affinity(struct irq_desc *desc)
@@ -650,6 +1061,7 @@ int irq_setup_affinity(struct irq_desc *desc)
  * an irq. The vCPU specific data is passed from outside, such as KVM. One
  * example code path is as below: KVM -> IOMMU -> irq_set_vcpu_affinity().
  */
+#ifndef CONFIG_RUST_IRQ_AFFINITY_STATE
 int irq_set_vcpu_affinity(unsigned int irq, void *vcpu_info)
 {
 	scoped_irqdesc_get_and_lock(irq, 0) {
@@ -672,6 +1084,7 @@ int irq_set_vcpu_affinity(unsigned int irq, void *vcpu_info)
 	}
 	return -EINVAL;
 }
+#endif
 EXPORT_SYMBOL_GPL(irq_set_vcpu_affinity);
 
 void __disable_irq(struct irq_desc *desc)

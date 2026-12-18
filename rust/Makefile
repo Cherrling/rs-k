@@ -2906,6 +2906,25 @@ rust_unexported_symbols := \
 	rust_irq_domain_state_test_count \
 	rust_irq_domain_state_test_state_clear \
 	rust_irq_domain_state_test_observe_all \
+	irq_can_set_affinity \
+	irq_can_set_affinity_usr \
+	irq_do_set_affinity \
+	irq_affinity_schedule_notify_work \
+	irq_set_affinity_locked \
+	irq_update_affinity_desc \
+	irq_set_affinity \
+	irq_force_affinity \
+	__irq_apply_affinity_hint \
+	irq_set_affinity_notifier \
+	irq_setup_affinity \
+	irq_set_vcpu_affinity \
+	rust_irq_affinity_state_test_reset \
+	rust_irq_affinity_state_test_fail_next \
+	rust_irq_affinity_state_test_fail_stage \
+	rust_irq_affinity_state_test_failures \
+	rust_irq_affinity_state_test_count \
+	rust_irq_affinity_state_test_state_clear \
+	rust_irq_affinity_state_test_observe_all \
 	swake_up_all_locked \
 	__prepare_to_swait \
 	__finish_swait \

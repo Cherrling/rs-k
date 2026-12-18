@@ -7,8 +7,8 @@ Status
 ------
 
 Stage E is pending.
-Package E1, ``irq-domain-state``, is recorded.
-Packages E2 through E6 and the Stage E gate remain pending.
+Packages E1 and E2 are recorded.
+Packages E3 through E6 and the Stage E gate remain pending.
 
 Scope
 -----
@@ -35,7 +35,7 @@ Package status
      - Recorded; pending stage integration
    * - E2
      - ``irq-affinity-state``
-     - Pending
+     - Recorded; pending stage integration
    * - E3
      - ``irq-thread-state``
      - Pending
@@ -70,5 +70,10 @@ It directly defines eight GPL IRQ-domain entries in Rust, retains 72 narrow
 helpers and four KUnit controls, and keeps complete C fallback and C-only
 paths.
 
-Stage E cannot pass until packages E2 through E6 and the integrated gate
+Package E2 is recorded in :doc:`native-wave7-irq-affinity-state`.
+It directly defines twelve IRQ-affinity entries in Rust, retains 57 narrow
+helpers and three KUnit controls, preserves six GPL exports and six internal
+entries, and keeps complete C fallback and C-only paths.
+
+Stage E cannot pass until packages E3 through E6 and the integrated gate
 complete.

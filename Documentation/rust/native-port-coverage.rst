@@ -13385,6 +13385,63 @@ Native IRQ domain state
   object, symbol, ABI, disassembly, documentation, and production-boot
   evidence.
 
+Native IRQ affinity state
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-wave7-irq-affinity-state`.
+
+  Rust directly defines ``irq_can_set_affinity()``,
+  ``irq_can_set_affinity_usr()``, ``irq_do_set_affinity()``,
+  ``irq_affinity_schedule_notify_work()``, ``irq_set_affinity_locked()``,
+  ``irq_update_affinity_desc()``, ``irq_set_affinity()``,
+  ``irq_force_affinity()``, ``__irq_apply_affinity_hint()``,
+  ``irq_set_affinity_notifier()``, ``irq_setup_affinity()``, and
+  ``irq_set_vcpu_affinity()``. The module owns admission, target filtering
+  and selection, irqchip programming, pending migration, activation
+  deferral, hint publication, notifier lifecycle, descriptor updates,
+  automatic setup, and vCPU callback selection.
+
+  C retains IRQ descriptor, data, chip, action, cpumask, workqueue, kref,
+  and notifier layouts, raw locking and activation primitives, mask
+  operations, callbacks, scheduling, diagnostics, and complete fallback
+  bodies. This package adds 57 narrow helpers under
+  ``include/linux/irq-affinity-state-rust.h``. It also adds three C KUnit
+  controls and seven Rust KUnit observers outside the production helper
+  count. Native, KASAN Native, KCSAN, PREEMPT_RT, and Production Rust
+  objects define all twelve entries. Their C objects define none of the
+  entries and retain exactly 57 helpers. Fallback, non-direct KASAN, and
+  C-only retain all twelve complete C implementations and zero package
+  helpers. Six entries preserve their GPL export class and six entries
+  remain internal.
+
+  Test: Native, KASAN Native, KCSAN, and PREEMPT_RT with lockdep passed 72
+  focused cases across SMP1 and SMP4 with no diagnostic report. Temporary
+  KUnit configurations for Fallback and C-only passed 24 applicable cases
+  across SMP1 and SMP4. Native SMP4 passed 126 adjacent cases across
+  seventeen completion, wait, workqueue, RCU, stop-machine, per-CPU rwsem,
+  and IRQ suites. Six external probes resolved all GPL entries on Native,
+  Fallback, and Production and rejected all internal entries in modpost.
+  Production, Fallback, C-only, and KASAN final startup checks reached only
+  the expected missing-root panic. Native, Fallback, C-only, KCSAN,
+  PREEMPT_RT, and Production passed final ``W=1`` builds. Package objects
+  passed strict 2048-byte KASAN builds; final KASAN images used a 4096-byte
+  threshold for two existing unrelated stack-frame limits.
+
+  Risk: An admission defect can reject a valid explicit per-CPU change or
+  permit a managed user-space change. A mask defect can program an offline
+  CPU, ignore housekeeping isolation, use the wrong forced mask, or narrow
+  automatic affinity outside the CPU node. A result defect can copy a
+  rejected mask, skip effective-affinity validation, or fail to notify an
+  IRQ thread. A pending or activation defect can lose a migration request,
+  overwrite a pending mask, or program an inactive IRQ. A notifier defect
+  can publish before initialization, leak a work reference, release a live
+  notifier, or miss cancellation. The exit condition is twelve direct Rust
+  definitions, no Native or Production C definitions, 57 documented
+  helpers, three KUnit controls, six preserved GPL exports, six internal
+  entries, complete fallbacks, and clean focused, adjacent, diagnostic,
+  object, symbol, ABI, disassembly, documentation, and production-boot
+  evidence.
+
 Pending inventory
 -----------------
 

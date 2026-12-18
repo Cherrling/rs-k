@@ -198,7 +198,7 @@ clock selection.
      - Complete
    * - ``irq-affinity-state``
      - IRQ affinity selection, migration, and update state
-     - Pending
+     - Complete
    * - ``irq-thread-state``
      - Threaded-interrupt wakeup, completion, and teardown state
      - Pending

@@ -514,6 +514,21 @@ completed closures. An open adapter is not counted as a direct native entry.
        retain 72 narrow helpers plus four KUnit controls. Fallback, non-direct
        KASAN, and C-only retain complete C implementations. All eight entries
        preserve their GPL exports.
+   * - IRQ affinity state (closed)
+     - ``irq_can_set_affinity()``, ``irq_can_set_affinity_usr()``,
+       ``irq_do_set_affinity()``, ``irq_affinity_schedule_notify_work()``,
+       ``irq_set_affinity_locked()``, ``irq_update_affinity_desc()``,
+       ``irq_set_affinity()``, ``irq_force_affinity()``,
+       ``__irq_apply_affinity_hint()``, ``irq_set_affinity_notifier()``,
+       ``irq_setup_affinity()``, and ``irq_set_vcpu_affinity()``.
+     - Wave 7 directly defines all twelve production entries. Rust owns
+       admission, CPU-mask selection, irqchip programming, pending migration,
+       activation deferral, hint publication, notifier lifecycle, descriptor
+       updates, automatic setup, and vCPU callback selection. Native and
+       Production C objects have no selected entry and retain 57 narrow
+       helpers plus three KUnit controls. Fallback, non-direct KASAN, and
+       C-only retain complete C implementations. Six entries preserve their
+       GPL exports and six entries remain internal without module exports.
    * - Signal control
      - Inline ``signal_wake_up()``, ``ptrace_signal_wake_up()``,
        ``retarget_shared_pending()``, and ``synchronize_group_exit()``.

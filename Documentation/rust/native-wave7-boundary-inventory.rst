@@ -2022,3 +2022,99 @@ helpers and four KUnit controls are the complete new C boundary, all eight
 entries preserve GPL exports, Fallback and C-only retain complete
 implementations, and the symbol, disassembly, ABI, focused, adjacent,
 diagnostic, documentation, and Production-boot gates pass.
+
+Native IRQ affinity state
+-------------------------
+
+:doc:`native-wave7-irq-affinity-state` directly defines
+``irq_can_set_affinity()``, ``irq_can_set_affinity_usr()``,
+``irq_do_set_affinity()``, ``irq_affinity_schedule_notify_work()``,
+``irq_set_affinity_locked()``, ``irq_update_affinity_desc()``,
+``irq_set_affinity()``, ``irq_force_affinity()``,
+``__irq_apply_affinity_hint()``, ``irq_set_affinity_notifier()``,
+``irq_setup_affinity()``, and ``irq_set_vcpu_affinity()``.
+
+Rust owns affinity admission, CPU filtering, irqchip selection and result
+handling, pending migration, activation deferral, hint publication, notifier
+creation and release, descriptor updates, automatic setup, and vCPU callback
+selection.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - IRQ descriptor, data, chip, action, cpumask, workqueue, kref, and
+       notifier layouts
+     - C embedded state fields, chip callback pointers, pending mask and
+       hint storage, actions, notifier work, and callback ABI
+     - Retained layouts preserve the crate and callback boundary. Rust reads
+       reviewed state and owns admission, programming, migration,
+       publication, selection, and release decisions.
+     - admission, chip responses, hints, vCPU selection, notifier lifecycle,
+       setup, update rollback, four workers, KASAN Native, KCSAN, and
+       PREEMPT_RT lockdep.
+   * - IRQ lookup, state transitions, mask storage, and chip queries
+     - C descriptor lookup, data and descriptor relations, state reads and
+       writes, chip capability and flag queries, and mask copies
+     - Retained accessors project reviewed fields. Rust owns every state
+       decision, callback choice, copy condition, result conversion, and
+       rollback path.
+     - admission, chip response and pending matrix, update rollback, setup,
+       four workers, and object audits.
+   * - CPU masks, housekeeping, NUMA, and scratch-mask storage
+     - C online, default, housekeeping, node, temporary, and setup masks plus
+       mask intersection, copy, and emptiness operations
+     - Retained mask storage preserves global and per-CPU state ownership.
+       Rust owns filtering order, empty-mask policy, node narrowing, and
+       setup serialization.
+     - chip response matrix, setup, NUMA setup, entry and progress failures,
+       KASAN Native, KCSAN, and PREEMPT_RT lockdep.
+   * - Raw descriptor locks, domain activation, and thread notification
+     - C bus and descriptor locking, lock release, assertion, context
+       validation, domain activation, domain deactivation, effective-mask
+       warning, and thread notification
+     - Retained primitives enforce the C lock and callback contracts. Rust
+       owns every acquisition, release, nested-call, activation rollback,
+       diagnostic, and wake decision.
+     - public setters, locked update, update rollback, setup concurrency,
+       hints, four workers, KASAN Native, KCSAN, and PREEMPT_RT lockdep.
+   * - Notifier initialization, publication, scheduling, and release
+     - C notifier fields, kref initialization and release, work
+       initialization and scheduling, cancellation, and descriptor storage
+     - Retained operations preserve the notifier callback ABI and reference
+       accounting primitives. Rust owns replacement order, reference
+       acquisition, cancellation, cleanup, and final publication.
+     - hint and notifier lifecycle, callback observation, entry and progress
+       failures, four workers, and diagnostic configurations.
+   * - Direct symbols, configuration, 57 helpers, and KUnit controls
+     - Rust entry module, C declarations, export metadata, complete fallback
+       bodies, three C test controls, seven Rust observers, and KUnit object
+     - Rust directly defines all twelve entries. C retains complete fallback
+       and C-only implementations, exactly 57 helpers, and three controls.
+       Six entries preserve GPL exports and six remain internal.
+     - eight builds, object and helper audits, export checks, external-module
+       probes, disassembly, focused tests, adjacent tests, and KUnit
+       isolation.
+
+Risk: An admission defect can reject a valid explicit per-CPU change or permit
+a managed user-space change. A mask defect can program an offline CPU, ignore
+housekeeping isolation, use the wrong forced mask, or narrow automatic
+affinity outside the CPU node. An irqchip result defect can copy a rejected
+mask, skip effective-affinity validation, or fail to notify an IRQ thread.
+A pending defect can lose a migration request or overwrite a pending mask.
+An activation defect can program an inactive IRQ or fail to restore its
+activation state after a descriptor update. A notifier defect can publish
+before initialization, leak a work reference, release a live notifier, or
+miss synchronous cancellation. A lock-order defect can retain a descriptor
+lock across a nested public call, the setup lock, or final notifier cleanup.
+
+Exit condition: Remove a row when Rust can own the named layout or primitive
+without an opaque projection or unguarded shared access. This package exits
+only when Native and Production directly define all twelve entries, the 57
+helpers and three KUnit controls are the complete new C boundary, six entries
+preserve GPL exports and six remain internal, Fallback and C-only retain
+complete implementations, and the symbol, disassembly, ABI, focused, adjacent,
+diagnostic, documentation, and Production-boot gates pass.

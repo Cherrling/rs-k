@@ -1027,6 +1027,27 @@ config RUST_IRQ_DOMAIN_STATE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_IRQ_AFFINITY_STATE
+	bool "Rust implementation of IRQ affinity state"
+	depends on RUST && SMP && IRQ_DOMAIN && IRQ_DOMAIN_HIERARCHY && \
+		   !AUTO_IRQ_AFFINITY
+	default y
+	help
+	  Use Rust to directly define IRQ affinity admission, target selection,
+	  chip programming, pending migration, activation-state handling, hint
+	  and notifier updates, descriptor updates, automatic setup, and vCPU
+	  affinity selection.
+
+	  Rust owns every affinity policy decision, lock and callback order,
+	  failure cleanup, pending transition, thread notification decision,
+	  notifier reference accounting, and automatic mask selection. C retains
+	  descriptor, data, chip, cpumask, action, workqueue, kref, and notifier
+	  layouts, raw locks, callbacks, allocation and scheduling primitives,
+	  diagnostics, and complete fallback definitions.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_PERCPU_RWSEM_STATE
 	bool "Rust implementation of per-CPU rw_semaphore state"
 	depends on RUST

@@ -3391,6 +3391,22 @@ config IRQ_DOMAIN_STATE_KUNIT_TEST
 
 	  If unsure, say N.
 
+config IRQ_AFFINITY_STATE_KUNIT_TEST
+	bool "KUnit test for IRQ affinity state" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y && SMP && IRQ_DOMAIN && IRQ_DOMAIN_HIERARCHY && \
+		   SPARSE_IRQ && !AUTO_IRQ_AFFINITY
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit tests for IRQ affinity admission and target
+	  selection, chip programming, pending migration, activation-state
+	  handling, hint and notifier updates, descriptor updates, automatic
+	  setup, vCPU selection, failure recovery, and concurrency.
+
+	  The tests run with either the complete C implementation or the native
+	  Rust implementation.
+
+	  If unsure, say N.
+
 config PERCPU_RWSEM_STATE_KUNIT_TEST
 	bool "KUnit test for per-CPU rw_semaphore state" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y
