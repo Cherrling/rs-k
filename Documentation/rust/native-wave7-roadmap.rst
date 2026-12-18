@@ -176,7 +176,7 @@ semaphores, CPU stop sequencing, and rescuer lifecycle decisions.
      - Complete
    * - ``workqueue-rescuer-state``
      - Worker-pool rescuer creation, wakeup, and release state
-     - Pending
+     - Complete
 
 The Stage D gate runs after all six packages complete.
 

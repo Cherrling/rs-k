@@ -33,6 +33,7 @@
 #include <linux/signal.h>
 #include <linux/completion.h>
 #include <linux/workqueue.h>
+#include <linux/workqueue-rescuer-state-rust.h>
 #include <linux/workqueue-rust.h>
 #include <linux/slab.h>
 #include <linux/cpu.h>
@@ -555,6 +556,8 @@ struct workqueue_struct *system_dfl_long_wq __ro_after_init;
 EXPORT_SYMBOL_GPL(system_dfl_long_wq);
 
 static int worker_thread(void *__worker);
+static void process_scheduled_works(struct worker *worker);
+static void set_pf_worker(bool val);
 static void workqueue_sysfs_unregister(struct workqueue_struct *wq);
 static void show_pwq(struct pool_workqueue *pwq);
 static void show_one_worker_pool(struct worker_pool *pool);
@@ -3105,7 +3108,365 @@ static void idle_cull_fn(struct work_struct *work)
 	reap_dying_workers(&cull_list);
 }
 
-static void send_mayday(struct pool_workqueue *pwq)
+#ifdef CONFIG_RUST_WORKQUEUE_RESCUER_STATE
+
+void rust_helper_workqueue_rescuer_assert_pool_mutex(void)
+{
+	lockdep_assert_held(&wq_pool_mutex);
+}
+
+bool rust_helper_workqueue_rescuer_wq_mem_reclaim(
+	const struct workqueue_struct *wq)
+{
+	return wq->flags & WQ_MEM_RECLAIM;
+}
+
+struct worker *rust_helper_workqueue_rescuer_alloc_worker(int node)
+{
+	return alloc_worker(node);
+}
+
+void rust_helper_workqueue_rescuer_set_rescue_wq(struct worker *worker,
+						 struct workqueue_struct *wq)
+{
+	worker->rescue_wq = wq;
+}
+
+int rust_helper_workqueue_rescuer_format_id(struct worker *worker, char *buf,
+					    size_t size)
+{
+	return format_worker_id(buf, size, worker, NULL);
+}
+
+struct task_struct *rust_helper_workqueue_rescuer_create_task(
+	struct worker *worker, int (*threadfn)(void *), const char *name)
+{
+	return kthread_create(threadfn, worker, "%s", name);
+}
+
+void rust_helper_workqueue_rescuer_set_task(struct worker *worker,
+					    struct task_struct *task)
+{
+	worker->task = task;
+}
+
+void rust_helper_workqueue_rescuer_publish(struct workqueue_struct *wq,
+					   struct worker *rescuer)
+{
+	wq->rescuer = rescuer;
+}
+
+const struct cpumask *rust_helper_workqueue_rescuer_unbound_mask(void)
+{
+	return wq_unbound_cpumask;
+}
+
+const struct cpumask *rust_helper_workqueue_rescuer_active_mask(void)
+{
+	return cpu_active_mask;
+}
+
+const struct cpumask *rust_helper_workqueue_rescuer_possible_mask(void)
+{
+	return cpu_possible_mask;
+}
+
+bool rust_helper_workqueue_rescuer_mask_intersects(const struct cpumask *left,
+						   const struct cpumask *right)
+{
+	return cpumask_intersects(left, right);
+}
+
+void rust_helper_workqueue_rescuer_bind_task(struct task_struct *task,
+					     const struct cpumask *mask)
+{
+	kthread_bind_mask(task, mask);
+}
+
+void rust_helper_workqueue_rescuer_log_alloc_failed(
+	const struct workqueue_struct *wq)
+{
+	pr_err("workqueue: Failed to allocate a rescuer for wq \"%s\"\n",
+	       wq->name);
+}
+
+void rust_helper_workqueue_rescuer_log_task_failed(
+	const struct workqueue_struct *wq, const struct task_struct *task)
+{
+	pr_err("workqueue: Failed to create a rescuer kthread for wq \"%s\": %pe",
+	       wq->name, task);
+}
+
+struct worker *
+rust_helper_workqueue_rescuer_wq_rescuer(const struct workqueue_struct *wq)
+{
+	return wq->rescuer;
+}
+
+struct task_struct *
+rust_helper_workqueue_rescuer_worker_task(const struct worker *worker)
+{
+	return worker->task;
+}
+
+struct workqueue_struct *
+rust_helper_workqueue_rescuer_worker_rescue_wq(const struct worker *worker)
+{
+	return worker->rescue_wq;
+}
+
+struct worker_pool *
+rust_helper_workqueue_rescuer_worker_pool(const struct worker *worker)
+{
+	return worker->pool;
+}
+
+struct workqueue_struct *
+rust_helper_workqueue_rescuer_pwq_wq(const struct pool_workqueue *pwq)
+{
+	return pwq->wq;
+}
+
+struct worker_pool *
+rust_helper_workqueue_rescuer_pwq_pool(const struct pool_workqueue *pwq)
+{
+	return pwq->pool;
+}
+
+int rust_helper_workqueue_rescuer_pwq_nr_active(const struct pool_workqueue *pwq)
+{
+	return pwq->nr_active;
+}
+
+bool rust_helper_workqueue_rescuer_wq_maydays_empty(
+	const struct workqueue_struct *wq)
+{
+	return list_empty(&wq->maydays);
+}
+
+bool rust_helper_workqueue_rescuer_pwq_mayday_empty(
+	const struct pool_workqueue *pwq)
+{
+	return list_empty(&pwq->mayday_node);
+}
+
+bool rust_helper_workqueue_rescuer_pwq_cursor_empty(
+	const struct pool_workqueue *pwq)
+{
+	return list_empty(&pwq->mayday_cursor.entry);
+}
+
+void rust_helper_workqueue_rescuer_pwq_mayday_get_ref(struct pool_workqueue *pwq)
+{
+	get_pwq(pwq);
+}
+
+void rust_helper_workqueue_rescuer_pwq_mayday_enqueue(struct pool_workqueue *pwq)
+{
+	list_add_tail(&pwq->mayday_node, &pwq->wq->maydays);
+}
+
+struct pool_workqueue *
+rust_helper_workqueue_rescuer_first_mayday(struct workqueue_struct *wq)
+{
+	return list_first_entry(&wq->maydays, struct pool_workqueue,
+				mayday_node);
+}
+
+void rust_helper_workqueue_rescuer_pwq_mayday_dequeue(struct pool_workqueue *pwq)
+{
+	list_del_init(&pwq->mayday_node);
+}
+
+void rust_helper_workqueue_rescuer_pwq_cursor_clear(struct pool_workqueue *pwq)
+{
+	list_del_init(&pwq->mayday_cursor.entry);
+}
+
+void rust_helper_workqueue_rescuer_pwq_cursor_move(struct pool_workqueue *pwq,
+						   struct work_struct *next)
+{
+	list_move_tail(&pwq->mayday_cursor.entry, &next->entry);
+}
+
+struct work_struct *
+rust_helper_workqueue_rescuer_pwq_cursor_next(struct pool_workqueue *pwq,
+					      struct worker_pool *pool)
+{
+	(void)pool;
+	return list_next_entry(&pwq->mayday_cursor, entry);
+}
+
+struct work_struct *
+rust_helper_workqueue_rescuer_pool_first_work(struct worker_pool *pool)
+{
+	return list_first_entry_or_null(&pool->worklist, struct work_struct,
+					entry);
+}
+
+struct work_struct *
+rust_helper_workqueue_rescuer_pool_next_work(struct worker_pool *pool,
+					     struct work_struct *work)
+{
+	(void)pool;
+	return list_next_entry(work, entry);
+}
+
+bool rust_helper_workqueue_rescuer_work_at_end(const struct worker_pool *pool,
+					       const struct work_struct *work)
+{
+	return &work->entry == &pool->worklist;
+}
+
+struct pool_workqueue *
+rust_helper_workqueue_rescuer_work_pwq(struct work_struct *work)
+{
+	return get_work_pwq(work);
+}
+
+bool rust_helper_workqueue_rescuer_assign_work(struct work_struct *work,
+					       struct worker *rescuer,
+					       struct work_struct **next)
+{
+	return assign_work(work, rescuer, next);
+}
+
+void rust_helper_workqueue_rescuer_record_mayday(struct pool_workqueue *pwq)
+{
+	pwq->stats[PWQ_STAT_MAYDAY]++;
+}
+
+void rust_helper_workqueue_rescuer_record_rescued(struct pool_workqueue *pwq)
+{
+	pwq->stats[PWQ_STAT_RESCUED]++;
+}
+
+bool rust_helper_workqueue_rescuer_need_create_worker(
+	const struct worker_pool *pool)
+{
+	return need_to_create_worker((struct worker_pool *)pool);
+}
+
+bool rust_helper_workqueue_rescuer_manager_active(const struct worker_pool *pool)
+{
+	return pool->flags & POOL_MANAGER_ACTIVE;
+}
+
+unsigned int rust_helper_workqueue_rescuer_batch_limit(void)
+{
+	return RESCUER_BATCH;
+}
+
+void rust_helper_workqueue_rescuer_mayday_assert_locked(void)
+{
+	lockdep_assert_held(&wq_mayday_lock);
+}
+
+void rust_helper_workqueue_rescuer_mayday_lock_irq(void)
+{
+	raw_spin_lock_irq(&wq_mayday_lock);
+}
+
+void rust_helper_workqueue_rescuer_mayday_unlock_irq(void)
+{
+	raw_spin_unlock_irq(&wq_mayday_lock);
+}
+
+void rust_helper_workqueue_rescuer_mayday_lock(void)
+{
+	raw_spin_lock(&wq_mayday_lock);
+}
+
+void rust_helper_workqueue_rescuer_mayday_unlock(void)
+{
+	raw_spin_unlock(&wq_mayday_lock);
+}
+
+void rust_helper_workqueue_rescuer_pool_lock_irq(struct worker_pool *pool)
+{
+	raw_spin_lock_irq(&pool->lock);
+}
+
+void rust_helper_workqueue_rescuer_pool_unlock_irq(struct worker_pool *pool)
+{
+	raw_spin_unlock_irq(&pool->lock);
+}
+
+struct worker_pool *
+rust_helper_workqueue_rescuer_pool_from_timer(struct timer_list *t)
+{
+	struct worker_pool *pool;
+
+	pool = timer_container_of(pool, t, mayday_timer);
+	return pool;
+}
+
+void rust_helper_workqueue_rescuer_rearm_timer(struct worker_pool *pool)
+{
+	mod_timer(&pool->mayday_timer, jiffies + MAYDAY_INTERVAL);
+}
+
+void rust_helper_workqueue_rescuer_set_current_state(unsigned int state)
+{
+	__set_current_state(state);
+}
+
+void rust_helper_workqueue_rescuer_set_nice(void)
+{
+	set_user_nice(current, RESCUER_NICE_LEVEL);
+}
+
+void rust_helper_workqueue_rescuer_set_pf_worker(bool enabled)
+{
+	set_pf_worker(enabled);
+}
+
+void rust_helper_workqueue_rescuer_warn_scheduled(const struct worker *rescuer)
+{
+	WARN_ON_ONCE(!list_empty(&rescuer->scheduled));
+}
+
+void rust_helper_workqueue_rescuer_warn_running(const struct worker *rescuer)
+{
+	WARN_ON_ONCE(!(rescuer->flags & WORKER_NOT_RUNNING));
+}
+
+void rust_helper_workqueue_rescuer_attach(struct worker *rescuer,
+					  struct worker_pool *pool)
+{
+	worker_attach_to_pool(rescuer, pool);
+}
+
+void rust_helper_workqueue_rescuer_detach(struct worker *rescuer)
+{
+	worker_detach_from_pool(rescuer);
+}
+
+void rust_helper_workqueue_rescuer_process_scheduled(struct worker *rescuer)
+{
+	process_scheduled_works(rescuer);
+}
+
+void rust_helper_workqueue_rescuer_kick_pool(struct worker_pool *pool)
+{
+	kick_pool(pool);
+}
+
+void rust_helper_workqueue_rescuer_put_pwq(struct pool_workqueue *pwq)
+{
+	put_pwq_unlocked(pwq);
+}
+
+void rust_helper_workqueue_rescuer_unbind(struct worker *rescuer)
+{
+	unbind_worker(rescuer);
+}
+
+#endif /* CONFIG_RUST_WORKQUEUE_RESCUER_STATE */
+
+#ifndef CONFIG_RUST_WORKQUEUE_RESCUER_STATE
+
+void send_mayday(struct pool_workqueue *pwq)
 {
 	struct workqueue_struct *wq = pwq->wq;
 
@@ -3128,7 +3489,7 @@ static void send_mayday(struct pool_workqueue *pwq)
 	}
 }
 
-static void pool_mayday_timeout(struct timer_list *t)
+void pool_mayday_timeout(struct timer_list *t)
 {
 	struct worker_pool *pool = timer_container_of(pool, t, mayday_timer);
 	struct work_struct *work;
@@ -3152,6 +3513,8 @@ static void pool_mayday_timeout(struct timer_list *t)
 
 	mod_timer(&pool->mayday_timer, jiffies + MAYDAY_INTERVAL);
 }
+
+#endif /* !CONFIG_RUST_WORKQUEUE_RESCUER_STATE */
 
 /**
  * maybe_create_worker - create a new worker if necessary
@@ -3586,7 +3949,9 @@ sleep:
 	goto woke_up;
 }
 
-static bool assign_rescuer_work(struct pool_workqueue *pwq, struct worker *rescuer)
+#ifndef CONFIG_RUST_WORKQUEUE_RESCUER_STATE
+
+bool assign_rescuer_work(struct pool_workqueue *pwq, struct worker *rescuer)
 {
 	struct worker_pool *pool = pwq->pool;
 	struct work_struct *cursor = &pwq->mayday_cursor;
@@ -3663,7 +4028,7 @@ static bool assign_rescuer_work(struct pool_workqueue *pwq, struct worker *rescu
  *
  * Return: 0
  */
-static int rescuer_thread(void *__rescuer)
+int rescuer_thread(void *__rescuer)
 {
 	struct worker *rescuer = __rescuer;
 	struct workqueue_struct *wq = rescuer->rescue_wq;
@@ -3762,6 +4127,8 @@ repeat:
 	schedule();
 	goto repeat;
 }
+
+#endif /* !CONFIG_RUST_WORKQUEUE_RESCUER_STATE */
 
 static void bh_worker(struct worker *worker)
 {
@@ -6354,7 +6721,9 @@ static int wq_clamp_max_active(int max_active, unsigned int flags,
  * Workqueues which may be used during memory reclaim should have a rescuer
  * to guarantee forward progress.
  */
-static int init_rescuer(struct workqueue_struct *wq)
+#ifndef CONFIG_RUST_WORKQUEUE_RESCUER_STATE
+
+int init_rescuer(struct workqueue_struct *wq)
 {
 	struct worker *rescuer;
 	char id_buf[WORKER_ID_LEN];
@@ -6396,6 +6765,146 @@ static int init_rescuer(struct workqueue_struct *wq)
 
 	return 0;
 }
+
+void release_rescuer(struct workqueue_struct *wq)
+{
+	if (!wq->rescuer)
+		return;
+
+	/* rescuer will empty maydays list before exiting */
+	kthread_stop(wq->rescuer->task);
+	kfree(wq->rescuer);
+	wq->rescuer = NULL;
+}
+
+void rescuer_rebind(struct workqueue_struct *wq)
+{
+	if (wq->rescuer && !wq->rescuer->pool)
+		unbind_worker(wq->rescuer);
+}
+
+#endif /* !CONFIG_RUST_WORKQUEUE_RESCUER_STATE */
+
+#ifdef CONFIG_WORKQUEUE_RESCUER_STATE_KUNIT_TEST
+
+static struct worker_pool *workqueue_rescuer_test_pool;
+
+bool workqueue_rescuer_state_test_active(const struct workqueue_struct *wq,
+					 const struct worker_pool *pool)
+{
+	if (wq && !strncmp(wq->name, "wq-resc-", 8))
+		return true;
+	return pool && READ_ONCE(workqueue_rescuer_test_pool) == pool;
+}
+
+bool workqueue_rescuer_state_test_has_rescuer(struct workqueue_struct *wq)
+{
+	bool present;
+
+	raw_spin_lock_irq(&wq_mayday_lock);
+	present = wq->rescuer;
+	raw_spin_unlock_irq(&wq_mayday_lock);
+	return present;
+}
+
+int workqueue_rescuer_state_test_send_mayday(struct workqueue_struct *wq)
+{
+	struct pool_workqueue *pwq;
+	struct worker_pool *pool;
+
+	if (!(wq->flags & WQ_UNBOUND))
+		return -EINVAL;
+
+	mutex_lock(&wq_pool_mutex);
+	pwq = unbound_pwq(wq, -1);
+	if (!pwq) {
+		mutex_unlock(&wq_pool_mutex);
+		return -ENOENT;
+	}
+
+	pool = pwq->pool;
+	raw_spin_lock_irq(&pool->lock);
+	raw_spin_lock(&wq_mayday_lock);
+	send_mayday(pwq);
+	raw_spin_unlock(&wq_mayday_lock);
+	raw_spin_unlock_irq(&pool->lock);
+	mutex_unlock(&wq_pool_mutex);
+	return 0;
+}
+
+int workqueue_rescuer_state_test_run_timer(void)
+{
+	struct worker_pool *pool;
+
+	pool = kzalloc_obj(*pool);
+	if (!pool)
+		return -ENOMEM;
+
+	raw_spin_lock_init(&pool->lock);
+	INIT_LIST_HEAD(&pool->worklist);
+	timer_setup(&pool->mayday_timer, pool_mayday_timeout, 0);
+
+	WRITE_ONCE(workqueue_rescuer_test_pool, pool);
+	pool_mayday_timeout(&pool->mayday_timer);
+	timer_delete_sync(&pool->mayday_timer);
+	WRITE_ONCE(workqueue_rescuer_test_pool, NULL);
+	kfree(pool);
+	return 0;
+}
+
+int workqueue_rescuer_state_test_rebind(struct workqueue_struct *wq)
+{
+	mutex_lock(&wq_pool_mutex);
+	mutex_lock(&wq_pool_attach_mutex);
+	rescuer_rebind(wq);
+	mutex_unlock(&wq_pool_attach_mutex);
+	mutex_unlock(&wq_pool_mutex);
+	return 0;
+}
+
+void workqueue_rescuer_state_test_release(struct workqueue_struct *wq)
+{
+	release_rescuer(wq);
+}
+
+int workqueue_rescuer_state_test_pwq_refcnt(struct workqueue_struct *wq)
+{
+	struct pool_workqueue *pwq;
+	int refcnt;
+
+	if (!(wq->flags & WQ_UNBOUND))
+		return -EINVAL;
+
+	mutex_lock(&wq_pool_mutex);
+	pwq = unbound_pwq(wq, -1);
+	if (!pwq) {
+		mutex_unlock(&wq_pool_mutex);
+		return -ENOENT;
+	}
+	raw_spin_lock_irq(&pwq->pool->lock);
+	refcnt = pwq->refcnt;
+	raw_spin_unlock_irq(&pwq->pool->lock);
+	mutex_unlock(&wq_pool_mutex);
+	return refcnt;
+}
+
+bool workqueue_rescuer_state_test_drained(struct workqueue_struct *wq)
+{
+	bool drained;
+
+	raw_spin_lock_irq(&wq_mayday_lock);
+	drained = list_empty(&wq->maydays);
+	raw_spin_unlock_irq(&wq_mayday_lock);
+	if (!drained)
+		return false;
+
+	mutex_lock(&wq_pool_attach_mutex);
+	drained = !wq->rescuer || !wq->rescuer->pool;
+	mutex_unlock(&wq_pool_attach_mutex);
+	return drained;
+}
+
+#endif /* CONFIG_WORKQUEUE_RESCUER_STATE_KUNIT_TEST */
 
 /**
  * wq_adjust_max_active - update a wq's max_active to the current setting
@@ -6728,12 +7237,7 @@ void destroy_workqueue(struct workqueue_struct *wq)
 	drain_workqueue(wq);
 
 	/* kill rescuer, if sanity checks fail, leave it w/o rescuer */
-	if (wq->rescuer) {
-		/* rescuer will empty maydays list before exiting */
-		kthread_stop(wq->rescuer->task);
-		kfree(wq->rescuer);
-		wq->rescuer = NULL;
-	}
+	release_rescuer(wq);
 
 	/*
 	 * Sanity checks - grab all the locks so that we wait for all
@@ -7791,10 +8295,8 @@ static int workqueue_apply_unbound_cpumask(const cpumask_var_t unbound_cpumask)
 		mutex_lock(&wq_pool_attach_mutex);
 		cpumask_copy(wq_unbound_cpumask, unbound_cpumask);
 		/* rescuer needs to respect cpumask changes when it is not attached */
-		list_for_each_entry(wq, &workqueues, list) {
-			if (wq->rescuer && !wq->rescuer->pool)
-				unbind_worker(wq->rescuer);
-		}
+		list_for_each_entry(wq, &workqueues, list)
+			rescuer_rebind(wq);
 		/* DISASSOCIATED worker needs to respect wq_unbound_cpumask */
 		for_each_possible_cpu(cpu) {
 			for_each_cpu_worker_pool(pool, cpu) {

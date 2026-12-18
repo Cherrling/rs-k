@@ -13290,6 +13290,51 @@ Native stop-machine state
   object, symbol, ABI, disassembly, documentation, and production-boot
   evidence.
 
+Native workqueue rescuer state
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-wave7-workqueue-rescuer-state`.
+
+  Rust directly defines ``init_rescuer()``, ``release_rescuer()``,
+  ``rescuer_rebind()``, ``send_mayday()``, ``pool_mayday_timeout()``,
+  ``assign_rescuer_work()``, and ``rescuer_thread()``. The module owns
+  creation admission, rollback, publication, initial affinity, wakeup, mayday
+  deduplication, timer scanning, cursor traversal, batching, kthread attach
+  and execution, final stop and release, and rebind decisions.
+
+  C retains workqueue, worker, pool, and pool-workqueue layouts, list and hash
+  traversal, allocation, locks, timers, kthread and CPU mask primitives,
+  worker attachment, work execution, diagnostics, and complete fallback
+  bodies. This package adds 62 narrow helpers under
+  ``include/linux/workqueue-rescuer-state-rust.h``. It also adds eight C
+  KUnit controls and seven Rust KUnit observers outside the production helper
+  count. Native, KASAN Native, KCSAN, PREEMPT_RT, and Production Rust objects
+  define all seven entries. Their C objects define none of the entries and
+  exactly 62 helpers. Fallback, non-direct KASAN, and C-only retain all seven
+  complete C implementations and zero package helpers. All seven entries
+  remain unexported.
+
+  Test: Native, KASAN Native, KCSAN, and PREEMPT_RT with lockdep passed 64
+  focused cases across SMP1 and SMP4 with no diagnostic report. Temporary
+  KUnit configurations for Fallback and C-only passed 20 applicable cases
+  across SMP1 and SMP4. Native SMP4 passed 110 adjacent cases across fifteen
+  completion, wait, workqueue, RCU, stop-machine, and per-CPU rwsem suites.
+  All eight ``LLVM=1 W=1`` configurations passed. Production and final
+  startup checks reached only the expected missing-root panic.
+
+  Risk: A creation defect can mix rollback ownership or publish before affinity
+  and task setup complete. A mayday defect can enqueue a duplicate reference,
+  omit a wakeup, or release the wrong pool reference. A scanning or selection
+  defect can skip work, corrupt the cursor, or exceed the batch policy. A
+  kthread defect can mix attach and lock order, clear worker identity early,
+  park an unstoppable task, or release an attached pool. A rebind defect can
+  unbind an attached rescuer. A test-control defect can observe unrelated
+  callers. The exit condition is seven direct internal Rust definitions, no
+  Native or Production C definitions, 62 documented helpers, eight KUnit
+  controls, unchanged unexported linkage, complete fallbacks, and clean
+  focused, adjacent, diagnostic, object, symbol, ABI, disassembly,
+  documentation, and production-boot evidence.
+
 Pending inventory
 -----------------
 

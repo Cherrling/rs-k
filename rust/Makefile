@@ -3165,6 +3165,20 @@ rust_unexported_symbols := \
 	rust_rtmutex_try_to_take_transition \
 	rust_workqueue_get_unbound_pool \
 	rust_workqueue_put_unbound_pool \
+	init_rescuer \
+	release_rescuer \
+	rescuer_rebind \
+	send_mayday \
+	pool_mayday_timeout \
+	assign_rescuer_work \
+	rescuer_thread \
+	rust_workqueue_rescuer_state_test_reset \
+	rust_workqueue_rescuer_state_test_fail_next \
+	rust_workqueue_rescuer_state_test_fail_stage \
+	rust_workqueue_rescuer_state_test_failures \
+	rust_workqueue_rescuer_state_test_count \
+	rust_workqueue_rescuer_state_test_state_clear \
+	rust_workqueue_rescuer_state_test_observe_all \
 	__queue_work \
 	process_one_work \
 	call_rcu \

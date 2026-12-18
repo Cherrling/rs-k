@@ -7,9 +7,9 @@ Status
 ------
 
 Stage D is pending. Packages D1, ``rcu-gp-state``, D2,
-``srcu-gp-state``, D3, ``rcu-tasks-state``, and D4,
-``percpu-rwsem-state``, and D5, ``stop-machine-state``, are recorded. Package
-D6 and the Stage D gate remain pending.
+``srcu-gp-state``, D3, ``rcu-tasks-state``, D4,
+``percpu-rwsem-state``, D5, ``stop-machine-state``, and D6,
+``workqueue-rescuer-state``, are recorded. The Stage D gate remains pending.
 
 Scope
 -----
@@ -48,7 +48,7 @@ Package status
      - Recorded; pending stage integration
    * - D6
      - ``workqueue-rescuer-state``
-     - Pending
+     - Recorded; pending stage integration
 
 Gate conditions
 ---------------
@@ -90,4 +90,9 @@ defines four stop-machine entries in Rust, retains 40 narrow helpers, five
 KUnit controls, and a separate callback ABI, preserves two GPL exports and
 two internal entries, and keeps complete C fallback and C-only paths.
 
-Stage D cannot pass until package D6 and the integrated gate complete.
+Package D6 is recorded in :doc:`native-wave7-workqueue-rescuer-state`. It
+directly defines seven internal production entries in Rust, retains 62 narrow
+helpers and eight C KUnit controls, preserves all seven unexported entry
+classes, and keeps complete C fallback and C-only paths.
+
+Stage D cannot pass until the integrated gate completes.

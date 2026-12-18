@@ -3308,6 +3308,20 @@ config WORKQUEUE_WORK_LIFECYCLE_KUNIT_TEST
 
 	  If unsure, say N.
 
+config WORKQUEUE_RESCUER_STATE_KUNIT_TEST
+	bool "KUnit test for workqueue rescuer state" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit tests for workqueue rescuer creation,
+	  mayday delivery, timer scanning, work assignment, affinity rebind,
+	  stop and release, failure recovery, and concurrent lifecycle.
+
+	  The tests run with either the complete C implementation or the
+	  native Rust implementation.
+
+	  If unsure, say N.
+
 config RCU_CALLBACK_LIFECYCLE_KUNIT_TEST
 	bool "KUnit test for Tree RCU callback lifecycle" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y && TREE_RCU

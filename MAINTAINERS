@@ -30734,9 +30734,13 @@ R:	Lai Jiangshan <jiangshanlai@gmail.com>
 S:	Maintained
 T:	git git://git.kernel.org/pub/scm/linux/kernel/git/tj/wq.git
 F:	Documentation/core-api/workqueue.rst
+F:	Documentation/rust/native-wave7-workqueue-rescuer-state.rst
+F:	include/linux/workqueue-rescuer-state-rust.h
 F:	include/linux/workqueue.h
 F:	kernel/workqueue.c
 F:	kernel/workqueue_internal.h
+F:	lib/tests/workqueue_rescuer_state_kunit.c
+F:	rust/kernel/workqueue_rescuer_state.rs
 
 WWAN DRIVERS
 M:	Loic Poulain <loic.poulain@oss.qualcomm.com>

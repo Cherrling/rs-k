@@ -1789,6 +1789,24 @@ config RUST_WORKQUEUE_WORK_LIFECYCLE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_WORKQUEUE_RESCUER_STATE
+	bool "Rust implementation of workqueue rescuer state"
+	depends on RUST
+	default y
+	help
+	  Use Rust to directly define workqueue rescuer creation, mayday
+	  wakeup, pool scanning, work assignment, kthread progression,
+	  affinity rebind, and release.
+
+	  Rust owns admission, rollback, mayday policy, cursor selection,
+	  batching, wake and stop order, and final publication. C retains
+	  workqueue layouts, locks, lists, allocation, worker attachment,
+	  kthread ABI, work execution, timers, and the complete fallback
+	  implementation.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_RCU_CALLBACK_LIFECYCLE
 	bool "Rust implementation of Tree RCU callback lifecycle"
 	depends on RUST && TREE_RCU

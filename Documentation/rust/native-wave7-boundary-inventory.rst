@@ -1850,3 +1850,88 @@ helpers, five KUnit controls, and separate callback ABI are the complete new
 C boundary, all export classes remain unchanged, Fallback and C-only retain
 complete implementations, and the symbol, disassembly, ABI, focused, adjacent,
 diagnostic, documentation, and Production-boot gates pass.
+
+Native workqueue rescuer state
+------------------------------
+
+:doc:`native-wave7-workqueue-rescuer-state` directly defines
+``init_rescuer()``, ``release_rescuer()``, ``rescuer_rebind()``,
+``send_mayday()``, ``pool_mayday_timeout()``, ``assign_rescuer_work()``, and
+``rescuer_thread()``.
+
+Rust owns rescuer admission, rollback, publication, initial affinity, wakeup,
+mayday deduplication, timer scanning, cursor traversal, batching, kthread
+attach and execution, final stop and release, and rebind decisions.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - Workqueue, worker, pool, and pool-workqueue layout state
+     - C embedded worker and pool relations, mayday lists, cursors,
+       work-list links, references, and statistics storage
+     - Retained layouts preserve the crate boundary. Rust selects publication,
+       cleanup, cursor, and statistics transitions over those fields.
+     - lifecycle, mayday, timer, rebind and release, failure matrix, rollback,
+       four workers, KASAN Native, KCSAN, and PREEMPT_RT lockdep.
+   * - Rescuer allocation, kthread creation, affinity, and diagnostics
+     - C worker allocation, task allocation, worker identity, task and
+       workqueue links, CPU masks, affine binding, wakeup, and log primitives
+     - Retained allocation, task, and topology primitives establish the task
+       and mask. Rust owns admission, rollback, publication order, mask choice,
+       bind order, and the first wakeup.
+     - lifecycle, entry and progress failures, rollback, four workers, and
+       disassembly.
+   * - Mayday delivery, pool scanning, and work selection
+     - C list, reference, work-list, and accounting operations; Rust entry
+       state machines for mayday, timer, and assignment
+     - Retained lists and references store queue membership. Rust owns dedup,
+       wake, lock order, timer scanning, cursor selection, traversal bounds,
+       work eligibility, batch policy, and requeue decisions.
+     - mayday, timer, failure matrix, rollback, four workers, KASAN Native,
+       KCSAN, and PREEMPT_RT lockdep.
+   * - Locks, timer, kthread state, attach, execution, and final release
+     - C raw locks, timer operations, task state, worker flags, scheduler,
+       attach and detach, scheduled-work execution, pool kicking, and
+       reference release
+     - Retained primitives preserve IRQ and scheduler contracts. Rust owns
+       every lock order, wake and stop order, task state, worker flag, attach
+       and detach order, execution loop, batch exit, and final reference
+       release.
+     - lifecycle, timer, rebind and release, failure matrix, rollback, four
+       workers, KASAN Native, KCSAN, and PREEMPT_RT lockdep.
+   * - Rescuer entry and lifecycle state machines
+     - Rust direct entry implementations over retained layouts, allocation,
+       kthread, affinity, lock, list, reference, timer, and execution
+       primitives
+     - Rust owns all seven entry state machines, error paths, rollback paths,
+       publication ordering, final clearing, and KUnit-visible observation.
+     - all entries, failure matrix, rollback, four workers, KASAN Native,
+       KCSAN, PREEMPT_RT lockdep, and disassembly.
+   * - Direct symbols, configuration, 62 helpers, and KUnit controls
+     - Rust entry module, C declarations, metadata, complete fallback bodies,
+       eight C test controls, seven Rust observers, and KUnit object
+     - Rust directly defines all seven entries. C retains complete fallback
+       and C-only implementations, 62 helpers, and eight KUnit controls. All
+       seven entries remain unexported.
+     - eight builds, object and helper audits, export checks, external-module
+       probes, disassembly, focused tests, and KUnit isolation.
+
+Risk: A creation defect can leak a worker or task or publish before affinity
+and wake setup. A mayday defect can enqueue a duplicate reference or miss a
+wake. A scan or selection defect can skip work, corrupt the cursor, or exceed
+the batch policy. A kthread defect can mix attach and lock order, clear worker
+identity early, park an unstoppable task, or release an attached pool. A
+rebind defect can unbind an attached rescuer. A test-control defect can
+observe unrelated task callers.
+
+Exit condition: Remove a row when Rust can own the named layout or primitive
+without an opaque projection or unguarded shared access. This package exits
+only when Native and Production directly define all seven entries, the 62
+helpers and eight KUnit controls are the complete new C boundary, all seven
+entries remain unexported, Fallback and C-only retain complete
+implementations, and the symbol, disassembly, ABI, focused, adjacent,
+diagnostic, documentation, and Production-boot gates pass.

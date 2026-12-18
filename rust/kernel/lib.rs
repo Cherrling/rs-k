@@ -278,6 +278,8 @@ mod futex_robust_list_exit;
 mod rtmutex_pi_transition;
 #[cfg(CONFIG_RUST_WORKQUEUE_POOL_LIFECYCLE)]
 mod workqueue_pool_lifecycle;
+#[cfg(CONFIG_RUST_WORKQUEUE_RESCUER_STATE)]
+mod workqueue_rescuer_state;
 #[cfg(CONFIG_RUST_WORKQUEUE_WORK_LIFECYCLE)]
 mod workqueue_work_lifecycle;
 #[cfg(CONFIG_RUST_RCU_CALLBACK_LIFECYCLE)]

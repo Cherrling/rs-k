@@ -489,6 +489,18 @@ completed closures. An open adapter is not counted as a direct native entry.
        helpers plus five KUnit controls. Fallback, non-direct KASAN, and
        C-only retain complete C implementations. Two entries retain GPL
        exports and two entries remain internal without module exports.
+   * - Workqueue rescuer state (closed)
+     - ``init_rescuer()``, ``release_rescuer()``, ``rescuer_rebind()``,
+       ``send_mayday()``, ``pool_mayday_timeout()``,
+       ``assign_rescuer_work()``, and ``rescuer_thread()``.
+     - Wave 7 directly defines all seven production entries. Rust owns
+       creation, rollback, publication, affinity, wakeup, mayday dedup,
+       timer scanning, cursor traversal, batching, kthread attach and
+       execution, stop and release, and rebind decisions. Native and
+       Production C objects have no selected entry and retain 62 narrow
+       helpers plus eight KUnit controls. Fallback, non-direct KASAN, and
+       C-only retain complete C implementations. All seven entries remain
+       internal without module exports.
    * - Signal control
      - Inline ``signal_wake_up()``, ``ptrace_signal_wake_up()``,
        ``retarget_shared_pending()``, and ``synchronize_group_exit()``.
