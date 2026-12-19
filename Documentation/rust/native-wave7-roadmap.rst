@@ -237,7 +237,7 @@ NUMA balancing, pressure stall information, and scheduler stop state.
      - Complete
    * - ``sched-numa-balance-state``
      - NUMA fault, migration, and periodic balance state
-     - Pending
+     - Complete
    * - ``sched-psi-state``
      - PSI time, trigger, and window state
      - Pending

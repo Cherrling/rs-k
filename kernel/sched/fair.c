@@ -39,6 +39,7 @@
 #include <linux/sched/cputime.h>
 #include <linux/sched/isolation.h>
 #include <linux/sched-load-balance-rust.h>
+#include <linux/sched-numa-balance-state-rust.h>
 #include <linux/sched/nohz.h>
 #include <linux/sched/prio.h>
 #include <linux/sched-rust.h>
@@ -2528,6 +2529,11 @@ adjust_numa_imbalance(int imbalance, int dst_running, int imb_numa_nr)
 }
 #endif /* CONFIG_NUMA */
 
+static inline int sched_numa_fault_index(int stat, int nid, int priv)
+{
+	return 2 * (stat * nr_node_ids + nid) + priv;
+}
+
 #ifdef CONFIG_NUMA_BALANCING
 /*
  * Approximate time to scan a full NUMA task in ms. The task scan period is
@@ -2546,26 +2552,898 @@ unsigned int sysctl_numa_balancing_scan_delay = 1000;
 /* The page with hint page fault latency < threshold in ms is considered hot */
 unsigned int sysctl_numa_balancing_hot_threshold = MSEC_PER_SEC;
 
-struct numa_group {
-	refcount_t refcount;
+#ifdef CONFIG_RUST_SCHED_NUMA_BALANCE_STATE
 
-	spinlock_t lock; /* nr_tasks, tasks */
-	int nr_tasks;
-	pid_t gid;
-	int active_nodes;
+static unsigned long cpu_load(struct rq *rq);
+static unsigned long cpu_runnable(struct rq *rq);
+static inline bool test_idle_cores(int cpu);
 
-	struct rcu_head rcu;
-	unsigned long total_faults;
-	unsigned long max_faults_cpu;
-	/*
-	 * faults[] array is split into two regions: faults_mem and faults_cpu.
-	 *
-	 * Faults_cpu is used to decide whether memory should move
-	 * towards the CPU. As a consequence, these stats are weighted
-	 * more by CPU use than by memory faults.
-	 */
-	unsigned long faults[];
-};
+int rust_helper_sched_numa_nr_cpu_ids(void)
+{
+	return nr_cpu_ids;
+}
+
+int rust_helper_sched_numa_nr_node_ids(void)
+{
+	return nr_node_ids;
+}
+
+unsigned int rust_helper_sched_numa_page_shift(void)
+{
+	return PAGE_SHIFT;
+}
+
+unsigned long rust_helper_sched_numa_jiffies(void)
+{
+	return READ_ONCE(jiffies);
+}
+
+unsigned int rust_helper_sched_numa_jiffies_to_msecs(unsigned long j)
+{
+	return jiffies_to_msecs(j);
+}
+
+unsigned long rust_helper_sched_numa_msecs_to_jiffies(unsigned int msecs)
+{
+	return msecs_to_jiffies(msecs);
+}
+
+u64 rust_helper_sched_numa_tick_nsec(void)
+{
+	return TICK_NSEC;
+}
+
+unsigned int rust_helper_sched_numa_hz(void)
+{
+	return HZ;
+}
+
+u64 rust_helper_sched_numa_load_avg_max(void)
+{
+	return LOAD_AVG_MAX;
+}
+
+u32 rust_helper_sched_numa_scan_period_min(void)
+{
+	return READ_ONCE(sysctl_numa_balancing_scan_period_min);
+}
+
+u32 rust_helper_sched_numa_scan_period_max(void)
+{
+	return READ_ONCE(sysctl_numa_balancing_scan_period_max);
+}
+
+u32 rust_helper_sched_numa_scan_size(void)
+{
+	return READ_ONCE(sysctl_numa_balancing_scan_size);
+}
+
+u32 rust_helper_sched_numa_scan_delay(void)
+{
+	return READ_ONCE(sysctl_numa_balancing_scan_delay);
+}
+
+u32 rust_helper_sched_numa_hot_threshold(void)
+{
+	return READ_ONCE(sysctl_numa_balancing_hot_threshold);
+}
+
+u32 rust_helper_sched_numa_promote_rate_limit(void)
+{
+	return READ_ONCE(sysctl_numa_balancing_promote_rate_limit);
+}
+
+int rust_helper_sched_numa_mode(void)
+{
+	return READ_ONCE(sysctl_numa_balancing_mode);
+}
+
+bool rust_helper_sched_numa_time_before(unsigned long a, unsigned long b)
+{
+	return time_before(a, b);
+}
+
+bool rust_helper_sched_numa_time_after(unsigned long a, unsigned long b)
+{
+	return time_after(a, b);
+}
+
+int rust_helper_sched_numa_topology_type(void)
+{
+	return sched_numa_topology_type;
+}
+
+int rust_helper_sched_numa_max_distance(void)
+{
+	return READ_ONCE(sched_max_numa_distance);
+}
+
+int rust_helper_sched_numa_node_distance(int src, int dst)
+{
+	return node_distance(src, dst);
+}
+
+bool rust_helper_sched_numa_find_distance(int distance)
+{
+	return find_numa_distance(distance);
+}
+
+bool rust_helper_sched_numa_node_online(int nid)
+{
+	return node_state(nid, N_ONLINE);
+}
+
+bool rust_helper_sched_numa_node_has_cpu(int nid)
+{
+	return node_state(nid, N_CPU);
+}
+
+bool rust_helper_sched_numa_node_has_memory(int nid)
+{
+	return node_state(nid, N_MEMORY);
+}
+
+bool rust_helper_sched_numa_node_is_toptier(int nid)
+{
+	return node_is_toptier(nid);
+}
+
+int rust_helper_sched_numa_nearest_cpu_node(int nid)
+{
+	return numa_nearest_node(nid, N_CPU);
+}
+
+struct task_struct *rust_helper_sched_numa_current(void)
+{
+	return current;
+}
+
+int rust_helper_sched_numa_cpu_to_node(int cpu)
+{
+	return cpu_to_node(cpu);
+}
+
+int rust_helper_sched_numa_task_node(const struct task_struct *task)
+{
+	return task_node(task);
+}
+
+int rust_helper_sched_numa_task_cpu(const struct task_struct *task)
+{
+	return task_cpu(task);
+}
+
+bool rust_helper_sched_numa_static_enabled(void)
+{
+	return static_branch_likely(&sched_numa_balancing);
+}
+
+bool rust_helper_sched_numa_task_can_run(const struct task_struct *task,
+					 int cpu)
+{
+	return cpumask_test_cpu(cpu, task->cpus_ptr);
+}
+
+void rust_helper_sched_numa_rcu_read_lock(void)
+{
+	rcu_read_lock();
+}
+
+void rust_helper_sched_numa_rcu_read_unlock(void)
+{
+	rcu_read_unlock();
+}
+
+struct numa_group *
+rust_helper_sched_numa_task_group_curr(const struct task_struct *task)
+{
+	return rcu_dereference_protected(task->numa_group, task == current);
+}
+
+struct numa_group *
+rust_helper_sched_numa_task_group_rcu(const struct task_struct *task)
+{
+	return rcu_dereference_check(
+		task->numa_group,
+		task == current ||
+			(lockdep_is_held(__rq_lockp(task_rq(task))) &&
+			 !READ_ONCE(task->on_cpu)));
+}
+
+struct numa_group *
+rust_helper_sched_numa_task_group_raw(const struct task_struct *task)
+{
+	return rcu_dereference_raw(task->numa_group);
+}
+
+void rust_helper_sched_numa_task_group_store(struct task_struct *task,
+					     struct numa_group *group)
+{
+	rcu_assign_pointer(task->numa_group, group);
+}
+
+void rust_helper_sched_numa_task_group_clear(struct task_struct *task)
+{
+	RCU_INIT_POINTER(task->numa_group, NULL);
+}
+
+void rust_helper_sched_numa_group_lock_init(struct numa_group *group)
+{
+	spin_lock_init(&group->lock);
+}
+
+void rust_helper_sched_numa_group_lock_irq(struct numa_group *group)
+{
+	spin_lock_irq(&group->lock);
+}
+
+void rust_helper_sched_numa_group_unlock_irq(struct numa_group *group)
+{
+	spin_unlock_irq(&group->lock);
+}
+
+void rust_helper_sched_numa_group_lock_nested(struct numa_group *group)
+{
+	spin_lock_nested(&group->lock, SINGLE_DEPTH_NESTING);
+}
+
+void rust_helper_sched_numa_group_unlock(struct numa_group *group)
+{
+	spin_unlock(&group->lock);
+}
+
+void rust_helper_sched_numa_group_lock_irqsave(struct numa_group *group,
+					       unsigned long *flags)
+{
+	spin_lock_irqsave(&group->lock, *flags);
+}
+
+void rust_helper_sched_numa_group_unlock_irqrestore(struct numa_group *group,
+						    unsigned long flags)
+{
+	spin_unlock_irqrestore(&group->lock, flags);
+}
+
+unsigned int
+rust_helper_sched_numa_refcount_read(const struct numa_group *group)
+{
+	return refcount_read(&group->refcount);
+}
+
+void rust_helper_sched_numa_refcount_set(struct numa_group *group,
+					 unsigned int value)
+{
+	refcount_set(&group->refcount, value);
+}
+
+bool rust_helper_sched_numa_refcount_inc(struct numa_group *group)
+{
+	return refcount_inc_not_zero(&group->refcount);
+}
+
+bool rust_helper_sched_numa_refcount_dec_and_test(struct numa_group *group)
+{
+	return refcount_dec_and_test(&group->refcount);
+}
+
+struct numa_group *rust_helper_sched_numa_alloc_group(unsigned int size)
+{
+	return kzalloc(size, GFP_KERNEL | __GFP_NOWARN);
+}
+
+void rust_helper_sched_numa_free_group_rcu(struct numa_group *group)
+{
+	kfree_rcu(group, rcu);
+}
+
+unsigned long rust_helper_sched_numa_task_fault(const struct task_struct *task,
+						unsigned int index)
+{
+	return task->numa_faults[index];
+}
+
+void rust_helper_sched_numa_task_fault_set(struct task_struct *task,
+					   unsigned int index,
+					   unsigned long value)
+{
+	task->numa_faults[index] = value;
+}
+
+unsigned long rust_helper_sched_numa_group_fault(const struct numa_group *group,
+						 unsigned int index)
+{
+	return group->faults[index];
+}
+
+void rust_helper_sched_numa_group_fault_set(struct numa_group *group,
+					    unsigned int index,
+					    unsigned long value)
+{
+	group->faults[index] = value;
+}
+
+unsigned long *rust_helper_sched_numa_alloc_faults(unsigned int count)
+{
+	return kzalloc(sizeof(unsigned long) * count,
+		       GFP_KERNEL | __GFP_NOWARN);
+}
+
+void rust_helper_sched_numa_free_faults(unsigned long *faults)
+{
+	kfree(faults);
+}
+
+int rust_helper_sched_numa_cpu_pid_to_cpupid(int cpu, pid_t pid)
+{
+	return cpu_pid_to_cpupid(cpu, pid);
+}
+
+bool rust_helper_sched_numa_cpupid_valid(int cpupid)
+{
+	return cpupid_to_cpu(cpupid) < nr_cpu_ids;
+}
+
+bool rust_helper_sched_numa_cpupid_first(int cpupid)
+{
+	return cpupid == (-1 & LAST_CPUPID_MASK);
+}
+
+bool rust_helper_sched_numa_cpupid_unset(int cpupid)
+{
+	return cpupid_pid_unset(cpupid);
+}
+
+bool rust_helper_sched_numa_cpupid_matches(const struct task_struct *task,
+					   int cpupid)
+{
+	return cpupid_match_pid(task, cpupid);
+}
+
+int rust_helper_sched_numa_cpupid_cpu(int cpupid)
+{
+	return cpupid_to_cpu(cpupid);
+}
+
+int rust_helper_sched_numa_cpupid_node(int cpupid)
+{
+	return cpupid_to_nid(cpupid);
+}
+
+bool rust_helper_sched_numa_folio_access_time(const struct folio *folio)
+{
+	return folio_use_access_time((struct folio *)folio);
+}
+
+unsigned int rust_helper_sched_numa_folio_nr_pages(const struct folio *folio)
+{
+	return folio_nr_pages((struct folio *)folio);
+}
+
+int rust_helper_sched_numa_folio_xchg_cpupid(struct folio *folio, int cpupid)
+{
+	return folio_xchg_last_cpupid(folio, cpupid);
+}
+
+int rust_helper_sched_numa_folio_xchg_access_time(struct folio *folio,
+						  int access_time)
+{
+	return folio_xchg_access_time(folio, access_time);
+}
+
+unsigned int rust_helper_sched_numa_page_access_time_mask(void)
+{
+	return PAGE_ACCESS_TIME_MASK;
+}
+
+struct pglist_data *rust_helper_sched_numa_node_data(int nid)
+{
+	return NODE_DATA(nid);
+}
+
+unsigned long
+rust_helper_sched_numa_pgdat_present_pages(const struct pglist_data *pgdat)
+{
+	return pgdat->node_present_pages;
+}
+
+int rust_helper_sched_numa_pgdat_nr_zones(const struct pglist_data *pgdat)
+{
+	return pgdat->nr_zones;
+}
+
+struct zone *rust_helper_sched_numa_pgdat_zone(struct pglist_data *pgdat,
+					       int index)
+{
+	return &pgdat->node_zones[index];
+}
+
+bool rust_helper_sched_numa_zone_populated(const struct zone *zone)
+{
+	return populated_zone((struct zone *)zone);
+}
+
+bool rust_helper_sched_numa_zone_watermark_ok(const struct zone *zone,
+					      unsigned long enough_wmark)
+{
+	return zone_watermark_ok((struct zone *)zone, 0,
+				 promo_wmark_pages((struct zone *)zone) +
+					 enough_wmark,
+				 ZONE_MOVABLE, 0);
+}
+
+void rust_helper_sched_numa_mod_promote_candidate(struct pglist_data *pgdat,
+						  long pages)
+{
+	mod_node_page_state(pgdat, PGPROMOTE_CANDIDATE, pages);
+}
+
+void rust_helper_sched_numa_mod_promote_candidate_nrl(struct pglist_data *pgdat,
+						      long pages)
+{
+	mod_node_page_state(pgdat, PGPROMOTE_CANDIDATE_NRL, pages);
+}
+
+unsigned long
+rust_helper_sched_numa_promote_candidate(const struct pglist_data *pgdat)
+{
+	return node_page_state((struct pglist_data *)pgdat,
+			       PGPROMOTE_CANDIDATE);
+}
+
+unsigned int
+rust_helper_sched_numa_cmpxchg_rate_start(struct pglist_data *pgdat,
+					  unsigned int old, unsigned int new)
+{
+	return cmpxchg(&pgdat->nbp_rl_start, old, new);
+}
+
+unsigned int rust_helper_sched_numa_cmpxchg_threshold_start(
+	struct pglist_data *pgdat, unsigned int old, unsigned int new)
+{
+	return cmpxchg(&pgdat->nbp_th_start, old, new);
+}
+
+unsigned long rust_helper_sched_numa_task_h_load(struct task_struct *task)
+{
+	return task_h_load(task);
+}
+
+unsigned long rust_helper_sched_numa_cpu_load(struct rq *rq)
+{
+	return cpu_load(rq);
+}
+
+unsigned long rust_helper_sched_numa_cpu_runnable(struct rq *rq)
+{
+	return cpu_runnable(rq);
+}
+
+unsigned long rust_helper_sched_numa_cpu_util_cfs(int cpu)
+{
+	return cpu_util_cfs(cpu);
+}
+
+unsigned long rust_helper_sched_numa_capacity_of(int cpu)
+{
+	return capacity_of(cpu);
+}
+
+unsigned int rust_helper_sched_numa_rq_nr_running(const struct rq *rq)
+{
+	return rq->nr_running;
+}
+
+unsigned int rust_helper_sched_numa_rq_h_nr_runnable(const struct rq *rq)
+{
+	return rq->cfs.h_nr_runnable;
+}
+
+unsigned int rust_helper_sched_numa_rq_nr_numa_running(const struct rq *rq)
+{
+	return rq->nr_numa_running;
+}
+
+void rust_helper_sched_numa_rq_set_nr_numa_running(struct rq *rq,
+						   unsigned int value)
+{
+	rq->nr_numa_running = value;
+}
+
+unsigned int rust_helper_sched_numa_rq_nr_preferred_running(const struct rq *rq)
+{
+	return rq->nr_preferred_running;
+}
+
+void rust_helper_sched_numa_rq_set_nr_preferred_running(struct rq *rq,
+							unsigned int value)
+{
+	rq->nr_preferred_running = value;
+}
+
+unsigned int rust_helper_sched_numa_rq_migrate_on(const struct rq *rq)
+{
+	return READ_ONCE(rq->numa_migrate_on);
+}
+
+bool rust_helper_sched_numa_idle_cpu(int cpu)
+{
+	return idle_cpu(cpu);
+}
+
+int rust_helper_sched_numa_adjust_imbalance(int imbalance, int dst_running,
+					    int imb_numa_nr)
+{
+	return adjust_numa_imbalance(imbalance, dst_running, imb_numa_nr);
+}
+
+int rust_helper_sched_numa_xchg_migrate_on(struct rq *rq, int value)
+{
+	return xchg(&rq->numa_migrate_on, value);
+}
+
+void rust_helper_sched_numa_store_migrate_on(struct rq *rq, int value)
+{
+	WRITE_ONCE(rq->numa_migrate_on, value);
+}
+
+struct cpumask *rust_helper_sched_numa_node_cpumask(int nid)
+{
+	return (struct cpumask *)cpumask_of_node(nid);
+}
+
+unsigned int rust_helper_sched_numa_cpumask_weight(const struct cpumask *mask)
+{
+	return cpumask_weight(mask);
+}
+
+bool rust_helper_sched_numa_cpumask_test(const struct cpumask *mask, int cpu)
+{
+	return cpumask_test_cpu(cpu, mask);
+}
+
+struct sched_domain *rust_helper_sched_numa_sd(int cpu)
+{
+	return rcu_dereference_all(per_cpu(sd_numa, cpu));
+}
+
+bool rust_helper_sched_numa_smt_active(void)
+{
+	return sched_smt_active();
+}
+
+bool rust_helper_sched_numa_test_idle_cores(int cpu)
+{
+	return test_idle_cores(cpu);
+}
+
+bool rust_helper_sched_numa_is_core_idle(int cpu)
+{
+	return is_core_idle(cpu);
+}
+
+void rust_helper_sched_numa_set_preferred(struct task_struct *task, int nid)
+{
+	sched_setnuma(task, nid);
+}
+
+int rust_helper_sched_numa_migrate_task(struct task_struct *task, int cpu)
+{
+	return migrate_task_to(task, cpu);
+}
+
+int rust_helper_sched_numa_migrate_swap(struct task_struct *task,
+					struct task_struct *swap, int dst_cpu,
+					int src_cpu)
+{
+	return migrate_swap(task, swap, dst_cpu, src_cpu);
+}
+
+struct task_struct *rust_helper_sched_numa_cpu_curr(int cpu)
+{
+	return READ_ONCE(cpu_rq(cpu)->curr);
+}
+
+struct rq *rust_helper_sched_numa_cpu_rq(int cpu)
+{
+	return cpu_rq(cpu);
+}
+
+void rust_helper_sched_numa_get_task(struct task_struct *task)
+{
+	get_task_struct(task);
+}
+
+void rust_helper_sched_numa_put_task(struct task_struct *task)
+{
+	put_task_struct(task);
+}
+
+bool rust_helper_sched_numa_same_mm(struct task_struct *dst,
+				    struct task_struct *src)
+{
+	return dst->mm == src->mm;
+}
+
+unsigned long
+rust_helper_sched_numa_group_faults_private(const struct numa_group *group)
+{
+	unsigned long faults = 0;
+	int node;
+
+	for_each_online_node(node) {
+		unsigned int index = RUST_SCHED_NUMA_FAULT_TYPES *
+					     (NUMA_MEM * nr_node_ids + node) +
+				     1;
+
+		faults += group->faults[index];
+	}
+
+	return faults;
+}
+
+unsigned long
+rust_helper_sched_numa_group_faults_shared(const struct numa_group *group)
+{
+	unsigned long faults = 0;
+	int node;
+
+	for_each_online_node(node) {
+		unsigned int index = RUST_SCHED_NUMA_FAULT_TYPES *
+				     (NUMA_MEM * nr_node_ids + node);
+
+		faults += group->faults[index];
+	}
+
+	return faults;
+}
+
+unsigned long rust_helper_sched_numa_mm_rss(const struct mm_struct *mm)
+{
+	return get_mm_rss((struct mm_struct *)mm);
+}
+
+int rust_helper_sched_numa_mm_users(const struct mm_struct *mm)
+{
+	return atomic_read(&mm->mm_users);
+}
+
+int rust_helper_sched_numa_current_threads(void)
+{
+	return get_nr_threads(current);
+}
+
+bool rust_helper_sched_numa_cpuset_single_node(void)
+{
+	return cpusets_enabled() &&
+	       nodes_weight(cpuset_current_mems_allowed) == 1;
+}
+
+void rust_helper_sched_numa_trace_cpuset_skip(void)
+{
+	trace_sched_skip_cpuset_numa(current, &cpuset_current_mems_allowed);
+}
+
+bool rust_helper_sched_numa_mmap_read_trylock(struct mm_struct *mm)
+{
+	return mmap_read_trylock(mm);
+}
+
+void rust_helper_sched_numa_mmap_read_unlock(struct mm_struct *mm)
+{
+	mmap_read_unlock(mm);
+}
+
+unsigned long rust_helper_sched_numa_mm_next_scan(const struct mm_struct *mm)
+{
+	return READ_ONCE(mm->numa_next_scan);
+}
+
+void rust_helper_sched_numa_mm_set_next_scan(struct mm_struct *mm,
+					     unsigned long value)
+{
+	WRITE_ONCE(mm->numa_next_scan, value);
+}
+
+unsigned long rust_helper_sched_numa_mm_scan_offset(const struct mm_struct *mm)
+{
+	return mm->numa_scan_offset;
+}
+
+void rust_helper_sched_numa_mm_set_scan_offset(struct mm_struct *mm,
+					       unsigned long value)
+{
+	mm->numa_scan_offset = value;
+}
+
+int rust_helper_sched_numa_mm_scan_seq(const struct mm_struct *mm)
+{
+	return READ_ONCE(mm->numa_scan_seq);
+}
+
+void rust_helper_sched_numa_mm_set_scan_seq(struct mm_struct *mm, int value)
+{
+	WRITE_ONCE(mm->numa_scan_seq, value);
+}
+
+bool rust_helper_sched_numa_try_cmpxchg_next_scan(struct mm_struct *mm,
+						  unsigned long *old,
+						  unsigned long new)
+{
+	return try_cmpxchg(&mm->numa_next_scan, old, new);
+}
+
+bool rust_helper_sched_numa_vma_migratable(const struct vm_area_struct *vma)
+{
+	return vma_migratable((struct vm_area_struct *)vma);
+}
+
+bool rust_helper_sched_numa_vma_policy_mof(const struct vm_area_struct *vma)
+{
+	return vma_policy_mof((struct vm_area_struct *)vma);
+}
+
+bool rust_helper_sched_numa_vma_is_hugetlb(const struct vm_area_struct *vma)
+{
+	return is_vm_hugetlb_page((struct vm_area_struct *)vma);
+}
+
+bool rust_helper_sched_numa_vma_mixedmap(const struct vm_area_struct *vma)
+{
+	return vma->vm_flags & VM_MIXEDMAP;
+}
+
+bool rust_helper_sched_numa_vma_shared_readonly(const struct vm_area_struct *vma)
+{
+	return !vma->vm_mm ||
+	       (vma->vm_file &&
+		(vma->vm_flags & (VM_READ | VM_WRITE)) == VM_READ);
+}
+
+bool rust_helper_sched_numa_vma_accessible(const struct vm_area_struct *vma)
+{
+	return vma_is_accessible((struct vm_area_struct *)vma);
+}
+
+bool rust_helper_sched_numa_vma_pid_active(const struct mm_struct *mm,
+					   const struct vm_area_struct *vma)
+{
+	unsigned long pids;
+
+	pids = vma->numab_state->pids_active[0] |
+	       vma->numab_state->pids_active[1];
+	return test_bit(hash_32(current->pid, ilog2(BITS_PER_LONG)), &pids);
+}
+
+unsigned long rust_helper_sched_numa_vma_start(const struct vm_area_struct *vma)
+{
+	return vma->vm_start;
+}
+
+unsigned long rust_helper_sched_numa_vma_end(const struct vm_area_struct *vma)
+{
+	return vma->vm_end;
+}
+
+void rust_helper_sched_numa_trace_vma_skip(const struct mm_struct *mm,
+					   const struct vm_area_struct *vma,
+					   int reason)
+{
+	trace_sched_skip_vma_numa((struct mm_struct *)mm,
+				  (struct vm_area_struct *)vma, reason);
+}
+
+void rust_helper_sched_numa_vma_iter_init(struct vma_iterator *iter,
+					  struct mm_struct *mm,
+					  unsigned long start)
+{
+	vma_iter_init(iter, mm, start);
+}
+
+void rust_helper_sched_numa_vma_iter_set(struct vma_iterator *iter,
+					 unsigned long start)
+{
+	vma_iter_set(iter, start);
+}
+
+struct vm_area_struct *
+rust_helper_sched_numa_vma_iter_next(struct vma_iterator *iter)
+{
+	return vma_next(iter);
+}
+
+struct vma_numab_state *rust_helper_sched_numa_alloc_vma_state(void)
+{
+	return kzalloc(sizeof(struct vma_numab_state), GFP_KERNEL);
+}
+
+void rust_helper_sched_numa_free_vma_state(struct vma_numab_state *state)
+{
+	kfree(state);
+}
+
+bool rust_helper_sched_numa_cmpxchg_vma_state(struct vm_area_struct *vma,
+					      struct vma_numab_state *state)
+{
+	return !cmpxchg(&vma->numab_state, NULL, state);
+}
+
+unsigned long
+rust_helper_sched_numa_change_prot_numa(struct vm_area_struct *vma,
+					unsigned long start, unsigned long end)
+{
+	return change_prot_numa(vma, start, end);
+}
+
+unsigned long rust_helper_sched_numa_scan_end(unsigned long start,
+					      unsigned long pages,
+					      unsigned long vma_end)
+{
+	unsigned long end;
+
+	end = ALIGN(start + (pages << PAGE_SHIFT), HPAGE_SIZE);
+	return min(end, vma_end);
+}
+
+void rust_helper_sched_numa_cond_resched(void)
+{
+	cond_resched();
+}
+
+void rust_helper_sched_numa_init_task_work(
+	struct callback_head *work, void (*function)(struct callback_head *))
+{
+	init_task_work(work, function);
+}
+
+int rust_helper_sched_numa_task_work_add(struct task_struct *task,
+					 struct callback_head *work)
+{
+	return task_work_add(task, work, TWA_RESUME);
+}
+
+struct task_struct *
+rust_helper_sched_numa_task_from_work(struct callback_head *work)
+{
+	return container_of(work, struct task_struct, numa_work);
+}
+
+void rust_helper_sched_numa_warn_once(bool condition)
+{
+	WARN_ON_ONCE(condition);
+}
+
+bool rust_helper_sched_numa_irqs_disabled(void)
+{
+	return irqs_disabled();
+}
+
+void rust_helper_sched_numa_trace_stick(struct task_struct *task, int src_cpu,
+					struct task_struct *swap, int dst_cpu)
+{
+	trace_sched_stick_numa(task, src_cpu, swap, dst_cpu);
+}
+
+void rust_helper_sched_numa_update_footprint(struct task_struct *task,
+					     long diff)
+{
+#ifdef CONFIG_SCHED_CACHE
+	struct sched_cache_group *group;
+	long footprint;
+
+	scoped_guard(rcu) {
+		group = rcu_dereference(task->sched_cache_grp);
+		if (!group)
+			return;
+		footprint = (long)READ_ONCE(group->footprint) + diff;
+		WRITE_ONCE(group->footprint, max(footprint, 0L));
+	}
+#else
+	(void)task;
+	(void)diff;
+#endif
+}
+
+#else /* !CONFIG_RUST_SCHED_NUMA_BALANCE_STATE */
 
 /*
  * For functions that can be called in multiple contexts that permit reading
@@ -2669,13 +3547,13 @@ static unsigned int task_scan_max(struct task_struct *p)
 	return max(smin, smax);
 }
 
-static void account_numa_enqueue(struct rq *rq, struct task_struct *p)
+static __used void account_numa_enqueue(struct rq *rq, struct task_struct *p)
 {
 	rq->nr_numa_running += (p->numa_preferred_nid != NUMA_NO_NODE);
 	rq->nr_preferred_running += (p->numa_preferred_nid == task_node(p));
 }
 
-static void account_numa_dequeue(struct rq *rq, struct task_struct *p)
+static __used void account_numa_dequeue(struct rq *rq, struct task_struct *p)
 {
 	rq->nr_numa_running -= (p->numa_preferred_nid != NUMA_NO_NODE);
 	rq->nr_preferred_running -= (p->numa_preferred_nid == task_node(p));
@@ -2690,7 +3568,7 @@ static void account_numa_dequeue(struct rq *rq, struct task_struct *p)
 /* Averaged statistics, and temporary buffers. */
 #define NR_NUMA_HINT_FAULT_BUCKETS (NR_NUMA_HINT_FAULT_STATS * 2)
 
-pid_t task_numa_group_id(struct task_struct *p)
+pid_t __used task_numa_group_id(struct task_struct *p)
 {
 	struct numa_group *ng;
 	pid_t gid = 0;
@@ -3002,8 +3880,9 @@ static void numa_promotion_adjust_threshold(struct pglist_data *pgdat,
 	}
 }
 
-bool should_numa_migrate_memory(struct task_struct *p, struct folio *folio,
-				int src_nid, int dst_cpu)
+bool __used should_numa_migrate_memory(struct task_struct *p,
+				       struct folio *folio, int src_nid,
+				       int dst_cpu)
 {
 	struct numa_group *ng = deref_curr_numa_group(p);
 	int dst_nid = cpu_to_node(dst_cpu);
@@ -3110,54 +3989,6 @@ bool should_numa_migrate_memory(struct task_struct *p, struct folio *folio,
 	return group_faults_cpu(ng, dst_nid) * group_faults(p, src_nid) * 3 >
 	       group_faults_cpu(ng, src_nid) * group_faults(p, dst_nid) * 4;
 }
-
-/*
- * 'numa_type' describes the node at the moment of load balancing.
- */
-enum numa_type {
-	/* The node has spare capacity that can be used to run more tasks.  */
-	node_has_spare = 0,
-	/*
-	 * The node is fully used and the tasks don't compete for more CPU
-	 * cycles. Nevertheless, some tasks might wait before running.
-	 */
-	node_fully_busy,
-	/*
-	 * The node is overloaded and can't provide expected CPU cycles to all
-	 * tasks.
-	 */
-	node_overloaded
-};
-
-/* Cached statistics for all CPUs within a node */
-struct numa_stats {
-	unsigned long load;
-	unsigned long runnable;
-	unsigned long util;
-	/* Total compute capacity of CPUs on a node */
-	unsigned long compute_capacity;
-	unsigned int nr_running;
-	unsigned int weight;
-	enum numa_type node_type;
-	int idle_cpu;
-};
-
-struct task_numa_env {
-	struct task_struct *p;
-
-	int src_cpu, src_nid;
-	int dst_cpu, dst_nid;
-	int imb_numa_nr;
-
-	struct numa_stats src_stats, dst_stats;
-
-	int imbalance_pct;
-	int dist;
-
-	struct task_struct *best_task;
-	long best_imp;
-	int best_cpu;
-};
 
 static unsigned long cpu_load(struct rq *rq);
 static unsigned long cpu_runnable(struct rq *rq);
@@ -3575,7 +4406,7 @@ static void task_numa_find_cpu(struct task_numa_env *env,
 	}
 }
 
-static int task_numa_migrate(struct task_struct *p)
+static __used int task_numa_migrate(struct task_struct *p)
 {
 	struct task_numa_env env = {
 		.p = p,
@@ -3711,7 +4542,7 @@ static int task_numa_migrate(struct task_struct *p)
 }
 
 /* Attempt to migrate a task to a CPU on the preferred node. */
-static void numa_migrate_preferred(struct task_struct *p)
+static __used void numa_migrate_preferred(struct task_struct *p)
 {
 	unsigned long interval = HZ;
 
@@ -3968,7 +4799,7 @@ static int preferred_group_nid(struct task_struct *p, int nid)
 	return nid;
 }
 
-static void task_numa_placement(struct task_struct *p)
+static __used void task_numa_placement(struct task_struct *p)
 	__context_unsafe(/* conditional locking */)
 {
 	struct sched_cache_group __maybe_unused *grp;
@@ -4237,7 +5068,7 @@ no_join:
  * concurrent reads from places like load balancing and procfs, and we should
  * reset the data back to default state without freeing ->numa_faults.
  */
-void task_numa_free(struct task_struct *p, bool final)
+void __used task_numa_free(struct task_struct *p, bool final)
 {
 	/* safe: p either is current or is being freed by current */
 	struct numa_group *grp = rcu_dereference_raw(p->numa_group);
@@ -4273,7 +5104,7 @@ void task_numa_free(struct task_struct *p, bool final)
 /*
  * Got a PROT_NONE fault for a page on @node.
  */
-void task_numa_fault(int last_cpupid, int mem_node, int pages, int flags)
+void __used task_numa_fault(int last_cpupid, int mem_node, int pages, int flags)
 {
 	struct task_struct *p = current;
 	bool migrated = flags & TNF_MIGRATED;
@@ -4411,7 +5242,7 @@ static bool vma_is_accessed(struct mm_struct *mm, struct vm_area_struct *vma)
  * The expensive part of numa migration is done from task_work context.
  * Triggered from task_tick_numa().
  */
-static void task_numa_work(struct callback_head *work)
+static __used void task_numa_work(struct callback_head *work)
 {
 	unsigned long migrate, next_scan, now = jiffies;
 	struct task_struct *p = current;
@@ -4668,7 +5499,7 @@ out:
 	}
 }
 
-void init_numa_balancing(u64 clone_flags, struct task_struct *p)
+void __used init_numa_balancing(u64 clone_flags, struct task_struct *p)
 {
 	int mm_users = 0;
 	struct mm_struct *mm = p->mm;
@@ -4718,7 +5549,7 @@ void init_numa_balancing(u64 clone_flags, struct task_struct *p)
 /*
  * Drive the periodic memory faults..
  */
-static void task_tick_numa(struct rq *rq, struct task_struct *curr)
+static __used void task_tick_numa(struct rq *rq, struct task_struct *curr)
 {
 	struct callback_head *work = &curr->numa_work;
 	u64 period, now;
@@ -4748,7 +5579,7 @@ static void task_tick_numa(struct rq *rq, struct task_struct *curr)
 	}
 }
 
-static void update_scan_period(struct task_struct *p, int new_cpu)
+static __used void update_scan_period(struct task_struct *p, int new_cpu)
 {
 	int src_nid = cpu_to_node(task_cpu(p));
 	int dst_nid = cpu_to_node(new_cpu);
@@ -4782,8 +5613,11 @@ static void update_scan_period(struct task_struct *p, int new_cpu)
 	p->numa_scan_period = task_scan_start(p);
 }
 
+#endif /* CONFIG_RUST_SCHED_NUMA_BALANCE_STATE */
+
 #else /* !CONFIG_NUMA_BALANCING: */
 
+#ifndef CONFIG_RUST_SCHED_NUMA_BALANCE_STATE
 static void task_tick_numa(struct rq *rq, struct task_struct *curr)
 {
 }
@@ -4799,6 +5633,7 @@ static inline void account_numa_dequeue(struct rq *rq, struct task_struct *p)
 static inline void update_scan_period(struct task_struct *p, int new_cpu)
 {
 }
+#endif /* !CONFIG_RUST_SCHED_NUMA_BALANCE_STATE */
 
 #endif /* !CONFIG_NUMA_BALANCING */
 
@@ -12025,11 +12860,21 @@ static long migrate_degrades_locality(struct task_struct *p, struct lb_env *env)
 
 	dist = node_distance(src_nid, dst_nid);
 	if (numa_group) {
+#ifdef CONFIG_RUST_SCHED_NUMA_BALANCE_STATE
+		src_weight = rust_sched_numa_group_weight(p, src_nid, dist);
+		dst_weight = rust_sched_numa_group_weight(p, dst_nid, dist);
+#else
 		src_weight = group_weight(p, src_nid, dist);
 		dst_weight = group_weight(p, dst_nid, dist);
+#endif
 	} else {
+#ifdef CONFIG_RUST_SCHED_NUMA_BALANCE_STATE
+		src_weight = rust_sched_numa_task_weight(p, src_nid, dist);
+		dst_weight = rust_sched_numa_task_weight(p, dst_nid, dist);
+#else
 		src_weight = task_weight(p, src_nid, dist);
 		dst_weight = task_weight(p, dst_nid, dist);
+#endif
 	}
 
 	return src_weight - dst_weight;
@@ -17541,12 +18386,16 @@ void show_numa_stats(struct task_struct *p, struct seq_file *m)
 	ng = rcu_dereference_all(p->numa_group);
 	for_each_online_node(node) {
 		if (p->numa_faults) {
-			tsf = p->numa_faults[task_faults_idx(NUMA_MEM, node, 0)];
-			tpf = p->numa_faults[task_faults_idx(NUMA_MEM, node, 1)];
+			tsf = p->numa_faults[sched_numa_fault_index(NUMA_MEM,
+								    node, 0)];
+			tpf = p->numa_faults[sched_numa_fault_index(NUMA_MEM,
+								    node, 1)];
 		}
 		if (ng) {
-			gsf = ng->faults[task_faults_idx(NUMA_MEM, node, 0)];
-			gpf = ng->faults[task_faults_idx(NUMA_MEM, node, 1)];
+			gsf = ng->faults[sched_numa_fault_index(NUMA_MEM, node,
+								0)];
+			gpf = ng->faults[sched_numa_fault_index(NUMA_MEM, node,
+								1)];
 		}
 		print_numa_stats(m, node, tsf, tpf, gsf, gpf);
 	}

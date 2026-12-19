@@ -2810,3 +2810,102 @@ the 95 active helpers and documented KUnit isolation are the complete new C
 boundary, Fallback, non-direct KASAN, and C-only keep complete implementations,
 and the symbol, disassembly, ABI, focused, adjacent, diagnostic,
 documentation, and startup gates pass.
+
+Native scheduler NUMA balancing state
+-------------------------------------
+
+:doc:`native-wave7-sched-numa-balance-state` directly defines
+``account_numa_enqueue()``, ``account_numa_dequeue()``,
+``task_numa_group_id()``, ``should_numa_migrate_memory()``,
+``task_numa_migrate()``, ``numa_migrate_preferred()``,
+``task_numa_placement()``, ``task_numa_free()``, ``task_numa_fault()``,
+``task_numa_work()``, ``init_numa_balancing()``, ``task_tick_numa()``, and
+``update_scan_period()``.
+
+Rust owns fault admission and accounting, NUMA-group lifetime, placement,
+preferred-node migration, memory-promotion decisions, scan-period adaptation,
+periodic VMA scanning, task lifecycle, failure rollback, and completion order.
+Rust also directly defines the unexported adjacent policy entries
+``rust_sched_numa_task_weight()`` and
+``rust_sched_numa_group_weight()``.
+All 13 production entries remain unexported.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - Shared scheduler, task, memory-map, VMA, and NUMA layouts
+     - C task, address-space, VMA, runqueue, scheduler-domain, NUMA-group,
+       statistics, environment, callback, and generated binding layouts
+     - Retained layouts preserve the shared ABI and generated Rust bindings.
+       Rust owns transitions, lifetime, publication order, and rollback.
+     - fault, group, placement, migration, scan, four-worker, and object
+       audits.
+   * - Clock, topology, node, folio, and CPU-prefix state
+     - C time conversion, node distance and online state, CPU masks, memory
+       tiers, node zones, watermarks, folio access, and configured scheduler
+       and NUMA bounds
+     - Retained queries preserve rollover-safe time, topology, tiering, folio
+       encoding, and allocator state. Rust owns windows, periods, promotion,
+       scores, and migration choices.
+     - scan-window, scan-period, promotion, placement, migration, KASAN Native,
+       KCSAN, PREEMPT_RT lockdep, and startup.
+   * - Locks, RCU, references, and allocation
+     - C scheduler RCU, NUMA-group locks, references, group, fault, and
+       VMA-state allocation, RCU release, and task references
+     - Retained primitives preserve interrupt state, lock classes, RCU
+       lifetime, zeroed storage, overflow, and reference balance. Rust owns
+       acquisition, release, publication, and retry decisions.
+     - group join and free, migration swap, direct rollback, failure matrix,
+       four workers, KASAN Native, KCSAN, PREEMPT_RT lockdep, and disassembly.
+   * - Scheduler statistics and CPU migration
+     - C runqueue counters, scheduler statistics, capacity, idle and SMT
+       state, migration reservations, scheduler domains, task migration, task
+       swap, and current-task access
+     - Retained operations preserve runqueue locking, topology, capacity,
+       migration serialization, and scheduler-class state. Rust owns candidate
+       scoring, stop rules, reservations, and result order.
+     - accounting, classify and load, CPU choice, migration, concurrent
+       workers, KASAN Native, KCSAN, PREEMPT_RT lockdep, and startup.
+   * - Address-space scan, page table, VMA iterator, and callbacks
+     - C scan fields, VMA links and NUMA state, iterators, page-table
+       protection, scan-end calculation, task work, conditional rescheduling,
+       and callback recovery
+     - Retained MM primitives preserve address-space locks, iteration,
+       page-table updates, callback ABI, and work lifetime. Rust owns budgets,
+       skip order, retry, publication, and lifecycle state.
+     - scan-window, scan-period, budget, real-worker, four-worker, KASAN
+       Native, KCSAN, PREEMPT_RT lockdep, startup, and disassembly.
+   * - Diagnostics, traces, fallbacks, helpers, and KUnit isolation
+     - C warnings, interrupt queries, trace callbacks, complete fallback
+       bodies, 155 narrow helpers, the KUnit harness, and 19 Rust controls
+     - Rust directly defines all 13 entries and both adjacent policies with
+       no module export. C retains complete fallback and C-only paths, exactly
+       155 helpers, and isolated KUnit controls.
+     - eight builds, strict frame-limit builds, object and helper audits,
+       KUnit isolation, external-module probes, disassembly, focused tests,
+       adjacent tests, and negative gate records.
+
+Risk: A fault defect can double-count a buffer, publish group state too early,
+or use stale active-node state. A placement or migration defect can invert
+group lock order, choose an unrunnable CPU, drop a task reference, or retain a
+migration reservation. A promotion defect can admit a node without memory,
+bypass a threshold, ignore tiering, or exchange the wrong CPU prefix. A scan
+defect can lose forced retry, misorder publication, leak VMA state, or omit
+runtime timestamp adjustment. A lifecycle defect can derive an incorrect
+inherited period, queue duplicate work, leak fault storage, or leave a freed
+task in a group.
+
+Exit condition: Remove a row when Rust can own the named layout, clock,
+topology query, memory state, lock, RCU section, reference, allocator,
+scheduler statistic, migration primitive, MM primitive, callback, or
+diagnostic without an opaque projection or unguarded shared access. This
+package exits only when Native, KASAN Native, KCSAN, and Production directly
+define all 13 entries, PREEMPT_RT directly defines all 13 no-NUMA fallbacks,
+all 13 remain unexported, the 155 active helpers and documented KUnit
+isolation form the complete new C boundary, Fallback, non-direct KASAN, and
+C-only retain complete implementations, and the symbol, disassembly, ABI,
+focused, adjacent, diagnostic, documentation, lint, and startup gates pass.

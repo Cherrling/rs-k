@@ -7,9 +7,11 @@ Status
 ------
 
 Stage F is pending.
-Packages F1, ``sched-pelt-state``, F2, ``sched-idle-state``, and F3,
-``sched-dl-bandwidth-state``, are recorded.
-Packages F4 through F6 and the Stage F gate remain pending.
+Packages F1, ``sched-pelt-state``, F2, ``sched-idle-state``, F3,
+``sched-dl-bandwidth-state``, and F4, ``sched-numa-balance-state``, are
+recorded.
+Packages F5, ``sched-psi-state``, and F6, ``sched-stop-state``, and the
+Stage F gate remain pending.
 
 Scope
 -----
@@ -42,7 +44,7 @@ Package status
      - Recorded; pending stage integration
    * - F4
      - ``sched-numa-balance-state``
-     - Pending
+     - Recorded; pending stage integration
    * - F5
      - ``sched-psi-state``
      - Pending
@@ -85,5 +87,14 @@ It directly defines 29 unexported deadline-bandwidth and replenishment
 entries in Rust, retains 95 active helpers, keeps 13 Rust observers outside
 the production helper count, and keeps complete C fallback and C-only paths.
 
-Stage F cannot pass until packages F4 through F6 and the integrated gate
+Package F4 is recorded in
+:doc:`native-wave7-sched-numa-balance-state`.
+It directly defines 13 unexported NUMA balancing entries and two unexported
+adjacent load-balance policy entries in Rust.
+It retains 155 active helpers when NUMA balancing is enabled and keeps 19 Rust
+KUnit controls outside the production helper count.
+PREEMPT_RT retains the same 13 entries as direct no-NUMA Rust fallbacks.
+Complete C fallback and C-only paths remain available.
+
+Stage F cannot pass until packages F5 and F6 and the integrated gate
 complete.

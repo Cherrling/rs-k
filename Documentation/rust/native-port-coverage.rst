@@ -13859,6 +13859,62 @@ Native scheduler deadline bandwidth state
   diagnostic, object, symbol, ABI, disassembly, documentation, and
   production-boot evidence.
 
+Native scheduler NUMA balancing state
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-wave7-sched-numa-balance-state`.
+
+  Rust directly defines ``account_numa_enqueue()``,
+  ``account_numa_dequeue()``, ``task_numa_group_id()``,
+  ``should_numa_migrate_memory()``, ``task_numa_migrate()``,
+  ``numa_migrate_preferred()``, ``task_numa_placement()``,
+  ``task_numa_free()``, ``task_numa_fault()``, ``task_numa_work()``,
+  ``init_numa_balancing()``, ``task_tick_numa()``, and
+  ``update_scan_period()``. It also directly defines the adjacent unexported
+  policy entries ``rust_sched_numa_task_weight()`` and
+  ``rust_sched_numa_group_weight()``. The module owns fault admission and
+  accounting, NUMA-group lifetime, placement, preferred-node migration,
+  memory-promotion decisions, scan-period adaptation, periodic VMA scanning,
+  task lifecycle, failure rollback, and completion order.
+
+  C retains shared task, address-space, VMA, runqueue, scheduler-domain,
+  NUMA-group, statistics, environment, and callback layouts. C also retains
+  clocks, topology, node, folio, CPU-prefix, and memory-tier queries, raw
+  locks and scheduler RCU, references, allocation, task references, scheduler
+  statistics, CPU migration, page-table protection, VMA iteration,
+  diagnostics, tracepoints, and complete fallback bodies. This package adds
+  155 narrow helpers under
+  ``include/linux/sched-numa-balance-state-rust.h``. Native, KASAN Native,
+  KCSAN, and Production Rust objects define all 13 NUMA entries. Their C
+  objects define none of the entries and exactly 155 helpers. PREEMPT_RT
+  disables NUMA balancing, so Rust directly defines all 13 no-NUMA
+  implementations while C defines no package helpers. Fallback, non-direct
+  KASAN, and C-only retain all 13 complete C implementations and zero
+  package helpers. All 13 entries and both adjacent policy entries remain
+  unexported.
+
+  Test: Native, KASAN Native, KCSAN, and PREEMPT_RT with lockdep passed 72
+  focused cases across SMP1 and SMP4 without a diagnostic report. Temporary
+  Fallback and C-only configurations passed 12 applicable cases, and a
+  KASAN non-direct fallback configuration passed six additional cases.
+  Native also passed six consecutive SMP4 repair starts with 66 cases.
+  The final adjacent matrix covered all 22 scheduler suites and passed 238
+  cases. All eight final configuration classes passed SMP1 and SMP4 startup
+  checks without KUnit auto-run. KASAN and KASAN Native passed strict
+  2048-byte package frame limits. Eight final builds, Native and Production
+  Clippy, complete Rustdoc, object and export audits, KUnit isolation,
+  external-module ABI, disassembly, and seven negative gate checks passed.
+
+  Risk: A fault defect can double-count a buffer, publish group state too
+  early, or use stale active-node state. A placement or migration defect can
+  invert group lock order, choose an unrunnable CPU, drop a task reference, or
+  retain a migration reservation. A promotion defect can admit a node without
+  memory, bypass a threshold, ignore tiering, or exchange the wrong CPU
+  prefix. A scan defect can lose forced retry, misorder sequence publication,
+  leak VMA state, or omit runtime timestamp adjustment. A lifecycle defect can
+  derive an incorrect inherited period, queue duplicate work, leak fault
+  storage, or leave a freed task in a group.
+
 Pending inventory
 -----------------
 

@@ -2132,10 +2132,12 @@ extern void init_numa_balancing(u64 clone_flags, struct task_struct *p);
 
 #else /* !CONFIG_NUMA_BALANCING: */
 
+#ifndef CONFIG_RUST_SCHED_NUMA_BALANCE_STATE
 static inline void
 init_numa_balancing(u64 clone_flags, struct task_struct *p)
 {
 }
+#endif
 
 #endif /* !CONFIG_NUMA_BALANCING */
 

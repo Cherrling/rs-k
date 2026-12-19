@@ -1710,6 +1710,28 @@ config RUST_SCHED_DL_BANDWIDTH_STATE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_SCHED_NUMA_BALANCE_STATE
+	bool "Rust implementation of scheduler NUMA balancing state"
+	depends on RUST && SMP
+	default y
+	help
+	  Use Rust to directly define NUMA fault accounting, task and group
+	  placement, preferred-node migration, scan-period control, periodic
+	  task work, and the public NUMA balancing interface.
+
+	  Rust owns admission, fault classification, group transitions,
+	  placement decisions, migration selection, scan scheduling, rollback,
+	  and publication ordering. When NUMA balancing is not enabled, Rust
+	  directly defines the same entries as the normal no-op fallback.
+
+	  C retains scheduler, task, memory-map, VMA, runqueue, and NUMA group
+	  layouts, topology queries, locks and RCU, allocation, task references,
+	  page-table and migration primitives, diagnostics, trace callbacks,
+	  and the complete C fallback implementation.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_SCHED_RT_PLACE_PICK
 	bool "Rust implementation of real-time placement and pickup"
 	depends on RUST && SMP

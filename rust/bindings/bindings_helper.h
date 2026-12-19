@@ -313,6 +313,7 @@
 #include <linux/rwlock-rust.h>
 #include <linux/route-neighbour-state-rust.h>
 #include <linux/sched.h>
+#include <linux/sched-numa-balance-state-rust.h>
 #include <linux/sched-rust.h>
 #include <linux/sched-load-balance-rust.h>
 #include <linux/sched-task-migration-rust.h>

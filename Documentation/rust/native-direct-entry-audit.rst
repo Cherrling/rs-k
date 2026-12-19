@@ -669,6 +669,26 @@ completed closures. An open adapter is not counted as a direct native entry.
        Native and Production C objects define none of the entries and retain
        95 narrow helpers. Fallback, non-direct KASAN, and C-only retain all 29
        complete C implementations. All 29 entries remain unexported.
+   * - Scheduler NUMA balancing state (closed)
+     - ``account_numa_enqueue()``, ``account_numa_dequeue()``,
+       ``task_numa_group_id()``, ``should_numa_migrate_memory()``,
+       ``task_numa_migrate()``, ``numa_migrate_preferred()``,
+       ``task_numa_placement()``, ``task_numa_free()``,
+       ``task_numa_fault()``, ``task_numa_work()``,
+       ``init_numa_balancing()``, ``task_tick_numa()``, and
+       ``update_scan_period()``.
+     - Wave 7 directly defines all 13 production entries plus the two
+       adjacent policy entries ``rust_sched_numa_task_weight()`` and
+       ``rust_sched_numa_group_weight()``. Rust owns fault admission and
+       accounting, group lifetime, placement, preferred-node migration,
+       memory-promotion decisions, scan-period adaptation, periodic VMA
+       scanning, task lifecycle, failure rollback, and completion order.
+       Native, KASAN Native, KCSAN, and Production C objects define none of
+       the 13 entries and retain 155 narrow helpers. PREEMPT_RT disables NUMA
+       balancing and Rust directly defines all 13 no-NUMA fallbacks without
+       package helpers. Fallback, non-direct KASAN, and C-only retain all 13
+       complete C implementations. All 13 entries and both adjacent entries
+       remain unexported.
    * - Signal control
      - Inline ``signal_wake_up()``, ``ptrace_signal_wake_up()``,
        ``retarget_shared_pending()``, and ``synchronize_group_exit()``.

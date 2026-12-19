@@ -33,6 +33,16 @@ extern void task_numa_free(struct task_struct *p, bool final);
 bool should_numa_migrate_memory(struct task_struct *p, struct folio *folio,
 				int src_nid, int dst_cpu);
 #else
+#ifdef CONFIG_RUST_SCHED_NUMA_BALANCE_STATE
+void task_numa_fault(int last_node, int node, int pages, int flags);
+pid_t task_numa_group_id(struct task_struct *p);
+void task_numa_free(struct task_struct *p, bool final);
+bool should_numa_migrate_memory(struct task_struct *p, struct folio *folio,
+				int src_nid, int dst_cpu);
+static inline void set_numabalancing_state(bool enabled)
+{
+}
+#else
 static inline void task_numa_fault(int last_node, int node, int pages,
 				   int flags)
 {
@@ -52,6 +62,7 @@ static inline bool should_numa_migrate_memory(struct task_struct *p,
 {
 	return true;
 }
+#endif
 #endif
 
 #endif /* _LINUX_SCHED_NUMA_BALANCING_H */

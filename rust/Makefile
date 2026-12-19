@@ -2709,6 +2709,40 @@ rust_unexported_symbols := \
 	rust_sched_dl_bw_test_state_clear \
 	rust_sched_dl_bw_test_exercise \
 	rust_sched_dl_bw_test_observe_all \
+	account_numa_enqueue \
+	account_numa_dequeue \
+	task_numa_group_id \
+	should_numa_migrate_memory \
+	task_numa_migrate \
+	numa_migrate_preferred \
+	task_numa_placement \
+	task_numa_free \
+	task_numa_fault \
+	task_numa_work \
+	init_numa_balancing \
+	task_tick_numa \
+	update_scan_period \
+	rust_sched_numa_task_weight \
+	rust_sched_numa_group_weight \
+	rust_sched_numa_test_reset \
+	rust_sched_numa_test_scope \
+	rust_sched_numa_test_capture \
+	rust_sched_numa_test_fail_next \
+	rust_sched_numa_test_failure_count \
+	rust_sched_numa_test_count \
+	rust_sched_numa_test_state_clear \
+	rust_sched_numa_test_exercise \
+	rust_sched_numa_test_observe_all \
+	rust_sched_numa_test_scan_windows \
+	rust_sched_numa_test_scaled_scan_period \
+	rust_sched_numa_test_scan_period \
+	rust_sched_numa_test_account_plan \
+	rust_sched_numa_test_classify \
+	rust_sched_numa_test_load_too_imbalanced \
+	rust_sched_numa_test_scaled_cpu_faults \
+	rust_sched_numa_test_update_scan_budget \
+	rust_sched_numa_test_correct_idle_cpu \
+	rust_sched_numa_test_compare_stop \
 	exchange_tids \
 	exit_creds \
 	free_pid \
