@@ -245,7 +245,7 @@ NUMA balancing, pressure stall information, and scheduler stop state.
      - Scheduler stop task creation, wakeup, and completion state
      - Complete
 
-The Stage F gate runs after all six packages complete.
+The integrated Stage F gate is recorded in :doc:`native-wave7-stage-f`.
 
 Stage G: task, control group, and hotplug
 -----------------------------------------
