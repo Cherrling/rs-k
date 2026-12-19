@@ -25714,6 +25714,7 @@ F:	Documentation/rust/native-wave7-sched-idle-state.rst
 F:	Documentation/rust/native-wave7-sched-numa-balance-state.rst
 F:	Documentation/rust/native-wave7-sched-pelt-state.rst
 F:	Documentation/rust/native-wave7-sched-psi-state.rst
+F:	Documentation/rust/native-wave7-sched-stop-state.rst
 F:	Documentation/rust/native-wave7-stage-f.rst
 F:	include/linux/preempt.h
 F:	include/linux/sched-dl-bandwidth-state-rust.h
@@ -25723,6 +25724,7 @@ F:	include/linux/sched-numa-balance-state-rust.h
 F:	include/linux/sched-pelt-hw-rust.h
 F:	include/linux/sched-pelt-state-rust.h
 F:	include/linux/sched-psi-state-rust.h
+F:	include/linux/sched-stop-state-rust.h
 F:	include/linux/sched-task-migration-rust.h
 F:	include/linux/sched.h
 F:	include/linux/sched/numa_balancing.h
@@ -25736,6 +25738,7 @@ F:	lib/tests/sched_idle_state_kunit.c
 F:	lib/tests/sched_numa_balance_state_kunit.c
 F:	lib/tests/sched_pelt_state_kunit.c
 F:	lib/tests/sched_psi_state_kunit.c
+F:	lib/tests/sched_stop_state_kunit.c
 F:	rust/kernel/sched_dl_bandwidth_state.rs
 F:	rust/kernel/sched_fair_pick.rs
 F:	rust/kernel/sched_hotplug.rs
@@ -25744,6 +25747,7 @@ F:	rust/kernel/sched_load_balance.rs
 F:	rust/kernel/sched_numa_balance_state.rs
 F:	rust/kernel/sched_pelt_state.rs
 F:	rust/kernel/sched_psi_state.rs
+F:	rust/kernel/sched_stop_state.rs
 F:	rust/kernel/sched_task_migration.rs
 F:	tools/sched/
 

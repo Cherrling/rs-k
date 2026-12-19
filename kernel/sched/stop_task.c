@@ -8,31 +8,45 @@
  * See kernel/stop_machine.c
  */
 #include "sched.h"
+#include <linux/sched-stop-state-rust.h>
 
-static int
-select_task_rq_stop(struct task_struct *p, int cpu, int flags)
+#ifndef CONFIG_RUST_SCHED_STOP_STATE
+
+#ifdef CONFIG_SCHED_STOP_STATE_KUNIT_TEST
+#define STOP_CLASS_FN
+#else
+#define STOP_CLASS_FN static
+#endif
+
+bool sched_stop_runnable(struct rq *rq)
+{
+	return rq->stop && task_on_rq_queued(rq->stop);
+}
+
+STOP_CLASS_FN int select_task_rq_stop(struct task_struct *p, int cpu, int flags)
 {
 	return task_cpu(p); /* stop tasks as never migrate */
 }
 
-static int
-balance_stop(struct rq *rq, struct rq_flags *rf)
+STOP_CLASS_FN int balance_stop(struct rq *rq, struct rq_flags *rf)
 {
 	return sched_stop_runnable(rq);
 }
 
-static void
-wakeup_preempt_stop(struct rq *rq, struct task_struct *p, int flags)
+STOP_CLASS_FN void wakeup_preempt_stop(struct rq *rq, struct task_struct *p,
+				       int flags)
 {
 	/* we're never preempted */
 }
 
-static void set_next_task_stop(struct rq *rq, struct task_struct *stop, bool first)
+STOP_CLASS_FN void set_next_task_stop(struct rq *rq, struct task_struct *stop,
+				      bool first)
 {
 	stop->se.exec_start = rq_clock_task(rq);
 }
 
-static struct task_struct *pick_task_stop(struct rq *rq, struct rq_flags *rf)
+STOP_CLASS_FN struct task_struct *pick_task_stop(struct rq *rq,
+						 struct rq_flags *rf)
 {
 	if (!sched_stop_runnable(rq))
 		return NULL;
@@ -40,25 +54,26 @@ static struct task_struct *pick_task_stop(struct rq *rq, struct rq_flags *rf)
 	return rq->stop;
 }
 
-static void
-enqueue_task_stop(struct rq *rq, struct task_struct *p, int flags)
+STOP_CLASS_FN void enqueue_task_stop(struct rq *rq, struct task_struct *p,
+				     int flags)
 {
 	add_nr_running(rq, 1);
 }
 
-static bool
-dequeue_task_stop(struct rq *rq, struct task_struct *p, int flags)
+STOP_CLASS_FN bool dequeue_task_stop(struct rq *rq, struct task_struct *p,
+				     int flags)
 {
 	sub_nr_running(rq, 1);
 	return true;
 }
 
-static void yield_task_stop(struct rq *rq)
+STOP_CLASS_FN void yield_task_stop(struct rq *rq)
 {
 	BUG(); /* the stop task should never yield, its pointless. */
 }
 
-static void put_prev_task_stop(struct rq *rq, struct task_struct *prev, struct task_struct *next)
+STOP_CLASS_FN void put_prev_task_stop(struct rq *rq, struct task_struct *prev,
+				      struct task_struct *next)
 {
 	update_curr_common(rq);
 }
@@ -71,17 +86,18 @@ static void put_prev_task_stop(struct rq *rq, struct task_struct *prev, struct t
  * and everything must be accessed through the @rq and @curr passed in
  * parameters.
  */
-static void task_tick_stop(struct rq *rq, struct task_struct *curr, int queued)
+STOP_CLASS_FN void task_tick_stop(struct rq *rq, struct task_struct *curr,
+				  int queued)
 {
 }
 
-static void switching_to_stop(struct rq *rq, struct task_struct *p)
+STOP_CLASS_FN void switching_to_stop(struct rq *rq, struct task_struct *p)
 {
 	BUG(); /* its impossible to change to this class */
 }
 
-static void
-prio_changed_stop(struct rq *rq, struct task_struct *p, u64 oldprio)
+STOP_CLASS_FN void prio_changed_stop(struct rq *rq, struct task_struct *p,
+				     u64 oldprio)
 {
 	if (p->prio == oldprio)
 		return;
@@ -89,9 +105,13 @@ prio_changed_stop(struct rq *rq, struct task_struct *p, u64 oldprio)
 	BUG(); /* how!?, what priority? */
 }
 
-static void update_curr_stop(struct rq *rq)
+STOP_CLASS_FN void update_curr_stop(struct rq *rq)
 {
 }
+
+#undef STOP_CLASS_FN
+
+#endif /* !CONFIG_RUST_SCHED_STOP_STATE */
 
 /*
  * Simple, special scheduling class for the per-CPU stop tasks:
@@ -117,3 +137,57 @@ DEFINE_SCHED_CLASS(stop) = {
 	.switching_to		= switching_to_stop,
 	.update_curr		= update_curr_stop,
 };
+
+#ifdef CONFIG_RUST_SCHED_STOP_STATE
+
+int rust_helper_sched_stop_task_cpu(const struct task_struct *task)
+{
+	return task_cpu(task);
+}
+
+struct task_struct *rust_helper_sched_stop_rq_stop(const struct rq *rq)
+{
+	return rq->stop;
+}
+
+bool rust_helper_sched_stop_task_on_rq_queued(struct task_struct *task)
+{
+	return task_on_rq_queued(task);
+}
+
+u64 rust_helper_sched_stop_rq_clock_task(struct rq *rq)
+{
+	return rq_clock_task(rq);
+}
+
+void rust_helper_sched_stop_set_exec_start(struct task_struct *task, u64 now)
+{
+	task->se.exec_start = now;
+}
+
+void rust_helper_sched_stop_add_nr_running(struct rq *rq, unsigned int count)
+{
+	add_nr_running(rq, count);
+}
+
+void rust_helper_sched_stop_sub_nr_running(struct rq *rq, unsigned int count)
+{
+	sub_nr_running(rq, count);
+}
+
+void rust_helper_sched_stop_update_curr_common(struct rq *rq)
+{
+	update_curr_common(rq);
+}
+
+int rust_helper_sched_stop_task_prio(const struct task_struct *task)
+{
+	return task->prio;
+}
+
+void rust_helper_sched_stop_bug(void)
+{
+	BUG();
+}
+
+#endif /* CONFIG_RUST_SCHED_STOP_STATE */

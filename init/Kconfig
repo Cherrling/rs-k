@@ -1752,6 +1752,27 @@ config RUST_SCHED_PSI_STATE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_SCHED_STOP_STATE
+	bool "Rust implementation of scheduler stop task state"
+	depends on RUST && SMP
+	default y
+	help
+	  Use Rust to directly define stop-task installation, runnable
+	  classification, CPU selection, balancing, execution accounting,
+	  enqueue and dequeue transitions, and the remaining stop scheduler
+	  class callbacks.
+
+	  Rust owns admission and branch order, replacement publication,
+	  old-task retargeting, accounting direction, execution-start order,
+	  fatal invariants, rollback, and completion. C retains scheduler,
+	  task, runqueue, and class layouts, scheduling-policy admission,
+	  persistent lockdep classification, class tables, clocks,
+	  accounting primitives, diagnostics, and the complete fallback
+	  implementation.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_SCHED_RT_PLACE_PICK
 	bool "Rust implementation of real-time placement and pickup"
 	depends on RUST && SMP

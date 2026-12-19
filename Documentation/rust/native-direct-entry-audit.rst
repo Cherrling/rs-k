@@ -706,6 +706,23 @@ completed closures. An open adapter is not counted as a direct native entry.
        retain all 15 complete C implementations. The two memory-stall entries
        preserve GPL exports through retained C export directives. The other
        13 entries remain unexported.
+   * - Scheduler stop-task state (closed)
+     - ``sched_set_stop_task()``, ``sched_stop_runnable()``,
+       ``select_task_rq_stop()``, ``balance_stop()``,
+       ``wakeup_preempt_stop()``, ``set_next_task_stop()``,
+       ``put_prev_task_stop()``, ``pick_task_stop()``,
+       ``enqueue_task_stop()``, ``dequeue_task_stop()``,
+       ``task_tick_stop()``, ``switching_to_stop()``,
+       ``prio_changed_stop()``, ``update_curr_stop()``, and
+       ``yield_task_stop()``.
+     - Wave 7 directly defines all 15 production entries. Rust owns
+       installation and replacement order, runnable classification,
+       selection, pickup, accounting direction, execution state, fatal
+       invariant checks, rollback, and completion order. Native, KASAN
+       Native, KCSAN, PREEMPT_RT, and Production C objects define none of the
+       entries and retain 16 narrow helpers. Fallback, non-direct KASAN, and
+       C-only retain all 15 complete C implementations. All 15 entries remain
+       unexported.
    * - Signal control
      - Inline ``signal_wake_up()``, ``ptrace_signal_wake_up()``,
        ``retarget_shared_pending()``, and ``synchronize_group_exit()``.

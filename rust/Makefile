@@ -2770,6 +2770,35 @@ rust_unexported_symbols := \
 	rust_sched_psi_test_calc_avgs \
 	rust_sched_psi_test_average_plan \
 	rust_sched_psi_test_trigger_plan \
+	sched_set_stop_task \
+	sched_stop_runnable \
+	select_task_rq_stop \
+	balance_stop \
+	wakeup_preempt_stop \
+	set_next_task_stop \
+	put_prev_task_stop \
+	pick_task_stop \
+	enqueue_task_stop \
+	dequeue_task_stop \
+	task_tick_stop \
+	switching_to_stop \
+	prio_changed_stop \
+	update_curr_stop \
+	yield_task_stop \
+	rust_sched_stop_test_reset \
+	rust_sched_stop_test_scope \
+	rust_sched_stop_test_capture \
+	rust_sched_stop_test_fail_next \
+	rust_sched_stop_test_failure_count \
+	rust_sched_stop_test_count \
+	rust_sched_stop_test_state_clear \
+	rust_sched_stop_test_exercise \
+	rust_sched_stop_test_observe_all \
+	rust_sched_stop_test_setup_plan \
+	rust_sched_stop_test_runnable_plan \
+	rust_sched_stop_test_pick_plan \
+	rust_sched_stop_test_prio_plan \
+	rust_sched_stop_test_account_plan \
 	exchange_tids \
 	exit_creds \
 	free_pid \

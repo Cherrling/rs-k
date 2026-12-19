@@ -6,11 +6,11 @@ Wave 7 stage F gate
 Status
 ------
 
-Stage F is pending.
+Stage F is pending integration.
 Packages F1, ``sched-pelt-state``, F2, ``sched-idle-state``, F3,
 ``sched-dl-bandwidth-state``, F4, ``sched-numa-balance-state``, and F5,
-``sched-psi-state``, are recorded.
-Package F6, ``sched-stop-state``, and the Stage F gate remain pending.
+``sched-psi-state``, and F6, ``sched-stop-state``, are recorded.
+The Stage F gate remains pending.
 
 Scope
 -----
@@ -49,7 +49,7 @@ Package status
      - Recorded; pending stage integration
    * - F6
      - ``sched-stop-state``
-     - Pending
+     - Recorded; pending stage integration
 
 Gate conditions
 ---------------
@@ -102,4 +102,12 @@ entries unexported, retains 174 active helpers, and keeps 14 focused Rust
 KUnit controls outside the production helper count.
 Complete C fallback, non-direct KASAN, and C-only paths remain available.
 
-Stage F cannot pass until package F6 and the integrated gate complete.
+Package F6 is recorded in :doc:`native-wave7-sched-stop-state`.
+It directly defines 15 stop-task entries in Rust, leaves all 15 entries
+unexported, retains 16 active helpers, and keeps 14 focused Rust KUnit
+controls outside the production helper count.
+Complete C fallback, non-direct KASAN, and C-only paths remain available.
+Its C production evidence uses both ``kernel/sched/core.o`` and
+``kernel/sched/build_utility.o``.
+
+Stage F cannot pass until the integrated gate completes.

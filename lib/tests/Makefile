@@ -63,6 +63,7 @@ obj-$(CONFIG_SCHED_IDLE_STATE_KUNIT_TEST) += sched_idle_state_kunit.o
 obj-$(CONFIG_SCHED_DL_BANDWIDTH_KUNIT_TEST) += sched_dl_bandwidth_state_kunit.o
 obj-$(CONFIG_SCHED_NUMA_BALANCE_KUNIT_TEST) += sched_numa_balance_state_kunit.o
 obj-$(CONFIG_SCHED_PSI_STATE_KUNIT_TEST) += sched_psi_state_kunit.o
+obj-$(CONFIG_SCHED_STOP_STATE_KUNIT_TEST) += sched_stop_state_kunit.o
 obj-$(CONFIG_SCHED_RT_GROUP_KUNIT_TEST) += test_sched_rt_group.o
 obj-$(CONFIG_SCHED_UCLAMP_KUNIT_TEST) += test_sched_uclamp.o
 obj-$(CONFIG_SCHED_FAIR_ENTITY_HIERARCHY_KUNIT_TEST) += test_sched_fair_entity.o

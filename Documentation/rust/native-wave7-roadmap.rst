@@ -243,7 +243,7 @@ NUMA balancing, pressure stall information, and scheduler stop state.
      - Complete
    * - ``sched-stop-state``
      - Scheduler stop task creation, wakeup, and completion state
-     - Pending
+     - Complete
 
 The Stage F gate runs after all six packages complete.
 

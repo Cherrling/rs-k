@@ -317,6 +317,7 @@
 #include <linux/sched-numa-balance-state-rust.h>
 #include <linux/sched-psi-state-rust.h>
 #include <linux/sched-rust.h>
+#include <linux/sched-stop-state-rust.h>
 #include <linux/sched-load-balance-rust.h>
 #include <linux/sched-task-migration-rust.h>
 #include <linux/sched/deadline.h>

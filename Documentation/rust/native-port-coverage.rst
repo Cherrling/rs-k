@@ -13969,6 +13969,54 @@ Native scheduler pressure stall information state
   move a task without removing its old accounting, or free per-CPU storage
   while teardown still uses it.
 
+Native scheduler stop-task state
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-wave7-sched-stop-state`.
+
+  Rust directly defines ``sched_set_stop_task()``, ``sched_stop_runnable()``,
+  ``select_task_rq_stop()``, ``balance_stop()``,
+  ``wakeup_preempt_stop()``, ``set_next_task_stop()``,
+  ``put_prev_task_stop()``, ``pick_task_stop()``, ``enqueue_task_stop()``,
+  ``dequeue_task_stop()``, ``task_tick_stop()``, ``switching_to_stop()``,
+  ``prio_changed_stop()``, ``update_curr_stop()``, and
+  ``yield_task_stop()``. The module owns installation and replacement order,
+  runnable classification, task selection, pickup, runqueue accounting,
+  execution state, fatal invariants, failure rollback, and completion order.
+
+  C retains shared scheduler, task, runqueue, and class layouts, policy
+  admission, persistent lockdep classification, the stop class table, common
+  affinity policy, clocks, accounting primitives, fatal diagnostics, and
+  complete fallback bodies. This package adds 16 narrow helpers under
+  ``include/linux/sched-stop-state-rust.h``. Native, KASAN Native, KCSAN,
+  PREEMPT_RT, and Production Rust objects define all 15 entries. Their C
+  objects define none of the entries and exactly 16 helpers. Fallback,
+  non-direct KASAN, and C-only retain all 15 complete C implementations and
+  zero package helpers. C-only has no Rust object. All 15 entries remain
+  unexported.
+
+  Test: Native, KASAN Native, KCSAN, and PREEMPT_RT with lockdep passed 96
+  focused cases across eight SMP1 and SMP4 starts without a diagnostic
+  report. Temporary Fallback and C-only configurations passed 16 applicable
+  cases across four starts, and non-direct KASAN fallback passed eight
+  additional cases across two starts. Native also passed six consecutive
+  SMP4 stress starts with 72 cases. The temporary adjacent Native matrix
+  covered all 24 scheduler suites. All eight final configuration classes
+  passed SMP1 and SMP4 startup checks without KUnit auto-run. KASAN and
+  KASAN Native passed strict 2048-byte package frame limits. Eight final
+  builds, Native and Production Clippy, complete Rustdoc, object and export
+  audits, KUnit isolation, external-module probes, disassembly, and seven
+  negative gate checks passed.
+
+  Risk: An installation defect can use the old pointer too late, skip the
+  persistent lockdep class, publish before the candidate class is ready, or
+  retarget the old task too early. A runnable or pickup defect can report a
+  missing task as runnable, skip the queued check, or return a different stop
+  pointer. An accounting defect can use the wrong count or direction, lose
+  execution-start time, or complete after a rollback. A callback defect can
+  dereference an unused argument, suppress a fatal invariant, accept a
+  changed priority, or complete after an injected failure.
+
 Pending inventory
 -----------------
 

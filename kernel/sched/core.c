@@ -4850,6 +4850,7 @@ int select_task_rq(struct task_struct *p, int cpu, int *wake_flags)
 }
 #endif
 
+#ifndef CONFIG_RUST_SCHED_STOP_STATE
 void sched_set_stop_task(int cpu, struct task_struct *stop)
 {
 	static struct lock_class_key stop_pi_lock;
@@ -4894,6 +4895,45 @@ void sched_set_stop_task(int cpu, struct task_struct *stop)
 		old_stop->sched_class = &rt_sched_class;
 	}
 }
+#endif /* !CONFIG_RUST_SCHED_STOP_STATE */
+
+#ifdef CONFIG_RUST_SCHED_STOP_STATE
+
+struct task_struct *rust_helper_sched_stop_cpu_rq_stop(int cpu)
+{
+	return cpu_rq(cpu)->stop;
+}
+
+void rust_helper_sched_stop_set_cpu_rq_stop(int cpu, struct task_struct *stop)
+{
+	cpu_rq(cpu)->stop = stop;
+}
+
+void rust_helper_sched_stop_set_fifo_policy(struct task_struct *stop)
+{
+	struct sched_param param = { .sched_priority = MAX_RT_PRIO - 1 };
+
+	sched_setscheduler_nocheck(stop, SCHED_FIFO, &param);
+}
+
+void rust_helper_sched_stop_set_stop_class(struct task_struct *stop)
+{
+	stop->sched_class = &stop_sched_class;
+}
+
+void rust_helper_sched_stop_set_pi_lock_class(struct task_struct *stop)
+{
+	static struct lock_class_key stop_pi_lock;
+
+	lockdep_set_class(&stop->pi_lock, &stop_pi_lock);
+}
+
+void rust_helper_sched_stop_set_rt_class(struct task_struct *stop)
+{
+	stop->sched_class = &rt_sched_class;
+}
+
+#endif /* CONFIG_RUST_SCHED_STOP_STATE */
 
 static void
 ttwu_stat(struct task_struct *p, int cpu, int wake_flags)

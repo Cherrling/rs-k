@@ -3001,3 +3001,81 @@ the 174 active helpers and documented KUnit isolation form the complete new
 C boundary, Fallback, non-direct KASAN, and C-only retain complete
 implementations, and the symbol, disassembly, ABI, focused, adjacent,
 diagnostic, documentation, lint, and startup gates pass.
+
+Native scheduler stop-task state
+--------------------------------
+
+:doc:`native-wave7-sched-stop-state` directly defines
+``sched_set_stop_task()``, ``sched_stop_runnable()``,
+``select_task_rq_stop()``, ``balance_stop()``,
+``wakeup_preempt_stop()``, ``set_next_task_stop()``,
+``put_prev_task_stop()``, ``pick_task_stop()``, ``enqueue_task_stop()``,
+``dequeue_task_stop()``, ``task_tick_stop()``, ``switching_to_stop()``,
+``prio_changed_stop()``, ``update_curr_stop()``, and
+``yield_task_stop()``.
+
+Rust owns installation and replacement order, runnable classification, task
+selection, pickup, runqueue accounting direction, execution state, fatal
+invariants, rollback, and completion order.
+All 15 entries remain unexported.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - Shared scheduler, task, runqueue, and stop-class layouts
+     - C shared layouts, generated bindings, runqueue stop pointer, task CPU,
+       queued state, task priority, and execution-start fields
+     - Retained layouts preserve the scheduler ABI and generated bindings.
+       Rust owns planning, admission, ordering, and outcomes.
+     - object audits, direct-entry tests, four-worker runs, KASAN Native,
+       KCSAN, PREEMPT_RT lockdep, and disassembly.
+   * - Scheduling policy, class table, and lockdep classification
+     - C no-check FIFO admission, stop and real-time class assignment, the
+       persistent ``pi_lock`` class, the stop class table, and common CPU
+       affinity policy
+     - Retained operations preserve policy admission, class-table ABI,
+       lockdep lifetime, and common affinity behavior. Rust owns candidate
+       setup order, publication order, and old-task retargeting.
+     - installation-plan, replacement, KASAN Native, KCSAN, PREEMPT_RT
+       lockdep, focused tests, and final startup.
+   * - Runqueue accounting, clock, and fatal diagnostics
+     - C running-count updates, runqueue task clock, common runtime
+       accounting, and architecture ``BUG()`` reporting
+     - Retained primitives preserve runqueue serialization, accounting ABI,
+       clock conversion, and fatal reporting. Rust owns accounting direction,
+       runtime start, callback decisions, and invariant checks.
+     - accounting-plan, callback-plan, direct rollback, failure matrix, stage
+       order, KASAN Native, KCSAN, PREEMPT_RT lockdep, and startup.
+   * - Complete fallback, helpers, KUnit harness, and isolation
+     - C complete fallback and C-only bodies, 16 narrow helpers, the shared
+       KUnit harness, and 14 Rust controls
+     - Rust directly defines all 15 entries with no module export. C retains
+       complete fallback and C-only paths, exactly 16 helpers, and an
+       isolated KUnit suite.
+     - eight builds, strict frames, object and helper audits, KUnit
+       isolation, external-module probes, disassembly, focused and adjacent
+       tests, fallback and C-only tests, and seven negative gate checks.
+
+Risk: An installation defect can read the old stop pointer after candidate
+mutation, skip the dedicated lockdep class, publish the new task before its
+class is ready, or retarget the old task before publication. A runnable or
+pickup defect can report a missing task as runnable, skip the queued check,
+or return a different stop pointer. An accounting defect can add the wrong
+count, subtract during enqueue, return false after dequeue, or lose the
+execution-start clock. A callback defect can dereference an intentionally
+unused argument, suppress a fatal invariant, accept a changed priority, or
+complete after an injected failure.
+
+Exit condition: Remove a row when Rust can own the named layout, policy
+admission, class assignment, lockdep classification, counter, clock,
+accounting primitive, callback, or diagnostic without an opaque projection or
+unguarded shared access. This package exits only when Native, KASAN Native,
+KCSAN, PREEMPT_RT, and Production directly define all 15 entries, all 15
+remain unexported, the 16 active helpers and documented KUnit isolation form
+the complete new C boundary, Fallback, non-direct KASAN, and C-only keep
+complete implementations, and the symbol, disassembly, ABI, focused,
+adjacent, diagnostic, documentation, lint, and startup gates pass.

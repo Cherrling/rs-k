@@ -2881,10 +2881,7 @@ static inline bool rq_modified_above(struct rq *rq, const struct sched_class *cl
 	return sched_class_above(rq->next_class, class);
 }
 
-static inline bool sched_stop_runnable(struct rq *rq)
-{
-	return rq->stop && task_on_rq_queued(rq->stop);
-}
+bool sched_stop_runnable(struct rq *rq);
 
 static inline bool sched_dl_runnable(struct rq *rq)
 {
