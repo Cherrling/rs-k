@@ -1214,6 +1214,12 @@ void rust_sched_pelt_state_test_observe_all(void);
 
 #endif /* CONFIG_RUST_SCHED_NUMA_BALANCE_STATE */
 
+#ifdef CONFIG_RUST_SCHED_PSI_STATE
+
+#include <linux/sched-psi-state-rust.h>
+
+#endif /* CONFIG_RUST_SCHED_PSI_STATE */
+
 #ifdef CONFIG_RUST_SCHED_FAIR_WAKE_AFFINE
 
 #define RUST_SCHED_FAIR_WAKE_STAGE_ENTRY 0

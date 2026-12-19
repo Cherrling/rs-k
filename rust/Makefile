@@ -2743,6 +2743,33 @@ rust_unexported_symbols := \
 	rust_sched_numa_test_update_scan_budget \
 	rust_sched_numa_test_correct_idle_cpu \
 	rust_sched_numa_test_compare_stop \
+	psi_init \
+	psi_task_change \
+	psi_task_switch \
+	psi_account_irqtime \
+	psi_cgroup_alloc \
+	psi_cgroup_free \
+	cgroup_move_task \
+	psi_cgroup_restart \
+	psi_show \
+	psi_trigger_create_rtpoll_worker \
+	psi_trigger_create \
+	psi_trigger_destroy \
+	psi_trigger_poll \
+	rust_sched_psi_test_reset \
+	rust_sched_psi_test_scope \
+	rust_sched_psi_test_capture \
+	rust_sched_psi_test_fail_next \
+	rust_sched_psi_test_failure_count \
+	rust_sched_psi_test_count \
+	rust_sched_psi_test_state_clear \
+	rust_sched_psi_test_exercise \
+	rust_sched_psi_test_observe_all \
+	rust_sched_psi_test_states \
+	rust_sched_psi_test_window_update \
+	rust_sched_psi_test_calc_avgs \
+	rust_sched_psi_test_average_plan \
+	rust_sched_psi_test_trigger_plan \
 	exchange_tids \
 	exit_creds \
 	free_pid \
@@ -3776,6 +3803,12 @@ rust_c_gpl_exports += \
 rust_c_gpl_exports += \
 	register_oom_notifier \
 	unregister_oom_notifier
+
+# Preserve the module-restricted GPL metadata of the native PSI memory-stall
+# entries.
+rust_c_gpl_exports += \
+	psi_memstall_enter \
+	psi_memstall_leave
 
 rust_exports = $(NM) -p --defined-only $(1) | awk '$$2~/(T|R|D|B)/ && $$3!~/__(pfx|cfi|odr_asan)/ { printf $(2),$$3 }'
 rust_auto_export_skip := $(rust_non_gpl_exports) $(rust_c_gpl_exports) \

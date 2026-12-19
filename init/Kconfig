@@ -1732,6 +1732,26 @@ config RUST_SCHED_NUMA_BALANCE_STATE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_SCHED_PSI_STATE
+	bool "Rust implementation of scheduler pressure stall information state"
+	depends on RUST && SMP && PSI
+	default y
+	help
+	  Use Rust to directly define pressure stall information task-state
+	  accounting, per-CPU sampling, running averages, trigger windows,
+	  trigger admission and lifetime, RT polling, and the public PSI
+	  scheduler and cgroup interfaces.
+
+	  Rust owns admission, state classification, sampling decisions,
+	  average-window arithmetic, trigger and rate-limit transitions,
+	  rollback, and completion ordering. C retains PSI storage and
+	  layouts, seqlocks and locks, allocation, task and cgroup queries,
+	  workqueue, timer, waitqueue, kthread, and RCU primitives, user
+	  parsing, diagnostics, and the complete fallback implementation.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_SCHED_RT_PLACE_PICK
 	bool "Rust implementation of real-time placement and pickup"
 	depends on RUST && SMP

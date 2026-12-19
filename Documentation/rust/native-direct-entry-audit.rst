@@ -689,6 +689,23 @@ completed closures. An open adapter is not counted as a direct native entry.
        package helpers. Fallback, non-direct KASAN, and C-only retain all 13
        complete C implementations. All 13 entries and both adjacent entries
        remain unexported.
+   * - Scheduler pressure stall information state (closed)
+     - ``psi_init()``, ``psi_task_change()``, ``psi_task_switch()``,
+       ``psi_account_irqtime()``, ``psi_memstall_enter()``,
+       ``psi_memstall_leave()``, ``psi_cgroup_alloc()``,
+       ``psi_cgroup_free()``, ``cgroup_move_task()``,
+       ``psi_cgroup_restart()``, ``psi_show()``,
+       ``psi_trigger_create_rtpoll_worker()``, ``psi_trigger_create()``,
+       ``psi_trigger_destroy()``, and ``psi_trigger_poll()``.
+     - Wave 7 directly defines all 15 production entries. Rust owns task
+       classification, per-CPU sampling, weighted aggregation, running
+       averages, trigger admission and windows, RT polling, lifetime,
+       rollback, and completion order. Native, KASAN Native, KCSAN,
+       PREEMPT_RT, and Production C objects define none of the entries and
+       retain 174 narrow helpers. Fallback, non-direct KASAN, and C-only
+       retain all 15 complete C implementations. The two memory-stall entries
+       preserve GPL exports through retained C export directives. The other
+       13 entries remain unexported.
    * - Signal control
      - Inline ``signal_wake_up()``, ``ptrace_signal_wake_up()``,
        ``retarget_shared_pending()``, and ``synchronize_group_exit()``.

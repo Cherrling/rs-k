@@ -240,7 +240,7 @@ NUMA balancing, pressure stall information, and scheduler stop state.
      - Complete
    * - ``sched-psi-state``
      - PSI time, trigger, and window state
-     - Pending
+     - Complete
    * - ``sched-stop-state``
      - Scheduler stop task creation, wakeup, and completion state
      - Pending

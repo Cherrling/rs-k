@@ -13915,6 +13915,60 @@ Native scheduler NUMA balancing state
   derive an incorrect inherited period, queue duplicate work, leak fault
   storage, or leave a freed task in a group.
 
+Native scheduler pressure stall information state
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-wave7-sched-psi-state`.
+
+  Rust directly defines ``psi_init()``, ``psi_task_change()``,
+  ``psi_task_switch()``, ``psi_account_irqtime()``,
+  ``psi_memstall_enter()``, ``psi_memstall_leave()``,
+  ``psi_cgroup_alloc()``, ``psi_cgroup_free()``, ``cgroup_move_task()``,
+  ``psi_cgroup_restart()``, ``psi_show()``,
+  ``psi_trigger_create_rtpoll_worker()``, ``psi_trigger_create()``,
+  ``psi_trigger_destroy()``, and ``psi_trigger_poll()``. The module owns PSI
+  task classification, per-CPU sampling, weighted aggregation,
+  running-average arithmetic, trigger admission, windows, rate limiting,
+  trigger and RT worker lifetime, failure rollback, and completion order.
+
+  C retains shared PSI, scheduler, cgroup, task, work, timer, wait, trigger,
+  and window layouts plus explicit numeric projections. C also retains
+  per-CPU seqcounts, PSI and runqueue locks, clock and CPU queries, task and
+  cgroup queries, allocation, delayed work, timers, kthreads, waitqueues,
+  RCU, user parsing, formatting, diagnostics, and complete fallback bodies.
+  This package adds 174 narrow helpers under
+  ``include/linux/sched-psi-state-rust.h``. Native, KASAN Native, KCSAN,
+  PREEMPT_RT, and Production Rust objects define all 15 PSI entries. Their C
+  objects define none of the entries and exactly 174 helpers. Fallback,
+  non-direct KASAN, and C-only retain all 15 complete C implementations and
+  zero package helpers. C-only has no Rust object. ``psi_memstall_enter()``
+  and ``psi_memstall_leave()`` preserve GPL module exports through retained
+  C export directives. The other 13 entries remain unexported.
+
+  Test: Native, KASAN Native, KCSAN, and PREEMPT_RT with lockdep passed 96
+  focused cases across eight SMP1 and SMP4 starts without a diagnostic
+  report. Temporary Fallback and C-only configurations passed 16 applicable
+  cases across four starts, and non-direct KASAN fallback passed eight
+  additional cases across two starts. Native also passed six consecutive
+  SMP4 stress starts with 72 cases. The temporary adjacent Native matrix
+  covered all 23 scheduler suites and passed 250 cases with PSI enabled. All
+  eight final configuration classes passed SMP1 and SMP4 startup checks
+  without KUnit auto-run. KASAN and KASAN Native passed strict 2048-byte
+  package frame limits. Eight final builds, object and export audits, KUnit
+  isolation, six external-module probes, disassembly, and seven negative
+  gate checks passed.
+
+  Risk: A task-state defect can use the wrong on-CPU mask, double count a
+  shared group, publish a switch half way, or omit a parent. A sampling
+  defect can read an incoherent CPU snapshot, choose the wrong aggregation
+  weight, or avoid rescheduling an active group. An average defect can lose
+  missed decays, clamp the wrong integer width, or publish the next update
+  early. A trigger defect can admit an invalid window, fire inside the rate
+  limit, forget an event wait, leak a worker, or free a trigger before RCU
+  readers finish. A cgroup defect can publish a group before initialization,
+  move a task without removing its old accounting, or free per-CPU storage
+  while teardown still uses it.
+
 Pending inventory
 -----------------
 

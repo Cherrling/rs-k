@@ -139,9 +139,12 @@
 #include <linux/sched/clock.h>
 #include <linux/workqueue.h>
 #include <linux/psi.h>
+#include <linux/sched-psi-state-rust.h>
 #include "sched.h"
 
+#ifndef CONFIG_RUST_SCHED_PSI_STATE
 static int psi_bug __read_mostly;
+#endif
 
 DEFINE_STATIC_KEY_FALSE(psi_disabled);
 static DEFINE_STATIC_KEY_TRUE(psi_cgroups_enabled);
@@ -168,7 +171,9 @@ __setup("psi=", setup_psi);
 #define UPDATES_PER_WINDOW 10	/* 10 updates per window */
 
 /* Sampling frequency in nanoseconds */
+#ifndef CONFIG_RUST_SCHED_PSI_STATE
 static u64 psi_period __read_mostly;
+#endif
 
 /* System-level pressure and stall tracking */
 static DEFINE_PER_CPU(struct psi_group_cpu, system_group_pcpu);
@@ -197,6 +202,8 @@ static inline bool psi_read_retry(int cpu, u32 seq)
 {
 	return read_seqcount_retry(per_cpu_ptr(&psi_seq, cpu), seq);
 }
+
+#ifndef CONFIG_RUST_SCHED_PSI_STATE
 
 static void psi_avgs_work(struct work_struct *work);
 
@@ -1076,7 +1083,6 @@ void psi_memstall_enter(unsigned long *flags)
 
 	rq_unlock_irq(rq, &rf);
 }
-EXPORT_SYMBOL_GPL(psi_memstall_enter);
 
 /**
  * psi_memstall_leave - mark the end of an memory stall section
@@ -1106,7 +1112,6 @@ void psi_memstall_leave(unsigned long *flags)
 
 	rq_unlock_irq(rq, &rf);
 }
-EXPORT_SYMBOL_GPL(psi_memstall_leave);
 
 #ifdef CONFIG_CGROUPS
 int psi_cgroup_alloc(struct cgroup *cgroup)
@@ -1533,6 +1538,1041 @@ __poll_t psi_trigger_poll(void **trigger_ptr,
 
 	return ret;
 }
+
+#else /* CONFIG_RUST_SCHED_PSI_STATE */
+
+bool rust_helper_sched_psi_disabled(void)
+{
+	return static_branch_likely(&psi_disabled);
+}
+
+bool rust_helper_sched_psi_cgroups_enabled(void)
+{
+	return static_branch_likely(&psi_cgroups_enabled);
+}
+
+bool rust_helper_sched_psi_enabled(void)
+{
+	return psi_enable;
+}
+
+bool rust_helper_sched_psi_cgroup_enabled(void)
+{
+	return cgroup_psi_enabled();
+}
+
+void rust_helper_sched_psi_enable_disabled(void)
+{
+	static_branch_enable(&psi_disabled);
+}
+
+void rust_helper_sched_psi_disable_cgroups(void)
+{
+	static_branch_disable(&psi_cgroups_enabled);
+}
+
+struct psi_group *rust_helper_sched_psi_system_group(void)
+{
+	return &psi_system;
+}
+
+u64 rust_helper_sched_psi_sched_clock(void)
+{
+	return sched_clock();
+}
+
+u64 rust_helper_sched_psi_cpu_clock(int cpu)
+{
+	return cpu_clock(cpu);
+}
+
+int rust_helper_sched_psi_current_cpu(void)
+{
+	return raw_smp_processor_id();
+}
+
+int rust_helper_sched_psi_nr_cpu_ids(void)
+{
+	return nr_cpu_ids;
+}
+
+bool rust_helper_sched_psi_cpu_possible(int cpu)
+{
+	return cpu_possible(cpu);
+}
+
+unsigned long rust_helper_sched_psi_jiffies_to_nsecs(unsigned long jiffies)
+{
+	return jiffies_to_nsecs(jiffies);
+}
+
+unsigned long rust_helper_sched_psi_nsecs_to_jiffies(u64 nsecs)
+{
+	return nsecs_to_jiffies(nsecs);
+}
+
+void rust_helper_sched_psi_memory_barrier(void)
+{
+	/*
+	 * Pairs with the RT polling scheduled exchange. This orders clearing the
+	 * scheduled word before the following polling-state reads.
+	 */
+	smp_mb();
+}
+
+#ifdef CONFIG_IRQ_TIME_ACCOUNTING
+bool rust_helper_sched_psi_irqtime_enabled(void)
+{
+	return irqtime_enabled();
+}
+
+u64 rust_helper_sched_psi_irq_time_read(int cpu)
+{
+	return irq_time_read(cpu);
+}
+
+u64 rust_helper_sched_psi_rq_psi_irq_time(const struct rq *rq)
+{
+	return rq->psi_irq_time;
+}
+
+void rust_helper_sched_psi_set_rq_psi_irq_time(struct rq *rq, u64 value)
+{
+	rq->psi_irq_time = value;
+}
+#endif
+
+void rust_helper_sched_psi_write_begin(int cpu)
+{
+	psi_write_begin(cpu);
+}
+
+void rust_helper_sched_psi_write_end(int cpu)
+{
+	psi_write_end(cpu);
+}
+
+u32 rust_helper_sched_psi_read_begin(int cpu)
+{
+	return psi_read_begin(cpu);
+}
+
+bool rust_helper_sched_psi_read_retry(int cpu, u32 seq)
+{
+	return psi_read_retry(cpu, seq);
+}
+
+struct psi_group_cpu *rust_helper_sched_psi_group_cpu(struct psi_group *group,
+						      int cpu)
+{
+	return per_cpu_ptr(group->pcpu, cpu);
+}
+
+struct psi_group_cpu __percpu *
+rust_helper_sched_psi_group_pcpu(const struct psi_group *group)
+{
+	return group->pcpu;
+}
+
+u32 rust_helper_sched_psi_group_cpu_tasks(const struct psi_group_cpu *groupc,
+					  unsigned int index)
+{
+	return groupc->tasks[index];
+}
+
+void rust_helper_sched_psi_set_group_cpu_tasks(struct psi_group_cpu *groupc,
+					       unsigned int index, u32 value)
+{
+	groupc->tasks[index] = value;
+}
+
+u32 rust_helper_sched_psi_group_cpu_state_mask(
+	const struct psi_group_cpu *groupc)
+{
+	return groupc->state_mask;
+}
+
+void rust_helper_sched_psi_set_group_cpu_state_mask(
+	struct psi_group_cpu *groupc, u32 value)
+{
+	groupc->state_mask = value;
+}
+
+u32 rust_helper_sched_psi_group_cpu_time(const struct psi_group_cpu *groupc,
+					 unsigned int state)
+{
+	return groupc->times[state];
+}
+
+void rust_helper_sched_psi_set_group_cpu_time(struct psi_group_cpu *groupc,
+					      unsigned int state, u32 value)
+{
+	groupc->times[state] = value;
+}
+
+u32 rust_helper_sched_psi_group_cpu_time_prev(const struct psi_group_cpu *groupc,
+					      unsigned int aggregator,
+					      unsigned int state)
+{
+	return groupc->times_prev[aggregator][state];
+}
+
+void rust_helper_sched_psi_set_group_cpu_time_prev(struct psi_group_cpu *groupc,
+						   unsigned int aggregator,
+						   unsigned int state,
+						   u32 value)
+{
+	groupc->times_prev[aggregator][state] = value;
+}
+
+u64 rust_helper_sched_psi_group_cpu_state_start(
+	const struct psi_group_cpu *groupc)
+{
+	return groupc->state_start;
+}
+
+void rust_helper_sched_psi_set_group_cpu_state_start(
+	struct psi_group_cpu *groupc, u64 value)
+{
+	groupc->state_start = value;
+}
+
+struct psi_group *
+rust_helper_sched_psi_group_parent(const struct psi_group *group)
+{
+	return group->parent;
+}
+
+void rust_helper_sched_psi_set_group_parent(struct psi_group *group,
+					    struct psi_group *parent)
+{
+	group->parent = parent;
+}
+
+bool rust_helper_sched_psi_group_enabled(const struct psi_group *group)
+{
+	return group->enabled;
+}
+
+void rust_helper_sched_psi_set_group_enabled(struct psi_group *group,
+					     bool enabled)
+{
+	group->enabled = enabled;
+}
+
+void rust_helper_sched_psi_set_group_pcpu(struct psi_group *group,
+					  struct psi_group_cpu __percpu *pcpu)
+{
+	group->pcpu = pcpu;
+}
+
+struct list_head *rust_helper_sched_psi_trigger_list(struct psi_group *group,
+						     unsigned int aggregator)
+{
+	if (aggregator == PSI_AVGS)
+		return &group->avg_triggers;
+
+	return &group->rtpoll_triggers;
+}
+
+void rust_helper_sched_psi_list_init(struct list_head *head)
+{
+	INIT_LIST_HEAD(head);
+}
+
+void rust_helper_sched_psi_list_add_trigger(struct psi_trigger *trigger,
+					    struct list_head *head)
+{
+	list_add(&trigger->node, head);
+}
+
+void rust_helper_sched_psi_list_del_trigger(struct psi_trigger *trigger)
+{
+	list_del(&trigger->node);
+}
+
+bool rust_helper_sched_psi_trigger_linked(const struct psi_trigger *trigger)
+{
+	return !list_empty(&trigger->node);
+}
+
+struct psi_trigger *
+rust_helper_sched_psi_list_first_trigger(struct list_head *head)
+{
+	if (list_empty(head))
+		return NULL;
+
+	return list_first_entry(head, struct psi_trigger, node);
+}
+
+struct psi_trigger *
+rust_helper_sched_psi_list_next_trigger(struct psi_trigger *trigger,
+					struct list_head *head)
+{
+	struct list_head *next = trigger->node.next;
+
+	if (next == head)
+		return NULL;
+
+	return list_entry(next, struct psi_trigger, node);
+}
+
+u64 rust_helper_sched_psi_group_total(const struct psi_group *group,
+				      unsigned int aggregator,
+				      unsigned int state)
+{
+	return group->total[aggregator][state];
+}
+
+void rust_helper_sched_psi_set_group_total(struct psi_group *group,
+					   unsigned int aggregator,
+					   unsigned int state, u64 value)
+{
+	group->total[aggregator][state] = value;
+}
+
+u64 rust_helper_sched_psi_group_agg_total(const struct psi_group *group,
+					  unsigned int aggregator,
+					  unsigned int state)
+{
+	if (aggregator == PSI_AVGS)
+		return group->avg_total[state];
+
+	return group->rtpoll_total[state];
+}
+
+void rust_helper_sched_psi_set_group_agg_total(struct psi_group *group,
+					       unsigned int aggregator,
+					       unsigned int state, u64 value)
+{
+	if (aggregator == PSI_AVGS)
+		group->avg_total[state] = value;
+	else
+		group->rtpoll_total[state] = value;
+}
+
+u64 rust_helper_sched_psi_group_avg_total(const struct psi_group *group,
+					  unsigned int state)
+{
+	return group->avg_total[state];
+}
+
+void rust_helper_sched_psi_set_group_avg_total(struct psi_group *group,
+					       unsigned int state, u64 value)
+{
+	group->avg_total[state] = value;
+}
+
+unsigned long rust_helper_sched_psi_group_avg(const struct psi_group *group,
+					      unsigned int state,
+					      unsigned int window)
+{
+	return group->avg[state][window];
+}
+
+void rust_helper_sched_psi_set_group_avg(struct psi_group *group,
+					 unsigned int state,
+					 unsigned int window,
+					 unsigned long value)
+{
+	group->avg[state][window] = value;
+}
+
+u32 rust_helper_sched_psi_group_nr_triggers(const struct psi_group *group,
+					    unsigned int aggregator,
+					    unsigned int state)
+{
+	if (aggregator == PSI_AVGS)
+		return group->avg_nr_triggers[state];
+
+	return group->rtpoll_nr_triggers[state];
+}
+
+void rust_helper_sched_psi_set_group_nr_triggers(struct psi_group *group,
+						 unsigned int aggregator,
+						 unsigned int state, u32 value)
+{
+	if (aggregator == PSI_AVGS)
+		group->avg_nr_triggers[state] = value;
+	else
+		group->rtpoll_nr_triggers[state] = value;
+}
+
+u64 rust_helper_sched_psi_group_avg_last_update(const struct psi_group *group)
+{
+	return group->avg_last_update;
+}
+
+void rust_helper_sched_psi_set_group_avg_last_update(struct psi_group *group,
+						     u64 value)
+{
+	group->avg_last_update = value;
+}
+
+u64 rust_helper_sched_psi_group_avg_next_update(const struct psi_group *group)
+{
+	return group->avg_next_update;
+}
+
+void rust_helper_sched_psi_set_group_avg_next_update(struct psi_group *group,
+						     u64 value)
+{
+	group->avg_next_update = value;
+}
+
+u64 rust_helper_sched_psi_group_rtpoll_min_period(const struct psi_group *group)
+{
+	return group->rtpoll_min_period;
+}
+
+void rust_helper_sched_psi_set_group_rtpoll_min_period(struct psi_group *group,
+						       u64 value)
+{
+	group->rtpoll_min_period = value;
+}
+
+u64 rust_helper_sched_psi_group_rtpoll_next_update(const struct psi_group *group)
+{
+	return group->rtpoll_next_update;
+}
+
+void rust_helper_sched_psi_set_group_rtpoll_next_update(struct psi_group *group,
+							u64 value)
+{
+	group->rtpoll_next_update = value;
+}
+
+u64 rust_helper_sched_psi_group_rtpoll_until(const struct psi_group *group)
+{
+	return group->rtpoll_until;
+}
+
+void rust_helper_sched_psi_set_group_rtpoll_until(struct psi_group *group,
+						  u64 value)
+{
+	group->rtpoll_until = value;
+}
+
+u32 rust_helper_sched_psi_group_rtpoll_states(const struct psi_group *group)
+{
+	return group->rtpoll_states;
+}
+
+void rust_helper_sched_psi_set_group_rtpoll_states(struct psi_group *group,
+						   u32 value)
+{
+	group->rtpoll_states = value;
+}
+
+void rust_helper_sched_psi_init_avgs_lock(struct psi_group *group)
+{
+	mutex_init(&group->avgs_lock);
+}
+
+void rust_helper_sched_psi_lock_avgs(struct psi_group *group)
+{
+	mutex_lock(&group->avgs_lock);
+}
+
+void rust_helper_sched_psi_unlock_avgs(struct psi_group *group)
+{
+	mutex_unlock(&group->avgs_lock);
+}
+
+void rust_helper_sched_psi_init_rtpoll_lock(struct psi_group *group)
+{
+	mutex_init(&group->rtpoll_trigger_lock);
+}
+
+void rust_helper_sched_psi_lock_rtpoll(struct psi_group *group)
+{
+	mutex_lock(&group->rtpoll_trigger_lock);
+}
+
+void rust_helper_sched_psi_unlock_rtpoll(struct psi_group *group)
+{
+	mutex_unlock(&group->rtpoll_trigger_lock);
+}
+
+void rust_helper_sched_psi_init_avgs_work(
+	struct psi_group *group, void (*function)(struct work_struct *))
+{
+	INIT_DELAYED_WORK(&group->avgs_work, function);
+}
+
+void rust_helper_sched_psi_schedule_avgs_work(struct psi_group *group,
+					      unsigned long delay)
+{
+	schedule_delayed_work(&group->avgs_work, delay);
+}
+
+bool rust_helper_sched_psi_avgs_work_pending(const struct psi_group *group)
+{
+	return delayed_work_pending(&group->avgs_work);
+}
+
+bool rust_helper_sched_psi_current_work_is_avgs(const struct psi_group *group)
+{
+	return current_work() == &group->avgs_work.work;
+}
+
+void rust_helper_sched_psi_cancel_avgs_work_sync(struct psi_group *group)
+{
+	cancel_delayed_work_sync(&group->avgs_work);
+}
+
+struct psi_group *
+rust_helper_sched_psi_group_from_avgs_work(struct work_struct *work)
+{
+	return container_of(to_delayed_work(work), struct psi_group, avgs_work);
+}
+
+void rust_helper_sched_psi_init_rtpoll_timer(
+	struct psi_group *group, void (*function)(struct timer_list *))
+{
+	timer_setup(&group->rtpoll_timer, function, 0);
+}
+
+void rust_helper_sched_psi_mod_rtpoll_timer(struct psi_group *group,
+					    unsigned long delay)
+{
+	mod_timer(&group->rtpoll_timer, jiffies + delay);
+}
+
+void rust_helper_sched_psi_delete_rtpoll_timer(struct psi_group *group)
+{
+	timer_delete(&group->rtpoll_timer);
+}
+
+void rust_helper_sched_psi_shutdown_rtpoll_timer(struct psi_group *group)
+{
+	timer_shutdown_sync(&group->rtpoll_timer);
+}
+
+struct psi_group *
+rust_helper_sched_psi_group_from_rtpoll_timer(struct timer_list *timer)
+{
+	struct psi_group *group =
+		timer_container_of(group, timer, rtpoll_timer);
+
+	return group;
+}
+
+void rust_helper_sched_psi_init_rtpoll_wait(struct psi_group *group)
+{
+	init_waitqueue_head(&group->rtpoll_wait);
+}
+
+void rust_helper_sched_psi_atomic_set_rtpoll_scheduled(struct psi_group *group,
+						       int value)
+{
+	atomic_set(&group->rtpoll_scheduled, value);
+}
+
+int rust_helper_sched_psi_atomic_xchg_rtpoll_scheduled(struct psi_group *group,
+						       int value)
+{
+	return atomic_xchg(&group->rtpoll_scheduled, value);
+}
+
+int rust_helper_sched_psi_atomic_cmpxchg_rtpoll_wakeup(struct psi_group *group,
+						       int old, int new)
+{
+	return atomic_cmpxchg(&group->rtpoll_wakeup, old, new);
+}
+
+void rust_helper_sched_psi_atomic_set_rtpoll_wakeup(struct psi_group *group,
+						    int value)
+{
+	atomic_set(&group->rtpoll_wakeup, value);
+}
+
+void rust_helper_sched_psi_wake_rtpoll_wait(struct psi_group *group)
+{
+	wake_up_interruptible(&group->rtpoll_wait);
+}
+
+int rust_helper_sched_psi_wait_event_interruptible(struct psi_group *group,
+						   bool (*condition)(void *))
+{
+	return wait_event_interruptible(group->rtpoll_wait, condition(group));
+}
+
+struct task_struct *
+rust_helper_sched_psi_rcu_access_rtpoll_task(const struct psi_group *group)
+{
+	return rcu_access_pointer(group->rtpoll_task);
+}
+
+struct task_struct *
+rust_helper_sched_psi_rcu_deref_rtpoll_task_locked(struct psi_group *group)
+{
+	return rcu_dereference_protected(
+		group->rtpoll_task,
+		lockdep_is_held(&group->rtpoll_trigger_lock));
+}
+
+void rust_helper_sched_psi_rcu_assign_rtpoll_task(struct psi_group *group,
+						  struct task_struct *task)
+{
+	rcu_assign_pointer(group->rtpoll_task, task);
+}
+
+void rust_helper_sched_psi_rcu_read_lock(void)
+{
+	rcu_read_lock();
+}
+
+void rust_helper_sched_psi_rcu_read_unlock(void)
+{
+	rcu_read_unlock();
+}
+
+void rust_helper_sched_psi_synchronize_rcu(void)
+{
+	synchronize_rcu();
+}
+
+struct task_struct *
+rust_helper_sched_psi_kthread_create(int (*function)(void *), void *data)
+{
+	return kthread_create(function, data, "psimon");
+}
+
+bool rust_helper_sched_psi_is_err(const void *pointer)
+{
+	return IS_ERR(pointer);
+}
+
+long rust_helper_sched_psi_ptr_err(const void *pointer)
+{
+	return PTR_ERR(pointer);
+}
+
+int rust_helper_sched_psi_wake_up_process(struct task_struct *task)
+{
+	return wake_up_process(task);
+}
+
+void rust_helper_sched_psi_kthread_stop(struct task_struct *task)
+{
+	kthread_stop(task);
+}
+
+bool rust_helper_sched_psi_kthread_should_stop(void)
+{
+	return kthread_should_stop();
+}
+
+void rust_helper_sched_psi_sched_fifo_low(void)
+{
+	sched_set_fifo_low(current);
+}
+
+struct psi_trigger *rust_helper_sched_psi_alloc_trigger(void)
+{
+	return kmalloc_obj(struct psi_trigger);
+}
+
+void rust_helper_sched_psi_free_trigger(struct psi_trigger *trigger)
+{
+	kfree(trigger);
+}
+
+void rust_helper_sched_psi_init_event_wait(struct psi_trigger *trigger)
+{
+	init_waitqueue_head(&trigger->event_wait);
+}
+
+void *rust_helper_sched_psi_err_ptr(int error)
+{
+	return ERR_PTR(error);
+}
+
+struct psi_group *
+rust_helper_sched_psi_trigger_group(const struct psi_trigger *trigger)
+{
+	return trigger->group;
+}
+
+void rust_helper_sched_psi_set_trigger_group(struct psi_trigger *trigger,
+					     struct psi_group *group)
+{
+	trigger->group = group;
+}
+
+u32 rust_helper_sched_psi_trigger_state(const struct psi_trigger *trigger)
+{
+	return trigger->state;
+}
+
+void rust_helper_sched_psi_set_trigger_state(struct psi_trigger *trigger,
+					     u32 state)
+{
+	trigger->state = state;
+}
+
+u64 rust_helper_sched_psi_trigger_threshold(const struct psi_trigger *trigger)
+{
+	return trigger->threshold;
+}
+
+void rust_helper_sched_psi_set_trigger_threshold(struct psi_trigger *trigger,
+						 u64 threshold)
+{
+	trigger->threshold = threshold;
+}
+
+struct psi_window *
+rust_helper_sched_psi_trigger_window(struct psi_trigger *trigger)
+{
+	return &trigger->win;
+}
+
+struct kernfs_open_file *
+rust_helper_sched_psi_trigger_of(const struct psi_trigger *trigger)
+{
+	return trigger->of;
+}
+
+void rust_helper_sched_psi_set_trigger_of(struct psi_trigger *trigger,
+					  struct kernfs_open_file *of)
+{
+	trigger->of = of;
+}
+
+void rust_helper_sched_psi_set_trigger_event(struct psi_trigger *trigger,
+					     int event)
+{
+	trigger->event = event;
+}
+
+int rust_helper_sched_psi_cmpxchg_trigger_event(struct psi_trigger *trigger,
+						int old, int new)
+{
+	return cmpxchg(&trigger->event, old, new);
+}
+
+u64 rust_helper_sched_psi_trigger_last_event_time(
+	const struct psi_trigger *trigger)
+{
+	return trigger->last_event_time;
+}
+
+void rust_helper_sched_psi_set_trigger_last_event_time(
+	struct psi_trigger *trigger, u64 value)
+{
+	trigger->last_event_time = value;
+}
+
+bool rust_helper_sched_psi_trigger_pending_event(
+	const struct psi_trigger *trigger)
+{
+	return trigger->pending_event;
+}
+
+void rust_helper_sched_psi_set_trigger_pending_event(
+	struct psi_trigger *trigger, bool value)
+{
+	trigger->pending_event = value;
+}
+
+u32 rust_helper_sched_psi_trigger_aggregator(const struct psi_trigger *trigger)
+{
+	return trigger->aggregator;
+}
+
+void rust_helper_sched_psi_set_trigger_aggregator(struct psi_trigger *trigger,
+						  u32 aggregator)
+{
+	trigger->aggregator = aggregator;
+}
+
+void rust_helper_sched_psi_notify_kernfs(struct kernfs_open_file *of)
+{
+	kernfs_notify(of->kn);
+}
+
+void rust_helper_sched_psi_wake_event_wait(struct psi_trigger *trigger)
+{
+	wake_up_interruptible(&trigger->event_wait);
+}
+
+void rust_helper_sched_psi_kernfs_poll(struct kernfs_open_file *of,
+				       struct poll_table_struct *wait)
+{
+	kernfs_generic_poll(of, wait);
+}
+
+void rust_helper_sched_psi_poll_event_wait(struct file *file,
+					   struct psi_trigger *trigger,
+					   struct poll_table_struct *wait)
+{
+	poll_wait(file, &trigger->event_wait, wait);
+}
+
+struct psi_trigger *rust_helper_sched_psi_rcu_access_trigger(void **trigger_ptr)
+{
+	/* Pairs with the release store that publishes a trigger. */
+	return smp_load_acquire(trigger_ptr);
+}
+
+u64 rust_helper_sched_psi_window_size(const struct psi_window *window)
+{
+	return window->size;
+}
+
+void rust_helper_sched_psi_set_window_size(struct psi_window *window, u64 value)
+{
+	window->size = value;
+}
+
+u64 rust_helper_sched_psi_window_start_time(const struct psi_window *window)
+{
+	return window->start_time;
+}
+
+void rust_helper_sched_psi_set_window_start_time(struct psi_window *window,
+						 u64 value)
+{
+	window->start_time = value;
+}
+
+u64 rust_helper_sched_psi_window_start_value(const struct psi_window *window)
+{
+	return window->start_value;
+}
+
+void rust_helper_sched_psi_set_window_start_value(struct psi_window *window,
+						  u64 value)
+{
+	window->start_value = value;
+}
+
+u64 rust_helper_sched_psi_window_prev_growth(const struct psi_window *window)
+{
+	return window->prev_growth;
+}
+
+void rust_helper_sched_psi_set_window_prev_growth(struct psi_window *window,
+						  u64 value)
+{
+	window->prev_growth = value;
+}
+
+struct psi_group *rust_helper_sched_psi_alloc_group(void)
+{
+	return kzalloc_obj(struct psi_group);
+}
+
+void rust_helper_sched_psi_free_group(struct psi_group *group)
+{
+	kfree(group);
+}
+
+struct psi_group_cpu __percpu *rust_helper_sched_psi_alloc_group_pcpu(void)
+{
+	return alloc_percpu(struct psi_group_cpu);
+}
+
+void rust_helper_sched_psi_free_group_pcpu(struct psi_group_cpu __percpu *pcpu)
+{
+	free_percpu(pcpu);
+}
+
+struct task_struct *rust_helper_sched_psi_current_task(void)
+{
+	return current;
+}
+
+pid_t rust_helper_sched_psi_task_pid(const struct task_struct *task)
+{
+	return task->pid;
+}
+
+int rust_helper_sched_psi_task_cpu(const struct task_struct *task)
+{
+	return task_cpu(task);
+}
+
+unsigned int rust_helper_sched_psi_task_flags(const struct task_struct *task)
+{
+	return task->flags;
+}
+
+int rust_helper_sched_psi_task_psi_flags(const struct task_struct *task)
+{
+	return task->psi_flags;
+}
+
+void rust_helper_sched_psi_set_task_psi_flags(struct task_struct *task,
+					      int flags)
+{
+	task->psi_flags = flags;
+}
+
+bool rust_helper_sched_psi_task_in_memstall(const struct task_struct *task)
+{
+	return task->in_memstall;
+}
+
+void rust_helper_sched_psi_set_task_in_memstall(struct task_struct *task,
+						bool value)
+{
+	task->in_memstall = value;
+}
+
+bool rust_helper_sched_psi_task_in_iowait(const struct task_struct *task)
+{
+	return task->in_iowait;
+}
+
+struct cgroup *rust_helper_sched_psi_task_dfl_cgroup(struct task_struct *task)
+{
+	return task_dfl_cgroup(task);
+}
+
+unsigned long rust_helper_sched_psi_cgroup_ino(struct cgroup *cgroup)
+{
+	return cgroup_ino(cgroup);
+}
+
+struct psi_group *rust_helper_sched_psi_cgroup_psi(const struct cgroup *cgroup)
+{
+	return cgroup->psi;
+}
+
+void rust_helper_sched_psi_set_cgroup_psi(struct cgroup *cgroup,
+					  struct psi_group *group)
+{
+	cgroup->psi = group;
+}
+
+struct cgroup *rust_helper_sched_psi_cgroup_parent(struct cgroup *cgroup)
+{
+	return cgroup_parent(cgroup);
+}
+
+void rust_helper_sched_psi_assign_task_cgroups(struct task_struct *task,
+					       struct css_set *to)
+{
+	rcu_assign_pointer(task->cgroups, to);
+}
+
+bool rust_helper_sched_psi_wq_last_func_is(
+	const struct task_struct *task, void (*function)(struct work_struct *))
+{
+	return wq_worker_last_func((struct task_struct *)task) == function;
+}
+
+struct rq *rust_helper_sched_psi_task_rq_lock(struct task_struct *task,
+					      struct rq_flags *flags)
+{
+	return task_rq_lock(task, flags);
+}
+
+void rust_helper_sched_psi_task_rq_unlock(struct rq *rq,
+					  struct task_struct *task,
+					  struct rq_flags *flags)
+{
+	task_rq_unlock(rq, task, flags);
+}
+
+struct rq *rust_helper_sched_psi_this_rq_lock_irq(struct rq_flags *flags)
+{
+	return this_rq_lock_irq(flags);
+}
+
+void rust_helper_sched_psi_rq_unlock_irq(struct rq *rq, struct rq_flags *flags)
+{
+	rq_unlock_irq(rq, flags);
+}
+
+struct rq *rust_helper_sched_psi_cpu_rq_lock_irq(int cpu,
+						 struct rq_flags *flags)
+{
+	struct rq *rq = cpu_rq(cpu);
+
+	rq_lock_irq(rq, flags);
+	return rq;
+}
+
+void rust_helper_sched_psi_assert_cpu_rq_held(int cpu)
+{
+	lockdep_assert_rq_held(cpu_rq(cpu));
+}
+
+void rust_helper_sched_psi_assert_rq_held(struct rq *rq)
+{
+	lockdep_assert_rq_held(rq);
+}
+
+struct task_struct *rust_helper_sched_psi_cpu_curr(int cpu)
+{
+	return cpu_curr(cpu);
+}
+
+void rust_helper_sched_psi_report_task_underflow(
+	const struct psi_group_cpu *groupc, int cpu, unsigned int index,
+	unsigned int clear, unsigned int set)
+{
+	printk_deferred(
+		KERN_ERR
+		"psi: task underflow! cpu=%d t=%u tasks=[%u %u %u %u] clear=%x set=%x\n",
+		cpu, index, groupc->tasks[0], groupc->tasks[1],
+		groupc->tasks[2], groupc->tasks[3], clear, set);
+}
+
+void rust_helper_sched_psi_report_task_mismatch(const struct task_struct *task,
+						int clear, int set)
+{
+	printk_deferred(
+		KERN_ERR
+		"psi: inconsistent task state! task=%d:%s cpu=%d psi_flags=%x clear=%x set=%x\n",
+		task->pid, task->comm, task_cpu(task), task->psi_flags, clear,
+		set);
+}
+
+void rust_helper_sched_psi_warn_trigger_leak(void)
+{
+	WARN_ONCE(1, "psi: trigger leak\n");
+}
+
+bool rust_helper_sched_psi_file_sys_resource(const struct file *file)
+{
+	return cap_raised(file->f_cred->cap_effective, CAP_SYS_RESOURCE);
+}
+
+int rust_helper_sched_psi_parse_trigger(const char *buffer, u32 *threshold_us,
+					u32 *window_us, bool *full)
+{
+	if (sscanf(buffer, "some %u %u", threshold_us, window_us) == 2) {
+		*full = false;
+		return 1;
+	}
+
+	if (sscanf(buffer, "full %u %u", threshold_us, window_us) == 2) {
+		*full = true;
+		return 1;
+	}
+
+	return 0;
+}
+
+void rust_helper_sched_psi_seq_show_line(struct seq_file *m, const char *name,
+					 const unsigned long avg[3], u64 total)
+{
+	seq_printf(
+		m,
+		"%s avg10=%lu.%02lu avg60=%lu.%02lu avg300=%lu.%02lu total=%llu\n",
+		name, LOAD_INT(avg[0]), LOAD_FRAC(avg[0]), LOAD_INT(avg[1]),
+		LOAD_FRAC(avg[1]), LOAD_INT(avg[2]), LOAD_FRAC(avg[2]), total);
+}
+
+#endif /* CONFIG_RUST_SCHED_PSI_STATE */
+
+EXPORT_SYMBOL_GPL(psi_memstall_enter);
+EXPORT_SYMBOL_GPL(psi_memstall_leave);
 
 #ifdef CONFIG_PROC_FS
 static int psi_io_show(struct seq_file *m, void *v)

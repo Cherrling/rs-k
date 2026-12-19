@@ -2909,3 +2909,95 @@ all 13 remain unexported, the 155 active helpers and documented KUnit
 isolation form the complete new C boundary, Fallback, non-direct KASAN, and
 C-only retain complete implementations, and the symbol, disassembly, ABI,
 focused, adjacent, diagnostic, documentation, lint, and startup gates pass.
+
+Native scheduler pressure stall information state
+-------------------------------------------------
+
+:doc:`native-wave7-sched-psi-state` directly defines ``psi_init()``,
+``psi_task_change()``, ``psi_task_switch()``,
+``psi_account_irqtime()``, ``psi_memstall_enter()``,
+``psi_memstall_leave()``, ``psi_cgroup_alloc()``,
+``psi_cgroup_free()``, ``cgroup_move_task()``,
+``psi_cgroup_restart()``, ``psi_show()``,
+``psi_trigger_create_rtpoll_worker()``, ``psi_trigger_create()``,
+``psi_trigger_destroy()``, and ``psi_trigger_poll()``.
+
+Rust owns PSI task classification, per-CPU sampling, weighted aggregation,
+running averages, trigger windows, trigger admission and rate limiting,
+trigger lifetime, RT polling, rollback, and completion order.
+The two memory-stall entries preserve GPL exports.
+The other 13 entries remain unexported.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - Shared PSI, scheduler, cgroup, task, work, timer, wait, trigger, and
+       window layouts
+     - C shared layouts, generated bindings, explicit numeric projections,
+       and object sizes
+     - Retained layouts preserve the PSI and scheduler ABI. Rust owns state
+       classification, arithmetic, transition decisions, and publication
+       order.
+     - object audits, focused KUnit, four-worker runs, KASAN Native, KCSAN,
+       PREEMPT_RT lockdep, and final startup.
+   * - Seqcounts, PSI locks, and runqueue serialization
+     - C per-CPU seqcounts, average and RT polling mutexes, runqueue locks,
+       and interrupt flags
+     - Retained primitives preserve interrupt state, lock classes, and
+       serialized snapshots. Rust owns coherent read-retry, write ordering,
+       group traversal, and mask publication.
+     - switch and memstall tests, concurrent workers, KASAN Native, KCSAN,
+       lockdep, and strict frame audits.
+   * - Scheduler, clock, CPU, task, and cgroup queries
+     - C clock conversion, CPU enumeration, static keys, task flags and
+       groups, IRQ time, current CPU, and cgroup hierarchy queries
+     - Retained queries preserve architecture time, static branches, and
+       shared task and cgroup access. Rust owns periods, deltas, masks,
+       parent walks, and admission.
+     - classification, window, average, trigger, cgroup, memstall, and
+       startup audits.
+   * - Allocation, workqueues, timers, kthreads, waitqueues, and RCU
+     - C group, per-CPU, and trigger allocation, delayed work, timers,
+       kthread creation and stop, event waits, RCU publication, and callback
+       recovery
+     - Retained primitives preserve storage ownership, callback ABI, worker
+       publication, timer cancellation, and deferred release. Rust owns
+       allocation rollback, linking, counts, compensation, and final stop.
+     - trigger lifecycle, destruction, concurrent workers, KASAN Native,
+       KCSAN, PREEMPT_RT lockdep, and final startup.
+   * - Parsing, formatting, diagnostics, fallback, helpers, and KUnit
+       isolation
+     - C user parsing, seq output, warning helpers, 174 narrow helpers,
+       complete fallback bodies, and the KUnit harness
+     - Retained operations preserve user ABI, diagnostics, complete fallback
+       and C-only paths, and test isolation. Rust owns trigger plans, event
+       decisions, and final results.
+     - eight builds, strict frames, object and export audits, six
+       external-module probes, focused and adjacent tests, negative gate
+       checks, disassembly, and startup audits.
+
+Risk: A task-state defect can apply the wrong on-CPU mask, double count a
+shared group, publish a switch half way, or omit a parent. A sampling defect
+can read an incoherent CPU snapshot, choose the wrong non-idle weight, or
+avoid rescheduling an active group. An average defect can lose missed decay
+periods, clamp an integer at the wrong width, or publish the next update
+early. A trigger defect can admit an invalid window, fire inside the rate
+limit, lose an event wake, leak an RT worker, or free a trigger before RCU
+readers finish. A cgroup defect can publish a group before initialization,
+move a task without clearing old accounting, or free per-CPU storage while
+teardown still uses it.
+
+Exit condition: Remove a row when Rust can own the named layout, seqcount,
+lock, query, allocation, workqueue, timer, kthread, waitqueue, RCU section,
+callback, parsing step, or diagnostic without an opaque projection or
+unguarded shared access. This package exits only when Native, KASAN Native,
+KCSAN, PREEMPT_RT, and Production directly define all 15 entries, the two
+memory-stall entries preserve GPL exports, the other 13 remain unexported,
+the 174 active helpers and documented KUnit isolation form the complete new
+C boundary, Fallback, non-direct KASAN, and C-only retain complete
+implementations, and the symbol, disassembly, ABI, focused, adjacent,
+diagnostic, documentation, lint, and startup gates pass.
