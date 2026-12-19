@@ -1202,6 +1202,12 @@ void rust_sched_pelt_state_test_observe_all(void);
 
 #endif /* CONFIG_RUST_SCHED_IDLE_STATE */
 
+#ifdef CONFIG_RUST_SCHED_DL_BANDWIDTH_STATE
+
+#include <linux/sched-dl-bandwidth-state-rust.h>
+
+#endif /* CONFIG_RUST_SCHED_DL_BANDWIDTH_STATE */
+
 #ifdef CONFIG_RUST_SCHED_FAIR_WAKE_AFFINE
 
 #define RUST_SCHED_FAIR_WAKE_STAGE_ENTRY 0

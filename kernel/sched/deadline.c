@@ -171,7 +171,8 @@ static inline unsigned long dl_bw_capacity(int i)
 	}
 }
 
-bool dl_bw_visited(int cpu, u64 cookie)
+#ifndef CONFIG_RUST_SCHED_DL_BANDWIDTH_STATE
+bool __used dl_bw_visited(int cpu, u64 cookie)
 {
 	struct root_domain *rd = cpu_rq(cpu)->rd;
 
@@ -181,6 +182,7 @@ bool dl_bw_visited(int cpu, u64 cookie)
 	rd->visit_cookie = cookie;
 	return false;
 }
+#endif /* !CONFIG_RUST_SCHED_DL_BANDWIDTH_STATE */
 
 static inline
 void __dl_update(struct dl_bw *dl_b, s64 bw)
@@ -407,7 +409,9 @@ static void __dl_clear_params(struct sched_dl_entity *dl_se);
  * up, and checks if the task is still in the "ACTIVE non contending"
  * state or not (in the second case, it updates running_bw).
  */
-static void task_non_contending(struct sched_dl_entity *dl_se, bool dl_task)
+#ifndef CONFIG_RUST_SCHED_DL_BANDWIDTH_STATE
+static __used void task_non_contending(struct sched_dl_entity *dl_se,
+				       bool dl_task)
 {
 	struct hrtimer *timer = &dl_se->inactive_timer;
 	struct rq *rq = rq_of_dl_se(dl_se);
@@ -470,8 +474,10 @@ static void task_non_contending(struct sched_dl_entity *dl_se, bool dl_task)
 
 	hrtimer_start(timer, ns_to_ktime(zerolag_time), HRTIMER_MODE_REL_HARD);
 }
+#endif /* !CONFIG_RUST_SCHED_DL_BANDWIDTH_STATE */
 
-static void task_contending(struct sched_dl_entity *dl_se, int flags)
+#ifndef CONFIG_RUST_SCHED_DL_BANDWIDTH_STATE
+static __used void task_contending(struct sched_dl_entity *dl_se, int flags)
 {
 	struct dl_rq *dl_rq = dl_rq_of_se(dl_se);
 
@@ -506,15 +512,19 @@ static void task_contending(struct sched_dl_entity *dl_se, int flags)
 		add_running_bw(dl_se, dl_rq);
 	}
 }
+#endif /* !CONFIG_RUST_SCHED_DL_BANDWIDTH_STATE */
 
 static inline int is_leftmost(struct sched_dl_entity *dl_se, struct dl_rq *dl_rq)
 {
 	return rb_first_cached(&dl_rq->root) == &dl_se->rb_node;
 }
 
+#ifndef CONFIG_RUST_SCHED_DL_BANDWIDTH_STATE
 static void init_dl_rq_bw_ratio(struct dl_rq *dl_rq);
+#endif
 
-void init_dl_bw(struct dl_bw *dl_b)
+#ifndef CONFIG_RUST_SCHED_DL_BANDWIDTH_STATE
+void __used init_dl_bw(struct dl_bw *dl_b)
 {
 	raw_spin_lock_init(&dl_b->lock);
 	if (global_rt_runtime() == RUNTIME_INF)
@@ -523,6 +533,7 @@ void init_dl_bw(struct dl_bw *dl_b)
 		dl_b->bw = to_ratio(global_rt_period(), global_rt_runtime());
 	dl_b->total_bw = 0;
 }
+#endif /* !CONFIG_RUST_SCHED_DL_BANDWIDTH_STATE */
 
 void init_dl_rq(struct dl_rq *dl_rq)
 {
@@ -723,14 +734,17 @@ static struct rq *dl_task_offline_migration(struct rq *rq, struct task_struct *p
 	return later_rq;
 }
 
+#ifndef CONFIG_RUST_SCHED_DL_BANDWIDTH_STATE
 static void
 enqueue_dl_entity(struct sched_dl_entity *dl_se, int flags);
 static void enqueue_task_dl(struct rq *rq, struct task_struct *p, int flags);
 static void dequeue_dl_entity(struct sched_dl_entity *dl_se, int flags);
+#endif
 static void wakeup_preempt_dl(struct rq *rq, struct task_struct *p, int flags);
 
-static inline void replenish_dl_new_period(struct sched_dl_entity *dl_se,
-					    struct rq *rq)
+#ifndef CONFIG_RUST_SCHED_DL_BANDWIDTH_STATE
+static __used void replenish_dl_new_period(struct sched_dl_entity *dl_se,
+					   struct rq *rq)
 {
 	/* for non-boosted task, pi_of(dl_se) == dl_se */
 	dl_se->deadline = rq_clock(rq) + pi_of(dl_se)->dl_deadline;
@@ -746,6 +760,7 @@ static inline void replenish_dl_new_period(struct sched_dl_entity *dl_se,
 	}
 	trace_sched_dl_replenish_tp(dl_se, cpu_of(rq), dl_get_type(dl_se, rq));
 }
+#endif /* !CONFIG_RUST_SCHED_DL_BANDWIDTH_STATE */
 
 /*
  * We are being explicitly informed that a new instance is starting,
@@ -759,7 +774,8 @@ static inline void replenish_dl_new_period(struct sched_dl_entity *dl_se,
  * one, and to (try to!) reconcile itself with its own scheduling
  * parameters.
  */
-static inline void setup_new_dl_entity(struct sched_dl_entity *dl_se)
+#ifndef CONFIG_RUST_SCHED_DL_BANDWIDTH_STATE
+static __used void setup_new_dl_entity(struct sched_dl_entity *dl_se)
 {
 	struct dl_rq *dl_rq = dl_rq_of_se(dl_se);
 	struct rq *rq = rq_of_dl_rq(dl_rq);
@@ -782,9 +798,12 @@ static inline void setup_new_dl_entity(struct sched_dl_entity *dl_se)
 	 */
 	replenish_dl_new_period(dl_se, rq);
 }
+#endif /* !CONFIG_RUST_SCHED_DL_BANDWIDTH_STATE */
 
+#ifndef CONFIG_RUST_SCHED_DL_BANDWIDTH_STATE
 static int start_dl_timer(struct sched_dl_entity *dl_se);
 static bool dl_entity_overflow(struct sched_dl_entity *dl_se, u64 t);
+#endif
 
 /*
  * Pure Earliest Deadline First (EDF) scheduling does not deal with the
@@ -804,7 +823,8 @@ static bool dl_entity_overflow(struct sched_dl_entity *dl_se, u64 t);
  * could happen are, typically, a entity voluntarily trying to overcome its
  * runtime, or it just underestimated it during sched_setattr().
  */
-static void replenish_dl_entity(struct sched_dl_entity *dl_se)
+#ifndef CONFIG_RUST_SCHED_DL_BANDWIDTH_STATE
+static __used void replenish_dl_entity(struct sched_dl_entity *dl_se)
 {
 	struct dl_rq *dl_rq = dl_rq_of_se(dl_se);
 	struct rq *rq = rq_of_dl_rq(dl_rq);
@@ -900,6 +920,7 @@ static void replenish_dl_entity(struct sched_dl_entity *dl_se)
 		}
 	}
 }
+#endif /* !CONFIG_RUST_SCHED_DL_BANDWIDTH_STATE */
 
 /*
  * Here we check if --at time t-- an entity (which is probably being
@@ -925,7 +946,8 @@ static void replenish_dl_entity(struct sched_dl_entity *dl_se)
  * task with deadline equal to period this is the same of using
  * dl_period instead of dl_deadline in the equation above.
  */
-static bool dl_entity_overflow(struct sched_dl_entity *dl_se, u64 t)
+#ifndef CONFIG_RUST_SCHED_DL_BANDWIDTH_STATE
+static __used bool dl_entity_overflow(struct sched_dl_entity *dl_se, u64 t)
 {
 	u64 left, right;
 
@@ -953,6 +975,7 @@ static bool dl_entity_overflow(struct sched_dl_entity *dl_se, u64 t)
 
 	return dl_time_before(right, left);
 }
+#endif /* !CONFIG_RUST_SCHED_DL_BANDWIDTH_STATE */
 
 /*
  * Revised wakeup rule [1]: For self-suspending tasks, rather then
@@ -972,8 +995,9 @@ static bool dl_entity_overflow(struct sched_dl_entity *dl_se, u64 t)
  * [1] Luca Abeni, Giuseppe Lipari, and Juri Lelli. 2015. Constant
  * bandwidth server revisited. SIGBED Rev. 11, 4 (January 2015), 19-24.
  */
-static void
-update_dl_revised_wakeup(struct sched_dl_entity *dl_se, struct rq *rq)
+#ifndef CONFIG_RUST_SCHED_DL_BANDWIDTH_STATE
+static __used void update_dl_revised_wakeup(struct sched_dl_entity *dl_se,
+					    struct rq *rq)
 {
 	u64 laxity = dl_se->deadline - rq_clock(rq);
 
@@ -987,6 +1011,7 @@ update_dl_revised_wakeup(struct sched_dl_entity *dl_se, struct rq *rq)
 
 	dl_se->runtime = (dl_se->dl_density * laxity) >> BW_SHIFT;
 }
+#endif /* !CONFIG_RUST_SCHED_DL_BANDWIDTH_STATE */
 
 /*
  * When a deadline entity is placed in the runqueue, its runtime and deadline
@@ -1018,7 +1043,8 @@ update_dl_revised_wakeup(struct sched_dl_entity *dl_se, struct rq *rq)
  * Please refer to the comments update_dl_revised_wakeup() function to find
  * more about the Revised CBS rule.
  */
-static void update_dl_entity(struct sched_dl_entity *dl_se)
+#ifndef CONFIG_RUST_SCHED_DL_BANDWIDTH_STATE
+static __used void update_dl_entity(struct sched_dl_entity *dl_se)
 {
 	struct rq *rq = rq_of_dl_se(dl_se);
 
@@ -1051,11 +1077,14 @@ static void update_dl_entity(struct sched_dl_entity *dl_se)
 		}
 	}
 }
+#endif /* !CONFIG_RUST_SCHED_DL_BANDWIDTH_STATE */
 
-static inline u64 dl_next_period(struct sched_dl_entity *dl_se)
+#ifndef CONFIG_RUST_SCHED_DL_BANDWIDTH_STATE
+static __used u64 dl_next_period(struct sched_dl_entity *dl_se)
 {
 	return dl_se->deadline - dl_se->dl_deadline + dl_se->dl_period;
 }
+#endif /* !CONFIG_RUST_SCHED_DL_BANDWIDTH_STATE */
 
 /*
  * If the entity depleted all its runtime, and if we want it to sleep
@@ -1067,7 +1096,8 @@ static inline u64 dl_next_period(struct sched_dl_entity *dl_se)
  * actually started or not (i.e., the replenishment instant is in
  * the future or in the past).
  */
-static int start_dl_timer(struct sched_dl_entity *dl_se)
+#ifndef CONFIG_RUST_SCHED_DL_BANDWIDTH_STATE
+static __used int start_dl_timer(struct sched_dl_entity *dl_se)
 {
 	struct hrtimer *timer = &dl_se->dl_timer;
 	struct dl_rq *dl_rq = dl_rq_of_se(dl_se);
@@ -1125,6 +1155,7 @@ static int start_dl_timer(struct sched_dl_entity *dl_se)
 
 	return 1;
 }
+#endif /* !CONFIG_RUST_SCHED_DL_BANDWIDTH_STATE */
 
 static void __push_dl_task(struct rq *rq, struct rq_flags *rf)
 {
@@ -1336,7 +1367,8 @@ static void init_dl_task_timer(struct sched_dl_entity *dl_se)
  * task and set the replenishing timer to the begin of the next period,
  * unless it is boosted.
  */
-static inline void dl_check_constrained_dl(struct sched_dl_entity *dl_se)
+#ifndef CONFIG_RUST_SCHED_DL_BANDWIDTH_STATE
+static __used void dl_check_constrained_dl(struct sched_dl_entity *dl_se)
 {
 	struct rq *rq = rq_of_dl_se(dl_se);
 
@@ -1350,12 +1382,14 @@ static inline void dl_check_constrained_dl(struct sched_dl_entity *dl_se)
 			dl_se->runtime = 0;
 	}
 }
+#endif /* !CONFIG_RUST_SCHED_DL_BANDWIDTH_STATE */
 
-static
-int dl_runtime_exceeded(struct sched_dl_entity *dl_se)
+#ifndef CONFIG_RUST_SCHED_DL_BANDWIDTH_STATE
+static __used int dl_runtime_exceeded(struct sched_dl_entity *dl_se)
 {
 	return (dl_se->runtime <= 0);
 }
+#endif /* !CONFIG_RUST_SCHED_DL_BANDWIDTH_STATE */
 
 /*
  * This function implements the GRUB accounting rule. According to the
@@ -1422,7 +1456,9 @@ s64 dl_scaled_delta_exec(struct rq *rq, struct sched_dl_entity *dl_se, s64 delta
 static inline void
 update_stats_dequeue_dl(struct dl_rq *dl_rq, struct sched_dl_entity *dl_se, int flags);
 
-static void update_curr_dl_se(struct rq *rq, struct sched_dl_entity *dl_se, s64 delta_exec)
+#ifndef CONFIG_RUST_SCHED_DL_BANDWIDTH_STATE
+static __used void
+update_curr_dl_se(struct rq *rq, struct sched_dl_entity *dl_se, s64 delta_exec)
 {
 	bool idle = idle_rq(rq);
 	s64 scaled_delta_exec;
@@ -1575,6 +1611,7 @@ throttle:
 	}
 #endif /* CONFIG_RT_GROUP_SCHED */
 }
+#endif /* !CONFIG_RUST_SCHED_DL_BANDWIDTH_STATE */
 
 /*
  * In the non-defer mode, the idle time is not accounted, as the
@@ -2134,7 +2171,8 @@ int dl_server_swap_bw(struct sched_dl_entity *detach_se,
  * Update the current task's runtime statistics (provided it is still
  * a -deadline task and has not been removed from the dl_rq).
  */
-static void update_curr_dl(struct rq *rq)
+#ifndef CONFIG_RUST_SCHED_DL_BANDWIDTH_STATE
+static __used void update_curr_dl(struct rq *rq)
 {
 	struct task_struct *donor = rq->donor;
 	struct sched_dl_entity *dl_se = &donor->dl;
@@ -2154,6 +2192,7 @@ static void update_curr_dl(struct rq *rq)
 	delta_exec = update_curr_common(rq);
 	update_curr_dl_se(rq, dl_se, delta_exec);
 }
+#endif /* !CONFIG_RUST_SCHED_DL_BANDWIDTH_STATE */
 
 static enum hrtimer_restart inactive_task_timer(struct hrtimer *timer)
 {
@@ -2387,8 +2426,8 @@ static void __dequeue_dl_entity(struct sched_dl_entity *dl_se)
 	dec_dl_tasks(dl_se, dl_rq);
 }
 
-static void
-enqueue_dl_entity(struct sched_dl_entity *dl_se, int flags)
+#ifndef CONFIG_RUST_SCHED_DL_BANDWIDTH_STATE
+static __used void enqueue_dl_entity(struct sched_dl_entity *dl_se, int flags)
 {
 	WARN_ON_ONCE(on_dl_rq(dl_se));
 
@@ -2466,8 +2505,10 @@ enqueue_dl_entity(struct sched_dl_entity *dl_se, int flags)
 
 	__enqueue_dl_entity(dl_se);
 }
+#endif /* !CONFIG_RUST_SCHED_DL_BANDWIDTH_STATE */
 
-static void dequeue_dl_entity(struct sched_dl_entity *dl_se, int flags)
+#ifndef CONFIG_RUST_SCHED_DL_BANDWIDTH_STATE
+static __used void dequeue_dl_entity(struct sched_dl_entity *dl_se, int flags)
 {
 	__dequeue_dl_entity(dl_se);
 
@@ -2490,8 +2531,11 @@ static void dequeue_dl_entity(struct sched_dl_entity *dl_se, int flags)
 	if (flags & DEQUEUE_SLEEP)
 		task_non_contending(dl_se, true);
 }
+#endif /* !CONFIG_RUST_SCHED_DL_BANDWIDTH_STATE */
 
-static void enqueue_task_dl(struct rq *rq, struct task_struct *p, int flags)
+#ifndef CONFIG_RUST_SCHED_DL_BANDWIDTH_STATE
+static __used void enqueue_task_dl(struct rq *rq, struct task_struct *p,
+				   int flags)
 {
 	struct sched_dl_entity *dl_se = &p->dl;
 	struct dl_rq *dl_rq = &rq->dl;
@@ -2556,8 +2600,11 @@ static void enqueue_task_dl(struct rq *rq, struct task_struct *p, int flags)
 	if (!task_current(rq, p) && !dl_se->dl_throttled && p->nr_cpus_allowed > 1)
 		enqueue_pushable_dl_task(rq, p);
 }
+#endif /* !CONFIG_RUST_SCHED_DL_BANDWIDTH_STATE */
 
-static bool dequeue_task_dl(struct rq *rq, struct task_struct *p, int flags)
+#ifndef CONFIG_RUST_SCHED_DL_BANDWIDTH_STATE
+static __used bool dequeue_task_dl(struct rq *rq, struct task_struct *p,
+				   int flags)
 {
 	update_curr_dl(rq);
 
@@ -2570,6 +2617,7 @@ static bool dequeue_task_dl(struct rq *rq, struct task_struct *p, int flags)
 
 	return true;
 }
+#endif /* !CONFIG_RUST_SCHED_DL_BANDWIDTH_STATE */
 
 /*
  * Yield task semantic for -deadline tasks is:
@@ -2973,7 +3021,9 @@ static void put_prev_task_dl(struct rq *rq, struct task_struct *p, struct task_s
  * and everything must be accessed through the @rq and @curr passed in
  * parameters.
  */
-static void task_tick_dl(struct rq *rq, struct task_struct *p, int queued)
+#ifndef CONFIG_RUST_SCHED_DL_BANDWIDTH_STATE
+static __used void task_tick_dl(struct rq *rq, struct task_struct *p,
+				int queued)
 {
 	update_curr_dl(rq);
 
@@ -2987,6 +3037,7 @@ static void task_tick_dl(struct rq *rq, struct task_struct *p, int queued)
 	    is_leftmost(&p->dl, &rq->dl))
 		start_hrtick_dl(rq, &p->dl);
 }
+#endif /* !CONFIG_RUST_SCHED_DL_BANDWIDTH_STATE */
 
 static void task_fork_dl(struct task_struct *p)
 {
@@ -3781,7 +3832,8 @@ DEFINE_SCHED_CLASS(dl) = {
  */
 u64 dl_cookie;
 
-int sched_dl_global_validate(void)
+#ifndef CONFIG_RUST_SCHED_DL_BANDWIDTH_STATE
+int __used sched_dl_global_validate(void)
 {
 	u64 runtime = global_rt_runtime();
 	u64 period = global_rt_period();
@@ -3819,8 +3871,10 @@ next:
 
 	return ret;
 }
+#endif /* !CONFIG_RUST_SCHED_DL_BANDWIDTH_STATE */
 
-static void init_dl_rq_bw_ratio(struct dl_rq *dl_rq)
+#ifndef CONFIG_RUST_SCHED_DL_BANDWIDTH_STATE
+static __used void init_dl_rq_bw_ratio(struct dl_rq *dl_rq)
 {
 	if (global_rt_runtime() == RUNTIME_INF) {
 		dl_rq->bw_ratio = 1 << RATIO_SHIFT;
@@ -3832,8 +3886,10 @@ static void init_dl_rq_bw_ratio(struct dl_rq *dl_rq)
 			to_ratio(global_rt_period(), global_rt_runtime());
 	}
 }
+#endif /* !CONFIG_RUST_SCHED_DL_BANDWIDTH_STATE */
 
-void sched_dl_do_global(void)
+#ifndef CONFIG_RUST_SCHED_DL_BANDWIDTH_STATE
+void __used sched_dl_do_global(void)
 {
 	u64 new_bw = -1;
 	u64 cookie = ++dl_cookie;
@@ -3864,6 +3920,7 @@ void sched_dl_do_global(void)
 		rcu_read_unlock_sched();
 	}
 }
+#endif /* !CONFIG_RUST_SCHED_DL_BANDWIDTH_STATE */
 
 /*
  * We must be sure that accepting a new task (or allowing changing the
@@ -4139,8 +4196,9 @@ bool dl_param_changed(struct task_struct *p, const struct sched_attr *attr)
 	return false;
 }
 
-int dl_cpuset_cpumask_can_shrink(const struct cpumask *cur,
-				 const struct cpumask *trial)
+#ifndef CONFIG_RUST_SCHED_DL_BANDWIDTH_STATE
+int __used dl_cpuset_cpumask_can_shrink(const struct cpumask *cur,
+					const struct cpumask *trial)
 {
 	unsigned long flags, cap;
 	struct dl_bw *cur_dl_b;
@@ -4157,6 +4215,7 @@ int dl_cpuset_cpumask_can_shrink(const struct cpumask *cur,
 
 	return ret;
 }
+#endif /* !CONFIG_RUST_SCHED_DL_BANDWIDTH_STATE */
 
 enum dl_bw_request {
 	dl_bw_req_deactivate = 0,
@@ -4164,7 +4223,8 @@ enum dl_bw_request {
 	dl_bw_req_free
 };
 
-static int dl_bw_manage(enum dl_bw_request req, int cpu, u64 dl_bw)
+#ifndef CONFIG_RUST_SCHED_DL_BANDWIDTH_STATE
+static __used int dl_bw_manage(enum dl_bw_request req, int cpu, u64 dl_bw)
 {
 	unsigned long flags, cap;
 	struct dl_bw *dl_b;
@@ -4234,23 +4294,572 @@ static int dl_bw_manage(enum dl_bw_request req, int cpu, u64 dl_bw)
 
 	return overflow ? -EBUSY : 0;
 }
+#endif /* !CONFIG_RUST_SCHED_DL_BANDWIDTH_STATE */
 
-int dl_bw_deactivate(int cpu)
+#ifndef CONFIG_RUST_SCHED_DL_BANDWIDTH_STATE
+int __used dl_bw_deactivate(int cpu)
 {
 	return dl_bw_manage(dl_bw_req_deactivate, cpu, 0);
 }
+#endif /* !CONFIG_RUST_SCHED_DL_BANDWIDTH_STATE */
 
-int dl_bw_alloc(int cpu, u64 dl_bw)
+#ifndef CONFIG_RUST_SCHED_DL_BANDWIDTH_STATE
+int __used dl_bw_alloc(int cpu, u64 dl_bw)
 {
 	return dl_bw_manage(dl_bw_req_alloc, cpu, dl_bw);
 }
+#endif /* !CONFIG_RUST_SCHED_DL_BANDWIDTH_STATE */
 
-void dl_bw_free(int cpu, u64 dl_bw)
+#ifndef CONFIG_RUST_SCHED_DL_BANDWIDTH_STATE
+void __used dl_bw_free(int cpu, u64 dl_bw)
 {
 	dl_bw_manage(dl_bw_req_free, cpu, dl_bw);
 }
+#endif /* !CONFIG_RUST_SCHED_DL_BANDWIDTH_STATE */
 
 void print_dl_stats(struct seq_file *m, int cpu)
 {
 	print_dl_rq(m, cpu, &cpu_rq(cpu)->dl);
 }
+
+#ifdef CONFIG_RUST_SCHED_DL_BANDWIDTH_STATE
+
+struct root_domain *rust_helper_sched_dl_bw_root_of_cpu(int cpu)
+{
+	return cpu_rq(cpu)->rd;
+}
+
+struct dl_rq *rust_helper_sched_dl_bw_dl_rq(int cpu)
+{
+	return &cpu_rq(cpu)->dl;
+}
+
+struct dl_rq *
+rust_helper_sched_dl_bw_dl_rq_of_entity(const struct sched_dl_entity *dl_se)
+{
+	return dl_rq_of_se((struct sched_dl_entity *)dl_se);
+}
+
+struct rq *
+rust_helper_sched_dl_bw_rq_of_entity(const struct sched_dl_entity *dl_se)
+{
+	return rq_of_dl_se((struct sched_dl_entity *)dl_se);
+}
+
+void rust_helper_sched_dl_bw_set_rq_bw_ratio(struct dl_rq *dl_rq, u64 bw_ratio)
+{
+	dl_rq->bw_ratio = bw_ratio;
+}
+
+void rust_helper_sched_dl_bw_set_rq_max_bw(struct dl_rq *dl_rq, u64 max_bw)
+{
+	dl_rq->max_bw = max_bw;
+}
+
+void rust_helper_sched_dl_bw_set_rq_extra_bw(struct dl_rq *dl_rq, u64 extra_bw)
+{
+	dl_rq->extra_bw = extra_bw;
+}
+
+bool rust_helper_sched_dl_bw_is_boosted(const struct sched_dl_entity *dl_se)
+{
+	return is_dl_boosted((struct sched_dl_entity *)dl_se);
+}
+
+bool rust_helper_sched_dl_bw_is_special(const struct sched_dl_entity *dl_se)
+{
+	return dl_entity_is_special(dl_se);
+}
+
+bool rust_helper_sched_dl_bw_time_before(u64 a, u64 b)
+{
+	return dl_time_before(a, b);
+}
+
+u64 rust_helper_sched_dl_bw_rq_clock(struct rq *rq)
+{
+	return rq_clock(rq);
+}
+
+void rust_helper_sched_dl_bw_assert_rq_held(struct rq *rq)
+{
+	lockdep_assert_rq_held(rq);
+}
+
+int rust_helper_sched_dl_bw_nr_cpu_ids(void)
+{
+	return nr_cpu_ids;
+}
+
+bool rust_helper_sched_dl_bw_cpu_online(int cpu)
+{
+	return cpu_online(cpu);
+}
+
+bool rust_helper_sched_dl_bw_cpu_possible(int cpu)
+{
+	return cpu_possible(cpu);
+}
+
+int rust_helper_sched_dl_bw_cpus(int cpu)
+{
+	return dl_bw_cpus(cpu);
+}
+
+unsigned long rust_helper_sched_dl_bw_capacity(int cpu)
+{
+	return dl_bw_capacity(cpu);
+}
+
+unsigned long rust_helper_sched_dl_bw_cpu_capacity(int cpu)
+{
+	return arch_scale_cpu_capacity(cpu);
+}
+
+unsigned long
+rust_helper_sched_dl_bw_capacity_of_mask(const struct cpumask *mask)
+{
+	return __dl_bw_capacity(mask);
+}
+
+int rust_helper_sched_dl_bw_cpumask_any(const struct cpumask *mask)
+{
+	return cpumask_any(mask);
+}
+
+u64 rust_helper_sched_dl_bw_cap_scale(u64 value, unsigned long scale)
+{
+	return cap_scale(value, scale);
+}
+
+u64 rust_helper_sched_dl_bw_global_period(void)
+{
+	return global_rt_period();
+}
+
+u64 rust_helper_sched_dl_bw_global_runtime(void)
+{
+	return global_rt_runtime();
+}
+
+u64 rust_helper_sched_dl_bw_to_ratio(u64 period, u64 runtime)
+{
+	return to_ratio(period, runtime);
+}
+
+u64 rust_helper_sched_dl_bw_next_cookie(void)
+{
+	return ++dl_cookie;
+}
+
+u64 rust_helper_sched_dl_bw_server_read_bw(int cpu)
+{
+	return dl_server_read_bw(cpu);
+}
+
+u64 rust_helper_sched_dl_bw_root_visit_cookie(const struct root_domain *rd)
+{
+	return rd->visit_cookie;
+}
+
+void rust_helper_sched_dl_bw_set_root_visit_cookie(struct root_domain *rd,
+						   u64 cookie)
+{
+	rd->visit_cookie = cookie;
+}
+
+struct dl_bw *rust_helper_sched_dl_bw_of(int cpu)
+{
+	return dl_bw_of(cpu);
+}
+
+void rust_helper_sched_dl_bw_init_lock(struct dl_bw *dl_b)
+{
+	raw_spin_lock_init(&dl_b->lock);
+}
+
+void rust_helper_sched_dl_bw_lock_irqsave(struct dl_bw *dl_b,
+					  unsigned long *flags)
+{
+	unsigned long local;
+
+	raw_spin_lock_irqsave(&dl_b->lock, local);
+	*flags = local;
+}
+
+void rust_helper_sched_dl_bw_unlock_irqrestore(struct dl_bw *dl_b,
+					       unsigned long flags)
+{
+	raw_spin_unlock_irqrestore(&dl_b->lock, flags);
+}
+
+void rust_helper_sched_dl_bw_lock(struct dl_bw *dl_b)
+{
+	raw_spin_lock(&dl_b->lock);
+}
+
+void rust_helper_sched_dl_bw_unlock(struct dl_bw *dl_b)
+{
+	raw_spin_unlock(&dl_b->lock);
+}
+
+u64 rust_helper_sched_dl_bw_limit(const struct dl_bw *dl_b)
+{
+	return dl_b->bw;
+}
+
+u64 rust_helper_sched_dl_bw_total(const struct dl_bw *dl_b)
+{
+	return dl_b->total_bw;
+}
+
+void rust_helper_sched_dl_bw_set_limit(struct dl_bw *dl_b, u64 limit)
+{
+	dl_b->bw = limit;
+}
+
+void rust_helper_sched_dl_bw_set_total(struct dl_bw *dl_b, u64 total)
+{
+	dl_b->total_bw = total;
+}
+
+void rust_helper_sched_dl_bw_account_add(struct dl_bw *dl_b, u64 bw, int cpus)
+{
+	__dl_add(dl_b, bw, cpus);
+}
+
+void rust_helper_sched_dl_bw_account_sub(struct dl_bw *dl_b, u64 bw, int cpus)
+{
+	__dl_sub(dl_b, bw, cpus);
+}
+
+void rust_helper_sched_dl_bw_rcu_lock_sched(void)
+{
+	rcu_read_lock_sched();
+}
+
+void rust_helper_sched_dl_bw_rcu_unlock_sched(void)
+{
+	rcu_read_unlock_sched();
+}
+
+void rust_helper_sched_dl_bw_warn_once(bool condition)
+{
+	WARN_ON_ONCE(condition);
+}
+
+void rust_helper_sched_dl_bw_warn(bool condition)
+{
+	WARN_ON(condition);
+}
+
+void rust_helper_sched_dl_bw_print_deboost_missing(int pid)
+{
+	printk_deferred_once(
+		"sched: DL de-boosted task PID %d: REPLENISH flag missing\n",
+		pid);
+}
+
+void rust_helper_sched_dl_bw_print_replenish_lagged(void)
+{
+	printk_deferred_once("sched: DL replenish lagged too much\n");
+}
+
+void rust_helper_sched_dl_bw_trace_replenish(
+	const struct sched_dl_entity *dl_se, struct rq *rq)
+{
+	trace_sched_dl_replenish_tp((struct sched_dl_entity *)dl_se, cpu_of(rq),
+				    dl_get_type((struct sched_dl_entity *)dl_se,
+						rq));
+}
+
+void rust_helper_sched_dl_bw_trace_throttle(const struct sched_dl_entity *dl_se,
+					    struct rq *rq)
+{
+	trace_sched_dl_throttle_tp((struct sched_dl_entity *)dl_se, cpu_of(rq),
+				   dl_get_type((struct sched_dl_entity *)dl_se,
+					       rq));
+}
+
+void rust_helper_sched_dl_bw_trace_update(const struct sched_dl_entity *dl_se,
+					  struct rq *rq)
+{
+	trace_sched_dl_update_tp((struct sched_dl_entity *)dl_se, cpu_of(rq),
+				 dl_get_type((struct sched_dl_entity *)dl_se,
+					     rq));
+}
+
+struct task_struct *
+rust_helper_sched_dl_bw_task_of(const struct sched_dl_entity *dl_se)
+{
+	return dl_task_of((struct sched_dl_entity *)dl_se);
+}
+
+void rust_helper_sched_dl_bw_get_task(struct task_struct *p)
+{
+	get_task_struct(p);
+}
+
+bool rust_helper_sched_dl_bw_hrtimer_active(const struct hrtimer *timer)
+{
+	return hrtimer_active(timer);
+}
+
+bool rust_helper_sched_dl_bw_hrtimer_queued(const struct hrtimer *timer)
+{
+	return hrtimer_is_queued((struct hrtimer *)timer);
+}
+
+int rust_helper_sched_dl_bw_hrtimer_try_cancel(struct hrtimer *timer)
+{
+	return hrtimer_try_to_cancel(timer);
+}
+
+void rust_helper_sched_dl_bw_hrtimer_start_abs(struct hrtimer *timer,
+					       s64 expires)
+{
+	hrtimer_start(timer, ns_to_ktime(expires), HRTIMER_MODE_ABS_HARD);
+}
+
+void rust_helper_sched_dl_bw_start_inactive(struct sched_dl_entity *dl_se,
+					    s64 expires)
+{
+	hrtimer_start(&dl_se->inactive_timer, ns_to_ktime(expires),
+		      HRTIMER_MODE_REL_HARD);
+}
+
+s64 rust_helper_sched_dl_bw_now_ns(void)
+{
+	return ktime_to_ns(ktime_get());
+}
+
+s64 rust_helper_sched_dl_bw_ktime_us_delta(s64 left, s64 right)
+{
+	return ktime_us_delta((ktime_t)left, (ktime_t)right);
+}
+
+void rust_helper_sched_dl_bw_cancel_replenish(struct sched_dl_entity *dl_se)
+{
+	if (hrtimer_try_to_cancel(&dl_se->dl_timer) == 1 && !dl_server(dl_se))
+		put_task_struct(dl_task_of(dl_se));
+}
+
+void rust_helper_sched_dl_bw_cancel_inactive(struct sched_dl_entity *dl_se)
+{
+	if (hrtimer_try_to_cancel(&dl_se->inactive_timer) == 1 &&
+	    !dl_server(dl_se))
+		put_task_struct(dl_task_of(dl_se));
+}
+
+void rust_helper_sched_dl_bw_add_rq(struct sched_dl_entity *dl_se,
+				    struct dl_rq *dl_rq)
+{
+	add_rq_bw(dl_se, dl_rq);
+}
+
+void rust_helper_sched_dl_bw_sub_rq(struct sched_dl_entity *dl_se,
+				    struct dl_rq *dl_rq)
+{
+	sub_rq_bw(dl_se, dl_rq);
+}
+
+void rust_helper_sched_dl_bw_add_running(struct sched_dl_entity *dl_se,
+					 struct dl_rq *dl_rq)
+{
+	add_running_bw(dl_se, dl_rq);
+}
+
+void rust_helper_sched_dl_bw_sub_running(struct sched_dl_entity *dl_se,
+					 struct dl_rq *dl_rq)
+{
+	sub_running_bw(dl_se, dl_rq);
+}
+
+s64 rust_helper_sched_dl_bw_zerolag_point(const struct sched_dl_entity *dl_se)
+{
+	struct sched_dl_entity *entity = (struct sched_dl_entity *)dl_se;
+
+	return (s64)entity->deadline -
+	       div64_long((entity->runtime * entity->dl_period),
+			  entity->dl_runtime);
+}
+
+bool rust_helper_sched_dl_bw_on_dl_rq(const struct sched_dl_entity *dl_se)
+{
+	return on_dl_rq((struct sched_dl_entity *)dl_se);
+}
+
+void rust_helper_sched_dl_bw_enqueue_tree(struct sched_dl_entity *dl_se)
+{
+	__enqueue_dl_entity(dl_se);
+}
+
+void rust_helper_sched_dl_bw_dequeue_tree(struct sched_dl_entity *dl_se)
+{
+	__dequeue_dl_entity(dl_se);
+}
+
+void rust_helper_sched_dl_bw_stats_enqueue(struct dl_rq *dl_rq,
+					   struct sched_dl_entity *dl_se,
+					   int flags)
+{
+	update_stats_enqueue_dl(dl_rq, dl_se, flags);
+}
+
+void rust_helper_sched_dl_bw_stats_wait_start(struct dl_rq *dl_rq,
+					      struct sched_dl_entity *dl_se)
+{
+	update_stats_wait_start_dl(dl_rq, dl_se);
+}
+
+void rust_helper_sched_dl_bw_stats_dequeue(struct dl_rq *dl_rq,
+					   struct sched_dl_entity *dl_se,
+					   int flags)
+{
+	update_stats_dequeue_dl(dl_rq, dl_se, flags);
+}
+
+void rust_helper_sched_dl_bw_enqueue_pushable(struct rq *rq,
+					      struct task_struct *p)
+{
+	enqueue_pushable_dl_task(rq, p);
+}
+
+void rust_helper_sched_dl_bw_dequeue_pushable(struct rq *rq,
+					      struct task_struct *p)
+{
+	dequeue_pushable_dl_task(rq, p);
+}
+
+bool rust_helper_sched_dl_bw_dl_task(const struct task_struct *p)
+{
+	return dl_task((struct task_struct *)p);
+}
+
+bool rust_helper_sched_dl_bw_dl_prio(int prio)
+{
+	return dl_prio(prio);
+}
+
+void rust_helper_sched_dl_bw_check_schedstat_required(void)
+{
+	check_schedstat_required();
+}
+
+int rust_helper_sched_dl_bw_task_normal_prio(const struct task_struct *p)
+{
+	return p->normal_prio;
+}
+
+int rust_helper_sched_dl_bw_task_pid(const struct task_struct *p)
+{
+	return task_pid_nr((struct task_struct *)p);
+}
+
+bool rust_helper_sched_dl_bw_task_is_dead(const struct task_struct *p)
+{
+	return READ_ONCE(p->__state) == TASK_DEAD;
+}
+
+bool rust_helper_sched_dl_bw_task_on_rq_migrating(const struct task_struct *p)
+{
+	return task_on_rq_migrating((struct task_struct *)p);
+}
+
+bool rust_helper_sched_dl_bw_task_is_blocked(const struct task_struct *p)
+{
+	return task_is_blocked((struct task_struct *)p);
+}
+
+bool rust_helper_sched_dl_bw_task_is_current(struct rq *rq,
+					     const struct task_struct *p)
+{
+	return task_current(rq, (struct task_struct *)p);
+}
+
+int rust_helper_sched_dl_bw_task_cpu(const struct task_struct *p)
+{
+	return task_cpu((struct task_struct *)p);
+}
+
+int rust_helper_sched_dl_bw_task_nr_cpus_allowed(const struct task_struct *p)
+{
+	return p->nr_cpus_allowed;
+}
+
+struct task_struct *rust_helper_sched_dl_bw_rq_donor(struct rq *rq)
+{
+	return rq->donor;
+}
+
+struct sched_dl_entity *
+rust_helper_sched_dl_bw_task_dl_entity(struct task_struct *p)
+{
+	return &p->dl;
+}
+
+s64 rust_helper_sched_dl_bw_update_curr_common(struct rq *rq)
+{
+	return update_curr_common(rq);
+}
+
+bool rust_helper_sched_dl_bw_is_leftmost(const struct sched_dl_entity *dl_se,
+					 const struct dl_rq *dl_rq)
+{
+	return is_leftmost((struct sched_dl_entity *)dl_se,
+			   (struct dl_rq *)dl_rq);
+}
+
+bool rust_helper_sched_dl_bw_rq_curr_is(const struct dl_rq *dl_rq,
+					const struct sched_dl_entity *dl_se)
+{
+	return dl_rq->curr == dl_se;
+}
+
+bool rust_helper_sched_dl_bw_hrtick_enabled(const struct rq *rq)
+{
+	return hrtick_enabled_dl((struct rq *)rq);
+}
+
+void rust_helper_sched_dl_bw_start_hrtick(struct rq *rq,
+					  const struct sched_dl_entity *dl_se)
+{
+	start_hrtick_dl(rq, (struct sched_dl_entity *)dl_se);
+}
+
+void rust_helper_sched_dl_bw_update_dl_load_avg(struct rq *rq)
+{
+	update_dl_rq_load_avg(rq_clock_pelt(rq), rq, 1);
+}
+
+s64 rust_helper_sched_dl_bw_scale_delta(struct rq *rq,
+					struct sched_dl_entity *dl_se,
+					s64 delta_exec)
+{
+	return dl_scaled_delta_exec(rq, dl_se, delta_exec);
+}
+
+bool rust_helper_sched_dl_bw_rq_idle(const struct rq *rq)
+{
+	return idle_rq((struct rq *)rq);
+}
+
+void rust_helper_sched_dl_bw_rt_account(struct rq *rq, s64 delta_exec)
+{
+#ifdef CONFIG_RT_GROUP_SCHED
+	struct rt_rq *rt_rq = &rq->rt;
+
+	if (!rt_bandwidth_enabled())
+		return;
+
+	raw_spin_lock(&rt_rq->rt_runtime_lock);
+	if (sched_rt_bandwidth_account(rt_rq))
+		rt_rq->rt_time += delta_exec;
+	raw_spin_unlock(&rt_rq->rt_runtime_lock);
+#else
+	(void)rq;
+	(void)delta_exec;
+#endif
+}
+
+#endif /* CONFIG_RUST_SCHED_DL_BANDWIDTH_STATE */

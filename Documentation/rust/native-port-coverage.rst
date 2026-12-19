@@ -13795,6 +13795,70 @@ Native scheduler idle state
   fallbacks, and clean focused, adjacent, diagnostic, object, symbol, ABI,
   disassembly, documentation, and production-boot evidence.
 
+Native scheduler deadline bandwidth state
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-wave7-sched-dl-bandwidth-state`.
+
+  Rust directly defines ``dl_bw_visited()``, ``init_dl_bw()``,
+  ``sched_dl_global_validate()``, ``init_dl_rq_bw_ratio()``,
+  ``sched_dl_do_global()``, ``dl_cpuset_cpumask_can_shrink()``,
+  ``dl_bw_manage()``, ``dl_bw_deactivate()``, ``dl_bw_alloc()``,
+  ``dl_bw_free()``, ``replenish_dl_new_period()``,
+  ``setup_new_dl_entity()``, ``dl_entity_overflow()``,
+  ``replenish_dl_entity()``, ``update_dl_revised_wakeup()``,
+  ``update_dl_entity()``, ``dl_next_period()``, ``start_dl_timer()``,
+  ``dl_check_constrained_dl()``, ``dl_runtime_exceeded()``,
+  ``task_contending()``, ``task_non_contending()``,
+  ``enqueue_dl_entity()``, ``dequeue_dl_entity()``,
+  ``enqueue_task_dl()``, ``dequeue_task_dl()``, ``task_tick_dl()``,
+  ``update_curr_dl_se()``, and ``update_curr_dl()``. The module owns
+  root-domain validation and publication, admission and deactivation,
+  cpuset shrink checks, CBS replenishment, revised wakeup, deferred-server
+  state, constrained throttling, contention transitions, deadline-tree
+  ordering, execution accounting, throttle recovery, failure rollback, and
+  completion order.
+
+  C retains shared scheduler, task, runqueue, root-domain, deadline-entity,
+  and deadline-runqueue layouts, raw locks and scheduler RCU, bandwidth
+  arithmetic, deadline and pushable trees, hrtimers and task references,
+  runqueue clocks, statistics, tracepoints, CPU capacity and scaling, task
+  queries, architecture hooks, RT accounting, diagnostics, and complete
+  fallback bodies. This package adds 95 narrow helpers under
+  ``include/linux/sched-dl-bandwidth-state-rust.h``. It adds 13 Rust KUnit
+  observers outside the production helper count. Native, KASAN Native, KCSAN,
+  PREEMPT_RT, and Production Rust objects define all 29 entries. Their C
+  objects define none of the entries and exactly 95 helpers. Fallback,
+  non-direct KASAN, and C-only retain all 29 complete C implementations and
+  zero package helpers. All 29 entries remain unexported.
+
+  Test: Native, KASAN Native, KCSAN, and PREEMPT_RT with lockdep passed 88
+  focused cases across SMP1 and SMP4 without a diagnostic report. Temporary
+  Fallback and C-only configurations passed 12 applicable cases, and a
+  KASAN non-direct fallback configuration passed six additional cases.
+  The final adjacent scheduler matrix passed 216 cases across 20 suites.
+  All eight final configuration classes passed SMP1 and SMP4 startup checks
+  without KUnit auto-run. KASAN and KASAN Native passed strict 2048-byte
+  package frame limits, eight final builds passed with zero warnings, and the
+  object, export, KUnit isolation, external-module ABI, disassembly, and
+  seven negative gate checks passed.
+
+  Risk: A bandwidth defect can publish a limit before validation, skip a root
+  domain sharing a cookie, use the wrong capacity or CPU count, or return
+  success after an overflow. An admission defect can allocate before rollback,
+  fail to free on deactivation, or accept a last-CPU deactivation. A
+  replenishment defect can reset an armed reservation, advance a constrained
+  deadline incorrectly, zero runtime after a yield, or start a timer in the
+  past. An enqueue or contention defect can place a throttled entity on the
+  tree, restore bandwidth twice, start the inactive timer without a task
+  reference, or retain bandwidth after task exit. An accounting defect can
+  scale a server, throttle a special entity, skip overrun reporting, remove
+  the wrong tree entry, or omit rescheduling. The exit condition is 29 direct
+  unexported Rust definitions, no Native or Production C definitions, 95
+  documented active helpers, complete fallbacks, and clean focused, adjacent,
+  diagnostic, object, symbol, ABI, disassembly, documentation, and
+  production-boot evidence.
+
 Pending inventory
 -----------------
 

@@ -2706,3 +2706,107 @@ class, the 68 active helpers and documented KUnit isolation are the complete
 new C boundary, Fallback, non-direct KASAN, and C-only keep complete
 implementations, and the symbol, disassembly, ABI, focused, adjacent,
 diagnostic, documentation, and Production-boot gates pass.
+
+Native scheduler deadline bandwidth state
+-----------------------------------------
+
+:doc:`native-wave7-sched-dl-bandwidth-state` directly defines
+``dl_bw_visited()``, ``init_dl_bw()``,
+``sched_dl_global_validate()``, ``init_dl_rq_bw_ratio()``,
+``sched_dl_do_global()``, ``dl_cpuset_cpumask_can_shrink()``,
+``dl_bw_manage()``, ``dl_bw_deactivate()``, ``dl_bw_alloc()``,
+``dl_bw_free()``, ``replenish_dl_new_period()``,
+``setup_new_dl_entity()``, ``dl_entity_overflow()``,
+``replenish_dl_entity()``, ``update_dl_revised_wakeup()``,
+``update_dl_entity()``, ``dl_next_period()``, ``start_dl_timer()``,
+``dl_check_constrained_dl()``, ``dl_runtime_exceeded()``,
+``task_contending()``, ``task_non_contending()``,
+``enqueue_dl_entity()``, ``dequeue_dl_entity()``,
+``enqueue_task_dl()``, ``dequeue_task_dl()``, ``task_tick_dl()``,
+``update_curr_dl_se()``, and ``update_curr_dl()``.
+
+Rust owns root-domain validation and publication, admission and deactivation,
+cpuset shrink checks, CBS replenishment, revised wakeup, deferred-server state,
+constrained throttling, contention transitions, deadline-tree ordering,
+execution accounting, throttle recovery, failure rollback, and completion
+order.
+All 29 entries remain unexported.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - Scheduler, task, entity, and runqueue layouts
+     - C task, runqueue, root-domain, deadline-entity, deadline-runqueue, and
+       bandwidth layouts plus generated bindings
+     - Retained layouts preserve the shared scheduler ABI and generated Rust
+       bindings. Rust owns state-machine decisions and publication order.
+     - root bandwidth, cpuset, hotplug, replenishment, task transition,
+       diagnostic, four-worker, and object audits.
+   * - Locks, RCU, bandwidth arithmetic, and capacity scaling
+     - C raw bandwidth locks, scheduler RCU, root reservation arithmetic,
+       ratio operations, CPU capacity and scaling, root-domain lookup, and
+       bandwidth request constants
+     - Retained primitives preserve interrupt state, scheduler RCU, wrap-safe
+       bandwidth arithmetic, architecture capacity, and root-domain
+       accounting. Rust owns validation, overflow, allocation, deactivation,
+       and cpuset decisions.
+     - cpuset and hotplug plans, Scheduler RCU validation, KASAN Native, KCSAN,
+       PREEMPT_RT lockdep, and final startup.
+   * - Timers and task references
+     - C hrtimer queries, cancellation, startup, wall-clock conversion, task
+       references, and runqueue clocks
+     - Retained primitives preserve ktime conversion, hard timer modes,
+       callback reference balance, and locked runqueue time. Rust owns expiry
+       checks, deferred activation, reference acquisition, and recovery.
+     - replenishment plan, timer start, constrained throttle, direct rollback,
+       KASAN Native, KCSAN, PREEMPT_RT lockdep, four workers, and disassembly.
+   * - Trees, statistics, tracepoints, and scheduler callbacks
+     - C deadline and pushable trees, scheduler statistics, trace callbacks,
+       reschedule request, RT accounting, and tree helpers
+     - Retained operations preserve tree ABI, statistics side effects,
+       tracepoint ABI, rescheduling, and shared RT bandwidth policy. Rust owns
+       enqueue and dequeue ordering, throttle recovery, tree membership
+       decisions, and trace placement.
+     - enqueue and dequeue plans, real tasks, repeat and concurrent workers,
+       KASAN Native, KCSAN, PREEMPT_RT lockdep, and final startup.
+   * - Diagnostics and task-state projections
+     - C warning helpers, deferred printk callbacks, and task policy, priority,
+       PID, state, CPU, affinity, current, blocked, migration, and entity
+       projections
+     - Retained diagnostics and queries preserve warning and printk ABI, task
+       state access, and shared task layout. Rust owns invariant checks,
+       boost and de-boost branches, contention decisions, and recovery paths.
+     - direct rollback, 29-entry failure matrix, stage order, real deadline
+       workers, KASAN Native, KCSAN, PREEMPT_RT lockdep, and final startup.
+   * - Complete fallback, helper boundary, and KUnit isolation
+     - C complete fallback bodies, 95 narrow helpers, static KUnit harness,
+       and 13 Rust KUnit observers
+     - Rust directly defines all 29 entries with no module export. C retains
+       complete fallback and C-only paths, exactly 95 helpers, and an isolated
+       KUnit suite.
+     - eight builds, strict frame-limit builds, object and helper audits,
+       KUnit isolation, external-module probes, disassembly, focused tests,
+       adjacent tests, and negative gate records.
+
+Risk: A bandwidth defect can publish a limit before validation, skip a shared
+root domain, use the wrong capacity or CPU count, or accept an overflow. A
+replenishment defect can reset an armed reservation, advance a constrained
+deadline incorrectly, zero runtime after a yield, or start a timer in the past.
+A contention or enqueue defect can restore bandwidth twice, place a throttled
+entity on the tree, start an inactive timer without a task reference, or retain
+bandwidth after task exit. An accounting defect can scale a server, throttle a
+special entity, omit overrun reporting, remove the wrong tree entry, or omit
+rescheduling.
+
+Exit condition: Remove a row when Rust can own the named layout, lock, RCU,
+arithmetic, timer, tree, trace callback, task query, or diagnostic without an
+opaque projection or unguarded shared access. This package exits only when
+Native and Production directly define all 29 entries, all 29 remain unexported,
+the 95 active helpers and documented KUnit isolation are the complete new C
+boundary, Fallback, non-direct KASAN, and C-only keep complete implementations,
+and the symbol, disassembly, ABI, focused, adjacent, diagnostic,
+documentation, and startup gates pass.

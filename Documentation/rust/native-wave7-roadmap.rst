@@ -234,7 +234,7 @@ NUMA balancing, pressure stall information, and scheduler stop state.
      - Complete
    * - ``sched-dl-bandwidth-state``
      - Deadline admission, replenishment, and throttling state
-     - Pending
+     - Complete
    * - ``sched-numa-balance-state``
      - NUMA fault, migration, and periodic balance state
      - Pending

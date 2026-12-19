@@ -647,6 +647,28 @@ completed closures. An open adapter is not counted as a direct native entry.
        complete C implementations. The 21 internal entries remain unexported,
        and ``play_idle_precise()`` preserves its GPL export through the
        retained C export directive.
+   * - Scheduler deadline bandwidth state (closed)
+     - ``dl_bw_visited()``, ``init_dl_bw()``,
+       ``sched_dl_global_validate()``, ``init_dl_rq_bw_ratio()``,
+       ``sched_dl_do_global()``, ``dl_cpuset_cpumask_can_shrink()``,
+       ``dl_bw_manage()``, ``dl_bw_deactivate()``, ``dl_bw_alloc()``,
+       ``dl_bw_free()``, ``replenish_dl_new_period()``,
+       ``setup_new_dl_entity()``, ``dl_entity_overflow()``,
+       ``replenish_dl_entity()``, ``update_dl_revised_wakeup()``,
+       ``update_dl_entity()``, ``dl_next_period()``, ``start_dl_timer()``,
+       ``dl_check_constrained_dl()``, ``dl_runtime_exceeded()``,
+       ``task_contending()``, ``task_non_contending()``,
+       ``enqueue_dl_entity()``, ``dequeue_dl_entity()``,
+       ``enqueue_task_dl()``, ``dequeue_task_dl()``, ``task_tick_dl()``,
+       ``update_curr_dl_se()``, and ``update_curr_dl()``.
+     - Wave 7 directly defines all 29 production entries. Rust owns
+       bandwidth validation and admission, cpuset and CPU-hotplug decisions,
+       CBS replenishment, deferred-server state, constrained throttling,
+       contention transitions, tree publication decisions, execution
+       accounting, throttle recovery, failure rollback, and completion order.
+       Native and Production C objects define none of the entries and retain
+       95 narrow helpers. Fallback, non-direct KASAN, and C-only retain all 29
+       complete C implementations. All 29 entries remain unexported.
    * - Signal control
      - Inline ``signal_wake_up()``, ``ptrace_signal_wake_up()``,
        ``retarget_shared_pending()``, and ``synchronize_group_exit()``.

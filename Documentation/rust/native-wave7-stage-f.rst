@@ -7,9 +7,9 @@ Status
 ------
 
 Stage F is pending.
-Packages F1, ``sched-pelt-state``, and F2, ``sched-idle-state``, are
-recorded.
-Packages F3 through F6 and the Stage F gate remain pending.
+Packages F1, ``sched-pelt-state``, F2, ``sched-idle-state``, and F3,
+``sched-dl-bandwidth-state``, are recorded.
+Packages F4 through F6 and the Stage F gate remain pending.
 
 Scope
 -----
@@ -39,7 +39,7 @@ Package status
      - Recorded; pending stage integration
    * - F3
      - ``sched-dl-bandwidth-state``
-     - Pending
+     - Recorded; pending stage integration
    * - F4
      - ``sched-numa-balance-state``
      - Pending
@@ -79,5 +79,11 @@ helpers, preserves the GPL class of ``play_idle_precise()``, keeps eleven
 Rust observers outside the production helper count, and keeps complete C
 fallback and C-only paths.
 
-Stage F cannot pass until packages F3 through F6 and the integrated gate
+Package F3 is recorded in
+:doc:`native-wave7-sched-dl-bandwidth-state`.
+It directly defines 29 unexported deadline-bandwidth and replenishment
+entries in Rust, retains 95 active helpers, keeps 13 Rust observers outside
+the production helper count, and keeps complete C fallback and C-only paths.
+
+Stage F cannot pass until packages F4 through F6 and the integrated gate
 complete.

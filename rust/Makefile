@@ -2667,6 +2667,48 @@ rust_unexported_symbols := \
 	rust_sched_idle_state_test_state_clear \
 	rust_sched_idle_state_test_exercise \
 	rust_sched_idle_state_test_observe_all \
+	dl_bw_visited \
+	init_dl_bw \
+	sched_dl_global_validate \
+	init_dl_rq_bw_ratio \
+	sched_dl_do_global \
+	dl_cpuset_cpumask_can_shrink \
+	dl_bw_manage \
+	dl_bw_deactivate \
+	dl_bw_alloc \
+	dl_bw_free \
+	replenish_dl_new_period \
+	setup_new_dl_entity \
+	dl_entity_overflow \
+	replenish_dl_entity \
+	update_dl_revised_wakeup \
+	update_dl_entity \
+	dl_next_period \
+	start_dl_timer \
+	dl_check_constrained_dl \
+	dl_runtime_exceeded \
+	task_contending \
+	task_non_contending \
+	enqueue_dl_entity \
+	dequeue_dl_entity \
+	enqueue_task_dl \
+	dequeue_task_dl \
+	task_tick_dl \
+	update_curr_dl_se \
+	update_curr_dl \
+	rust_sched_dl_bw_test_overflow \
+	rust_sched_dl_bw_test_deactivate \
+	rust_sched_dl_bw_test_replenish \
+	rust_sched_dl_bw_test_constrained \
+	rust_sched_dl_bw_test_enqueue \
+	rust_sched_dl_bw_test_dequeue \
+	rust_sched_dl_bw_test_reset \
+	rust_sched_dl_bw_test_fail_next \
+	rust_sched_dl_bw_test_failure_count \
+	rust_sched_dl_bw_test_count \
+	rust_sched_dl_bw_test_state_clear \
+	rust_sched_dl_bw_test_exercise \
+	rust_sched_dl_bw_test_observe_all \
 	exchange_tids \
 	exit_creds \
 	free_pid \

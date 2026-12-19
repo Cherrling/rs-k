@@ -628,6 +628,8 @@ mod sched_cfs_bandwidth;
 mod sched_pelt_state;
 #[cfg(CONFIG_RUST_SCHED_IDLE_STATE)]
 mod sched_idle_state;
+#[cfg(CONFIG_RUST_SCHED_DL_BANDWIDTH_STATE)]
+mod sched_dl_bandwidth_state;
 #[cfg(CONFIG_RUST_SCHED_RT_GROUP_STATE)]
 mod sched_rt_group;
 #[cfg(CONFIG_RUST_SCHED_UCLAMP_STATE)]

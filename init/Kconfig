@@ -1691,6 +1691,25 @@ config RUST_SCHED_IDLE_STATE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_SCHED_DL_BANDWIDTH_STATE
+	bool "Rust implementation of scheduler deadline bandwidth state"
+	depends on RUST && SMP
+	default y
+	help
+	  Use Rust to directly define deadline bandwidth validation,
+	  accounting, cpuset and CPU-hotplug admission, CBS replenishment,
+	  constrained throttling, task transitions, execution accounting, and
+	  scheduler-class enqueue, dequeue, and tick state.
+
+	  Rust owns the bandwidth transition and replenishment decisions, the
+	  failure rollback, and the publication order. C retains scheduler,
+	  task, runqueue, and deadline layouts, raw locks and RCU, bandwidth
+	  arithmetic, tree operations, hrtimer mechanics, callbacks, and the
+	  complete fallback implementations.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_SCHED_RT_PLACE_PICK
 	bool "Rust implementation of real-time placement and pickup"
 	depends on RUST && SMP
