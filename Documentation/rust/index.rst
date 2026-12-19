@@ -270,6 +270,7 @@ more details.
     native-wave7-posix-timer-clock-state
     native-wave7-stage-e
     native-wave7-sched-pelt-state
+    native-wave7-sched-idle-state
     native-wave7-stage-f
     native-wave7-roadmap
     native-wave6-seccomp-filter-state

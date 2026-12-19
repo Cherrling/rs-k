@@ -7,8 +7,9 @@ Status
 ------
 
 Stage F is pending.
-Package F1, ``sched-pelt-state``, is recorded.
-Packages F2 through F6 and the Stage F gate remain pending.
+Packages F1, ``sched-pelt-state``, and F2, ``sched-idle-state``, are
+recorded.
+Packages F3 through F6 and the Stage F gate remain pending.
 
 Scope
 -----
@@ -35,7 +36,7 @@ Package status
      - Recorded; pending stage integration
    * - F2
      - ``sched-idle-state``
-     - Pending
+     - Recorded; pending stage integration
    * - F3
      - ``sched-dl-bandwidth-state``
      - Pending
@@ -72,5 +73,11 @@ production helper count, and keeps complete C fallback and C-only paths.
 The conditional hardware-pressure implementation and helper remain separate
 from the nine-entry gate record.
 
-Stage F cannot pass until packages F2 through F6 and the integrated gate
+Package F2 is recorded in :doc:`native-wave7-sched-idle-state`.
+It directly defines 22 idle-state entries in Rust, retains 68 active
+helpers, preserves the GPL class of ``play_idle_precise()``, keeps eleven
+Rust observers outside the production helper count, and keeps complete C
+fallback and C-only paths.
+
+Stage F cannot pass until packages F3 through F6 and the integrated gate
 complete.

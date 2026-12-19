@@ -2634,6 +2634,39 @@ rust_unexported_symbols := \
 	rust_sched_pelt_state_test_count \
 	rust_sched_pelt_state_test_state_clear \
 	rust_sched_pelt_state_test_observe_all \
+	sched_idle_set_state \
+	cpu_idle_poll_ctrl \
+	call_cpuidle_s2idle \
+	call_cpuidle \
+	idle_call_stop_or_retain_tick \
+	cpuidle_idle_call \
+	do_idle \
+	cpu_in_idle \
+	idle_inject_timer_fn \
+	play_idle_precise \
+	cpu_startup_entry \
+	select_task_rq_idle \
+	balance_idle \
+	wakeup_preempt_idle \
+	put_prev_task_idle \
+	set_next_task_idle \
+	pick_task_idle \
+	dequeue_task_idle \
+	task_tick_idle \
+	switching_to_idle \
+	prio_changed_idle \
+	update_curr_idle \
+	rust_sched_idle_state_test_play_plan \
+	rust_sched_idle_state_test_plan \
+	rust_sched_idle_state_test_tick_policy \
+	rust_sched_idle_state_test_delta \
+	rust_sched_idle_state_test_reset \
+	rust_sched_idle_state_test_fail_next \
+	rust_sched_idle_state_test_failure_count \
+	rust_sched_idle_state_test_count \
+	rust_sched_idle_state_test_state_clear \
+	rust_sched_idle_state_test_exercise \
+	rust_sched_idle_state_test_observe_all \
 	exchange_tids \
 	exit_creds \
 	free_pid \

@@ -7604,12 +7604,6 @@ struct task_struct *rust_helper_sched_pick_task_fair(struct rq *rq,
 	return pick_task_fair(rq, rf);
 }
 
-struct task_struct *rust_helper_sched_pick_task_idle(struct rq *rq,
-						     struct rq_flags *rf)
-{
-	return pick_task_idle(rq, rf);
-}
-
 void rust_helper_sched_pick_transition(struct rq *rq,
 				       struct task_struct *prev,
 				       struct task_struct *next)

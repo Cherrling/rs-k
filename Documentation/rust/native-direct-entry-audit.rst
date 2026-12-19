@@ -626,6 +626,27 @@ completed closures. An open adapter is not counted as a direct native entry.
        implementations. All nine entries remain internal without module
        exports. The conditional hardware-pressure implementation and helper
        remain isolated under ``CONFIG_SCHED_HW_PRESSURE``.
+   * - Scheduler idle state (closed)
+     - ``sched_idle_set_state()``, ``cpu_idle_poll_ctrl()``,
+       ``call_cpuidle_s2idle()``, ``call_cpuidle()``,
+       ``idle_call_stop_or_retain_tick()``, ``cpuidle_idle_call()``,
+       ``do_idle()``, ``cpu_in_idle()``, ``idle_inject_timer_fn()``,
+       ``play_idle_precise()``, ``cpu_startup_entry()``,
+       ``select_task_rq_idle()``, ``balance_idle()``,
+       ``wakeup_preempt_idle()``, ``put_prev_task_idle()``,
+       ``set_next_task_idle()``, ``pick_task_idle()``,
+       ``dequeue_task_idle()``, ``task_tick_idle()``,
+       ``switching_to_idle()``, ``prio_changed_idle()``, and
+       ``update_curr_idle()``.
+     - Wave 7 directly defines all 22 production entries. Rust owns idle
+       selection, cpuidle decision order, polling control, tick policy, entry
+       and exit sequencing, CPU startup, idle-injection lifetime, execution
+       accounting, callback ordering, failure rollback, and completion order.
+       Native and Production C objects define none of the entries and retain
+       68 narrow helpers. Fallback, non-direct KASAN, and C-only retain all 22
+       complete C implementations. The 21 internal entries remain unexported,
+       and ``play_idle_precise()`` preserves its GPL export through the
+       retained C export directive.
    * - Signal control
      - Inline ``signal_wake_up()``, ``ptrace_signal_wake_up()``,
        ``retarget_shared_pending()``, and ``synchronize_group_exit()``.

@@ -2283,7 +2283,7 @@ unsafe fn pick_next_task_locked(rq: *mut Rq, rf: *mut RqFlags) -> *mut Task {
                 if plan & PICK_ACTION_RESTART == 0 {
                     if plan & PICK_ACTION_IDLE != 0 {
                         // SAFETY: The fair class returned no task.
-                        task = unsafe { bindings::rust_helper_sched_pick_task_idle(rq, rf) };
+                        task = unsafe { bindings::pick_task_idle(rq, rf) };
                     }
                     if plan & PICK_ACTION_TRANSITION != 0 {
                         // SAFETY: The runqueue lock remains held across the transition.

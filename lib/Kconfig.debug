@@ -3133,6 +3133,23 @@ config SCHED_PELT_STATE_KUNIT_TEST
 
 	  If unsure, say N.
 
+config SCHED_IDLE_STATE_KUNIT_TEST
+	bool "KUnit test for scheduler idle state" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y && CPU_IDLE
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit tests for generic idle entry and exit,
+	  cpuidle selection, polling control, CPU startup, idle injection,
+	  polling bounds, execution accounting, failure injection, and real
+	  scheduler workers.
+
+	  The native Rust implementation adds deterministic plan, delta, stage
+	  counter, rollback, and failure cases. The real task, repeat, and
+	  concurrent cases run with either the complete C implementation or the
+	  native Rust implementation.
+
+	  If unsure, say N.
+
 config SCHED_RT_GROUP_KUNIT_TEST
 	bool "KUnit test for real-time group bandwidth state" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y && RT_GROUP_SCHED

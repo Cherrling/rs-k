@@ -25709,9 +25709,11 @@ F:	Documentation/rust/native-wave5-rt-dl-runtime-state.rst
 F:	Documentation/rust/native-wave5-sched-hotplug-isolation-state.rst
 F:	Documentation/rust/native-wave5-sched-rq-lock-preemption-state.rst
 F:	Documentation/rust/native-wave5-sched-wake-proxy-queue-state.rst
+F:	Documentation/rust/native-wave7-sched-idle-state.rst
 F:	Documentation/rust/native-wave7-sched-pelt-state.rst
 F:	Documentation/rust/native-wave7-stage-f.rst
 F:	include/linux/preempt.h
+F:	include/linux/sched-idle-state-rust.h
 F:	include/linux/sched-load-balance-rust.h
 F:	include/linux/sched-pelt-hw-rust.h
 F:	include/linux/sched-pelt-state-rust.h
@@ -25722,9 +25724,11 @@ F:	include/linux/wait.h
 F:	include/uapi/linux/sched.h
 F:	kernel/fork.c
 F:	kernel/sched/
+F:	lib/tests/sched_idle_state_kunit.c
 F:	lib/tests/sched_pelt_state_kunit.c
 F:	rust/kernel/sched_fair_pick.rs
 F:	rust/kernel/sched_hotplug.rs
+F:	rust/kernel/sched_idle_state.rs
 F:	rust/kernel/sched_load_balance.rs
 F:	rust/kernel/sched_pelt_state.rs
 F:	rust/kernel/sched_task_migration.rs

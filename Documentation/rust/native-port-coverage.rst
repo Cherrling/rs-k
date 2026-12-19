@@ -13735,6 +13735,66 @@ Native scheduler PELT state
   complete fallbacks, and clean focused, adjacent, diagnostic, object,
   symbol, ABI, disassembly, documentation, and production-boot evidence.
 
+Native scheduler idle state
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-wave7-sched-idle-state`.
+
+  Rust directly defines ``sched_idle_set_state()``,
+  ``cpu_idle_poll_ctrl()``, ``call_cpuidle_s2idle()``,
+  ``call_cpuidle()``, ``idle_call_stop_or_retain_tick()``,
+  ``cpuidle_idle_call()``, ``do_idle()``, ``cpu_in_idle()``,
+  ``idle_inject_timer_fn()``, ``play_idle_precise()``,
+  ``cpu_startup_entry()``, ``select_task_rq_idle()``, ``balance_idle()``,
+  ``wakeup_preempt_idle()``, ``put_prev_task_idle()``,
+  ``set_next_task_idle()``, ``pick_task_idle()``,
+  ``dequeue_task_idle()``, ``task_tick_idle()``,
+  ``switching_to_idle()``, ``prio_changed_idle()``, and
+  ``update_curr_idle()``. The module owns cpuidle decision order, polling
+  control, tick and entry sequencing, CPU startup, idle-injection lifetime,
+  idle execution accounting, scheduler-class callback order, failure
+  rollback, and completion order.
+
+  C retains physical ``__cpuidle`` polling and default entry, the scheduler
+  class table, cpuidle and governor operations, tick and NOHZ transitions,
+  task, runqueue, entity, cpuidle, and timer layouts, locks, scheduler
+  statistics, SCX, deadline servers, reschedule, scheduler completion,
+  CPU-hotplug, RCU, SMP, ordering, architecture, livepatch, and diagnostic
+  callbacks, and complete fallback bodies. This package adds 68 narrow
+  helpers under ``include/linux/sched-idle-state-rust.h``. It adds eleven
+  Rust KUnit observers outside the production helper count and preserves the
+  existing GPL export directive for ``play_idle_precise()``. Native,
+  KASAN Native, KCSAN, PREEMPT_RT, and Production Rust objects define all 22
+  entries. Their C objects define none of the entries and exactly 68
+  helpers. Fallback, non-direct KASAN, and C-only retain all 22 complete C
+  implementations and zero package helpers. The 21 internal entries remain
+  unexported, and ``play_idle_precise()`` retains its GPL class.
+
+  Test: Native, KASAN Native, KCSAN, and PREEMPT_RT with lockdep passed 88
+  focused cases across SMP1 and SMP4 without a diagnostic report. Temporary
+  Fallback and C-only configurations passed 12 applicable cases, and a
+  KASAN non-direct fallback configuration passed six additional cases.
+  The final adjacent scheduler matrix passed 216 cases across 20 suites.
+  All eight final configuration classes passed SMP1 and SMP4 startup checks
+  without KUnit auto-run. KASAN and KASAN Native passed strict 2048-byte
+  package frame limits, eight final builds passed with zero warnings, and the
+  object, export, KUnit isolation, external-module ABI, disassembly, and
+  seven negative gate records are recorded in the package document.
+
+  Risk: A cpuidle defect can read incomplete early-boot state, skip a pending
+  reschedule, invert tick policy, or misorder suspend-to-idle and
+  forced-latency fallbacks. An idle-entry defect can leave polling or IRQs
+  inconsistent, omit an architecture or RCU callback, lose tick state, or
+  skip post-schedule livepatch work. A timer or bounded-idle defect can
+  publish completion before rescheduling, accept invalid caller state, clear
+  unrelated flags, or reenable preemption before folding pending work. A
+  scheduler-class defect can duplicate SCX entry, account a nonpositive
+  interval, or skip deadline-server work. The exit condition is 22 direct
+  Rust definitions, 21 unexported entries, one preserved GPL entry, no
+  Native or Production C definitions, 68 documented helpers, complete
+  fallbacks, and clean focused, adjacent, diagnostic, object, symbol, ABI,
+  disassembly, documentation, and production-boot evidence.
+
 Pending inventory
 -----------------
 

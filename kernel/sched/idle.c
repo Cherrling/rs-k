@@ -11,6 +11,7 @@
 #include <linux/livepatch.h>
 #include "sched.h"
 #include "smp.h"
+#include <linux/sched-rust.h>
 
 /* Linker adds these: start and end of __cpuidle functions */
 extern char __cpuidle_text_start[], __cpuidle_text_end[];
@@ -19,13 +20,16 @@ extern char __cpuidle_text_start[], __cpuidle_text_end[];
  * sched_idle_set_state - Record idle state for the current CPU.
  * @idle_state: State to record.
  */
+#ifndef CONFIG_RUST_SCHED_IDLE_STATE
 void sched_idle_set_state(struct cpuidle_state *idle_state)
 {
 	idle_set_state(this_rq(), idle_state);
 }
+#endif /* !CONFIG_RUST_SCHED_IDLE_STATE */
 
 static int __read_mostly cpu_idle_force_poll;
 
+#ifndef CONFIG_RUST_SCHED_IDLE_STATE
 void cpu_idle_poll_ctrl(bool enable)
 {
 	if (enable) {
@@ -35,6 +39,7 @@ void cpu_idle_poll_ctrl(bool enable)
 		WARN_ON_ONCE(cpu_idle_force_poll < 0);
 	}
 }
+#endif /* !CONFIG_RUST_SCHED_IDLE_STATE */
 
 #ifdef CONFIG_GENERIC_IDLE_POLL_SETUP
 static int __init cpu_idle_poll_setup(char *__unused)
@@ -130,9 +135,10 @@ void __cpuidle default_idle_call(void)
 	instrumentation_end();
 }
 
-static int call_cpuidle_s2idle(struct cpuidle_driver *drv,
-			       struct cpuidle_device *dev,
-			       u64 max_latency_ns)
+#ifndef CONFIG_RUST_SCHED_IDLE_STATE
+static int __used call_cpuidle_s2idle(struct cpuidle_driver *drv,
+				      struct cpuidle_device *dev,
+				      u64 max_latency_ns)
 {
 	if (current_clr_polling_and_test())
 		return -EBUSY;
@@ -140,8 +146,8 @@ static int call_cpuidle_s2idle(struct cpuidle_driver *drv,
 	return cpuidle_enter_s2idle(drv, dev, max_latency_ns);
 }
 
-static int call_cpuidle(struct cpuidle_driver *drv, struct cpuidle_device *dev,
-		      int next_state)
+static int __used call_cpuidle(struct cpuidle_driver *drv,
+			       struct cpuidle_device *dev, int next_state)
 {
 	/*
 	 * The idle task must be scheduled, it is pointless to go to idle, just
@@ -161,7 +167,7 @@ static int call_cpuidle(struct cpuidle_driver *drv, struct cpuidle_device *dev,
 	return cpuidle_enter(drv, dev, next_state);
 }
 
-static void idle_call_stop_or_retain_tick(bool stop_tick)
+static void __used idle_call_stop_or_retain_tick(bool stop_tick)
 {
 	if (stop_tick || tick_nohz_tick_stopped())
 		tick_nohz_idle_stop_tick();
@@ -178,7 +184,7 @@ static void idle_call_stop_or_retain_tick(bool stop_tick)
  * set, and it returns with polling set.  If it ever stops polling, it
  * must clear the polling bit.
  */
-static void cpuidle_idle_call(bool stop_tick)
+static void __used cpuidle_idle_call(bool stop_tick)
 {
 	struct cpuidle_device *dev = cpuidle_get_device();
 	struct cpuidle_driver *drv = cpuidle_get_cpu_driver(dev);
@@ -443,8 +449,6 @@ void play_idle_precise(u64 duration_ns, u64 latency_ns)
 	preempt_fold_need_resched();
 	preempt_enable();
 }
-EXPORT_SYMBOL_GPL(play_idle_precise);
-
 void cpu_startup_entry(enum cpuhp_state state)
 {
 	current->flags |= PF_IDLE;
@@ -571,6 +575,9 @@ static void update_curr_idle(struct rq *rq)
 	dl_server_update_idle(&rq->ext_server, delta_exec);
 #endif
 }
+#endif /* !CONFIG_RUST_SCHED_IDLE_STATE */
+
+EXPORT_SYMBOL_GPL(play_idle_precise);
 
 /*
  * Simple, special scheduling class for the per-CPU idle tasks:
@@ -597,3 +604,378 @@ DEFINE_SCHED_CLASS(idle) = {
 	.switching_to		= switching_to_idle,
 	.update_curr		= update_curr_idle,
 };
+
+#ifdef CONFIG_RUST_SCHED_IDLE_STATE
+
+struct task_struct *rust_helper_sched_idle_current(void)
+{
+	return current;
+}
+
+struct rust_sched_idle_task_snapshot
+rust_helper_sched_idle_task_snapshot(const struct task_struct *task)
+{
+	struct rust_sched_idle_task_snapshot state = {
+		.policy = task->policy,
+		.nr_cpus_allowed = task->nr_cpus_allowed,
+		.flags = task->flags,
+		.has_mm = task->mm,
+	};
+
+	return state;
+}
+
+void rust_helper_sched_idle_task_set_flags(struct task_struct *task,
+					   unsigned int flags)
+{
+	task->flags = flags;
+}
+
+struct sched_entity *rust_helper_sched_idle_task_se(struct task_struct *task)
+{
+	return &task->se;
+}
+
+unsigned int rust_helper_sched_idle_task_cpu(const struct task_struct *task)
+{
+	return task_cpu(task);
+}
+
+int rust_helper_sched_idle_task_prio(const struct task_struct *task)
+{
+	return task->prio;
+}
+
+bool rust_helper_sched_idle_is_idle_task(const struct task_struct *task)
+{
+	return is_idle_task(task);
+}
+
+struct task_struct *rust_helper_sched_idle_rq_idle(struct rq *rq)
+{
+	return rq->idle;
+}
+
+struct task_struct *rust_helper_sched_idle_rq_curr(struct rq *rq)
+{
+	return rq->curr;
+}
+
+u64 rust_helper_sched_idle_rq_clock_task(struct rq *rq)
+{
+	return rq_clock_task(rq);
+}
+
+void rust_helper_sched_idle_set_rq_state(struct cpuidle_state *state)
+{
+	idle_set_state(this_rq(), state);
+}
+
+void rust_helper_sched_idle_account_goidle(struct rq *rq)
+{
+	schedstat_inc(rq->sched_goidle);
+}
+
+void rust_helper_sched_idle_update_idle_core(struct rq *rq)
+{
+	update_idle_core(rq);
+}
+
+void rust_helper_sched_idle_update_rq_clock_pelt(struct rq *rq)
+{
+	update_idle_rq_clock_pelt(rq);
+}
+
+bool rust_helper_sched_idle_scx_enabled(void)
+{
+	return scx_enabled();
+}
+
+void rust_helper_sched_idle_scx_update(struct rq *rq, bool idle, bool notify)
+{
+#ifdef CONFIG_SCHED_CLASS_EXT
+	__scx_update_idle(rq, idle, notify);
+#else
+	(void)rq;
+	(void)idle;
+	(void)notify;
+#endif
+}
+
+void rust_helper_sched_idle_dl_server_fair(struct rq *rq, s64 delta)
+{
+	dl_server_update_idle(&rq->fair_server, delta);
+}
+
+bool rust_helper_sched_idle_dl_server_ext_enabled(void)
+{
+#ifdef CONFIG_SCHED_CLASS_EXT
+	return true;
+#else
+	return false;
+#endif
+}
+
+void rust_helper_sched_idle_dl_server_ext(struct rq *rq, s64 delta)
+{
+#ifdef CONFIG_SCHED_CLASS_EXT
+	dl_server_update_idle(&rq->ext_server, delta);
+#else
+	(void)rq;
+	(void)delta;
+#endif
+}
+
+void rust_helper_sched_idle_rq_unlock_irq(struct rq *rq)
+{
+	raw_spin_rq_unlock_irq(rq);
+}
+
+void rust_helper_sched_idle_rq_lock_irq(struct rq *rq)
+{
+	raw_spin_rq_lock_irq(rq);
+}
+
+int rust_helper_sched_idle_force_poll_read(void)
+{
+	return cpu_idle_force_poll;
+}
+
+void rust_helper_sched_idle_force_poll_write(int value)
+{
+	cpu_idle_force_poll = value;
+}
+
+unsigned long rust_helper_sched_idle_cpuidle_text_start(void)
+{
+	return (unsigned long)__cpuidle_text_start;
+}
+
+unsigned long rust_helper_sched_idle_cpuidle_text_end(void)
+{
+	return (unsigned long)__cpuidle_text_end;
+}
+
+struct cpuidle_device *rust_helper_sched_idle_cpuidle_device(void)
+{
+	return cpuidle_get_device();
+}
+
+u64 rust_helper_sched_idle_forced_idle_latency(const struct cpuidle_device *dev)
+{
+	return dev->forced_idle_latency_limit_ns;
+}
+
+void rust_helper_sched_idle_set_last_residency_zero(struct cpuidle_device *dev)
+{
+	dev->last_residency_ns = 0;
+}
+
+int rust_helper_sched_idle_driver_state_count(const struct cpuidle_driver *drv)
+{
+	return drv->state_count;
+}
+
+void rust_helper_sched_idle_inject_timer_setup(
+	struct rust_sched_idle_inject_timer *it,
+	enum hrtimer_restart (*function)(struct hrtimer *))
+{
+	hrtimer_setup_on_stack(&it->timer, function, CLOCK_MONOTONIC,
+			       HRTIMER_MODE_REL_HARD);
+}
+
+void rust_helper_sched_idle_inject_timer_start(
+	struct rust_sched_idle_inject_timer *it, u64 duration_ns)
+{
+	hrtimer_start(&it->timer, ns_to_ktime(duration_ns),
+		      HRTIMER_MODE_REL_PINNED_HARD);
+}
+
+void rust_helper_sched_idle_warn(bool condition)
+{
+	WARN_ON_ONCE(condition);
+}
+
+void __noreturn rust_helper_sched_idle_bug(void)
+{
+	BUG();
+}
+
+void rust_helper_sched_idle_bad_dequeue(void)
+{
+	pr_err("bad: scheduling from the idle thread!\n");
+	dump_stack();
+}
+
+bool rust_helper_sched_idle_need_resched(void)
+{
+	return tif_need_resched();
+}
+
+void rust_helper_sched_idle_set_current_need_resched(void)
+{
+	set_tsk_need_resched(current);
+}
+
+void rust_helper_sched_idle_set_polling(void)
+{
+	__current_set_polling();
+}
+
+void rust_helper_sched_idle_clear_polling(void)
+{
+	__current_clr_polling();
+}
+
+bool rust_helper_sched_idle_clear_polling_and_test(void)
+{
+	return current_clr_polling_and_test();
+}
+
+void rust_helper_sched_idle_preempt_set_need_resched(void)
+{
+	preempt_set_need_resched();
+}
+
+void rust_helper_sched_idle_preempt_fold_need_resched(void)
+{
+	preempt_fold_need_resched();
+}
+
+void rust_helper_sched_idle_preempt_disable(void)
+{
+	preempt_disable();
+}
+
+void rust_helper_sched_idle_preempt_enable(void)
+{
+	preempt_enable();
+}
+
+void rust_helper_sched_idle_smp_mb_after_atomic(void)
+{
+	/* Clearing polling must be visible before the SMP-call flush. */
+	smp_mb__after_atomic();
+}
+
+int rust_helper_sched_idle_smp_processor_id(void)
+{
+	return smp_processor_id();
+}
+
+bool rust_helper_sched_idle_cpu_is_offline(int cpu)
+{
+	return cpu_is_offline(cpu);
+}
+
+void rust_helper_sched_idle_local_irq_disable(void)
+{
+	local_irq_disable();
+}
+
+void rust_helper_sched_idle_local_irq_enable(void)
+{
+	local_irq_enable();
+}
+
+bool rust_helper_sched_idle_irqs_disabled(void)
+{
+	return irqs_disabled();
+}
+
+void rust_helper_sched_idle_rcu_sleep_check(void)
+{
+	rcu_sleep_check();
+}
+
+void rust_helper_sched_idle_nohz_idle_balance(int cpu)
+{
+	nohz_run_idle_balance(cpu);
+}
+
+void rust_helper_sched_idle_cpuhp_report_dead(void)
+{
+	cpuhp_report_idle_dead();
+}
+
+void rust_helper_sched_idle_cpuhp_online_idle(enum cpuhp_state state)
+{
+	cpuhp_online_idle(state);
+}
+
+bool rust_helper_sched_idle_tick_stopped(void)
+{
+	return tick_nohz_tick_stopped();
+}
+
+void rust_helper_sched_idle_tick_stop(void)
+{
+	tick_nohz_idle_stop_tick();
+}
+
+void rust_helper_sched_idle_tick_retain(void)
+{
+	tick_nohz_idle_retain_tick();
+}
+
+void rust_helper_sched_idle_tick_restart(void)
+{
+	tick_nohz_idle_restart_tick();
+}
+
+void rust_helper_sched_idle_tick_enter(void)
+{
+	tick_nohz_idle_enter();
+}
+
+void rust_helper_sched_idle_tick_exit(void)
+{
+	tick_nohz_idle_exit();
+}
+
+bool rust_helper_sched_idle_tick_got(void)
+{
+	return tick_nohz_idle_got_tick();
+}
+
+bool rust_helper_sched_idle_tick_broadcast_expired(void)
+{
+	return tick_check_broadcast_expired();
+}
+
+void rust_helper_sched_idle_rcu_nocb_flush(void)
+{
+	rcu_nocb_flush_deferred_wakeup();
+}
+
+void rust_helper_sched_idle_flush_smp_calls(void)
+{
+	flush_smp_call_function_queue();
+}
+
+bool rust_helper_sched_idle_livepatch_pending(struct task_struct *task)
+{
+	return klp_patch_pending(task);
+}
+
+void rust_helper_sched_idle_livepatch_update(struct task_struct *task)
+{
+	klp_update_patch_state(task);
+}
+
+bool rust_helper_sched_idle_idle_should_enter_s2idle(void)
+{
+	return idle_should_enter_s2idle();
+}
+
+int rust_helper_sched_idle_cpu_wakeup_latency_us(void)
+{
+	return cpu_wakeup_latency_qos_limit();
+}
+
+int rust_helper_sched_idle_cpu_idle_poll(void)
+{
+	return cpu_idle_poll();
+}
+
+#endif /* CONFIG_RUST_SCHED_IDLE_STATE */

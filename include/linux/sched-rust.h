@@ -1196,6 +1196,12 @@ void rust_sched_pelt_state_test_observe_all(void);
 
 #endif /* CONFIG_RUST_SCHED_PELT_STATE */
 
+#ifdef CONFIG_RUST_SCHED_IDLE_STATE
+
+#include <linux/sched-idle-state-rust.h>
+
+#endif /* CONFIG_RUST_SCHED_IDLE_STATE */
+
 #ifdef CONFIG_RUST_SCHED_FAIR_WAKE_AFFINE
 
 #define RUST_SCHED_FAIR_WAKE_STAGE_ENTRY 0
@@ -1712,6 +1718,11 @@ bool rust_sched_rt_dl_test_should_fail(unsigned int stage);
 
 #endif /* CONFIG_RUST_SCHED_RT_DL_RUNTIME_STATE */
 
+#if defined(CONFIG_RUST_SCHED_PICK_NEXT_TASK) || \
+	defined(CONFIG_RUST_SCHED_IDLE_STATE)
+struct task_struct *pick_task_idle(struct rq *rq, struct rq_flags *rf);
+#endif
+
 #ifdef CONFIG_RUST_SCHED_PICK_NEXT_TASK
 
 #define RUST_SCHED_PICK_ACTION_RESTART		0x01
@@ -1720,8 +1731,6 @@ bool rust_sched_rt_dl_test_should_fail(unsigned int stage);
 #define RUST_SCHED_PICK_ACTION_TRANSITION	0x08
 
 struct task_struct *rust_helper_sched_pick_task_fair(struct rq *rq,
-						     struct rq_flags *rf);
-struct task_struct *rust_helper_sched_pick_task_idle(struct rq *rq,
 						     struct rq_flags *rf);
 #ifndef CONFIG_RUST_SCHED_PREV_BALANCE
 void rust_helper_sched_pick_prev_balance(struct rq *rq,

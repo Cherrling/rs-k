@@ -2608,3 +2608,101 @@ complete new C boundary, the conditional hardware-pressure path remains
 isolated, Fallback and C-only keep complete implementations, and the symbol,
 disassembly, ABI, focused, adjacent, diagnostic, documentation, and
 Production-boot gates pass.
+
+Native scheduler idle state
+---------------------------
+
+:doc:`native-wave7-sched-idle-state` directly defines
+``sched_idle_set_state()``, ``cpu_idle_poll_ctrl()``,
+``call_cpuidle_s2idle()``, ``call_cpuidle()``,
+``idle_call_stop_or_retain_tick()``, ``cpuidle_idle_call()``, ``do_idle()``,
+``cpu_in_idle()``, ``idle_inject_timer_fn()``, ``play_idle_precise()``,
+``cpu_startup_entry()``, ``select_task_rq_idle()``, ``balance_idle()``,
+``wakeup_preempt_idle()``, ``put_prev_task_idle()``,
+``set_next_task_idle()``, ``pick_task_idle()``, ``dequeue_task_idle()``,
+``task_tick_idle()``, ``switching_to_idle()``, ``prio_changed_idle()``, and
+``update_curr_idle()``.
+
+Rust owns idle selection, cpuidle decision order, polling control, tick
+policy, entry and exit sequencing, CPU startup, idle-injection lifetime,
+execution accounting, callback ordering, failure rollback, and completion
+order.
+The 21 internal entries remain unexported.
+``play_idle_precise()`` preserves its original GPL module export through the
+retained C export directive.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - Physical idle instructions and instrumentation
+     - C ``cpu_idle_poll()``, ``default_idle_call()``, arch idle hooks, trace
+       points, and instrumentation bounds
+     - Retained ``__cpuidle`` functions preserve no-instrumentation physical
+       entry, polling spin behavior, architecture idle instructions, and
+       trace ABI. Rust owns selection and callback order.
+     - polling control, cpuidle plans, direct entries, diagnostic builds,
+       final startup, and disassembly.
+   * - Cpuidle, tick, hotplug, RCU, and livepatch callbacks
+     - C cpuidle and governor calls, tick and NOHZ transitions, hotplug
+       online, dead, and idle state, RCU and deferred-wakeup hooks, SMP-call
+       flush, livepatch, IRQ, and preemption primitives
+     - Retained callbacks preserve framework ownership, interrupt and
+       preemption state, hotplug protocol, and callback ABIs. Rust owns
+       decision branches, tick policy, entry and exit order, and rollback.
+     - cpuidle, tick, direct rollback, KASAN Native, KCSAN, PREEMPT_RT
+       lockdep, four workers, and final startup.
+   * - Task, runqueue, timer, and scheduler primitives
+     - C task, runqueue, entity, cpuidle, and timer layouts, task flags, CPU
+       relation, clocks, timer setup, locks, scheduler statistics, SCX,
+       deadline servers, reschedule, scheduler completion, and scheduler
+       idle entry
+     - Retained layouts and primitives preserve generated bindings, lock
+       order, timer storage, and scheduler-class ABI. Rust owns idle state
+       checks, injection lifetime, execution updates, callback order, and
+       final transitions.
+     - idle injection, bounded-idle validation, direct entries, callback
+       order, four workers, KASAN Native, PREEMPT_RT lockdep, and object
+       audits.
+   * - Diagnostics, failure injection, and KUnit observation
+     - C warning, fatal invariant, bad-dequeue report and stack dump, static
+       KUnit harness, and eleven Rust observers
+     - Retained diagnostics preserve warning, fatal, printk, and stack ABIs.
+       Rust owns failure stages, armed-target consumption, rollback, counters,
+       completion order, and all-entry observation.
+     - direct rollback, 22-entry failure matrix, stage order, four workers,
+       and negative gate records.
+   * - Direct symbols, configuration, 68 helpers, and KUnit isolation
+     - Rust entry module, package header, complete fallback definitions,
+       eleven Rust observers, one GPL export directive, and the KUnit object
+     - Rust directly defines all 22 entries. C retains complete fallback and
+       C-only implementations, exactly 68 narrow helpers, and the documented
+       KUnit isolation.
+     - eight builds, strict frame-limit builds, object and helper audits,
+       export checks, external-module probes, disassembly, focused tests,
+       adjacent tests, and KUnit isolation.
+
+Risk: A cpuidle decision defect can read incomplete early-boot state, skip a
+pending reschedule, invert tick policy, or misorder suspend-to-idle and
+forced-latency fallbacks. An idle entry defect can leave polling or IRQs
+inconsistent, omit an architecture or RCU callback, lose tick state, or skip
+post-schedule livepatch work. A polling-control defect can use the wrong
+increment or skip underflow detection. A stack-timer defect can publish
+completion before rescheduling or omit a restart decision. A bounded-idle
+defect can accept invalid caller state, clear unrelated flags, leave the
+deepest-state override active, or reenable preemption before folding pending
+work. A scheduler-class defect can duplicate SCX entry, invert SCX
+notification, account a nonpositive interval, or skip deadline-server work.
+
+Exit condition: Remove a row when Rust can own the named physical instruction,
+layout, framework callback, lock, timer, scheduler primitive, or diagnostic
+without an opaque projection or unguarded shared access. This package exits
+only when Native and Production directly define all 22 entries, the 21
+internal entries remain unexported, ``play_idle_precise()`` retains its GPL
+class, the 68 active helpers and documented KUnit isolation are the complete
+new C boundary, Fallback, non-direct KASAN, and C-only keep complete
+implementations, and the symbol, disassembly, ABI, focused, adjacent,
+diagnostic, documentation, and Production-boot gates pass.
