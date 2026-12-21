@@ -2441,6 +2441,77 @@ rust_unexported_symbols := \
 	rust_cgroup_exit_test_release_callback_count \
 	rust_cgroup_exit_test_free_count \
 	rust_cgroup_exit_test_free_list_count \
+	cgroup_migrate_add_task \
+	cgroup_taskset_first \
+	cgroup_taskset_next \
+	cgroup_migrate_execute \
+	cgroup_migrate_vet_dst \
+	cgroup_migrate_finish \
+	cgroup_migrate_add_src \
+	cgroup_migrate_prepare_dst \
+	cgroup_migrate \
+	cgroup_attach_task \
+	cgroup_procs_write_start \
+	cgroup_procs_write_finish \
+	rust_cgroup_migration_test_reset \
+	rust_cgroup_migration_test_scope \
+	rust_cgroup_migration_test_capture \
+	rust_cgroup_migration_test_fail_next \
+	rust_cgroup_migration_test_failure_count \
+	rust_cgroup_migration_test_count \
+	rust_cgroup_migration_test_state_clear \
+	rust_cgroup_migration_test_exercise \
+	rust_cgroup_migration_test_observe_all \
+	rust_helper_cgroup_migration_assert_cgroup_mutex \
+	rust_helper_cgroup_migration_assert_css_set_lock \
+	rust_helper_cgroup_migration_attach_lock \
+	rust_helper_cgroup_migration_attach_unlock \
+	rust_helper_cgroup_migration_can_be_thread_root \
+	rust_helper_cgroup_migration_cset_cgroup_from_root \
+	rust_helper_cgroup_migration_current_task \
+	rust_helper_cgroup_migration_error_task \
+	rust_helper_cgroup_migration_find_css_set \
+	rust_helper_cgroup_migration_find_task_by_vpid \
+	rust_helper_cgroup_migration_first_cset \
+	rust_helper_cgroup_migration_first_task \
+	rust_helper_cgroup_migration_freezer_migrate_task \
+	rust_helper_cgroup_migration_get_css_set \
+	rust_helper_cgroup_migration_get_task \
+	rust_helper_cgroup_migration_init_mgctx \
+	rust_helper_cgroup_migration_is_threaded \
+	rust_helper_cgroup_migration_last_task \
+	rust_helper_cgroup_migration_list_add_tail \
+	rust_helper_cgroup_migration_list_del_init \
+	rust_helper_cgroup_migration_list_empty \
+	rust_helper_cgroup_migration_list_move_tail \
+	rust_helper_cgroup_migration_list_splice_init \
+	rust_helper_cgroup_migration_list_splice_tail_init \
+	rust_helper_cgroup_migration_lock_csets \
+	rust_helper_cgroup_migration_move_task \
+	rust_helper_cgroup_migration_next_cset \
+	rust_helper_cgroup_migration_next_task \
+	rust_helper_cgroup_migration_next_thread \
+	rust_helper_cgroup_migration_notify_canceled \
+	rust_helper_cgroup_migration_notify_migrated \
+	rust_helper_cgroup_migration_notify_migrating \
+	rust_helper_cgroup_migration_on_dfl \
+	rust_helper_cgroup_migration_parse_pid \
+	rust_helper_cgroup_migration_per_threadgroup_enabled \
+	rust_helper_cgroup_migration_prev_cset \
+	rust_helper_cgroup_migration_prev_task \
+	rust_helper_cgroup_migration_put_css_set \
+	rust_helper_cgroup_migration_put_css_set_locked \
+	rust_helper_cgroup_migration_put_task \
+	rust_helper_cgroup_migration_rcu_read_lock \
+	rust_helper_cgroup_migration_rcu_read_unlock \
+	rust_helper_cgroup_migration_skip_task_iters \
+	rust_helper_cgroup_migration_subsys \
+	rust_helper_cgroup_migration_task_css_set \
+	rust_helper_cgroup_migration_thread_group_leader \
+	rust_helper_cgroup_migration_trace_attach \
+	rust_helper_cgroup_migration_unlock_csets \
+	rust_helper_cgroup_migration_valid_domain \
+	rust_helper_cgroup_migration_warn_once \
 	ptrace_stop \
 	ptrace_notify \
 	ptrace_check_attach \

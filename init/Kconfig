@@ -3281,6 +3281,25 @@ config RUST_CGROUP_CSS
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_CGROUP_TASK_MIGRATION_STATE
+	bool "Rust implementation of cgroup task-migration state"
+	depends on RUST && CGROUPS
+	default y
+	help
+	  Use Rust to directly define the production cgroup task-migration
+	  admission, iteration, source and destination preparation, callback
+	  ordering, commit, cancellation, rollback, cleanup, and locked task
+	  lookup entries. Rust owns the migration state transitions and every
+	  success or failure boundary.
+
+	  The cgroup and task layouts, css_set and cgroup locks, list operations,
+	  css_set lookup and reference primitives, controller callbacks, task
+	  references, RCU lookup, notifier ABI, tracepoints, and complete
+	  fallback implementations remain in C.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_PTRACE_STOP_CONTINUE
 	bool "Rust implementation of ptrace stop and continue state"
 	depends on RUST

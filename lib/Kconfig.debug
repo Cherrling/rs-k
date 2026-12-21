@@ -3943,6 +3943,23 @@ config CGROUP_CSS_KUNIT_TEST
 
 	  If unsure, say N.
 
+config CGROUP_TASK_MIGRATION_STATE_KUNIT_TEST
+	bool "KUnit test for cgroup task-migration state" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y
+	depends on CGROUPS
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit tests for cgroup destination admission,
+	  taskset iteration, source and destination preparation, controller
+	  callback order, failure cancellation, rollback, cleanup, locked task
+	  lookup, and concurrent workers.
+
+	  The native Rust implementation adds direct-entry, rollback, failure,
+	  and stage-order cases. Real cgroup migration paths run with either
+	  the complete C implementation or native Rust.
+
+	  If unsure, say N.
+
 config PTRACE_STOP_CONTINUE_KUNIT_TEST
 	bool "KUnit test for native ptrace stop and continue state" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y

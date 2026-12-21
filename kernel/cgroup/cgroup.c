@@ -59,6 +59,7 @@
 #include <linux/nstree.h>
 #include <linux/irq_work.h>
 #include <linux/cgroup-exit-sequence-rust.h>
+#include <linux/cgroup-task-migration-state-rust.h>
 #include <net/sock.h>
 
 #define CREATE_TRACE_POINTS
@@ -2587,8 +2588,9 @@ void cgroup_attach_unlock(enum cgroup_attach_lock_mode lock_mode,
  * should have been added as a migration source and @task->cg_list will be
  * moved from the css_set's tasks list to mg_tasks one.
  */
-static void cgroup_migrate_add_task(struct task_struct *task,
-				    struct cgroup_mgctx *mgctx)
+#ifndef CONFIG_RUST_CGROUP_TASK_MIGRATION_STATE
+static noinline void cgroup_migrate_add_task(struct task_struct *task,
+					     struct cgroup_mgctx *mgctx)
 {
 	struct css_set *cset;
 
@@ -2616,6 +2618,7 @@ static void cgroup_migrate_add_task(struct task_struct *task,
 		list_add_tail(&cset->mg_dst_cset->mg_node,
 			      &mgctx->tset.dst_csets);
 }
+#endif
 
 /**
  * cgroup_taskset_first - reset taskset and return the first task
@@ -2624,6 +2627,7 @@ static void cgroup_migrate_add_task(struct task_struct *task,
  *
  * @tset iteration is initialized and the first task is returned.
  */
+#ifndef CONFIG_RUST_CGROUP_TASK_MIGRATION_STATE
 struct task_struct *cgroup_taskset_first(struct cgroup_taskset *tset,
 					 struct cgroup_subsys_state **dst_cssp)
 {
@@ -2632,6 +2636,7 @@ struct task_struct *cgroup_taskset_first(struct cgroup_taskset *tset,
 
 	return cgroup_taskset_next(tset, dst_cssp);
 }
+#endif
 
 /**
  * cgroup_taskset_next - iterate to the next task in taskset
@@ -2641,6 +2646,7 @@ struct task_struct *cgroup_taskset_first(struct cgroup_taskset *tset,
  * Return the next task in @tset.  Iteration must have been initialized
  * with cgroup_taskset_first().
  */
+#ifndef CONFIG_RUST_CGROUP_TASK_MIGRATION_STATE
 struct task_struct *cgroup_taskset_next(struct cgroup_taskset *tset,
 					struct cgroup_subsys_state **dst_cssp)
 {
@@ -2678,7 +2684,9 @@ struct task_struct *cgroup_taskset_next(struct cgroup_taskset *tset,
 
 	return NULL;
 }
+#endif
 
+#ifndef CONFIG_RUST_CGROUP_TASK_MIGRATION_STATE
 static void cgroup_migrate_notify_canceled(struct css_set *src_cset,
 					   struct task_struct *task)
 {
@@ -2691,6 +2699,7 @@ static void cgroup_migrate_notify_canceled(struct css_set *src_cset,
 	blocking_notifier_call_chain(&cgroup_task_notifier,
 				     CGROUP_TASK_MIGRATE_CANCELED, &ctx);
 }
+#endif
 
 /**
  * cgroup_migrate_execute - migrate a taskset
@@ -2701,7 +2710,8 @@ static void cgroup_migrate_notify_canceled(struct css_set *src_cset,
  * notifications fails and guarantees that either all or none of the tasks in
  * @mgctx are migrated. @mgctx is consumed regardless of success.
  */
-static int cgroup_migrate_execute(struct cgroup_mgctx *mgctx)
+#ifndef CONFIG_RUST_CGROUP_TASK_MIGRATION_STATE
+static noinline int cgroup_migrate_execute(struct cgroup_mgctx *mgctx)
 {
 	struct cgroup_taskset *tset = &mgctx->tset;
 	struct cgroup_subsys *ss;
@@ -2858,6 +2868,7 @@ out_release_tset:
 	tset->csets    = &tset->src_csets;
 	return ret;
 }
+#endif
 
 /**
  * cgroup_migrate_vet_dst - verify whether a cgroup can be migration destination
@@ -2868,6 +2879,7 @@ out_release_tset:
  * destination cgroups with tasks so that child cgroups don't compete
  * against tasks.
  */
+#ifndef CONFIG_RUST_CGROUP_TASK_MIGRATION_STATE
 int cgroup_migrate_vet_dst(struct cgroup *dst_cgrp)
 {
 	/* v1 doesn't have any restriction */
@@ -2891,6 +2903,7 @@ int cgroup_migrate_vet_dst(struct cgroup *dst_cgrp)
 
 	return 0;
 }
+#endif
 
 /**
  * cgroup_migrate_finish - cleanup after attach
@@ -2899,6 +2912,7 @@ int cgroup_migrate_vet_dst(struct cgroup *dst_cgrp)
  * Undo cgroup_migrate_add_src() and cgroup_migrate_prepare_dst().  See
  * those functions for details.
  */
+#ifndef CONFIG_RUST_CGROUP_TASK_MIGRATION_STATE
 void cgroup_migrate_finish(struct cgroup_mgctx *mgctx)
 {
 	struct css_set *cset, *tmp_cset;
@@ -2927,6 +2941,7 @@ void cgroup_migrate_finish(struct cgroup_mgctx *mgctx)
 
 	spin_unlock_irq(&css_set_lock);
 }
+#endif
 
 /**
  * cgroup_migrate_add_src - add a migration source css_set
@@ -2944,6 +2959,7 @@ void cgroup_migrate_finish(struct cgroup_mgctx *mgctx)
  * into play and the preloaded css_sets are guaranteed to cover all
  * migrations.
  */
+#ifndef CONFIG_RUST_CGROUP_TASK_MIGRATION_STATE
 void cgroup_migrate_add_src(struct css_set *src_cset,
 			    struct cgroup *dst_cgrp,
 			    struct cgroup_mgctx *mgctx)
@@ -2976,6 +2992,7 @@ void cgroup_migrate_add_src(struct css_set *src_cset,
 	get_css_set(src_cset);
 	list_add_tail(&src_cset->mg_src_preload_node, &mgctx->preloaded_src_csets);
 }
+#endif
 
 /**
  * cgroup_migrate_prepare_dst - prepare destination css_sets for migration
@@ -2991,6 +3008,7 @@ void cgroup_migrate_add_src(struct css_set *src_cset,
  * using cgroup_migrate(), cgroup_migrate_finish() must be called on
  * @mgctx.
  */
+#ifndef CONFIG_RUST_CGROUP_TASK_MIGRATION_STATE
 int cgroup_migrate_prepare_dst(struct cgroup_mgctx *mgctx)
 {
 	struct css_set *src_cset, *tmp_cset;
@@ -3039,6 +3057,7 @@ int cgroup_migrate_prepare_dst(struct cgroup_mgctx *mgctx)
 
 	return 0;
 }
+#endif
 
 /**
  * cgroup_migrate - migrate a process or task to a cgroup
@@ -3058,6 +3077,7 @@ int cgroup_migrate_prepare_dst(struct cgroup_mgctx *mgctx)
  * the success or failure can be decided for all targets by invoking
  * group_migrate_prepare_dst() before actually starting migrating.
  */
+#ifndef CONFIG_RUST_CGROUP_TASK_MIGRATION_STATE
 int cgroup_migrate(struct task_struct *leader, bool threadgroup,
 		   struct cgroup_mgctx *mgctx)
 {
@@ -3079,6 +3099,7 @@ int cgroup_migrate(struct task_struct *leader, bool threadgroup,
 
 	return cgroup_migrate_execute(mgctx);
 }
+#endif
 
 /**
  * cgroup_attach_task - attach a task or a whole threadgroup to a cgroup
@@ -3088,6 +3109,7 @@ int cgroup_migrate(struct task_struct *leader, bool threadgroup,
  *
  * Call holding cgroup_mutex and cgroup_threadgroup_rwsem.
  */
+#ifndef CONFIG_RUST_CGROUP_TASK_MIGRATION_STATE
 int cgroup_attach_task(struct cgroup *dst_cgrp, struct task_struct *leader,
 		       bool threadgroup)
 {
@@ -3117,7 +3139,9 @@ int cgroup_attach_task(struct cgroup *dst_cgrp, struct task_struct *leader,
 
 	return ret;
 }
+#endif
 
+#ifndef CONFIG_RUST_CGROUP_TASK_MIGRATION_STATE
 struct task_struct *cgroup_procs_write_start(char *buf, bool threadgroup,
 					     enum cgroup_attach_lock_mode *lock_mode)
 {
@@ -3194,7 +3218,9 @@ out_unlock_rcu:
 	rcu_read_unlock();
 	return tsk;
 }
+#endif
 
+#ifndef CONFIG_RUST_CGROUP_TASK_MIGRATION_STATE
 void cgroup_procs_write_finish(struct task_struct *task,
 			       enum cgroup_attach_lock_mode lock_mode)
 {
@@ -3203,6 +3229,7 @@ void cgroup_procs_write_finish(struct task_struct *task,
 	/* release reference from cgroup_procs_write_start() */
 	put_task_struct(task);
 }
+#endif
 
 static void cgroup_print_ss_mask(struct seq_file *seq, u32 ss_mask)
 {
@@ -7176,6 +7203,103 @@ void cgroup_post_fork(struct task_struct *child,
 static DEFINE_PER_CPU(struct llist_head, cgrp_dead_tasks);
 static DEFINE_PER_CPU(struct irq_work, cgrp_dead_tasks_iwork);
 #endif
+
+#ifdef CONFIG_RUST_CGROUP_TASK_MIGRATION_STATE
+
+void rust_helper_cgroup_migration_skip_task_iters(struct css_set *cset,
+						  struct task_struct *task)
+{
+	css_set_skip_task_iters(cset, task);
+}
+
+struct css_set *
+rust_helper_cgroup_migration_find_css_set(struct css_set *src_cset,
+					  struct cgroup *dst_cgrp)
+{
+	return find_css_set(src_cset, dst_cgrp);
+}
+
+struct cgroup *
+rust_helper_cgroup_migration_cset_cgroup_from_root(struct css_set *cset,
+						   struct cgroup_root *root)
+{
+	return cset_cgroup_from_root(cset, root);
+}
+
+void rust_helper_cgroup_migration_trace_attach(struct cgroup *cgrp,
+					       struct task_struct *leader,
+					       bool threadgroup)
+{
+	TRACE_CGROUP_PATH(attach_task, cgrp, leader, threadgroup);
+}
+
+void rust_helper_cgroup_migration_move_task(struct task_struct *task,
+					    struct css_set *from_cset,
+					    struct css_set *to_cset,
+					    bool use_mg_tasks)
+{
+	css_set_move_task(task, from_cset, to_cset, use_mg_tasks);
+}
+
+int rust_helper_cgroup_migration_notify_migrating(struct task_struct *task,
+						  struct cgroup *from,
+						  struct cgroup *to)
+{
+	struct cgroup_task_migrate_ctx ctx = {
+		.task = task,
+		.src_dcgrp = from,
+		.dst_dcgrp = to,
+	};
+	int ret;
+
+	ret = blocking_notifier_call_chain_robust(&cgroup_task_notifier,
+						  CGROUP_TASK_MIGRATING,
+						  CGROUP_TASK_MIGRATE_CANCELED,
+						  &ctx);
+	return notifier_to_errno(ret);
+}
+
+void rust_helper_cgroup_migration_notify_canceled(struct task_struct *task,
+						  struct cgroup *from,
+						  struct cgroup *to)
+{
+	struct cgroup_task_migrate_ctx ctx = {
+		.task = task,
+		.src_dcgrp = from,
+		.dst_dcgrp = to,
+	};
+
+	blocking_notifier_call_chain(&cgroup_task_notifier,
+				     CGROUP_TASK_MIGRATE_CANCELED, &ctx);
+}
+
+void rust_helper_cgroup_migration_notify_migrated(struct task_struct *task,
+						  struct cgroup *to)
+{
+	struct cgroup_task_migrate_ctx ctx = {
+		.task = task,
+		.dst_dcgrp = to,
+	};
+
+	blocking_notifier_call_chain(&cgroup_task_notifier,
+				     CGROUP_TASK_MIGRATED, &ctx);
+}
+
+bool rust_helper_cgroup_migration_valid_domain(struct cgroup *cgrp)
+{
+	return cgroup_is_valid_domain(cgrp);
+}
+
+bool rust_helper_cgroup_migration_can_be_thread_root(struct cgroup *cgrp)
+{
+	return cgroup_can_be_thread_root(cgrp);
+}
+
+bool rust_helper_cgroup_migration_is_threaded(struct cgroup *cgrp)
+{
+	return cgroup_is_threaded(cgrp);
+}
+#endif /* CONFIG_RUST_CGROUP_TASK_MIGRATION_STATE */
 
 #ifdef CONFIG_RUST_CGROUP_EXIT_SEQUENCE
 

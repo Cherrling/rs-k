@@ -270,7 +270,7 @@ task migration and release, and CPU hotplug state.
      - Complete
    * - ``cgroup-task-migration-state``
      - Control-group task migration and failure recovery state
-     - Pending
+     - Complete
    * - ``cgroup-release-state``
      - Control-group release and hierarchy teardown state
      - Pending

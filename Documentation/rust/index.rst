@@ -279,6 +279,7 @@ more details.
     native-wave7-kthread-lifecycle-state
     native-wave7-pid-namespace-state
     native-wave7-signal-control-state
+    native-wave7-cgroup-task-migration-state
     native-wave7-roadmap
     native-wave6-seccomp-filter-state
     native-wave6-swap-slot-state

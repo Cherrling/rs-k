@@ -3351,3 +3351,97 @@ and 15 unexported entries, the 31 helpers and documented KUnit isolation form
 the complete new C boundary, Fallback, non-direct KASAN, and C-only retain
 complete implementations, and the symbol, disassembly, ABI, focused, adjacent,
 diagnostic, documentation, lint, and startup gates pass.
+
+Native cgroup task migration state
+----------------------------------
+
+:doc:`native-wave7-cgroup-task-migration-state` directly defines
+``cgroup_migrate_add_task()``, ``cgroup_taskset_first()``,
+``cgroup_taskset_next()``, ``cgroup_migrate_execute()``,
+``cgroup_migrate_vet_dst()``, ``cgroup_migrate_finish()``,
+``cgroup_migrate_add_src()``, ``cgroup_migrate_prepare_dst()``,
+``cgroup_migrate()``, ``cgroup_attach_task()``,
+``cgroup_procs_write_start()``, and ``cgroup_procs_write_finish()``.
+
+Rust owns destination admission, source selection, css_set resolution,
+taskset iteration, controller and notifier ordering, atomic task move, task
+and css_set reference transfer, cancellation, rollback, cleanup, top-level
+attachment, PID lookup, migration eligibility, attach-lock selection, leader
+retry, and completion order.
+All 12 entries remain unexported.
+
+``cgroup_attach_task_all()``, ``cgroup_transfer_tasks()``, and
+``__cgroup_procs_write()`` retain distinct high-level symbols.
+They own cross-root, cgroup-transfer, kernfs, delegation, and permission
+composition and call the direct Rust entries.
+They are callers rather than replacement adapters.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - Shared task, cgroup, css_set, migration-context, taskset, subsystem,
+       notifier, and root layouts
+     - C shared layouts, generated bindings, task and cgroup state, css_set
+       links, migration fields, taskset cursors, subsystem callbacks, notifier
+       state, and hierarchy roots
+     - Retained layouts preserve task, cgroup, css_set, callback, and notifier
+       ABI contracts. Rust owns admission, selection, publication, transfer,
+       rollback, and completion outcomes.
+     - object audits, focused entries, failure matrix, KASAN Native, KCSAN,
+       PREEMPT_RT lockdep, and disassembly.
+   * - Lookups, references, locks, RCU, callbacks, list mechanics, and
+       diagnostics
+     - C css_set lookup and reference operations, cgroup and css_set locks,
+       task and controller callback storage, notifier callbacks, RCU task
+       lookup, task references, freezer updates, list mechanics, tracepoints,
+       and warnings
+     - Retained operations preserve locking, RCU, callback, reference,
+       freezer, list, tracepoint, and diagnostic contracts. Rust owns
+       migration order, ownership decisions, cancellation, and commit.
+     - source lifecycle, proc-write, failure, rollback, concurrency, repeat,
+       and stage-order cases; four-worker runs; KASAN Native; KCSAN;
+       PREEMPT_RT lockdep; and final startup.
+   * - High-level cgroup composition callers
+     - C ``cgroup_attach_task_all()``, ``cgroup_transfer_tasks()``, and
+       ``__cgroup_procs_write()`` root iteration, transfer scanning, kernfs
+       context, delegation checks, and permission policy
+     - These functions own distinct high-level state and call direct Rust
+       entries. They do not duplicate or forward one of the 12 selected
+       production symbols.
+     - source and helper audits, caller compile coverage, focused tests,
+       fallback tests, adjacent runs, disassembly, and external-module ABI
+       probes.
+   * - Complete fallback, helpers, KUnit harness, and isolation
+     - C complete fallback and C-only bodies, 50 narrow helpers, the shared
+       KUnit harness, and nine Rust controls
+     - Rust directly defines all 12 entries. C retains complete fallback and
+       C-only paths with explicit auditable bodies, exactly 50 helpers, and an
+       isolated KUnit suite.
+     - eight builds, strict frames, object and helper audits, KUnit isolation,
+       external-module probes, disassembly, focused and adjacent tests,
+       fallback and C-only tests, and negative record checks.
+
+Risk: A source or destination defect can pin the wrong css_set, leak a
+reference, omit a changed subsystem, or accept an overlapping migration. A
+taskset defect can skip a task, expose a stale destination, or return
+iteration state after list mutation. A callback defect can commit before
+every ``can_attach()`` succeeds, call notifiers in the wrong direction, omit
+cancellation, or leave a task on a migration list after an error. A top-level
+or proc-write defect can skip finish after failure, trace before commit, read
+an unreferenced task, miss a restriction, choose the wrong lock, fail to retry
+after leadership changes, or release a lock or reference early.
+
+Exit condition: Remove a row when Rust can own the named layout, lookup,
+reference, lock, RCU operation, callback storage, notifier, task reference,
+freezer primitive, list mechanic, tracepoint, or fallback body without an
+opaque projection or unguarded shared access. This package exits only when
+Native, KASAN Native, KCSAN, PREEMPT_RT, and Production directly define all 12
+entries, keep all 12 unexported and preserve the existing
+``cgroup_attach_task_all()`` GPL export, the 50 helpers and documented KUnit
+isolation form the complete new C boundary, Fallback, non-direct KASAN, and
+C-only retain complete implementations, and the symbol, disassembly, ABI,
+focused, adjacent, diagnostic, documentation, lint, and startup gates pass.

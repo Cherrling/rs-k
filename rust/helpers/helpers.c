@@ -59,6 +59,9 @@
 #include "cpufreq.c"
 #include "cpumask.c"
 #include "cred.c"
+#ifdef CONFIG_RUST_CGROUP_TASK_MIGRATION_STATE
+#include "cgroup_task_migration.c"
+#endif
 #include "device.c"
 #include "dma.c"
 #ifdef CONFIG_DMA_SHARED_BUFFER

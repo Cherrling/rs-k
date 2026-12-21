@@ -31,6 +31,9 @@
 #include "../../mm/page_alloc.h"
 #include "../../mm/internal.h"
 #endif
+#ifdef CONFIG_RUST_CGROUP_TASK_MIGRATION_STATE
+#include "../../kernel/cgroup/cgroup-internal.h"
+#endif
 
 #include <linux/acpi.h>
 #include <linux/address-space-state-rust.h>
@@ -120,6 +123,7 @@
 #include <linux/btree-rust.h>
 #include <linux/cgroup.h>
 #include <linux/cgroup-exit-sequence-rust.h>
+#include <linux/cgroup-task-migration-state-rust.h>
 #include <linux/capability-transition-state-rust.h>
 #include <linux/keyring-link-state-rust.h>
 #include <linux/class-rust.h>

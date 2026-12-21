@@ -780,6 +780,26 @@ completed closures. An open adapter is not counted as a direct native entry.
        C implementations. Three entries keep ordinary exports and the other
        15 remain unexported. Previously migrated signal and ptrace modules
        call selected entries directly.
+   * - Cgroup task migration state (closed)
+     - ``cgroup_migrate_add_task()``, ``cgroup_taskset_first()``,
+       ``cgroup_taskset_next()``, ``cgroup_migrate_execute()``,
+       ``cgroup_migrate_vet_dst()``, ``cgroup_migrate_finish()``,
+       ``cgroup_migrate_add_src()``, ``cgroup_migrate_prepare_dst()``,
+       ``cgroup_migrate()``, ``cgroup_attach_task()``,
+       ``cgroup_procs_write_start()``, and ``cgroup_procs_write_finish()``.
+     - Wave 7 directly defines all 12 production entries. Rust owns
+       destination admission, source and destination css_set preparation,
+       taskset iteration, controller and notifier order, atomic commit,
+       cancellation, rollback, cleanup, top-level attachment, task lookup,
+       lock selection, and completion order. Native, KASAN Native, KCSAN,
+       PREEMPT_RT, and Production C objects define none of the entries and
+       retain 50 narrow helpers. Fallback, non-direct KASAN, and C-only retain
+       all 12 complete C implementations. All 12 remain unexported. The
+       existing ``cgroup_attach_task_all()`` GPL export stays in C as a
+       distinct cross-root composition caller. ``cgroup_transfer_tasks()``
+       and ``__cgroup_procs_write()`` likewise retain high-level composition
+       state and call direct Rust entries rather than acting as replacement
+       adapters.
    * - Inline signal-wakeup boundaries
      - Inline ``signal_wake_up()``, ``ptrace_signal_wake_up()``, and
        ``synchronize_group_exit()``.

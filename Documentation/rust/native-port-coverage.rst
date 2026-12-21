@@ -14182,6 +14182,64 @@ Native signal control state
   condition, combine old and new option bits, read after a failed child lock,
   or return after changing child state.
 
+Native cgroup task migration state
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-wave7-cgroup-task-migration-state`.
+
+  Rust directly defines ``cgroup_migrate_add_task()``,
+  ``cgroup_taskset_first()``, ``cgroup_taskset_next()``,
+  ``cgroup_migrate_execute()``, ``cgroup_migrate_vet_dst()``,
+  ``cgroup_migrate_finish()``, ``cgroup_migrate_add_src()``,
+  ``cgroup_migrate_prepare_dst()``, ``cgroup_migrate()``,
+  ``cgroup_attach_task()``, ``cgroup_procs_write_start()``, and
+  ``cgroup_procs_write_finish()``. The module owns destination admission,
+  source and destination css_set preparation, taskset iteration, controller
+  and notifier ordering, atomic commit, cancellation, rollback, cleanup,
+  top-level attachment, RCU task lookup, migration eligibility, attach-lock
+  selection, and completion order.
+
+  C retains cgroup, task, css_set, migration-context, taskset, subsystem,
+  notifier, and cgroup-root layouts. C also retains list mechanics, css_set
+  lookup and references, locks, callback storage, task references, RCU,
+  freezer operations, tracepoints, low-level primitives, and complete fallback
+  bodies. This package adds 50 narrow helpers under
+  ``include/linux/cgroup-task-migration-state-rust.h``. Native, KASAN Native,
+  KCSAN, PREEMPT_RT, and Production Rust objects define all 12 entries. Their
+  C objects define none of the entries and retain exactly 50 helpers.
+  Fallback, non-direct KASAN, and C-only retain all 12 complete C
+  implementations and zero package helpers. C-only has no Rust object. All 12
+  entries remain unexported. The existing ``cgroup_attach_task_all()`` GPL
+  export stays in C as a distinct cross-root composition caller.
+
+  Test: Native, KASAN Native, KCSAN, and PREEMPT_RT with lockdep passed 80
+  focused cases across eight SMP1 and SMP4 starts without a failure, skip, or
+  runtime diagnostic. Six consecutive Native SMP4 stress starts passed 60
+  cases. Temporary Fallback, C-only, and non-direct KASAN configurations
+  passed 36 applicable cases across six starts. Fourteen
+  adjacent Native SMP4 starts covered 31 unique suites and 139 unique cases.
+  The live public cgroup paths test a no-op
+  ``cgroup_attach_task(current, current)`` migration. Synthetic taskset, task,
+  and css_set fixtures cover the selected state machine. The test suite does
+  not claim a live cross-target cgroup migration. All 16 final startup checks
+  reached only the expected missing-root panic. KASAN and KASAN Native passed
+  strict 2048-byte package frame checks, and all six rebuilt objects matched
+  their final image objects byte for byte. Eight final builds, Native focused
+  and complete Production Clippy, full Rustdoc, object and export audits, KUnit
+  isolation, external-module probes, disassembly, full static checks, and
+  seven negative gate checks passed. Evidence is recorded in
+  :doc:`native-wave7-cgroup-task-migration-state`.
+
+  Risk: A source or destination defect can pin the wrong css_set, leak a
+  reference, omit a changed subsystem, or accept an overlapping migration. A
+  taskset defect can skip a task, expose a stale destination, or return
+  iteration state after list mutation. A callback defect can commit before
+  every controller accepts, call notifiers in the wrong order, omit
+  cancellation, or retain a task on a migration list after failure. A
+  top-level or proc-write defect can skip cleanup, trace before commit, read an
+  unreferenced task, miss a migration restriction, choose the wrong lock, or
+  release the lock or task reference early.
+
 Pending inventory
 -----------------
 
