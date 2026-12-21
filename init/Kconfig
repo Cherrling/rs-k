@@ -3300,6 +3300,24 @@ config RUST_CGROUP_TASK_MIGRATION_STATE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_CGROUP_RELEASE_STATE
+	bool "Rust implementation of cgroup release state"
+	depends on RUST && CGROUPS
+	default y
+	help
+	  Use Rust to directly define the production cgroup and subsystem-state
+	  release, offline confirmation, deferred work, rmdir admission, ancestor
+	  accounting, and hierarchy-root destruction entries. Rust owns the
+	  release state transitions, ordering, counter updates, rollback and
+	  error decisions, and final work publication.
+
+	  C retains cgroup, subsystem-state, reference, work, RCU, list, idr,
+	  kernfs, notifier, lock, and tracepoint boundaries. Complete C
+	  implementations remain available for fallback and C-only builds.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_PTRACE_STOP_CONTINUE
 	bool "Rust implementation of ptrace stop and continue state"
 	depends on RUST

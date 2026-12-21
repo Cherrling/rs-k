@@ -24769,6 +24769,7 @@ F:	Documentation/rust/native-wave6-user-namespace-state.rst
 F:	Documentation/rust/native-wave6-vmalloc-space-state.rst
 F:	Documentation/rust/native-wave6-writeback-io-state.rst
 F:	Documentation/rust/native-wave6-zone-watermark-state.rst
+F:	Documentation/rust/native-wave7-cgroup-release-state.rst
 F:	Documentation/rust/native-wave7-cgroup-task-migration-state.rst
 F:	Documentation/rust/native-wave7-kthread-lifecycle-state.rst
 F:	Documentation/rust/native-wave7-pid-namespace-state.rst
@@ -24796,6 +24797,7 @@ F:	include/linux/cma-area-state-rust.h
 F:	include/linux/dcache-shrink-state-rust.h
 F:	include/linux/file-lock-state-rust.h
 F:	include/linux/cgroup-exit-sequence-rust.h
+F:	include/linux/cgroup-release-state-rust.h
 F:	include/linux/cgroup-task-migration-state-rust.h
 F:	include/linux/class-rust.h
 F:	include/linux/complete-signal-rust.h
@@ -24935,6 +24937,7 @@ F:	lib/tests/bitmap_ops_kunit.c
 F:	lib/tests/btree_traversal_kunit.c
 F:	lib/tests/btree_visitor_kunit.c
 F:	lib/tests/cgroup_css_kunit.c
+F:	lib/tests/cgroup_release_state_kunit.c
 F:	lib/tests/cgroup_task_migration_state_kunit.c
 F:	lib/tests/test_cgroup_exit_sequence.c
 F:	lib/tests/dec_and_lock_kunit.c
@@ -25078,6 +25081,7 @@ F:	rust/kernel/btree.rs
 F:	rust/kernel/bus.rs
 F:	rust/kernel/cgroup_css.rs
 F:	rust/kernel/cgroup_exit_sequence.rs
+F:	rust/kernel/cgroup_release_state.rs
 F:	rust/kernel/cgroup_task_migration_state.rs
 F:	rust/kernel/class.rs
 F:	rust/kernel/cma_area_state.rs

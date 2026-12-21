@@ -60,6 +60,7 @@
 #include <linux/irq_work.h>
 #include <linux/cgroup-exit-sequence-rust.h>
 #include <linux/cgroup-task-migration-state-rust.h>
+#include <linux/cgroup-release-state-rust.h>
 #include <net/sock.h>
 
 #define CREATE_TRACE_POINTS
@@ -275,12 +276,18 @@ static int cgroup_apply_control(struct cgroup *cgrp);
 static void cgroup_finalize_control(struct cgroup *cgrp, int ret);
 static void css_task_iter_skip(struct css_task_iter *it,
 			       struct task_struct *task);
+#ifndef CONFIG_RUST_CGROUP_RELEASE_STATE
+#ifndef CONFIG_CGROUP_RELEASE_STATE_KUNIT_TEST
 static int cgroup_destroy_locked(struct cgroup *cgrp);
 static void kill_css_sync(struct cgroup_subsys_state *css);
 static void kill_css_finish(struct cgroup_subsys_state *css);
+#endif
+#endif
 static struct cgroup_subsys_state *css_create(struct cgroup *cgrp,
 					      struct cgroup_subsys *ss);
+#ifndef CONFIG_RUST_CGROUP_RELEASE_STATE
 static void css_release(struct percpu_ref *ref);
+#endif
 static int cgroup_addrm_files(struct cgroup_subsys_state *css,
 			      struct cgroup *cgrp, struct cftype cfts[],
 			      bool is_add);
@@ -1368,12 +1375,15 @@ static void cgroup_exit_root_id(struct cgroup_root *root)
 	idr_remove(&cgroup_hierarchy_idr, root->hierarchy_id);
 }
 
+#ifndef CONFIG_RUST_CGROUP_RELEASE_STATE
 void cgroup_free_root(struct cgroup_root *root)
 {
 	kfree_rcu(root, rcu);
 }
+#endif
 
-static void cgroup_destroy_root(struct cgroup_root *root)
+#ifndef CONFIG_RUST_CGROUP_RELEASE_STATE
+static noinline void cgroup_destroy_root(struct cgroup_root *root)
 {
 	struct cgroup *cgrp = &root->cgrp;
 	struct cgrp_cset_link *link, *tmp_link;
@@ -1421,6 +1431,7 @@ static void cgroup_destroy_root(struct cgroup_root *root)
 	kernfs_destroy_root(root->kf_root);
 	cgroup_free_root(root);
 }
+#endif
 
 /*
  * Returned cgroup is without refcount but it's valid as long as cset pins it.
@@ -5719,7 +5730,8 @@ static struct cftype cgroup_psi_files[] = {
  * and thus involve punting to css->destroy_work adding two additional
  * steps to the already complex sequence.
  */
-static void css_free_rwork_fn(struct work_struct *work)
+#ifndef CONFIG_RUST_CGROUP_RELEASE_STATE
+static noinline void css_free_rwork_fn(struct work_struct *work)
 {
 	struct cgroup_subsys_state *css = container_of(to_rcu_work(work),
 				struct cgroup_subsys_state, destroy_rwork);
@@ -5769,8 +5781,10 @@ static void css_free_rwork_fn(struct work_struct *work)
 		}
 	}
 }
+#endif
 
-static void css_release_work_fn(struct work_struct *work)
+#ifndef CONFIG_RUST_CGROUP_RELEASE_STATE
+static noinline void css_release_work_fn(struct work_struct *work)
 {
 	struct cgroup_subsys_state *css =
 		container_of(work, struct cgroup_subsys_state, destroy_work);
@@ -5836,8 +5850,10 @@ static void css_release_work_fn(struct work_struct *work)
 	INIT_RCU_WORK(&css->destroy_rwork, css_free_rwork_fn);
 	queue_rcu_work(cgroup_free_wq, &css->destroy_rwork);
 }
+#endif
 
-static void css_release(struct percpu_ref *ref)
+#ifndef CONFIG_RUST_CGROUP_RELEASE_STATE
+static noinline void css_release(struct percpu_ref *ref)
 {
 	struct cgroup_subsys_state *css =
 		container_of(ref, struct cgroup_subsys_state, refcnt);
@@ -5845,13 +5861,15 @@ static void css_release(struct percpu_ref *ref)
 	INIT_WORK(&css->destroy_work, css_release_work_fn);
 	queue_work(cgroup_release_wq, &css->destroy_work);
 }
+#endif
 
 /*
  * Deferred kill_css_finish() fired from css_update_populated() once a dying
  * css's hierarchical populated state drops to zero. Pinned by css_get() at the
  * queue site; matched by css_put() here.
  */
-static void kill_css_finish_work_fn(struct work_struct *work)
+#ifndef CONFIG_RUST_CGROUP_RELEASE_STATE
+static noinline void kill_css_finish_work_fn(struct work_struct *work)
 {
 	struct cgroup_subsys_state *css =
 		container_of(work, struct cgroup_subsys_state, kill_finish_work);
@@ -5861,6 +5879,7 @@ static void kill_css_finish_work_fn(struct work_struct *work)
 	cgroup_unlock();
 	css_put(css);
 }
+#endif
 
 static void init_and_link_css(struct cgroup_subsys_state *css,
 			      struct cgroup_subsys *ss, struct cgroup *cgrp)
@@ -5912,7 +5931,11 @@ static int online_css(struct cgroup_subsys_state *css)
 }
 
 /* if the CSS is online, invoke ->css_offline() on it and mark it offline */
-static void offline_css(struct cgroup_subsys_state *css)
+#ifndef CONFIG_RUST_CGROUP_RELEASE_STATE
+#ifndef CONFIG_CGROUP_RELEASE_STATE_KUNIT_TEST
+static
+#endif
+	noinline void offline_css(struct cgroup_subsys_state *css)
 {
 	struct cgroup_subsys *ss = css->ss;
 
@@ -5929,6 +5952,7 @@ static void offline_css(struct cgroup_subsys_state *css)
 
 	wake_up_all(&css->cgroup->offline_waitq);
 }
+#endif
 
 /**
  * css_create - create a cgroup_subsys_state
@@ -6199,7 +6223,8 @@ out_unlock:
  * css_tryget_online() is now guaranteed to fail.  Tell the subsystem to
  * initiate destruction and put the css ref from kill_css_finish().
  */
-static void css_killed_work_fn(struct work_struct *work)
+#ifndef CONFIG_RUST_CGROUP_RELEASE_STATE
+static noinline void css_killed_work_fn(struct work_struct *work)
 {
 	struct cgroup_subsys_state *css;
 
@@ -6216,9 +6241,11 @@ static void css_killed_work_fn(struct work_struct *work)
 
 	cgroup_unlock();
 }
+#endif
 
 /* css kill confirmation processing requires process context, bounce */
-static void css_killed_ref_fn(struct percpu_ref *ref)
+#ifndef CONFIG_RUST_CGROUP_RELEASE_STATE
+static noinline void css_killed_ref_fn(struct percpu_ref *ref)
 {
 	struct cgroup_subsys_state *css =
 		container_of(ref, struct cgroup_subsys_state, refcnt);
@@ -6228,6 +6255,7 @@ static void css_killed_ref_fn(struct percpu_ref *ref)
 		queue_rcu_work(cgroup_offline_wq, &css->destroy_rwork);
 	}
 }
+#endif
 
 /**
  * kill_css_sync - synchronous half of css teardown
@@ -6235,7 +6263,11 @@ static void css_killed_ref_fn(struct percpu_ref *ref)
  *
  * See cgroup_destroy_locked().
  */
-static void kill_css_sync(struct cgroup_subsys_state *css)
+#ifndef CONFIG_RUST_CGROUP_RELEASE_STATE
+#ifndef CONFIG_CGROUP_RELEASE_STATE_KUNIT_TEST
+static
+#endif
+	noinline void kill_css_sync(struct cgroup_subsys_state *css)
 {
 	struct cgroup_subsys *ss = css->ss;
 
@@ -6275,6 +6307,7 @@ static void kill_css_sync(struct cgroup_subsys_state *css)
 		css->cgroup->nr_dying_subsys[ss->id]++;
 	}
 }
+#endif
 
 /**
  * kill_css_finish - deferred half of css teardown
@@ -6282,7 +6315,11 @@ static void kill_css_sync(struct cgroup_subsys_state *css)
  *
  * See cgroup_destroy_locked().
  */
-static void kill_css_finish(struct cgroup_subsys_state *css)
+#ifndef CONFIG_RUST_CGROUP_RELEASE_STATE
+#ifndef CONFIG_CGROUP_RELEASE_STATE_KUNIT_TEST
+static
+#endif
+	noinline void kill_css_finish(struct cgroup_subsys_state *css)
 {
 	lockdep_assert_held(&cgroup_mutex);
 
@@ -6312,6 +6349,7 @@ static void kill_css_finish(struct cgroup_subsys_state *css)
 	 */
 	percpu_ref_kill_and_confirm(&css->refcnt, css_killed_ref_fn);
 }
+#endif
 
 /**
  * cgroup_destroy_locked - destroy @cgrp (called on rmdir)
@@ -6344,7 +6382,11 @@ static void kill_css_finish(struct cgroup_subsys_state *css)
  * Return 0 on success, -EBUSY if a userspace-visible task or an online child
  * remains.
  */
-static int cgroup_destroy_locked(struct cgroup *cgrp)
+#ifndef CONFIG_RUST_CGROUP_RELEASE_STATE
+#ifndef CONFIG_CGROUP_RELEASE_STATE_KUNIT_TEST
+static
+#endif
+	noinline int cgroup_destroy_locked(struct cgroup *cgrp)
 {
 	struct cgroup *tcgrp, *parent = cgroup_parent(cgrp);
 	struct cgroup_subsys_state *css;
@@ -6421,6 +6463,7 @@ static int cgroup_destroy_locked(struct cgroup *cgrp)
 
 	return 0;
 };
+#endif
 
 int cgroup_rmdir(struct kernfs_node *kn)
 {
@@ -7203,6 +7246,104 @@ void cgroup_post_fork(struct task_struct *child,
 static DEFINE_PER_CPU(struct llist_head, cgrp_dead_tasks);
 static DEFINE_PER_CPU(struct irq_work, cgrp_dead_tasks_iwork);
 #endif
+
+#ifdef CONFIG_RUST_CGROUP_RELEASE_STATE
+
+void rust_helper_cgroup_release_state_css_clear_dir(
+	struct cgroup_subsys_state *css)
+{
+	css_clear_dir(css);
+}
+
+bool rust_helper_cgroup_release_state_is_threaded(struct cgroup *cgrp)
+{
+	return cgroup_is_threaded(cgrp);
+}
+
+void rust_helper_cgroup_release_state_queue_release_work(
+	struct cgroup_subsys_state *css,
+	void (*callback)(struct work_struct *work))
+{
+	INIT_WORK(&css->destroy_work, callback);
+	queue_work(cgroup_release_wq, &css->destroy_work);
+}
+
+void rust_helper_cgroup_release_state_queue_killed_work(
+	struct cgroup_subsys_state *css,
+	void (*callback)(struct work_struct *work))
+{
+	INIT_RCU_WORK(&css->destroy_rwork, callback);
+	queue_rcu_work(cgroup_offline_wq, &css->destroy_rwork);
+}
+
+void rust_helper_cgroup_release_state_queue_free_work(
+	struct cgroup_subsys_state *css,
+	void (*callback)(struct work_struct *work))
+{
+	INIT_RCU_WORK(&css->destroy_rwork, callback);
+	queue_rcu_work(cgroup_free_wq, &css->destroy_rwork);
+}
+
+bool rust_helper_cgroup_release_state_have_favordynmods(void)
+{
+	return have_favordynmods;
+}
+
+void rust_helper_cgroup_release_state_trace_destroy_root(
+	struct cgroup_root *root)
+{
+	trace_cgroup_destroy_root(root);
+}
+
+void rust_helper_cgroup_release_state_trace_release(struct cgroup *cgrp)
+{
+	TRACE_CGROUP_PATH(release, cgrp);
+}
+
+int rust_helper_cgroup_release_state_lifetime_notifier(struct cgroup *cgrp)
+{
+	int ret;
+
+	ret = blocking_notifier_call_chain(&cgroup_lifetime_notifier,
+					   CGROUP_LIFETIME_OFFLINE, cgrp);
+	return notifier_to_errno(ret);
+}
+
+int rust_helper_cgroup_release_state_rebind_root_subsystems(
+	struct cgroup_root *root)
+{
+	return rebind_subsystems(&cgrp_dfl_root, root->subsys_mask);
+}
+
+void rust_helper_cgroup_release_state_favor_dynmods(struct cgroup_root *root,
+						    bool favor)
+{
+	cgroup_favor_dynmods(root, favor);
+}
+
+void rust_helper_cgroup_release_state_root_count_dec(void)
+{
+	cgroup_root_count--;
+}
+
+void rust_helper_cgroup_release_state_exit_root_id(struct cgroup_root *root)
+{
+	cgroup_exit_root_id(root);
+}
+
+void rust_helper_cgroup_release_state_css_idr_remove(struct cgroup_subsys *ss,
+						     int id)
+{
+	cgroup_idr_remove(&ss->css_idr, id);
+}
+
+void rust_helper_cgroup_release_state_css_idr_replace(struct cgroup_subsys *ss,
+						      int id)
+{
+	cgroup_idr_replace(&ss->css_idr, NULL, id);
+}
+
+#endif /* CONFIG_RUST_CGROUP_RELEASE_STATE */
 
 #ifdef CONFIG_RUST_CGROUP_TASK_MIGRATION_STATE
 

@@ -14240,6 +14240,71 @@ Native cgroup task migration state
   unreferenced task, miss a migration restriction, choose the wrong lock, or
   release the lock or task reference early.
 
+Native cgroup release state
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-wave7-cgroup-release-state`.
+
+  Rust directly defines ``cgroup_free_root()``, ``cgroup_destroy_root()``,
+  ``offline_css()``, ``css_release()``, ``css_killed_ref_fn()``,
+  ``css_killed_work_fn()``, ``kill_css_sync()``, ``kill_css_finish()``,
+  ``kill_css_finish_work_fn()``, ``css_release_work_fn()``,
+  ``css_free_rwork_fn()``, and ``cgroup_destroy_locked()``. The module owns
+  rmdir admission, CSS offline and reference-kill state, dying and released
+  publication, ancestor accounting, callback order, work publication,
+  subsystem-state and cgroup free order, hierarchy-root destruction, rollback
+  decisions, and completion order.
+
+  C retains cgroup, root, subsystem, CSS, css_set, per-CPU reference, work,
+  RCU work, IDR, kernfs, BPF storage, and PSI layouts. C also retains locks,
+  the cross-hierarchy offline-drain loop, list and RCU mechanics, workqueue
+  and IDR publication, kernfs operations, callback ABI, notifier dispatch,
+  tracepoints, allocator operations, low-level primitives, and complete
+  fallback bodies. This package adds 75 narrow helpers under
+  ``include/linux/cgroup-release-state-rust.h``. Native, KASAN Native, KCSAN,
+  PREEMPT_RT, and Production Rust objects define all 12 entries. Their C
+  objects define none of the entries and retain exactly 75 helpers.
+  Fallback, non-direct KASAN, and C-only retain all 12 complete C
+  implementations and zero package helpers. C-only has no Rust migration
+  object. All 12 entries remain unexported. The existing
+  ``cgroup_attach_task_all()`` GPL export stays in C as a distinct cross-root
+  composition caller. ``cgroup_rmdir()`` remains the kernfs-level caller, and
+  ``css_update_populated()`` remains the scheduling caller for deferred
+  finish work.
+
+  Test: Native, KASAN Native, KCSAN, and PREEMPT_RT with lockdep passed 80
+  focused cases across eight SMP1 and SMP4 starts without a failure, skip, or
+  runtime diagnostic. Six consecutive Native SMP4 stress starts passed 60
+  cases. Temporary Fallback, C-only, and non-direct KASAN configurations
+  passed 36 applicable cases across six starts. Fourteen adjacent Native SMP4
+  starts covered 33 unique suites and 150 unique cases across 155 case
+  instances. The shared six-case suite exercises only safe no-op paths: root
+  rmdir returns ``-EBUSY``, non-online CSS offline is idempotent, dying CSS
+  kill-sync is idempotent, and dead per-CPU-reference kill-finish is
+  idempotent. Four-worker concurrency and repeated execution use those same
+  safe paths. The native 12-entry by two-stage failure matrix proves that
+  every entry or progress failure returns before invalid-argument
+  dereference. The suite does not claim a live cross-hierarchy root
+  destruction test or a real asynchronous CSS release and free chain. All 16
+  final startup checks reached only the expected missing-root panic. KASAN
+  and KASAN Native passed strict 2048-byte package frame checks, and all six
+  rebuilt objects matched their final image objects byte for byte. Eight
+  final builds, Native focused and complete Production Clippy, full Rustdoc,
+  object and export audits, KUnit isolation, 18 external-module probes,
+  disassembly, full static checks, and seven negative gate checks passed.
+  Evidence is recorded in :doc:`native-wave7-cgroup-release-state`.
+
+  Risk: A lock or accounting defect can publish ``CSS_DYING`` without
+  ancestor counts, remove a descendant twice, skip a parent CSS, or accept an
+  invalid rmdir. A reference or work defect can publish the wrong callback,
+  drop a pin early, queue offline work twice, or free a CSS before reference
+  confirmation. A release or free defect can miss rstat flushing, clear the
+  wrong IDR entry, omit the released callback, leak a parent or kernfs
+  reference, or free a state before its child references. A root defect can
+  call notifier and rebind in the wrong order, corrupt list or count
+  accounting, release the mutex early, or free the hierarchy before kernfs
+  destruction.
+
 Pending inventory
 -----------------
 

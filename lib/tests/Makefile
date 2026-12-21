@@ -115,6 +115,7 @@ obj-$(CONFIG_TASK_EXIT_ORCHESTRATION_KUNIT_TEST) += test_task_exit_orchestration
 obj-$(CONFIG_CGROUP_EXIT_SEQUENCE_KUNIT_TEST) += test_cgroup_exit_sequence.o
 obj-$(CONFIG_CGROUP_CSS_KUNIT_TEST) += cgroup_css_kunit.o
 obj-$(CONFIG_CGROUP_TASK_MIGRATION_STATE_KUNIT_TEST) += cgroup_task_migration_state_kunit.o
+obj-$(CONFIG_CGROUP_RELEASE_STATE_KUNIT_TEST) += cgroup_release_state_kunit.o
 obj-$(CONFIG_PTRACE_STOP_CONTINUE_KUNIT_TEST) += test_ptrace_stop_continue.o
 obj-$(CONFIG_SIGNAL_DELIVERY_KUNIT_TEST) += test_signal_delivery.o
 obj-$(CONFIG_EXECVE_TRANSITION_KUNIT_TEST) += test_execve_transition.o

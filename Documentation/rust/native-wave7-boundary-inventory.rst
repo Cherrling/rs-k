@@ -3445,3 +3445,105 @@ entries, keep all 12 unexported and preserve the existing
 isolation form the complete new C boundary, Fallback, non-direct KASAN, and
 C-only retain complete implementations, and the symbol, disassembly, ABI,
 focused, adjacent, diagnostic, documentation, lint, and startup gates pass.
+
+Native cgroup release state
+---------------------------
+
+:doc:`native-wave7-cgroup-release-state` directly defines
+``cgroup_free_root()``, ``cgroup_destroy_root()``, ``offline_css()``,
+``css_release()``, ``css_killed_ref_fn()``, ``css_killed_work_fn()``,
+``kill_css_sync()``, ``kill_css_finish()``,
+``kill_css_finish_work_fn()``, ``css_release_work_fn()``,
+``css_free_rwork_fn()``, and ``cgroup_destroy_locked()``.
+
+Rust owns rmdir admission, CSS offline and reference-kill transitions, dying
+and released publication, offline callback order, ancestor accounting, work
+callback selection, work publication order, rstat and IDR transition order,
+subsystem-state and cgroup free order, hierarchy-root teardown, rollback
+decisions, and completion order.
+All 12 entries remain unexported.
+
+``cgroup_rmdir()`` retains kernfs-level policy and calls the direct Rust
+``cgroup_destroy_locked()`` entry.
+``css_update_populated()`` retains populated-state traversal and schedules
+the direct Rust ``kill_css_finish_work_fn()`` callback.
+``cgroup_attach_task_all()`` retains its distinct cross-root loop and existing
+GPL export.
+These functions are callers rather than replacement adapters.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - Shared cgroup, root, subsystem, CSS, css_set, per-CPU reference, work,
+       RCU work, IDR, kernfs, BPF storage, and PSI layouts
+     - C shared layouts, generated bindings, cgroup hierarchy storage, CSS
+       state, css_set links, work and RCU work nodes, IDR storage, kernfs
+       pointers, and subsystem callbacks
+     - Retained layouts preserve cgroup, subsystem, callback, work, kernfs,
+       and RCU ABI contracts. Rust owns admission, transition, publication,
+       accounting, free, rollback, and completion decisions.
+     - object audits, failure matrix, KASAN Native, KCSAN, PREEMPT_RT
+       lockdep, startup, and disassembly.
+   * - Locks, cross-hierarchy drain, references, lists, RCU, callbacks, work
+       publication, IDR, kernfs, and diagnostics
+     - C cgroup and css_set locks, ``cgroup_lock_and_drain_offline()``,
+       per-CPU reference and CSS reference operations, RCU list mechanics,
+       callback storage, workqueue and IDR primitives, kernfs operations,
+       lifetime notifier dispatch, tracepoints, BPF and PSI release, and
+       allocator calls
+     - Retained operations preserve locking, wait and restart, reference, RCU,
+       callback, workqueue, IDR, kernfs, notifier, tracepoint, and allocator
+       contracts. Rust owns the release state order and error decisions.
+     - no-op release cases, four-worker concurrency, repeat, failure
+       injection, rollback, stage order, KASAN Native, KCSAN, PREEMPT_RT
+       lockdep, and final startup.
+   * - High-level cgroup composition callers
+     - C ``cgroup_rmdir()``, ``css_update_populated()``, and
+       ``cgroup_attach_task_all()`` kernfs locking, populated traversal, and
+       cross-root composition
+     - These functions own distinct high-level state and call direct Rust
+       entries or callbacks. They do not forward one of the 12 selected
+       production symbols.
+     - source and helper audits, caller compile coverage, focused tests,
+       fallback tests, adjacent runs, disassembly, and external-module ABI
+       probes.
+   * - Complete fallback, helpers, KUnit harness, and isolation
+     - C complete fallback and C-only bodies, 60 shared helpers, 15 local
+       helpers, the shared KUnit harness, and nine Rust controls
+     - Rust directly defines all 12 entries. C retains complete fallback and
+       C-only paths with explicit auditable bodies, exactly 75 helpers, and an
+       isolated KUnit suite.
+     - eight builds, strict frames, object and helper audits, KUnit isolation,
+       external-module probes, disassembly, focused and adjacent tests,
+       fallback and C-only tests, and negative record checks.
+
+Risk: A lock or accounting defect can publish ``CSS_DYING`` without ancestor
+counts, remove a visible descendant twice, skip a parent CSS, or accept an
+invalid rmdir. A reference or work defect can publish a work item with the
+wrong callback, drop a pin early, queue offline work twice, or free a CSS
+before reference confirmation. A subsystem release defect can miss rstat
+flushing, clear the wrong IDR entry, omit the released callback, or free a
+parent state and its child in the wrong order. A cgroup free defect can leak
+the parent or kernfs reference, skip PSI or BPF storage, free legacy pidlists
+on the wrong hierarchy, or start root teardown before the last child
+reference. A root-destruction defect can call the notifier or rebind in the
+wrong order, corrupt root and list accounting, release the cgroup mutex too
+early, or free the hierarchy before kernfs destruction. An rmdir defect can
+miss a task or online child, update ancestor counters before selecting every
+CSS, skip an unpopulated finish, or return success before all transitions are
+published.
+
+Exit condition: Remove a row when Rust can own the named layout, lock,
+reference, list, RCU, workqueue, IDR, kernfs, callback ABI, notifier,
+allocator, tracepoint, or fallback body without an opaque projection or
+unguarded shared access. This package exits only when Native, KASAN Native,
+KCSAN, PREEMPT_RT, and Production directly define all 12 entries, keep all
+12 unexported and preserve the existing ``cgroup_attach_task_all()`` GPL
+export, the 75 helpers and documented KUnit isolation form the complete new C
+boundary, Fallback, non-direct KASAN, and C-only retain complete
+implementations, and the symbol, disassembly, ABI, focused, adjacent,
+diagnostic, documentation, lint, and startup gates pass.

@@ -800,6 +800,25 @@ completed closures. An open adapter is not counted as a direct native entry.
        and ``__cgroup_procs_write()`` likewise retain high-level composition
        state and call direct Rust entries rather than acting as replacement
        adapters.
+   * - Cgroup release state (closed)
+     - ``cgroup_free_root()``, ``cgroup_destroy_root()``, ``offline_css()``,
+       ``css_release()``, ``css_killed_ref_fn()``, ``css_killed_work_fn()``,
+       ``kill_css_sync()``, ``kill_css_finish()``,
+       ``kill_css_finish_work_fn()``, ``css_release_work_fn()``,
+       ``css_free_rwork_fn()``, and ``cgroup_destroy_locked()``.
+     - Wave 7 directly defines all 12 production entries. Rust owns rmdir
+       admission, offline and reference-kill transitions, dying and released
+       publication, callback order, work publication, descendant and
+       subsystem accounting, final free order, hierarchy-root teardown,
+       rollback, and completion order. Native, KASAN Native, KCSAN,
+       PREEMPT_RT, and Production C objects define none of the entries and
+       retain 75 narrow helpers. Fallback, non-direct KASAN, and C-only retain
+       all 12 complete C implementations. All 12 remain unexported. The
+       existing ``cgroup_attach_task_all()`` GPL export stays in C.
+       ``cgroup_rmdir()``, ``css_update_populated()``, and
+       ``cgroup_attach_task_all()`` retain distinct high-level composition
+       state and call direct Rust entries or callbacks rather than replacing
+       a selected production symbol.
    * - Inline signal-wakeup boundaries
      - Inline ``signal_wake_up()``, ``ptrace_signal_wake_up()``, and
        ``synchronize_group_exit()``.

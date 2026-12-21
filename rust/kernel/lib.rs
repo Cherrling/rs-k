@@ -203,6 +203,8 @@ mod cgroup_css;
 mod cgroup_exit_sequence;
 #[cfg(CONFIG_RUST_CGROUP_TASK_MIGRATION_STATE)]
 mod cgroup_task_migration_state;
+#[cfg(CONFIG_RUST_CGROUP_RELEASE_STATE)]
+mod cgroup_release_state;
 #[cfg(CONFIG_RUST_PTRACE_STOP_CONTINUE)]
 mod ptrace_stop_continue;
 #[cfg(CONFIG_RUST_SIGNAL_DELIVERY)]

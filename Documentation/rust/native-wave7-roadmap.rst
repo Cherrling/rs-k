@@ -273,7 +273,7 @@ task migration and release, and CPU hotplug state.
      - Complete
    * - ``cgroup-release-state``
      - Control-group release and hierarchy teardown state
-     - Pending
+     - Complete
    * - ``cpu-hotplug-state``
      - CPU online, offline, teardown, and rollback state
      - Pending

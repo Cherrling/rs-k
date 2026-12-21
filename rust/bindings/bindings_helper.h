@@ -124,6 +124,7 @@
 #include <linux/cgroup.h>
 #include <linux/cgroup-exit-sequence-rust.h>
 #include <linux/cgroup-task-migration-state-rust.h>
+#include <linux/cgroup-release-state-rust.h>
 #include <linux/capability-transition-state-rust.h>
 #include <linux/keyring-link-state-rust.h>
 #include <linux/class-rust.h>
