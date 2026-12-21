@@ -20,6 +20,7 @@
 #include <linux/highmem.h>
 #include <linux/pagemap.h>
 #include <linux/ptrace.h>
+#include <linux/signal-control-state-rust.h>
 #include <linux/security.h>
 #include <linux/signal.h>
 #include <linux/uio.h>
@@ -471,7 +472,8 @@ bool ptrace_may_access(struct task_struct *task, unsigned int mode)
 	return !err;
 }
 
-static int check_ptrace_options(unsigned long data)
+#ifndef CONFIG_RUST_SIGNAL_CONTROL_STATE
+noinline int check_ptrace_options(unsigned long data)
 {
 	if (data & ~(unsigned long)PTRACE_O_MASK)
 		return -EINVAL;
@@ -490,6 +492,7 @@ static int check_ptrace_options(unsigned long data)
 	}
 	return 0;
 }
+#endif
 
 static inline void ptrace_set_stopped(struct task_struct *task, bool seize)
 {
@@ -659,11 +662,6 @@ void rust_helper_ptrace_wait_trapping(struct task_struct *task)
 void rust_helper_ptrace_connector(struct task_struct *task, long request)
 {
 	proc_ptrace_connector(task, request);
-}
-
-int rust_helper_ptrace_check_options(unsigned long data)
-{
-	return check_ptrace_options(data);
 }
 
 bool rust_helper_ptrace_options_valid(unsigned long data)
@@ -967,7 +965,8 @@ int ptrace_writedata(struct task_struct *tsk, char __user *src, unsigned long ds
 	return copied;
 }
 
-static int ptrace_setoptions(struct task_struct *child, unsigned long data)
+#ifndef CONFIG_RUST_SIGNAL_CONTROL_STATE
+noinline int ptrace_setoptions(struct task_struct *child, unsigned long data)
 {
 	unsigned flags;
 	int ret;
@@ -984,8 +983,11 @@ static int ptrace_setoptions(struct task_struct *child, unsigned long data)
 
 	return 0;
 }
+#endif
 
-static int ptrace_getsiginfo(struct task_struct *child, kernel_siginfo_t *info)
+#ifndef CONFIG_RUST_SIGNAL_CONTROL_STATE
+noinline int ptrace_getsiginfo(struct task_struct *child,
+			       kernel_siginfo_t *info)
 {
 	unsigned long flags;
 	int error = -ESRCH;
@@ -1000,8 +1002,11 @@ static int ptrace_getsiginfo(struct task_struct *child, kernel_siginfo_t *info)
 	}
 	return error;
 }
+#endif
 
-static int ptrace_setsiginfo(struct task_struct *child, const kernel_siginfo_t *info)
+#ifndef CONFIG_RUST_SIGNAL_CONTROL_STATE
+noinline int ptrace_setsiginfo(struct task_struct *child,
+			       const kernel_siginfo_t *info)
 {
 	unsigned long flags;
 	int error = -ESRCH;
@@ -1016,6 +1021,7 @@ static int ptrace_setsiginfo(struct task_struct *child, const kernel_siginfo_t *
 	}
 	return error;
 }
+#endif
 
 static int ptrace_peek_siginfo(struct task_struct *child,
 				unsigned long addr,

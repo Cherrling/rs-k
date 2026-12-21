@@ -2850,6 +2850,61 @@ rust_unexported_symbols := \
 	rust_pid_namespace_test_copy_plan \
 	rust_pid_namespace_test_install_plan \
 	rust_pid_namespace_test_reboot_plan \
+	rust_signal_control_test_reset \
+	rust_signal_control_test_scope \
+	rust_signal_control_test_capture \
+	rust_signal_control_test_fail_next \
+	rust_signal_control_test_failure_count \
+	rust_signal_control_test_count \
+	rust_signal_control_test_state_clear \
+	rust_signal_control_test_exercise \
+	rust_signal_control_test_observe_all \
+	rust_helper_signal_control_check_set_mask \
+	rust_helper_signal_control_check_clear_mask \
+	rust_helper_signal_control_mb \
+	rust_helper_signal_control_wake_jobctl_trapping \
+	rust_helper_signal_control_warn_once \
+	rust_helper_signal_control_set_stop_flags \
+	rust_helper_signal_control_lock_current_sighand \
+	rust_helper_signal_control_unlock_current_sighand \
+	rust_helper_signal_control_lock_sighand \
+	rust_helper_signal_control_unlock_sighand \
+	rust_helper_signal_control_unlock_task_sighand \
+	rust_helper_signal_control_clear_sigpending_flag \
+	rust_helper_signal_control_flush_sigqueue_mask \
+	rust_helper_signal_control_sig_kernel_only \
+	rust_helper_signal_control_handler_is_ign \
+	rust_helper_signal_control_sig_handler_ignored \
+	rust_helper_signal_control_sig_ign \
+	rust_helper_signal_control_sig_dfl \
+	rust_helper_signal_control_sig_empty \
+	rust_helper_signal_control_sig_add \
+	rust_helper_signal_control_sig_remove_unblockable \
+	rust_helper_signal_control_sig_equal \
+	rust_helper_signal_control_sig_or \
+	rust_helper_signal_control_sig_andnot \
+	rust_helper_signal_control_clear_action_restorer \
+	rust_helper_signal_control_first_thread \
+	rust_helper_signal_control_next_thread \
+	rust_helper_signal_control_thread_group_empty \
+	rust_helper_signal_control_posix_unignore \
+	rust_helper_signal_control_seccomp_mode \
+	rust_helper_signal_control_copy_siginfo \
+	task_set_jobctl_pending \
+	task_clear_jobctl_trapping \
+	task_clear_jobctl_pending \
+	task_participate_group_stop \
+	task_join_group_stop \
+	ignore_signals \
+	flush_signal_handlers \
+	do_sigaction \
+	__set_task_blocked \
+	__set_current_blocked \
+	set_current_blocked \
+	check_ptrace_options \
+	ptrace_setoptions \
+	ptrace_getsiginfo \
+	ptrace_setsiginfo \
 	exchange_tids \
 	exit_creds \
 	free_pid \
@@ -3882,6 +3937,12 @@ rust_non_gpl_exports += \
 	kthread_stop \
 	kthread_stop_put \
 	kthread_should_stop
+
+# Preserve the ordinary export class of native signal-control entries.
+rust_non_gpl_exports += \
+	flush_signals \
+	kernel_sigaction \
+	sigprocmask
 
 # Preserve the module-restricted GPL metadata of the native NUMA lookup.
 rust_c_gpl_exports += \

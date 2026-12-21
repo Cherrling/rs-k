@@ -8,6 +8,7 @@
 //! operations.
 
 use crate::bindings;
+use crate::ffi::c_ulong;
 use core::mem::MaybeUninit;
 use macros::export;
 
@@ -25,6 +26,7 @@ const SIGNAL_STOP_CONTINUED: u32 = bindings::SIGNAL_STOP_CONTINUED;
 const SIGNAL_STOP_STOPPED: u32 = bindings::SIGNAL_STOP_STOPPED;
 const SIGCONT: i32 = bindings::SIGCONT as i32;
 const SIGKILL: i32 = bindings::SIGKILL as i32;
+const JOBCTL_STOP_PENDING: c_ulong = bindings::JOBCTL_STOP_PENDING as c_ulong;
 
 #[cfg(CONFIG_PREPARE_SIGNAL_KUNIT_TEST)]
 static ENTRY_COUNT: AtomicU32 = AtomicU32::new(0);
@@ -201,7 +203,7 @@ unsafe fn prepare_continue(task: *mut Task) {
         // SAFETY: The thread and its pending queue are live under the lock.
         unsafe { flush_pending(task, mask, core::ptr::addr_of_mut!((*thread).pending)) };
         // SAFETY: The thread's jobctl state is live under the signal lock.
-        unsafe { bindings::rust_helper_prepare_signal_clear_stop_pending(thread) };
+        unsafe { bindings::task_clear_jobctl_pending(thread, JOBCTL_STOP_PENDING) };
 
         // SAFETY: The task's ptrace state is live under the signal lock.
         if unsafe { bindings::rust_helper_prepare_signal_is_seized(thread) } {

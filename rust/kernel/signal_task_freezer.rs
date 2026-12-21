@@ -79,7 +79,7 @@ unsafe extern "C" fn set_notify_signal(task: *mut Task) {
 ///
 /// `task` must be live for the duration of the call.
 #[no_mangle]
-unsafe extern "C" fn task_sigpending(task: *mut Task) -> c_int {
+pub(crate) unsafe extern "C" fn task_sigpending(task: *mut Task) -> c_int {
     // SAFETY: The caller guarantees that `task` is live.
     c_int::from(unsafe { bindings::rust_helper_signal_task_freezer_test_sigpending(task) })
 }
@@ -124,7 +124,7 @@ unsafe extern "C" fn __fatal_signal_pending(task: *mut Task) -> c_int {
 ///
 /// `task` must be live for the duration of the call.
 #[no_mangle]
-unsafe extern "C" fn fatal_signal_pending(task: *mut Task) -> c_int {
+pub(crate) unsafe extern "C" fn fatal_signal_pending(task: *mut Task) -> c_int {
     // SAFETY: The caller upholds the function requirements.
     if unsafe { task_sigpending(task) } == 0 {
         return 0;

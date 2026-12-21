@@ -187,7 +187,7 @@ pub(crate) unsafe fn exit_signals_for_task(task: *mut Task) {
         let stop_pending = unsafe { (*task).jobctl & JOBCTL_STOP_PENDING != 0 };
         if stop_pending {
             // SAFETY: The signal-handler lock protects group-stop accounting.
-            if unsafe { bindings::rust_helper_signal_exit_participate_group_stop(task) } {
+            if unsafe { bindings::task_participate_group_stop(task) } {
                 group_stop = CLD_STOPPED;
                 #[cfg(CONFIG_SIGNAL_EXIT_KUNIT_TEST)]
                 count_event(task, &GROUP_STOP_COUNT);

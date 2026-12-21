@@ -132,6 +132,6 @@ unsafe extern "C" fn init_sigpending(pending: *mut Pending) {
 
 /// Tests whether a signal number is within the encoded signal range.
 #[no_mangle]
-extern "C" fn valid_signal(sig: usize) -> c_int {
+pub(crate) extern "C" fn valid_signal(sig: usize) -> c_int {
     c_int::from(sig <= NSIG)
 }

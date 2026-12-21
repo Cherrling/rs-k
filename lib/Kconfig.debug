@@ -3252,6 +3252,21 @@ config PID_NAMESPACE_STATE_KUNIT_TEST
 
 	  If unsure, say N.
 
+config SIGNAL_CONTROL_STATE_KUNIT_TEST
+	bool "KUnit test for signal action and ptrace control state" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit tests for signal actions, blocked masks,
+	  job-control pending bits, group-stop accounting, ptrace options,
+	  saved siginfo, failure injection, and concurrent workers.
+
+	  The native Rust implementation adds direct-entry, rollback, failure,
+	  and stage-order cases. Real action, mask, job-control, and ptrace
+	  cases run with either the complete C implementation or native Rust.
+
+	  If unsure, say N.
+
 config SCHED_RT_GROUP_KUNIT_TEST
 	bool "KUnit test for real-time group bandwidth state" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y && RT_GROUP_SCHED

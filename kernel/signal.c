@@ -32,6 +32,7 @@
 #include <linux/ptrace-stop-continue-rust.h>
 #include <linux/ptrace.h>
 #include <linux/signal.h>
+#include <linux/signal-control-state-rust.h>
 #include <linux/signal-delivery-rust.h>
 #include <linux/signal-retarget-rust.h>
 #include <linux/signal-wake-state-rust.h>
@@ -91,6 +92,14 @@ static inline bool sig_handler_ignored(void __user *handler, int sig)
 	return handler == SIG_IGN ||
 	       (handler == SIG_DFL && sig_kernel_ignore(sig));
 }
+
+#ifdef CONFIG_RUST_SIGNAL_CONTROL_STATE
+bool rust_helper_signal_control_sig_handler_ignored(__sighandler_t handler,
+						    int sig)
+{
+	return sig_handler_ignored(handler, sig);
+}
+#endif
 
 static bool sig_task_ignored(struct task_struct *t, int sig, bool force)
 {
@@ -294,6 +303,7 @@ static inline void print_dropped_signal(int sig)
  * RETURNS:
  * %true if @mask is set, %false if made noop because @task was dying.
  */
+#ifndef CONFIG_RUST_SIGNAL_CONTROL_STATE
 bool task_set_jobctl_pending(struct task_struct *task, unsigned long mask)
 {
 	BUG_ON(mask & ~(JOBCTL_PENDING_MASK | JOBCTL_STOP_CONSUME |
@@ -309,6 +319,7 @@ bool task_set_jobctl_pending(struct task_struct *task, unsigned long mask)
 	task->jobctl |= mask;
 	return true;
 }
+#endif
 
 /**
  * task_clear_jobctl_trapping - clear jobctl trapping bit
@@ -322,6 +333,7 @@ bool task_set_jobctl_pending(struct task_struct *task, unsigned long mask)
  * CONTEXT:
  * Must be called with @task->sighand->siglock held.
  */
+#ifndef CONFIG_RUST_SIGNAL_CONTROL_STATE
 void task_clear_jobctl_trapping(struct task_struct *task)
 {
 	if (unlikely(task->jobctl & JOBCTL_TRAPPING)) {
@@ -330,6 +342,7 @@ void task_clear_jobctl_trapping(struct task_struct *task)
 		wake_up_bit(&task->jobctl, JOBCTL_TRAPPING_BIT);
 	}
 }
+#endif
 
 /**
  * task_clear_jobctl_pending - clear jobctl pending bits
@@ -346,6 +359,7 @@ void task_clear_jobctl_trapping(struct task_struct *task)
  * CONTEXT:
  * Must be called with @task->sighand->siglock held.
  */
+#ifndef CONFIG_RUST_SIGNAL_CONTROL_STATE
 void task_clear_jobctl_pending(struct task_struct *task, unsigned long mask)
 {
 	BUG_ON(mask & ~JOBCTL_PENDING_MASK);
@@ -358,6 +372,7 @@ void task_clear_jobctl_pending(struct task_struct *task, unsigned long mask)
 	if (!(task->jobctl & JOBCTL_PENDING_MASK))
 		task_clear_jobctl_trapping(task);
 }
+#endif
 
 /**
  * task_participate_group_stop - participate in a group stop
@@ -375,7 +390,8 @@ void task_clear_jobctl_pending(struct task_struct *task, unsigned long mask)
  * %true if group stop completion should be notified to the parent, %false
  * otherwise.
  */
-static bool task_participate_group_stop(struct task_struct *task)
+#ifndef CONFIG_RUST_SIGNAL_CONTROL_STATE
+noinline bool task_participate_group_stop(struct task_struct *task)
 {
 	struct signal_struct *sig = task->signal;
 	bool consume = task->jobctl & JOBCTL_STOP_CONSUME;
@@ -400,7 +416,9 @@ static bool task_participate_group_stop(struct task_struct *task)
 	}
 	return false;
 }
+#endif
 
+#ifndef CONFIG_RUST_SIGNAL_CONTROL_STATE
 void task_join_group_stop(struct task_struct *task)
 {
 	unsigned long mask = current->jobctl & JOBCTL_STOP_SIGMASK;
@@ -415,6 +433,7 @@ void task_join_group_stop(struct task_struct *task)
 	/* Have the new thread join an on-going signal group stop */
 	task_set_jobctl_pending(task, mask | JOBCTL_STOP_PENDING);
 }
+#endif
 
 static struct ucounts *sig_get_ucounts(struct task_struct *t, int sig,
 				       int override_rlimit)
@@ -614,6 +633,7 @@ static void sigqueue_dequeue_pending(struct sigpending *queue, struct list_head 
 /*
  * Flush all pending signals for this kthread.
  */
+#ifndef CONFIG_RUST_SIGNAL_CONTROL_STATE
 void flush_signals(struct task_struct *t)
 {
 	unsigned long flags;
@@ -624,8 +644,10 @@ void flush_signals(struct task_struct *t)
 	flush_sigqueue(&t->signal->shared_pending);
 	spin_unlock_irqrestore(&t->sighand->siglock, flags);
 }
+#endif
 EXPORT_SYMBOL(flush_signals);
 
+#ifndef CONFIG_RUST_SIGNAL_CONTROL_STATE
 void ignore_signals(struct task_struct *t)
 {
 	int i;
@@ -635,11 +657,13 @@ void ignore_signals(struct task_struct *t)
 
 	flush_signals(t);
 }
+#endif
 
 /*
  * Flush all handlers for a task.
  */
 
+#ifndef CONFIG_RUST_SIGNAL_CONTROL_STATE
 void
 flush_signal_handlers(struct task_struct *t, int force_default)
 {
@@ -656,6 +680,7 @@ flush_signal_handlers(struct task_struct *t, int force_default)
 		ka++;
 	}
 }
+#endif
 
 bool unhandled_signal(struct task_struct *tsk, int sig)
 {
@@ -956,6 +981,15 @@ static void flush_sigqueue_mask(struct task_struct *p, sigset_t *mask, struct si
 		}
 	}
 }
+
+#ifdef CONFIG_RUST_SIGNAL_CONTROL_STATE
+void rust_helper_signal_control_flush_sigqueue_mask(struct task_struct *task,
+						    sigset_t *mask,
+						    struct sigpending *pending)
+{
+	flush_sigqueue_mask(task, mask, pending);
+}
+#endif
 
 static inline int is_si_special(const struct kernel_siginfo *info)
 {
@@ -2484,6 +2518,14 @@ static inline void posixtimer_sig_ignore(struct task_struct *tsk, struct sigqueu
 static inline void posixtimer_sig_unignore(struct task_struct *tsk, int sig) { }
 #endif /* !CONFIG_POSIX_TIMERS */
 
+#ifdef CONFIG_RUST_SIGNAL_CONTROL_STATE
+void rust_helper_signal_control_posix_unignore(struct task_struct *task,
+					       int sig)
+{
+	posixtimer_sig_unignore(task, sig);
+}
+#endif
+
 #ifndef CONFIG_RUST_PIDFD_OPERATION_STATE
 
 void do_notify_pidfd(struct task_struct *task)
@@ -2726,11 +2768,6 @@ void rust_helper_ptrace_wmb(void)
 {
 	/* Publish the traced state before the tracer observes TRAPPING clear. */
 	smp_wmb();
-}
-
-bool rust_helper_ptrace_participate_group_stop(struct task_struct *task)
-{
-	return task_participate_group_stop(task);
 }
 
 void rust_helper_ptrace_notify_parent_stop(struct task_struct *task,
@@ -3879,6 +3916,9 @@ void signal_setup_done(int failed, struct ksignal *ksig, int stepping)
  * group-wide signal. Other threads should be notified now to take
  * the shared signals in @which since we will not.
  */
+#if !defined(CONFIG_RUST_EXIT_SIGNALS) ||             \
+	!defined(CONFIG_RUST_SIGNAL_CONTROL_STATE) || \
+	defined(CONFIG_SIGNAL_RETARGET_KUNIT_TEST)
 static void retarget_shared_pending(struct task_struct *tsk, sigset_t *which)
 {
 #ifdef CONFIG_RUST_SIGNAL_RETARGET
@@ -3912,6 +3952,7 @@ static void retarget_shared_pending(struct task_struct *tsk, sigset_t *which)
 	}
 #endif /* !CONFIG_RUST_SIGNAL_RETARGET */
 }
+#endif
 
 #ifdef CONFIG_SIGNAL_RETARGET_KUNIT_TEST
 void signal_retarget_test_call(struct task_struct *tsk, sigset_t *which)
@@ -3937,11 +3978,6 @@ void rust_helper_signal_exit_dequeue_pending(struct sigpending *pending,
 void rust_helper_signal_exit_flush_queue(struct list_head *queue)
 {
 	flush_sigqueue_list(queue);
-}
-
-bool rust_helper_signal_exit_participate_group_stop(struct task_struct *tsk)
-{
-	return task_participate_group_stop(tsk);
 }
 
 void rust_helper_signal_exit_notify_group_stop(struct task_struct *tsk, int group_stop)
@@ -4014,7 +4050,9 @@ long do_no_restart_syscall(struct restart_block *param)
 	return -EINTR;
 }
 
-static void __set_task_blocked(struct task_struct *tsk, const sigset_t *newset)
+#ifndef CONFIG_RUST_SIGNAL_CONTROL_STATE
+static noinline void __set_task_blocked(struct task_struct *tsk,
+					const sigset_t *newset)
 {
 	if (task_sigpending(tsk) && !thread_group_empty(tsk)) {
 		sigset_t newblocked;
@@ -4025,6 +4063,7 @@ static void __set_task_blocked(struct task_struct *tsk, const sigset_t *newset)
 	tsk->blocked = *newset;
 	recalc_sigpending();
 }
+#endif
 
 /**
  * set_current_blocked - change current->blocked mask
@@ -4033,12 +4072,15 @@ static void __set_task_blocked(struct task_struct *tsk, const sigset_t *newset)
  * It is wrong to change ->blocked directly, this helper should be used
  * to ensure the process can't miss a shared signal we are going to block.
  */
+#ifndef CONFIG_RUST_SIGNAL_CONTROL_STATE
 void set_current_blocked(sigset_t *newset)
 {
 	sigdelsetmask(newset, sigmask(SIGKILL) | sigmask(SIGSTOP));
 	__set_current_blocked(newset);
 }
+#endif
 
+#ifndef CONFIG_RUST_SIGNAL_CONTROL_STATE
 void __set_current_blocked(const sigset_t *newset)
 {
 	struct task_struct *tsk = current;
@@ -4054,6 +4096,7 @@ void __set_current_blocked(const sigset_t *newset)
 	__set_task_blocked(tsk, newset);
 	spin_unlock_irq(&tsk->sighand->siglock);
 }
+#endif
 
 /*
  * This is also useful for kernel threads that want to temporarily
@@ -4063,6 +4106,7 @@ void __set_current_blocked(const sigset_t *newset)
  * interface happily blocks "unblockable" signals like SIGKILL
  * and friends.
  */
+#ifndef CONFIG_RUST_SIGNAL_CONTROL_STATE
 int sigprocmask(int how, sigset_t *set, sigset_t *oldset)
 {
 	struct task_struct *tsk = current;
@@ -4089,6 +4133,7 @@ int sigprocmask(int how, sigset_t *set, sigset_t *oldset)
 	__set_current_blocked(&newset);
 	return 0;
 }
+#endif
 EXPORT_SYMBOL(sigprocmask);
 
 /*
@@ -5172,6 +5217,7 @@ COMPAT_SYSCALL_DEFINE4(rt_tgsigqueueinfo,
 /*
  * For kthreads only, must not be used if cloned with CLONE_SIGHAND
  */
+#ifndef CONFIG_RUST_SIGNAL_CONTROL_STATE
 void kernel_sigaction(int sig, __sighandler_t action)
 {
 	spin_lock_irq(&current->sighand->siglock);
@@ -5188,6 +5234,7 @@ void kernel_sigaction(int sig, __sighandler_t action)
 	}
 	spin_unlock_irq(&current->sighand->siglock);
 }
+#endif
 EXPORT_SYMBOL(kernel_sigaction);
 
 void __weak sigaction_compat_abi(struct k_sigaction *act,
@@ -5195,6 +5242,7 @@ void __weak sigaction_compat_abi(struct k_sigaction *act,
 {
 }
 
+#ifndef CONFIG_RUST_SIGNAL_CONTROL_STATE
 int do_sigaction(int sig, struct k_sigaction *act, struct k_sigaction *oact)
 {
 	struct task_struct *p = current, *t;
@@ -5263,6 +5311,7 @@ int do_sigaction(int sig, struct k_sigaction *act, struct k_sigaction *oact)
 	spin_unlock_irq(&p->sighand->siglock);
 	return 0;
 }
+#endif
 
 #ifdef CONFIG_DYNAMIC_SIGFRAME
 static inline void sigaltstack_lock(void)

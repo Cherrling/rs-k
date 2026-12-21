@@ -21,7 +21,6 @@ struct task_struct *
 rust_helper_prepare_signal_first_thread(struct signal_struct *signal);
 struct task_struct *
 rust_helper_prepare_signal_next_group_thread(struct task_struct *task);
-void rust_helper_prepare_signal_clear_stop_pending(struct task_struct *task);
 void rust_helper_prepare_signal_clear_stopped(struct task_struct *task);
 void rust_helper_prepare_signal_wake_stopped(struct task_struct *task);
 bool rust_helper_prepare_signal_is_seized(struct task_struct *task);

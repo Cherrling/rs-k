@@ -24771,6 +24771,7 @@ F:	Documentation/rust/native-wave6-writeback-io-state.rst
 F:	Documentation/rust/native-wave6-zone-watermark-state.rst
 F:	Documentation/rust/native-wave7-kthread-lifecycle-state.rst
 F:	Documentation/rust/native-wave7-pid-namespace-state.rst
+F:	Documentation/rust/native-wave7-signal-control-state.rst
 F:	Documentation/rust/native-workqueue-pool-lifecycle.rst
 F:	Documentation/rust/native-workqueue-work-lifecycle.rst
 F:	Documentation/rust/rwlock.rst
@@ -24834,6 +24835,7 @@ F:	include/linux/kobject-rust.h
 F:	include/linux/klist-rust.h
 F:	include/linux/kthread-lifecycle-state-rust.h
 F:	include/linux/pid-namespace-state-rust.h
+F:	include/linux/signal-control-state-rust.h
 F:	include/linux/list-lru-memcg-state-rust.h
 F:	include/linux/list_lru-rust.h
 F:	include/linux/lockref-rust.h
@@ -24940,6 +24942,7 @@ F:	lib/tests/irq_work_kunit.c
 F:	lib/tests/kfifo_kunit.c
 F:	lib/tests/kthread_lifecycle_state_kunit.c
 F:	lib/tests/pid_namespace_state_kunit.c
+F:	lib/tests/signal_control_state_kunit.c
 F:	lib/tests/list-test.c
 F:	lib/tests/plist_kunit.c
 F:	lib/tests/rcuwait_kunit.c
@@ -25109,6 +25112,7 @@ F:	rust/kernel/klist.rs
 F:	rust/kernel/kset.rs
 F:	rust/kernel/kthread_lifecycle_state.rs
 F:	rust/kernel/pid_namespace_state.rs
+F:	rust/kernel/signal_control_state.rs
 F:	rust/kernel/llist.rs
 F:	rust/kernel/list_lru.rs
 F:	rust/kernel/lockref.rs

@@ -227,7 +227,7 @@ unsafe fn attach(task: *mut Task, request: c_long, addr: c_ulong, options: c_ulo
             return -(bindings::EIO as c_int);
         }
         // SAFETY: The option value comes from the caller.
-        let ret = unsafe { bindings::rust_helper_ptrace_check_options(options) };
+        let ret = unsafe { bindings::check_ptrace_options(options) };
         if ret != 0 {
             return ret;
         }
@@ -652,7 +652,7 @@ unsafe fn stop(
     // SAFETY: The signal lock protects the current task job-control state.
     if why == CLD_STOPPED && unsafe { (*current).jobctl } & JOBCTL_STOP_PENDING != 0 {
         // SAFETY: The signal lock protects group-stop accounting.
-        group_stop_done = unsafe { bindings::rust_helper_ptrace_participate_group_stop(current) };
+        group_stop_done = unsafe { bindings::task_participate_group_stop(current) };
         #[cfg(CONFIG_PTRACE_STOP_CONTINUE_KUNIT_TEST)]
         if group_stop_done {
             GROUP_STOP_COUNT.fetch_add(1, Ordering::Relaxed);

@@ -66,6 +66,7 @@ obj-$(CONFIG_SCHED_PSI_STATE_KUNIT_TEST) += sched_psi_state_kunit.o
 obj-$(CONFIG_SCHED_STOP_STATE_KUNIT_TEST) += sched_stop_state_kunit.o
 obj-$(CONFIG_KTHREAD_LIFECYCLE_STATE_KUNIT_TEST) += kthread_lifecycle_state_kunit.o
 obj-$(CONFIG_PID_NAMESPACE_STATE_KUNIT_TEST) += pid_namespace_state_kunit.o
+obj-$(CONFIG_SIGNAL_CONTROL_STATE_KUNIT_TEST) += signal_control_state_kunit.o
 obj-$(CONFIG_SCHED_RT_GROUP_KUNIT_TEST) += test_sched_rt_group.o
 obj-$(CONFIG_SCHED_UCLAMP_KUNIT_TEST) += test_sched_uclamp.o
 obj-$(CONFIG_SCHED_FAIR_ENTITY_HIERARCHY_KUNIT_TEST) += test_sched_fair_entity.o

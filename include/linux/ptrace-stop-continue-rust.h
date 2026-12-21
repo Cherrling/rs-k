@@ -32,7 +32,6 @@ void rust_helper_ptrace_unlock_current_sighand(void);
 bool rust_helper_ptrace_can_stop_current(void);
 void rust_helper_ptrace_set_current_traced(void);
 void rust_helper_ptrace_wmb(void);
-bool rust_helper_ptrace_participate_group_stop(struct task_struct *task);
 void rust_helper_ptrace_notify_parent_stop(struct task_struct *task,
 					    bool tracer, int why);
 void rust_helper_ptrace_read_lock_tasklist(void);
@@ -66,7 +65,6 @@ void rust_helper_ptrace_link(struct task_struct *child,
 void rust_helper_ptrace_set_stopped(struct task_struct *task, bool seize);
 void rust_helper_ptrace_wait_trapping(struct task_struct *task);
 void rust_helper_ptrace_connector(struct task_struct *task, long request);
-int rust_helper_ptrace_check_options(unsigned long data);
 bool rust_helper_ptrace_options_valid(unsigned long data);
 u32 rust_helper_ptrace_seize_flags(unsigned long options);
 u32 rust_helper_ptrace_ptraced_flag(void);

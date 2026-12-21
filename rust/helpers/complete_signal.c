@@ -73,13 +73,6 @@ rust_helper_complete_signal_next_group_thread(struct task_struct *task)
 }
 
 __rust_helper void
-rust_helper_complete_signal_clear_jobctl(struct task_struct *task,
-					 unsigned long mask)
-{
-	task_clear_jobctl_pending(task, mask);
-}
-
-__rust_helper void
 rust_helper_complete_signal_add_pending(sigset_t *set, int sig)
 {
 	sigaddset(set, sig);

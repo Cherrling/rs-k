@@ -25,8 +25,6 @@ struct task_struct *
 rust_helper_complete_signal_first_thread(struct signal_struct *signal);
 struct task_struct *
 rust_helper_complete_signal_next_group_thread(struct task_struct *task);
-void rust_helper_complete_signal_clear_jobctl(struct task_struct *task,
-					      unsigned long mask);
 void rust_helper_complete_signal_add_pending(sigset_t *set, int sig);
 
 #ifdef CONFIG_COMPLETE_SIGNAL_KUNIT_TEST

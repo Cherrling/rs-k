@@ -362,6 +362,7 @@
 #include <linux/unshare-setns-state-rust.h>
 #include <linux/user-namespace-state-rust.h>
 #include <linux/signal-delivery-rust.h>
+#include <linux/signal-control-state-rust.h>
 #include <linux/signal-dequeue-rust.h>
 #include <linux/signal-exit-rust.h>
 #include <linux/signal-pending-recalc-rust.h>

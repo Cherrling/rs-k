@@ -760,11 +760,31 @@ completed closures. An open adapter is not counted as a direct native entry.
        export and the other 14 entries remain unexported. The public C proc
        namespace descriptors retain pointers to direct Rust callbacks without
        forwarding a selected entry.
-   * - Signal control
-     - Inline ``signal_wake_up()``, ``ptrace_signal_wake_up()``,
-       ``retarget_shared_pending()``, and ``synchronize_group_exit()``.
-     - Rust owns a compatible public entry or the boundary receives an
-       evidence-backed ``boundary-retained`` decision.
+   * - Signal control state (closed)
+     - ``task_set_jobctl_pending()``, ``task_clear_jobctl_trapping()``,
+       ``task_clear_jobctl_pending()``, ``task_participate_group_stop()``,
+       ``task_join_group_stop()``, ``flush_signals()``, ``ignore_signals()``,
+       ``flush_signal_handlers()``, ``kernel_sigaction()``,
+       ``do_sigaction()``, ``__set_task_blocked()``,
+       ``set_current_blocked()``, ``__set_current_blocked()``,
+       ``sigprocmask()``, ``check_ptrace_options()``,
+       ``ptrace_setoptions()``, ``ptrace_getsiginfo()``, and
+       ``ptrace_setsiginfo()``.
+     - Wave 7 directly defines all 18 production entries. Rust owns action
+       validation and publication, masked-state changes, pending retarget and
+       recalculation order, job-control state, group-stop accounting, queue
+       cleanup, handler and ptrace replacement, error selection, and
+       completion order. Native, KASAN Native, KCSAN, PREEMPT_RT, and
+       Production C objects define none of the entries and retain 31 narrow
+       helpers. Fallback, non-direct KASAN, and C-only retain all 18 complete
+       C implementations. Three entries keep ordinary exports and the other
+       15 remain unexported. Previously migrated signal and ptrace modules
+       call selected entries directly.
+   * - Inline signal-wakeup boundaries
+     - Inline ``signal_wake_up()``, ``ptrace_signal_wake_up()``, and
+       ``synchronize_group_exit()``.
+     - These compatibility boundaries select calling-task or lock-context
+       behavior and do not forward one of the 18 signal-control entries.
 
 Every row clears only after the native object, fallback object, final image,
 export class, external module ABI, and disassembly checks agree. An adapter

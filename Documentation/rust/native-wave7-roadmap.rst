@@ -267,7 +267,7 @@ task migration and release, and CPU hotplug state.
      - Complete
    * - ``signal-control-state``
      - Signal action, state, and ptrace-control transitions
-     - Pending
+     - Complete
    * - ``cgroup-task-migration-state``
      - Control-group task migration and failure recovery state
      - Pending

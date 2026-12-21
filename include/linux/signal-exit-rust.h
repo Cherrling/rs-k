@@ -21,8 +21,8 @@ void rust_helper_signal_exit_dequeue_pending(struct sigpending *pending,
 void rust_helper_signal_exit_flush_queue(struct list_head *queue);
 bool rust_helper_signal_exit_task_sigpending(struct task_struct *task);
 bool rust_helper_signal_exit_thread_group_empty(struct task_struct *task);
-void rust_helper_signal_exit_copy_unblocked(struct task_struct *task, sigset_t *unblocked);
-bool rust_helper_signal_exit_participate_group_stop(struct task_struct *task);
+void rust_helper_signal_exit_copy_unblocked(struct task_struct *task,
+					    sigset_t *unblocked);
 void rust_helper_signal_exit_notify_group_stop(struct task_struct *task, int group_stop);
 
 #ifdef CONFIG_SIGNAL_EXIT_KUNIT_TEST

@@ -3256,3 +3256,98 @@ helpers and documented KUnit isolation form the complete new C boundary,
 Fallback, non-direct KASAN, and C-only retain complete implementations, and the
 symbol, disassembly, ABI, focused, adjacent, diagnostic, documentation, lint,
 and startup gates pass.
+
+Native signal control state
+---------------------------
+
+:doc:`native-wave7-signal-control-state` directly defines
+``task_set_jobctl_pending()``, ``task_clear_jobctl_trapping()``,
+``task_clear_jobctl_pending()``, ``task_participate_group_stop()``,
+``task_join_group_stop()``, ``flush_signals()``, ``ignore_signals()``,
+``flush_signal_handlers()``, ``kernel_sigaction()``, ``do_sigaction()``,
+``__set_task_blocked()``, ``set_current_blocked()``,
+``__set_current_blocked()``, ``sigprocmask()``,
+``check_ptrace_options()``, ``ptrace_setoptions()``,
+``ptrace_getsiginfo()``, and ``ptrace_setsiginfo()``.
+
+Rust owns signal-action admission and publication, blocked-mask selection and
+retarget order, pending-signal flush and recalculation order, job-control and
+group-stop transitions, handler cleanup, ptrace validation and replacement,
+error returns, and completion order.
+``flush_signals()``, ``kernel_sigaction()``, and ``sigprocmask()`` keep
+ordinary exports.
+The other 15 entries remain unexported.
+
+Previously migrated complete-signal, prepare-signal, signal-exit, and
+ptrace-stop-continue modules call the selected Rust entries directly.
+Those Rust-to-Rust dependencies do not retain a C public entry adapter.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - Shared task, signal, action, mask, pending, siginfo, and ptrace layouts
+     - C shared layouts, generated bindings, signal actions, signal sets,
+       pending queues, saved siginfo storage, task flags, job-control masks,
+       blocked masks, and ptrace option state
+     - Retained layouts preserve task, signal, architecture-action, siginfo,
+       and ptrace ABI contracts. Rust owns validation, selection, publication,
+       cleanup, and completion outcomes.
+     - object audits, focused entries, failure matrix, KASAN Native, KCSAN,
+       PREEMPT_RT lockdep, and disassembly.
+   * - Locks, queue cleanup, signal-set operations, classification, and task
+       queries
+     - C signal-handler spin locks, race-safe task locks, pending-queue flush,
+       signal-set construction and operations, signal classification, handler
+       comparison, thread traversal, task-state and fatal-signal checks,
+       architecture signal ABI, capability and seccomp queries, siginfo copy,
+       and signal-flag publication
+     - Retained operations preserve locking, queue, architecture ABI, task,
+       security, and diagnostic contracts. Rust owns action, mask, job-control,
+       group-stop, ptrace, and cleanup order.
+     - action, mask, handler, job-control, group-stop, ptrace, concurrency, and
+       repeat cases; four-worker runs; KASAN Native; KCSAN; PREEMPT_RT
+       lockdep; and final startup.
+   * - Adjacent direct Rust dependencies and old adapter closure
+     - Direct Rust signal-queue, task-freezer, pending-recalculation, retarget,
+       complete-signal, prepare-signal, signal-exit, and
+       ptrace-stop-continue entries
+     - These entries already own their public symbols. Updated callers use
+       those direct entries instead of retaining package-specific C forwarding
+       helpers.
+     - source and helper audits, adjacent KUnit runs, fallback builds,
+       disassembly, and external-module ABI probes.
+   * - Complete fallback, helpers, KUnit harness, and isolation
+     - C complete fallback and C-only bodies, 31 narrow helpers, the shared
+       KUnit harness, and nine Rust controls
+     - Rust directly defines all 18 entries. C retains complete fallback and
+       C-only paths with explicit auditable bodies, exactly 31 helpers, and an
+       isolated KUnit suite.
+     - eight builds, strict frames, object and helper audits, KUnit isolation,
+       external-module probes, disassembly, focused and adjacent tests,
+       fallback and C-only tests, and negative record checks.
+
+Risk: An action defect can expose unsupported flags, accept an immutable
+handler change, publish before the compatibility callback, remove a signal from
+the wrong queue, skip a thread, or restore the old mask after publication. A
+blocked-mask defect can omit a newly blocked signal retarget, use the wrong
+previous mask, publish before retargeting, or publish an unmaskable signal. A
+job-control defect can accept an invalid mask, change an exiting task, retain a
+stale stop signal, lose consume state, emit an early completion notification,
+clear trapping too early, or miss a wakeup. A ptrace defect can accept an
+unknown option, skip a capability or seccomp condition, combine old and new
+option bits, read after a failed child lock, or return after changing child
+state.
+
+Exit condition: Remove a row when Rust can own the named layout, lock, queue,
+signal-set, handler-classification, architecture ABI, capability, seccomp,
+siginfo, or fallback primitive without an opaque projection or unguarded shared
+access. This package exits only when Native, KASAN Native, KCSAN, PREEMPT_RT,
+and Production directly define all 18 entries, preserve three ordinary exports
+and 15 unexported entries, the 31 helpers and documented KUnit isolation form
+the complete new C boundary, Fallback, non-direct KASAN, and C-only retain
+complete implementations, and the symbol, disassembly, ABI, focused, adjacent,
+diagnostic, documentation, lint, and startup gates pass.

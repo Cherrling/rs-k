@@ -128,6 +128,9 @@
 #ifdef CONFIG_RUST_SEND_SIGNAL
 #include "send_signal.c"
 #endif
+#ifdef CONFIG_RUST_SIGNAL_CONTROL_STATE
+#include "signal_control.c"
+#endif
 #ifdef CONFIG_RUST_PREPARE_SIGNAL
 #include "prepare_signal.c"
 #endif

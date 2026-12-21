@@ -53,12 +53,6 @@ rust_helper_prepare_signal_next_group_thread(struct task_struct *task)
 }
 
 __rust_helper void
-rust_helper_prepare_signal_clear_stop_pending(struct task_struct *task)
-{
-	task_clear_jobctl_pending(task, JOBCTL_STOP_PENDING);
-}
-
-__rust_helper void
 rust_helper_prepare_signal_clear_stopped(struct task_struct *task)
 {
 	task->jobctl &= ~JOBCTL_STOPPED;

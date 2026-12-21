@@ -217,7 +217,7 @@ pub(crate) unsafe fn complete_signal_for_task(sig: i32, task: *mut Task, pid_typ
             while !thread.is_null() {
                 // SAFETY: The thread is live under the signal-handler lock.
                 unsafe {
-                    bindings::rust_helper_complete_signal_clear_jobctl(thread, JOBCTL_PENDING_MASK);
+                    bindings::task_clear_jobctl_pending(thread, JOBCTL_PENDING_MASK);
                     bindings::rust_helper_complete_signal_add_pending(
                         &mut (*thread).pending.signal,
                         SIGKILL,

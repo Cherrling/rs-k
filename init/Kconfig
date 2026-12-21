@@ -6127,6 +6127,28 @@ config RUST_EXIT_SIGNALS
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_SIGNAL_CONTROL_STATE
+	bool "Rust implementation of signal action, state, and ptrace control"
+	depends on RUST
+	depends on RUST_SIGNAL_QUEUE_STATE
+	depends on RUST_SIGNAL_TASK_FREEZER_STATE
+	depends on RUST_SIGNAL_PENDING_RECALC
+	depends on RUST_SIGNAL_RETARGET
+	default y
+	help
+	  Use Rust to directly define the production signal-action, signal-mask,
+	  job-control, group-stop, and ptrace request control entries. Rust owns
+	  admission, validation, publication, cleanup, replacement, wakeup,
+	  accounting, and error-recovery order.
+
+	  Signal-set operations, locks, pending queue cleanup, signal
+	  classification, thread traversal, capability and seccomp queries,
+	  architecture signal ABI, and the complete fallback implementations
+	  remain in C.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_SIGNAL_QUEUE_STATE
 	bool "Rust implementation of signal queue and signal-set state"
 	depends on RUST

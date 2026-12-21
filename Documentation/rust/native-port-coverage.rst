@@ -14124,6 +14124,64 @@ Native PID namespace lifecycle state
   capability check, permit escape from the active namespace, or replace the
   proxy reference in the wrong order.
 
+Native signal control state
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-wave7-signal-control-state`.
+
+  Rust directly defines ``task_set_jobctl_pending()``,
+  ``task_clear_jobctl_trapping()``, ``task_clear_jobctl_pending()``,
+  ``task_participate_group_stop()``, ``task_join_group_stop()``,
+  ``flush_signals()``, ``ignore_signals()``,
+  ``flush_signal_handlers()``, ``kernel_sigaction()``,
+  ``do_sigaction()``, ``__set_task_blocked()``,
+  ``set_current_blocked()``, ``__set_current_blocked()``,
+  ``sigprocmask()``, ``check_ptrace_options()``,
+  ``ptrace_setoptions()``, ``ptrace_getsiginfo()``, and
+  ``ptrace_setsiginfo()``. The module owns action validation and publication,
+  blocked-mask selection, retarget and recalculation order, pending-signal
+  cleanup, job-control transitions, group-stop accounting, handler reset, and
+  ptrace option and saved-siginfo state.
+
+  C retains shared task, signal, action, mask, pending, siginfo, and ptrace
+  layouts. C also retains signal-handler locks, queue cleanup, signal-set and
+  handler operations, signal classification, thread traversal, task and fatal
+  signal checks, architecture signal ABI, capability and seccomp queries,
+  siginfo copy, and complete fallback bodies. This package adds 31 narrow
+  helpers under ``include/linux/signal-control-state-rust.h``. Native, KASAN
+  Native, KCSAN, PREEMPT_RT, and Production Rust objects define all 18
+  entries. Their C objects define none of the entries and exactly 31 helpers.
+  Fallback, non-direct KASAN, and C-only retain all 18 complete C
+  implementations and zero package helpers. C-only has no Rust object.
+  ``flush_signals``, ``kernel_sigaction``, and ``sigprocmask`` keep ordinary
+  exports and the other 15 entries remain unexported.
+
+  Test: Native, KASAN Native, KCSAN, and PREEMPT_RT with lockdep passed 80
+  focused cases across eight SMP1 and SMP4 starts without a diagnostic report.
+  Six consecutive Native SMP4 stress starts passed 60 cases. Temporary
+  Fallback, C-only, and non-direct KASAN configurations passed 36 applicable
+  cases across six starts. Twenty-seven adjacent Native starts covered all 39
+  enabled suites and 183 unique cases; all passed. All 16 final startup checks
+  reached only the expected missing-root panic. KASAN fallback and KASAN Native
+  passed strict package frame checks, and all four fallback objects plus all
+  five Native objects matched the final image objects byte for byte. Eight final
+  builds, object and export audits, KUnit isolation, external-module probes in
+  three classes, disassembly, full static checks, and seven negative gate checks
+  passed. Evidence is recorded in
+  :doc:`native-wave7-signal-control-state`.
+
+  Risk: An action defect can expose unsupported flags, accept an immutable
+  handler change, publish before the compatibility callback, remove a signal
+  from the wrong queue, skip a thread, or restore the old mask after
+  publication. A blocked-mask defect can omit a newly blocked signal retarget,
+  use the wrong previous mask, publish before retargeting, or publish an
+  unmaskable signal. A job-control defect can accept an invalid mask, change an
+  exiting task, retain a stale stop signal, lose consume state, emit an early
+  completion notification, clear trapping too early, or miss a wakeup. A
+  ptrace defect can accept an unknown option, skip a capability or seccomp
+  condition, combine old and new option bits, read after a failed child lock,
+  or return after changing child state.
+
 Pending inventory
 -----------------
 

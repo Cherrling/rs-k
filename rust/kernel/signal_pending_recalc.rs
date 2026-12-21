@@ -166,7 +166,7 @@ unsafe fn recalc(task: *mut Task) {
 ///
 /// `task` must be live and the caller must hold `task->sighand->siglock`.
 #[export]
-unsafe extern "C" fn recalc_sigpending_tsk(task: *mut Task) -> bool {
+pub(crate) unsafe extern "C" fn recalc_sigpending_tsk(task: *mut Task) -> bool {
     // SAFETY: The caller upholds the function requirements.
     unsafe { recalc_tsk(task) }
 }
@@ -177,7 +177,7 @@ unsafe extern "C" fn recalc_sigpending_tsk(task: *mut Task) -> bool {
 ///
 /// The caller must hold `current->sighand->siglock`.
 #[export]
-unsafe extern "C" fn recalc_sigpending() {
+pub(crate) unsafe extern "C" fn recalc_sigpending() {
     // SAFETY: Current is always valid in task context.
     let task = unsafe { bindings::get_current() };
     // SAFETY: The caller upholds the function requirements.
