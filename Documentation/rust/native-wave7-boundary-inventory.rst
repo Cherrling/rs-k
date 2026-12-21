@@ -3547,3 +3547,105 @@ export, the 75 helpers and documented KUnit isolation form the complete new C
 boundary, Fallback, non-direct KASAN, and C-only retain complete
 implementations, and the symbol, disassembly, ABI, focused, adjacent,
 diagnostic, documentation, lint, and startup gates pass.
+
+Native CPU hotplug state
+------------------------
+
+:doc:`native-wave7-cpu-hotplug-state` directly defines
+``cpuhp_next_state()``, ``cpuhp_invoke_callback()``,
+``cpuhp_invoke_ap_callback()``, ``cpuhp_kick_ap()``,
+``cpuhp_kick_ap_work()``, ``cpuhp_thread_fun()``,
+``cpuhp_up_callbacks()``, ``cpuhp_down_callbacks()``,
+``cpuhp_issue_call()``, ``cpuhp_rollback_install()``, ``_cpu_up()``,
+``_cpu_down()``, ``take_cpu_down()``, ``takedown_cpu()``,
+``cpuhp_report_idle_dead()``, ``notify_cpu_starting()``,
+``cpuhp_online_idle()``, and ``__cpuhp_invoke_callback_range()``.
+
+Rust owns state increments and decrements, empty-step skipping, callback
+selection, multi-instance cursor recovery and rollback, BP and AP handoff,
+atomic callback interrupt handling, online and offline admission, stop-machine
+teardown order, installation rollback, dead and starting publication, and
+final online completion.
+All 18 entries remain unexported.
+
+``add_cpu()`` and ``remove_cpu()`` retain the device-hotplug admission path
+and existing GPL exports.
+``cpu_up()``, ``cpu_down()``, state registration, the retained smpboot thread
+descriptor, and architecture bringup own distinct high-level composition
+state and call direct Rust entries.
+These functions are callers rather than replacement adapters.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - Shared per-CPU state, callback-table, mask, completion, and trace layouts
+     - C per-CPU state storage, callback-table storage and unions,
+       ``cpuhp_cpu_state`` shared layout, CPU masks, AP completions, tracepoint
+       ABIs, and diagnostic formats
+     - Retained layouts preserve per-CPU state, callback ABI, completion,
+       mask, tracepoint, and diagnostic contracts. Rust owns admission, state
+       progress, callback selection, rollback, and publication decisions.
+     - object audits, failure matrix, multi-instance rollback, KASAN Native,
+       KCSAN, PREEMPT_RT lockdep, startup, and disassembly.
+   * - Locks, stop-machine, IRQ, architecture, scheduler, RCU, tick, task, and
+       diagnostics
+     - C hotplug lock and lockdep maps, CPU write lock, stop-machine
+       operations, sparse IRQ lock, architecture CPU up, disable, idle, and
+       die hooks, arch SMT update, RCU and tick hooks, lockdep cleanup, task
+       wakeup, local interrupts, and retained state/diagnostic operations
+     - Retained operations preserve lock, stop-machine, IRQ, architecture,
+       scheduler, RCU, tick, interrupt, wakeup, and diagnostic contracts.
+       Rust owns the state-machine order and error decisions.
+     - safe paths, concurrency, repeat, failure injection, rollback, stage
+       order, KASAN Native, KCSAN, PREEMPT_RT lockdep, adjacent stop-machine
+       and scheduler runs, and final startup.
+   * - High-level CPU-map and hotplug composition callers
+     - C ``add_cpu()``, ``remove_cpu()``, ``cpu_up()``, ``cpu_down()``, state
+       registration, the smpboot thread descriptor, architecture bringup,
+       hibernation, and shutdown composition
+     - These functions own distinct device, CPU-map, registration, and
+       architecture composition state. They call direct Rust entries and
+       retain both GPL exports instead of forwarding a selected production
+       symbol.
+     - source and helper audits, caller compile coverage, focused tests,
+       fallback tests, adjacent runs, disassembly, and external-module ABI
+       probes.
+   * - Complete fallback, helpers, KUnit harness, and isolation
+     - C complete fallback and C-only bodies, 36 shared helpers, 24 local
+       helpers, the shared KUnit harness, and ten Rust controls
+     - Rust directly defines all 18 entries. C retains complete fallback and
+       C-only paths with explicit auditable bodies, exactly 60 helpers, and
+       an isolated KUnit suite.
+     - eight builds, strict frames, object and helper audits, KUnit isolation,
+       external-module probes, disassembly, focused and adjacent tests,
+       fallback and C-only tests, and negative record checks.
+
+Risk: A progression defect can skip a non-empty state, invert increment and
+decrement order, cross the target, or mutate state after an early failure. A
+callback defect can choose the wrong single or multi-instance function, start
+from a stale cursor, omit rollback, or publish the wrong tracepoint. An
+AP-handoff defect can expose stale node, cursor, mode, or result state, stop
+early, omit completion, or run an atomic callback with interrupts enabled. An
+admission defect can lock the wrong range, accept a non-present CPU, skip idle
+preparation, violate housekeeping state, or roll back in the wrong direction.
+A teardown defect can disable or park too early, mishandle stop-machine
+refusal, wait for the wrong completion, complete from an offline CPU, publish
+starting state before RCU, or continue after a forbidden failure. A helper or
+fallback defect can hide an entry body, duplicate ownership, leak an export,
+or move a Rust-owned decision into C.
+
+Exit condition: Remove a row when Rust can own the named per-CPU state,
+callback, mask, completion, lock, stop-machine operation, IRQ primitive,
+architecture hook, scheduler or RCU hook, tick hook, task wakeup, tracepoint,
+diagnostic, or fallback body without an opaque projection or unguarded shared
+access. This package exits only when Native, KASAN Native, KCSAN, PREEMPT_RT,
+and Production directly define all 18 entries, keep all 18 unexported and
+preserve the existing ``add_cpu()`` and ``remove_cpu()`` GPL exports, the 60
+helpers and documented KUnit isolation form the complete new C boundary,
+Fallback, non-direct KASAN, and C-only retain complete implementations, and
+the symbol, disassembly, ABI, focused, adjacent, diagnostic, documentation,
+lint, and startup gates pass.

@@ -276,7 +276,7 @@ task migration and release, and CPU hotplug state.
      - Complete
    * - ``cpu-hotplug-state``
      - CPU online, offline, teardown, and rollback state
-     - Pending
+     - Complete
 
 The Stage G gate runs after all six packages complete.
 

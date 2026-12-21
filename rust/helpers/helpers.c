@@ -65,6 +65,9 @@
 #ifdef CONFIG_RUST_CGROUP_RELEASE_STATE
 #include "cgroup_release.c"
 #endif
+#ifdef CONFIG_RUST_CPU_HOTPLUG_STATE
+#include "cpu_hotplug_state.c"
+#endif
 #include "device.c"
 #include "dma.c"
 #ifdef CONFIG_DMA_SHARED_BUFFER

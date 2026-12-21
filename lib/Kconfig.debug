@@ -3976,6 +3976,23 @@ config CGROUP_RELEASE_STATE_KUNIT_TEST
 
 	  If unsure, say N.
 
+config CPU_HOTPLUG_STATE_KUNIT_TEST
+	bool "KUnit test for CPU hotplug state" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y
+	depends on SMP && HOTPLUG_CPU
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit tests for CPU hotplug state progression,
+	  callback selection, BP and AP handoff, online and offline admission,
+	  teardown, failure rollback, concurrent safe paths, and repeated
+	  state observation.
+
+	  The native Rust implementation adds direct-entry, failure-matrix,
+	  multi-instance rollback, and stage-order cases. Safe no-op paths run
+	  with either the complete C implementation or native Rust.
+
+	  If unsure, say N.
+
 config PTRACE_STOP_CONTINUE_KUNIT_TEST
 	bool "KUnit test for native ptrace stop and continue state" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y

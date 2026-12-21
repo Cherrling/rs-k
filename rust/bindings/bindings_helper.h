@@ -42,6 +42,7 @@
 #include <linux/clockevent-state-rust.h>
 #include <linux/clocksource-watchdog-state-rust.h>
 #include <linux/compaction-state-rust.h>
+#include <linux/cpu-hotplug-state-rust.h>
 #include <linux/direct-reclaim-state-rust.h>
 #include <linux/kswapd-state-rust.h>
 #include <linux/mlock-state-rust.h>

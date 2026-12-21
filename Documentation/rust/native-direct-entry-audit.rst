@@ -819,6 +819,28 @@ completed closures. An open adapter is not counted as a direct native entry.
        ``cgroup_attach_task_all()`` retain distinct high-level composition
        state and call direct Rust entries or callbacks rather than replacing
        a selected production symbol.
+   * - CPU hotplug state (closed)
+     - ``cpuhp_next_state()``, ``cpuhp_invoke_callback()``,
+       ``cpuhp_invoke_ap_callback()``, ``cpuhp_kick_ap()``,
+       ``cpuhp_kick_ap_work()``, ``cpuhp_thread_fun()``,
+       ``cpuhp_up_callbacks()``, ``cpuhp_down_callbacks()``,
+       ``cpuhp_issue_call()``, ``cpuhp_rollback_install()``, ``_cpu_up()``,
+       ``_cpu_down()``, ``take_cpu_down()``, ``takedown_cpu()``,
+       ``cpuhp_report_idle_dead()``, ``notify_cpu_starting()``,
+       ``cpuhp_online_idle()``, and
+       ``__cpuhp_invoke_callback_range()``.
+     - Wave 7 directly defines all 18 production entries. Rust owns state
+       progression, callback selection, multi-instance rollback, BP and AP
+       handoff, online and offline admission, teardown order, installation
+       rollback, dead and starting publication, and completion order. Native,
+       KASAN Native, KCSAN, PREEMPT_RT, and Production C objects define none
+       of the entries and retain 60 narrow helpers. Fallback, non-direct
+       KASAN, and C-only retain all 18 complete C implementations. All 18
+       remain unexported. The existing ``add_cpu()`` and ``remove_cpu()`` GPL
+       exports stay in C. ``cpu_up()``, ``cpu_down()``, state registration,
+       the smpboot thread descriptor, and architecture bringup retain
+       distinct composition state and call direct Rust entries rather than
+       replacing a selected production symbol.
    * - Inline signal-wakeup boundaries
      - Inline ``signal_wake_up()``, ``ptrace_signal_wake_up()``, and
        ``synchronize_group_exit()``.

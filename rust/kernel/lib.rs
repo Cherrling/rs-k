@@ -205,6 +205,8 @@ mod cgroup_exit_sequence;
 mod cgroup_task_migration_state;
 #[cfg(CONFIG_RUST_CGROUP_RELEASE_STATE)]
 mod cgroup_release_state;
+#[cfg(CONFIG_RUST_CPU_HOTPLUG_STATE)]
+mod cpu_hotplug_state;
 #[cfg(CONFIG_RUST_PTRACE_STOP_CONTINUE)]
 mod ptrace_stop_continue;
 #[cfg(CONFIG_RUST_SIGNAL_DELIVERY)]

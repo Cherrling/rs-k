@@ -14305,6 +14305,76 @@ Native cgroup release state
   accounting, release the mutex early, or free the hierarchy before kernfs
   destruction.
 
+Native CPU hotplug state
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-wave7-cpu-hotplug-state`.
+
+  Rust directly defines ``cpuhp_next_state()``,
+  ``cpuhp_invoke_callback()``, ``cpuhp_invoke_ap_callback()``,
+  ``cpuhp_kick_ap()``, ``cpuhp_kick_ap_work()``, ``cpuhp_thread_fun()``,
+  ``cpuhp_up_callbacks()``, ``cpuhp_down_callbacks()``,
+  ``cpuhp_issue_call()``, ``cpuhp_rollback_install()``, ``_cpu_up()``,
+  ``_cpu_down()``, ``take_cpu_down()``, ``takedown_cpu()``,
+  ``cpuhp_report_idle_dead()``, ``notify_cpu_starting()``,
+  ``cpuhp_online_idle()``, and ``__cpuhp_invoke_callback_range()``. The
+  module owns state increments and decrements, empty-step skipping, callback
+  selection, multi-instance cursor recovery and rollback, BP and AP handoff,
+  atomic interrupt handling, online and offline admission, stop-machine
+  teardown order, installation rollback, dead and starting publication, and
+  completion order.
+
+  C retains per-CPU state and callback-table layouts, CPU masks, hotplug locks
+  and lockdep maps, AP completions, stop-machine and sparse IRQ operations,
+  architecture CPU-up, CPU-disable, idle, and die interfaces, scheduler and
+  arch SMT updates, RCU, tick, and lockdep reporting, task wakeup, tracepoints,
+  diagnostics, and complete fallback bodies. This package adds 60 narrow
+  helpers under ``include/linux/cpu-hotplug-state-rust.h``. Native, KASAN
+  Native, KCSAN, PREEMPT_RT, and Production Rust objects define all 18
+  entries. Their C objects define none of the entries and retain exactly 60
+  helpers. Native places 24 helpers in ``kernel/cpu.o`` and 36 in
+  ``rust/helpers/helpers.o``. Fallback, non-direct KASAN, and C-only retain
+  all 18 complete C implementations and zero package helpers. C-only has no
+  Rust migration object. All 18 entries remain unexported. The existing
+  ``add_cpu()`` and ``remove_cpu()`` GPL exports stay in C as distinct
+  high-level composition callers. State registration, the smpboot thread
+  descriptor, and architecture bringup retain separate composition state.
+
+  Test: Native, KASAN Native, KCSAN, and PREEMPT_RT with lockdep passed 112
+  focused cases across eight SMP1 and SMP4 starts without a failure, skip, or
+  runtime diagnostic. Six consecutive Native SMP4 stress starts passed 84
+  cases. Temporary Fallback, C-only, and non-direct KASAN configurations
+  passed 60 applicable cases across six starts. Fourteen adjacent Native SMP4
+  starts covered 73 unique suites and 497 unique cases across 497 case
+  instances. The shared cases exercise fake-state progression, no-op BP
+  ranges, empty issue, zero-CPU rollback, ignored online-idle state,
+  non-present rejection, already-online no-op, safe down admission, four
+  workers, and repetition. The native 18-entry by two-stage failure matrix
+  proves that every entry or progress failure returns before invalid-argument
+  dereference. The native multi-instance fixture proves one teardown rollback
+  and cursor recovery. The suite does not claim to offline a QEMU CPU or
+  drive live hardware teardown. All 16 final startup checks reached only the
+  expected missing-root panic. KASAN and KASAN Native passed strict
+  2048-byte package frame checks, and all six rebuilt objects matched their
+  final image objects byte for byte. Eight final builds, Native focused and
+  complete Production Clippy, full Rustdoc, object and export audits, KUnit
+  isolation, 18 external-module probes, disassembly, full static checks, and
+  seven negative gate checks passed. Evidence is recorded in
+  :doc:`native-wave7-cpu-hotplug-state`.
+
+  Risk: A progression defect can skip a non-empty state, invert increment and
+  decrement order, cross the target, or mutate state after an early failure.
+  A callback defect can choose the wrong single or multi-instance callback,
+  start from a stale cursor, omit rollback, or publish the wrong tracepoint.
+  An AP-handoff defect can expose stale node, cursor, mode, or result state,
+  stop early, omit completion, or run an atomic callback with interrupts
+  enabled. An admission defect can lock the wrong range, accept a non-present
+  CPU, skip idle preparation, violate housekeeping state, or roll back in the
+  wrong direction. A teardown defect can disable or park too early, mishandle
+  stop-machine refusal, wait for the wrong completion, complete from an
+  offline CPU, publish starting state before RCU, or continue after a
+  forbidden failure.
+
 Pending inventory
 -----------------
 

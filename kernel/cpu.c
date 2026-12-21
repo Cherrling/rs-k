@@ -14,6 +14,7 @@
 #include <linux/sched/smt.h>
 #include <linux/unistd.h>
 #include <linux/cpu.h>
+#include <linux/cpu-hotplug-state-rust.h>
 #include <linux/oom.h>
 #include <linux/rcupdate.h>
 #include <linux/delay.h>
@@ -44,48 +45,16 @@
 
 #include "smpboot.h"
 
-/**
- * struct cpuhp_cpu_state - Per cpu hotplug state storage
- * @state:	The current cpu state
- * @target:	The target state
- * @fail:	Current CPU hotplug callback state
- * @thread:	Pointer to the hotplug thread
- * @should_run:	Thread should execute
- * @rollback:	Perform a rollback
- * @single:	Single callback invocation
- * @bringup:	Single callback bringup or teardown selector
- * @node:	Remote CPU node; for multi-instance, do a
- *		single entry callback for install/remove
- * @last:	For multi-instance rollback, remember how far we got
- * @cb_state:	The state for a single callback (install/uninstall)
- * @result:	Result of the operation
- * @ap_sync_state:	State for AP synchronization
- * @done_up:	Signal completion to the issuer of the task for cpu-up
- * @done_down:	Signal completion to the issuer of the task for cpu-down
- */
-struct cpuhp_cpu_state {
-	enum cpuhp_state	state;
-	enum cpuhp_state	target;
-	enum cpuhp_state	fail;
-#ifdef CONFIG_SMP
-	struct task_struct	*thread;
-	bool			should_run;
-	bool			rollback;
-	bool			single;
-	bool			bringup;
-	struct hlist_node	*node;
-	struct hlist_node	*last;
-	enum cpuhp_state	cb_state;
-	int			result;
-	atomic_t		ap_sync_state;
-	struct completion	done_up;
-	struct completion	done_down;
-#endif
-};
-
 static DEFINE_PER_CPU(struct cpuhp_cpu_state, cpuhp_state) = {
 	.fail = CPUHP_INVALID,
 };
+
+#if !defined(CONFIG_RUST_CPU_HOTPLUG_STATE) && \
+	defined(CONFIG_CPU_HOTPLUG_STATE_KUNIT_TEST)
+#define CPUHP_STATE_TEST_STATIC
+#else
+#define CPUHP_STATE_TEST_STATIC static
+#endif
 
 #ifdef CONFIG_SMP
 cpumask_t cpus_booted_once_mask;
@@ -149,10 +118,12 @@ static struct cpuhp_step *cpuhp_get_step(enum cpuhp_state state)
 	return cpuhp_hp_states + state;
 }
 
+#ifndef CONFIG_RUST_CPU_HOTPLUG_STATE
 static bool cpuhp_step_empty(bool bringup, struct cpuhp_step *step)
 {
 	return bringup ? !step->startup.single : !step->teardown.single;
 }
+#endif
 
 /**
  * cpuhp_invoke_callback - Invoke the callbacks for a given state
@@ -166,9 +137,11 @@ static bool cpuhp_step_empty(bool bringup, struct cpuhp_step *step)
  *
  * Return: %0 on success or a negative errno code
  */
-static int cpuhp_invoke_callback(unsigned int cpu, enum cpuhp_state state,
-				 bool bringup, struct hlist_node *node,
-				 struct hlist_node **lastp)
+#ifndef CONFIG_RUST_CPU_HOTPLUG_STATE
+static noinline int cpuhp_invoke_callback(unsigned int cpu,
+					  enum cpuhp_state state, bool bringup,
+					  struct hlist_node *node,
+					  struct hlist_node **lastp)
 {
 	struct cpuhp_cpu_state *st = per_cpu_ptr(&cpuhp_state, cpu);
 	struct cpuhp_step *step = cpuhp_get_step(state);
@@ -247,6 +220,7 @@ err:
 	}
 	return ret;
 }
+#endif
 
 /*
  * The former STARTING/DYING states, ran with IRQs disabled and must not fail.
@@ -257,6 +231,7 @@ static bool cpuhp_is_atomic_state(enum cpuhp_state state)
 }
 
 #ifdef CONFIG_SMP
+#ifndef CONFIG_RUST_CPU_HOTPLUG_STATE
 static bool cpuhp_is_ap_state(enum cpuhp_state state)
 {
 	/*
@@ -265,6 +240,7 @@ static bool cpuhp_is_ap_state(enum cpuhp_state state)
 	 */
 	return state > CPUHP_BRINGUP_CPU && state != CPUHP_TEARDOWN_CPU;
 }
+#endif
 
 static inline void wait_for_ap_thread(struct cpuhp_cpu_state *st, bool bringup)
 {
@@ -711,6 +687,7 @@ EXPORT_SYMBOL_GPL(cpu_smt_possible);
 static inline bool cpu_bootable(unsigned int cpu) { return true; }
 #endif
 
+#ifndef CONFIG_RUST_CPU_HOTPLUG_STATE
 static inline enum cpuhp_state
 cpuhp_set_state(int cpu, struct cpuhp_cpu_state *st, enum cpuhp_state target)
 {
@@ -761,8 +738,10 @@ cpuhp_reset_state(int cpu, struct cpuhp_cpu_state *st,
 	if (cpu_dying(cpu) != !bringup)
 		set_cpu_dying(cpu, !bringup);
 }
+#endif
 
 /* Regular hotplug invocation of the AP hotplug thread */
+#ifndef CONFIG_RUST_CPU_HOTPLUG_STATE
 static void __cpuhp_kick_ap(struct cpuhp_cpu_state *st)
 {
 	if (!st->single && st->state == st->target)
@@ -778,7 +757,9 @@ static void __cpuhp_kick_ap(struct cpuhp_cpu_state *st)
 	wake_up_process(st->thread);
 	wait_for_ap_thread(st, st->bringup);
 }
+#endif
 
+#ifndef CONFIG_RUST_CPU_HOTPLUG_STATE
 static int cpuhp_kick_ap(int cpu, struct cpuhp_cpu_state *st,
 			 enum cpuhp_state target)
 {
@@ -794,6 +775,7 @@ static int cpuhp_kick_ap(int cpu, struct cpuhp_cpu_state *st,
 
 	return ret;
 }
+#endif
 
 static int bringup_wait_for_ap_online(unsigned int cpu)
 {
@@ -932,10 +914,10 @@ static int finish_cpu(unsigned int cpu)
  * st->state will be modified ahead of time, to match state_to_run, as if it
  * has already ran.
  */
-static bool cpuhp_next_state(bool bringup,
-			     enum cpuhp_state *state_to_run,
-			     struct cpuhp_cpu_state *st,
-			     enum cpuhp_state target)
+#ifndef CONFIG_RUST_CPU_HOTPLUG_STATE
+CPUHP_STATE_TEST_STATIC noinline bool
+cpuhp_next_state(bool bringup, enum cpuhp_state *state_to_run,
+		 struct cpuhp_cpu_state *st, enum cpuhp_state target)
 {
 	do {
 		if (bringup) {
@@ -956,12 +938,14 @@ static bool cpuhp_next_state(bool bringup,
 
 	return true;
 }
+#endif
 
-static int __cpuhp_invoke_callback_range(bool bringup,
-					 unsigned int cpu,
-					 struct cpuhp_cpu_state *st,
-					 enum cpuhp_state target,
-					 bool nofail)
+#ifndef CONFIG_RUST_CPU_HOTPLUG_STATE
+static noinline int __cpuhp_invoke_callback_range(bool bringup,
+						  unsigned int cpu,
+						  struct cpuhp_cpu_state *st,
+						  enum cpuhp_state target,
+						  bool nofail)
 {
 	enum cpuhp_state state;
 	int ret = 0;
@@ -987,6 +971,7 @@ static int __cpuhp_invoke_callback_range(bool bringup,
 
 	return ret;
 }
+#endif
 
 static inline int cpuhp_invoke_callback_range(bool bringup,
 					      unsigned int cpu,
@@ -1018,8 +1003,10 @@ static inline bool can_rollback_cpu(struct cpuhp_cpu_state *st)
 	return st->state <= CPUHP_BRINGUP_CPU;
 }
 
-static int cpuhp_up_callbacks(unsigned int cpu, struct cpuhp_cpu_state *st,
-			      enum cpuhp_state target)
+#ifndef CONFIG_RUST_CPU_HOTPLUG_STATE
+CPUHP_STATE_TEST_STATIC noinline int
+cpuhp_up_callbacks(unsigned int cpu, struct cpuhp_cpu_state *st,
+		   enum cpuhp_state target)
 {
 	enum cpuhp_state prev_state = st->state;
 	int ret = 0;
@@ -1037,6 +1024,7 @@ static int cpuhp_up_callbacks(unsigned int cpu, struct cpuhp_cpu_state *st,
 	}
 	return ret;
 }
+#endif
 
 /*
  * The cpu hotplug threads manage the bringup and teardown of the cpus
@@ -1062,7 +1050,8 @@ static int cpuhp_should_run(unsigned int cpu)
  *
  * When complete or on error, should_run is cleared and the completion is fired.
  */
-static void cpuhp_thread_fun(unsigned int cpu)
+#ifndef CONFIG_RUST_CPU_HOTPLUG_STATE
+static noinline void cpuhp_thread_fun(unsigned int cpu)
 {
 	struct cpuhp_cpu_state *st = this_cpu_ptr(&cpuhp_state);
 	bool bringup = st->bringup;
@@ -1126,11 +1115,13 @@ end:
 	if (!st->should_run)
 		complete_ap_thread(st, bringup);
 }
+#endif
 
 /* Invoke a single callback on a remote cpu */
-static int
-cpuhp_invoke_ap_callback(int cpu, enum cpuhp_state state, bool bringup,
-			 struct hlist_node *node)
+#ifndef CONFIG_RUST_CPU_HOTPLUG_STATE
+static noinline int cpuhp_invoke_ap_callback(int cpu, enum cpuhp_state state,
+					     bool bringup,
+					     struct hlist_node *node)
 {
 	struct cpuhp_cpu_state *st = per_cpu_ptr(&cpuhp_state, cpu);
 	int ret;
@@ -1178,8 +1169,10 @@ cpuhp_invoke_ap_callback(int cpu, enum cpuhp_state state, bool bringup,
 	st->node = st->last = NULL;
 	return ret;
 }
+#endif
 
-static int cpuhp_kick_ap_work(unsigned int cpu)
+#ifndef CONFIG_RUST_CPU_HOTPLUG_STATE
+static noinline int cpuhp_kick_ap_work(unsigned int cpu)
 {
 	struct cpuhp_cpu_state *st = per_cpu_ptr(&cpuhp_state, cpu);
 	enum cpuhp_state prev_state = st->state;
@@ -1197,6 +1190,7 @@ static int cpuhp_kick_ap_work(unsigned int cpu)
 
 	return ret;
 }
+#endif
 
 static struct smp_hotplug_thread cpuhp_threads = {
 	.store			= &cpuhp_state.thread,
@@ -1272,7 +1266,8 @@ void clear_tasks_mm_cpumask(int cpu)
 }
 
 /* Take this CPU down. */
-static int take_cpu_down(void *_param)
+#ifndef CONFIG_RUST_CPU_HOTPLUG_STATE
+static noinline int take_cpu_down(void *_param)
 {
 	struct cpuhp_cpu_state *st = this_cpu_ptr(&cpuhp_state);
 	enum cpuhp_state target = max((int)st->target, CPUHP_AP_OFFLINE);
@@ -1298,8 +1293,10 @@ static int take_cpu_down(void *_param)
 	stop_machine_park(cpu);
 	return 0;
 }
+#endif
 
-static int takedown_cpu(unsigned int cpu)
+#ifndef CONFIG_RUST_CPU_HOTPLUG_STATE
+static noinline int takedown_cpu(unsigned int cpu)
 {
 	struct cpuhp_cpu_state *st = per_cpu_ptr(&cpuhp_state, cpu);
 	int err;
@@ -1353,6 +1350,7 @@ static int takedown_cpu(unsigned int cpu)
 
 	return 0;
 }
+#endif
 
 static void cpuhp_complete_idle_dead(void *arg)
 {
@@ -1361,6 +1359,7 @@ static void cpuhp_complete_idle_dead(void *arg)
 	complete_ap_thread(st, false);
 }
 
+#ifndef CONFIG_RUST_CPU_HOTPLUG_STATE
 void cpuhp_report_idle_dead(void)
 {
 	struct cpuhp_cpu_state *st = this_cpu_ptr(&cpuhp_state);
@@ -1376,9 +1375,12 @@ void cpuhp_report_idle_dead(void)
 	smp_call_function_single(cpumask_first(cpu_online_mask),
 				 cpuhp_complete_idle_dead, st, 0);
 }
+#endif
 
-static int cpuhp_down_callbacks(unsigned int cpu, struct cpuhp_cpu_state *st,
-				enum cpuhp_state target)
+#ifndef CONFIG_RUST_CPU_HOTPLUG_STATE
+CPUHP_STATE_TEST_STATIC noinline int
+cpuhp_down_callbacks(unsigned int cpu, struct cpuhp_cpu_state *st,
+		     enum cpuhp_state target)
 {
 	enum cpuhp_state prev_state = st->state;
 	int ret = 0;
@@ -1398,10 +1400,12 @@ static int cpuhp_down_callbacks(unsigned int cpu, struct cpuhp_cpu_state *st,
 
 	return ret;
 }
+#endif
 
 /* Requires cpu_add_remove_lock to be held */
-static int __ref _cpu_down(unsigned int cpu, int tasks_frozen,
-			   enum cpuhp_state target)
+#ifndef CONFIG_RUST_CPU_HOTPLUG_STATE
+CPUHP_STATE_TEST_STATIC __ref noinline int
+_cpu_down(unsigned int cpu, int tasks_frozen, enum cpuhp_state target)
 {
 	struct cpuhp_cpu_state *st = per_cpu_ptr(&cpuhp_state, cpu);
 	int prev_state, ret = 0;
@@ -1469,6 +1473,7 @@ out:
 	arch_smt_update();
 	return ret;
 }
+#endif
 
 static int cpu_down_maps_locked(unsigned int cpu, enum cpuhp_state target)
 {
@@ -1573,6 +1578,7 @@ void smp_shutdown_nonboot_cpus(unsigned int primary_cpu)
  * It must be called by the arch code on the new cpu, before the new cpu
  * enables interrupts and before the "boot" cpu returns from __cpu_up().
  */
+#ifndef CONFIG_RUST_CPU_HOTPLUG_STATE
 void notify_cpu_starting(unsigned int cpu)
 {
 	struct cpuhp_cpu_state *st = per_cpu_ptr(&cpuhp_state, cpu);
@@ -1586,12 +1592,14 @@ void notify_cpu_starting(unsigned int cpu)
 	 */
 	cpuhp_invoke_callback_range_nofail(true, cpu, st, target);
 }
+#endif
 
 /*
  * Called from the idle task. Wake up the controlling task which brings the
  * hotplug thread of the upcoming CPU up and then delegates the rest of the
  * online bringup to the hotplug thread.
  */
+#ifndef CONFIG_RUST_CPU_HOTPLUG_STATE
 void cpuhp_online_idle(enum cpuhp_state state)
 {
 	struct cpuhp_cpu_state *st = this_cpu_ptr(&cpuhp_state);
@@ -1611,9 +1619,12 @@ void cpuhp_online_idle(enum cpuhp_state state)
 	st->state = CPUHP_AP_ONLINE_IDLE;
 	complete_ap_thread(st, true);
 }
+#endif
 
 /* Requires cpu_add_remove_lock to be held */
-static int _cpu_up(unsigned int cpu, int tasks_frozen, enum cpuhp_state target)
+#ifndef CONFIG_RUST_CPU_HOTPLUG_STATE
+CPUHP_STATE_TEST_STATIC noinline int _cpu_up(unsigned int cpu, int tasks_frozen,
+					     enum cpuhp_state target)
 {
 	struct cpuhp_cpu_state *st = per_cpu_ptr(&cpuhp_state, cpu);
 	struct task_struct *idle;
@@ -1677,6 +1688,7 @@ out:
 	arch_smt_update();
 	return ret;
 }
+#endif
 
 static int cpu_up(unsigned int cpu, enum cpuhp_state target)
 {
@@ -2246,6 +2258,154 @@ static struct cpuhp_step cpuhp_hp_states[] = {
 	},
 };
 
+#ifdef CONFIG_RUST_CPU_HOTPLUG_STATE
+
+struct cpuhp_cpu_state *
+rust_helper_cpu_hotplug_state_per_cpu_state(unsigned int cpu)
+{
+	return per_cpu_ptr(&cpuhp_state, cpu);
+}
+
+struct cpuhp_cpu_state *rust_helper_cpu_hotplug_state_this_cpu_state(void)
+{
+	return this_cpu_ptr(&cpuhp_state);
+}
+
+int (*rust_helper_cpu_hotplug_state_step_startup_single(
+	enum cpuhp_state state))(unsigned int)
+{
+	return cpuhp_get_step(state)->startup.single;
+}
+
+int (*rust_helper_cpu_hotplug_state_step_teardown_single(
+	enum cpuhp_state state))(unsigned int)
+{
+	return cpuhp_get_step(state)->teardown.single;
+}
+
+int (*rust_helper_cpu_hotplug_state_step_startup_multi(enum cpuhp_state state))(
+	unsigned int, struct hlist_node *)
+{
+	return cpuhp_get_step(state)->startup.multi;
+}
+
+int (*rust_helper_cpu_hotplug_state_step_teardown_multi(
+	enum cpuhp_state state))(unsigned int, struct hlist_node *)
+{
+	return cpuhp_get_step(state)->teardown.multi;
+}
+
+bool rust_helper_cpu_hotplug_state_step_multi_instance(enum cpuhp_state state)
+{
+	return cpuhp_get_step(state)->multi_instance;
+}
+
+struct hlist_node *
+rust_helper_cpu_hotplug_state_step_first_node(enum cpuhp_state state)
+{
+	return cpuhp_get_step(state)->list.first;
+}
+
+void rust_helper_cpu_hotplug_state_cpuhp_lock_acquire(bool bringup)
+{
+	cpuhp_lock_acquire(bringup);
+}
+
+void rust_helper_cpu_hotplug_state_cpuhp_lock_release(bool bringup)
+{
+	cpuhp_lock_release(bringup);
+}
+
+void rust_helper_cpu_hotplug_state_lockdep_cpus_acquire(void)
+{
+	lockdep_acquire_cpus_lock();
+}
+
+void rust_helper_cpu_hotplug_state_lockdep_cpus_release(void)
+{
+	lockdep_release_cpus_lock();
+}
+
+void rust_helper_cpu_hotplug_state_wait_ap_thread(struct cpuhp_cpu_state *st,
+						  bool bringup)
+{
+	wait_for_ap_thread(st, bringup);
+}
+
+void rust_helper_cpu_hotplug_state_complete_ap_thread(
+	struct cpuhp_cpu_state *st, bool bringup)
+{
+	complete_ap_thread(st, bringup);
+}
+
+void rust_helper_cpu_hotplug_state_trace_enter(unsigned int cpu, int target,
+					       int state,
+					       int (*callback)(unsigned int cpu))
+{
+	trace_cpuhp_enter(cpu, target, state, callback);
+}
+
+void rust_helper_cpu_hotplug_state_trace_multi_enter(
+	unsigned int cpu, int target, int state,
+	int (*callback)(unsigned int cpu, struct hlist_node *node),
+	struct hlist_node *node)
+{
+	trace_cpuhp_multi_enter(cpu, target, state, callback, node);
+}
+
+void rust_helper_cpu_hotplug_state_trace_exit(unsigned int cpu, int state,
+					      int step, int ret)
+{
+	trace_cpuhp_exit(cpu, state, step, ret);
+}
+
+void rust_helper_cpu_hotplug_state_bp_sync_dead(unsigned int cpu)
+{
+	cpuhp_bp_sync_dead(cpu);
+}
+
+void rust_helper_cpu_hotplug_state_complete_idle_dead(struct cpuhp_cpu_state *st)
+{
+	smp_call_function_single(cpumask_first(cpu_online_mask),
+				 cpuhp_complete_idle_dead, st, 0);
+}
+
+void rust_helper_cpu_hotplug_state_ap_update_sync_online(void)
+{
+	cpuhp_ap_update_sync_state(SYNC_STATE_ONLINE);
+}
+
+int rust_helper_cpu_hotplug_state_stop_machine_take_cpu_down(unsigned int cpu)
+{
+	return stop_machine_cpuslocked(take_cpu_down, NULL, cpumask_of(cpu));
+}
+
+void rust_helper_cpu_hotplug_state_report_debug(unsigned int cpu, bool bringup,
+						int ret, int state)
+{
+	if (bringup)
+		pr_debug("CPU UP failed (%d) CPU %u state %s (%d)\n", ret, cpu,
+			 cpuhp_get_step(state)->name, state);
+	else
+		pr_debug("CPU DOWN failed (%d) CPU %u state %s (%d)\n", ret,
+			 cpu, cpuhp_get_step(state)->name, state);
+}
+
+void rust_helper_cpu_hotplug_state_report_nofail(unsigned int cpu, bool bringup,
+						 int state, int err)
+{
+	pr_warn("CPU %u %s state %s (%d) failed (%d)\n", cpu,
+		bringup ? "UP" : "DOWN", cpuhp_get_step(state)->name, state,
+		err);
+}
+
+void rust_helper_cpu_hotplug_state_report_dead_callback(unsigned int cpu)
+{
+	WARN(1, "DEAD callback error for CPU%d", cpu);
+}
+
+#endif /* CONFIG_RUST_CPU_HOTPLUG_STATE */
+
 /* Sanity check for callbacks */
 static int cpuhp_cb_check(enum cpuhp_state state)
 {
@@ -2331,8 +2491,11 @@ static void *cpuhp_get_teardown_cb(enum cpuhp_state state)
  * Call the startup/teardown function for a step either on the AP or
  * on the current CPU.
  */
-static int cpuhp_issue_call(int cpu, enum cpuhp_state state, bool bringup,
-			    struct hlist_node *node)
+#ifndef CONFIG_RUST_CPU_HOTPLUG_STATE
+CPUHP_STATE_TEST_STATIC noinline int cpuhp_issue_call(int cpu,
+						      enum cpuhp_state state,
+						      bool bringup,
+						      struct hlist_node *node)
 {
 	struct cpuhp_step *sp = cpuhp_get_step(state);
 	int ret;
@@ -2365,14 +2528,17 @@ static int cpuhp_issue_call(int cpu, enum cpuhp_state state, bool bringup,
 	BUG_ON(ret && !bringup);
 	return ret;
 }
+#endif
 
 /*
  * Called from __cpuhp_setup_state on a recoverable failure.
  *
  * Note: The teardown callbacks for rollback are not allowed to fail!
  */
-static void cpuhp_rollback_install(int failedcpu, enum cpuhp_state state,
-				   struct hlist_node *node)
+#ifndef CONFIG_RUST_CPU_HOTPLUG_STATE
+CPUHP_STATE_TEST_STATIC noinline void
+cpuhp_rollback_install(int failedcpu, enum cpuhp_state state,
+		       struct hlist_node *node)
 {
 	int cpu;
 
@@ -2389,6 +2555,7 @@ static void cpuhp_rollback_install(int failedcpu, enum cpuhp_state state,
 			cpuhp_issue_call(cpu, state, false, node);
 	}
 }
+#endif
 
 int __cpuhp_state_add_instance_cpuslocked(enum cpuhp_state state,
 					  struct hlist_node *node,
