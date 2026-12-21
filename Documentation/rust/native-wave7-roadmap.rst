@@ -278,7 +278,7 @@ task migration and release, and CPU hotplug state.
      - CPU online, offline, teardown, and rollback state
      - Complete
 
-The Stage G gate runs after all six packages complete.
+The integrated Stage G gate is recorded in :doc:`native-wave7-stage-g`.
 
 Stage H: VFS and filesystem core
 --------------------------------

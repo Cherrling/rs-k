@@ -24775,6 +24775,7 @@ F:	Documentation/rust/native-wave7-cgroup-task-migration-state.rst
 F:	Documentation/rust/native-wave7-kthread-lifecycle-state.rst
 F:	Documentation/rust/native-wave7-pid-namespace-state.rst
 F:	Documentation/rust/native-wave7-signal-control-state.rst
+F:	Documentation/rust/native-wave7-stage-g.rst
 F:	Documentation/rust/native-workqueue-pool-lifecycle.rst
 F:	Documentation/rust/native-workqueue-work-lifecycle.rst
 F:	Documentation/rust/rwlock.rst
