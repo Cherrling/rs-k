@@ -2799,6 +2799,30 @@ rust_unexported_symbols := \
 	rust_sched_stop_test_pick_plan \
 	rust_sched_stop_test_prio_plan \
 	rust_sched_stop_test_account_plan \
+	__kthread_create_on_node \
+	create_kthread \
+	kthread \
+	set_kthread_struct \
+	free_kthread_struct \
+	kthread_set_per_cpu \
+	kthread_is_per_cpu \
+	kthread_should_stop_or_park \
+	kthread_do_exit \
+	rust_kthread_test_reset \
+	rust_kthread_test_scope \
+	rust_kthread_test_capture \
+	rust_kthread_test_fail_next \
+	rust_kthread_test_failure_count \
+	rust_kthread_test_count \
+	rust_kthread_test_state_clear \
+	rust_kthread_test_exercise \
+	rust_kthread_test_observe_all \
+	rust_kthread_test_create_plan \
+	rust_kthread_test_park_plan \
+	rust_kthread_test_unpark_plan \
+	rust_kthread_test_stop_plan \
+	rust_kthread_test_cpu_plan \
+	rust_kthread_test_exit_plan \
 	exchange_tids \
 	exit_creds \
 	free_pid \
@@ -3824,6 +3848,14 @@ rust_non_gpl_exports += \
 rust_non_gpl_exports += \
 	can_do_mlock
 
+# Preserve the ordinary export class of native kernel-thread lifecycle
+# entries.
+rust_non_gpl_exports += \
+	kthread_create_on_cpu \
+	kthread_stop \
+	kthread_stop_put \
+	kthread_should_stop
+
 # Preserve the module-restricted GPL metadata of the native NUMA lookup.
 rust_c_gpl_exports += \
 	get_task_policy
@@ -3838,6 +3870,15 @@ rust_c_gpl_exports += \
 rust_c_gpl_exports += \
 	psi_memstall_enter \
 	psi_memstall_leave
+
+# Preserve the module-restricted GPL metadata of native kernel-thread
+# lifecycle entries.
+rust_c_gpl_exports += \
+	kthread_park \
+	kthread_unpark \
+	kthread_parkme \
+	kthread_should_park \
+	kthread_freezable_should_stop
 
 rust_exports = $(NM) -p --defined-only $(1) | awk '$$2~/(T|R|D|B)/ && $$3!~/__(pfx|cfi|odr_asan)/ { printf $(2),$$3 }'
 rust_auto_export_skip := $(rust_non_gpl_exports) $(rust_c_gpl_exports) \

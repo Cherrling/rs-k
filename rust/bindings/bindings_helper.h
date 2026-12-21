@@ -200,6 +200,7 @@
 #include <linux/jump_label.h>
 #include <linux/kfifo.h>
 #include <linux/kernel-clone-state-rust.h>
+#include <linux/kthread-lifecycle-state-rust.h>
 #include <linux/kobject.h>
 #include <linux/kobject-rust.h>
 #include <linux/kref.h>

@@ -129,7 +129,7 @@ unsafe fn run(code: c_long) -> ! {
     let kthread = unsafe { bindings::rust_helper_task_exit_kthread(task) };
     if !kthread.is_null() {
         // SAFETY: The task is a kernel thread and owns the live kthread state.
-        unsafe { bindings::rust_helper_task_exit_kthread_do(kthread, code) };
+        unsafe { bindings::kthread_do_exit(kthread, code) };
         record_stage(STAGE_KTHREAD);
     }
 

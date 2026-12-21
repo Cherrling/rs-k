@@ -261,7 +261,7 @@ task migration and release, and CPU hotplug state.
      - Status
    * - ``kthread-lifecycle-state``
      - Kernel-thread creation, parking, wakeup, and exit state
-     - Pending
+     - Complete
    * - ``pid-namespace-state``
      - PID allocation, visibility, and namespace teardown state
      - Pending

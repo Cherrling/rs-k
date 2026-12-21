@@ -51,7 +51,6 @@ void rust_helper_task_fork_init_policy(struct task_struct *task);
 void rust_helper_task_fork_shm_init(struct task_struct *task);
 int rust_helper_task_fork_perf_event_init(struct task_struct *task,
 					  u64 clone_flags);
-bool rust_helper_task_fork_set_kthread_struct(struct task_struct *task);
 int rust_helper_task_fork_copy_fs(u64 clone_flags, struct task_struct *task,
 				  bool umh, bool idle);
 int rust_helper_task_fork_copy_files(u64 clone_flags, struct task_struct *task,

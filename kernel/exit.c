@@ -967,11 +967,6 @@ struct kthread *rust_helper_task_exit_kthread(struct task_struct *task)
 	return tsk_is_kthread(task);
 }
 
-void rust_helper_task_exit_kthread_do(struct kthread *kthread, long code)
-{
-	kthread_do_exit(kthread, code);
-}
-
 void rust_helper_task_exit_kcov(struct task_struct *task)
 {
 	kcov_task_exit(task);

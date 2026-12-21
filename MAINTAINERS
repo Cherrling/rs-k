@@ -24769,6 +24769,7 @@ F:	Documentation/rust/native-wave6-user-namespace-state.rst
 F:	Documentation/rust/native-wave6-vmalloc-space-state.rst
 F:	Documentation/rust/native-wave6-writeback-io-state.rst
 F:	Documentation/rust/native-wave6-zone-watermark-state.rst
+F:	Documentation/rust/native-wave7-kthread-lifecycle-state.rst
 F:	Documentation/rust/native-workqueue-pool-lifecycle.rst
 F:	Documentation/rust/native-workqueue-work-lifecycle.rst
 F:	Documentation/rust/rwlock.rst
@@ -24830,6 +24831,7 @@ F:	include/linux/kernel-clone-state-rust.h
 F:	include/linux/keyring-link-state-rust.h
 F:	include/linux/kobject-rust.h
 F:	include/linux/klist-rust.h
+F:	include/linux/kthread-lifecycle-state-rust.h
 F:	include/linux/list-lru-memcg-state-rust.h
 F:	include/linux/list_lru-rust.h
 F:	include/linux/lockref-rust.h
@@ -24934,6 +24936,7 @@ F:	lib/tests/genradix_kunit.c
 F:	lib/tests/interval_tree_kunit.c
 F:	lib/tests/irq_work_kunit.c
 F:	lib/tests/kfifo_kunit.c
+F:	lib/tests/kthread_lifecycle_state_kunit.c
 F:	lib/tests/list-test.c
 F:	lib/tests/plist_kunit.c
 F:	lib/tests/rcuwait_kunit.c
@@ -25101,6 +25104,7 @@ F:	rust/kernel/kobject.rs
 F:	rust/kernel/kref.rs
 F:	rust/kernel/klist.rs
 F:	rust/kernel/kset.rs
+F:	rust/kernel/kthread_lifecycle_state.rs
 F:	rust/kernel/llist.rs
 F:	rust/kernel/list_lru.rs
 F:	rust/kernel/lockref.rs

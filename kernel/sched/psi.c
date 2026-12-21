@@ -2154,16 +2154,6 @@ int rust_helper_sched_psi_wake_up_process(struct task_struct *task)
 	return wake_up_process(task);
 }
 
-void rust_helper_sched_psi_kthread_stop(struct task_struct *task)
-{
-	kthread_stop(task);
-}
-
-bool rust_helper_sched_psi_kthread_should_stop(void)
-{
-	return kthread_should_stop();
-}
-
 void rust_helper_sched_psi_sched_fifo_low(void)
 {
 	sched_set_fifo_low(current);

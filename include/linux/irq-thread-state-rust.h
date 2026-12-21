@@ -138,7 +138,6 @@ void rust_helper_irq_thread_state_unlock_desc_irqrestore(struct irq_desc *desc,
 void rust_helper_irq_thread_state_lock_desc_irq(struct irq_desc *desc);
 void rust_helper_irq_thread_state_unlock_desc_irq(struct irq_desc *desc);
 
-bool rust_helper_irq_thread_state_kthread_should_stop(void);
 void rust_helper_irq_thread_state_set_current_interruptible(void);
 void rust_helper_irq_thread_state_set_current_running(void);
 void rust_helper_irq_thread_state_schedule(void);

@@ -1773,6 +1773,28 @@ config RUST_SCHED_STOP_STATE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_KTHREAD_LIFECYCLE_STATE
+	bool "Rust implementation of kernel-thread lifecycle state"
+	depends on RUST
+	default y
+	help
+	  Use Rust to directly define kernel-thread creation request
+	  publication, worker initialization, parking, unparking, stopping,
+	  lifecycle predicates, freezer handling, exit cleanup, and result
+	  publication.
+
+	  Rust owns creation completion and rollback ordering, task start and
+	  wakeup order, park and stop wakeup order, lifecycle flag publication,
+	  task-reference lifetime, affinity-node release, and completion
+	  ordering. C retains the kthreadd loop and request queue, public
+	  variadic name formatting, shared layouts, allocator and task
+	  references, scheduler and task primitives, affinity machinery,
+	  completions, the freezer, diagnostics, and complete fallback
+	  implementations.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_SCHED_RT_PLACE_PICK
 	bool "Rust implementation of real-time placement and pickup"
 	depends on RUST && SMP

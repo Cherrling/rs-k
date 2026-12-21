@@ -632,7 +632,7 @@ unsafe fn copy_task(
     // SAFETY: The caller supplies an immutable argument structure.
     if unsafe { (*args).kthread() != 0 }
         // SAFETY: The task is ready for kthread-private state.
-        && unsafe { !bindings::rust_helper_task_fork_set_kthread_struct(task) }
+        && unsafe { !bindings::set_kthread_struct(task) }
     {
         // SAFETY: The stage records delay-accounting ownership.
         return unsafe {

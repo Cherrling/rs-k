@@ -266,8 +266,6 @@ rust_helper_sched_psi_kthread_create(int (*function)(void *), void *data);
 bool rust_helper_sched_psi_is_err(const void *pointer);
 long rust_helper_sched_psi_ptr_err(const void *pointer);
 int rust_helper_sched_psi_wake_up_process(struct task_struct *task);
-void rust_helper_sched_psi_kthread_stop(struct task_struct *task);
-bool rust_helper_sched_psi_kthread_should_stop(void);
 void rust_helper_sched_psi_sched_fifo_low(void);
 
 struct psi_trigger *rust_helper_sched_psi_alloc_trigger(void);

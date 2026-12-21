@@ -14017,6 +14017,58 @@ Native scheduler stop-task state
   dereference an unused argument, suppress a fatal invariant, accept a
   changed priority, or complete after an injected failure.
 
+Native kernel-thread lifecycle state
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-wave7-kthread-lifecycle-state`.
+
+  Rust directly defines ``__kthread_create_on_node()``,
+  ``create_kthread()``, ``kthread()``, ``set_kthread_struct()``,
+  ``free_kthread_struct()``, ``kthread_create_on_cpu()``,
+  ``kthread_set_per_cpu()``, ``kthread_is_per_cpu()``, ``kthread_park()``,
+  ``kthread_unpark()``, ``kthread_stop()``, ``kthread_stop_put()``,
+  ``kthread_parkme()``, ``kthread_should_stop()``, ``kthread_should_park()``,
+  ``kthread_should_stop_or_park()``, ``kthread_freezable_should_stop()``,
+  and ``kthread_do_exit()``. The module owns creation publication, interrupted
+  cleanup, worker startup, schedule handoff, parking, stopping, task-reference
+  lifetime, predicates, freezer ordering, exit result publication, and
+  affinity release.
+
+  C retains shared request, kthread, task, completion, affinity, and flag
+  layouts. C also retains allocation, request and affinity locks, atomic flag
+  operations, scheduler and task primitives, completion primitives, task
+  references, the freezer, tracepoints, diagnostics, the kthreadd loop,
+  public variadic formatting, and complete fallback bodies. This package adds
+  55 narrow helpers under ``include/linux/kthread-lifecycle-state-rust.h``.
+  Native, KASAN Native, KCSAN, PREEMPT_RT, and Production Rust objects define
+  all 18 entries. Their C objects define none of the entries and exactly 55
+  helpers. Fallback, non-direct KASAN, and C-only retain all 18 complete C
+  implementations and zero package helpers. C-only has no Rust object. Four
+  entries keep ordinary exports, five keep GPL exports, and nine remain
+  unexported.
+
+  Test: Native, KASAN Native, KCSAN, and PREEMPT_RT passed 96 focused cases
+  across eight SMP1 and SMP4 starts without a diagnostic report. Six
+  consecutive Native SMP4 stress starts passed 72 cases. Temporary Fallback,
+  C-only, and non-direct KASAN configurations passed 24 applicable cases
+  across six starts. The adjacent Native matrix passed all 39 selected
+  suites and 374 cases. All 16 final startup checks reached only the expected
+  missing-root panic. KASAN and KASAN Native passed strict package frame
+  checks, and all five rebuilt objects matched the final image objects.
+  Eight final builds, Native focused and complete Production Clippy, full
+  Rustdoc, object and export audits, KUnit isolation, external-module probes,
+  disassembly, and seven negative gate checks passed. Evidence is recorded in
+  :doc:`native-wave7-kthread-lifecycle-state`.
+
+  Risk: A creation defect can leak a formatted name, publish a request early,
+  select the wrong completion owner, or publish an invalid result. A startup
+  defect can restore scheduling state early, publish ``started`` before
+  schedule handoff, ignore stop, or apply default affinity after an explicit
+  binding. A parking or stop defect can wake before flag publication, lose
+  per-CPU rebinding, release a task reference early, or read a result before
+  completion. An exit defect can unlink affinity without its lock or leak the
+  preferred mask.
+
 Pending inventory
 -----------------
 

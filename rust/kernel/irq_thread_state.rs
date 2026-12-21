@@ -383,7 +383,7 @@ unsafe extern "C" fn irq_wait_for_interrupt(desc: *mut Desc, action: *mut Action
         }
 
         // SAFETY: The kthread stop state and action wake bit are live.
-        if unsafe { bindings::rust_helper_irq_thread_state_kthread_should_stop() } {
+        if unsafe { bindings::kthread_should_stop() } {
             // SAFETY: The action is live and may hold one final wake request.
             if unsafe {
                 bindings::rust_helper_irq_thread_state_action_test_and_clear_runthread(action)

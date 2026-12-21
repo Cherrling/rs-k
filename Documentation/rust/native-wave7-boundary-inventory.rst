@@ -3079,3 +3079,86 @@ remain unexported, the 16 active helpers and documented KUnit isolation form
 the complete new C boundary, Fallback, non-direct KASAN, and C-only keep
 complete implementations, and the symbol, disassembly, ABI, focused,
 adjacent, diagnostic, documentation, lint, and startup gates pass.
+
+Native kernel-thread lifecycle state
+------------------------------------
+
+:doc:`native-wave7-kthread-lifecycle-state` directly defines
+``__kthread_create_on_node()``, ``create_kthread()``, ``kthread()``,
+``set_kthread_struct()``, ``free_kthread_struct()``,
+``kthread_create_on_cpu()``, ``kthread_set_per_cpu()``,
+``kthread_is_per_cpu()``, ``kthread_park()``, ``kthread_unpark()``,
+``kthread_stop()``, ``kthread_stop_put()``, ``kthread_parkme()``,
+``kthread_should_stop()``, ``kthread_should_park()``,
+``kthread_should_stop_or_park()``, ``kthread_freezable_should_stop()``, and
+``kthread_do_exit()``.
+
+Rust owns creation request publication, interrupted cleanup, worker startup,
+completion and schedule ordering, parking, stopping, task references,
+predicates, freezer ordering, exit result publication, and affinity cleanup.
+The package keeps four ordinary exports, five GPL exports, and nine
+unexported entries.
+
+The public variadic ``kthread_create_on_node()`` entry stays in C and
+transfers the formatted name into ``__kthread_create_on_node()``.
+The task-exit inline predicate and the scheduler's separately named per-CPU
+predicate remain narrow C boundaries.
+Neither forwards one of the 18 selected entries.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - Shared lifecycle, task, completion, affinity, and flag layouts
+     - C shared layouts, generated bindings, request queue, task fields,
+       completion storage, affinity node, preferred mask, and atomic flags
+     - Retained layouts preserve task and kthread ABI contracts. Rust owns
+       request admission, publication, rollback, and outcome selection.
+     - object audits, focused entries, failure matrix, KASAN Native, KCSAN,
+       PREEMPT_RT lockdep, and disassembly.
+   * - Allocators, locks, scheduler, freezer, affinity, and diagnostics
+     - C allocation, request queue and affinity locks, completion primitives,
+       task and scheduler operations, preemption primitives, affinity
+       machinery, task references, freezer operations, tracepoints, and
+       diagnostics
+     - Retained operations preserve locking, task, scheduler, freezer, and
+       diagnostic contracts. Rust owns lifecycle ordering, ownership
+       selection, and completion decisions.
+     - creation, park, unpark, stop, CPU, exit, and rollback tests;
+       four-worker runs; KASAN Native; KCSAN; PREEMPT_RT lockdep; and final
+       startup.
+   * - Public variadic creation and retained inline predicates
+     - C ``kthread_create_on_node()`` formatting, the task-exit
+       ``tsk_is_kthread()`` accessor, and the scheduler per-CPU predicate
+     - The variadic ABI cannot bind directly. The inline predicates inspect
+       retained fields and do not forward a selected production entry.
+     - object audits, caller compilation, focused lifecycle tests, fallback
+       tests, and external-module ABI probes.
+   * - Complete fallback, helpers, KUnit harness, and isolation
+     - C complete fallback and C-only bodies, 55 narrow helpers, the shared
+       KUnit harness, and 15 Rust controls
+     - Rust directly defines all 18 entries. C retains complete fallback and
+       C-only paths, exactly 55 helpers, and an isolated KUnit suite.
+     - eight builds, strict frames, object and helper audits, KUnit
+       isolation, external-module probes, disassembly, focused and adjacent
+       tests, fallback and C-only tests, and seven negative gate checks.
+
+Risk: A creation defect can leak a formatted name, publish a request before
+initialization, select the wrong completion owner, wake kthreadd at the wrong
+time, or publish an invalid result. A startup defect can restore scheduling
+state early, publish ``started`` before schedule handoff, ignore a stop
+request, or apply default affinity after an explicit binding. A parking or
+stop defect can wake before flag publication, lose per-CPU rebinding, release
+a task reference early, or read the exit result before completion. An exit
+defect can unlink affinity without its lock or leak the preferred mask.
+
+Exit condition: Remove a row when Rust can own the named layout, allocator,
+lock, scheduler, freezer, affinity, diagnostic, or inline predicate without an
+opaque projection or unguarded shared access. This package exits only when
+Native, KASAN Native, KCSAN, PREEMPT_RT, and Production directly define all 18
+entries, preserve four ordinary and five GPL exports, keep the other nine
+unexported, retain the public variadic boundary, and pass the helper, fallback,
+KUnit, diagnostic, startup, ABI, object, documentation, lint, and gate checks.

@@ -2038,11 +2038,6 @@ void rust_helper_irq_thread_state_unlock_desc_irq(struct irq_desc *desc)
 	raw_spin_unlock_irq(&desc->lock);
 }
 
-bool rust_helper_irq_thread_state_kthread_should_stop(void)
-{
-	return kthread_should_stop();
-}
-
 void rust_helper_irq_thread_state_set_current_interruptible(void)
 {
 	set_current_state(TASK_INTERRUPTIBLE);

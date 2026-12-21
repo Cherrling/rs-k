@@ -14,6 +14,7 @@
 #include <linux/sched/mm.h>
 #include <linux/sched/task.h>
 #include <linux/kthread.h>
+#include <linux/kthread-lifecycle-state-rust.h>
 #include <linux/completion.h>
 #include <linux/err.h>
 #include <linux/cgroup.h>
@@ -38,47 +39,6 @@ struct task_struct *kthreadd_task;
 static LIST_HEAD(kthread_affinity_list);
 static DEFINE_MUTEX(kthread_affinity_lock);
 
-struct kthread_create_info
-{
-	/* Information passed to kthread() from kthreadd. */
-	char *full_name;
-	int (*threadfn)(void *data);
-	void *data;
-	int node;
-
-	/* Result passed back to kthread_create() from kthreadd. */
-	struct task_struct *result;
-	struct completion *done;
-
-	struct list_head list;
-};
-
-struct kthread {
-	unsigned long flags;
-	unsigned int cpu;
-	unsigned int node;
-	int started;
-	int result;
-	int (*threadfn)(void *);
-	void *data;
-	struct completion parked;
-	struct completion exited;
-#ifdef CONFIG_BLK_CGROUP
-	struct cgroup_subsys_state *blkcg_css;
-#endif
-	/* To store the full name if task comm is truncated. */
-	char *full_name;
-	struct task_struct *task;
-	struct list_head affinity_node;
-	struct cpumask *preferred_affinity;
-};
-
-enum KTHREAD_BITS {
-	KTHREAD_IS_PER_CPU = 0,
-	KTHREAD_SHOULD_STOP,
-	KTHREAD_SHOULD_PARK,
-};
-
 static inline struct kthread *to_kthread(struct task_struct *k)
 {
 	WARN_ON(!(READ_ONCE(k->flags) & PF_KTHREAD));
@@ -96,6 +56,8 @@ void get_kthread_comm(char *buf, size_t buf_size, struct task_struct *tsk)
 
 	strscpy_pad(buf, kthread->full_name, buf_size);
 }
+
+#ifndef CONFIG_RUST_KTHREAD_LIFECYCLE_STATE
 
 bool set_kthread_struct(struct task_struct *p)
 {
@@ -138,6 +100,8 @@ void free_kthread_struct(struct task_struct *k)
 	kfree(kthread);
 }
 
+#endif /* !CONFIG_RUST_KTHREAD_LIFECYCLE_STATE */
+
 /**
  * kthread_should_stop - should this kthread return now?
  *
@@ -145,11 +109,12 @@ void free_kthread_struct(struct task_struct *k)
  * and this will return true.  You should then return, and your return
  * value will be passed through to kthread_stop().
  */
+#ifndef CONFIG_RUST_KTHREAD_LIFECYCLE_STATE
+
 bool kthread_should_stop(void)
 {
 	return test_bit(KTHREAD_SHOULD_STOP, &to_kthread(current)->flags);
 }
-EXPORT_SYMBOL(kthread_should_stop);
 
 static bool __kthread_should_park(struct task_struct *k)
 {
@@ -171,7 +136,6 @@ bool kthread_should_park(void)
 {
 	return __kthread_should_park(current);
 }
-EXPORT_SYMBOL_GPL(kthread_should_park);
 
 bool kthread_should_stop_or_park(void)
 {
@@ -206,6 +170,11 @@ bool kthread_freezable_should_stop(bool *was_frozen)
 
 	return kthread_should_stop();
 }
+
+#endif /* !CONFIG_RUST_KTHREAD_LIFECYCLE_STATE */
+
+EXPORT_SYMBOL(kthread_should_stop);
+EXPORT_SYMBOL_GPL(kthread_should_park);
 EXPORT_SYMBOL_GPL(kthread_freezable_should_stop);
 
 /**
@@ -256,6 +225,8 @@ void *kthread_probe_data(struct task_struct *task)
 	return data;
 }
 
+#ifndef CONFIG_RUST_KTHREAD_LIFECYCLE_STATE
+
 static void __kthread_parkme(struct kthread *self)
 {
 	for (;;) {
@@ -289,7 +260,11 @@ void kthread_parkme(void)
 {
 	__kthread_parkme(to_kthread(current));
 }
+#endif /* !CONFIG_RUST_KTHREAD_LIFECYCLE_STATE */
+
 EXPORT_SYMBOL_GPL(kthread_parkme);
+
+#ifndef CONFIG_RUST_KTHREAD_LIFECYCLE_STATE
 
 void kthread_do_exit(struct kthread *kthread, long result)
 {
@@ -305,6 +280,8 @@ void kthread_do_exit(struct kthread *kthread, long result)
 		}
 	}
 }
+
+#endif /* !CONFIG_RUST_KTHREAD_LIFECYCLE_STATE */
 
 /**
  * kthread_complete_and_exit - Exit the current kthread.
@@ -377,7 +354,9 @@ static void kthread_affine_node(void)
 	free_cpumask_var(affinity);
 }
 
-static int kthread(void *_create)
+#ifndef CONFIG_RUST_KTHREAD_LIFECYCLE_STATE
+
+int kthread(void *_create)
 {
 	static const struct sched_param param = { .sched_priority = 0 };
 	/* Copy data: it's on kthread's stack */
@@ -438,6 +417,8 @@ static int kthread(void *_create)
 	kthread_exit(ret);
 }
 
+#endif /* !CONFIG_RUST_KTHREAD_LIFECYCLE_STATE */
+
 /* called from kernel_clone() to get node information for about to be created task */
 int tsk_fork_get_node(struct task_struct *tsk)
 {
@@ -448,7 +429,9 @@ int tsk_fork_get_node(struct task_struct *tsk)
 	return NUMA_NO_NODE;
 }
 
-static void create_kthread(struct kthread_create_info *create)
+#ifndef CONFIG_RUST_KTHREAD_LIFECYCLE_STATE
+
+void create_kthread(struct kthread_create_info *create)
 {
 	int pid;
 
@@ -472,27 +455,27 @@ static void create_kthread(struct kthread_create_info *create)
 	}
 }
 
-static __printf(4, 0)
+#endif /* !CONFIG_RUST_KTHREAD_LIFECYCLE_STATE */
+
+#ifndef CONFIG_RUST_KTHREAD_LIFECYCLE_STATE
+
 struct task_struct *__kthread_create_on_node(int (*threadfn)(void *data),
-						    void *data, int node,
-						    const char namefmt[],
-						    va_list args)
+					     void *data, int node,
+					     char *full_name)
 {
 	DECLARE_COMPLETION_ONSTACK(done);
 	struct task_struct *task;
 	struct kthread_create_info *create = kmalloc_obj(*create);
 
-	if (!create)
+	if (!create) {
+		kfree(full_name);
 		return ERR_PTR(-ENOMEM);
+	}
 	create->threadfn = threadfn;
 	create->data = data;
 	create->node = node;
 	create->done = &done;
-	create->full_name = kvasprintf(GFP_KERNEL, namefmt, args);
-	if (!create->full_name) {
-		task = ERR_PTR(-ENOMEM);
-		goto free_create;
-	}
+	create->full_name = full_name;
 
 	spin_lock(&kthread_create_lock);
 	list_add_tail(&create->list, &kthread_create_list);
@@ -519,9 +502,22 @@ struct task_struct *__kthread_create_on_node(int (*threadfn)(void *data),
 		wait_for_completion(&done);
 	}
 	task = create->result;
-free_create:
 	kfree(create);
 	return task;
+}
+
+#endif /* !CONFIG_RUST_KTHREAD_LIFECYCLE_STATE */
+
+static __printf(4, 0) struct task_struct *kthread_create_on_node_vargs(
+	int (*threadfn)(void *data), void *data, int node, const char namefmt[],
+	va_list args)
+{
+	char *full_name = kvasprintf(GFP_KERNEL, namefmt, args);
+
+	if (!full_name)
+		return ERR_PTR(-ENOMEM);
+
+	return __kthread_create_on_node(threadfn, data, node, full_name);
 }
 
 /**
@@ -556,7 +552,8 @@ struct task_struct *kthread_create_on_node(int (*threadfn)(void *data),
 	va_list args;
 
 	va_start(args, namefmt);
-	task = __kthread_create_on_node(threadfn, data, node, namefmt, args);
+	task = kthread_create_on_node_vargs(threadfn, data, node, namefmt,
+					    args);
 	va_end(args);
 
 	return task;
@@ -606,6 +603,8 @@ void kthread_bind(struct task_struct *p, unsigned int cpu)
 }
 EXPORT_SYMBOL(kthread_bind);
 
+#ifndef CONFIG_RUST_KTHREAD_LIFECYCLE_STATE
+
 /**
  * kthread_create_on_cpu - Create a cpu bound kthread
  * @threadfn: the function to run until signal_pending(current).
@@ -631,7 +630,6 @@ struct task_struct *kthread_create_on_cpu(int (*threadfn)(void *data),
 	to_kthread(p)->cpu = cpu;
 	return p;
 }
-EXPORT_SYMBOL(kthread_create_on_cpu);
 
 void kthread_set_per_cpu(struct task_struct *k, int cpu)
 {
@@ -686,7 +684,6 @@ void kthread_unpark(struct task_struct *k)
 	 */
 	wake_up_state(k, TASK_PARKED);
 }
-EXPORT_SYMBOL_GPL(kthread_unpark);
 
 /**
  * kthread_park - park a thread created by kthread_create().
@@ -727,7 +724,6 @@ int kthread_park(struct task_struct *k)
 
 	return 0;
 }
-EXPORT_SYMBOL_GPL(kthread_park);
 
 /**
  * kthread_stop - stop a thread created by kthread_create().
@@ -764,7 +760,6 @@ int kthread_stop(struct task_struct *k)
 	trace_sched_kthread_stop_ret(ret);
 	return ret;
 }
-EXPORT_SYMBOL(kthread_stop);
 
 /**
  * kthread_stop_put - stop a thread and put its task struct
@@ -782,7 +777,315 @@ int kthread_stop_put(struct task_struct *k)
 	put_task_struct(k);
 	return ret;
 }
+
+#endif /* !CONFIG_RUST_KTHREAD_LIFECYCLE_STATE */
+
+EXPORT_SYMBOL(kthread_create_on_cpu);
+EXPORT_SYMBOL_GPL(kthread_unpark);
+EXPORT_SYMBOL_GPL(kthread_park);
+EXPORT_SYMBOL(kthread_stop);
 EXPORT_SYMBOL(kthread_stop_put);
+
+#ifdef CONFIG_RUST_KTHREAD_LIFECYCLE_STATE
+
+struct kthread *rust_helper_kthread_to(struct task_struct *task)
+{
+	WARN_ON(!(READ_ONCE(task->flags) & PF_KTHREAD));
+	return task->worker_private;
+}
+
+struct kthread *rust_helper_kthread_from_task(struct task_struct *task)
+{
+	return tsk_is_kthread(task);
+}
+
+struct kthread *rust_helper_kthread_alloc(void)
+{
+	struct kthread *kthread;
+
+	return kzalloc_obj(*kthread);
+}
+
+struct kthread_create_info *rust_helper_kthread_create_info_alloc(void)
+{
+	struct kthread_create_info *create;
+
+	return kmalloc_obj(*create);
+}
+
+char *rust_helper_kthread_format_cpu_name(const char *format, unsigned int cpu)
+{
+	return kasprintf(GFP_KERNEL, format, cpu);
+}
+
+void rust_helper_kthread_init_affinity_node(struct kthread *kthread)
+{
+	INIT_LIST_HEAD(&kthread->affinity_node);
+}
+
+void rust_helper_kthread_enqueue_create(struct kthread_create_info *create)
+{
+	spin_lock(&kthread_create_lock);
+	list_add_tail(&create->list, &kthread_create_list);
+	spin_unlock(&kthread_create_lock);
+}
+
+void rust_helper_kthread_wake_creator(void)
+{
+	wake_up_process(kthreadd_task);
+}
+
+void *rust_helper_kthread_xchg_done(struct kthread_create_info *create,
+				    void *done)
+{
+	return xchg(&create->done, done);
+}
+
+void rust_helper_kthread_set_pref_node(struct kthread_create_info *create)
+{
+#ifdef CONFIG_NUMA
+	current->pref_node_fork = create->node;
+#endif
+}
+
+int rust_helper_kthread_spawn(struct kthread_create_info *create)
+{
+	return kernel_thread(kthread, create, create->full_name,
+			     CLONE_FS | CLONE_FILES | SIGCHLD);
+}
+
+int rust_helper_kthread_fork_node(struct task_struct *task)
+{
+	return tsk_fork_get_node(task);
+}
+
+struct completion *
+rust_helper_kthread_parked_completion(struct kthread *kthread)
+{
+	return &kthread->parked;
+}
+
+struct completion *
+rust_helper_kthread_exited_completion(struct kthread *kthread)
+{
+	return &kthread->exited;
+}
+
+void rust_helper_kthread_set_vfork_done(struct task_struct *task,
+					struct kthread *kthread)
+{
+	task->vfork_done = &kthread->exited;
+}
+
+void rust_helper_kthread_publish_worker_private(struct task_struct *task,
+						struct kthread *kthread)
+{
+	task->worker_private = kthread;
+}
+
+void rust_helper_kthread_clear_worker_private(struct task_struct *task)
+{
+	task->worker_private = NULL;
+}
+
+bool rust_helper_kthread_affinity_is_free(struct task_struct *task)
+{
+	return !(task->flags & PF_NO_SETAFFINITY);
+}
+
+unsigned int rust_helper_kthread_cpu(struct kthread *kthread)
+{
+	return kthread->cpu;
+}
+
+void rust_helper_kthread_free_preferred_affinity(struct kthread *kthread)
+{
+	kfree(kthread->preferred_affinity);
+	kthread->preferred_affinity = NULL;
+}
+
+bool rust_helper_kthread_test_flag(struct kthread *kthread, unsigned int bit)
+{
+	return test_bit(bit, &kthread->flags);
+}
+
+void rust_helper_kthread_set_flag(struct kthread *kthread, unsigned int bit)
+{
+	set_bit(bit, &kthread->flags);
+}
+
+void rust_helper_kthread_clear_flag(struct kthread *kthread, unsigned int bit)
+{
+	clear_bit(bit, &kthread->flags);
+}
+
+bool rust_helper_kthread_warn_existing(struct task_struct *task)
+{
+	return WARN_ON_ONCE(to_kthread(task));
+}
+
+bool rust_helper_kthread_warn_exiting(struct task_struct *task)
+{
+	return WARN_ON(task->flags & PF_EXITING);
+}
+
+bool rust_helper_kthread_warn_parked(struct kthread *kthread)
+{
+	return WARN_ON_ONCE(test_bit(KTHREAD_SHOULD_PARK, &kthread->flags));
+}
+
+bool rust_helper_kthread_warn_not_bound(struct task_struct *task)
+{
+	return WARN_ON_ONCE(!(task->flags & PF_NO_SETAFFINITY));
+}
+
+bool rust_helper_kthread_warn_blkcg(struct kthread *kthread)
+{
+#ifdef CONFIG_BLK_CGROUP
+	return WARN_ON_ONCE(kthread->blkcg_css);
+#else
+	return false;
+#endif
+}
+
+void rust_helper_kthread_affine_node(void)
+{
+	kthread_affine_node();
+}
+
+void rust_helper_kthread_set_default_scheduler(void)
+{
+	static const struct sched_param param = { .sched_priority = 0 };
+
+	sched_setscheduler_nocheck(current, SCHED_NORMAL, &param);
+}
+
+void rust_helper_kthread_cgroup_ready(void)
+{
+	cgroup_kthread_ready();
+}
+
+void rust_helper_kthread_set_current_state(long state)
+{
+	__set_current_state(state);
+}
+
+void rust_helper_kthread_set_special_state(long state)
+{
+	set_special_state(state);
+}
+
+void rust_helper_kthread_schedule_preempt_disabled(void)
+{
+	schedule_preempt_disabled();
+}
+
+void rust_helper_kthread_preempt_disable(void)
+{
+	preempt_disable();
+}
+
+void rust_helper_kthread_preempt_enable(void)
+{
+	preempt_enable();
+}
+
+int rust_helper_kthread_wake_process(struct task_struct *task)
+{
+	return wake_up_process(task);
+}
+
+int rust_helper_kthread_wake_parked(struct task_struct *task)
+{
+	return wake_up_state(task, TASK_PARKED);
+}
+
+bool rust_helper_kthread_wait_and_warn_parked(struct task_struct *task)
+{
+	return WARN_ON_ONCE(!wait_task_inactive(task, TASK_PARKED));
+}
+
+void rust_helper_kthread_set_notify_signal(struct task_struct *task)
+{
+	set_tsk_thread_flag(task, TIF_NOTIFY_SIGNAL);
+}
+
+void rust_helper_kthread_get_task_struct(struct task_struct *task)
+{
+	get_task_struct(task);
+}
+
+void rust_helper_kthread_put_task_struct(struct task_struct *task)
+{
+	put_task_struct(task);
+}
+
+void rust_helper_kthread_trace_stop(struct task_struct *task)
+{
+	trace_sched_kthread_stop(task);
+}
+
+void rust_helper_kthread_trace_stop_ret(int result)
+{
+	trace_sched_kthread_stop_ret(result);
+}
+
+void rust_helper_kthread_affinity_lock(void)
+{
+	mutex_lock(&kthread_affinity_lock);
+}
+
+void rust_helper_kthread_affinity_unlock(void)
+{
+	mutex_unlock(&kthread_affinity_lock);
+}
+
+bool rust_helper_kthread_affinity_empty(struct kthread *kthread)
+{
+	return list_empty(&kthread->affinity_node);
+}
+
+void rust_helper_kthread_affinity_unlink(struct kthread *kthread)
+{
+	list_del(&kthread->affinity_node);
+}
+
+void rust_helper_kthread_bind_cpu(struct task_struct *task, unsigned int cpu)
+{
+	kthread_bind(task, cpu);
+}
+
+void rust_helper_kthread_bind_parked(struct task_struct *task, unsigned int cpu)
+{
+	__kthread_bind(task, cpu, TASK_PARKED);
+}
+
+int rust_helper_kthread_cpu_to_node(unsigned int cpu)
+{
+	return cpu_to_node(cpu);
+}
+
+void rust_helper_kthread_set_cpu(struct task_struct *task, unsigned int cpu)
+{
+	to_kthread(task)->cpu = cpu;
+}
+
+void rust_helper_kthread_might_sleep(void)
+{
+	might_sleep();
+}
+
+bool rust_helper_kthread_freezing(struct task_struct *task)
+{
+	return freezing(task);
+}
+
+bool rust_helper_kthread_refrigerator(void)
+{
+	return __refrigerator(true);
+}
+
+#endif /* CONFIG_RUST_KTHREAD_LIFECYCLE_STATE */
 
 int kthreadd(void *unused)
 {
@@ -1058,8 +1361,8 @@ __kthread_create_worker_on_node(unsigned int flags, int node,
 
 	kthread_init_worker(worker);
 
-	task = __kthread_create_on_node(kthread_worker_fn, worker,
-					node, namefmt, args);
+	task = kthread_create_on_node_vargs(kthread_worker_fn, worker, node,
+					    namefmt, args);
 	if (IS_ERR(task))
 		goto fail_task;
 

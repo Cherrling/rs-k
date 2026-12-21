@@ -14,7 +14,6 @@
 #include <linux/io_uring.h>
 #include <linux/init_task.h>
 #include <linux/kstack_erase.h>
-#include <linux/kthread.h>
 #include <linux/livepatch.h>
 #include <linux/memcontrol.h>
 #include <linux/mempolicy.h>
@@ -272,12 +271,6 @@ rust_helper_task_fork_init_task_post_io(struct task_struct *task)
 	task->io_context = NULL;
 	audit_set_context(task, NULL);
 	cgroup_fork(task);
-}
-
-__rust_helper bool
-rust_helper_task_fork_set_kthread_struct(struct task_struct *task)
-{
-	return set_kthread_struct(task);
 }
 
 __rust_helper int rust_helper_task_fork_init_mempolicy(struct task_struct *task)

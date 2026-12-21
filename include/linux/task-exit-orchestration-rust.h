@@ -67,7 +67,6 @@ struct task_struct;
 struct task_struct *rust_helper_task_exit_current(void);
 void rust_helper_task_exit_check(struct task_struct *task);
 struct kthread *rust_helper_task_exit_kthread(struct task_struct *task);
-void rust_helper_task_exit_kthread_do(struct kthread *kthread, long code);
 void rust_helper_task_exit_kcov(struct task_struct *task);
 void rust_helper_task_exit_kmsan(struct task_struct *task);
 void rust_helper_task_exit_group_sync(struct task_struct *task, long code);

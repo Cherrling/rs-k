@@ -723,6 +723,25 @@ completed closures. An open adapter is not counted as a direct native entry.
        entries and retain 16 narrow helpers. Fallback, non-direct KASAN, and
        C-only retain all 15 complete C implementations. All 15 entries remain
        unexported.
+   * - Kernel-thread lifecycle state (closed)
+     - ``__kthread_create_on_node()``, ``create_kthread()``, ``kthread()``,
+       ``set_kthread_struct()``, ``free_kthread_struct()``,
+       ``kthread_create_on_cpu()``, ``kthread_set_per_cpu()``,
+       ``kthread_is_per_cpu()``, ``kthread_park()``, ``kthread_unpark()``,
+       ``kthread_stop()``, ``kthread_stop_put()``, ``kthread_parkme()``,
+       ``kthread_should_stop()``, ``kthread_should_park()``,
+       ``kthread_should_stop_or_park()``,
+       ``kthread_freezable_should_stop()``, and ``kthread_do_exit()``.
+     - Wave 7 directly defines all 18 production entries. Rust owns creation
+       requests, interrupted cleanup, worker startup, schedule handoff,
+       parking, stopping, task references, predicates, freezer ordering, exit
+       result publication, and affinity release. Native, KASAN Native, KCSAN,
+       PREEMPT_RT, and Production C objects define none of the entries and
+       retain 55 narrow helpers. Fallback, non-direct KASAN, and C-only retain
+       all 18 complete C implementations. Four entries keep ordinary exports,
+       five keep GPL exports, and nine remain unexported. The public variadic
+       ``kthread_create_on_node()`` formatting and three narrow inline
+       predicates remain documented boundaries.
    * - Signal control
      - Inline ``signal_wake_up()``, ``ptrace_signal_wake_up()``,
        ``retarget_shared_pending()``, and ``synchronize_group_exit()``.

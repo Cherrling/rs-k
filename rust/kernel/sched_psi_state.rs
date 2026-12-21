@@ -7,8 +7,8 @@
 //! running averages, trigger windows, RT polling state, trigger admission and
 //! lifetime, and completion ordering. C retains shared PSI storage, seqcount
 //! and lock primitives, per-CPU allocation, workqueue and timer mechanics,
-//! kthread and waitqueue operations, RCU, user parsing, output formatting,
-//! and complete fallback implementations.
+//! public variadic kthread creation formatting, waitqueue operations, RCU,
+//! user parsing, output formatting, and complete fallback implementations.
 
 use crate::bindings;
 use crate::ffi::{c_int, c_uint, c_ulong};
@@ -1018,7 +1018,7 @@ unsafe extern "C" fn rtpoll_wait_condition(data: *mut c_void) -> bool {
     unsafe {
         let group = data.cast::<Group>();
         bindings::rust_helper_sched_psi_atomic_cmpxchg_rtpoll_wakeup(group, 1, 0) != 0
-            || bindings::rust_helper_sched_psi_kthread_should_stop()
+            || bindings::kthread_should_stop()
     }
 }
 
@@ -1040,7 +1040,7 @@ unsafe extern "C" fn psi_rtpoll_worker(data: *mut c_void) -> c_int {
                 group,
                 Some(rtpoll_wait_condition),
             );
-            if bindings::rust_helper_sched_psi_kthread_should_stop() {
+            if bindings::kthread_should_stop() {
                 break;
             }
             rtpoll_work(group);
@@ -1861,7 +1861,7 @@ unsafe extern "C" fn psi_trigger_create_rtpoll_worker(group: *mut Group) -> c_in
             return 0;
         }
         bindings::rust_helper_sched_psi_unlock_rtpoll(group);
-        bindings::rust_helper_sched_psi_kthread_stop(task);
+        bindings::kthread_stop(task);
     }
     complete(Entry::TriggerWorker);
     0
@@ -2025,7 +2025,7 @@ unsafe extern "C" fn psi_trigger_destroy(trigger: *mut Trigger) {
 
         bindings::rust_helper_sched_psi_synchronize_rcu();
         if !task_to_destroy.is_null() {
-            bindings::rust_helper_sched_psi_kthread_stop(task_to_destroy);
+            bindings::kthread_stop(task_to_destroy);
             bindings::rust_helper_sched_psi_atomic_set_rtpoll_scheduled(group, 0);
         }
         bindings::rust_helper_sched_psi_free_trigger(trigger);
