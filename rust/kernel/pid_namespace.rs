@@ -50,8 +50,14 @@ unsafe impl AlwaysRefCounted for PidNamespace {
 
     #[inline]
     unsafe fn dec_ref(obj: ptr::NonNull<PidNamespace>) {
-        // SAFETY: The safety requirements guarantee that the refcount is non-zero.
-        unsafe { bindings::put_pid_ns(obj.cast().as_ptr()) }
+        #[cfg(CONFIG_PID_NS)]
+        {
+            // SAFETY: The safety requirements guarantee that the refcount is
+            // non-zero.
+            unsafe { bindings::put_pid_ns(obj.cast().as_ptr()) };
+        }
+        #[cfg(not(CONFIG_PID_NS))]
+        let _ = obj;
     }
 }
 

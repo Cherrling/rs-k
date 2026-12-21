@@ -26,11 +26,6 @@ __rust_helper void rust_helper_pid_alloc_get_ns(struct pid_namespace *ns)
 	get_pid_ns(ns);
 }
 
-__rust_helper void rust_helper_pid_alloc_put_ns(struct pid_namespace *ns)
-{
-	put_pid_ns(ns);
-}
-
 __rust_helper void rust_helper_pid_alloc_init(struct pid *pid)
 {
 	enum pid_type type;

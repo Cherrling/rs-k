@@ -93,13 +93,6 @@ rust_helper_task_exit_notify_set_child_reaper(struct pid_namespace *pid_ns,
 }
 
 __rust_helper void
-rust_helper_task_exit_notify_zap_pid_ns(struct pid_namespace *pid_ns)
-{
-	if (IS_ENABLED(CONFIG_PID_NS))
-		zap_pid_ns_processes(pid_ns);
-}
-
-__rust_helper void
 rust_helper_task_exit_notify_set_real_parent(struct task_struct *task,
 					     struct task_struct *parent)
 {

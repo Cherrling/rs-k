@@ -28,7 +28,6 @@ void rust_helper_pidfs_remove(struct pid *pid);
 void rust_helper_pidfs_free(struct pid *pid);
 void rust_helper_pid_cache_free(struct pid *pid, struct pid_namespace *ns);
 void rust_helper_pid_call_rcu(struct pid *pid, rcu_callback_t callback);
-void rust_helper_put_pid_ns(struct pid_namespace *ns);
 
 void rust_helper_pid_assert_tasklist_not_held(void);
 

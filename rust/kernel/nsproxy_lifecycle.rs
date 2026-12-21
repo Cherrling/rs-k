@@ -175,9 +175,41 @@ unsafe fn put_ipc(ns: *mut IpcNamespace) {
 ///
 /// `ns` must contain a live reference owned by the caller.
 unsafe fn put_pid(ns: *mut PidNamespace) {
+    #[cfg(CONFIG_PID_NS)]
     // SAFETY: The caller transfers one namespace reference.
-    unsafe { bindings::rust_helper_nsproxy_put_pid(ns) };
+    unsafe {
+        bindings::put_pid_ns(ns)
+    };
+    #[cfg(not(CONFIG_PID_NS))]
+    let _ = ns;
     record_release();
+}
+
+/// Copies a PID namespace with the retained no-namespace fallback.
+///
+/// # Safety
+///
+/// `old` and `user_ns` must be live when the caller requests a new PID
+/// namespace.
+unsafe fn copy_pid(
+    flags: u64,
+    old: *mut PidNamespace,
+    user_ns: *mut UserNamespace,
+) -> *mut PidNamespace {
+    #[cfg(CONFIG_PID_NS)]
+    {
+        // SAFETY: The caller guarantees that the namespace arguments are live.
+        unsafe { bindings::copy_pid_ns(flags, user_ns, old) }
+    }
+    #[cfg(not(CONFIG_PID_NS))]
+    {
+        let _ = user_ns;
+        if flags & bindings::CLONE_NEWPID as u64 != 0 {
+            crate::error::Error::from_errno(-(bindings::EINVAL as c_int)).to_ptr()
+        } else {
+            old
+        }
+    }
 }
 
 /// Releases one cgroup namespace reference.
@@ -320,13 +352,7 @@ unsafe extern "C" fn create_new_namespaces(
         error_ptr(-(bindings::ENOMEM as c_int))
     } else {
         // SAFETY: The source proxy and user namespace are live.
-        unsafe {
-            bindings::rust_helper_nsproxy_copy_pid(
-                flags,
-                bindings::rust_helper_nsproxy_pid(old),
-                user_ns,
-            )
-        }
+        unsafe { copy_pid(flags, bindings::rust_helper_nsproxy_pid(old), user_ns) }
     };
     if is_error(pid) {
         let error = ptr_error(pid);

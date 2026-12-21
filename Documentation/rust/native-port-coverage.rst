@@ -14069,6 +14069,61 @@ Native kernel-thread lifecycle state
   completion. An exit defect can unlink affinity without its lock or leak the
   preferred mask.
 
+Native PID namespace lifecycle state
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-wave7-pid-namespace-state`.
+
+  Rust directly defines ``create_pid_namespace()``,
+  ``delayed_free_pidns()``, ``destroy_pid_namespace()``,
+  ``destroy_pid_namespace_work()``, ``copy_pid_ns()``, ``put_pid_ns()``,
+  ``zap_pid_ns_processes()``, ``reboot_pid_ns()``, ``pidns_get()``,
+  ``pidns_for_children_get()``, ``pidns_put()``, ``pidns_is_ancestor()``,
+  ``pidns_install()``, ``pidns_get_parent()``, and ``pidns_owner()``.
+  The module owns argument validation, creation and rollback order,
+  namespace-reference and parent-chain release, deferred destruction, process
+  reaping and wakeup, local reboot selection, visibility, installation
+  replacement order, parent selection, and completion order.
+
+  C retains shared namespace, namespace-proxy, user-namespace, ucount, IDR,
+  RCU, workqueue, task, signal, and proc-namespace layouts. C also retains
+  allocation and caches, IDR and namespace-tree primitives, sysctl
+  registration and teardown, references, ucount operations, RCU and work
+  scheduling, locks, task and signal operations, process reaping, accounting,
+  diagnostics, and complete fallback bodies. This package adds 49 narrow
+  helpers under ``include/linux/pid-namespace-state-rust.h``. Native, KASAN
+  Native, KCSAN, PREEMPT_RT, and Production Rust objects define all 15 entries.
+  Their C objects define none of the entries and exactly 49 helpers.
+  Fallback, non-direct KASAN, and C-only retain all 15 complete C
+  implementations and zero package helpers. C-only has no Rust object.
+  ``put_pid_ns`` keeps its GPL export and the other 14 entries remain
+  unexported.
+
+  Test: Native, KASAN Native, KCSAN, and PREEMPT_RT with lockdep passed 96
+  focused cases across eight SMP1 and SMP4 starts without a diagnostic report.
+  Six consecutive Native SMP4 stress starts passed 72 cases. Temporary
+  Fallback, C-only, and non-direct KASAN configurations passed 24 applicable
+  cases across six starts. Ten adjacent Native category starts selected 25
+  unique related suites and 137 unique cases; all passed. All 16 final startup
+  checks reached only the expected missing-root panic. KASAN fallback and
+  KASAN Native passed strict package frame checks, and all seven fallback
+  objects plus all eight Native objects matched the final image objects byte
+  for byte. Eight final builds, object and export audits, KUnit isolation,
+  external-module probes in three classes, disassembly, full static checks,
+  and seven negative gate checks passed. Evidence is recorded in
+  :doc:`native-wave7-pid-namespace-state`.
+
+  Risk: A creation defect can publish a namespace before its cache, common
+  header, sysctls, references, or deferred work are ready, skip the PID limit,
+  leak a ucount, parent reference, or user-namespace reference, or roll back
+  in the wrong order. A destruction defect can free a namespace before one
+  RCU grace period or stop the parent chain at the wrong reference count. A
+  reaping defect can miss a zombie, wake before the final PID releases, or
+  preserve the wrong exit code. A visibility or installation defect can
+  return an unreferenced namespace, select an invisible parent, skip a
+  capability check, permit escape from the active namespace, or replace the
+  proxy reference in the wrong order.
+
 Pending inventory
 -----------------
 

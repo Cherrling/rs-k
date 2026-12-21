@@ -195,8 +195,13 @@ pub(crate) unsafe fn put_pid_for_ref(pid: *mut Pid) {
         unsafe { bindings::rust_helper_pidfs_free(pid) };
         // SAFETY: This consumes the PID storage after pidfs cleanup.
         unsafe { bindings::rust_helper_pid_cache_free(pid, ns) };
+        #[cfg(CONFIG_PID_NS)]
         // SAFETY: The namespace reference was acquired with the PID.
-        unsafe { bindings::rust_helper_put_pid_ns(ns) };
+        unsafe {
+            bindings::put_pid_ns(ns)
+        };
+        #[cfg(not(CONFIG_PID_NS))]
+        let _ = ns;
     }
 }
 

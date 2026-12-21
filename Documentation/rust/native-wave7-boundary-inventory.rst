@@ -3162,3 +3162,97 @@ Native, KASAN Native, KCSAN, PREEMPT_RT, and Production directly define all 18
 entries, preserve four ordinary and five GPL exports, keep the other nine
 unexported, retain the public variadic boundary, and pass the helper, fallback,
 KUnit, diagnostic, startup, ABI, object, documentation, lint, and gate checks.
+
+Native PID namespace lifecycle state
+------------------------------------
+
+:doc:`native-wave7-pid-namespace-state` directly defines
+``create_pid_namespace()``, ``delayed_free_pidns()``,
+``destroy_pid_namespace()``, ``destroy_pid_namespace_work()``,
+``copy_pid_ns()``, ``put_pid_ns()``, ``zap_pid_ns_processes()``,
+``reboot_pid_ns()``, ``pidns_get()``, ``pidns_for_children_get()``,
+``pidns_put()``, ``pidns_is_ancestor()``, ``pidns_install()``,
+``pidns_get_parent()``, and ``pidns_owner()``.
+
+Rust owns argument validation, capability and ancestry classification, creation
+and rollback order, reference and parent-chain release, deferred destruction,
+process reaping and final wakeup, local reboot selection, visibility,
+installation replacement order, parent selection, and completion order.
+``put_pid_ns()`` keeps its GPL export and the other 14 entries remain
+unexported.
+
+The public C proc namespace descriptors retain pointers to the direct Rust
+callbacks.
+They are callback metadata rather than C entry adapters.
+The inline ``pidns_memfd_noexec_scope()`` accessor reads retained layout
+fields, and ``disable_pid_allocation()`` updates a retained allocation
+counter.
+Neither inline boundary forwards one of the 15 selected entries.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - Shared PID namespace, namespace-proxy, user-namespace, ucount, IDR,
+       RCU, work, task, and signal layouts
+     - C shared layouts, generated bindings, the randomized PID namespace
+       object, embedded common header, IDR, RCU and work nodes, ucounts,
+       namespace proxy, task fields, signal fields, and proc-namespace
+       metadata
+     - Retained layouts preserve namespace, task, signal, and callback ABI
+       contracts. Rust owns validation, publication, selection, replacement,
+       and completion outcomes.
+     - object audits, direct-entry tests, KASAN Native, KCSAN, PREEMPT_RT
+       lockdep, and disassembly.
+   * - Allocation, trees, references, locks, signals, reaping, and accounting
+     - C cache allocation, IDR initialization and destruction, namespace-tree
+       and sysctl operations, namespace and user references, ucount
+       operations, RCU and work scheduling, task and RCU locks, task locks,
+       signal-handler setup, private signal delivery, process reaping,
+       scheduler wakeup, task-state changes, and namespace accounting
+     - Retained operations preserve allocator, lock, callback, signal, wait,
+       schedule, and accounting contracts. Rust owns admission, rollback,
+       parent-chain release, reaping loop, final wakeup, and exit-code order.
+     - creation, destruction, deferred-free, reaping, parent, install, and
+       reboot cases; four-worker runs; KASAN Native; KCSAN; PREEMPT_RT
+       lockdep; and final startup.
+   * - Proc namespace descriptor tables and retained inline operations
+     - C ``pidns_operations`` and ``pidns_for_children_operations``
+       descriptors, the memfd-scope accessor, and allocation-counter update
+     - The descriptors publish callbacks defined directly in Rust. The inline
+       operations inspect retained fields or perform one atomic transition and
+       do not forward a selected production entry.
+     - object audits, proc callback lifecycle tests, focused tests, fallback
+       tests, and external-module ABI probes.
+   * - Complete fallback, helpers, KUnit harness, and isolation
+     - C complete fallback and C-only bodies, 49 narrow helpers, the shared
+       KUnit harness, and 13 Rust controls
+     - Rust directly defines all 15 entries. C retains complete fallback and
+       C-only paths with explicit auditable bodies, exactly 49 helpers, and an
+       isolated KUnit suite.
+     - eight builds, strict frames, object and helper audits, KUnit isolation,
+       external-module probes, disassembly, focused and categorized adjacent
+       tests, fallback and C-only tests, and negative record checks.
+
+Risk: A creation defect can publish a namespace before its cache, common
+header, sysctls, references, or work callback are ready. It can skip the PID
+limit, leak a reference, or unwind in the wrong order. A destruction defect can
+free a namespace before one RCU grace period or stop the parent chain at the
+wrong reference count. A reaping defect can miss a zombie, wake before the
+final PID releases, release a lock in the wrong order, or preserve the wrong
+exit code. A visibility or installation defect can return an unreferenced
+namespace, select an invisible parent, skip a capability check, permit escape
+from the active namespace, or replace the proxy reference in the wrong order.
+
+Exit condition: Remove a row when Rust can own the named layout, allocator,
+reference, lock, callback, signal, wait, or accounting primitive without an
+opaque projection or unguarded shared access. This package exits only when
+Native, KASAN Native, KCSAN, PREEMPT_RT, and Production directly define all 15
+entries, preserve the single GPL export and 14 unexported entries, the 49
+helpers and documented KUnit isolation form the complete new C boundary,
+Fallback, non-direct KASAN, and C-only retain complete implementations, and the
+symbol, disassembly, ABI, focused, adjacent, diagnostic, documentation, lint,
+and startup gates pass.

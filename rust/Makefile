@@ -2823,6 +2823,33 @@ rust_unexported_symbols := \
 	rust_kthread_test_stop_plan \
 	rust_kthread_test_cpu_plan \
 	rust_kthread_test_exit_plan \
+	create_pid_namespace \
+	delayed_free_pidns \
+	destroy_pid_namespace \
+	destroy_pid_namespace_work \
+	copy_pid_ns \
+	zap_pid_ns_processes \
+	reboot_pid_ns \
+	pidns_get \
+	pidns_for_children_get \
+	pidns_put \
+	pidns_is_ancestor \
+	pidns_install \
+	pidns_get_parent \
+	pidns_owner \
+	rust_pid_namespace_test_reset \
+	rust_pid_namespace_test_scope \
+	rust_pid_namespace_test_capture \
+	rust_pid_namespace_test_fail_next \
+	rust_pid_namespace_test_failure_count \
+	rust_pid_namespace_test_count \
+	rust_pid_namespace_test_state_clear \
+	rust_pid_namespace_test_exercise \
+	rust_pid_namespace_test_observe_all \
+	rust_pid_namespace_test_destroyed_count \
+	rust_pid_namespace_test_copy_plan \
+	rust_pid_namespace_test_install_plan \
+	rust_pid_namespace_test_reboot_plan \
 	exchange_tids \
 	exit_creds \
 	free_pid \
@@ -3879,6 +3906,11 @@ rust_c_gpl_exports += \
 	kthread_parkme \
 	kthread_should_park \
 	kthread_freezable_should_stop
+
+# Preserve the module-restricted GPL metadata of the native PID namespace
+# release entry.
+rust_c_gpl_exports += \
+	put_pid_ns
 
 rust_exports = $(NM) -p --defined-only $(1) | awk '$$2~/(T|R|D|B)/ && $$3!~/__(pfx|cfi|odr_asan)/ { printf $(2),$$3 }'
 rust_auto_export_skip := $(rust_non_gpl_exports) $(rust_c_gpl_exports) \

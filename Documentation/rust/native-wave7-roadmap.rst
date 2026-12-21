@@ -264,7 +264,7 @@ task migration and release, and CPU hotplug state.
      - Complete
    * - ``pid-namespace-state``
      - PID allocation, visibility, and namespace teardown state
-     - Pending
+     - Complete
    * - ``signal-control-state``
      - Signal action, state, and ptrace-control transitions
      - Pending

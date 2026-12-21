@@ -43,10 +43,8 @@ struct pid_namespace *
 rust_helper_task_exit_notify_active_pid_ns(struct task_struct *task);
 struct task_struct *
 rust_helper_task_exit_notify_child_reaper(struct pid_namespace *pid_ns);
-void
-rust_helper_task_exit_notify_set_child_reaper(struct pid_namespace *pid_ns,
-					      struct task_struct *reaper);
-void rust_helper_task_exit_notify_zap_pid_ns(struct pid_namespace *pid_ns);
+void rust_helper_task_exit_notify_set_child_reaper(struct pid_namespace *pid_ns,
+						   struct task_struct *reaper);
 
 void rust_helper_task_exit_notify_set_real_parent(struct task_struct *task,
 						  struct task_struct *parent);

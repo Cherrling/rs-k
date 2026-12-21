@@ -3236,6 +3236,22 @@ config KTHREAD_LIFECYCLE_STATE_KUNIT_TEST
 
 	  If unsure, say N.
 
+config PID_NAMESPACE_STATE_KUNIT_TEST
+	bool "KUnit test for PID namespace lifecycle state" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y && PID_NS
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit tests for PID namespace creation,
+	  reference release, deferred destruction, visibility callbacks,
+	  ancestry and installation decisions, reboot handling, failure
+	  injection, and concurrent namespace lifecycles.
+
+	  The native Rust implementation adds deterministic entry, plan,
+	  rollback, failure, and stage-order cases. Real lifecycle, repeat,
+	  concurrent, and visibility cases run with either implementation.
+
+	  If unsure, say N.
+
 config SCHED_RT_GROUP_KUNIT_TEST
 	bool "KUnit test for real-time group bandwidth state" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y && RT_GROUP_SCHED

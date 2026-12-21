@@ -1795,6 +1795,26 @@ config RUST_KTHREAD_LIFECYCLE_STATE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_PID_NAMESPACE_STATE
+	bool "Rust implementation of PID namespace lifecycle state"
+	depends on RUST && PID_NS
+	default y
+	help
+	  Use Rust to directly define PID namespace creation, copying,
+	  reference release, deferred work destruction, process shutdown,
+	  reboot control, ancestry checks, and proc namespace callbacks.
+
+	  Rust owns validation, creation and rollback order, chain release
+	  scheduling, process reaping, final wakeup, visibility, installation
+	  validation, parent selection, and completion ordering. C retains the
+	  randomized namespace and shared layouts, allocators and caches, IDR
+	  and namespace-tree primitives, locks and RCU, sysctl registration,
+	  task and signal operations, accounting, and complete fallback
+	  implementations.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_SCHED_RT_PLACE_PICK
 	bool "Rust implementation of real-time placement and pickup"
 	depends on RUST && SMP

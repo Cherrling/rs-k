@@ -193,13 +193,6 @@ rust_helper_nsproxy_copy_ipc(u64 flags, struct ipc_namespace *old,
 	return copy_ipcs(flags, user_ns, old);
 }
 
-struct pid_namespace *
-rust_helper_nsproxy_copy_pid(u64 flags, struct pid_namespace *old,
-			     struct user_namespace *user_ns)
-{
-	return copy_pid_ns(flags, user_ns, old);
-}
-
 struct cgroup_namespace *
 rust_helper_nsproxy_copy_cgroup(u64 flags, struct cgroup_namespace *old,
 				struct user_namespace *user_ns)
@@ -330,11 +323,6 @@ void rust_helper_nsproxy_put_uts(struct uts_namespace *ns)
 void rust_helper_nsproxy_put_ipc(struct ipc_namespace *ns)
 {
 	put_ipc_ns(ns);
-}
-
-void rust_helper_nsproxy_put_pid(struct pid_namespace *ns)
-{
-	put_pid_ns(ns);
 }
 
 void rust_helper_nsproxy_put_cgroup(struct cgroup_namespace *ns)
@@ -841,15 +829,6 @@ struct user_namespace *
 rust_helper_setns_get_target_user_ns(struct task_struct *task)
 {
 	return get_user_ns(__task_cred(task)->user_ns);
-}
-
-void rust_helper_setns_put_pid_ns(struct pid_namespace *ns)
-{
-#ifdef CONFIG_PID_NS
-	put_pid_ns(ns);
-#else
-	(void)ns;
-#endif
 }
 
 void rust_helper_setns_put_user_ns(struct user_namespace *ns)

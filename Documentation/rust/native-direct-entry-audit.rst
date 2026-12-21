@@ -742,6 +742,24 @@ completed closures. An open adapter is not counted as a direct native entry.
        five keep GPL exports, and nine remain unexported. The public variadic
        ``kthread_create_on_node()`` formatting and three narrow inline
        predicates remain documented boundaries.
+   * - PID namespace lifecycle state (closed)
+     - ``create_pid_namespace()``, ``delayed_free_pidns()``,
+       ``destroy_pid_namespace()``, ``destroy_pid_namespace_work()``,
+       ``copy_pid_ns()``, ``put_pid_ns()``, ``zap_pid_ns_processes()``,
+       ``reboot_pid_ns()``, ``pidns_get()``, ``pidns_for_children_get()``,
+       ``pidns_put()``, ``pidns_is_ancestor()``, ``pidns_install()``,
+       ``pidns_get_parent()``, and ``pidns_owner()``.
+     - Wave 7 directly defines all 15 production entries. Rust owns argument
+       validation, creation and rollback order, reference and parent-chain
+       release, deferred destruction, process reaping and wakeup, local reboot
+       selection, visibility, installation replacement order, parent
+       selection, and completion order. Native, KASAN Native, KCSAN,
+       PREEMPT_RT, and Production C objects define none of the entries and
+       retain 49 narrow helpers. Fallback, non-direct KASAN, and C-only retain
+       all 15 complete C implementations. ``put_pid_ns()`` keeps its GPL
+       export and the other 14 entries remain unexported. The public C proc
+       namespace descriptors retain pointers to direct Rust callbacks without
+       forwarding a selected entry.
    * - Signal control
      - Inline ``signal_wake_up()``, ``ptrace_signal_wake_up()``,
        ``retarget_shared_pending()``, and ``synchronize_group_exit()``.

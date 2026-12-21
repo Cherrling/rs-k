@@ -10,6 +10,7 @@
  */
 
 #include <linux/pid.h>
+#include <linux/pid-namespace-state-rust.h>
 #include <linux/pid_namespace.h>
 #include <linux/user_namespace.h>
 #include <linux/syscalls.h>
@@ -61,6 +62,8 @@ static struct kmem_cache *create_pid_cachep(unsigned int level)
 	return READ_ONCE(*pkc);
 }
 
+#ifndef CONFIG_RUST_PID_NAMESPACE_STATE
+
 static struct ucounts *inc_pid_namespaces(struct user_namespace *ns)
 {
 	return inc_ucount(ns, current_euid(), UCOUNT_PID_NAMESPACES);
@@ -70,11 +73,15 @@ static void dec_pid_namespaces(struct ucounts *ucounts)
 {
 	dec_ucount(ucounts, UCOUNT_PID_NAMESPACES);
 }
+#endif /* !CONFIG_RUST_PID_NAMESPACE_STATE */
+
+#ifndef CONFIG_RUST_PID_NAMESPACE_STATE
 
 static void destroy_pid_namespace_work(struct work_struct *work);
 
-static struct pid_namespace *create_pid_namespace(struct user_namespace *user_ns,
-	struct pid_namespace *parent_pid_ns)
+static noinline struct pid_namespace *
+create_pid_namespace(struct user_namespace *user_ns,
+		     struct pid_namespace *parent_pid_ns)
 {
 	struct pid_namespace *ns;
 	unsigned int level = parent_pid_ns->level + 1;
@@ -147,7 +154,7 @@ static void delayed_free_pidns(struct rcu_head *p)
 	kmem_cache_free(pid_ns_cachep, ns);
 }
 
-static void destroy_pid_namespace(struct pid_namespace *ns)
+static noinline void destroy_pid_namespace(struct pid_namespace *ns)
 {
 	ns_tree_remove(ns);
 	unregister_pidns_sysctls(ns);
@@ -187,7 +194,11 @@ void put_pid_ns(struct pid_namespace *ns)
 	if (ns && ns_ref_put(ns))
 		schedule_work(&ns->work);
 }
+#endif /* !CONFIG_RUST_PID_NAMESPACE_STATE */
+
 EXPORT_SYMBOL_GPL(put_pid_ns);
+
+#ifndef CONFIG_RUST_PID_NAMESPACE_STATE
 
 void zap_pid_ns_processes(struct pid_namespace *pid_ns)
 {
@@ -283,6 +294,281 @@ void zap_pid_ns_processes(struct pid_namespace *pid_ns)
 	return;
 }
 
+#endif /* !CONFIG_RUST_PID_NAMESPACE_STATE */
+
+#ifdef CONFIG_RUST_PID_NAMESPACE_STATE
+
+bool rust_helper_pid_namespace_in_userns(
+	const struct user_namespace *parent_user_ns,
+	struct user_namespace *user_ns)
+{
+	return in_userns(parent_user_ns, user_ns);
+}
+
+struct ucounts *
+rust_helper_pid_namespace_inc_ucount(struct user_namespace *user_ns)
+{
+	return inc_ucount(user_ns, current_euid(), UCOUNT_PID_NAMESPACES);
+}
+
+void rust_helper_pid_namespace_dec_ucount(struct ucounts *ucounts)
+{
+	dec_ucount(ucounts, UCOUNT_PID_NAMESPACES);
+}
+
+struct pid_namespace *rust_helper_pid_namespace_alloc(void)
+{
+	return kmem_cache_zalloc(pid_ns_cachep, GFP_KERNEL);
+}
+
+void rust_helper_pid_namespace_idr_init(struct pid_namespace *ns)
+{
+	idr_init(&ns->idr);
+}
+
+struct kmem_cache *rust_helper_pid_namespace_create_cache(unsigned int level)
+{
+	return create_pid_cachep(level);
+}
+
+int rust_helper_pid_namespace_common_init(struct pid_namespace *ns)
+{
+	return ns_common_init(ns);
+}
+
+void rust_helper_pid_namespace_set_default_pid_max(struct pid_namespace *ns)
+{
+	ns->pid_max = PID_MAX_LIMIT;
+}
+
+int rust_helper_pid_namespace_register_sysctls(struct pid_namespace *ns)
+{
+	return register_pidns_sysctls(ns);
+}
+
+void rust_helper_pid_namespace_init_work(
+	struct pid_namespace *ns, void (*callback)(struct work_struct *work))
+{
+	INIT_WORK(&ns->work, callback);
+}
+
+void rust_helper_pid_namespace_inherit_memfd_scope(struct pid_namespace *parent,
+						   struct pid_namespace *ns)
+{
+#if defined(CONFIG_SYSCTL) && defined(CONFIG_MEMFD_CREATE)
+	ns->memfd_noexec_scope = pidns_memfd_noexec_scope(parent);
+#else
+	(void)parent;
+	(void)ns;
+#endif
+}
+
+void rust_helper_pid_namespace_tree_add(struct pid_namespace *ns)
+{
+	ns_tree_add(ns);
+}
+
+void rust_helper_pid_namespace_unregister_sysctls(struct pid_namespace *ns)
+{
+	unregister_pidns_sysctls(ns);
+}
+
+void rust_helper_pid_namespace_common_free(struct pid_namespace *ns)
+{
+	ns_common_free(ns);
+}
+
+void rust_helper_pid_namespace_idr_destroy(struct pid_namespace *ns)
+{
+	idr_destroy(&ns->idr);
+}
+
+void rust_helper_pid_namespace_cache_free(struct pid_namespace *ns)
+{
+	kmem_cache_free(pid_ns_cachep, ns);
+}
+
+void rust_helper_pid_namespace_tree_remove(struct pid_namespace *ns)
+{
+	ns_tree_remove(ns);
+}
+
+struct pid_namespace *
+rust_helper_pid_namespace_get_ref(struct pid_namespace *ns)
+{
+	return get_pid_ns(ns);
+}
+
+bool rust_helper_pid_namespace_ref_put(struct pid_namespace *ns)
+{
+	return ns_ref_put(ns);
+}
+
+struct user_namespace *
+rust_helper_pid_namespace_get_user_ns(struct user_namespace *user_ns)
+{
+	return get_user_ns(user_ns);
+}
+
+void rust_helper_pid_namespace_put_user_ns(struct user_namespace *user_ns)
+{
+	put_user_ns(user_ns);
+}
+
+void rust_helper_pid_namespace_call_rcu(struct pid_namespace *ns,
+					rcu_callback_t callback)
+{
+	call_rcu(&ns->rcu, callback);
+}
+
+struct pid_namespace *rust_helper_pid_namespace_from_rcu(struct rcu_head *head)
+{
+	return container_of(head, struct pid_namespace, rcu);
+}
+
+struct pid_namespace *
+rust_helper_pid_namespace_from_work(struct work_struct *work)
+{
+	return container_of(work, struct pid_namespace, work);
+}
+
+struct pid_namespace *rust_helper_pid_namespace_current_active(void)
+{
+	return task_active_pid_ns(current);
+}
+
+void rust_helper_pid_namespace_schedule_destroy(struct pid_namespace *ns)
+{
+	schedule_work(&ns->work);
+}
+
+bool rust_helper_pid_namespace_is_init(const struct pid_namespace *ns)
+{
+	return ns == &init_pid_ns;
+}
+
+bool rust_helper_pid_namespace_ns_capable(struct user_namespace *user_ns)
+{
+	return ns_capable(user_ns, CAP_SYS_ADMIN);
+}
+
+struct task_struct *rust_helper_pid_namespace_current(void)
+{
+	return current;
+}
+
+bool rust_helper_pid_namespace_thread_group_leader(struct task_struct *task)
+{
+	return thread_group_leader(task);
+}
+
+void rust_helper_pid_namespace_ignore_sigchld(void)
+{
+	struct task_struct *task = current;
+
+	spin_lock_irq(&task->sighand->siglock);
+	task->sighand->action[SIGCHLD - 1].sa.sa_handler = SIG_IGN;
+	spin_unlock_irq(&task->sighand->siglock);
+}
+
+void rust_helper_pid_namespace_rcu_read_lock(void)
+{
+	rcu_read_lock();
+}
+
+void rust_helper_pid_namespace_rcu_read_unlock(void)
+{
+	rcu_read_unlock();
+}
+
+void rust_helper_pid_namespace_tasklist_read_lock(void)
+{
+	read_lock(&tasklist_lock);
+}
+
+void rust_helper_pid_namespace_tasklist_read_unlock(void)
+{
+	read_unlock(&tasklist_lock);
+}
+
+struct pid *rust_helper_pid_namespace_idr_next(struct pid_namespace *ns,
+					       int *nr)
+{
+	struct pid *pid = idr_get_next(&ns->idr, nr);
+
+	if (pid)
+		(*nr)++;
+	return pid;
+}
+
+struct task_struct *rust_helper_pid_namespace_pid_task(struct pid *pid)
+{
+	return pid_task(pid, PIDTYPE_PID);
+}
+
+bool rust_helper_pid_namespace_fatal_signal_pending(struct task_struct *task)
+{
+	return __fatal_signal_pending(task);
+}
+
+void rust_helper_pid_namespace_group_kill(struct task_struct *task)
+{
+	group_send_sig_info(SIGKILL, SEND_SIG_PRIV, task, PIDTYPE_MAX);
+}
+
+unsigned int rust_helper_pid_namespace_no_notify_save(void)
+{
+	return no_notify_signal_save();
+}
+
+void rust_helper_pid_namespace_no_notify_restore(unsigned int flags)
+{
+	no_notify_signal_restore(flags);
+}
+
+void rust_helper_pid_namespace_clear_sigpending(void)
+{
+	clear_thread_flag(TIF_SIGPENDING);
+}
+
+long rust_helper_pid_namespace_reap_one(void)
+{
+	return kernel_wait4(-1, NULL, __WALL, NULL);
+}
+
+void rust_helper_pid_namespace_set_current_state(long state)
+{
+	set_current_state(state);
+}
+
+void rust_helper_pid_namespace_acct_exit(struct pid_namespace *ns)
+{
+	acct_exit_ns(ns);
+}
+
+void rust_helper_pid_namespace_set_group_exit_code(struct task_struct *task,
+						   int code)
+{
+	task->signal->group_exit_code = code;
+}
+
+void rust_helper_pid_namespace_send_signal(struct task_struct *task)
+{
+	send_sig(SIGKILL, task, 1);
+}
+
+void rust_helper_pid_namespace_task_lock(struct task_struct *task)
+{
+	task_lock(task);
+}
+
+void rust_helper_pid_namespace_task_unlock(struct task_struct *task)
+{
+	task_unlock(task);
+}
+
+#endif /* CONFIG_RUST_PID_NAMESPACE_STATE */
+
 #ifdef CONFIG_CHECKPOINT_RESTORE
 static int pid_ns_ctl_handler(const struct ctl_table *table, int write,
 		void *buffer, size_t *lenp, loff_t *ppos)
@@ -316,6 +602,8 @@ static const struct ctl_table pid_ns_ctl_table[] = {
 	},
 };
 #endif	/* CONFIG_CHECKPOINT_RESTORE */
+
+#ifndef CONFIG_RUST_PID_NAMESPACE_STATE
 
 int reboot_pid_ns(struct pid_namespace *pid_ns, int cmd)
 {
@@ -438,6 +726,8 @@ static struct user_namespace *pidns_owner(struct ns_common *ns)
 {
 	return to_pid_ns(ns)->user_ns;
 }
+
+#endif /* !CONFIG_RUST_PID_NAMESPACE_STATE */
 
 const struct proc_ns_operations pidns_operations = {
 	.name		= "pid",

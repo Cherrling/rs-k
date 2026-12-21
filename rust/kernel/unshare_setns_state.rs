@@ -599,7 +599,10 @@ unsafe extern "C" fn validate_nsset(nsset: *mut Nsset, pid: *mut Pid) -> c_int {
     // SAFETY: All validation references are held until this common cleanup.
     unsafe {
         if !pid_ns.is_null() {
-            bindings::rust_helper_setns_put_pid_ns(pid_ns);
+            #[cfg(CONFIG_PID_NS)]
+            bindings::put_pid_ns(pid_ns);
+            #[cfg(not(CONFIG_PID_NS))]
+            let _ = pid_ns;
         }
         if !proxy.is_null() {
             bindings::rust_helper_nsproxy_put(proxy);

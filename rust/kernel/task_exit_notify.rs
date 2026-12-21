@@ -192,7 +192,10 @@ unsafe fn find_child_reaper(father: *mut Task, dead: *mut ListHead) -> *mut Task
     unsafe {
         bindings::rust_helper_task_release_unlock_tasklist();
         release_dead(dead);
-        bindings::rust_helper_task_exit_notify_zap_pid_ns(pid_ns);
+        #[cfg(CONFIG_PID_NS)]
+        bindings::zap_pid_ns_processes(pid_ns);
+        #[cfg(not(CONFIG_PID_NS))]
+        let _ = pid_ns;
         bindings::rust_helper_task_release_lock_tasklist();
     }
     #[cfg(CONFIG_TASK_EXIT_NOTIFY_KUNIT_TEST)]

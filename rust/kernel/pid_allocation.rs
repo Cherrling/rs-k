@@ -64,8 +64,13 @@ extern "C" fn rust_pid_alloc_test_map_idr_error(error: c_int, cyclic: u32) -> c_
 /// `ns` and `pid` must describe a successful cache allocation. This function
 /// consumes the PID cache storage and returns an error pointer.
 unsafe fn abort(pid: *mut Pid, ns: *mut PidNamespace, retval: c_int) -> *mut Pid {
+    #[cfg(CONFIG_PID_NS)]
     // SAFETY: The allocation path acquired this namespace reference.
-    unsafe { bindings::rust_helper_pid_alloc_put_ns(ns) };
+    unsafe {
+        bindings::put_pid_ns(ns)
+    };
+    #[cfg(not(CONFIG_PID_NS))]
+    let _ = ns;
     // SAFETY: The PID was allocated from this namespace cache and is not
     // published.
     unsafe { bindings::rust_helper_pid_alloc_cache_free(pid, ns) };

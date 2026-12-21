@@ -560,6 +560,8 @@ mod pid_association;
 #[cfg(CONFIG_RUST_PID_LIFECYCLE)]
 mod pid_lifecycle;
 pub mod pid_namespace;
+#[cfg(CONFIG_RUST_PID_NAMESPACE_STATE)]
+pub(crate) mod pid_namespace_state;
 #[cfg(CONFIG_RUST_PID_NUMBER)]
 mod pid_number;
 pub mod platform;

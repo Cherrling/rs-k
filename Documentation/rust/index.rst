@@ -277,6 +277,7 @@ more details.
     native-wave7-sched-stop-state
     native-wave7-stage-f
     native-wave7-kthread-lifecycle-state
+    native-wave7-pid-namespace-state
     native-wave7-roadmap
     native-wave6-seccomp-filter-state
     native-wave6-swap-slot-state

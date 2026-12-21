@@ -91,7 +91,6 @@ struct pid_namespace *
 rust_helper_setns_get_target_pid_ns(struct task_struct *task);
 struct user_namespace *
 rust_helper_setns_get_target_user_ns(struct task_struct *task);
-void rust_helper_setns_put_pid_ns(struct pid_namespace *ns);
 void rust_helper_setns_put_user_ns(struct user_namespace *ns);
 struct ns_common *rust_helper_setns_mnt_common(struct mnt_namespace *ns);
 struct ns_common *rust_helper_setns_user_common(struct user_namespace *ns);

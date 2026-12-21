@@ -60,9 +60,6 @@ rust_helper_nsproxy_copy_uts(u64 flags, struct uts_namespace *old,
 struct ipc_namespace *
 rust_helper_nsproxy_copy_ipc(u64 flags, struct ipc_namespace *old,
 			     struct user_namespace *user_ns);
-struct pid_namespace *
-rust_helper_nsproxy_copy_pid(u64 flags, struct pid_namespace *old,
-			     struct user_namespace *user_ns);
 struct cgroup_namespace *
 rust_helper_nsproxy_copy_cgroup(u64 flags, struct cgroup_namespace *old,
 				struct user_namespace *user_ns);
@@ -102,7 +99,6 @@ void rust_helper_nsproxy_set_time_for_children(struct nsproxy *ns,
 void rust_helper_nsproxy_put_mnt(struct mnt_namespace *ns);
 void rust_helper_nsproxy_put_uts(struct uts_namespace *ns);
 void rust_helper_nsproxy_put_ipc(struct ipc_namespace *ns);
-void rust_helper_nsproxy_put_pid(struct pid_namespace *ns);
 void rust_helper_nsproxy_put_cgroup(struct cgroup_namespace *ns);
 void rust_helper_nsproxy_put_net(struct net *ns);
 void rust_helper_nsproxy_put_time(struct time_namespace *ns);

@@ -15,7 +15,6 @@ struct pid *rust_helper_pid_alloc_cache_alloc(struct pid_namespace *ns);
 void rust_helper_pid_alloc_cache_free(struct pid *pid,
 				      struct pid_namespace *ns);
 void rust_helper_pid_alloc_get_ns(struct pid_namespace *ns);
-void rust_helper_pid_alloc_put_ns(struct pid_namespace *ns);
 void rust_helper_pid_alloc_init(struct pid *pid);
 
 int rust_helper_pid_alloc_pid_max(struct pid_namespace *ns);
