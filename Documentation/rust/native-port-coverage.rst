@@ -14875,6 +14875,70 @@ Native socket error state
   entry body, duplicate ownership, change an export class, expose a control,
   or move a policy decision into C.
 
+Native socket filter state
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-wave7-socket-filter-state`.
+
+  Rust directly defines ``__sk_filter_release()``,
+  ``sk_filter_release_rcu()``, ``sk_filter_release()``,
+  ``__sk_filter_charge()``, ``sk_filter_charge()``,
+  ``sk_filter_uncharge()``, ``__sk_attach_prog()``,
+  ``sk_filter_trim_cap()``, ``sk_attach_filter()``, and
+  ``sk_detach_filter()``. Rust owns filter memory admission and uncharge,
+  reference transitions, RCU publication and release, attachment replacement
+  and rollback, detach completion, packet admission and hook selection, RCU
+  execution, trim and drop selection, and user-program preparation order and
+  cleanup. C retains socket, filter, BPF program, skb, and RCU layouts, plus
+  accounting, reference, BPF, hook, trace, lock, copy, allocation, and
+  destruction primitives. This package adds 34 narrow helpers and eight Rust
+  KUnit controls.
+
+  The ``socket_receive_queue_state`` package keeps ownership of socket
+  receive admission and calls the direct Rust ``sk_filter_trim_cap()`` entry
+  through its retained receive primitive. This package owns the selected trim
+  result, packet length comparison, optional trimming, and drop reason.
+
+  Native, KASAN Native, KCSAN, PREEMPT_RT, and Production Rust objects define
+  all ten entries. Their C objects define none of the entries and retain
+  exactly 34 helpers in ``net/core/filter.c``. Fallback, non-direct KASAN,
+  and C-only retain all ten complete implementations and no package helpers.
+  C-only has no Rust migration object. ``sk_filter_trim_cap()`` keeps its
+  ordinary export. ``sk_attach_filter()`` and ``sk_detach_filter()`` keep
+  their GPL-only exports. The other seven entries, all 34 helpers, and eight
+  controls remain unexported.
+
+  Test: Native, KASAN Native, KCSAN, and PREEMPT_RT with lockdep pass 104
+  focused cases across eight SMP1 and SMP4 starts without a failure, skip,
+  or runtime diagnostic. KCSAN runs with ``nohz=off``. Temporary fallback,
+  C-only, and non-direct KASAN configurations pass 54 common cases across six
+  starts. The final adjacent SMP4 start displays 36 visible suites, reports
+  pass totals for 25 suites, contains 608 passing case instances, and passes
+  the socket-filter suite 13/13 without a failure or skip. Common cases cover
+  packet admission, trimming, drop selection, charge and reference
+  accounting, replacement and rollback, detach, public attach and detach,
+  direct release, and four-worker concurrency. Native cases cover direct
+  observation of all ten entries, a ten-entry by two-stage failure matrix,
+  retained packet execution order, and attach preparation and publication
+  order. KASAN and KASAN Native pass strict 2048-byte package frame checks,
+  and rebuilt objects match final-image objects byte for byte. All 16 final
+  startup checks reach only the expected missing-root panic. Eight final
+  builds, four external-module ABI probes, and the object, helper, export,
+  KUnit-isolation, and disassembly audits pass.
+
+  Risk: A lifecycle defect can decrement too early, skip a final release,
+  release a program before its last reader, accept a full socket, wrap the
+  accounting comparison, or leave stale memory accounting after detach. An
+  attachment defect can replace before charging, uncharge before publication,
+  publish a locked socket, skip replacement rollback, or detach without
+  clearing the published state. A packet defect can admit pfmemalloc or hook
+  failure, run the program twice, omit the socket restore, select the wrong
+  trim or drop reason, or exit RCU too early. A preparation defect can copy
+  the wrong byte count, store the wrong length, leave an owned program after
+  failure, or select the wrong destructor. A helper or fallback defect can
+  hide an entry body, duplicate ownership, change an export class, expose a
+  control, or move a policy decision into C.
+
 Pending inventory
 -----------------
 

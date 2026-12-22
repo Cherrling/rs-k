@@ -3893,6 +3893,24 @@ config RUST_SOCKET_ERROR_STATE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_SOCKET_FILTER_STATE
+	bool "Rust implementation of attached socket filter state"
+	depends on RUST
+	default y
+	help
+	  Use Rust to directly define socket filter execution, memory charge
+	  admission, reference transitions, RCU publication and release,
+	  program attachment and replacement, packet trimming, drop selection,
+	  and detach completion.
+
+	  Shared socket, filter, program, skb, and RCU layouts remain in C.
+	  C also retains BPF execution, user-copy and program preparation
+	  primitives, locks, RCU primitives, accounting atomics, callbacks,
+	  hooks, allocation, destruction, and complete fallback implementations.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_TASK_WORK
 	bool "Rust implementation of task work queues"
 	depends on RUST

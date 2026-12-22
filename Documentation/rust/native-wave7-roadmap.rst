@@ -336,7 +336,7 @@ filters, wakeups, and control-group ownership state.
      - Complete
    * - ``socket-filter-state``
      - Attached filter lifecycle and execution-result state
-     - Pending
+     - Complete
    * - ``socket-wake-state``
      - Socket wakeup selection, callback, and deferral state
      - Pending

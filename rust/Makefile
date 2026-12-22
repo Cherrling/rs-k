@@ -4382,6 +4382,33 @@ rust_unexported_symbols += \
 	rust_socket_error_test_trace_count \
 	rust_socket_error_test_trace_at
 
+# Preserve the ordinary export class of native socket-filter execution.
+rust_non_gpl_exports += \
+	sk_filter_trim_cap
+
+# Preserve the module-restricted GPL metadata of native socket-filter entries.
+rust_c_gpl_exports += \
+	sk_attach_filter \
+	sk_detach_filter
+
+# Keep socket-filter lifecycle entries and controls unexported.
+rust_unexported_symbols += \
+	__sk_filter_release \
+	sk_filter_release_rcu \
+	sk_filter_release \
+	__sk_filter_charge \
+	sk_filter_charge \
+	sk_filter_uncharge \
+	__sk_attach_prog \
+	rust_socket_filter_test_reset \
+	rust_socket_filter_test_scope \
+	rust_socket_filter_test_capture \
+	rust_socket_filter_test_fail_next \
+	rust_socket_filter_test_failure_count \
+	rust_socket_filter_test_count \
+	rust_socket_filter_test_trace_count \
+	rust_socket_filter_test_trace_at
+
 # Preserve the module-restricted GPL metadata of the native NUMA lookup.
 rust_c_gpl_exports += \
 	get_task_policy

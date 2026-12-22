@@ -44,6 +44,7 @@
 #include <linux/uaccess.h>
 #include <linux/unaligned.h>
 #include <linux/filter.h>
+#include <linux/socket-filter-state-rust.h>
 #include <linux/ratelimit.h>
 #include <linux/seccomp.h>
 #include <linux/if_vlan.h>
@@ -120,6 +121,7 @@ int copy_bpf_fprog_from_user(struct sock_fprog *dst, sockptr_t src, int len)
 }
 EXPORT_SYMBOL_GPL(copy_bpf_fprog_from_user);
 
+#ifndef CONFIG_RUST_SOCKET_FILTER_STATE
 /**
  *	sk_filter_trim_cap - run a packet through a socket filter
  *	@sk: sock associated with &sk_buff
@@ -175,6 +177,7 @@ sk_filter_trim_cap(struct sock *sk, struct sk_buff *skb, unsigned int cap)
 
 	return drop_reason;
 }
+#endif /* !CONFIG_RUST_SOCKET_FILTER_STATE */
 EXPORT_SYMBOL(sk_filter_trim_cap);
 
 BPF_CALL_1(bpf_skb_get_pay_offset, struct sk_buff *, skb)
@@ -1197,7 +1200,8 @@ static void __bpf_prog_release(struct bpf_prog *prog)
 	}
 }
 
-static void __sk_filter_release(struct sk_filter *fp)
+#ifndef CONFIG_RUST_SOCKET_FILTER_STATE
+void __sk_filter_release(struct sk_filter *fp)
 {
 	__bpf_prog_release(fp->prog);
 	kfree(fp);
@@ -1207,7 +1211,7 @@ static void __sk_filter_release(struct sk_filter *fp)
  * 	sk_filter_release_rcu - Release a socket filter by rcu_head
  *	@rcu: rcu_head that contains the sk_filter to free
  */
-static void sk_filter_release_rcu(struct rcu_head *rcu)
+void sk_filter_release_rcu(struct rcu_head *rcu)
 {
 	struct sk_filter *fp = container_of(rcu, struct sk_filter, rcu);
 
@@ -1220,7 +1224,7 @@ static void sk_filter_release_rcu(struct rcu_head *rcu)
  *
  *	Remove a filter from a socket and release its resources.
  */
-static void sk_filter_release(struct sk_filter *fp)
+void sk_filter_release(struct sk_filter *fp)
 {
 	if (refcount_dec_and_test(&fp->refcnt))
 		call_rcu(&fp->rcu, sk_filter_release_rcu);
@@ -1237,7 +1241,7 @@ void sk_filter_uncharge(struct sock *sk, struct sk_filter *fp)
 /* try to charge the socket memory if there is space available
  * return true on success
  */
-static bool __sk_filter_charge(struct sock *sk, struct sk_filter *fp)
+bool __sk_filter_charge(struct sock *sk, struct sk_filter *fp)
 {
 	int optmem_max = READ_ONCE(sock_net(sk)->core.sysctl_optmem_max);
 	u32 filter_size = bpf_prog_size(fp->prog->len);
@@ -1262,6 +1266,7 @@ bool sk_filter_charge(struct sock *sk, struct sk_filter *fp)
 	}
 	return true;
 }
+#endif /* !CONFIG_RUST_SOCKET_FILTER_STATE */
 
 static struct bpf_prog *bpf_migrate_filter(struct bpf_prog *fp)
 {
@@ -1476,7 +1481,8 @@ void bpf_prog_destroy(struct bpf_prog *fp)
 }
 EXPORT_SYMBOL_GPL(bpf_prog_destroy);
 
-static int __sk_attach_prog(struct bpf_prog *prog, struct sock *sk)
+#ifndef CONFIG_RUST_SOCKET_FILTER_STATE
+int __sk_attach_prog(struct bpf_prog *prog, struct sock *sk)
 {
 	struct sk_filter *fp, *old_fp;
 
@@ -1501,6 +1507,7 @@ static int __sk_attach_prog(struct bpf_prog *prog, struct sock *sk)
 
 	return 0;
 }
+#endif /* !CONFIG_RUST_SOCKET_FILTER_STATE */
 
 static
 struct bpf_prog *__get_filter(struct sock_fprog *fprog, struct sock *sk)
@@ -1539,6 +1546,7 @@ struct bpf_prog *__get_filter(struct sock_fprog *fprog, struct sock *sk)
 	return bpf_prepare_filter(prog, NULL);
 }
 
+#ifndef CONFIG_RUST_SOCKET_FILTER_STATE
 /**
  *	sk_attach_filter - attach a socket filter
  *	@fprog: the filter program
@@ -1565,6 +1573,7 @@ int sk_attach_filter(struct sock_fprog *fprog, struct sock *sk)
 
 	return 0;
 }
+#endif /* !CONFIG_RUST_SOCKET_FILTER_STATE */
 EXPORT_SYMBOL_GPL(sk_attach_filter);
 
 int sk_reuseport_attach_filter(struct sock_fprog *fprog, struct sock *sk)
@@ -11624,6 +11633,7 @@ const struct bpf_prog_ops flow_dissector_prog_ops = {
 	.test_run		= bpf_prog_test_run_flow_dissector,
 };
 
+#ifndef CONFIG_RUST_SOCKET_FILTER_STATE
 int sk_detach_filter(struct sock *sk)
 {
 	int ret = -ENOENT;
@@ -11642,6 +11652,7 @@ int sk_detach_filter(struct sock *sk)
 
 	return ret;
 }
+#endif /* !CONFIG_RUST_SOCKET_FILTER_STATE */
 EXPORT_SYMBOL_GPL(sk_detach_filter);
 
 int sk_get_filter(struct sock *sk, sockptr_t optval, unsigned int len)
@@ -12953,3 +12964,204 @@ static int init_subsystem(void)
 	return register_btf_kfunc_id_set(BPF_PROG_TYPE_TRACING, &bpf_sk_iter_kfunc_set);
 }
 late_initcall(init_subsystem);
+
+#ifdef CONFIG_RUST_SOCKET_FILTER_STATE
+
+bool rust_helper_socket_filter_sock_memalloc(const struct sock *sk)
+{
+	return sock_flag(sk, SOCK_MEMALLOC);
+}
+
+void rust_helper_socket_filter_pfmemalloc_stat(struct sock *sk)
+{
+	NET_INC_STATS(sock_net(sk), LINUX_MIB_PFMEMALLOCDROP);
+}
+
+int rust_helper_socket_filter_cgroup_ingress(struct sock *sk,
+					     struct sk_buff *skb)
+{
+	return BPF_CGROUP_RUN_PROG_INET_INGRESS(sk, skb);
+}
+
+int rust_helper_socket_filter_security_rcv(struct sock *sk, struct sk_buff *skb)
+{
+	return security_sock_rcv_skb(sk, skb);
+}
+
+void rust_helper_socket_filter_rcu_read_lock(void)
+{
+	rcu_read_lock();
+}
+
+void rust_helper_socket_filter_rcu_read_unlock(void)
+{
+	rcu_read_unlock();
+}
+
+struct sk_filter *rust_helper_socket_filter_read_rcu(const struct sock *sk)
+{
+	return rcu_dereference(sk->sk_filter);
+}
+
+u32 rust_helper_socket_filter_run(struct sk_filter *filter, struct sock *sk,
+				  struct sk_buff *skb)
+{
+	struct sock *saved_sk = skb->sk;
+	u32 packet_length;
+
+	skb->sk = sk;
+	packet_length = bpf_prog_run_save_cb(filter->prog, skb);
+	skb->sk = saved_sk;
+	return packet_length;
+}
+
+int rust_helper_socket_filter_trim(struct sk_buff *skb, unsigned int len)
+{
+	return pskb_trim(skb, len);
+}
+
+u32 rust_helper_socket_filter_size(const struct sk_filter *filter)
+{
+	return bpf_prog_size(filter->prog->len);
+}
+
+int rust_helper_socket_filter_optmem_max(const struct sock *sk)
+{
+	return READ_ONCE(sock_net(sk)->core.sysctl_optmem_max);
+}
+
+int rust_helper_socket_filter_omem_alloc(const struct sock *sk)
+{
+	return atomic_read(&sk->sk_omem_alloc);
+}
+
+void rust_helper_socket_filter_omem_add(struct sock *sk, unsigned int amount)
+{
+	atomic_add(amount, &sk->sk_omem_alloc);
+}
+
+void rust_helper_socket_filter_omem_sub(struct sock *sk, unsigned int amount)
+{
+	atomic_sub(amount, &sk->sk_omem_alloc);
+}
+
+bool rust_helper_socket_filter_refcount_inc(struct sk_filter *filter)
+{
+	return refcount_inc_not_zero(&filter->refcnt);
+}
+
+bool rust_helper_socket_filter_refcount_dec(struct sk_filter *filter)
+{
+	return refcount_dec_and_test(&filter->refcnt);
+}
+
+void rust_helper_socket_filter_refcount_set(struct sk_filter *filter, int value)
+{
+	refcount_set(&filter->refcnt, value);
+}
+
+struct sk_filter *rust_helper_socket_filter_allocate(void)
+{
+	return kmalloc_obj(struct sk_filter);
+}
+
+void rust_helper_socket_filter_free(struct sk_filter *filter)
+{
+	kfree(filter);
+}
+
+void rust_helper_socket_filter_release_prog(struct bpf_prog *prog)
+{
+	__bpf_prog_release(prog);
+}
+
+void rust_helper_socket_filter_discard_prog(struct bpf_prog *prog)
+{
+	__bpf_prog_free(prog);
+}
+
+struct sk_filter *rust_helper_socket_filter_from_rcu(struct rcu_head *rcu)
+{
+	return container_of(rcu, struct sk_filter, rcu);
+}
+
+struct sk_filter *rust_helper_socket_filter_attach_read(const struct sock *sk)
+{
+	return rcu_dereference_protected(sk->sk_filter,
+					 lockdep_sock_is_held(sk));
+}
+
+void rust_helper_socket_filter_attach_publish(struct sock *sk,
+					      struct sk_filter *filter)
+{
+	rcu_assign_pointer(sk->sk_filter, filter);
+}
+
+void rust_helper_socket_filter_attach_unpublish(struct sock *sk)
+{
+	RCU_INIT_POINTER(sk->sk_filter, NULL);
+}
+
+void rust_helper_socket_filter_set_prog(struct sk_filter *filter,
+					struct bpf_prog *prog)
+{
+	filter->prog = prog;
+}
+
+bool rust_helper_socket_filter_is_locked(const struct sock *sk)
+{
+	return sock_flag(sk, SOCK_FILTER_LOCKED);
+}
+
+bool rust_helper_socket_filter_check_basics(const struct sock_filter *filter,
+					    unsigned int len)
+{
+	return bpf_check_basics_ok(filter, len);
+}
+
+unsigned int rust_helper_socket_filter_classic_proglen(struct sock_fprog *fprog)
+{
+	return bpf_classic_proglen(fprog);
+}
+
+struct bpf_prog *rust_helper_socket_filter_alloc_prog(unsigned int len)
+{
+	return bpf_prog_alloc(bpf_prog_size(len), 0);
+}
+
+bool rust_helper_socket_filter_copy_prog(struct bpf_prog *prog,
+					 struct sock_fprog *fprog,
+					 unsigned int size)
+{
+	return !copy_from_user(prog->insns, fprog->filter, size);
+}
+
+void rust_helper_socket_filter_set_prog_len(struct bpf_prog *prog,
+					    unsigned int len)
+{
+	prog->len = len;
+}
+
+int rust_helper_socket_filter_store_orig(struct bpf_prog *prog,
+					 struct sock_fprog *fprog)
+{
+	return bpf_prog_store_orig_filter(prog, fprog);
+}
+
+int rust_helper_socket_filter_prepare(struct bpf_prog **prog)
+{
+	struct bpf_prog *prepared;
+
+	/*
+	 * bpf_prepare_filter() consumes the supplied program. On failure it
+	 * releases that program before returning the encoded errno.
+	 */
+	prepared = bpf_prepare_filter(*prog, NULL);
+	if (IS_ERR(prepared))
+		return PTR_ERR(prepared);
+
+	*prog = prepared;
+	return 0;
+}
+
+#endif /* CONFIG_RUST_SOCKET_FILTER_STATE */

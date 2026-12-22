@@ -980,6 +980,23 @@ completed closures. An open adapter is not counted as a direct native entry.
        ordinary exports through C metadata. ``sock_error()`` remains
        unexported. ``socket_option_state`` keeps ownership of the combined
        ``SO_ERROR`` result and calls the direct Rust active-error entry.
+   * - Socket filter state (closed)
+     - ``__sk_filter_release()``, ``sk_filter_release_rcu()``,
+       ``sk_filter_release()``, ``__sk_filter_charge()``,
+       ``sk_filter_charge()``, ``sk_filter_uncharge()``,
+       ``__sk_attach_prog()``, ``sk_filter_trim_cap()``,
+       ``sk_attach_filter()``, and ``sk_detach_filter()``.
+     - Wave 7 directly defines all ten production entries. Rust owns filter
+       memory admission and uncharge, reference transitions, RCU publication
+       and final release, attachment replacement and rollback, detach
+       completion, packet admission and hook selection, trim and drop
+       selection, RCU-protected execution, and user-program preparation
+       order and cleanup. Native, KASAN Native, KCSAN, PREEMPT_RT, and
+       Production C objects define none of the entries and retain 34 narrow
+       helpers. Fallback, non-direct KASAN, and C-only retain all ten complete
+       C implementations. ``sk_filter_trim_cap()`` keeps its ordinary export,
+       ``sk_attach_filter()`` and ``sk_detach_filter()`` keep their GPL-only
+       exports, and the other seven entries remain unexported.
    * - Inline signal-wakeup boundaries
      - Inline ``signal_wake_up()``, ``ptrace_signal_wake_up()``, and
        ``synchronize_group_exit()``.

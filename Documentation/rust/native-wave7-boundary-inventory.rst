@@ -4420,3 +4420,87 @@ exports and the unexported ``sock_error()`` class, retain exactly 26 helpers
 in C, retain complete Fallback, non-direct KASAN, and C-only implementations,
 and pass the symbol, disassembly, ABI, focused, adjacent, documentation,
 lint, startup, byte-comparison, negative-record, and package gates.
+
+Native socket filter state
+--------------------------
+
+:doc:`native-wave7-socket-filter-state` directly defines
+``__sk_filter_release()``, ``sk_filter_release_rcu()``,
+``sk_filter_release()``, ``__sk_filter_charge()``,
+``sk_filter_charge()``, ``sk_filter_uncharge()``,
+``__sk_attach_prog()``, ``sk_filter_trim_cap()``,
+``sk_attach_filter()``, and ``sk_detach_filter()``.
+
+Rust owns filter memory admission and uncharge, reference transitions, RCU
+publication and final release, attachment replacement and rollback, detach
+completion, packet admission and hook selection, RCU-protected execution,
+trim and drop selection, and user-program preparation order and cleanup.
+``sk_filter_trim_cap()`` keeps its ordinary export. ``sk_attach_filter()``
+and ``sk_detach_filter()`` keep their GPL-only exports. The other seven
+entries remain unexported. The ``socket_receive_queue_state`` package keeps
+ownership of socket receive admission and calls the direct Rust
+``sk_filter_trim_cap()`` entry.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - Socket, filter, BPF program, skb, and RCU layouts
+     - C shared kernel layouts and retained field access
+     - These structures hold socket ownership, filter and program state,
+       references, memory accounting, packet state, callbacks, and RCU
+       publication. Rust needs these objects to preserve ownership, ordering,
+       and rollback.
+     - object audits, lifecycle, attachment, packet, rollback, concurrency,
+       and failure cases, KASAN Native, KCSAN, PREEMPT_RT lockdep, startup,
+       and disassembly.
+   * - Accounting, reference, BPF, hook, trace, lock, copy, allocation, and
+       destruction primitives
+     - 34 helpers in ``net/core/filter.c``
+     - The retained helpers observe socket and filter state, perform memory
+       and reference updates, enter RCU, select hooks, execute and trim BPF
+       programs, validate and prepare user programs, and allocate or destroy
+       objects. Rust owns every admission, selection, ordering, rollback,
+       publication, and completion decision.
+     - charge, release, attach, detach, packet, preparation failure, trace
+       order, failure matrix, KASAN Native, KCSAN, PREEMPT_RT lockdep,
+       startup, and disassembly.
+   * - Complete fallback, export metadata, KUnit harness, and isolation
+     - Complete C fallback and C-only bodies, one ordinary and two GPL-only
+       export declarations, seven unexported direct entries, the shared KUnit
+       harness, and eight Rust controls
+     - Rust directly defines all ten production entries. C retains complete
+       fallback and C-only bodies with exactly 34 helpers. The export
+       declarations remain in C metadata. Every helper and test control
+       remains unexported. Socket receive admission stays with
+       ``socket_receive_queue_state``.
+     - eight builds, strict package frames, object and helper audits, KUnit
+       isolation, four external-module probes, disassembly, focused,
+       adjacent, fallback, concurrency, startup, and negative record checks.
+
+Risk: A lifecycle defect can decrement too early, skip a final release,
+release a program before its last reader, accept a full socket, wrap the
+accounting comparison, or leave stale memory accounting after detach. An
+attachment defect can replace before charging, uncharge before publication,
+publish a locked socket, skip replacement rollback, or detach without
+clearing the published state. A packet defect can admit pfmemalloc or hook
+failure, run the program twice, omit the socket restore, select the wrong
+trim or drop reason, or exit RCU too early. A preparation defect can copy the
+wrong byte count, store the wrong length, leave an owned program after
+failure, or select the wrong destructor. A helper or fallback defect can hide
+an entry body, duplicate ownership, leak an export, expose a helper or
+control, or move a Rust policy into C.
+
+Exit condition: Remove a row when Rust can own the named socket, filter, BPF
+program, skb, RCU, accounting, hook, callback, copy, allocator, destructor,
+or fallback primitive without an opaque projection or unguarded shared
+access. This package exits only when Native, KASAN Native, KCSAN,
+PREEMPT_RT, and Production directly define all ten entries, preserve the
+ordinary and two GPL-only export classes and seven unexported entries, retain
+exactly 34 helpers in C, retain complete Fallback, non-direct KASAN, and
+C-only implementations, and pass the symbol, disassembly, ABI, focused,
+adjacent, documentation, lint, startup, byte-comparison, negative-record, and
+package gates.
