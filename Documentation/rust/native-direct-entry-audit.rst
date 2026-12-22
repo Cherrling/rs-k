@@ -867,6 +867,20 @@ completed closures. An open adapter is not counted as a direct native entry.
        KASAN, and C-only retain all three complete C implementations.
        ``super_cache_scan()`` and ``super_cache_count()`` remain unexported.
        ``evict_inodes()`` keeps its GPL-only export through C metadata.
+   * - Fsnotify group state (closed)
+     - ``fsnotify_alloc_group()``, ``fsnotify_group_stop_queueing()``,
+       ``fsnotify_destroy_group()``, ``fsnotify_get_group()``,
+       ``fsnotify_put_group()``, and ``fsnotify_fasync()``.
+     - Wave 7 directly defines all six production entries. Rust owns
+       allocation policy, allocation rollback, initialization order,
+       references, final-destroy selection, shutdown publication, mark and
+       user-wait order, notification flush, overflow dispatch, asynchronous
+       result conversion, and completion. Native, KASAN Native, KCSAN,
+       PREEMPT_RT, and Production C objects define none of the entries and
+       retain 23 narrow helpers. Fallback, non-direct KASAN, and C-only retain
+       all six complete C implementations. ``fsnotify_alloc_group()`` and
+       ``fsnotify_put_group()`` keep their existing GPL-only exports through
+       C metadata. The other four entries remain unexported.
    * - Inline signal-wakeup boundaries
      - Inline ``signal_wake_up()``, ``ptrace_signal_wake_up()``, and
        ``synchronize_group_exit()``.

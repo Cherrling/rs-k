@@ -3810,3 +3810,93 @@ and documented KUnit isolation as the complete new C boundary, retain
 complete Fallback, non-direct KASAN, and C-only implementations, and pass the
 symbol, disassembly, ABI, focused, adjacent, diagnostic, documentation, lint,
 and startup gates.
+
+Native fsnotify group state
+---------------------------
+
+:doc:`native-wave7-fsnotify-group-state` directly defines
+``fsnotify_alloc_group()``, ``fsnotify_group_stop_queueing()``,
+``fsnotify_destroy_group()``, ``fsnotify_get_group()``,
+``fsnotify_put_group()``, and ``fsnotify_fasync()``.
+
+Rust owns allocation policy, initialization order, allocation rollback,
+references, final-destroy selection, shutdown publication, mark and user-wait
+order, notification flush, overflow dispatch, asynchronous result conversion,
+and completion.
+``fsnotify_alloc_group()`` and ``fsnotify_put_group()`` keep their existing
+GPL-only exports through C metadata.
+The other four entries remain unexported.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - Notification group, operation, event, file, lock, list, waitqueue,
+       reference, memory-control, asynchronous, and callback layouts
+     - C ``fs/notify/group.c``, ``fs/notify/notification.c``, and shared
+       filesystem notification layouts
+     - These structures hold list links, waitqueue heads, reference and
+       user-wait counters, lock and mutex state, callback operations,
+       memory-control ownership, overflow events, and asynchronous links.
+       Rust needs exact C ABI layouts to define direct entries and access live
+       groups and files.
+     - object audits, allocation and initialization cases, reference and
+       concurrency cases, destruction order and waits, asynchronous setup,
+       KASAN Native, KCSAN, PREEMPT_RT lockdep, startup, and disassembly.
+   * - Allocation, reference, and wait primitives
+     - C helpers in ``fs/notify/group.c``
+     - The retained helpers expose zeroed allocation and free, reference
+       increments and decrements, user-wait reset and wait, notification and
+       mark storage initialization, field publication, and shutdown storage.
+       Rust owns allocation policy, initialization order, reference decisions,
+       shutdown placement, rollback, and completion.
+     - allocation, reference, queue-shutdown, rollback, and four-worker
+       concurrency cases, KASAN Native, KCSAN, PREEMPT_RT lockdep, adjacent
+       file and VFS suites, and final startup.
+   * - Mark, overflow, callback, and release primitives
+     - C helpers in ``fs/notify/group.c`` plus the retained event-state
+       interface
+     - These interfaces retain mark clearing, mark-worker completion,
+       notification flushing, event callback release, overflow-field access,
+       optional private-data release, memory-control release, mutex
+       destruction, and asynchronous helper delivery. Rust owns wait order,
+       flush admission, overflow selection, final release order, and error
+       conversion.
+     - destruction order and waits, overflow and asynchronous cases,
+       failure-matrix cases, KASAN Native, KCSAN, PREEMPT_RT lockdep,
+       adjacent dentry, inode, mount, file, eventpoll, and VFS suites, and
+       final startup.
+   * - Complete fallback, 23 helpers, KUnit harness, and isolation
+     - C complete fallback and C-only bodies, 23 package helpers, the shared
+       KUnit harness, and ten Rust controls
+     - Rust directly defines all six entries. C retains complete fallback and
+       C-only paths with explicit auditable bodies, exactly 23 helpers, and an
+       isolated KUnit suite.
+     - eight builds, strict frames, object and helper audits, KUnit isolation,
+       external-module probes, disassembly, focused and adjacent tests,
+       fallback and C-only tests, and negative record checks.
+
+Risk: An allocation defect can choose the wrong allocation policy, publish
+partially initialized locks or lists, return an error after allocation, or
+leak storage during rollback. A reference defect can lose a live reference,
+free an active group, or run final release before the last owner leaves. A
+shutdown defect can publish outside the lock or accept new queue work. A
+destruction defect can flush before users or mark workers are gone, release
+overflow through the wrong path, reverse callback and storage release, or drop
+the lifecycle reference twice. An asynchronous defect can resolve the wrong
+group, leak or duplicate its entry, or return a raw helper error. A helper or
+fallback defect can hide an entry body, duplicate ownership, leak an export, or
+move a Rust-owned decision into C.
+
+Exit condition: Remove a row when Rust can own the named layout, list, lock,
+waitqueue, reference, callback, memory-control, asynchronous, or fallback body
+without an opaque projection or unguarded shared access. This package exits
+only when Native, KASAN Native, KCSAN, PREEMPT_RT, and Production directly
+define all six entries, preserve the export classes, keep the 23 helpers and
+documented KUnit isolation as the complete new C boundary, retain complete
+Fallback, non-direct KASAN, and C-only implementations, and pass the symbol,
+disassembly, ABI, focused, adjacent, diagnostic, documentation, lint, and
+startup gates.

@@ -300,7 +300,7 @@ notification groups, pipe buffers, filesystem context, and poll/select state.
      - Complete
    * - ``fsnotify-group-state``
      - Notification-group allocation, marks, and release state
-     - Pending
+     - Complete
    * - ``pipe-buffer-state``
      - Pipe buffer reservation, fill, merge, and release state
      - Pending

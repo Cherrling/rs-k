@@ -4267,6 +4267,23 @@ config FSNOTIFY_EVENT_STATE_KUNIT_TEST
 
 	  If unsure, say N.
 
+config FSNOTIFY_GROUP_STATE_KUNIT_TEST
+	bool "KUnit test for native fsnotify group state" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y
+	depends on FSNOTIFY
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit coverage for fsnotify group allocation,
+	  initialization, references, queue shutdown, teardown ordering,
+	  mark and user-wait completion, overflow dispatch, fasync setup,
+	  failure recovery, and concurrent references.
+
+	  The behavior cases run with the native Rust and C implementations.
+	  Native runs also verify the Rust stage counters, trace order, and
+	  failure controls.
+
+	  If unsure, say N.
+
 config TASK_TEARDOWN_KUNIT_TEST
 	bool "KUnit test for final task resource teardown" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y

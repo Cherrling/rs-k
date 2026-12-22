@@ -12,9 +12,12 @@
 #include <linux/memcontrol.h>
 
 #include <linux/fsnotify_backend.h>
+#include <linux/fsnotify-group-state-rust.h>
 #include "fsnotify.h"
 
 #include <linux/atomic.h>
+
+#ifndef CONFIG_RUST_FSNOTIFY_GROUP_STATE
 
 /*
  * Final freeing of a group
@@ -109,7 +112,12 @@ void fsnotify_put_group(struct fsnotify_group *group)
 	if (refcount_dec_and_test(&group->refcnt))
 		fsnotify_final_destroy_group(group);
 }
+
+#endif /* !CONFIG_RUST_FSNOTIFY_GROUP_STATE */
+
 EXPORT_SYMBOL_GPL(fsnotify_put_group);
+
+#ifndef CONFIG_RUST_FSNOTIFY_GROUP_STATE
 
 static struct fsnotify_group *__fsnotify_alloc_group(
 				const struct fsnotify_ops *ops,
@@ -150,7 +158,12 @@ struct fsnotify_group *fsnotify_alloc_group(const struct fsnotify_ops *ops,
 
 	return __fsnotify_alloc_group(ops, flags, gfp);
 }
+
+#endif /* !CONFIG_RUST_FSNOTIFY_GROUP_STATE */
+
 EXPORT_SYMBOL_GPL(fsnotify_alloc_group);
+
+#ifndef CONFIG_RUST_FSNOTIFY_GROUP_STATE
 
 int fsnotify_fasync(int fd, struct file *file, int on)
 {
@@ -158,3 +171,137 @@ int fsnotify_fasync(int fd, struct file *file, int on)
 
 	return fasync_helper(fd, file, on, &group->fsn_fa) >= 0 ? 0 : -EIO;
 }
+
+#endif /* !CONFIG_RUST_FSNOTIFY_GROUP_STATE */
+
+#ifdef CONFIG_RUST_FSNOTIFY_GROUP_STATE
+
+struct fsnotify_group *rust_helper_fsnotify_group_alloc(gfp_t gfp)
+{
+	return kzalloc_obj(struct fsnotify_group, gfp);
+}
+
+void rust_helper_fsnotify_group_free(struct fsnotify_group *group)
+{
+	kfree(group);
+}
+
+void rust_helper_fsnotify_group_refcount_set(struct fsnotify_group *group,
+					     int value)
+{
+	refcount_set(&group->refcnt, value);
+}
+
+void rust_helper_fsnotify_group_refcount_inc(struct fsnotify_group *group)
+{
+	refcount_inc(&group->refcnt);
+}
+
+bool rust_helper_fsnotify_group_refcount_dec_and_test(
+	struct fsnotify_group *group)
+{
+	return refcount_dec_and_test(&group->refcnt);
+}
+
+void rust_helper_fsnotify_group_user_waits_reset(struct fsnotify_group *group)
+{
+	atomic_set(&group->user_waits, 0);
+}
+
+void rust_helper_fsnotify_group_wait_user_waits(struct fsnotify_group *group)
+{
+	wait_event(group->notification_waitq, !atomic_read(&group->user_waits));
+}
+
+void rust_helper_fsnotify_group_notification_lock_init(
+	struct fsnotify_group *group)
+{
+	spin_lock_init(&group->notification_lock);
+}
+
+void rust_helper_fsnotify_group_notification_list_init(
+	struct fsnotify_group *group)
+{
+	INIT_LIST_HEAD(&group->notification_list);
+}
+
+void rust_helper_fsnotify_group_notification_waitq_init(
+	struct fsnotify_group *group)
+{
+	init_waitqueue_head(&group->notification_waitq);
+}
+
+void rust_helper_fsnotify_group_mark_mutex_init(struct fsnotify_group *group)
+{
+	mutex_init(&group->mark_mutex);
+}
+
+void rust_helper_fsnotify_group_marks_list_init(struct fsnotify_group *group)
+{
+	INIT_LIST_HEAD(&group->marks_list);
+}
+
+void rust_helper_fsnotify_group_set_max_events(struct fsnotify_group *group,
+					       unsigned int max_events)
+{
+	group->max_events = max_events;
+}
+
+void rust_helper_fsnotify_group_set_ops(struct fsnotify_group *group,
+					const struct fsnotify_ops *ops)
+{
+	group->ops = ops;
+}
+
+void rust_helper_fsnotify_group_set_flags(struct fsnotify_group *group,
+					  int flags)
+{
+	group->flags = flags;
+}
+
+void rust_helper_fsnotify_group_set_shutdown(struct fsnotify_group *group,
+					     bool shutdown)
+{
+	group->shutdown = shutdown;
+}
+
+void rust_helper_fsnotify_group_clear_marks(struct fsnotify_group *group)
+{
+	fsnotify_clear_marks_by_group(group, FSNOTIFY_OBJ_TYPE_ANY);
+}
+
+void rust_helper_fsnotify_wait_marks_destroyed(void)
+{
+	fsnotify_wait_marks_destroyed();
+}
+
+struct fsnotify_event *
+rust_helper_fsnotify_group_overflow_event(struct fsnotify_group *group)
+{
+	return group->overflow_event;
+}
+
+void rust_helper_fsnotify_group_free_priv(struct fsnotify_group *group)
+{
+	if (group->ops->free_group_priv)
+		group->ops->free_group_priv(group);
+}
+
+void rust_helper_fsnotify_group_memcg_put(struct fsnotify_group *group)
+{
+	mem_cgroup_put(group->memcg);
+}
+
+void rust_helper_fsnotify_group_mutex_destroy(struct fsnotify_group *group)
+{
+	mutex_destroy(&group->mark_mutex);
+}
+
+int rust_helper_fsnotify_fasync(int fd, struct file *file, int on)
+{
+	struct fsnotify_group *group = file->private_data;
+
+	return fasync_helper(fd, file, on, &group->fsn_fa);
+}
+
+#endif /* CONFIG_RUST_FSNOTIFY_GROUP_STATE */

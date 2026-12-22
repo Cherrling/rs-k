@@ -2199,6 +2199,20 @@ rust_unexported_symbols := \
 	iterate_supers \
 	ksys_sync \
 	emergency_sync \
+	fsnotify_group_stop_queueing \
+	fsnotify_destroy_group \
+	fsnotify_get_group \
+	fsnotify_fasync \
+	rust_fsnotify_group_test_reset \
+	rust_fsnotify_group_test_scope \
+	rust_fsnotify_group_test_capture \
+	rust_fsnotify_group_test_fail_next \
+	rust_fsnotify_group_test_failure_count \
+	rust_fsnotify_group_test_count \
+	rust_fsnotify_group_test_trace_count \
+	rust_fsnotify_group_test_trace_at \
+	rust_fsnotify_group_test_last_gfp \
+	rust_fsnotify_group_test_fasync_result \
 	rust_inode_shrink_test_reset \
 	rust_inode_shrink_test_scope \
 	rust_inode_shrink_test_capture \
@@ -4122,6 +4136,8 @@ rust_c_gpl_exports += \
 	vfs_cancel_lock \
 	vfs_inode_has_locks \
 	evict_inodes \
+	fsnotify_put_group \
+	fsnotify_alloc_group \
 	__bio_add_page \
 	bio_add_virt_nofail \
 	bio_add_folio_nofail \

@@ -14470,6 +14470,60 @@ Native inode cache shrink state
   reschedule under the list lock, lose the current cursor, or leave an inode
   on the LRU.
 
+Native fsnotify group state
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-wave7-fsnotify-group-state`.
+
+  Rust directly defines ``fsnotify_alloc_group()``,
+  ``fsnotify_group_stop_queueing()``, ``fsnotify_destroy_group()``,
+  ``fsnotify_get_group()``, ``fsnotify_put_group()``, and
+  ``fsnotify_fasync()``. Rust owns allocation policy, initialization order,
+  allocation rollback, references, final-destroy selection, shutdown
+  publication, mark and user-wait ordering, notification flush, overflow
+  dispatch, asynchronous result conversion, rollback, and completion.
+  C retains group, operation, event, file, lock, list, waitqueue, reference,
+  memory-control, asynchronous, and fallback boundaries. This package adds
+  23 narrow helpers in ``fs/notify/group.o`` and retains complete fallback
+  implementations.
+
+  Native, KASAN Native, KCSAN, PREEMPT_RT, and Production Rust objects define
+  all six entries. Their C objects define none of the entries and retain
+  exactly 23 helpers. Fallback, non-direct KASAN, and C-only C objects retain
+  all six complete implementations and no package helpers. C-only has no
+  Rust migration object. ``fsnotify_alloc_group()`` and
+  ``fsnotify_put_group()`` keep their existing GPL-only exports through C
+  metadata. The other four entries remain unexported.
+
+  Test: Native, KASAN Native, KCSAN, and PREEMPT_RT with lockdep passed 80
+  focused cases across eight SMP1 and SMP4 starts without a failure, skip, or
+  runtime diagnostic. Six consecutive Native SMP4 stress starts passed 60
+  cases. Temporary Fallback, C-only, and non-direct KASAN configurations
+  passed 42 common cases across six starts. Nineteen adjacent Native SMP4
+  starts covered 19 unique suites and 171 case instances. The shared cases
+  cover allocation and initialization, references, queue shutdown, destruction
+  order and waits, overflow release, asynchronous setup, and four-worker
+  concurrency. The native six-entry by two-stage failure matrix proves
+  rollback before unsafe argument use or live side effects. KASAN and KASAN
+  Native passed strict 2048-byte package frame checks, and the rebuilt objects
+  matched their final-image objects byte for byte. All 16 final startup checks
+  reached only the expected missing-root panic. Eight final builds, Native
+  focused and complete Production Clippy, full Rustdoc, object, helper, export,
+  KUnit-isolation, four external-module ABI probes, disassembly, full static
+  checks, and seven negative gate checks passed. Evidence is recorded in
+  :doc:`native-wave7-fsnotify-group-state`.
+
+  Risk: An allocation defect can choose the wrong allocation policy, expose
+  partially initialized locks or lists, return an error after allocation, or
+  leak storage during rollback. A reference defect can lose a live reference,
+  free an active group, or run final release before the last owner leaves. A
+  shutdown defect can publish outside the notification lock or accept new
+  queue work. A destruction defect can flush before users or mark workers are
+  gone, release overflow through the wrong path, reverse callback and storage
+  release, or drop the lifecycle reference twice. An asynchronous defect can
+  resolve the wrong group, leak or duplicate its entry, or return a raw helper
+  error.
+
 Pending inventory
 -----------------
 

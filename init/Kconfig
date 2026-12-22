@@ -3750,6 +3750,29 @@ config RUST_FSNOTIFY_EVENT_STATE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_FSNOTIFY_GROUP_STATE
+	bool "Rust implementation of fsnotify group state"
+	depends on RUST
+	depends on RUST_FSNOTIFY_EVENT_STATE
+	depends on FSNOTIFY
+	default y
+	help
+	  Use Rust to directly define fsnotify group allocation, queue
+	  shutdown, destruction, references, and fasync setup.
+
+	  Rust owns GFP selection, allocation admission, initialization order,
+	  reference lifecycle, final-destroy selection, shutdown publication,
+	  mark and user-wait ordering, event flushing, overflow dispatch, and
+	  fasync error conversion.
+
+	  Shared group, operation, event, file, lock, list, waitqueue,
+	  reference, memcg, and fasync layouts remain in C. C also retains
+	  allocation, initialization, locking, waiting, callback, memcg,
+	  mutex-destruction, and fasync primitives with the complete fallback.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_TASK_WORK
 	bool "Rust implementation of task work queues"
 	depends on RUST
