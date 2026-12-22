@@ -17,6 +17,7 @@
 #include <linux/pagemap.h>
 #include <linux/quotaops.h>
 #include <linux/backing-dev.h>
+#include <linux/superblock-sync-state-rust.h>
 #include "internal.h"
 
 #define VALID_FLAGS (SYNC_FILE_RANGE_WAIT_BEFORE|SYNC_FILE_RANGE_WRITE| \
@@ -27,6 +28,7 @@
  * superblock.  Filesystem data as well as the underlying block
  * device.  Takes the superblock lock.
  */
+#ifndef CONFIG_RUST_SUPERBLOCK_SYNC_STATE
 int sync_filesystem(struct super_block *sb)
 {
 	int ret = 0;
@@ -69,8 +71,10 @@ int sync_filesystem(struct super_block *sb)
 	}
 	return sync_blockdev(sb->s_bdev);
 }
+#endif /* !CONFIG_RUST_SUPERBLOCK_SYNC_STATE */
 EXPORT_SYMBOL(sync_filesystem);
 
+#ifndef CONFIG_RUST_SUPERBLOCK_SYNC_STATE
 static void sync_inodes_one_sb(struct super_block *sb, void *arg)
 {
 	if (!sb_rdonly(sb))
@@ -105,6 +109,7 @@ void ksys_sync(void)
 	sync_bdevs(false);
 	sync_bdevs(true);
 }
+#endif /* !CONFIG_RUST_SUPERBLOCK_SYNC_STATE */
 
 SYSCALL_DEFINE0(sync)
 {
@@ -112,6 +117,7 @@ SYSCALL_DEFINE0(sync)
 	return 0;
 }
 
+#ifndef CONFIG_RUST_SUPERBLOCK_SYNC_STATE
 static void do_sync_work(struct work_struct *work)
 {
 	int nowait = 0;
@@ -141,6 +147,97 @@ void emergency_sync(void)
 		schedule_work(work);
 	}
 }
+#endif /* !CONFIG_RUST_SUPERBLOCK_SYNC_STATE */
+
+#ifdef CONFIG_RUST_SUPERBLOCK_SYNC_STATE
+
+/*
+ * Rust defines the production entries.  These helpers expose retained
+ * writeback, block-device, workqueue, and diagnostic primitives.
+ */
+
+bool rust_helper_super_sync_is_rdonly(struct super_block *sb)
+{
+	return sb_rdonly(sb);
+}
+
+bool rust_helper_super_sync_is_skip_sync(struct super_block *sb)
+{
+	return !!(sb->s_iflags & SB_I_SKIP_SYNC);
+}
+
+bool rust_helper_super_sync_has_sync_fs(struct super_block *sb)
+{
+	return sb->s_op && sb->s_op->sync_fs;
+}
+
+void rust_helper_super_sync_warn_unlocked(struct super_block *sb)
+{
+	WARN_ON(!rwsem_is_locked(&sb->s_umount));
+}
+
+void rust_helper_super_sync_writeback_inodes(struct super_block *sb)
+{
+	writeback_inodes_sb(sb, WB_REASON_SYNC);
+}
+
+int rust_helper_super_sync_call_sync_fs(struct super_block *sb, int wait)
+{
+	return sb->s_op->sync_fs(sb, wait);
+}
+
+void rust_helper_super_sync_inodes(struct super_block *sb)
+{
+	sync_inodes_sb(sb);
+}
+
+int rust_helper_super_sync_blockdev_nowait(struct super_block *sb)
+{
+	return sync_blockdev_nowait(sb->s_bdev);
+}
+
+int rust_helper_super_sync_blockdev(struct super_block *sb)
+{
+	return sync_blockdev(sb->s_bdev);
+}
+
+void rust_helper_super_sync_wakeup_flushers(void)
+{
+	wakeup_flusher_threads(WB_REASON_SYNC);
+}
+
+void rust_helper_super_sync_bdevs(bool wait)
+{
+	sync_bdevs(wait);
+}
+
+struct work_struct *rust_helper_super_sync_alloc_work(void)
+{
+	return kmalloc_obj(struct work_struct, GFP_ATOMIC);
+}
+
+void rust_helper_super_sync_init_work(struct work_struct *work,
+				      void (*callback)(struct work_struct *))
+{
+	INIT_WORK(work, callback);
+}
+
+void rust_helper_super_sync_schedule_work(struct work_struct *work)
+{
+	schedule_work(work);
+}
+
+void rust_helper_super_sync_free_work(struct work_struct *work)
+{
+	kfree(work);
+}
+
+void rust_helper_super_sync_print_emergency(void)
+{
+	printk("Emergency Sync complete\n");
+}
+
+#endif /* CONFIG_RUST_SUPERBLOCK_SYNC_STATE */
 
 /*
  * sync a single super

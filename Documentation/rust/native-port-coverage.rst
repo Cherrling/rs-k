@@ -14375,6 +14375,55 @@ Native CPU hotplug state
   offline CPU, publish starting state before RCU, or continue after a
   forbidden failure.
 
+Native superblock synchronization state
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-wave7-superblock-sync-state`.
+
+  Rust directly defines ``sync_filesystem()``, ``iterate_supers()``,
+  ``iterate_supers_type()``, ``ksys_sync()``, and ``emergency_sync()``. Rust
+  owns read-only admission, two-phase metadata synchronization, block-device
+  ordering, callback error propagation, global and per-type traversal,
+  passive-reference acquisition, shared-lock and release order, callback
+  dispatch, normal global synchronization, emergency work lifecycle, rollback,
+  and completion. C retains superblock, filesystem-type, list, lock,
+  reference, callback, operation-table, writeback, block-device, workqueue,
+  allocation, and diagnostic boundaries. This package adds 27 narrow helpers
+  in the two C objects and retains complete fallback implementations.
+
+  Native, KASAN Native, KCSAN, PREEMPT_RT, and Production Rust objects define
+  all five entries. Their C objects define none of the entries and retain
+  exactly 27 helpers. Fallback, non-direct KASAN, and C-only C objects retain
+  all five complete implementations and no package helpers. C-only has no
+  Rust migration object. ``sync_filesystem()`` and
+  ``iterate_supers_type()`` keep ordinary exports. ``iterate_supers()``,
+  ``ksys_sync()``, and ``emergency_sync()`` remain unexported.
+
+  Test: Native, KASAN Native, KCSAN, and PREEMPT_RT with lockdep passed 96
+  focused cases across eight SMP1 and SMP4 starts without a failure, skip, or
+  runtime diagnostic. Six consecutive Native SMP4 stress starts passed 72
+  cases. Temporary Fallback, C-only, and non-direct KASAN configurations
+  passed 54 common cases across six starts. Seventeen adjacent Native SMP4
+  starts covered 24 unique suites and 206 case instances. The shared cases
+  cover read-only and writable synchronization, callback errors, global and
+  per-type traversal, normal and emergency synchronization, repetition, and
+  four-worker concurrency. The native five-entry by two-stage failure matrix
+  proves rollback before unsafe argument use or live side effects. All 16
+  final startup checks reached only the expected missing-root panic. KASAN and
+  KASAN Native passed strict 2048-byte package frame checks, and all six
+  rebuilt objects matched their final image objects byte for byte. Eight final
+  builds, Native focused and complete Production Clippy, full Rustdoc, object
+  and export audits, KUnit isolation, 18 external-module probes, disassembly,
+  full static checks, and seven negative gate checks passed. Evidence is
+  recorded in :doc:`native-wave7-superblock-sync-state`.
+
+  Risk: A single-superblock defect can reverse metadata or block-device phases,
+  downgrade a callback error, or return success before the wait phase. A
+  traversal defect can hold the global list lock during a callback, invoke a
+  callback without the shared lock, release a passive reference early, or
+  advance from a freed node. A work defect can leak or prematurely free an
+  emergency work item or publish completion before ownership transfer.
+
 Pending inventory
 -----------------
 

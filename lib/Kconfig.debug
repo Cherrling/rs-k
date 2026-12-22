@@ -4479,6 +4479,23 @@ config SUPERBLOCK_LIFECYCLE_KUNIT_TEST
 
 	  If unsure, say N.
 
+config SUPERBLOCK_SYNC_STATE_KUNIT_TEST
+	bool "KUnit test for superblock synchronization state" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit tests for read-only and writable
+	  superblock synchronization, callback order and errors, global and
+	  per-type traversal, normal sync, emergency work, repetition,
+	  concurrency, failure injection, rollback, and stage order.
+
+	  The native Rust implementation adds direct-entry, five-entry
+	  failure-matrix, and stage-order cases. Safe synchronization,
+	  traversal, repeat, and concurrent cases run with either the complete
+	  C implementation or the native Rust implementation.
+
+	  If unsure, say N.
+
 config VFSMOUNT_LIFECYCLE_KUNIT_TEST
 	bool "KUnit test for vfsmount lifecycle" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y

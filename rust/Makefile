@@ -648,6 +648,8 @@ rust_non_gpl_exports := \
 	iput_not_last \
 	new_inode \
 	sget_fc \
+	sync_filesystem \
+	iterate_supers_type \
 	shrink_dentry_list \
 	alloc_file_pseudo \
 	dentry_create \
@@ -2192,6 +2194,15 @@ rust_unexported_symbols := \
 	prune_icache_sb \
 	put_files_struct \
 	put_super \
+	iterate_supers \
+	ksys_sync \
+	emergency_sync \
+	rust_super_sync_test_reset \
+	rust_super_sync_test_scope \
+	rust_super_sync_test_capture \
+	rust_super_sync_test_fail_next \
+	rust_super_sync_test_failure_count \
+	rust_super_sync_test_count \
 	rust_fdtable_test_alloc_count \
 	rust_fdtable_test_close_count \
 	rust_fdtable_test_copy_count \

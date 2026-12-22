@@ -750,6 +750,8 @@ pub mod str;
 mod tcp_option_congestion_state;
 #[cfg(CONFIG_RUST_SUPERBLOCK_LIFECYCLE)]
 mod superblock_lifecycle;
+#[cfg(CONFIG_RUST_SUPERBLOCK_SYNC_STATE)]
+mod superblock_sync_state;
 #[cfg(CONFIG_RUST_SWAIT)]
 mod swait_core;
 #[cfg(CONFIG_RUST_SWAP_SLOT_STATE)]

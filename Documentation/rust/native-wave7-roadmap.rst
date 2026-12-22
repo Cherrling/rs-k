@@ -294,7 +294,7 @@ notification groups, pipe buffers, filesystem context, and poll/select state.
      - Status
    * - ``superblock-sync-state``
      - Superblock writeback and synchronization state
-     - Pending
+     - Complete
    * - ``inode-shrink-state``
      - Inode cache shrink, reclaim, and disposal state
      - Pending

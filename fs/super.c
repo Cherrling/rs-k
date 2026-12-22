@@ -40,6 +40,7 @@
 #include <linux/fs_context.h>
 #include <linux/fserror.h>
 #include <linux/superblock-rust.h>
+#include <linux/superblock-sync-state-rust.h>
 #include <uapi/linux/mount.h>
 #include "internal.h"
 
@@ -1453,6 +1454,76 @@ static inline struct super_block *next_super(struct super_block *sb,
 	return list_next_entry(sb, s_list);
 }
 
+#ifdef CONFIG_RUST_SUPERBLOCK_SYNC_STATE
+
+/*
+ * Rust defines the production iterator entries.  These helpers expose the
+ * retained global lists, superblock locks, refcounts, and release operation.
+ */
+
+struct super_block *rust_helper_super_sync_global_first(void)
+{
+	return list_first_entry_or_null(&super_blocks, struct super_block,
+					s_list);
+}
+
+struct super_block *rust_helper_super_sync_global_next(struct super_block *sb)
+{
+	if (list_is_last(&sb->s_list, &super_blocks))
+		return NULL;
+	return list_next_entry(sb, s_list);
+}
+
+struct super_block *
+rust_helper_super_sync_type_first(struct file_system_type *type)
+{
+	return hlist_entry_safe(type->fs_supers.first, struct super_block,
+				s_instances);
+}
+
+struct super_block *rust_helper_super_sync_type_next(struct super_block *sb)
+{
+	return hlist_entry_safe(sb->s_instances.next, struct super_block,
+				s_instances);
+}
+
+void rust_helper_super_sync_lock_global(void)
+{
+	spin_lock(&sb_lock);
+}
+
+void rust_helper_super_sync_unlock_global(void)
+{
+	spin_unlock(&sb_lock);
+}
+
+bool rust_helper_super_sync_is_dying(struct super_block *sb)
+{
+	return super_flags(sb, SB_DYING);
+}
+
+bool rust_helper_super_sync_passive_get(struct super_block *sb)
+{
+	return refcount_inc_not_zero(&sb->s_passive);
+}
+
+bool rust_helper_super_sync_lock_shared(struct super_block *sb)
+{
+	return super_lock_shared(sb);
+}
+
+void rust_helper_super_sync_unlock_shared(struct super_block *sb)
+{
+	super_unlock_shared(sb);
+}
+
+void rust_helper_super_sync_put(struct super_block *sb)
+{
+	put_super(sb);
+}
+
+#endif /* CONFIG_RUST_SUPERBLOCK_SYNC_STATE */
+
 static void __iterate_supers(void (*f)(struct super_block *, void *), void *arg,
 			     enum super_iter_flags_t flags)
 {
@@ -1489,10 +1560,12 @@ static void __iterate_supers(void (*f)(struct super_block *, void *), void *arg,
 		put_super(p);
 }
 
+#ifndef CONFIG_RUST_SUPERBLOCK_SYNC_STATE
 void iterate_supers(void (*f)(struct super_block *, void *), void *arg)
 {
 	__iterate_supers(f, arg, 0);
 }
+#endif /* !CONFIG_RUST_SUPERBLOCK_SYNC_STATE */
 
 /**
  *	iterate_supers_type - call function for superblocks of given type
@@ -1503,6 +1576,7 @@ void iterate_supers(void (*f)(struct super_block *, void *), void *arg)
  *	Scans the superblock list and calls given function, passing it
  *	locked superblock and given argument.
  */
+#ifndef CONFIG_RUST_SUPERBLOCK_SYNC_STATE
 void iterate_supers_type(struct file_system_type *type,
 	void (*f)(struct super_block *, void *), void *arg)
 {
@@ -1535,6 +1609,7 @@ void iterate_supers_type(struct file_system_type *type,
 	if (p)
 		put_super(p);
 }
+#endif /* !CONFIG_RUST_SUPERBLOCK_SYNC_STATE */
 
 EXPORT_SYMBOL(iterate_supers_type);
 

@@ -841,6 +841,20 @@ completed closures. An open adapter is not counted as a direct native entry.
        the smpboot thread descriptor, and architecture bringup retain
        distinct composition state and call direct Rust entries rather than
        replacing a selected production symbol.
+   * - Superblock synchronization state (closed)
+     - ``sync_filesystem()``, ``iterate_supers()``,
+       ``iterate_supers_type()``, ``ksys_sync()``, and
+       ``emergency_sync()``.
+     - Wave 7 directly defines all five production entries. Rust owns
+       read-only admission, inode and metadata phase selection, filesystem
+       callback errors, block-device wait order, global and per-type
+       traversal, passive references, shared locks, callback dispatch,
+       emergency work ownership, rollback, and completion. Native, KASAN
+       Native, KCSAN, PREEMPT_RT, and Production C objects define none of the
+       entries and retain 27 narrow helpers. Fallback, non-direct KASAN, and
+       C-only retain all five complete C implementations.
+       ``sync_filesystem()`` and ``iterate_supers_type()`` keep ordinary
+       exports. The other three entries remain unexported.
    * - Inline signal-wakeup boundaries
      - Inline ``signal_wake_up()``, ``ptrace_signal_wake_up()``, and
        ``synchronize_group_exit()``.

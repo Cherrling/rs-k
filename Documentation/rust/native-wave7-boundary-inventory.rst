@@ -3649,3 +3649,83 @@ helpers and documented KUnit isolation form the complete new C boundary,
 Fallback, non-direct KASAN, and C-only retain complete implementations, and
 the symbol, disassembly, ABI, focused, adjacent, diagnostic, documentation,
 lint, and startup gates pass.
+
+Native superblock synchronization state
+---------------------------------------
+
+:doc:`native-wave7-superblock-sync-state` directly defines
+``sync_filesystem()``, ``iterate_supers()``, ``iterate_supers_type()``,
+``ksys_sync()``, and ``emergency_sync()``.
+
+Rust owns read-only admission, metadata and block-device phase order, callback
+error propagation, global and per-type traversal, passive-reference lifetime,
+shared-lock and callback order, emergency work lifecycle, rollback, and
+completion.
+``sync_filesystem()`` and ``iterate_supers_type()`` keep ordinary exports and
+the other three entries remain unexported.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - Superblock, filesystem-type, list, lock, reference, and callback layouts
+     - C ``fs/super.c``, ``fs/sync.c``, and shared kernel VFS layouts
+     - These structures hold retained list links, passive references, shared
+       locking state, filesystem callbacks, and operation tables. Rust needs
+       exact C ABI layouts to construct direct entries and traverse live
+       superblocks.
+     - object audits, global and per-type traversal cases, four-worker
+       concurrency, KASAN Native, KCSAN, PREEMPT_RT lockdep, startup, and
+       disassembly.
+   * - Superblock-list locking, passive references, and callback dispatch order
+     - C list and lock helpers in ``fs/super.c``
+     - The retained helpers expose only first and next traversal, the global
+       list lock, dying classification, passive acquisition, shared locking,
+       and release. Rust owns when each operation runs and orders callback
+       dispatch, reference transfer, and advancement.
+     - injected failures, iteration cases, four-worker traversal, KASAN
+       Native, KCSAN, PREEMPT_RT lockdep, adjacent VFS suites, and final
+       startup.
+   * - Writeback, block-device, workqueue, allocation, and diagnostic operations
+     - C helpers in ``fs/sync.c`` plus existing kernel writeback, block, and
+       workqueue interfaces
+     - These interfaces retain inode writeback, filesystem metadata callbacks,
+       block-device flush and wait operations, flusher wakeup, work
+       construction, scheduling, atomic allocation, and diagnostic output.
+       Rust owns phase selection, errors, ownership, and completion.
+     - read-only and writable cases, callback and block-device errors,
+       normal and emergency work cases, repeat, KASAN Native, KCSAN, PREEMPT_RT
+       lockdep, adjacent writeback and VFS suites, and final startup.
+   * - Complete fallback, 27 helpers, KUnit harness, and isolation
+     - C complete fallback and C-only bodies, 27 package helpers, the shared
+       KUnit harness, and six Rust controls
+     - Rust directly defines all five entries. C retains complete fallback and
+       C-only paths with explicit auditable bodies, exactly 27 helpers, and an
+       isolated KUnit suite.
+     - eight builds, strict frames, object and helper audits, KUnit isolation,
+       external-module probes, disassembly, focused and adjacent tests,
+       fallback and C-only tests, and negative record checks.
+
+Risk: A phase-order defect can skip or repeat inode or metadata work, reverse
+block-device wait behavior, downgrade a filesystem callback error, or return
+success before the final wait. A traversal defect can hold the global list
+lock while a callback runs, invoke a callback without the shared lock, retain
+a dying superblock, release the previous passive reference early, or advance
+from a freed node. An emergency defect can schedule an uninitialized work
+item, leak or double-free an allocation, resume after an injected failure, or
+publish completion before ownership transfer. A helper or fallback defect can
+hide an entry body, duplicate ownership, leak an export, or move a Rust-owned
+decision into C.
+
+Exit condition: Remove a row when Rust can own the named layout, list, lock,
+reference, callback, operation-table, writeback, block-device, workqueue,
+allocation, diagnostic, or fallback body without an opaque projection or
+unguarded shared access. This package exits only when Native, KASAN Native,
+KCSAN, PREEMPT_RT, and Production directly define all five entries, preserve
+the two ordinary exports, keep the 27 helpers and documented KUnit isolation
+as the complete new C boundary, retain complete Fallback, non-direct KASAN,
+and C-only implementations, and pass the symbol, disassembly, ABI, focused,
+adjacent, diagnostic, documentation, lint, and startup gates.

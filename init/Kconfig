@@ -4190,6 +4190,25 @@ config RUST_SUPERBLOCK_LIFECYCLE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_SUPERBLOCK_SYNC_STATE
+	bool "Rust implementation of superblock synchronization state"
+	depends on RUST
+	default y
+	help
+	  Use Rust to directly define single-superblock writeback,
+	  metadata and block-device synchronization, global and per-type
+	  superblock traversal, normal global synchronization, and emergency
+	  synchronization work lifecycle.
+
+	  Rust owns read-only admission, writeback and callback order, error
+	  propagation, superblock lock and reference ordering, rollback, and
+	  completion. C retains superblock and list layouts, locks, refcounts,
+	  writeback, block-device, workqueue, callback, diagnostic, and
+	  complete fallback implementations.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_VFSMOUNT_LIFECYCLE
 	bool "Rust implementation of vfsmount lifecycle"
 	depends on RUST
