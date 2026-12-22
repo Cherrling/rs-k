@@ -339,7 +339,7 @@ filters, wakeups, and control-group ownership state.
      - Complete
    * - ``socket-wake-state``
      - Socket wakeup selection, callback, and deferral state
-     - Pending
+     - Complete
    * - ``socket-cgroup-state``
      - Socket control-group ownership and transfer state
      - Pending

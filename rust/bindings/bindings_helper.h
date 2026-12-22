@@ -351,6 +351,7 @@
 #include <linux/socket-receive-queue-state-rust.h>
 #include <linux/socket-error-state-rust.h>
 #include <linux/socket-filter-state-rust.h>
+#include <linux/socket-wake-state-rust.h>
 #include <linux/socket-bind-connect-rust.h>
 #include <linux/socket-listen-accept-rust.h>
 #include <linux/socket-sendmsg-recvmsg-rust.h>

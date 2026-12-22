@@ -93,6 +93,7 @@
 #include <linux/socket-bind-connect-rust.h>
 #include <linux/socket-listen-accept-rust.h>
 #include <linux/socket-sendmsg-recvmsg-rust.h>
+#include <linux/socket-wake-state-rust.h>
 
 #include <linux/uaccess.h>
 #include <asm/unistd.h>
@@ -1599,6 +1600,8 @@ static int sock_fasync(int fd, struct file *filp, int on)
 
 /* This function may be called only under rcu_lock */
 
+#ifndef CONFIG_RUST_SOCKET_WAKE_STATE
+
 int sock_wake_async(struct socket_wq *wq, int how, int band)
 {
 	if (!wq || !wq->fasync_list)
@@ -1623,6 +1626,7 @@ call_kill:
 
 	return 0;
 }
+#endif /* !CONFIG_RUST_SOCKET_WAKE_STATE */
 EXPORT_SYMBOL(sock_wake_async);
 
 /**

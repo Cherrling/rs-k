@@ -4504,3 +4504,80 @@ exactly 34 helpers in C, retain complete Fallback, non-direct KASAN, and
 C-only implementations, and pass the symbol, disassembly, ABI, focused,
 adjacent, documentation, lint, startup, byte-comparison, negative-record, and
 package gates.
+
+Native socket wake state
+------------------------
+
+:doc:`native-wave7-socket-wake-state` directly defines
+``sock_def_wakeup()``, ``sock_def_error_report()``,
+``sock_def_readable()``, ``sock_def_write_space()``,
+``sock_def_write_space_wfree()``, ``sk_send_sigurg()``, and
+``sock_wake_async()``.
+
+Rust owns RCU scope, socket-wait observation, sleeper and active-wait tests,
+waitqueue selection, writeability admission, memory-barrier placement,
+asynchronous flag transitions, SIGIO and SIGURG selection, signal dispatch,
+and callback completion. The five default callbacks remain unexported.
+``sk_send_sigurg()`` and ``sock_wake_async()`` keep their ordinary exports.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - Socket, socket-wait, waitqueue, file, fasync, and signal layouts
+     - C shared kernel layouts and retained field access
+     - These structures hold socket ownership, waitqueue heads and flags,
+       asynchronous lists, file and signal targets, and RCU publication.
+       Rust needs these live objects to preserve wake, signal, and completion
+       semantics.
+     - object audits, default callbacks, write-space paths, SIGURG, async
+       flags, concurrency, and failure cases, KASAN Native, KCSAN,
+       PREEMPT_RT lockdep, startup, and disassembly.
+   * - RCU, waitqueue, writeability, barrier, flag, trace, and signal
+       primitives
+     - 19 helpers in ``net/core/sock.c``
+     - The retained helpers enter and exit RCU, observe socket and waitqueue
+       state, wake one of the retained waitqueue sets, test writeability and
+       active waiters, perform the post-atomic barrier, clear a wait flag,
+       emit the socket trace, and dispatch asynchronous signals. Rust owns
+       every admission, mask, signal, barrier, ordering, and completion
+       decision.
+     - callback trace order, write and SIGURG trace order, async flag
+       transitions, failure matrix, KASAN Native, KCSAN, PREEMPT_RT lockdep,
+       and startup.
+   * - Complete fallback, export metadata, KUnit harness, and isolation
+     - Complete C fallback and C-only bodies, two ordinary export
+       declarations, five unexported direct entries, the shared KUnit harness,
+       and eight Rust controls
+     - Rust directly defines all seven production entries. C retains complete
+       fallback and C-only bodies with exactly 19 helpers. The export
+       declarations remain in C metadata. Every helper and test control
+       remains unexported. No helper remains in ``net/socket.c``.
+     - eight builds, strict package frames, object and helper audits, KUnit
+       isolation, four external-module probes, disassembly, focused,
+       adjacent, fallback, concurrency, startup, and negative record checks.
+
+Risk: A wakeup defect can enter RCU too late, wake without a sleeper, choose
+the wrong waitqueue mask, omit a synchronous wake, or exit RCU before callback
+completion. An asynchronous defect can dispatch without a list, use the wrong
+signal or band, ignore a flag transition, or skip the no-space clear. A
+writeability defect can admit a full socket, compare the wrong memory total,
+place the barrier before publication, or observe the waitqueue outside the
+required RCU contract. A SIGURG defect can use an absent file, continue after
+dispatch failure, dispatch without the async flag, or read the wait object
+outside RCU. A helper or fallback defect can hide an entry body, duplicate a
+callback, leak an export, expose a helper or control, or move a wake or signal
+decision into C.
+
+Exit condition: Remove a row when Rust can own the named socket, waitqueue,
+file, signal, RCU, barrier, trace, flag, signal-dispatch, or fallback primitive
+without an opaque projection or unguarded shared access. This package exits
+only when Native, KASAN Native, KCSAN, PREEMPT_RT, and Production directly
+define all seven entries, preserve two ordinary exports and five unexported
+entries, retain exactly 19 helpers in C, retain complete Fallback, non-direct
+KASAN, and C-only implementations, and pass the symbol, disassembly, ABI,
+focused, adjacent, documentation, lint, startup, byte-comparison,
+negative-record, and package gates.

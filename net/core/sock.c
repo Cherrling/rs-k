@@ -141,6 +141,7 @@
 #include <linux/socket-memory-state-rust.h>
 #include <linux/socket-receive-queue-state-rust.h>
 #include <linux/socket-error-state-rust.h>
+#include <linux/socket-wake-state-rust.h>
 
 #include <linux/filter.h>
 #include <net/sock_reuseport.h>
@@ -161,9 +162,6 @@
 
 static DEFINE_MUTEX(proto_list_mutex);
 static LIST_HEAD(proto_list);
-
-static void sock_def_write_space_wfree(struct sock *sk, int wmem_alloc);
-static void sock_def_write_space(struct sock *sk);
 
 /**
  * sk_ns_capable - General socket capability test
@@ -5066,7 +5064,9 @@ void __receive_sock(struct file *file)
  *	Default Socket Callbacks
  */
 
-static void sock_def_wakeup(struct sock *sk)
+#ifndef CONFIG_RUST_SOCKET_WAKE_STATE
+
+void sock_def_wakeup(struct sock *sk)
 {
 	struct socket_wq *wq;
 
@@ -5077,7 +5077,7 @@ static void sock_def_wakeup(struct sock *sk)
 	rcu_read_unlock();
 }
 
-static void sock_def_error_report(struct sock *sk)
+void sock_def_error_report(struct sock *sk)
 {
 	struct socket_wq *wq;
 
@@ -5104,7 +5104,7 @@ void sock_def_readable(struct sock *sk)
 	rcu_read_unlock();
 }
 
-static void sock_def_write_space(struct sock *sk)
+void sock_def_write_space(struct sock *sk)
 {
 	struct socket_wq *wq;
 
@@ -5130,7 +5130,7 @@ static void sock_def_write_space(struct sock *sk)
  * for SOCK_RCU_FREE sockets under RCU read section and after putting
  * ->sk_wmem_alloc.
  */
-static void sock_def_write_space_wfree(struct sock *sk, int wmem_alloc)
+void sock_def_write_space_wfree(struct sock *sk, int wmem_alloc)
 {
 	/* Do not wake up a writer until he can make "significant"
 	 * progress.  --DaveM
@@ -5149,17 +5149,125 @@ static void sock_def_write_space_wfree(struct sock *sk, int wmem_alloc)
 	}
 }
 
-static void sock_def_destruct(struct sock *sk)
-{
-}
-
 void sk_send_sigurg(struct sock *sk)
 {
 	if (sk->sk_socket && sk->sk_socket->file)
 		if (send_sigurg(sk->sk_socket->file))
 			sk_wake_async(sk, SOCK_WAKE_URG, POLL_PRI);
 }
+
+#endif /* !CONFIG_RUST_SOCKET_WAKE_STATE */
 EXPORT_SYMBOL(sk_send_sigurg);
+
+#ifdef CONFIG_RUST_SOCKET_WAKE_STATE
+
+void rust_helper_socket_wake_rcu_read_lock(void)
+{
+	rcu_read_lock();
+}
+
+void rust_helper_socket_wake_rcu_read_unlock(void)
+{
+	rcu_read_unlock();
+}
+
+struct socket_wq *rust_helper_socket_wake_read_wq(const struct sock *sk)
+{
+	return rcu_dereference(sk->sk_wq);
+}
+
+bool rust_helper_socket_wake_has_sleeper(struct socket_wq *wq)
+{
+	return skwq_has_sleeper(wq);
+}
+
+bool rust_helper_socket_wake_wq_active(struct socket_wq *wq)
+{
+	/*
+	 * The write-memory completion path observes this waitqueue under RCU
+	 * after publishing the allocation subtraction.
+	 */
+	return wq && waitqueue_active(&wq->wait);
+}
+
+void rust_helper_socket_wake_all(struct socket_wq *wq)
+{
+	wake_up_interruptible_all(&wq->wait);
+}
+
+void rust_helper_socket_wake_poll(struct socket_wq *wq, u32 mask)
+{
+	wake_up_interruptible_poll(&wq->wait, mask);
+}
+
+void rust_helper_socket_wake_sync_poll(struct socket_wq *wq, u32 mask)
+{
+	wake_up_interruptible_sync_poll(&wq->wait, mask);
+}
+
+bool rust_helper_socket_wake_writeable(const struct sock *sk)
+{
+	return sock_writeable(sk);
+}
+
+bool rust_helper_socket_wake_writeable_wmem(const struct sock *sk,
+					    int wmem_alloc)
+{
+	return __sock_writeable(sk, wmem_alloc);
+}
+
+void rust_helper_socket_wake_after_atomic(void)
+{
+	/* Pair the prior refcount subtraction with the waitqueue observation. */
+	smp_mb__after_atomic();
+}
+
+void rust_helper_socket_wake_trace_data_ready(struct sock *sk)
+{
+	trace_sk_data_ready(sk);
+}
+
+bool rust_helper_socket_wake_async_enabled(const struct sock *sk)
+{
+	return sock_flag(sk, SOCK_FASYNC);
+}
+
+bool rust_helper_socket_wake_has_fasync(const struct socket_wq *wq)
+{
+	return wq && wq->fasync_list;
+}
+
+bool rust_helper_socket_wake_waitdata_bit(const struct socket_wq *wq)
+{
+	return test_bit(SOCKWQ_ASYNC_WAITDATA, &wq->flags);
+}
+
+bool rust_helper_socket_wake_test_clear_nospace(struct socket_wq *wq)
+{
+	return test_and_clear_bit(SOCKWQ_ASYNC_NOSPACE, &wq->flags);
+}
+
+void rust_helper_socket_wake_kill_fasync(struct socket_wq *wq, int signal,
+					 int band)
+{
+	kill_fasync(&wq->fasync_list, signal, band);
+}
+
+struct file *rust_helper_socket_wake_socket_file(const struct sock *sk)
+{
+	return sk->sk_socket ? sk->sk_socket->file : NULL;
+}
+
+bool rust_helper_socket_wake_send_sigurg(struct file *file)
+{
+	return file && send_sigurg(file);
+}
+
+#endif /* CONFIG_RUST_SOCKET_WAKE_STATE */
+
+static void sock_def_destruct(struct sock *sk)
+{
+}
 
 void sk_reset_timer(struct sock *sk, struct timer_list* timer,
 		    unsigned long expires)

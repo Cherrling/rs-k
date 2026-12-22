@@ -997,6 +997,21 @@ completed closures. An open adapter is not counted as a direct native entry.
        C implementations. ``sk_filter_trim_cap()`` keeps its ordinary export,
        ``sk_attach_filter()`` and ``sk_detach_filter()`` keep their GPL-only
        exports, and the other seven entries remain unexported.
+   * - Socket wake state (closed)
+     - ``sock_def_wakeup()``, ``sock_def_error_report()``,
+       ``sock_def_readable()``, ``sock_def_write_space()``,
+       ``sock_def_write_space_wfree()``, ``sk_send_sigurg()``, and
+       ``sock_wake_async()``.
+     - Wave 7 directly defines all seven production entries. Rust owns RCU
+       scope, socket-wait observation, sleeper and active-wait tests,
+       waitqueue selection, writeability admission, memory-barrier placement,
+       asynchronous flag transitions, SIGIO and SIGURG selection, signal
+       dispatch, and callback completion. Native, KASAN Native, KCSAN,
+       PREEMPT_RT, and Production C objects define none of the entries and
+       retain 19 narrow helpers in ``net/core/sock.c``. Fallback, non-direct
+       KASAN, and C-only retain all seven complete C implementations.
+       ``sk_send_sigurg()`` and ``sock_wake_async()`` keep their ordinary
+       exports while the five callback entries remain unexported.
    * - Inline signal-wakeup boundaries
      - Inline ``signal_wake_up()``, ``ptrace_signal_wake_up()``, and
        ``synchronize_group_exit()``.

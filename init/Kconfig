@@ -3911,6 +3911,23 @@ config RUST_SOCKET_FILTER_STATE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_SOCKET_WAKE_STATE
+	bool "Rust implementation of socket wakeup state"
+	depends on RUST
+	default y
+	help
+	  Use Rust to directly define default socket state, error, readable,
+	  and write-space callbacks, write-space completion, urgent signal
+	  dispatch, and asynchronous wake selection.
+
+	  Shared socket, socket-wait, wait-queue, wait-entry, file, signal,
+	  and asynchronous-notification layouts remain in C. C also retains
+	  waitqueue, RCU, signal, callback, tracing, and complete fallback
+	  primitives.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_TASK_WORK
 	bool "Rust implementation of task work queues"
 	depends on RUST

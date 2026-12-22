@@ -24778,6 +24778,7 @@ F:	Documentation/rust/native-wave7-socket-error-state.rst
 F:	Documentation/rust/native-wave7-socket-filter-state.rst
 F:	Documentation/rust/native-wave7-socket-memory-state.rst
 F:	Documentation/rust/native-wave7-socket-receive-queue-state.rst
+F:	Documentation/rust/native-wave7-socket-wake-state.rst
 F:	Documentation/rust/native-wave7-fsnotify-group-state.rst
 F:	Documentation/rust/native-wave7-inode-shrink-state.rst
 F:	Documentation/rust/native-wave7-kthread-lifecycle-state.rst
@@ -24819,6 +24820,7 @@ F:	include/linux/socket-error-state-rust.h
 F:	include/linux/socket-filter-state-rust.h
 F:	include/linux/socket-memory-state-rust.h
 F:	include/linux/socket-receive-queue-state-rust.h
+F:	include/linux/socket-wake-state-rust.h
 F:	include/linux/fsnotify-group-state-rust.h
 F:	include/linux/inode-shrink-state-rust.h
 F:	include/linux/pipe-buffer-state-rust.h
@@ -24971,6 +24973,7 @@ F:	lib/tests/socket_error_state_kunit.c
 F:	lib/tests/socket_filter_state_kunit.c
 F:	lib/tests/socket_memory_state_kunit.c
 F:	lib/tests/socket_receive_queue_state_kunit.c
+F:	lib/tests/socket_wake_state_kunit.c
 F:	lib/tests/fsnotify_group_state_kunit.c
 F:	lib/tests/inode_shrink_state_kunit.c
 F:	lib/tests/pipe_buffer_state_kunit.c

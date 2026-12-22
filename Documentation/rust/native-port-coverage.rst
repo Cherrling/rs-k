@@ -14939,6 +14939,62 @@ Native socket filter state
   hide an entry body, duplicate ownership, change an export class, expose a
   control, or move a policy decision into C.
 
+Native socket wake state
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-wave7-socket-wake-state`.
+
+  Rust directly defines ``sock_def_wakeup()``,
+  ``sock_def_error_report()``, ``sock_def_readable()``,
+  ``sock_def_write_space()``, ``sock_def_write_space_wfree()``,
+  ``sk_send_sigurg()``, and ``sock_wake_async()``. Rust owns RCU scope,
+  socket-wait observation, sleeper and active-wait tests, waitqueue selection,
+  writeability admission, memory-barrier placement, asynchronous flag
+  transitions, SIGIO and SIGURG selection, signal dispatch, and callback
+  completion. C retains socket, socket-wait, waitqueue, file, signal, and
+  asynchronous-notification layouts, plus RCU, waitqueue, barrier,
+  writeability, trace, socket flag, signal, and asynchronous-dispatch
+  primitives. This package adds 19 narrow helpers and eight Rust KUnit
+  controls.
+
+  Native, KASAN Native, KCSAN, PREEMPT_RT, and Production Rust objects define
+  all seven entries. Their C objects define none of the entries and retain
+  exactly 19 helpers in ``net/core/sock.c`` and none in ``net/socket.c``.
+  Fallback, non-direct KASAN, and C-only retain all seven complete
+  implementations and no package helpers. C-only has no Rust migration
+  object. ``sk_send_sigurg()`` and ``sock_wake_async()`` keep their ordinary
+  exports. The other five entries, all 19 helpers, and eight controls remain
+  unexported.
+
+  Test: Native, KASAN Native, KCSAN, and PREEMPT_RT with lockdep pass 80
+  focused cases across eight SMP1 and SMP4 starts without a failure, skip,
+  or runtime diagnostic. KCSAN runs with ``nohz=off``. Temporary fallback,
+  C-only, and non-direct KASAN configurations pass 36 common cases across six
+  starts. The final adjacent SMP4 image 39 displays 37 visible suites, reports
+  pass totals for 26 suites, contains 618 passing case instances, and passes
+  the socket-filter suite 13/13 and socket-wake suite 10/10 without a failure
+  or skip. Common cases cover callback assignment, asynchronous flags,
+  default wakeups, write-space and write-memory paths, SIGURG, and four-worker
+  concurrency. Native cases cover direct entry observation, a seven-entry by
+  two-stage failure matrix, callback trace order, and write and SIGURG trace
+  order. KASAN and KASAN Native pass strict 2048-byte package frame checks,
+  and rebuilt objects match final-image objects byte for byte. All 16 final
+  startup checks reach only the expected missing-root panic. Eight final
+  builds, four external-module ABI probes, and the object, helper, export,
+  KUnit-isolation, and disassembly audits pass.
+
+  Risk: A wakeup defect can enter RCU too late, wake without a sleeper, choose
+  the wrong waitqueue mask, omit a synchronous wake, or exit RCU too early. An
+  asynchronous defect can dispatch without an asynchronous list, use the wrong
+  signal or band, ignore a set or clear flag, or skip the no-space transition.
+  A writeability defect can admit a full socket, compare the wrong memory
+  total, place the barrier before publication, or observe the waitqueue
+  outside the required RCU contract. A SIGURG defect can use an absent file,
+  continue after dispatch failure, dispatch without the async flag, or read
+  the wait object outside RCU. A helper or fallback defect can hide an entry
+  body, duplicate a callback, change an export class, expose a control, or
+  move a wake or signal decision into C.
+
 Pending inventory
 -----------------
 

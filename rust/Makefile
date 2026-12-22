@@ -4409,6 +4409,27 @@ rust_unexported_symbols += \
 	rust_socket_filter_test_trace_count \
 	rust_socket_filter_test_trace_at
 
+# Preserve the ordinary export classes of native socket-wake entries.
+rust_non_gpl_exports += \
+	sk_send_sigurg \
+	sock_wake_async
+
+# Keep default socket-wake callbacks and controls unexported.
+rust_unexported_symbols += \
+	sock_def_wakeup \
+	sock_def_error_report \
+	sock_def_readable \
+	sock_def_write_space \
+	sock_def_write_space_wfree \
+	rust_socket_wake_test_reset \
+	rust_socket_wake_test_scope \
+	rust_socket_wake_test_capture \
+	rust_socket_wake_test_fail_next \
+	rust_socket_wake_test_failure_count \
+	rust_socket_wake_test_count \
+	rust_socket_wake_test_trace_count \
+	rust_socket_wake_test_trace_at
+
 # Preserve the module-restricted GPL metadata of the native NUMA lookup.
 rust_c_gpl_exports += \
 	get_task_policy
