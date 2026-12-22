@@ -311,7 +311,7 @@ notification groups, pipe buffers, filesystem context, and poll/select state.
      - Poll and select wait registration, readiness, and timeout state
      - Complete
 
-The Stage H gate runs after all six packages complete.
+The integrated Stage H gate is recorded in :doc:`native-wave7-stage-h`.
 
 Stage I: socket core
 --------------------
