@@ -138,6 +138,7 @@
 #include <linux/sock_diag.h>
 #include <linux/socket-option-state-rust.h>
 #include <linux/socket-lifecycle-rust.h>
+#include <linux/socket-memory-state-rust.h>
 
 #include <linux/filter.h>
 #include <net/sock_reuseport.h>
@@ -4388,6 +4389,7 @@ EXPORT_SYMBOL(sk_wait_data);
  *	whether or not to raise allocated through sk_under_memory_pressure() or
  *	its variants.
  */
+#ifndef CONFIG_RUST_SOCKET_MEMORY_STATE
 int __sk_mem_raise_allocated(struct sock *sk, int size, int amt, int kind)
 {
 	bool memcg_enabled = false, charged = false;
@@ -4495,6 +4497,7 @@ suppress_allocation:
 
 	return 0;
 }
+#endif /* !CONFIG_RUST_SOCKET_MEMORY_STATE */
 
 /**
  *	__sk_mem_schedule - increase sk_forward_alloc and memory_allocated
@@ -4506,6 +4509,7 @@ suppress_allocation:
  *	rmem allocation. This function assumes that protocols which have
  *	memory_pressure use sk_wmem_queued as write buffer accounting.
  */
+#ifndef CONFIG_RUST_SOCKET_MEMORY_STATE
 int __sk_mem_schedule(struct sock *sk, int size, int kind)
 {
 	int ret, amt = sk_mem_pages(size);
@@ -4516,6 +4520,7 @@ int __sk_mem_schedule(struct sock *sk, int size, int kind)
 		sk_forward_alloc_add(sk, -(amt << PAGE_SHIFT));
 	return ret;
 }
+#endif /* !CONFIG_RUST_SOCKET_MEMORY_STATE */
 EXPORT_SYMBOL(__sk_mem_schedule);
 
 /**
@@ -4525,6 +4530,7 @@ EXPORT_SYMBOL(__sk_mem_schedule);
  *
  *	Similar to __sk_mem_reclaim(), but does not update sk_forward_alloc
  */
+#ifndef CONFIG_RUST_SOCKET_MEMORY_STATE
 void __sk_mem_reduce_allocated(struct sock *sk, int amount)
 {
 	if (mem_cgroup_sk_enabled(sk))
@@ -4539,20 +4545,24 @@ void __sk_mem_reduce_allocated(struct sock *sk, int amount)
 	    (sk_memory_allocated(sk) < sk_prot_mem_limits(sk, 0)))
 		sk_leave_memory_pressure(sk);
 }
+#endif /* !CONFIG_RUST_SOCKET_MEMORY_STATE */
 
 /**
  *	__sk_mem_reclaim - reclaim sk_forward_alloc and memory_allocated
  *	@sk: socket
  *	@amount: number of bytes (rounded down to a PAGE_SIZE multiple)
  */
+#ifndef CONFIG_RUST_SOCKET_MEMORY_STATE
 void __sk_mem_reclaim(struct sock *sk, int amount)
 {
 	amount >>= PAGE_SHIFT;
 	sk_forward_alloc_add(sk, -(amount << PAGE_SHIFT));
 	__sk_mem_reduce_allocated(sk, amount);
 }
+#endif /* !CONFIG_RUST_SOCKET_MEMORY_STATE */
 EXPORT_SYMBOL(__sk_mem_reclaim);
 
+#ifndef CONFIG_RUST_SOCKET_MEMORY_STATE
 void __sk_charge(struct sock *sk, gfp_t gfp)
 {
 	int amt;
@@ -4570,6 +4580,198 @@ void __sk_charge(struct sock *sk, gfp_t gfp)
 
 	kmem_cache_charge(sk, gfp);
 }
+#endif /* !CONFIG_RUST_SOCKET_MEMORY_STATE */
+
+#ifdef CONFIG_RUST_SOCKET_MEMORY_STATE
+
+#ifdef CONFIG_SOCKET_MEMORY_STATE_KUNIT_TEST
+static int socket_memory_state_test_memcg_present = -1;
+static int socket_memory_state_test_memcg_enabled = -1;
+static int socket_memory_state_test_memcg_charge = -1;
+static unsigned int socket_memory_state_test_force_charges;
+
+void socket_memory_state_test_reset_memcg(void)
+{
+	socket_memory_state_test_memcg_present = -1;
+	socket_memory_state_test_memcg_enabled = -1;
+	socket_memory_state_test_memcg_charge = -1;
+	socket_memory_state_test_force_charges = 0;
+}
+
+void socket_memory_state_test_set_memcg(bool present, bool enabled,
+					bool charge_result)
+{
+	socket_memory_state_test_memcg_present = present;
+	socket_memory_state_test_memcg_enabled = enabled;
+	socket_memory_state_test_memcg_charge = charge_result;
+}
+
+unsigned int socket_memory_state_test_force_charge_count(void)
+{
+	return socket_memory_state_test_force_charges;
+}
+#endif /* CONFIG_SOCKET_MEMORY_STATE_KUNIT_TEST */
+
+bool rust_helper_socket_memory_bypass(const struct sock *sk)
+{
+	return sk->sk_bypass_prot_mem;
+}
+
+bool rust_helper_socket_memory_memcg_enabled(const struct sock *sk)
+{
+#ifdef CONFIG_SOCKET_MEMORY_STATE_KUNIT_TEST
+	if (socket_memory_state_test_memcg_present >= 0)
+		return socket_memory_state_test_memcg_present &&
+		       socket_memory_state_test_memcg_enabled;
+#endif
+	return mem_cgroup_sk_enabled(sk);
+}
+
+bool rust_helper_socket_memory_memcg_present(const struct sock *sk)
+{
+#ifdef CONFIG_SOCKET_MEMORY_STATE_KUNIT_TEST
+	if (socket_memory_state_test_memcg_present >= 0)
+		return socket_memory_state_test_memcg_present;
+#endif
+	return !!mem_cgroup_from_sk(sk);
+}
+
+bool rust_helper_socket_memory_memcg_charge(const struct sock *sk,
+					    unsigned int amount, gfp_t gfp)
+{
+#ifdef CONFIG_SOCKET_MEMORY_STATE_KUNIT_TEST
+	if (socket_memory_state_test_memcg_present >= 0) {
+		if (gfp & __GFP_NOFAIL)
+			socket_memory_state_test_force_charges++;
+		return socket_memory_state_test_memcg_charge;
+	}
+#endif
+	return mem_cgroup_sk_charge(sk, amount, gfp);
+}
+
+void rust_helper_socket_memory_memcg_uncharge(const struct sock *sk,
+					      unsigned int amount)
+{
+#ifdef CONFIG_SOCKET_MEMORY_STATE_KUNIT_TEST
+	if (socket_memory_state_test_memcg_present >= 0)
+		return;
+#endif
+	mem_cgroup_sk_uncharge(sk, amount);
+}
+
+gfp_t rust_helper_socket_memory_charge_gfp(void)
+{
+	return gfp_memcg_charge();
+}
+
+void rust_helper_socket_memory_kmem_cache_charge(struct sock *sk, gfp_t gfp)
+{
+	kmem_cache_charge(sk, gfp);
+}
+
+void rust_helper_socket_memory_allocated_add(const struct sock *sk, int amount)
+{
+	sk_memory_allocated_add(sk, amount);
+}
+
+void rust_helper_socket_memory_allocated_sub(const struct sock *sk, int amount)
+{
+	sk_memory_allocated_sub(sk, amount);
+}
+
+long rust_helper_socket_memory_allocated(const struct sock *sk)
+{
+	return sk_memory_allocated(sk);
+}
+
+long rust_helper_socket_memory_limit(const struct sock *sk, int index)
+{
+	return sk_prot_mem_limits(sk, index);
+}
+
+u64 rust_helper_socket_memory_sockets_allocated(const struct sock *sk)
+{
+	return sk_sockets_allocated_read_positive((struct sock *)sk);
+}
+
+void rust_helper_socket_memory_enter_pressure(struct sock *sk)
+{
+	sk_enter_memory_pressure(sk);
+}
+
+void rust_helper_socket_memory_leave_pressure(struct sock *sk)
+{
+	sk_leave_memory_pressure(sk);
+}
+
+bool rust_helper_socket_memory_has_pressure(const struct sock *sk)
+{
+	return sk_has_memory_pressure(sk);
+}
+
+bool rust_helper_socket_memory_under_global_pressure(const struct sock *sk)
+{
+	return sk_under_global_memory_pressure(sk);
+}
+
+int rust_helper_socket_memory_rmem_alloc(const struct sock *sk)
+{
+	return atomic_read(&sk->sk_rmem_alloc);
+}
+
+int rust_helper_socket_memory_wmem_queued(const struct sock *sk)
+{
+	return READ_ONCE(sk->sk_wmem_queued);
+}
+
+int rust_helper_socket_memory_wmem_alloc(const struct sock *sk)
+{
+	return refcount_read(&sk->sk_wmem_alloc);
+}
+
+int rust_helper_socket_memory_sndbuf(const struct sock *sk)
+{
+	return READ_ONCE(sk->sk_sndbuf);
+}
+
+int rust_helper_socket_memory_forward_alloc(const struct sock *sk)
+{
+	return READ_ONCE(sk->sk_forward_alloc);
+}
+
+int rust_helper_socket_memory_wmem0(const struct sock *sk)
+{
+	return sk_get_wmem0(sk, sk->sk_prot);
+}
+
+int rust_helper_socket_memory_rmem0(const struct sock *sk)
+{
+	return sk_get_rmem0(sk, sk->sk_prot);
+}
+
+int rust_helper_socket_memory_type(const struct sock *sk)
+{
+	return sk->sk_type;
+}
+
+void rust_helper_socket_memory_forward_alloc_add(struct sock *sk, int amount)
+{
+	sk_forward_alloc_add(sk, amount);
+}
+
+void rust_helper_socket_memory_moderate_sndbuf(struct sock *sk)
+{
+	sk_stream_moderate_sndbuf(sk);
+}
+
+void rust_helper_socket_memory_trace_limit(const struct sock *sk,
+					   long allocated, int kind)
+{
+	trace_sock_exceed_buf_limit((struct sock *)sk, sk->sk_prot, allocated,
+				    kind);
+}
+
+#endif /* CONFIG_RUST_SOCKET_MEMORY_STATE */
 
 int sk_set_peek_off(struct sock *sk, int val)
 {

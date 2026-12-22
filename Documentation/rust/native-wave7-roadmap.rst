@@ -327,7 +327,7 @@ filters, wakeups, and control-group ownership state.
      - Status
    * - ``socket-memory-state``
      - Socket memory accounting and pressure admission state
-     - Pending
+     - Complete
    * - ``socket-receive-queue-state``
      - Receive-queue insertion, coalescing, and purge state
      - Pending

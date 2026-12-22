@@ -3837,6 +3837,26 @@ config RUST_POLL_SELECT_STATE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_SOCKET_MEMORY_STATE
+	bool "Rust implementation of socket memory state"
+	depends on RUST
+	default y
+	help
+	  Use Rust to directly define socket memory accounting and
+	  pressure admission, including byte-to-page conversion, soft,
+	  pressure, and hard limits, minimum-buffer guarantees, global
+	  pressure fairness, stream send-buffer moderation, forced
+	  admission, memcg admission and rollback, bypass accounting,
+	  forward-allocation rollback, and reclaim order.
+
+	  Shared socket and protocol layouts remain in C. C also retains
+	  per-CPU accounting, memcg charge and uncharge, slab charge,
+	  pressure callbacks, narrow field access, tracing, and complete
+	  fallback implementations.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_TASK_WORK
 	bool "Rust implementation of task work queues"
 	depends on RUST

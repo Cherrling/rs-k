@@ -290,6 +290,7 @@ more details.
     native-wave7-fs-context-state
     native-wave7-poll-select-state
     native-wave7-stage-h
+    native-wave7-socket-memory-state
     native-wave7-roadmap
     native-wave6-seccomp-filter-state
     native-wave6-swap-slot-state

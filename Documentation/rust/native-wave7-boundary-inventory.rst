@@ -4183,3 +4183,81 @@ three unexported direct classes, keep all 11 bridges unexported, retain
 exactly 60 helpers in C, retain complete Fallback, non-direct KASAN, and
 C-only implementations, and pass the symbol, disassembly, ABI, focused,
 adjacent, documentation, lint, and startup gates.
+
+Native socket memory state
+--------------------------
+
+:doc:`native-wave7-socket-memory-state` directly defines
+``__sk_mem_raise_allocated()``, ``__sk_mem_schedule()``,
+``__sk_mem_reduce_allocated()``, ``__sk_mem_reclaim()``, and
+``__sk_charge()``.
+
+Rust owns byte-to-page rounding, limit thresholds, minimum buffers,
+global-pressure fairness, stream moderation, forced admission, memcg
+admission and rollback, bypass accounting, forward-allocation rollback, and
+reduction and reclaim order.
+``__sk_mem_schedule()`` and ``__sk_mem_reclaim()`` keep their existing
+ordinary exports.
+The other three direct entries remain unexported.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - Socket, protocol, atomic, per-CPU, accounting, memcg, slab, tracepoint,
+       and shared limit layouts
+     - C ``net/core/sock.c`` and shared kernel layouts
+     - These structures hold socket identity, protocol callbacks and limits,
+       atomic and per-CPU accounting totals, forward allocation, memcg
+       ownership, slab charge state, pressure bits, buffer counters, and the
+       tracepoint contract. Rust needs the live state to preserve accounting
+       and pressure semantics.
+     - object audits, accounting, limits, minimum-buffer, fairness, moderation,
+       bypass, forced-charge, concurrency, and failure cases, KASAN Native,
+       KCSAN, PREEMPT_RT lockdep, startup, and disassembly.
+   * - Accounting, pressure, memcg, slab, field-access, and diagnostic
+       primitives
+     - 27 helpers in ``net/core/sock.c``
+     - The retained helpers observe socket and protocol state, perform per-CPU
+       allocation and forward-allocation updates, invoke pressure callbacks,
+       charge and uncharge memcg and slab storage, moderate buffers, and emit
+       the limit trace. Rust owns admission, threshold selection, ordering,
+       rollback, and completion.
+     - accounting, limit, fairness, moderation, forced-charge, rollback,
+       failure matrix, KASAN Native, KCSAN, PREEMPT_RT lockdep, and startup.
+   * - Complete fallback, export metadata, KUnit harness, and isolation
+     - Complete C fallback and C-only bodies, two ordinary export declarations,
+       the shared KUnit harness, and eight Rust controls
+     - Rust directly defines all five production entries. C retains complete
+       fallback and C-only paths with explicit auditable bodies and exactly 27
+       helpers. The two ordinary exports remain in C metadata and the three
+       other entries remain unexported.
+     - eight builds, strict package frames, object and helper audits, KUnit
+       isolation, five external-module probes, disassembly, focused, adjacent,
+       fallback, and concurrency tests, and negative record checks.
+
+Risk: A limit defect can select the wrong threshold, clear or publish
+pressure in the wrong order, suppress a minimum-buffer allocation, accept an
+allocation above the hard limit, or give the wrong socket the
+global-pressure fair share. A rollback defect can leave per-CPU allocation
+charged, fail to reverse memcg charging, remove the wrong forward-allocation
+bytes, or report success after suppression. A moderation or charge defect can
+evaluate the wrong socket type, skip forced charging, use the wrong rounding
+or flags, or invoke slab post-charge before memcg charging. A decrease or
+reclaim defect can uncharge a bypassed socket, remove an unrounded amount,
+clear pressure too early, or skip the direct reduce entry. A helper or
+fallback defect can hide an entry body, duplicate ownership, leak an export,
+expose a helper or test control, or move a Rust-owned decision into C.
+
+Exit condition: Remove a row when Rust can own the named layout, atomic
+accounting, per-CPU total, memcg charge, slab charge, pressure callback,
+field-access, trace, or fallback body without an opaque projection or
+unguarded shared access. This package exits only when Native, KASAN Native,
+KCSAN, PREEMPT_RT, and Production directly define all five entries, preserve
+the two ordinary and three unexported direct classes, retain exactly 27
+helpers in C, retain complete Fallback, non-direct KASAN, and C-only
+implementations, and pass the symbol, disassembly, ABI, focused, adjacent,
+documentation, lint, startup, and package gates.

@@ -935,6 +935,20 @@ completed closures. An open adapter is not counted as a direct native entry.
        and every C syscall path. ``poll_initwait()`` and ``poll_freewait()``
        keep their ordinary exports through C metadata. The other three remain
        unexported.
+   * - Socket memory state (closed)
+     - ``__sk_mem_raise_allocated()``, ``__sk_mem_schedule()``,
+       ``__sk_mem_reduce_allocated()``, ``__sk_mem_reclaim()``, and
+       ``__sk_charge()``.
+     - Wave 7 directly defines all five production entries. Rust owns
+       byte-to-page rounding, limit thresholds, minimum buffers,
+       global-pressure fairness, stream moderation, forced admission, memcg
+       admission and rollback, bypass accounting, forward-allocation rollback,
+       and reduction and reclaim order. Native, KASAN Native, KCSAN,
+       PREEMPT_RT, and Production C objects define none of the entries and
+       retain 27 narrow helpers. Fallback, non-direct KASAN, and C-only retain
+       all five complete C implementations. ``__sk_mem_schedule()`` and
+       ``__sk_mem_reclaim()`` keep their ordinary exports through C metadata.
+       The other three remain unexported.
    * - Inline signal-wakeup boundaries
      - Inline ``signal_wake_up()``, ``ptrace_signal_wake_up()``, and
        ``synchronize_group_exit()``.

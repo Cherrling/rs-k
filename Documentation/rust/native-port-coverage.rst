@@ -14708,6 +14708,59 @@ Native poll and select state
   stale arguments, omit deadline presence, or install the wrong restart
   result.
 
+Native socket memory state
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-wave7-socket-memory-state`.
+
+  Rust directly defines ``__sk_mem_raise_allocated()``,
+  ``__sk_mem_schedule()``, ``__sk_mem_reduce_allocated()``,
+  ``__sk_mem_reclaim()``, and ``__sk_charge()``. Rust owns byte-to-page
+  rounding, limit thresholds, minimum buffers, global-pressure fairness,
+  stream moderation, forced admission, memcg admission and rollback, bypass
+  accounting, forward-allocation rollback, and reduction and reclaim order.
+  C retains socket and protocol layouts, atomic and per-CPU accounting, memcg
+  and slab charging, pressure callbacks, field access, tracing, export
+  metadata, and complete fallback bodies. This package adds 27 narrow helpers
+  in ``net/core/sock.c`` and eight Rust KUnit controls.
+
+  Native, KASAN Native, KCSAN, PREEMPT_RT, and Production Rust objects define
+  all five entries. Their C objects define none of the entries and retain
+  exactly 27 helpers. Fallback, non-direct KASAN, and C-only retain all five
+  complete implementations and no package helpers. C-only has no Rust
+  migration object. ``__sk_mem_schedule()`` and ``__sk_mem_reclaim()`` keep
+  their ordinary exports through C metadata. ``__sk_mem_raise_allocated()``,
+  ``__sk_mem_reduce_allocated()``, and ``__sk_charge()`` remain unexported.
+
+  Test: Native, KASAN Native, KCSAN, and PREEMPT_RT with lockdep pass 88
+  focused cases across eight SMP1 and SMP4 starts without a failure, skip, or
+  runtime diagnostic. Temporary fallback, C-only, and non-direct KASAN
+  configurations pass 48 common cases across six starts. The final adjacent
+  SMP4 start displays 34 visible suites and contains 581 passing case
+  instances, with no failure, skip, or runtime diagnostic. The common cases
+  cover schedule and reclaim rounding, limit transitions, minimum buffers,
+  global fairness, stream moderation, bypass accounting, forced charging,
+  accounting transitions, rollback, and four-worker concurrency. The native
+  five-entry by two-stage failure matrix proves rollback before unsafe state
+  changes. KASAN and KASAN Native pass strict 2048-byte package frame checks,
+  and rebuilt objects match their final-image objects byte for byte. All 16
+  final startup checks reach only the expected missing-root panic. Eight final
+  builds, Native focused and complete Production Clippy, full Rustdoc, object,
+  helper, ordinary-export, KUnit-isolation, five external-module ABI probes,
+  disassembly, full static checks, and seven negative gate checks pass.
+  Evidence is recorded in :doc:`native-wave7-socket-memory-state`.
+
+  Risk: A limit defect can choose the wrong threshold, publish pressure out of
+  order, suppress a minimum-buffer allocation, accept an allocation over the
+  hard limit, or calculate the wrong fair share. A rollback defect can leave
+  per-CPU allocation charged, reverse memcg charging incorrectly, remove the
+  wrong forward bytes, or return success after suppression. A moderation or
+  charge defect can use the wrong socket type, rounding, or flags, skip forced
+  charging, or run slab post-charge before memcg charging. A decrease, reclaim,
+  helper, or fallback defect can change bypassed accounting, round in the
+  wrong direction, skip pressure recovery, duplicate ownership, leak an
+  export, expose a helper or test control, or hide an entry body.
+
 Pending inventory
 -----------------
 

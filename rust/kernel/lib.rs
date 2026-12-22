@@ -251,6 +251,8 @@ mod pipe_buffer_state;
 mod fs_context_state;
 #[cfg(CONFIG_RUST_POLL_SELECT_STATE)]
 mod poll_select_state;
+#[cfg(CONFIG_RUST_SOCKET_MEMORY_STATE)]
+mod socket_memory_state;
 pub mod faux;
 #[cfg(CONFIG_RUST_FDTABLE_LIFECYCLE)]
 mod fdtable_lifecycle;

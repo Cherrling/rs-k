@@ -4323,6 +4323,25 @@ rust_unexported_symbols += \
 	rust_poll_select_test_trace_count \
 	rust_poll_select_test_trace_at
 
+# Preserve the ordinary export class of native socket-memory entries.
+rust_non_gpl_exports += \
+	__sk_mem_schedule \
+	__sk_mem_reclaim
+
+# Keep native socket-memory entries and controls unexported.
+rust_unexported_symbols += \
+	__sk_mem_raise_allocated \
+	__sk_mem_reduce_allocated \
+	__sk_charge \
+	rust_socket_memory_test_reset \
+	rust_socket_memory_test_scope \
+	rust_socket_memory_test_capture \
+	rust_socket_memory_test_fail_next \
+	rust_socket_memory_test_failure_count \
+	rust_socket_memory_test_count \
+	rust_socket_memory_test_trace_count \
+	rust_socket_memory_test_trace_at
+
 # Preserve the module-restricted GPL metadata of the native NUMA lookup.
 rust_c_gpl_exports += \
 	get_task_policy

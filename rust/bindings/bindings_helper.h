@@ -347,6 +347,7 @@
 #include <linux/send-signal-rust.h>
 #include <linux/socket-lifecycle-rust.h>
 #include <linux/socket-option-state-rust.h>
+#include <linux/socket-memory-state-rust.h>
 #include <linux/socket-bind-connect-rust.h>
 #include <linux/socket-listen-accept-rust.h>
 #include <linux/socket-sendmsg-recvmsg-rust.h>
@@ -466,6 +467,7 @@ const gfp_t RUST_CONST_HELPER_GFP_KERNEL = GFP_KERNEL;
 const gfp_t RUST_CONST_HELPER_GFP_KERNEL_ACCOUNT = GFP_KERNEL_ACCOUNT;
 const gfp_t RUST_CONST_HELPER_GFP_NOWAIT = GFP_NOWAIT;
 const gfp_t RUST_CONST_HELPER___GFP_ZERO = __GFP_ZERO;
+const gfp_t RUST_CONST_HELPER_SOCKET_MEMORY_GFP_NOFAIL = __GFP_NOFAIL;
 const gfp_t RUST_CONST_HELPER___GFP_HIGHMEM = ___GFP_HIGHMEM;
 const gfp_t RUST_CONST_HELPER___GFP_NOWARN = ___GFP_NOWARN;
 #ifdef CONFIG_RUST_RWSEM
