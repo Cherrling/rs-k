@@ -306,7 +306,7 @@ notification groups, pipe buffers, filesystem context, and poll/select state.
      - Complete
    * - ``fs-context-state``
      - Filesystem-context creation, parsing, and release state
-     - Pending
+     - Complete
    * - ``poll-select-state``
      - Poll and select wait registration, readiness, and timeout state
      - Pending

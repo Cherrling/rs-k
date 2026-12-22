@@ -902,6 +902,25 @@ completed closures. An open adapter is not counted as a direct native entry.
        non-direct KASAN, and C-only retain all 19 complete C implementations.
        The three generic buffer entries keep their ordinary exports through
        C metadata. The other 16 entries remain unexported.
+   * - Filesystem-context state (closed)
+     - ``vfs_parse_fs_param_source()``, ``vfs_parse_fs_param()``,
+       ``vfs_parse_fs_qstr()``, ``vfs_parse_monolithic_sep()``,
+       ``generic_parse_monolithic()``, ``fs_context_for_mount()``,
+       ``fs_context_for_reconfigure()``, ``fs_context_for_submount()``,
+       ``fc_drop_locked()``, ``vfs_dup_fs_context()``, ``put_fs_context()``,
+       ``parse_monolithic_mount_data()``, ``vfs_clean_context()``, and
+       ``finish_clean_context()``.
+     - Wave 7 directly defines all 14 production entries. Rust owns allocation
+       admission and rollback, purpose selection, reference ownership,
+       callback and security ordering, common flag and source decisions,
+       parameter dispatch, qstr conversion, monolithic parsing, duplication,
+       root handoff, cleanup, reinitialization, and final release. Native,
+       KASAN Native, KCSAN, PREEMPT_RT, and Production C objects define none
+       of the entries and retain 22 narrow helpers. Fallback, non-direct
+       KASAN, and C-only retain all 14 complete C implementations. Nine direct
+       entries keep their ordinary exports through C metadata. The other five
+       remain unexported. The complete variadic ``logfc()`` entry remains an
+       ordinary C export.
    * - Inline signal-wakeup boundaries
      - Inline ``signal_wake_up()``, ``ptrace_signal_wake_up()``, and
        ``synchronize_group_exit()``.

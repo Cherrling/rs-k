@@ -4002,3 +4002,96 @@ the 36 unconditional helpers and conditional watchqueue helper, retain
 complete Fallback, non-direct KASAN, and C-only implementations, and pass the
 symbol, disassembly, ABI, focused, adjacent, diagnostic, documentation, lint,
 and startup gates.
+
+Native filesystem-context state
+-------------------------------
+
+:doc:`native-wave7-fs-context-state` directly defines
+``vfs_parse_fs_param_source()``, ``vfs_parse_fs_param()``,
+``vfs_parse_fs_qstr()``, ``vfs_parse_monolithic_sep()``,
+``generic_parse_monolithic()``, ``fs_context_for_mount()``,
+``fs_context_for_reconfigure()``, ``fs_context_for_submount()``,
+``fc_drop_locked()``, ``vfs_dup_fs_context()``, ``put_fs_context()``,
+``parse_monolithic_mount_data()``, ``vfs_clean_context()``, and
+``finish_clean_context()``.
+
+Rust owns allocation admission and rollback, purpose selection, reference and
+callback order, security sequencing, common flag and source decisions,
+parameter dispatch, qstr conversion, monolithic separator use, duplication,
+root handoff, cleanup, reinitialization, and final release.
+Nine direct entries keep their existing ordinary exports.
+The other five direct entries remain unexported.
+The variadic ``logfc()`` entry remains an ordinary C export.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - Filesystem-context, parameter, operation, log, namespace, credential,
+       dentry, and superblock layouts
+     - C ``fs/fs_context.c`` and shared kernel layouts
+     - These structures hold purpose and phase fields, parameter ownership,
+       operation callbacks, log storage, namespace and credential references,
+       dentry and superblock activation, and retained private state. Rust needs
+       exact ABI layouts to define direct entries and inspect live ownership.
+     - object audits, construction and parsing cases, duplication, cleanup and
+       release cases, four-worker concurrency, KASAN Native, KCSAN, PREEMPT_RT
+       lockdep, startup, and disassembly.
+   * - Allocation, reference, mutex, constant-table, and qstr primitives
+     - 20 helpers in ``fs/fs_context.c``
+     - The retained helpers expose zeroed allocation and layout copy, storage
+       release, mutex initialization, credential, network, user-namespace,
+       dentry, superblock, and log reference transitions, common flag-table
+       lookup, and qstr construction or copy. Rust owns admission, rollback,
+       purpose, ordering, decisions, and completion.
+     - allocation, reference, source, flag, qstr, duplication, cleanup,
+       failure matrix, KASAN Native, KCSAN, PREEMPT_RT lockdep, and startup.
+   * - Callback, security, and variadic logging boundaries
+     - Retained filesystem-context callback and security interfaces, two
+       logging helper wrappers in ``fs/fs_context.c``, and the complete C
+       ``logfc()`` entry
+     - The retained interfaces initialize filesystems, parse parameters, copy
+       state, free initialized state, consume monolithic and submount security
+       options, and format variadic context diagnostics. Rust owns callback
+       selection, call ordering, validation, error conversion, and message
+       choice.
+     - initializer, parser, monolithic, duplicate, security, and logging cases,
+       failure matrix, trace order, KASAN Native, KCSAN, PREEMPT_RT lockdep,
+       adjacent VFS suites, and startup.
+   * - Complete fallback, 22 helpers, KUnit harness, and isolation
+     - Complete C fallback and C-only bodies, 22 package helpers, the shared
+       KUnit harness, and eight Rust controls
+     - Rust directly defines all 14 direct entries. C retains complete
+       fallback and C-only paths with explicit auditable bodies, exactly 22
+       helpers, and an isolated KUnit suite. The retained variadic
+       ``logfc()`` entry stays in C.
+     - eight builds, strict package frames, object and helper audits, KUnit
+       isolation, five external-module probes, disassembly, focused, stress,
+       adjacent, and fallback tests, and negative record checks.
+
+Risk: A source or flag defect can transfer a string before validation, select
+the wrong common flag, reverse security and filesystem parsing, accept a
+malformed source, or log the wrong context. A monolithic or qstr defect can
+skip an option, split the wrong key, leak or free a transferred string, or
+stop at the wrong error. An allocation or duplication defect can expose a
+partially initialized context, omit a reference, release shared storage during
+rollback, or reverse callback and security order. A cleanup defect can clear a
+live callback owner, retain stale state, or publish reconfiguration readiness
+before initialization succeeds. A release defect can drop a root, callback,
+security option, namespace, credential, log, filesystem, source, or storage
+owner twice or out of order. A helper or fallback defect can hide an entry
+body, duplicate ownership, leak an export, or move a Rust-owned decision into
+C.
+
+Exit condition: Remove a row when Rust can own the named layout, allocation,
+reference, mutex, constant-table, qstr, callback, security, logging, or
+fallback body without an opaque projection or unguarded shared access. This
+package exits only when Native, KASAN Native, KCSAN, PREEMPT_RT, and
+Production directly define all 14 entries, preserve the nine ordinary and five
+unexported direct classes, retain ``logfc()`` and exactly 22 helpers in C,
+retain complete Fallback, non-direct KASAN, and C-only implementations, and
+pass the symbol, disassembly, ABI, focused, adjacent, documentation, lint, and
+startup gates.

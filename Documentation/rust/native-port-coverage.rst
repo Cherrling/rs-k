@@ -14589,6 +14589,67 @@ Native pipe-buffer state
   twice or free storage before its last user, callback, or watchqueue owner
   leaves.
 
+Native filesystem-context state
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-wave7-fs-context-state`.
+
+  Rust directly defines ``vfs_parse_fs_param_source()``,
+  ``vfs_parse_fs_param()``, ``vfs_parse_fs_qstr()``,
+  ``vfs_parse_monolithic_sep()``, ``generic_parse_monolithic()``,
+  ``fs_context_for_mount()``, ``fs_context_for_reconfigure()``,
+  ``fs_context_for_submount()``, ``fc_drop_locked()``,
+  ``vfs_dup_fs_context()``, ``put_fs_context()``,
+  ``parse_monolithic_mount_data()``, ``vfs_clean_context()``, and
+  ``finish_clean_context()``. Rust owns allocation admission and rollback,
+  purpose selection, reference and callback order, security sequencing,
+  common flag and source decisions, parameter dispatch, qstr conversion,
+  monolithic separator use, duplication, root handoff, cleanup,
+  reinitialization, and final release. C retains context, parameter,
+  operation, log, namespace, credential, dentry, and superblock layouts,
+  allocation, reference, mutex, constant-table, qstr, logging, callback,
+  security, and fallback boundaries. This package adds 22 narrow helpers in
+  ``fs/fs_context.c`` and retains the complete variadic ``logfc()`` entry.
+
+  Native, KASAN Native, KCSAN, PREEMPT_RT, and Production Rust objects define
+  all 14 entries. Their C objects define none of the entries and retain exactly
+  22 package helpers. Fallback, non-direct KASAN, and C-only C objects retain
+  all 14 complete implementations and no package helpers. C-only has no Rust
+  migration object. Nine direct entries keep their ordinary exports through C
+  metadata. The other five entries remain unexported. ``logfc()`` keeps its
+  ordinary export and complete C definition in every class.
+
+  Test: Native, KASAN Native, KCSAN, and PREEMPT_RT with lockdep pass 88
+  focused cases across eight SMP1 and SMP4 starts without a failure, skip, or
+  runtime diagnostic. Six consecutive Native SMP4 stress starts pass 66
+  cases. Temporary Fallback, C-only, and non-direct KASAN configurations pass
+  48 common cases across six starts. Twenty-one adjacent Native SMP4 starts
+  cover 21 suites and 182 case instances. The common cases cover source
+  ownership, flags, parameter and qstr parsing, monolithic separators,
+  context construction, duplication, cleanup, reinitialization, teardown,
+  failure recovery, and four-worker concurrency. The native 14-entry by
+  two-stage failure matrix proves rollback before unsafe argument use or live
+  side effects. KASAN and KASAN Native pass strict 2048-byte package frame
+  checks, and rebuilt objects match final-image objects byte for byte. The
+  final object audit covers eight classes and 112 entry instances. All 16
+  final startup checks reach only the expected missing-root panic. Eight final
+  builds, Native focused and complete Production Clippy, full Rustdoc, object,
+  helper, ordinary-export, KUnit-isolation, five external-module ABI probes,
+  disassembly, full static checks, and seven negative gate checks pass.
+  Evidence is recorded in :doc:`native-wave7-fs-context-state`.
+
+  Risk: A source or flag defect can transfer a string before validation,
+  select the wrong common flag, reverse security and filesystem parsing,
+  accept a malformed source, or log the wrong context. A parsing defect can
+  skip an option, split the wrong key, leak or free a transferred string, or
+  stop at the wrong error. An allocation or duplication defect can expose a
+  partially initialized context, omit a reference, release shared storage
+  during rollback, or reverse callback and security order. A cleanup defect
+  can clear a live callback owner, retain stale state, or publish readiness
+  before reinitialization succeeds. A release defect can release a root,
+  callback, security option, namespace, credential, log, filesystem, source,
+  or storage owner twice or out of order.
+
 Pending inventory
 -----------------
 

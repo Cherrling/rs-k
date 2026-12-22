@@ -10,6 +10,7 @@
 #include <linux/module.h>
 #include <linux/fs_context.h>
 #include <linux/fs_parser.h>
+#include <linux/fs-context-state-rust.h>
 #include <linux/fs.h>
 #include <linux/mount.h>
 #include <linux/nsproxy.h>
@@ -40,6 +41,8 @@ static const struct constant_table common_clear_sb_flag[] = {
 	{ "rw",		SB_RDONLY },
 	{ },
 };
+
+#ifndef CONFIG_RUST_FS_CONTEXT_STATE
 
 /*
  * Check for a common mount option that manipulates s_flags.
@@ -92,6 +95,8 @@ int vfs_parse_fs_param_source(struct fs_context *fc, struct fs_parameter *param)
 	param->string = NULL;
 	return 0;
 }
+#endif /* !CONFIG_RUST_FS_CONTEXT_STATE */
+
 EXPORT_SYMBOL(vfs_parse_fs_param_source);
 
 /**
@@ -110,6 +115,7 @@ EXPORT_SYMBOL(vfs_parse_fs_param_source);
  * Returns 0 on success and a negative error code on failure.  In the event of
  * failure, supplementary error information may have been set.
  */
+#ifndef CONFIG_RUST_FS_CONTEXT_STATE
 int vfs_parse_fs_param(struct fs_context *fc, struct fs_parameter *param)
 {
 	int ret;
@@ -144,6 +150,8 @@ int vfs_parse_fs_param(struct fs_context *fc, struct fs_parameter *param)
 	return invalf(fc, "%s: Unknown parameter '%s'",
 		      fc->fs_type->name, param->key);
 }
+#endif /* !CONFIG_RUST_FS_CONTEXT_STATE */
+
 EXPORT_SYMBOL(vfs_parse_fs_param);
 
 /**
@@ -152,6 +160,7 @@ EXPORT_SYMBOL(vfs_parse_fs_param);
  * @key: Parameter name.
  * @value: Default value.
  */
+#ifndef CONFIG_RUST_FS_CONTEXT_STATE
 int vfs_parse_fs_qstr(struct fs_context *fc, const char *key,
 			const struct qstr *value)
 {
@@ -174,6 +183,8 @@ int vfs_parse_fs_qstr(struct fs_context *fc, const char *key,
 	kfree(param.string);
 	return ret;
 }
+#endif /* !CONFIG_RUST_FS_CONTEXT_STATE */
+
 EXPORT_SYMBOL(vfs_parse_fs_qstr);
 
 /**
@@ -188,6 +199,7 @@ EXPORT_SYMBOL(vfs_parse_fs_qstr);
  * Returns 0 on success or the error returned by the ->parse_option() fs_context
  * operation on failure.
  */
+#ifndef CONFIG_RUST_FS_CONTEXT_STATE
 int vfs_parse_monolithic_sep(struct fs_context *fc, void *data,
 			     char *(*sep)(char **))
 {
@@ -218,7 +230,11 @@ int vfs_parse_monolithic_sep(struct fs_context *fc, void *data,
 
 	return ret;
 }
+#endif /* !CONFIG_RUST_FS_CONTEXT_STATE */
+
 EXPORT_SYMBOL(vfs_parse_monolithic_sep);
+
+#ifndef CONFIG_RUST_FS_CONTEXT_STATE
 
 static char *vfs_parse_comma_sep(char **s)
 {
@@ -240,7 +256,11 @@ int generic_parse_monolithic(struct fs_context *fc, void *data)
 {
 	return vfs_parse_monolithic_sep(fc, data, vfs_parse_comma_sep);
 }
+#endif /* !CONFIG_RUST_FS_CONTEXT_STATE */
+
 EXPORT_SYMBOL(generic_parse_monolithic);
+
+#ifndef CONFIG_RUST_FS_CONTEXT_STATE
 
 /**
  * alloc_fs_context - Create a filesystem context.
@@ -303,14 +323,20 @@ err_fc:
 	return ERR_PTR(ret);
 }
 
+#endif /* !CONFIG_RUST_FS_CONTEXT_STATE */
+
+#ifndef CONFIG_RUST_FS_CONTEXT_STATE
 struct fs_context *fs_context_for_mount(struct file_system_type *fs_type,
 					unsigned int sb_flags)
 {
 	return alloc_fs_context(fs_type, NULL, sb_flags, 0,
 					FS_CONTEXT_FOR_MOUNT);
 }
+#endif /* !CONFIG_RUST_FS_CONTEXT_STATE */
+
 EXPORT_SYMBOL(fs_context_for_mount);
 
+#ifndef CONFIG_RUST_FS_CONTEXT_STATE
 struct fs_context *fs_context_for_reconfigure(struct dentry *dentry,
 					unsigned int sb_flags,
 					unsigned int sb_flags_mask)
@@ -322,6 +348,7 @@ struct fs_context *fs_context_for_reconfigure(struct dentry *dentry,
 	return alloc_fs_context(dentry->d_sb->s_type, dentry, sb_flags,
 				sb_flags_mask, FS_CONTEXT_FOR_RECONFIGURE);
 }
+#endif /* !CONFIG_RUST_FS_CONTEXT_STATE */
 
 /**
  * fs_context_for_submount: allocate a new fs_context for a submount
@@ -331,6 +358,7 @@ struct fs_context *fs_context_for_reconfigure(struct dentry *dentry,
  * Allocate a new fs_context suitable for a submount. This also ensures that
  * the fc->security object is inherited from @reference (if needed).
  */
+#ifndef CONFIG_RUST_FS_CONTEXT_STATE
 struct fs_context *fs_context_for_submount(struct file_system_type *type,
 					   struct dentry *reference)
 {
@@ -349,8 +377,11 @@ struct fs_context *fs_context_for_submount(struct file_system_type *type,
 
 	return fc;
 }
+#endif /* !CONFIG_RUST_FS_CONTEXT_STATE */
+
 EXPORT_SYMBOL(fs_context_for_submount);
 
+#ifndef CONFIG_RUST_FS_CONTEXT_STATE
 void fc_drop_locked(struct fs_context *fc)
 {
 	struct super_block *sb = fc->root->d_sb;
@@ -358,11 +389,13 @@ void fc_drop_locked(struct fs_context *fc)
 	fc->root = NULL;
 	deactivate_locked_super(sb);
 }
+#endif /* !CONFIG_RUST_FS_CONTEXT_STATE */
 
 /**
  * vfs_dup_fs_context - Duplicate a filesystem context.
  * @src_fc: The context to copy.
  */
+#ifndef CONFIG_RUST_FS_CONTEXT_STATE
 struct fs_context *vfs_dup_fs_context(struct fs_context *src_fc)
 {
 	struct fs_context *fc;
@@ -402,6 +435,8 @@ err_fc:
 	put_fs_context(fc);
 	return ERR_PTR(ret);
 }
+#endif /* !CONFIG_RUST_FS_CONTEXT_STATE */
+
 EXPORT_SYMBOL(vfs_dup_fs_context);
 
 /**
@@ -464,6 +499,8 @@ void logfc(struct fc_log *log, const char *prefix, char level, const char *fmt, 
 }
 EXPORT_SYMBOL(logfc);
 
+#ifndef CONFIG_RUST_FS_CONTEXT_STATE
+
 /*
  * Free a logging structure.
  */
@@ -483,10 +520,13 @@ static void put_fc_log(struct fs_context *fc)
 	}
 }
 
+#endif /* !CONFIG_RUST_FS_CONTEXT_STATE */
+
 /**
  * put_fs_context - Dispose of a superblock configuration context.
  * @fc: The context to dispose of.
  */
+#ifndef CONFIG_RUST_FS_CONTEXT_STATE
 void put_fs_context(struct fs_context *fc)
 {
 	struct super_block *sb;
@@ -510,8 +550,11 @@ void put_fs_context(struct fs_context *fc)
 	kfree(fc->source);
 	kfree(fc);
 }
+#endif /* !CONFIG_RUST_FS_CONTEXT_STATE */
+
 EXPORT_SYMBOL(put_fs_context);
 
+#ifndef CONFIG_RUST_FS_CONTEXT_STATE
 int parse_monolithic_mount_data(struct fs_context *fc, void *data)
 {
 	int (*monolithic_mount_data)(struct fs_context *, void *);
@@ -522,6 +565,7 @@ int parse_monolithic_mount_data(struct fs_context *fc, void *data)
 
 	return monolithic_mount_data(fc, data);
 }
+#endif /* !CONFIG_RUST_FS_CONTEXT_STATE */
 
 /*
  * Clean up a context after performing an action on it and put it into a state
@@ -536,6 +580,7 @@ int parse_monolithic_mount_data(struct fs_context *fc, void *data)
  * So here we only discard the old state and reinitialization is left
  * until we actually try to reconfigure.
  */
+#ifndef CONFIG_RUST_FS_CONTEXT_STATE
 void vfs_clean_context(struct fs_context *fc)
 {
 	if (fc->need_free && fc->ops && fc->ops->free)
@@ -552,7 +597,9 @@ void vfs_clean_context(struct fs_context *fc)
 	fc->purpose = FS_CONTEXT_FOR_RECONFIGURE;
 	fc->phase = FS_CONTEXT_AWAITING_RECONF;
 }
+#endif /* !CONFIG_RUST_FS_CONTEXT_STATE */
 
+#ifndef CONFIG_RUST_FS_CONTEXT_STATE
 int finish_clean_context(struct fs_context *fc)
 {
 	int error;
@@ -570,3 +617,122 @@ int finish_clean_context(struct fs_context *fc)
 	fc->phase = FS_CONTEXT_RECONF_PARAMS;
 	return 0;
 }
+#endif /* !CONFIG_RUST_FS_CONTEXT_STATE */
+
+#ifdef CONFIG_RUST_FS_CONTEXT_STATE
+
+struct fs_context *rust_helper_fs_context_alloc_object(gfp_t gfp)
+{
+	return kzalloc_obj(struct fs_context, gfp);
+}
+
+struct fs_context *
+rust_helper_fs_context_dup_object(const struct fs_context *src, gfp_t gfp)
+{
+	return kmemdup(src, sizeof(*src), gfp);
+}
+
+void rust_helper_fs_context_free_memory(void *ptr)
+{
+	kfree(ptr);
+}
+
+void rust_helper_fs_context_init_mutex(struct fs_context *fc)
+{
+	mutex_init(&fc->uapi_mutex);
+}
+
+const struct cred *rust_helper_fs_context_get_current_cred(void)
+{
+	return get_current_cred();
+}
+
+void rust_helper_fs_context_get_cred(const struct cred *cred)
+{
+	get_cred(cred);
+}
+
+void rust_helper_fs_context_put_cred(const struct cred *cred)
+{
+	put_cred(cred);
+}
+
+struct net *rust_helper_fs_context_get_current_net(void)
+{
+	return get_net(current->nsproxy->net_ns);
+}
+
+void rust_helper_fs_context_get_net(struct net *net)
+{
+	get_net(net);
+}
+
+void rust_helper_fs_context_put_net(struct net *net)
+{
+	put_net(net);
+}
+
+struct user_namespace *
+rust_helper_fs_context_get_user_ns(struct user_namespace *ns)
+{
+	return get_user_ns(ns);
+}
+
+void rust_helper_fs_context_put_user_ns(struct user_namespace *ns)
+{
+	put_user_ns(ns);
+}
+
+struct dentry *rust_helper_fs_context_get_dentry(struct dentry *dentry)
+{
+	return dget(dentry);
+}
+
+void rust_helper_fs_context_inc_super_active(struct dentry *reference)
+{
+	atomic_inc(&reference->d_sb->s_active);
+}
+
+void rust_helper_fs_context_get_log_ref(struct fc_log *log)
+{
+	refcount_inc(&log->usage);
+}
+
+bool rust_helper_fs_context_dec_log_ref(struct fc_log *log)
+{
+	return refcount_dec_and_test(&log->usage);
+}
+
+unsigned int rust_helper_fs_context_set_flag_token(const char *key)
+{
+	return lookup_constant(common_set_sb_flag, key, 0);
+}
+
+unsigned int rust_helper_fs_context_clear_flag_token(const char *key)
+{
+	return lookup_constant(common_clear_sb_flag, key, 0);
+}
+
+char *rust_helper_fs_context_dup_qstr(const struct qstr *value, gfp_t gfp)
+{
+	return kmemdup_nul((const char *)value->name, value->len, gfp);
+}
+
+struct qstr rust_helper_fs_context_value_qstr(const char *value)
+{
+	return QSTR(value);
+}
+
+void rust_helper_fs_context_log_invalid(struct fs_context *fc,
+					const char *message)
+{
+	errorf(fc, "%s", message);
+}
+
+void rust_helper_fs_context_log_unknown(struct fs_context *fc,
+					struct fs_parameter *param)
+{
+	errorf(fc, "%s: Unknown parameter '%s'", fc->fs_type->name, param->key);
+}
+
+#endif /* CONFIG_RUST_FS_CONTEXT_STATE */

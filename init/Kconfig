@@ -3797,6 +3797,28 @@ config RUST_PIPE_BUFFER_STATE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_FS_CONTEXT_STATE
+	bool "Rust implementation of filesystem-context state"
+	depends on RUST
+	default y
+	help
+	  Use Rust to directly define filesystem-context creation, parameter
+	  parsing, flag selection, monolithic option parsing, duplication,
+	  root handoff, cleanup, reinitialization, and final teardown.
+
+	  Rust owns allocation admission and rollback, purpose selection,
+	  reference ownership, callback and security ordering, flag and source
+	  decisions, parse dispatch, error conversion, and final release.
+
+	  Shared context, parameter, operation, log, namespace, credential,
+	  dentry, and superblock layouts remain in C. C also retains
+	  allocation, reference, mutex, constant-table, qstr, logging, and
+	  callback primitives, the complete fallback, and the variadic
+	  logfc() formatting entry.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_TASK_WORK
 	bool "Rust implementation of task work queues"
 	depends on RUST

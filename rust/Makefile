@@ -4265,6 +4265,34 @@ rust_non_gpl_exports += \
 	generic_pipe_buf_get \
 	generic_pipe_buf_release
 
+# Preserve the ordinary export class of native filesystem-context entries.
+rust_non_gpl_exports += \
+	vfs_parse_fs_param_source \
+	vfs_parse_fs_param \
+	vfs_parse_fs_qstr \
+	vfs_parse_monolithic_sep \
+	generic_parse_monolithic \
+	vfs_dup_fs_context \
+	fs_context_for_mount \
+	fs_context_for_submount \
+	put_fs_context
+
+# Keep native filesystem-context state entries and controls unexported.
+rust_unexported_symbols += \
+	fs_context_for_reconfigure \
+	fc_drop_locked \
+	parse_monolithic_mount_data \
+	vfs_clean_context \
+	finish_clean_context \
+	rust_fs_context_test_reset \
+	rust_fs_context_test_scope \
+	rust_fs_context_test_capture \
+	rust_fs_context_test_fail_next \
+	rust_fs_context_test_failure_count \
+	rust_fs_context_test_count \
+	rust_fs_context_test_trace_count \
+	rust_fs_context_test_trace_at
+
 # Preserve the module-restricted GPL metadata of the native NUMA lookup.
 rust_c_gpl_exports += \
 	get_task_policy
