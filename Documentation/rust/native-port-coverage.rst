@@ -14761,6 +14761,60 @@ Native socket memory state
   wrong direction, skip pressure recovery, duplicate ownership, leak an
   export, expose a helper or test control, or hide an entry body.
 
+Native socket receive-queue state
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-wave7-socket-receive-queue-state`.
+
+  Rust directly defines ``__sock_queue_rcv_skb()``,
+  ``sock_queue_rcv_skb_reason()``, ``__sk_receive_skb()``,
+  ``skb_queue_purge_reason()``, ``skb_queue_head()``,
+  ``skb_queue_tail()``, and ``skb_try_coalesce()``. Rust owns receive
+  admission, drop-reason translation, memory and pfmemalloc admission,
+  socket-lock selection, backlog admission and rollback, socket
+  reference completion, queue insertion and purge order, and coalescing
+  eligibility, ownership, accounting, and completion. C retains socket,
+  skb, queue, page, fragment, and memory layouts, plus queue, page,
+  fragment, memory, lock, filter, callback, drop, and trace primitives.
+  This package adds 57 narrow helpers and eight Rust KUnit controls.
+
+  Native, KASAN Native, KCSAN, PREEMPT_RT, and Production Rust objects
+  define all seven entries. Their C objects define none of the entries
+  and retain exactly 57 helpers, 28 in ``net/core/sock.c`` and 29 in
+  ``net/core/skbuff.c``. Fallback, non-direct KASAN, and C-only retain all
+  seven complete implementations and no package helpers. C-only has no
+  Rust migration object. All seven entries keep their ordinary exports
+  through C metadata. All 57 helpers and eight controls remain
+  unexported.
+
+  Test: Native, KASAN Native, KCSAN, and PREEMPT_RT with lockdep pass 104
+  focused cases across eight SMP1 and SMP4 starts without a failure,
+  skip, or runtime diagnostic. Temporary fallback, C-only, and
+  non-direct KASAN configurations pass 60 common cases across six starts.
+  The final adjacent SMP4 start displays 34 visible suites, contains 583
+  passing case instances, and has no failure, skip, or runtime
+  diagnostic. Common cases cover receive admission and reason
+  translation, backlog and rollback, purge and insertion, linear, head,
+  fragment, and rejected coalescing, and four-worker concurrency. Native
+  cases cover direct entry observation, the seven-entry by two-stage
+  failure matrix, and retained operation order. KASAN and KASAN Native
+  pass strict 2048-byte package frame checks, and rebuilt objects match
+  saved final image objects byte for byte. All 16 final startup checks
+  reach only the expected missing-root panic. Eight final builds, four
+  external-module ABI probes, and the object, helper, export, KUnit
+  isolation, and disassembly audits pass.
+
+  Risk: An admission defect can accept a full receive queue, skip drop
+  accounting, or return a wrong reason. A receive or backlog defect can
+  run the filter twice, choose the wrong lock, publish a backlog entry
+  before admission, leak a reference, or leave the socket locked on
+  rollback. A coalescing defect can accept a clone or incompatible
+  page-pool state, overrun fragment capacity, lose a page reference,
+  compute a wrong truesize delta, or publish success before destination
+  mutation. A helper or fallback defect can hide an entry body, duplicate
+  ownership, change an export class, expose a control, or move a policy
+  decision into C.
+
 Pending inventory
 -----------------
 

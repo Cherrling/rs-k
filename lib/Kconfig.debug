@@ -4348,6 +4348,23 @@ config SOCKET_MEMORY_STATE_KUNIT_TEST
 
 	  If unsure, say N.
 
+config SOCKET_RECEIVE_QUEUE_STATE_KUNIT_TEST
+	bool "KUnit test for native socket receive-queue state" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y
+	depends on INET
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit coverage for receive-buffer admission,
+	  filter-result translation, backlog admission and rollback, queue
+	  insertion, queue purge, skb coalescing, failure recovery, and
+	  concurrent workers.
+
+	  The behavior cases run with the native Rust and C implementations.
+	  Native runs also verify Rust stage counters, trace order, and
+	  failure controls.
+
+	  If unsure, say N.
+
 config TASK_TEARDOWN_KUNIT_TEST
 	bool "KUnit test for final task resource teardown" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y

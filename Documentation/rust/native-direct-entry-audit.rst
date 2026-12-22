@@ -949,6 +949,21 @@ completed closures. An open adapter is not counted as a direct native entry.
        all five complete C implementations. ``__sk_mem_schedule()`` and
        ``__sk_mem_reclaim()`` keep their ordinary exports through C metadata.
        The other three remain unexported.
+   * - Socket receive-queue state (closed)
+     - ``__sock_queue_rcv_skb()``, ``sock_queue_rcv_skb_reason()``,
+       ``__sk_receive_skb()``, ``skb_queue_purge_reason()``,
+       ``skb_queue_head()``, ``skb_queue_tail()``, and
+       ``skb_try_coalesce()``.
+     - Wave 7 directly defines all seven production entries. Rust owns
+       receive-buffer and memory admission, filter and drop-reason
+       translation, pfmemalloc admission, lock selection, backlog admission
+       and rollback, socket reference completion, queue insertion and purge
+       order, and coalescing eligibility, ownership, accounting, and
+       publication. Native, KASAN Native, KCSAN, PREEMPT_RT, and Production C
+       objects define none of the entries and retain 57 narrow helpers.
+       Fallback, non-direct KASAN, and C-only retain all seven complete C
+       implementations. All seven keep their ordinary exports through C
+       metadata.
    * - Inline signal-wakeup boundaries
      - Inline ``signal_wake_up()``, ``ptrace_signal_wake_up()``, and
        ``synchronize_group_exit()``.

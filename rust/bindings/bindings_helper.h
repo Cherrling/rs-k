@@ -348,6 +348,7 @@
 #include <linux/socket-lifecycle-rust.h>
 #include <linux/socket-option-state-rust.h>
 #include <linux/socket-memory-state-rust.h>
+#include <linux/socket-receive-queue-state-rust.h>
 #include <linux/socket-bind-connect-rust.h>
 #include <linux/socket-listen-accept-rust.h>
 #include <linux/socket-sendmsg-recvmsg-rust.h>

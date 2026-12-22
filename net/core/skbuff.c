@@ -55,6 +55,7 @@
 #include <linux/skb-clone-fragment-rust.h>
 #include <linux/skb-fragment-lifecycle-rust.h>
 #include <linux/skb-lifecycle-rust.h>
+#include <linux/socket-receive-queue-state-rust.h>
 #include <linux/splice.h>
 #include <linux/cache.h>
 #include <linux/rtnetlink.h>
@@ -4884,6 +4885,7 @@ EXPORT_SYMBOL(skb_dequeue_tail);
  *	the list and one reference dropped. This function takes the list
  *	lock and is atomic with respect to other list locking functions.
  */
+#ifndef CONFIG_RUST_SOCKET_RECEIVE_QUEUE_STATE
 void skb_queue_purge_reason(struct sk_buff_head *list,
 			    enum skb_drop_reason reason)
 {
@@ -4901,6 +4903,7 @@ void skb_queue_purge_reason(struct sk_buff_head *list,
 
 	__skb_queue_purge_reason(&tmp, reason);
 }
+#endif /* !CONFIG_RUST_SOCKET_RECEIVE_QUEUE_STATE */
 EXPORT_SYMBOL(skb_queue_purge_reason);
 
 /**
@@ -4961,6 +4964,7 @@ EXPORT_SYMBOL(skb_errqueue_purge);
  *
  *	A buffer cannot be placed on two lists at the same time.
  */
+#ifndef CONFIG_RUST_SOCKET_RECEIVE_QUEUE_STATE
 void skb_queue_head(struct sk_buff_head *list, struct sk_buff *newsk)
 {
 	unsigned long flags;
@@ -4969,6 +4973,7 @@ void skb_queue_head(struct sk_buff_head *list, struct sk_buff *newsk)
 	__skb_queue_head(list, newsk);
 	spin_unlock_irqrestore(&list->lock, flags);
 }
+#endif /* !CONFIG_RUST_SOCKET_RECEIVE_QUEUE_STATE */
 EXPORT_SYMBOL(skb_queue_head);
 
 /**
@@ -4982,6 +4987,7 @@ EXPORT_SYMBOL(skb_queue_head);
  *
  *	A buffer cannot be placed on two lists at the same time.
  */
+#ifndef CONFIG_RUST_SOCKET_RECEIVE_QUEUE_STATE
 void skb_queue_tail(struct sk_buff_head *list, struct sk_buff *newsk)
 {
 	unsigned long flags;
@@ -4990,6 +4996,7 @@ void skb_queue_tail(struct sk_buff_head *list, struct sk_buff *newsk)
 	__skb_queue_tail(list, newsk);
 	spin_unlock_irqrestore(&list->lock, flags);
 }
+#endif /* !CONFIG_RUST_SOCKET_RECEIVE_QUEUE_STATE */
 EXPORT_SYMBOL(skb_queue_tail);
 
 /**
@@ -7062,6 +7069,7 @@ EXPORT_SYMBOL(kfree_skb_partial);
  * @fragstolen: pointer to boolean
  * @delta_truesize: how much more was allocated than was requested
  */
+#ifndef CONFIG_RUST_SOCKET_RECEIVE_QUEUE_STATE
 bool skb_try_coalesce(struct sk_buff *to, struct sk_buff *from,
 		      bool *fragstolen, int *delta_truesize)
 {
@@ -7153,7 +7161,181 @@ bool skb_try_coalesce(struct sk_buff *to, struct sk_buff *from,
 	*delta_truesize = delta;
 	return true;
 }
+#endif /* !CONFIG_RUST_SOCKET_RECEIVE_QUEUE_STATE */
 EXPORT_SYMBOL(skb_try_coalesce);
+
+#ifdef CONFIG_RUST_SOCKET_RECEIVE_QUEUE_STATE
+
+bool rust_helper_socket_receive_queue_empty_lockless(
+	const struct sk_buff_head *list)
+{
+	return skb_queue_empty_lockless(list);
+}
+
+void rust_helper_socket_receive_queue_init(struct sk_buff_head *list)
+{
+	__skb_queue_head_init(list);
+}
+
+unsigned long
+rust_helper_socket_receive_queue_lock_irqsave(struct sk_buff_head *list)
+{
+	unsigned long flags;
+
+	spin_lock_irqsave(&list->lock, flags);
+	return flags;
+}
+
+void rust_helper_socket_receive_queue_unlock_irqrestore(
+	struct sk_buff_head *list, unsigned long flags)
+{
+	spin_unlock_irqrestore(&list->lock, flags);
+}
+
+void rust_helper_socket_receive_queue_splice_init(struct sk_buff_head *list,
+						  struct sk_buff_head *keep)
+{
+	skb_queue_splice_init(list, keep);
+}
+
+struct sk_buff *
+rust_helper_socket_receive_queue_dequeue_private(struct sk_buff_head *list)
+{
+	return __skb_dequeue(list);
+}
+
+void rust_helper_socket_receive_queue_free(struct sk_buff *skb,
+					   enum skb_drop_reason reason)
+{
+	kfree_skb_reason(skb, reason);
+}
+
+void rust_helper_socket_receive_queue_insert_tail(struct sk_buff_head *list,
+						  struct sk_buff *skb)
+{
+	__skb_queue_tail(list, skb);
+}
+
+void rust_helper_socket_receive_queue_insert_head(struct sk_buff_head *list,
+						  struct sk_buff *skb)
+{
+	__skb_queue_head(list, skb);
+}
+
+bool rust_helper_socket_receive_queue_cloned(const struct sk_buff *skb)
+{
+	return skb_cloned(skb);
+}
+
+bool rust_helper_socket_receive_queue_pp_recycle(const struct sk_buff *skb)
+{
+	return skb->pp_recycle;
+}
+
+bool rust_helper_socket_receive_queue_frags_readable(const struct sk_buff *skb)
+{
+	return skb_frags_readable(skb);
+}
+
+bool rust_helper_socket_receive_queue_zcopy(struct sk_buff *skb)
+{
+	return skb_zcopy(skb);
+}
+
+int rust_helper_socket_receive_queue_tailroom(const struct sk_buff *skb)
+{
+	return skb_tailroom(skb);
+}
+
+unsigned int rust_helper_socket_receive_queue_headlen(const struct sk_buff *skb)
+{
+	return skb_headlen(skb);
+}
+
+bool rust_helper_socket_receive_queue_head_locked(const struct sk_buff *skb)
+{
+	return skb_head_is_locked(skb);
+}
+
+struct skb_shared_info *
+rust_helper_socket_receive_queue_shinfo(const struct sk_buff *skb)
+{
+	return skb_shinfo(skb);
+}
+
+unsigned int
+rust_helper_socket_receive_queue_end_offset(const struct sk_buff *skb)
+{
+	return skb_end_offset(skb);
+}
+
+int rust_helper_socket_receive_queue_copy_bits(const struct sk_buff *skb,
+					       int offset, void *destination,
+					       int length)
+{
+	return skb_copy_bits(skb, offset, destination, length);
+}
+
+unsigned char *rust_helper_socket_receive_queue_put(struct sk_buff *skb,
+						    int length)
+{
+	return skb_put(skb, length);
+}
+
+struct page *rust_helper_socket_receive_queue_head_page(const void *head)
+{
+	return virt_to_head_page(head);
+}
+
+unsigned char *
+rust_helper_socket_receive_queue_page_address(const struct page *page)
+{
+	return page_address(page);
+}
+
+void rust_helper_socket_receive_queue_fill_page_desc(struct sk_buff *skb,
+						     int index,
+						     struct page *page,
+						     int offset, int size)
+{
+	skb_fill_page_desc(skb, index, page, offset, size);
+}
+
+bool rust_helper_socket_receive_queue_pp_frag_ref(const struct sk_buff *skb)
+{
+	return skb_pp_frag_ref((struct sk_buff *)skb);
+}
+
+void rust_helper_socket_receive_queue_frag_ref(struct skb_shared_info *shinfo,
+					       int index)
+{
+	__skb_frag_ref(&shinfo->frags[index]);
+}
+
+void rust_helper_socket_receive_queue_copy_frags(
+	struct skb_shared_info *destination, int index,
+	const struct skb_shared_info *source, int count)
+{
+	memcpy(destination->frags + index, source->frags,
+	       count * sizeof(skb_frag_t));
+}
+
+void rust_helper_socket_receive_queue_warn_delta(int delta, int length)
+{
+	WARN_ON_ONCE(delta < length);
+}
+
+int rust_helper_socket_receive_queue_skb_aligned_size(void)
+{
+	return SKB_DATA_ALIGN(sizeof(struct sk_buff));
+}
+
+int rust_helper_socket_receive_queue_shinfo_aligned_size(void)
+{
+	return SKB_DATA_ALIGN(sizeof(struct skb_shared_info));
+}
+
+#endif /* CONFIG_RUST_SOCKET_RECEIVE_QUEUE_STATE */
 
 /**
  * skb_scrub_packet - scrub an skb

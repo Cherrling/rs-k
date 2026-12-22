@@ -3857,6 +3857,23 @@ config RUST_SOCKET_MEMORY_STATE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_SOCKET_RECEIVE_QUEUE_STATE
+	bool "Rust implementation of socket receive-queue state"
+	depends on RUST
+	default y
+	help
+	  Use Rust to directly define socket receive-queue insertion,
+	  receive filter-result translation, socket backlog admission,
+	  queue purge, queue head and tail insertion, and skb coalescing.
+
+	  Shared socket and skb layouts remain in C. C also retains locks,
+	  queue primitives, callbacks, socket accounting and flags, page
+	  and fragment primitives, linear copying, tracing, diagnostics,
+	  and complete fallback implementations.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_TASK_WORK
 	bool "Rust implementation of task work queues"
 	depends on RUST

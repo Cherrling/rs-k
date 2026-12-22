@@ -4342,6 +4342,27 @@ rust_unexported_symbols += \
 	rust_socket_memory_test_trace_count \
 	rust_socket_memory_test_trace_at
 
+# Preserve the ordinary export class of native socket-receive-queue entries.
+rust_non_gpl_exports += \
+	__sock_queue_rcv_skb \
+	sock_queue_rcv_skb_reason \
+	__sk_receive_skb \
+	skb_queue_purge_reason \
+	skb_queue_head \
+	skb_queue_tail \
+	skb_try_coalesce
+
+# Keep native socket-receive-queue controls unexported.
+rust_unexported_symbols += \
+	rust_socket_receive_queue_test_reset \
+	rust_socket_receive_queue_test_scope \
+	rust_socket_receive_queue_test_capture \
+	rust_socket_receive_queue_test_fail_next \
+	rust_socket_receive_queue_test_failure_count \
+	rust_socket_receive_queue_test_count \
+	rust_socket_receive_queue_test_trace_count \
+	rust_socket_receive_queue_test_trace_at
+
 # Preserve the module-restricted GPL metadata of the native NUMA lookup.
 rust_c_gpl_exports += \
 	get_task_policy

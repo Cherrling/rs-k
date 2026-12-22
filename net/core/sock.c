@@ -139,6 +139,7 @@
 #include <linux/socket-option-state-rust.h>
 #include <linux/socket-lifecycle-rust.h>
 #include <linux/socket-memory-state-rust.h>
+#include <linux/socket-receive-queue-state-rust.h>
 
 #include <linux/filter.h>
 #include <net/sock_reuseport.h>
@@ -491,7 +492,7 @@ static void sock_disable_timestamp(struct sock *sk, unsigned long flags)
 	}
 }
 
-
+#ifndef CONFIG_RUST_SOCKET_RECEIVE_QUEUE_STATE
 int __sock_queue_rcv_skb(struct sock *sk, struct sk_buff *skb)
 {
 	unsigned long flags;
@@ -525,8 +526,10 @@ int __sock_queue_rcv_skb(struct sock *sk, struct sk_buff *skb)
 		sk->sk_data_ready(sk);
 	return 0;
 }
+#endif /* !CONFIG_RUST_SOCKET_RECEIVE_QUEUE_STATE */
 EXPORT_SYMBOL(__sock_queue_rcv_skb);
 
+#ifndef CONFIG_RUST_SOCKET_RECEIVE_QUEUE_STATE
 enum skb_drop_reason
 sock_queue_rcv_skb_reason(struct sock *sk, struct sk_buff *skb)
 {
@@ -546,8 +549,10 @@ sock_queue_rcv_skb_reason(struct sock *sk, struct sk_buff *skb)
 	}
 	return SKB_NOT_DROPPED_YET;
 }
+#endif /* !CONFIG_RUST_SOCKET_RECEIVE_QUEUE_STATE */
 EXPORT_SYMBOL(sock_queue_rcv_skb_reason);
 
+#ifndef CONFIG_RUST_SOCKET_RECEIVE_QUEUE_STATE
 int __sk_receive_skb(struct sock *sk, struct sk_buff *skb,
 		     const int nested, unsigned int trim_cap, bool refcounted)
 {
@@ -598,7 +603,168 @@ discard_and_relse:
 	sk_skb_reason_drop(sk, skb, reason);
 	goto out;
 }
+#endif /* !CONFIG_RUST_SOCKET_RECEIVE_QUEUE_STATE */
 EXPORT_SYMBOL(__sk_receive_skb);
+
+#ifdef CONFIG_RUST_SOCKET_RECEIVE_QUEUE_STATE
+
+int rust_helper_socket_receive_queue_rmem_alloc(const struct sock *sk)
+{
+	return atomic_read(&sk->sk_rmem_alloc);
+}
+
+int rust_helper_socket_receive_queue_rcvbuf(const struct sock *sk)
+{
+	return READ_ONCE(sk->sk_rcvbuf);
+}
+
+int rust_helper_socket_receive_queue_backlog_len(const struct sock *sk)
+{
+	return READ_ONCE(sk->sk_backlog.len);
+}
+
+bool rust_helper_socket_receive_queue_has_account(struct sock *sk)
+{
+	return sk_has_account(sk);
+}
+
+int rust_helper_socket_receive_queue_forward_alloc(const struct sock *sk)
+{
+	return READ_ONCE(sk->sk_forward_alloc);
+}
+
+bool rust_helper_socket_receive_queue_skb_pfmemalloc(const struct sk_buff *skb)
+{
+	return skb_pfmemalloc(skb);
+}
+
+bool rust_helper_socket_receive_queue_sock_dead(const struct sock *sk)
+{
+	return sock_flag(sk, SOCK_DEAD);
+}
+
+bool rust_helper_socket_receive_queue_sock_memalloc(const struct sock *sk)
+{
+	return sock_flag(sk, SOCK_MEMALLOC);
+}
+
+void rust_helper_socket_receive_queue_drops_inc(struct sock *sk)
+{
+	sk_drops_inc(sk);
+}
+
+void rust_helper_socket_receive_queue_trace_full(struct sock *sk,
+						 struct sk_buff *skb)
+{
+	trace_sock_rcvqueue_full(sk, skb);
+}
+
+void rust_helper_socket_receive_queue_clear_dev(struct sk_buff *skb)
+{
+	skb->dev = NULL;
+}
+
+void rust_helper_socket_receive_queue_set_owner_r(struct sk_buff *skb,
+						  struct sock *sk)
+{
+	skb_set_owner_r(skb, sk);
+}
+
+void rust_helper_socket_receive_queue_force_dst(struct sk_buff *skb)
+{
+	skb_dst_force(skb);
+}
+
+void rust_helper_socket_receive_queue_set_dropcount(const struct sock *sk,
+						    struct sk_buff *skb)
+{
+	sock_skb_set_dropcount(sk, skb);
+}
+
+void rust_helper_socket_receive_queue_backlog_insert(struct sock *sk,
+						     struct sk_buff *skb)
+{
+	if (!sk->sk_backlog.tail)
+		WRITE_ONCE(sk->sk_backlog.head, skb);
+	else
+		sk->sk_backlog.tail->next = skb;
+
+	WRITE_ONCE(sk->sk_backlog.tail, skb);
+	skb->next = NULL;
+}
+
+void rust_helper_socket_receive_queue_backlog_len_add(struct sock *sk,
+						      int amount)
+{
+	sk->sk_backlog.len += amount;
+}
+
+int rust_helper_socket_receive_queue_filter_reason(struct sock *sk,
+						   struct sk_buff *skb)
+{
+	return sk_filter_reason(sk, skb);
+}
+
+int rust_helper_socket_receive_queue_filter_trim(struct sock *sk,
+						 struct sk_buff *skb,
+						 unsigned int trim_cap)
+{
+	return sk_filter_trim_cap(sk, skb, trim_cap);
+}
+
+void rust_helper_socket_receive_queue_bh_lock_nested(struct sock *sk)
+{
+	bh_lock_sock_nested(sk);
+}
+
+void rust_helper_socket_receive_queue_bh_lock(struct sock *sk)
+{
+	bh_lock_sock(sk);
+}
+
+void rust_helper_socket_receive_queue_bh_unlock(struct sock *sk)
+{
+	bh_unlock_sock(sk);
+}
+
+bool rust_helper_socket_receive_queue_owned_by_user(const struct sock *sk)
+{
+	return sock_owned_by_user(sk);
+}
+
+void rust_helper_socket_receive_queue_lockdep_acquire(struct sock *sk)
+{
+	mutex_acquire(&sk->sk_lock.dep_map, 0, 1, _RET_IP_);
+}
+
+void rust_helper_socket_receive_queue_lockdep_release(struct sock *sk)
+{
+	mutex_release(&sk->sk_lock.dep_map, _RET_IP_);
+}
+
+int rust_helper_socket_receive_queue_backlog_rcv(struct sock *sk,
+						 struct sk_buff *skb)
+{
+	return sk_backlog_rcv(sk, skb);
+}
+
+void rust_helper_socket_receive_queue_drop(struct sock *sk, struct sk_buff *skb,
+					   enum skb_drop_reason reason)
+{
+	sk_skb_reason_drop(sk, skb, reason);
+}
+
+void rust_helper_socket_receive_queue_data_ready(struct sock *sk)
+{
+	sk->sk_data_ready(sk);
+}
+
+void rust_helper_socket_receive_queue_ref_drop(struct sock *sk)
+{
+	sock_put(sk);
+}
+
+#endif /* CONFIG_RUST_SOCKET_RECEIVE_QUEUE_STATE */
 
 INDIRECT_CALLABLE_DECLARE(struct dst_entry *ip6_dst_check(struct dst_entry *,
 							  u32));

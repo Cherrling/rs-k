@@ -330,7 +330,7 @@ filters, wakeups, and control-group ownership state.
      - Complete
    * - ``socket-receive-queue-state``
      - Receive-queue insertion, coalescing, and purge state
-     - Pending
+     - Complete
    * - ``socket-error-state``
      - Socket error publication, collection, and clear state
      - Pending

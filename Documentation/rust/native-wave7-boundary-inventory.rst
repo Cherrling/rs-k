@@ -4261,3 +4261,82 @@ the two ordinary and three unexported direct classes, retain exactly 27
 helpers in C, retain complete Fallback, non-direct KASAN, and C-only
 implementations, and pass the symbol, disassembly, ABI, focused, adjacent,
 documentation, lint, startup, and package gates.
+
+Native socket receive-queue state
+---------------------------------
+
+:doc:`native-wave7-socket-receive-queue-state` directly defines
+``__sock_queue_rcv_skb()``, ``sock_queue_rcv_skb_reason()``,
+``__sk_receive_skb()``, ``skb_queue_purge_reason()``, ``skb_queue_head()``,
+``skb_queue_tail()``, and ``skb_try_coalesce()``.
+
+Rust owns receive admission, filter translation, memory and pfmemalloc
+admission, lock selection, backlog policy, rollback, socket reference
+completion, queue insertion and purge order, and coalescing eligibility,
+ownership, accounting, and publication.
+All seven entries keep their existing ordinary exports.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - Socket, skb, queue, page, fragment, memory, filter, and shared drop
+       layouts
+     - C ``net/core/sock.c``, ``net/core/skbuff.c``, and shared kernel
+       layouts
+     - These structures hold live queue heads, receive and backlog memory,
+       socket ownership and flags, skb fields, fragments, page references,
+       socket locks, drop reasons, and callback contracts. Rust needs live
+       shared state to preserve admission, ownership, accounting, and drop
+       semantics.
+     - object audits, receive admission, reason, backlog, queue, purge,
+       insertion, coalescing, concurrency, and failure cases, KASAN Native,
+       KCSAN, PREEMPT_RT lockdep, startup, and disassembly.
+   * - Receive, queue, page, fragment, accounting, lock, callback, and
+       diagnostic primitives
+     - 57 helpers, 28 in ``net/core/sock.c`` and 29 in
+       ``net/core/skbuff.c``
+     - The retained helpers observe socket, skb, queue, fragment, and
+       allocation state. They perform memory accounting, filter, lock,
+       backlog, drop, wake, reference, queue, page, fragment, copying, and
+       diagnostic operations. Rust owns admission, selection, ordering,
+       rollback, page transfer, truesize calculation, and completion.
+     - receive, reason, memory failure, backlog, purge, insertion,
+       coalescing, rejection, rollback, trace order, failure matrix,
+       KASAN Native, KCSAN, PREEMPT_RT lockdep, and startup.
+   * - Complete fallback, export metadata, KUnit harness, and isolation
+     - Complete C fallback and C-only bodies, seven ordinary export
+       declarations, the shared KUnit harness, and eight Rust controls
+     - Rust directly defines all seven production entries. C retains
+       complete fallback and C-only paths with explicit auditable bodies
+       and exactly 57 helpers. The export declarations remain in C
+       metadata. All helpers and test controls remain unexported.
+     - eight builds, strict package frames, object and helper audits, KUnit
+       isolation, four external-module probes, disassembly, focused,
+       adjacent, fallback, concurrency, startup, and negative record
+       checks.
+
+Risk: An admission defect can accept a full receive queue, skip a drop,
+misclassify protocol-memory or pfmemalloc rejection, or return a wrong drop
+reason. A receive or backlog defect can invoke the filter twice, select the
+wrong socket lock, publish backlog state before admission, leak a socket
+reference, or leave the socket locked on rollback. A queue defect can free
+under the original lock, lose an skb, insert at the wrong end, or publish
+completion after rollback. A coalescing defect can accept incompatible
+ownership, overrun fragment capacity, lose a page reference, compute the
+wrong delta, or publish state before destination mutation. A helper or
+fallback defect can hide an entry body, duplicate ownership, change an
+export class, expose a helper or test control, or move a policy decision
+into C.
+
+Exit condition: Remove a row when Rust can own the named socket, skb, queue,
+page, fragment, memory, lock, callback, drop, trace, or fallback primitive
+without an opaque projection or unguarded shared access. This package exits
+only when Native, KASAN Native, KCSAN, PREEMPT_RT, and Production directly
+define all seven entries, preserve all seven ordinary export classes, retain
+exactly 57 helpers in C, retain complete Fallback, non-direct KASAN, and
+C-only implementations, and pass the symbol, disassembly, ABI, focused,
+adjacent, documentation, lint, startup, byte-comparison, and package gates.
