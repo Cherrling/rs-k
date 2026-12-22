@@ -3874,6 +3874,25 @@ config RUST_SOCKET_RECEIVE_QUEUE_STATE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_SOCKET_ERROR_STATE
+	bool "Rust implementation of socket error state"
+	depends on RUST
+	default y
+	help
+	  Use Rust to directly define active socket error collection,
+	  error-report callback publication, error-queue admission and
+	  accounting, error-queue dequeue reconciliation, and error-message
+	  receive publication.
+
+	  Shared socket and skb layouts remain in C. C also retains atomics,
+	  callbacks, tracing, queue locks and operations, skb ownership and
+	  destructor installation, destination forcing, error metadata,
+	  user copying, timestamps, destruction, and complete fallback
+	  implementations.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_TASK_WORK
 	bool "Rust implementation of task work queues"
 	depends on RUST

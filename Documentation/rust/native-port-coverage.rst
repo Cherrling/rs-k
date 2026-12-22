@@ -14815,6 +14815,66 @@ Native socket receive-queue state
   ownership, change an export class, expose a control, or move a policy
   decision into C.
 
+Native socket error state
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-wave7-socket-error-state`.
+
+  Rust directly defines ``sock_error()``, ``sk_error_report()``,
+  ``sock_queue_err_skb()``, ``sock_dequeue_err_skb()``, and
+  ``sock_recv_errqueue()``. Rust owns active-error collection and atomic
+  clear, report selection, queue capacity admission, skb ownership and
+  accounting, dequeue reconciliation, receive truncation, copy rollback,
+  timestamp and extended-error publication, and destruction completion.
+  C retains socket, skb, error-queue, memory, callback, trace, destination,
+  and extended-error layouts, plus atomic, callback, trace, queue,
+  ownership, copy, timestamp, and destruction primitives. This package adds
+  26 narrow helpers and eight Rust KUnit controls.
+
+  The ``socket_option_state`` package keeps ownership of combined
+  ``SO_ERROR`` behavior, including the ``sk_err_soft`` fallback. Its active
+  value helper calls the direct Rust ``sock_error()`` entry. This package
+  owns only that direct active-error transition and never changes
+  ``sk_err_soft``.
+
+  Native, KASAN Native, KCSAN, PREEMPT_RT, and Production Rust objects
+  define all five entries. Their C objects define none of the entries and
+  retain exactly 26 helpers, ten in ``net/core/sock.c`` and 16 in
+  ``net/core/skbuff.c``. Fallback, non-direct KASAN, and C-only retain all
+  five complete implementations and no package helpers. C-only has no Rust
+  migration object. ``sk_error_report()``, ``sock_queue_err_skb()``,
+  ``sock_dequeue_err_skb()``, and ``sock_recv_errqueue()`` keep their
+  ordinary exports through C metadata. ``sock_error()``, all 26 helpers, and
+  eight controls remain unexported.
+
+  Test: Native, KASAN Native, KCSAN, and PREEMPT_RT with lockdep pass 96
+  focused cases across eight SMP1 and SMP4 starts without a failure, skip,
+  or runtime diagnostic. Temporary fallback, C-only, and non-direct KASAN
+  configurations pass 54 common cases across six starts. The final adjacent
+  SMP4 start displays 35 visible suites, reports pass totals for 24 suites,
+  contains 595 passing case instances, and has no failure or skip. Common
+  cases cover active collection and clear, report callbacks, queue
+  admission and rejection, dequeue reconciliation, receive success,
+  truncation, copy rollback, and four-worker concurrency. Native cases cover
+  direct entry observation, the five-entry by two-stage failure matrix, and
+  retained operation order. KASAN and KASAN Native pass strict 2048-byte
+  package frame checks, and rebuilt objects match saved final-image objects
+  byte for byte. All 16 final startup checks reach only the expected
+  missing-root panic. Eight final builds, four external-module ABI probes,
+  and the object, helper, export, KUnit-isolation, and disassembly audits
+  pass.
+
+  Risk: An active-error defect can skip the atomic exchange, clear zero,
+  consume a soft error, return the wrong sign, or clear another concurrent
+  error. A report or queue defect can call a callback twice, select the
+  wrong trace, accept a full socket, take ownership on rejection, omit
+  accounting, force the destination too late, or report a dead socket. A
+  dequeue or receive defect can inspect an adjacent entry outside the lock,
+  clear an adjacent ICMP error, corrupt control data, leak an skb, or publish
+  completion before destruction. A helper or fallback defect can hide an
+  entry body, duplicate ownership, change an export class, expose a control,
+  or move a policy decision into C.
+
 Pending inventory
 -----------------
 

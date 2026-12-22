@@ -56,6 +56,7 @@
 #include <linux/skb-fragment-lifecycle-rust.h>
 #include <linux/skb-lifecycle-rust.h>
 #include <linux/socket-receive-queue-state-rust.h>
+#include <linux/socket-error-state-rust.h>
 #include <linux/splice.h>
 #include <linux/cache.h>
 #include <linux/rtnetlink.h>
@@ -6372,6 +6373,13 @@ static void skb_set_err_queue(struct sk_buff *skb)
 	BUILD_BUG_ON(PACKET_OUTGOING == 0);
 }
 
+#ifndef CONFIG_RUST_SOCKET_ERROR_STATE
+static bool is_icmp_err_skb(const struct sk_buff *skb)
+{
+	return skb && (SKB_EXT_ERR(skb)->ee.ee_origin == SO_EE_ORIGIN_ICMP ||
+		       SKB_EXT_ERR(skb)->ee.ee_origin == SO_EE_ORIGIN_ICMP6);
+}
+
 /*
  * Note: We dont mem charge error packets (no sk_forward_alloc changes)
  */
@@ -6394,13 +6402,6 @@ int sock_queue_err_skb(struct sock *sk, struct sk_buff *skb)
 	if (!sock_flag(sk, SOCK_DEAD))
 		sk_error_report(sk);
 	return 0;
-}
-EXPORT_SYMBOL(sock_queue_err_skb);
-
-static bool is_icmp_err_skb(const struct sk_buff *skb)
-{
-	return skb && (SKB_EXT_ERR(skb)->ee.ee_origin == SO_EE_ORIGIN_ICMP ||
-		       SKB_EXT_ERR(skb)->ee.ee_origin == SO_EE_ORIGIN_ICMP6);
 }
 
 struct sk_buff *sock_dequeue_err_skb(struct sock *sk)
@@ -6430,7 +6431,105 @@ struct sk_buff *sock_dequeue_err_skb(struct sock *sk)
 
 	return skb;
 }
+#endif
+EXPORT_SYMBOL(sock_queue_err_skb);
 EXPORT_SYMBOL(sock_dequeue_err_skb);
+
+#ifdef CONFIG_RUST_SOCKET_ERROR_STATE
+
+bool rust_helper_socket_error_queue_empty_lockless(
+	const struct sk_buff_head *list)
+{
+	return skb_queue_empty_lockless(list);
+}
+
+unsigned long
+rust_helper_socket_error_queue_lock_irqsave(struct sk_buff_head *list)
+{
+	unsigned long flags;
+
+	spin_lock_irqsave(&list->lock, flags);
+	return flags;
+}
+
+void rust_helper_socket_error_queue_unlock_irqrestore(struct sk_buff_head *list,
+						      unsigned long flags)
+{
+	spin_unlock_irqrestore(&list->lock, flags);
+}
+
+struct sk_buff *
+rust_helper_socket_error_queue_dequeue(struct sk_buff_head *list)
+{
+	return __skb_dequeue(list);
+}
+
+struct sk_buff *
+rust_helper_socket_error_queue_peek(const struct sk_buff_head *list)
+{
+	return skb_peek(list);
+}
+
+void rust_helper_socket_error_skb_orphan(struct sk_buff *skb)
+{
+	skb_orphan(skb);
+}
+
+void rust_helper_socket_error_skb_set_sk(struct sk_buff *skb, struct sock *sk)
+{
+	WRITE_ONCE(skb->sk, sk);
+}
+
+void rust_helper_socket_error_skb_set_rmem_destructor(struct sk_buff *skb)
+{
+	WRITE_ONCE(skb->destructor, sock_rmem_free);
+}
+
+void rust_helper_socket_error_skb_mark_outgoing(struct sk_buff *skb)
+{
+	skb_set_err_queue(skb);
+}
+
+void rust_helper_socket_error_skb_force_dst(struct sk_buff *skb)
+{
+	skb_dst_force(skb);
+}
+
+u8 rust_helper_socket_error_skb_origin(const struct sk_buff *skb)
+{
+	return SKB_EXT_ERR(skb)->ee.ee_origin;
+}
+
+u32 rust_helper_socket_error_skb_errno(const struct sk_buff *skb)
+{
+	return SKB_EXT_ERR(skb)->ee.ee_errno;
+}
+
+int rust_helper_socket_error_skb_copy_msg(const struct sk_buff *skb,
+					  struct msghdr *msg, int copied)
+{
+	return skb_copy_datagram_msg(skb, 0, msg, copied);
+}
+
+void rust_helper_socket_error_skb_recv_timestamp(struct msghdr *msg,
+						 struct sock *sk,
+						 struct sk_buff *skb)
+{
+	sock_recv_timestamp(msg, sk, skb);
+}
+
+void rust_helper_socket_error_skb_copy_extended(
+	const struct sk_buff *skb, struct sock_extended_err *destination)
+{
+	*destination = SKB_EXT_ERR(skb)->ee;
+}
+
+void rust_helper_socket_error_skb_free(struct sk_buff *skb)
+{
+	kfree_skb(skb);
+}
+
+#endif /* CONFIG_RUST_SOCKET_ERROR_STATE */
 
 /**
  * skb_clone_sk - create clone of skb, and take reference to socket

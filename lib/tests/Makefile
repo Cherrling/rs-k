@@ -141,6 +141,7 @@ obj-$(CONFIG_FS_CONTEXT_STATE_KUNIT_TEST) += fs_context_state_kunit.o
 obj-$(CONFIG_POLL_SELECT_STATE_KUNIT_TEST) += poll_select_state_kunit.o
 obj-$(CONFIG_SOCKET_MEMORY_STATE_KUNIT_TEST) += socket_memory_state_kunit.o
 obj-$(CONFIG_SOCKET_RECEIVE_QUEUE_STATE_KUNIT_TEST) += socket_receive_queue_state_kunit.o
+obj-$(CONFIG_SOCKET_ERROR_STATE_KUNIT_TEST) += socket_error_state_kunit.o
 obj-$(CONFIG_FILE_LOCK_STATE_KUNIT_TEST) += test_file_lock_state.o
 obj-$(CONFIG_CRED_LIFECYCLE_KUNIT_TEST) += cred_lifecycle_kunit.o
 obj-$(CONFIG_NSPROXY_LIFECYCLE_KUNIT_TEST) += nsproxy_lifecycle_kunit.o

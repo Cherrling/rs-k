@@ -140,6 +140,7 @@
 #include <linux/socket-lifecycle-rust.h>
 #include <linux/socket-memory-state-rust.h>
 #include <linux/socket-receive-queue-state-rust.h>
+#include <linux/socket-error-state-rust.h>
 
 #include <linux/filter.h>
 #include <net/sock_reuseport.h>
@@ -349,6 +350,21 @@ int __sk_backlog_rcv(struct sock *sk, struct sk_buff *skb)
 }
 EXPORT_SYMBOL(__sk_backlog_rcv);
 
+#ifndef CONFIG_RUST_SOCKET_ERROR_STATE
+int sock_error(struct sock *sk)
+{
+	int err;
+
+	/* Avoid an atomic operation for the common case.
+	 * This is racy since another cpu/thread can change sk_err under us.
+	 */
+	if (likely(data_race(!sk->sk_err)))
+		return 0;
+
+	err = xchg(&sk->sk_err, 0);
+	return -err;
+}
+
 void sk_error_report(struct sock *sk)
 {
 	sk->sk_error_report(sk);
@@ -363,6 +379,7 @@ void sk_error_report(struct sock *sk)
 		break;
 	}
 }
+#endif
 EXPORT_SYMBOL(sk_error_report);
 
 int sock_get_timeout(long timeo, void *optval, bool old_timeval)
@@ -5391,6 +5408,7 @@ void sock_enable_timestamp(struct sock *sk, enum sock_flags flag)
 	}
 }
 
+#ifndef CONFIG_RUST_SOCKET_ERROR_STATE
 int sock_recv_errqueue(struct sock *sk, struct msghdr *msg, int len,
 		       int level, int type)
 {
@@ -5426,7 +5444,63 @@ out_free_skb:
 out:
 	return err;
 }
+#endif
 EXPORT_SYMBOL(sock_recv_errqueue);
+
+#ifdef CONFIG_RUST_SOCKET_ERROR_STATE
+
+int rust_helper_socket_error_read_active(const struct sock *sk)
+{
+	/* The read can race with an error update. */
+	return data_race(sk->sk_err);
+}
+
+int rust_helper_socket_error_exchange_active(struct sock *sk, int value)
+{
+	return xchg(&sk->sk_err, value);
+}
+
+void rust_helper_socket_error_set_active(struct sock *sk, int value)
+{
+	WRITE_ONCE(sk->sk_err, value);
+}
+
+u16 rust_helper_socket_error_read_family(const struct sock *sk)
+{
+	return READ_ONCE(sk->sk_family);
+}
+
+void rust_helper_socket_error_report_callback(struct sock *sk)
+{
+	sk->sk_error_report(sk);
+}
+
+void rust_helper_socket_error_trace_inet_report(struct sock *sk)
+{
+	trace_inet_sk_error_report(sk);
+}
+
+u32 rust_helper_socket_error_rmem_alloc(const struct sock *sk)
+{
+	return atomic_read(&sk->sk_rmem_alloc);
+}
+
+u32 rust_helper_socket_error_rcvbuf(const struct sock *sk)
+{
+	return READ_ONCE(sk->sk_rcvbuf);
+}
+
+void rust_helper_socket_error_rmem_add(struct sock *sk, unsigned int amount)
+{
+	atomic_add(amount, &sk->sk_rmem_alloc);
+}
+
+bool rust_helper_socket_error_is_dead(const struct sock *sk)
+{
+	return sock_flag(sk, SOCK_DEAD);
+}
+
+#endif /* CONFIG_RUST_SOCKET_ERROR_STATE */
 
 /*
  *	Get a socket option on an socket.

@@ -4340,3 +4340,83 @@ define all seven entries, preserve all seven ordinary export classes, retain
 exactly 57 helpers in C, retain complete Fallback, non-direct KASAN, and
 C-only implementations, and pass the symbol, disassembly, ABI, focused,
 adjacent, documentation, lint, startup, byte-comparison, and package gates.
+
+Native socket error state
+-------------------------
+
+:doc:`native-wave7-socket-error-state` directly defines
+``sock_error()``, ``sk_error_report()``, ``sock_queue_err_skb()``,
+``sock_dequeue_err_skb()``, and ``sock_recv_errqueue()``.
+
+Rust owns active-error collection and clear, report selection, queue capacity
+admission, skb ownership and accounting, dequeue and adjacent-error
+reconciliation, receive truncation, copy rollback, timestamp and extended
+error publication, control-message and flag publication, and destruction.
+The four exported entries keep their ordinary exports.
+``sock_error()`` remains unexported and never changes ``sk_err_soft``.
+The ``socket_option_state`` package keeps ownership of combined ``SO_ERROR``
+behavior and calls the direct Rust active-error entry through its retained
+value helper.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - Socket, skb, error queue, memory, callback, trace, destination, and
+       extended-error layouts
+     - C shared kernel layouts and retained field access
+     - These structures hold active errors, soft errors, receive-memory
+       accounting, queue and socket ownership, destructors, destinations,
+       error metadata, message state, callbacks, and trace contracts. Rust
+       needs these objects to preserve ownership, ordering, and rollback.
+     - object audits, collection, report, queue, dequeue, receive, rollback,
+       concurrency, and failure cases, KASAN Native, KCSAN, PREEMPT_RT
+       lockdep, startup, and disassembly.
+   * - Atomic, callback, trace, queue, ownership, metadata, copy, timestamp,
+       and destruction primitives
+     - 26 helpers, ten in ``net/core/sock.c`` and 16 in
+       ``net/core/skbuff.c``
+     - The retained helpers observe active error and family state, perform
+       atomic clear and accounting updates, dispatch callbacks and traces,
+       lock and mutate the error queue, transfer skb ownership, install the
+       destructor, force destinations, copy metadata and messages, publish
+       timestamps, and destroy skbs. Rust owns every selection, admission,
+       ordering, rollback, publication, and completion decision.
+     - active clear, callback, capacity rejection, dequeue reconciliation,
+       truncation, copy failure, trace order, failure matrix, KASAN Native,
+       KCSAN, PREEMPT_RT lockdep, and startup.
+   * - Complete fallback, export metadata, KUnit harness, and isolation
+     - Complete C fallback and C-only bodies, four ordinary export
+       declarations, one unexported direct entry, the shared KUnit harness,
+       and eight Rust controls
+     - Rust directly defines all five production entries. C retains complete
+       fallback and C-only bodies with exactly 26 helpers. The export
+       declarations remain in C metadata, and every helper and test control
+       remains unexported. The combined ``SO_ERROR`` policy stays with
+       ``socket_option_state``.
+     - eight builds, strict package frames, object and helper audits, KUnit
+       isolation, four external-module probes, disassembly, focused,
+       adjacent, fallback, concurrency, and negative record checks.
+
+Risk: An active-error defect can skip the atomic exchange, clear zero, consume
+a soft error, return the wrong sign, or clear another concurrent error. A
+report or queue defect can publish in the wrong order, accept a full socket,
+take ownership on rejection, omit accounting, or report a dead socket. A
+dequeue or receive defect can inspect state outside the lock, select the
+wrong adjacent error, corrupt control data, leak an skb, or publish completion
+before destruction. A helper or fallback defect can hide an entry body,
+duplicate ownership, leak an export, expose a helper or control, or move a
+Rust policy into C.
+
+Exit condition: Remove a row when Rust can own the named socket, skb, queue,
+memory, error, callback, trace, destination, metadata, copy, timestamp, or
+fallback primitive without an opaque projection or unguarded shared access.
+This package exits only when Native, KASAN Native, KCSAN, PREEMPT_RT, and
+Production directly define all five entries, preserve the four ordinary
+exports and the unexported ``sock_error()`` class, retain exactly 26 helpers
+in C, retain complete Fallback, non-direct KASAN, and C-only implementations,
+and pass the symbol, disassembly, ABI, focused, adjacent, documentation,
+lint, startup, byte-comparison, negative-record, and package gates.

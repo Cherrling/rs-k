@@ -255,6 +255,8 @@ mod poll_select_state;
 mod socket_memory_state;
 #[cfg(CONFIG_RUST_SOCKET_RECEIVE_QUEUE_STATE)]
 mod socket_receive_queue_state;
+#[cfg(CONFIG_RUST_SOCKET_ERROR_STATE)]
+mod socket_error_state;
 pub mod faux;
 #[cfg(CONFIG_RUST_FDTABLE_LIFECYCLE)]
 mod fdtable_lifecycle;

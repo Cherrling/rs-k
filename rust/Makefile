@@ -4363,6 +4363,25 @@ rust_unexported_symbols += \
 	rust_socket_receive_queue_test_trace_count \
 	rust_socket_receive_queue_test_trace_at
 
+# Preserve the ordinary export class of native socket-error entries.
+rust_non_gpl_exports += \
+	sk_error_report \
+	sock_queue_err_skb \
+	sock_dequeue_err_skb \
+	sock_recv_errqueue
+
+# Keep the active-error clear entry and controls unexported.
+rust_unexported_symbols += \
+	sock_error \
+	rust_socket_error_test_reset \
+	rust_socket_error_test_scope \
+	rust_socket_error_test_capture \
+	rust_socket_error_test_fail_next \
+	rust_socket_error_test_failure_count \
+	rust_socket_error_test_count \
+	rust_socket_error_test_trace_count \
+	rust_socket_error_test_trace_at
+
 # Preserve the module-restricted GPL metadata of the native NUMA lookup.
 rust_c_gpl_exports += \
 	get_task_policy

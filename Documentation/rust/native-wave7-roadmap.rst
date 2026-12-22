@@ -333,7 +333,7 @@ filters, wakeups, and control-group ownership state.
      - Complete
    * - ``socket-error-state``
      - Socket error publication, collection, and clear state
-     - Pending
+     - Complete
    * - ``socket-filter-state``
      - Attached filter lifecycle and execution-result state
      - Pending

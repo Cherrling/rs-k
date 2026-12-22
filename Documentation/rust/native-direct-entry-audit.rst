@@ -964,6 +964,22 @@ completed closures. An open adapter is not counted as a direct native entry.
        Fallback, non-direct KASAN, and C-only retain all seven complete C
        implementations. All seven keep their ordinary exports through C
        metadata.
+   * - Socket error state (closed)
+     - ``sock_error()``, ``sk_error_report()``, ``sock_queue_err_skb()``,
+       ``sock_dequeue_err_skb()``, and ``sock_recv_errqueue()``.
+     - Wave 7 directly defines all five production entries. Rust owns
+       active-error collection and clear, report selection, error-queue
+       admission and accounting, ownership transfer, dequeue and adjacent
+       error reconciliation, receive truncation, rollback, timestamp and
+       extended-error publication, and destruction completion. Native,
+       KASAN Native, KCSAN, PREEMPT_RT, and Production C objects define none
+       of the entries and retain 26 narrow helpers. Fallback, non-direct
+       KASAN, and C-only retain all five complete C implementations.
+       ``sk_error_report()``, ``sock_queue_err_skb()``,
+       ``sock_dequeue_err_skb()``, and ``sock_recv_errqueue()`` keep their
+       ordinary exports through C metadata. ``sock_error()`` remains
+       unexported. ``socket_option_state`` keeps ownership of the combined
+       ``SO_ERROR`` result and calls the direct Rust active-error entry.
    * - Inline signal-wakeup boundaries
      - Inline ``signal_wake_up()``, ``ptrace_signal_wake_up()``, and
        ``synchronize_group_exit()``.
