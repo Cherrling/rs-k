@@ -666,6 +666,7 @@ socket_filter_test_native_failures(struct kunit *test)
 	};
 
 	KUNIT_ASSERT_NOT_NULL(test, fixture);
+	rcu_barrier();
 	rust_socket_filter_test_reset();
 	rust_socket_filter_test_scope(true);
 	rust_socket_filter_test_capture(true);
@@ -685,6 +686,7 @@ socket_filter_test_native_failures(struct kunit *test)
 			else
 				socket_filter_test_native_attach_failure(
 					test, fixture, &invalid, entry);
+			rcu_barrier();
 		}
 	}
 
