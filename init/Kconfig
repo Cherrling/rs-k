@@ -3819,6 +3819,24 @@ config RUST_FS_CONTEXT_STATE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_POLL_SELECT_STATE
+	bool "Rust implementation of poll and select state"
+	depends on RUST
+	default y
+	help
+	  Use Rust to directly define poll wait-table initialization and
+	  release, select timeout setup and accuracy, and native select
+	  bitmap, descriptor, and readiness state.
+
+	  Rust also owns poll readiness loops, timeout completion, restart
+	  policy, poll chunk scheduling, and native and compat call policy.
+	  C retains syscall wrappers, descriptor and bitmap conversion,
+	  waitqueues, allocation, user access, signals, and complete
+	  fallback implementations.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_TASK_WORK
 	bool "Rust implementation of task work queues"
 	depends on RUST

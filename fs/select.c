@@ -32,6 +32,7 @@
 #include <linux/freezer.h>
 #include <net/busy_poll.h>
 #include <linux/vmalloc.h>
+#include <linux/poll-select-state-rust.h>
 
 #include <linux/uaccess.h>
 
@@ -49,6 +50,8 @@
  */
 
 #define MAX_SLACK	(100 * NSEC_PER_MSEC)
+
+#ifndef CONFIG_RUST_POLL_SELECT_STATE
 
 static long __estimate_accuracy(struct timespec64 *tv)
 {
@@ -90,13 +93,7 @@ u64 select_estimate_accuracy(struct timespec64 *tv)
 	return ret;
 }
 
-
-
-struct poll_table_page {
-	struct poll_table_page * next;
-	struct poll_table_entry * entry;
-	struct poll_table_entry entries[];
-};
+#endif
 
 #define POLL_TABLE_FULL(table) \
 	((unsigned long)((table)->entry+1) > PAGE_SIZE + (unsigned long)(table))
@@ -113,6 +110,8 @@ struct poll_table_page {
  * as all select/poll functions have to call it to add an entry to the
  * poll table.
  */
+#ifndef CONFIG_RUST_POLL_SELECT_STATE
+
 static void __pollwait(struct file *filp, wait_queue_head_t *wait_address,
 		       poll_table *p);
 
@@ -125,7 +124,12 @@ void poll_initwait(struct poll_wqueues *pwq)
 	pwq->table = NULL;
 	pwq->inline_index = 0;
 }
+
+#endif
+
 EXPORT_SYMBOL(poll_initwait);
+
+#ifndef CONFIG_RUST_POLL_SELECT_STATE
 
 static void free_poll_entry(struct poll_table_entry *entry)
 {
@@ -153,7 +157,12 @@ void poll_freewait(struct poll_wqueues *pwq)
 		kfree(old);
 	}
 }
+
+#endif
+
 EXPORT_SYMBOL(poll_freewait);
+
+#ifndef CONFIG_RUST_POLL_SELECT_STATE
 
 static struct poll_table_entry *poll_get_entry(struct poll_wqueues *p)
 {
@@ -257,6 +266,8 @@ static int poll_schedule_timeout(struct poll_wqueues *pwq, int state,
 	return rc;
 }
 
+#endif
+
 /**
  * poll_select_set_timeout - helper function to setup the timeout value
  * @to:		pointer to timespec64 variable for the final timeout
@@ -268,6 +279,8 @@ static int poll_schedule_timeout(struct poll_wqueues *pwq, int state,
  *
  * Returns -EINVAL if sec/nsec are not normalized. Otherwise 0.
  */
+#ifndef CONFIG_RUST_POLL_SELECT_STATE
+
 int poll_select_set_timeout(struct timespec64 *to, time64_t sec, long nsec)
 {
 	struct timespec64 ts = {.tv_sec = sec, .tv_nsec = nsec};
@@ -285,16 +298,12 @@ int poll_select_set_timeout(struct timespec64 *to, time64_t sec, long nsec)
 	return 0;
 }
 
-enum poll_time_type {
-	PT_TIMEVAL = 0,
-	PT_OLD_TIMEVAL = 1,
-	PT_TIMESPEC = 2,
-	PT_OLD_TIMESPEC = 3,
-};
+#endif
 
-static int poll_select_finish(struct timespec64 *end_time,
-			      void __user *p,
-			      enum poll_time_type pt_type, int ret)
+#ifndef CONFIG_RUST_POLL_SELECT_STATE
+
+static int poll_select_finish(struct timespec64 *end_time, void __user *p,
+			      enum poll_select_time_type pt_type, int ret)
 {
 	struct timespec64 rts;
 
@@ -364,14 +373,11 @@ sticky:
 	return ret;
 }
 
+#endif
+
 /*
  * Scalable version of the fd_set.
  */
-
-typedef struct {
-	unsigned long *in, *out, *ex;
-	unsigned long *res_in, *res_out, *res_ex;
-} fd_set_bits;
 
 /*
  * How many longwords for "nr" bits?
@@ -379,6 +385,8 @@ typedef struct {
 #define FDS_BITPERLONG	(8*sizeof(long))
 #define FDS_LONGS(nr)	(((nr)+FDS_BITPERLONG-1)/FDS_BITPERLONG)
 #define FDS_BYTES(nr)	(FDS_LONGS(nr)*sizeof(long))
+
+#ifndef CONFIG_RUST_POLL_SELECT_STATE
 
 /*
  * Use "unsigned long" accesses to let user-mode fd_set's be long-aligned.
@@ -414,7 +422,7 @@ void zero_fd_set(unsigned long nr, unsigned long *fdset)
 
 #define BITS(fds, n)	(*FDS_IN(fds, n)|*FDS_OUT(fds, n)|*FDS_EX(fds, n))
 
-static int max_select_fd(unsigned long n, fd_set_bits *fds)
+static int max_select_fd(unsigned long n, struct poll_select_fd_set *fds)
 {
 	unsigned long *open_fds;
 	unsigned long set;
@@ -480,7 +488,8 @@ static inline __poll_t select_poll_one(int fd, poll_table *wait, unsigned long i
 	return vfs_poll(fd_file(f), wait);
 }
 
-static noinline_for_stack int do_select(int n, fd_set_bits *fds, struct timespec64 *end_time)
+static noinline_for_stack int do_select(int n, struct poll_select_fd_set *fds,
+					struct timespec64 *end_time)
 {
 	ktime_t expire, *to = NULL;
 	struct poll_wqueues table;
@@ -610,6 +619,8 @@ static noinline_for_stack int do_select(int n, fd_set_bits *fds, struct timespec
 	return retval;
 }
 
+#endif
+
 /*
  * We can actually return ERESTARTSYS instead of EINTR, but I'd
  * like to be certain this leads to no problems. So I return
@@ -618,10 +629,12 @@ static noinline_for_stack int do_select(int n, fd_set_bits *fds, struct timespec
  * Update: ERESTARTSYS breaks at least the xview clock binary, so
  * I'm trying ERESTARTNOHAND which restart only when you want to.
  */
+#ifndef CONFIG_RUST_POLL_SELECT_STATE
+
 int core_sys_select(int n, fd_set __user *inp, fd_set __user *outp,
 			   fd_set __user *exp, struct timespec64 *end_time)
 {
-	fd_set_bits fds;
+	struct poll_select_fd_set fds;
 	void *bits;
 	int ret, max_fds;
 	size_t size, alloc_size;
@@ -697,6 +710,10 @@ out_nofds:
 	return ret;
 }
 
+#endif
+
+#ifndef CONFIG_RUST_POLL_SELECT_STATE
+
 static int kern_select(int n, fd_set __user *inp, fd_set __user *outp,
 		       fd_set __user *exp, struct __kernel_old_timeval __user *tvp)
 {
@@ -730,16 +747,24 @@ static int kern_select(int n, fd_set __user *inp, fd_set __user *outp,
 	return poll_select_finish(&end_time, tvp, PT_TIMEVAL, ret);
 }
 
+#endif
+
 SYSCALL_DEFINE5(select, int, n, fd_set __user *, inp, fd_set __user *, outp,
 		fd_set __user *, exp, struct __kernel_old_timeval __user *, tvp)
 {
+#ifdef CONFIG_RUST_POLL_SELECT_STATE
+	return rust_poll_select_kern_select(n, inp, outp, exp, tvp);
+#else
 	return kern_select(n, inp, outp, exp, tvp);
+#endif
 }
+
+#ifndef CONFIG_RUST_POLL_SELECT_STATE
 
 static long do_pselect(int n, fd_set __user *inp, fd_set __user *outp,
 		       fd_set __user *exp, void __user *tsp,
 		       const sigset_t __user *sigmask, size_t sigsetsize,
-		       enum poll_time_type type)
+		       enum poll_select_time_type type)
 {
 	struct timespec64 ts, end_time, *to = NULL;
 	int ret;
@@ -770,6 +795,7 @@ static long do_pselect(int n, fd_set __user *inp, fd_set __user *outp,
 	ret = core_sys_select(n, inp, outp, exp, to);
 	return poll_select_finish(&end_time, tsp, type, ret);
 }
+#endif
 
 /*
  * Most architectures can't handle 7-argument syscalls. So we provide a
@@ -806,7 +832,12 @@ SYSCALL_DEFINE6(pselect6, int, n, fd_set __user *, inp, fd_set __user *, outp,
 	if (get_sigset_argpack(&x, sig))
 		return -EFAULT;
 
+#ifdef CONFIG_RUST_POLL_SELECT_STATE
+	return rust_poll_select_pselect(n, inp, outp, exp, tsp, x.p, x.size,
+					PT_TIMESPEC);
+#else
 	return do_pselect(n, inp, outp, exp, tsp, x.p, x.size, PT_TIMESPEC);
+#endif
 }
 
 #if defined(CONFIG_COMPAT_32BIT_TIME) && !defined(CONFIG_64BIT)
@@ -820,7 +851,12 @@ SYSCALL_DEFINE6(pselect6_time32, int, n, fd_set __user *, inp, fd_set __user *, 
 	if (get_sigset_argpack(&x, sig))
 		return -EFAULT;
 
+#ifdef CONFIG_RUST_POLL_SELECT_STATE
+	return rust_poll_select_pselect(n, inp, outp, exp, tsp, x.p, x.size,
+					PT_OLD_TIMESPEC);
+#else
 	return do_pselect(n, inp, outp, exp, tsp, x.p, x.size, PT_OLD_TIMESPEC);
+#endif
 }
 
 #endif
@@ -838,15 +874,13 @@ SYSCALL_DEFINE1(old_select, struct sel_arg_struct __user *, arg)
 
 	if (copy_from_user(&a, arg, sizeof(a)))
 		return -EFAULT;
+#ifdef CONFIG_RUST_POLL_SELECT_STATE
+	return rust_poll_select_kern_select(a.n, a.inp, a.outp, a.exp, a.tvp);
+#else
 	return kern_select(a.n, a.inp, a.outp, a.exp, a.tvp);
+#endif
 }
 #endif
-
-struct poll_list {
-	struct poll_list *next;
-	unsigned int len;
-	struct pollfd entries[] __counted_by(len);
-};
 
 #define POLLFD_PER_PAGE  ((PAGE_SIZE-sizeof(struct poll_list)) / sizeof(struct pollfd))
 
@@ -857,6 +891,8 @@ struct poll_list {
  * pwait poll_table will be used by the fd-provided poll handler for waiting,
  * if pwait->_qproc is non-NULL.
  */
+#ifndef CONFIG_RUST_POLL_SELECT_STATE
+
 static inline __poll_t do_pollfd(struct pollfd *pollfd, poll_table *pwait,
 				     bool *can_busy_poll,
 				     __poll_t busy_flag)
@@ -1057,9 +1093,14 @@ static long do_restart_poll(struct restart_block *restart_block)
 	return ret;
 }
 
+#endif
+
 SYSCALL_DEFINE3(poll, struct pollfd __user *, ufds, unsigned int, nfds,
 		int, timeout_msecs)
 {
+#ifdef CONFIG_RUST_POLL_SELECT_STATE
+	return rust_poll_select_poll(ufds, nfds, timeout_msecs);
+#else
 	struct timespec64 end_time, *to = NULL;
 	int ret;
 
@@ -1087,12 +1128,17 @@ SYSCALL_DEFINE3(poll, struct pollfd __user *, ufds, unsigned int, nfds,
 		ret = set_restart_fn(restart_block, do_restart_poll);
 	}
 	return ret;
+#endif
 }
 
 SYSCALL_DEFINE5(ppoll, struct pollfd __user *, ufds, unsigned int, nfds,
 		struct __kernel_timespec __user *, tsp, const sigset_t __user *, sigmask,
 		size_t, sigsetsize)
 {
+#ifdef CONFIG_RUST_POLL_SELECT_STATE
+	return rust_poll_select_ppoll(ufds, nfds, tsp, sigmask, sigsetsize,
+				      PT_TIMESPEC);
+#else
 	struct timespec64 ts, end_time, *to = NULL;
 	int ret;
 
@@ -1111,6 +1157,7 @@ SYSCALL_DEFINE5(ppoll, struct pollfd __user *, ufds, unsigned int, nfds,
 
 	ret = do_sys_poll(ufds, nfds, to);
 	return poll_select_finish(&end_time, tsp, PT_TIMESPEC, ret);
+#endif
 }
 
 #if defined(CONFIG_COMPAT_32BIT_TIME) && !defined(CONFIG_64BIT)
@@ -1119,6 +1166,10 @@ SYSCALL_DEFINE5(ppoll_time32, struct pollfd __user *, ufds, unsigned int, nfds,
 		struct old_timespec32 __user *, tsp, const sigset_t __user *, sigmask,
 		size_t, sigsetsize)
 {
+#ifdef CONFIG_RUST_POLL_SELECT_STATE
+	return rust_poll_select_ppoll(ufds, nfds, tsp, sigmask, sigsetsize,
+				      PT_OLD_TIMESPEC);
+#else
 	struct timespec64 ts, end_time, *to = NULL;
 	int ret;
 
@@ -1137,11 +1188,14 @@ SYSCALL_DEFINE5(ppoll_time32, struct pollfd __user *, ufds, unsigned int, nfds,
 
 	ret = do_sys_poll(ufds, nfds, to);
 	return poll_select_finish(&end_time, tsp, PT_OLD_TIMESPEC, ret);
+#endif
 }
 #endif
 
 #ifdef CONFIG_COMPAT
 #define __COMPAT_NFDBITS       (8 * sizeof(compat_ulong_t))
+
+#ifndef CONFIG_RUST_POLL_SELECT_STATE
 
 /*
  * Ooo, nasty.  We need here to frob 32-bit unsigned longs to
@@ -1186,7 +1240,7 @@ static int compat_core_sys_select(int n, compat_ulong_t __user *inp,
 	compat_ulong_t __user *outp, compat_ulong_t __user *exp,
 	struct timespec64 *end_time)
 {
-	fd_set_bits fds;
+	struct poll_select_fd_set fds;
 	void *bits;
 	int size, max_fds, ret = -EINVAL;
 	struct fdtable *fdt;
@@ -1275,12 +1329,17 @@ static int do_compat_select(int n, compat_ulong_t __user *inp,
 	ret = compat_core_sys_select(n, inp, outp, exp, to);
 	return poll_select_finish(&end_time, tvp, PT_OLD_TIMEVAL, ret);
 }
+#endif
 
 COMPAT_SYSCALL_DEFINE5(select, int, n, compat_ulong_t __user *, inp,
 	compat_ulong_t __user *, outp, compat_ulong_t __user *, exp,
 	struct old_timeval32 __user *, tvp)
 {
+#ifdef CONFIG_RUST_POLL_SELECT_STATE
+	return rust_poll_select_compat_select(n, inp, outp, exp, tvp);
+#else
 	return do_compat_select(n, inp, outp, exp, tvp);
+#endif
 }
 
 struct compat_sel_arg_struct {
@@ -1297,14 +1356,25 @@ COMPAT_SYSCALL_DEFINE1(old_select, struct compat_sel_arg_struct __user *, arg)
 
 	if (copy_from_user(&a, arg, sizeof(a)))
 		return -EFAULT;
+#ifdef CONFIG_RUST_POLL_SELECT_STATE
+	return rust_poll_select_compat_select(a.n, compat_ptr(a.inp),
+					      compat_ptr(a.outp),
+					      compat_ptr(a.exp),
+					      compat_ptr(a.tvp));
+#else
 	return do_compat_select(a.n, compat_ptr(a.inp), compat_ptr(a.outp),
 				compat_ptr(a.exp), compat_ptr(a.tvp));
+#endif
 }
 
+#ifndef CONFIG_RUST_POLL_SELECT_STATE
+
 static long do_compat_pselect(int n, compat_ulong_t __user *inp,
-	compat_ulong_t __user *outp, compat_ulong_t __user *exp,
-	void __user *tsp, compat_sigset_t __user *sigmask,
-	compat_size_t sigsetsize, enum poll_time_type type)
+			      compat_ulong_t __user *outp,
+			      compat_ulong_t __user *exp, void __user *tsp,
+			      compat_sigset_t __user *sigmask,
+			      compat_size_t sigsetsize,
+			      enum poll_select_time_type type)
 {
 	struct timespec64 ts, end_time, *to = NULL;
 	int ret;
@@ -1335,6 +1405,7 @@ static long do_compat_pselect(int n, compat_ulong_t __user *inp,
 	ret = compat_core_sys_select(n, inp, outp, exp, to);
 	return poll_select_finish(&end_time, tsp, type, ret);
 }
+#endif
 
 struct compat_sigset_argpack {
 	compat_uptr_t p;
@@ -1360,11 +1431,18 @@ COMPAT_SYSCALL_DEFINE6(pselect6_time64, int, n, compat_ulong_t __user *, inp,
 {
 	struct compat_sigset_argpack x = {0, 0};
 
-	if (get_compat_sigset_argpack(&x, sig))
+	if (get_compat_sigset_argpack(&x, (void __user *)sig))
 		return -EFAULT;
 
+#ifdef CONFIG_RUST_POLL_SELECT_STATE
+	/* clang-format off */
+	return rust_poll_select_compat_pselect(n, inp, outp, exp, tsp,
+		compat_ptr(x.p), x.size, PT_TIMESPEC);
+	/* clang-format on */
+#else
 	return do_compat_pselect(n, inp, outp, exp, tsp, compat_ptr(x.p),
 				 x.size, PT_TIMESPEC);
+#endif
 }
 
 #if defined(CONFIG_COMPAT_32BIT_TIME)
@@ -1375,11 +1453,17 @@ COMPAT_SYSCALL_DEFINE6(pselect6_time32, int, n, compat_ulong_t __user *, inp,
 {
 	struct compat_sigset_argpack x = {0, 0};
 
-	if (get_compat_sigset_argpack(&x, sig))
+	if (get_compat_sigset_argpack(&x, (void __user *)sig))
 		return -EFAULT;
 
+#ifdef CONFIG_RUST_POLL_SELECT_STATE
+	return rust_poll_select_compat_pselect(n, inp, outp, exp, tsp,
+					       compat_ptr(x.p), x.size,
+					       PT_OLD_TIMESPEC);
+#else
 	return do_compat_pselect(n, inp, outp, exp, tsp, compat_ptr(x.p),
 				 x.size, PT_OLD_TIMESPEC);
+#endif
 }
 
 #endif
@@ -1389,6 +1473,10 @@ COMPAT_SYSCALL_DEFINE5(ppoll_time32, struct pollfd __user *, ufds,
 	unsigned int,  nfds, struct old_timespec32 __user *, tsp,
 	const compat_sigset_t __user *, sigmask, compat_size_t, sigsetsize)
 {
+#ifdef CONFIG_RUST_POLL_SELECT_STATE
+	return rust_poll_select_compat_ppoll(ufds, nfds, tsp, sigmask,
+					     sigsetsize, PT_OLD_TIMESPEC);
+#else
 	struct timespec64 ts, end_time, *to = NULL;
 	int ret;
 
@@ -1407,6 +1495,7 @@ COMPAT_SYSCALL_DEFINE5(ppoll_time32, struct pollfd __user *, ufds,
 
 	ret = do_sys_poll(ufds, nfds, to);
 	return poll_select_finish(&end_time, tsp, PT_OLD_TIMESPEC, ret);
+#endif
 }
 #endif
 
@@ -1415,6 +1504,10 @@ COMPAT_SYSCALL_DEFINE5(ppoll_time64, struct pollfd __user *, ufds,
 	unsigned int,  nfds, struct __kernel_timespec __user *, tsp,
 	const compat_sigset_t __user *, sigmask, compat_size_t, sigsetsize)
 {
+#ifdef CONFIG_RUST_POLL_SELECT_STATE
+	return rust_poll_select_compat_ppoll(ufds, nfds, tsp, sigmask,
+					     sigsetsize, PT_TIMESPEC);
+#else
 	struct timespec64 ts, end_time, *to = NULL;
 	int ret;
 
@@ -1433,6 +1526,520 @@ COMPAT_SYSCALL_DEFINE5(ppoll_time64, struct pollfd __user *, ufds,
 
 	ret = do_sys_poll(ufds, nfds, to);
 	return poll_select_finish(&end_time, tsp, PT_TIMESPEC, ret);
+#endif
 }
 
 #endif
+
+#ifdef CONFIG_RUST_POLL_SELECT_STATE
+
+struct task_struct *rust_helper_poll_select_current_task(void)
+{
+	return current;
+}
+
+int rust_helper_poll_select_current_nice(void)
+{
+	return task_nice(current);
+}
+
+u64 rust_helper_poll_select_timer_slack(void)
+{
+	return current->timer_slack_ns;
+}
+
+bool rust_helper_poll_select_sticky_timeouts(void)
+{
+	return current->personality & STICKY_TIMEOUTS;
+}
+
+void rust_helper_poll_select_ktime_get_ts(struct timespec64 *to)
+{
+	ktime_get_ts64(to);
+}
+
+bool rust_helper_poll_select_timespec_valid(const struct timespec64 *ts)
+{
+	return timespec64_valid(ts);
+}
+
+struct timespec64
+rust_helper_poll_select_timespec_sub(const struct timespec64 *lhs,
+				     const struct timespec64 *rhs)
+{
+	return timespec64_sub(*lhs, *rhs);
+}
+
+struct timespec64
+rust_helper_poll_select_timespec_add_safe(const struct timespec64 *lhs,
+					  const struct timespec64 *rhs)
+{
+	return timespec64_add_safe(*lhs, *rhs);
+}
+
+ktime_t rust_helper_poll_select_timespec_to_ktime(const struct timespec64 *ts)
+{
+	return timespec64_to_ktime(*ts);
+}
+
+bool rust_helper_poll_select_signal_pending(void)
+{
+	return signal_pending(current);
+}
+
+void rust_helper_poll_select_cond_resched(void)
+{
+	cond_resched();
+}
+
+bool rust_helper_poll_select_need_resched(void)
+{
+	return need_resched();
+}
+
+void rust_helper_poll_select_set_current_state(long state)
+{
+	set_current_state((unsigned int)state);
+}
+
+void rust_helper_poll_select_reset_current_state(long state)
+{
+	__set_current_state((unsigned int)state);
+}
+
+int rust_helper_poll_select_schedule_hrtimeout(ktime_t *expires,
+					       unsigned long slack,
+					       enum hrtimer_mode mode)
+{
+	return schedule_hrtimeout_range(expires, slack, mode);
+}
+
+void rust_helper_poll_select_store_triggered(struct poll_wqueues *pwq,
+					     int value)
+{
+	/* Publish the trigger value after all preceding poll state. */
+	smp_store_mb(pwq->triggered, value);
+}
+
+void rust_helper_poll_select_mark_triggered(struct poll_wqueues *pwq)
+{
+	/* Publish wait registrations before marking the poll as triggered. */
+	smp_wmb();
+	WRITE_ONCE(pwq->triggered, 1);
+}
+
+void rust_helper_poll_select_restore_sigmask(bool interrupted)
+{
+	restore_saved_sigmask_unless(interrupted);
+}
+
+void rust_helper_poll_select_init_wait(struct poll_table_entry *entry,
+				       wait_queue_func_t func, void *private)
+{
+	init_waitqueue_func_entry(&entry->wait, func);
+	entry->wait.private = private;
+}
+
+int rust_helper_poll_select_default_wake(struct task_struct *task,
+					 unsigned int mode, int sync, void *key)
+{
+	DECLARE_WAITQUEUE(dummy_wait, task);
+
+	return default_wake_function(&dummy_wait, mode, sync, key);
+}
+
+void rust_helper_poll_select_add_wait(struct wait_queue_head *wq_head,
+				      struct wait_queue_entry *entry)
+{
+	add_wait_queue(wq_head, entry);
+}
+
+void rust_helper_poll_select_remove_wait(struct wait_queue_head *wq_head,
+					 struct wait_queue_entry *entry)
+{
+	remove_wait_queue(wq_head, entry);
+}
+
+struct file *rust_helper_poll_select_get_file(struct file *file)
+{
+	return get_file(file);
+}
+
+void rust_helper_poll_select_put_file(struct file *file)
+{
+	fput(file);
+}
+
+void *rust_helper_poll_select_alloc_page(void)
+{
+	return kmalloc(PAGE_SIZE, GFP_KERNEL);
+}
+
+void rust_helper_poll_select_free_page(void *page)
+{
+	kfree(page);
+}
+
+void rust_helper_poll_select_rcu_read_lock(void)
+{
+	rcu_read_lock();
+}
+
+void rust_helper_poll_select_rcu_read_unlock(void)
+{
+	rcu_read_unlock();
+}
+
+unsigned int rust_helper_poll_select_max_fds(void)
+{
+	return files_fdtable(current->files)->max_fds;
+}
+
+unsigned long *rust_helper_poll_select_open_fds_at(unsigned long word)
+{
+	return files_fdtable(current->files)->open_fds + word;
+}
+
+__poll_t rust_helper_poll_select_poll_fd(int fd, poll_table *wait)
+{
+	CLASS(fd, f)(fd);
+
+	if (fd_empty(f))
+		return EPOLLNVAL;
+	return vfs_poll(fd_file(f), wait);
+}
+
+bool rust_helper_poll_select_net_busy_loop_on(void)
+{
+	return net_busy_loop_on();
+}
+
+unsigned long rust_helper_poll_select_busy_loop_time(void)
+{
+	return busy_loop_current_time();
+}
+
+bool rust_helper_poll_select_busy_loop_timeout(unsigned long start)
+{
+	return busy_loop_timeout(start);
+}
+
+unsigned long rust_helper_poll_select_copy_from_user(void *to,
+						     const void __user *from,
+						     unsigned long len)
+{
+	return copy_from_user(to, from, len);
+}
+
+unsigned long rust_helper_poll_select_copy_to_user_no_fault(void __user *to,
+							    const void *from,
+							    unsigned long len)
+{
+	return __copy_to_user(to, from, len);
+}
+
+void *rust_helper_poll_select_alloc_bits(unsigned long size)
+{
+	return kvmalloc(size, GFP_KERNEL);
+}
+
+void rust_helper_poll_select_free_bits(void *bits)
+{
+	kvfree(bits);
+}
+
+void *rust_helper_poll_select_alloc_compat_bits(unsigned long count,
+						unsigned long size)
+{
+	return kmalloc_array(count, size, GFP_KERNEL);
+}
+
+#ifdef CONFIG_COMPAT
+int rust_helper_poll_select_compat_get_fd_set(unsigned long nr,
+					      compat_ulong_t __user *user,
+					      unsigned long *kernel)
+{
+	if (user)
+		return compat_get_bitmap(kernel, user, nr);
+
+	memset(kernel, 0, FDS_BYTES(nr));
+	return 0;
+}
+
+int rust_helper_poll_select_compat_put_fd_set(unsigned long nr,
+					      compat_ulong_t __user *user,
+					      unsigned long *kernel)
+{
+	if (!user)
+		return 0;
+	return compat_put_bitmap(user, kernel, nr);
+}
+#endif
+
+int rust_helper_poll_select_get_timeval(struct __kernel_old_timeval *tv,
+					const void __user *user)
+{
+	return copy_from_user(tv, user, sizeof(*tv));
+}
+
+int rust_helper_poll_select_get_old_timeval(struct old_timeval32 *tv,
+					    const void __user *user)
+{
+	return copy_from_user(tv, user, sizeof(*tv));
+}
+
+int rust_helper_poll_select_get_timespec(struct timespec64 *ts,
+					 const void __user *user)
+{
+	return get_timespec64(ts, user);
+}
+
+int rust_helper_poll_select_get_old_timespec(struct timespec64 *ts,
+					     const void __user *user)
+{
+	return get_old_timespec32(ts, user);
+}
+
+int rust_helper_poll_select_put_timeval(void __user *user,
+					const struct timespec64 *ts)
+{
+	struct __kernel_old_timeval tv;
+
+	if (sizeof(tv) > sizeof(tv.tv_sec) + sizeof(tv.tv_usec))
+		memset(&tv, 0, sizeof(tv));
+	tv.tv_sec = ts->tv_sec;
+	tv.tv_usec = ts->tv_nsec / NSEC_PER_USEC;
+	return copy_to_user(user, &tv, sizeof(tv)) ? -EFAULT : 0;
+}
+
+int rust_helper_poll_select_put_old_timeval(void __user *user,
+					    const struct timespec64 *ts)
+{
+	struct old_timeval32 tv = {
+		.tv_sec = ts->tv_sec,
+		.tv_usec = ts->tv_nsec / NSEC_PER_USEC,
+	};
+
+	return copy_to_user(user, &tv, sizeof(tv)) ? -EFAULT : 0;
+}
+
+int rust_helper_poll_select_put_timespec(void __user *user,
+					 const struct timespec64 *ts)
+{
+	return put_timespec64(ts, user);
+}
+
+int rust_helper_poll_select_put_old_timespec(void __user *user,
+					     const struct timespec64 *ts)
+{
+	return put_old_timespec32(ts, user);
+}
+
+int rust_helper_poll_select_set_user_sigmask(const sigset_t __user *mask,
+					     size_t size)
+{
+	return set_user_sigmask(mask, size);
+}
+
+#ifdef CONFIG_COMPAT
+/* clang-format off */
+int
+rust_helper_poll_select_set_compat_sigmask(const compat_sigset_t __user *mask,
+					   compat_size_t size)
+{
+	return set_compat_user_sigmask(mask, size);
+}
+
+/* clang-format on */
+#endif
+
+unsigned long rust_helper_poll_select_nofile_rlimit(void)
+{
+	return rlimit(RLIMIT_NOFILE);
+}
+
+struct poll_list *rust_helper_poll_select_alloc_poll_list(unsigned int len)
+{
+	struct poll_list *list;
+
+	list = kmalloc_flex(*list, entries, len);
+	if (list)
+		list->len = len;
+	return list;
+}
+
+void rust_helper_poll_select_free_poll_list(struct poll_list *list)
+{
+	kfree(list);
+}
+
+/* clang-format off */
+unsigned long
+rust_helper_poll_select_copy_pollfds(struct pollfd *to,
+				     const struct pollfd __user *from,
+				     unsigned int count)
+{
+	return copy_from_user(to, from, sizeof(*to) * count);
+}
+
+/* clang-format on */
+
+int rust_helper_poll_select_put_pollfds(struct pollfd __user *to,
+					const struct poll_list *list,
+					unsigned int count)
+{
+	const struct poll_list *walk;
+	struct pollfd __user *output = to;
+
+	scoped_user_write_access_size(to, sizeof(*to) * count, efault)
+	{
+		for (walk = list; walk; walk = walk->next) {
+			const struct pollfd *input = walk->entries;
+			unsigned int index;
+
+			for (index = walk->len; index; index--) {
+				unsafe_put_user(input->revents,
+						&output->revents, efault);
+				input++;
+				output++;
+			}
+		}
+	}
+	return 0;
+efault:
+	return -EFAULT;
+}
+
+u16 rust_helper_poll_select_mangle(__poll_t mask)
+{
+	return mangle_poll(mask);
+}
+
+__poll_t rust_helper_poll_select_demangle(u16 mask)
+{
+	return demangle_poll(mask);
+}
+
+struct restart_block *rust_helper_poll_select_restart_block(void)
+{
+	return &current->restart_block;
+}
+
+long rust_helper_poll_select_set_restart_fn(struct restart_block *restart_block,
+					    long (*fn)(struct restart_block *))
+{
+	return set_restart_fn(restart_block, fn);
+}
+
+#ifdef CONFIG_POLL_SELECT_STATE_KUNIT_TEST
+int poll_select_kunit_do_select(int n, struct poll_select_fd_set *fds,
+				struct timespec64 *end_time)
+{
+	return rust_poll_select_do_select(n, fds, end_time);
+}
+
+int poll_select_kunit_do_poll(struct poll_list *list,
+			      struct timespec64 *end_time)
+{
+	return rust_poll_select_do_poll(list, end_time);
+}
+
+int poll_select_kunit_do_sys_poll(struct pollfd __user *ufds, unsigned int nfds,
+				  struct timespec64 *end_time)
+{
+	return rust_poll_select_do_sys_poll(ufds, nfds, end_time);
+}
+
+long poll_select_kunit_restart_poll(struct restart_block *restart_block)
+{
+	return rust_poll_select_do_restart_poll(restart_block);
+}
+
+#ifdef CONFIG_COMPAT
+long poll_select_kunit_compat_select(int n, compat_ulong_t __user *inp,
+				     compat_ulong_t __user *outp,
+				     compat_ulong_t __user *exp,
+				     const void __user *tvp)
+{
+	return rust_poll_select_compat_select(n, inp, outp, exp, tvp);
+}
+
+long poll_select_kunit_compat_pselect(int n, compat_ulong_t __user *inp,
+				      compat_ulong_t __user *outp,
+				      compat_ulong_t __user *exp,
+				      const void __user *tsp,
+				      const void __user *sig,
+				      enum poll_select_time_type type)
+{
+	struct compat_sigset_argpack x = { 0, 0 };
+
+	if (get_compat_sigset_argpack(&x, (void __user *)sig))
+		return -EFAULT;
+	return rust_poll_select_compat_pselect(n, inp, outp, exp, tsp,
+					       compat_ptr(x.p), x.size, type);
+}
+#endif
+#endif
+
+#endif /* CONFIG_RUST_POLL_SELECT_STATE */
+
+#ifndef CONFIG_RUST_POLL_SELECT_STATE
+
+#ifdef CONFIG_POLL_SELECT_STATE_KUNIT_TEST
+int poll_select_kunit_do_select(int n, struct poll_select_fd_set *fds,
+				struct timespec64 *end_time)
+{
+	return do_select(n, fds, end_time);
+}
+
+int poll_select_kunit_do_poll(struct poll_list *list,
+			      struct timespec64 *end_time)
+{
+	struct poll_wqueues table;
+	int ret;
+
+	poll_initwait(&table);
+	ret = do_poll(list, &table, end_time);
+	poll_freewait(&table);
+	return ret;
+}
+
+int poll_select_kunit_do_sys_poll(struct pollfd __user *ufds, unsigned int nfds,
+				  struct timespec64 *end_time)
+{
+	return do_sys_poll(ufds, nfds, end_time);
+}
+
+long poll_select_kunit_restart_poll(struct restart_block *restart_block)
+{
+	return do_restart_poll(restart_block);
+}
+
+#ifdef CONFIG_COMPAT
+long poll_select_kunit_compat_select(int n, compat_ulong_t __user *inp,
+				     compat_ulong_t __user *outp,
+				     compat_ulong_t __user *exp,
+				     const void __user *tvp)
+{
+	return do_compat_select(n, inp, outp, exp,
+				(struct old_timeval32 __user *)tvp);
+}
+
+long poll_select_kunit_compat_pselect(int n, compat_ulong_t __user *inp,
+				      compat_ulong_t __user *outp,
+				      compat_ulong_t __user *exp,
+				      const void __user *tsp,
+				      const void __user *sig,
+				      enum poll_select_time_type type)
+{
+	struct compat_sigset_argpack x = { 0, 0 };
+
+	if (get_compat_sigset_argpack(&x, (void __user *)sig))
+		return -EFAULT;
+	return do_compat_pselect(n, inp, outp, exp, (void __user *)tsp,
+				 compat_ptr(x.p), x.size, type);
+}
+#endif
+#endif
+
+#endif /* !CONFIG_RUST_POLL_SELECT_STATE */

@@ -14650,6 +14650,64 @@ Native filesystem-context state
   callback, security option, namespace, credential, log, filesystem, source,
   or storage owner twice or out of order.
 
+Native poll and select state
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-wave7-poll-select-state`.
+
+  Rust directly defines ``select_estimate_accuracy()``, ``poll_initwait()``,
+  ``poll_freewait()``, ``poll_select_set_timeout()``, and
+  ``core_sys_select()``. Rust owns timer slack, timeout admission, wait-table
+  state, select traversal, readiness counting, busy-poll policy, sleep and
+  restart decisions, chunk order, output order, and native and compat policy.
+  C retains poll, bitmap, descriptor, file, waitqueue, task, signal, time,
+  restart, and poll-list layouts, syscall macros and argument decoding,
+  descriptor lookup, waitqueue and file references, allocation, user access,
+  time and signal primitives, callback ABI, and complete fallback code. This
+  package adds 60 narrow helpers in ``fs/select.c`` and 11 unexported Rust
+  bridges reached by retained C syscall wrappers.
+
+  Native, KASAN Native, KCSAN, PREEMPT_RT, and Production Rust objects define
+  all five entries and all 11 bridges. Their C objects define none of the
+  entries and retain exactly 60 package helpers. Fallback, non-direct KASAN,
+  and C-only C objects retain all five complete implementations and every C
+  syscall path with no package helpers or Rust bridges. C-only has no Rust
+  migration object. ``poll_initwait()`` and ``poll_freewait()`` keep their
+  ordinary exports through C metadata. The other three entries remain
+  unexported.
+
+  Test: Native, KASAN Native, KCSAN, and PREEMPT_RT with lockdep pass 88
+  focused cases across eight SMP1 and SMP4 starts without a failure, skip, or
+  runtime diagnostic. Six consecutive Native SMP4 stress starts pass 66
+  cases. Temporary Fallback, C-only, and non-direct KASAN configurations pass
+  48 common cases across six starts. Twenty-four adjacent Native SMP4 starts
+  cover 24 suites and 202 case instances. The common cases cover wait-table
+  allocation, timeout accuracy, select bitmaps, poll readiness, asynchronous
+  wake, chunk failure recovery, restart state, compat policy, and four-worker
+  concurrency. The native five-entry by two-stage failure matrix proves
+  rollback before unsafe argument use or live side effects. KASAN and KASAN
+  Native pass strict 2048-byte package frame checks, and rebuilt objects match
+  final-image objects byte for byte. The final object audit covers eight
+  classes and 40 entry instances. All 16 final startup checks reach only the
+  expected missing-root panic. Eight final builds, Native focused and
+  complete Production Clippy, full Rustdoc, object, helper, ordinary-export,
+  KUnit-isolation, five external-module ABI probes, disassembly, full static
+  checks, and seven negative gate checks pass. Evidence is recorded in
+  :doc:`native-wave7-poll-select-state`.
+
+  Risk: An accuracy or timeout defect can select the wrong slack, skip
+  validation, publish a relative time as an absolute time, or return an
+  incorrect remaining time. A wait-table defect can overwrite an inline entry,
+  lose a page-chain link, register after readiness, remove in the wrong order,
+  or leak a file or page reference. A select defect can accept a closed
+  descriptor, scan outside the active bound, clear the wrong input set, count
+  one bit twice, omit a result write, or free storage before output. A poll
+  defect can lose a linked chunk, stop after a partial copy, write output
+  early, count the wrong entry, or return before chunk release. A wake or
+  restart defect can lose a trigger barrier, wake on a key mismatch, store
+  stale arguments, omit deadline presence, or install the wrong restart
+  result.
+
 Pending inventory
 -----------------
 

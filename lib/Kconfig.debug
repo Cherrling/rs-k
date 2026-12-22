@@ -4316,6 +4316,21 @@ config FS_CONTEXT_STATE_KUNIT_TEST
 
 	  If unsure, say N.
 
+config POLL_SELECT_STATE_KUNIT_TEST
+	bool "KUnit test for native poll and select state" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit coverage for poll wait registration and
+	  release, timeout setup and accuracy, select traversal, poll readiness,
+	  syscall validation, failure recovery, and concurrent wait state.
+
+	  The behavior cases run with the native Rust and C implementations.
+	  Native runs also verify Rust stage counters, trace order, and failure
+	  controls.
+
+	  If unsure, say N.
+
 config TASK_TEARDOWN_KUNIT_TEST
 	bool "KUnit test for final task resource teardown" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y

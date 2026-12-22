@@ -309,7 +309,7 @@ notification groups, pipe buffers, filesystem context, and poll/select state.
      - Complete
    * - ``poll-select-state``
      - Poll and select wait registration, readiness, and timeout state
-     - Pending
+     - Complete
 
 The Stage H gate runs after all six packages complete.
 

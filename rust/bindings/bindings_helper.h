@@ -177,6 +177,7 @@
 #include <linux/fsnotify-group-state-rust.h>
 #include <linux/pipe-buffer-state-rust.h>
 #include <linux/fs-context-state-rust.h>
+#include <linux/poll-select-state-rust.h>
 #include <linux/futex-rust.h>
 #include <linux/rtmutex-rust.h>
 #include <linux/workqueue-rust.h>

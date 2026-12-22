@@ -921,6 +921,20 @@ completed closures. An open adapter is not counted as a direct native entry.
        entries keep their ordinary exports through C metadata. The other five
        remain unexported. The complete variadic ``logfc()`` entry remains an
        ordinary C export.
+   * - Poll and select state (closed)
+     - ``select_estimate_accuracy()``, ``poll_initwait()``,
+       ``poll_freewait()``, ``poll_select_set_timeout()``, and
+       ``core_sys_select()``.
+     - Wave 7 directly defines all five production entries. Rust owns timer
+       slack, timeout admission, wait-table state, select traversal, readiness
+       counting, busy-poll policy, sleep and restart decisions, chunk order,
+       output order, and native and compat policy. Native, KASAN Native,
+       KCSAN, PREEMPT_RT, and Production C objects define none of the entries
+       and retain 60 narrow helpers and 11 unexported Rust bridges. Fallback,
+       non-direct KASAN, and C-only retain all five complete C implementations
+       and every C syscall path. ``poll_initwait()`` and ``poll_freewait()``
+       keep their ordinary exports through C metadata. The other three remain
+       unexported.
    * - Inline signal-wakeup boundaries
      - Inline ``signal_wake_up()``, ``ptrace_signal_wake_up()``, and
        ``synchronize_group_exit()``.

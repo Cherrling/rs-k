@@ -4095,3 +4095,91 @@ unexported direct classes, retain ``logfc()`` and exactly 22 helpers in C,
 retain complete Fallback, non-direct KASAN, and C-only implementations, and
 pass the symbol, disassembly, ABI, focused, adjacent, documentation, lint, and
 startup gates.
+
+Native poll and select state
+----------------------------
+
+:doc:`native-wave7-poll-select-state` directly defines
+``select_estimate_accuracy()``, ``poll_initwait()``,
+``poll_freewait()``, ``poll_select_set_timeout()``, and
+``core_sys_select()``.
+
+Rust owns timer slack, timeout admission, wait-table state, select traversal,
+readiness counting, busy-poll policy, sleep and restart decisions, chunk
+order, output order, and native and compat policy.
+``poll_initwait()`` and ``poll_freewait()`` keep their existing ordinary
+exports.
+The other three direct entries remain unexported.
+All 11 private Rust bridges reached by C syscall wrappers remain unexported.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - Poll wait, bitmap, descriptor, file, waitqueue, task, signal, time,
+       restart, and poll-list layouts
+     - C ``fs/select.c`` and shared kernel layouts
+     - These structures hold wait callbacks, inline and page entries, file
+       references, descriptor masks, task and signal state, deadlines, restart
+       arguments, and poll chunks. Rust needs exact layouts to define direct
+       entries and preserve live ownership.
+     - object audits, wait-table, timeout, select, poll, restart, compat, and
+       concurrency cases, KASAN Native, KCSAN, PREEMPT_RT lockdep, startup, and
+       disassembly.
+   * - Task, time, signal, schedule, waitqueue, file, page, descriptor, RCU,
+       user-access, bitmap, signal-mask, poll-list, and restart primitives
+     - 60 helpers in ``fs/select.c``
+     - The retained helpers observe task, time, signal, and schedule state,
+       allocate and free pages and bitmaps, retain file references, add and
+       remove wait entries, look up descriptors, poll one descriptor, copy user
+       state, convert masks and calendars, allocate poll chunks, and install
+       restart callbacks. Rust owns admission, ordering, decisions, rollback,
+       and completion.
+     - allocation, wake, timeout, bitmap, readiness, failure matrix, KASAN
+       Native, KCSAN, PREEMPT_RT lockdep, and startup.
+   * - Syscall wrappers, compat argument packs, and private Rust bridges
+     - C syscall macros and argument decoding in ``fs/select.c``, 11 Rust
+       bridge entries, and the retained callback and uaccess interfaces
+     - C preserves the syscall ABI, flushes the syscall macro, decodes compat
+       pointer packs, and supplies user-access and poll operation callbacks.
+       Rust owns timeout, signal-mask, readiness, busy-poll, restart, chunk,
+       output, and native or compat policy.
+     - syscall, compat, restart, uaccess failure, signal, busy-poll, and
+       operation-order cases, failure matrix, KASAN Native, KCSAN, PREEMPT_RT
+       lockdep, adjacent suites, and startup.
+   * - Complete fallback, 60 helpers, KUnit harness, and isolation
+     - Complete C fallback and C-only bodies, 60 package helpers, the shared
+       KUnit harness, and eight Rust controls
+     - Rust directly defines all five direct entries and all 11 bridges. C
+       retains complete fallback and C-only paths with explicit auditable
+       bodies, exactly 60 helpers, and an isolated KUnit suite.
+     - eight builds, strict package frames, object and helper audits, KUnit
+       isolation, five external-module probes, disassembly, focused, stress,
+       adjacent, and fallback tests, and negative record checks.
+
+Risk: An accuracy or timeout defect can select the wrong slack, skip
+validation, publish a relative time as an absolute time, or return an
+incorrect remaining time. A wait-table defect can overwrite an inline entry,
+lose a page-chain link, register after readiness, remove in the wrong order,
+or leak a file or page reference. A select defect can accept a closed
+descriptor, scan outside the active bound, clear the wrong input set, count
+one bit twice, omit a result write, or free storage before output. A poll
+defect can lose a linked chunk, stop after a partial copy, write output early,
+count the wrong entry, or return before chunk release. A wake or restart
+defect can lose a trigger barrier, wake on a key mismatch, store stale
+arguments, omit deadline presence, or install the wrong restart result. A
+helper or fallback defect can hide an entry body, duplicate ownership, leak an
+export, expose a bridge, or move a Rust-owned decision into C.
+
+Exit condition: Remove a row when Rust can own the named layout, allocation,
+reference, waitqueue, descriptor, signal, time, restart, user access, output,
+or fallback body without an opaque projection or unguarded shared access. This
+package exits only when Native, KASAN Native, KCSAN, PREEMPT_RT, and
+Production directly define all five entries, preserve the two ordinary and
+three unexported direct classes, keep all 11 bridges unexported, retain
+exactly 60 helpers in C, retain complete Fallback, non-direct KASAN, and
+C-only implementations, and pass the symbol, disassembly, ABI, focused,
+adjacent, documentation, lint, and startup gates.

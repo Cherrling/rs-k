@@ -4293,6 +4293,36 @@ rust_unexported_symbols += \
 	rust_fs_context_test_trace_count \
 	rust_fs_context_test_trace_at
 
+# Preserve the ordinary export class of native poll/select entries.
+rust_non_gpl_exports += \
+	poll_initwait \
+	poll_freewait
+
+# Keep native poll/select state, bridge, and test symbols unexported.
+rust_unexported_symbols += \
+	select_estimate_accuracy \
+	poll_select_set_timeout \
+	core_sys_select \
+	rust_poll_select_do_select \
+	rust_poll_select_do_poll \
+	rust_poll_select_do_sys_poll \
+	rust_poll_select_do_restart_poll \
+	rust_poll_select_kern_select \
+	rust_poll_select_pselect \
+	rust_poll_select_poll \
+	rust_poll_select_ppoll \
+	rust_poll_select_compat_select \
+	rust_poll_select_compat_pselect \
+	rust_poll_select_compat_ppoll \
+	rust_poll_select_test_reset \
+	rust_poll_select_test_scope \
+	rust_poll_select_test_capture \
+	rust_poll_select_test_fail_next \
+	rust_poll_select_test_failure_count \
+	rust_poll_select_test_count \
+	rust_poll_select_test_trace_count \
+	rust_poll_select_test_trace_at
+
 # Preserve the module-restricted GPL metadata of the native NUMA lookup.
 rust_c_gpl_exports += \
 	get_task_policy

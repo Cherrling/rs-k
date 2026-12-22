@@ -24773,6 +24773,7 @@ F:	Documentation/rust/native-wave7-cgroup-release-state.rst
 F:	Documentation/rust/native-wave7-cpu-hotplug-state.rst
 F:	Documentation/rust/native-wave7-cgroup-task-migration-state.rst
 F:	Documentation/rust/native-wave7-fs-context-state.rst
+F:	Documentation/rust/native-wave7-poll-select-state.rst
 F:	Documentation/rust/native-wave7-fsnotify-group-state.rst
 F:	Documentation/rust/native-wave7-inode-shrink-state.rst
 F:	Documentation/rust/native-wave7-kthread-lifecycle-state.rst
@@ -24808,6 +24809,7 @@ F:	include/linux/cgroup-release-state-rust.h
 F:	include/linux/cgroup-task-migration-state-rust.h
 F:	include/linux/cpu-hotplug-state-rust.h
 F:	include/linux/fs-context-state-rust.h
+F:	include/linux/poll-select-state-rust.h
 F:	include/linux/fsnotify-group-state-rust.h
 F:	include/linux/inode-shrink-state-rust.h
 F:	include/linux/pipe-buffer-state-rust.h
@@ -24955,6 +24957,7 @@ F:	lib/tests/cgroup_release_state_kunit.c
 F:	lib/tests/cgroup_task_migration_state_kunit.c
 F:	lib/tests/cpu_hotplug_state_kunit.c
 F:	lib/tests/fs_context_state_kunit.c
+F:	lib/tests/poll_select_state_kunit.c
 F:	lib/tests/fsnotify_group_state_kunit.c
 F:	lib/tests/inode_shrink_state_kunit.c
 F:	lib/tests/pipe_buffer_state_kunit.c
@@ -25105,6 +25108,7 @@ F:	rust/kernel/cgroup_release_state.rs
 F:	rust/kernel/cgroup_task_migration_state.rs
 F:	rust/kernel/cpu_hotplug_state.rs
 F:	rust/kernel/fs_context_state.rs
+F:	rust/kernel/poll_select_state.rs
 F:	rust/kernel/fsnotify_group_state.rs
 F:	rust/kernel/inode_shrink_state.rs
 F:	rust/kernel/pipe_buffer_state.rs
