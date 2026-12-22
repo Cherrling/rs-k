@@ -4284,6 +4284,22 @@ config FSNOTIFY_GROUP_STATE_KUNIT_TEST
 
 	  If unsure, say N.
 
+config PIPE_BUFFER_STATE_KUNIT_TEST
+	bool "KUnit test for native pipe-buffer state" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit coverage for pipe buffer reference,
+	  steal, release, page-pool fill and trim, merge and packet writes,
+	  ring resizing, allocation and teardown, accounting, fcntl, failure
+	  recovery, and concurrent workers.
+
+	  The behavior cases run with the native Rust and C implementations.
+	  Native runs also verify the Rust stage counters, trace order, and
+	  failure controls.
+
+	  If unsure, say N.
+
 config TASK_TEARDOWN_KUNIT_TEST
 	bool "KUnit test for final task resource teardown" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y

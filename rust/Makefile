@@ -2213,6 +2213,30 @@ rust_unexported_symbols := \
 	rust_fsnotify_group_test_trace_at \
 	rust_fsnotify_group_test_last_gfp \
 	rust_fsnotify_group_test_fasync_result \
+	anon_pipe_buf_try_steal \
+	anon_pipe_buf_release \
+	account_pipe_buffers \
+	too_many_pipe_buffers_soft \
+	too_many_pipe_buffers_hard \
+	pipe_is_unprivileged_user \
+	alloc_pipe_info \
+	free_pipe_info \
+	round_pipe_size \
+	pipe_resize_ring \
+	get_pipe_info \
+	pipe_fcntl \
+	anon_pipe_read \
+	anon_pipe_write \
+	fifo_pipe_read \
+	fifo_pipe_write \
+	rust_pipe_buffer_test_reset \
+	rust_pipe_buffer_test_scope \
+	rust_pipe_buffer_test_capture \
+	rust_pipe_buffer_test_fail_next \
+	rust_pipe_buffer_test_failure_count \
+	rust_pipe_buffer_test_count \
+	rust_pipe_buffer_test_trace_count \
+	rust_pipe_buffer_test_trace_at \
 	rust_inode_shrink_test_reset \
 	rust_inode_shrink_test_scope \
 	rust_inode_shrink_test_capture \
@@ -4234,6 +4258,12 @@ rust_non_gpl_exports += \
 	flush_signals \
 	kernel_sigaction \
 	sigprocmask
+
+# Preserve the ordinary export class of native pipe-buffer entry state.
+rust_non_gpl_exports += \
+	generic_pipe_buf_try_steal \
+	generic_pipe_buf_get \
+	generic_pipe_buf_release
 
 # Preserve the module-restricted GPL metadata of the native NUMA lookup.
 rust_c_gpl_exports += \

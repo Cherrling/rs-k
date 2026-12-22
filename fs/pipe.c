@@ -17,6 +17,7 @@
 #include <linux/pseudo_fs.h>
 #include <linux/magic.h>
 #include <linux/pipe_fs_i.h>
+#include <linux/pipe-buffer-state-rust.h>
 #include <linux/uio.h>
 #include <linux/highmem.h>
 #include <linux/pagemap.h>
@@ -110,6 +111,8 @@ void pipe_double_lock(struct pipe_inode_info *pipe1,
 	pipe_lock(pipe1);
 	pipe_lock(pipe2);
 }
+
+#ifndef CONFIG_RUST_PIPE_BUFFER_STATE
 
 static struct page *anon_pipe_prealloc_pop(struct anon_pipe_prealloc *prealloc)
 {
@@ -214,16 +217,20 @@ static void anon_pipe_put_page(struct pipe_inode_info *pipe,
 	put_page(page);
 }
 
-static void anon_pipe_buf_release(struct pipe_inode_info *pipe,
-				  struct pipe_buffer *buf)
+#endif /* !CONFIG_RUST_PIPE_BUFFER_STATE */
+
+#ifndef CONFIG_RUST_PIPE_BUFFER_STATE
+
+void anon_pipe_buf_release(struct pipe_inode_info *pipe,
+			   struct pipe_buffer *buf)
 {
 	struct page *page = buf->page;
 
 	anon_pipe_put_page(pipe, page);
 }
 
-static bool anon_pipe_buf_try_steal(struct pipe_inode_info *pipe,
-		struct pipe_buffer *buf)
+bool anon_pipe_buf_try_steal(struct pipe_inode_info *pipe,
+			     struct pipe_buffer *buf)
 {
 	struct page *page = buf->page;
 
@@ -233,6 +240,8 @@ static bool anon_pipe_buf_try_steal(struct pipe_inode_info *pipe,
 	__SetPageLocked(page);
 	return true;
 }
+
+#endif /* !CONFIG_RUST_PIPE_BUFFER_STATE */
 
 /**
  * generic_pipe_buf_try_steal - attempt to take ownership of a &pipe_buffer
@@ -246,6 +255,8 @@ static bool anon_pipe_buf_try_steal(struct pipe_inode_info *pipe,
  *	he wishes; the typical use is insertion into a different file
  *	page cache.
  */
+#ifndef CONFIG_RUST_PIPE_BUFFER_STATE
+
 bool generic_pipe_buf_try_steal(struct pipe_inode_info *pipe,
 		struct pipe_buffer *buf)
 {
@@ -262,6 +273,9 @@ bool generic_pipe_buf_try_steal(struct pipe_inode_info *pipe,
 	}
 	return false;
 }
+
+#endif /* !CONFIG_RUST_PIPE_BUFFER_STATE */
+
 EXPORT_SYMBOL(generic_pipe_buf_try_steal);
 
 /**
@@ -274,10 +288,15 @@ EXPORT_SYMBOL(generic_pipe_buf_try_steal);
  *	the tee() system call, when we duplicate the buffers in one
  *	pipe into another.
  */
+#ifndef CONFIG_RUST_PIPE_BUFFER_STATE
+
 bool generic_pipe_buf_get(struct pipe_inode_info *pipe, struct pipe_buffer *buf)
 {
 	return try_get_page(buf->page);
 }
+
+#endif /* !CONFIG_RUST_PIPE_BUFFER_STATE */
+
 EXPORT_SYMBOL(generic_pipe_buf_get);
 
 /**
@@ -288,11 +307,16 @@ EXPORT_SYMBOL(generic_pipe_buf_get);
  * Description:
  *	This function releases a reference to @buf.
  */
+#ifndef CONFIG_RUST_PIPE_BUFFER_STATE
+
 void generic_pipe_buf_release(struct pipe_inode_info *pipe,
 			      struct pipe_buffer *buf)
 {
 	put_page(buf->page);
 }
+
+#endif /* !CONFIG_RUST_PIPE_BUFFER_STATE */
+
 EXPORT_SYMBOL(generic_pipe_buf_release);
 
 static const struct pipe_buf_operations anon_pipe_buf_ops = {
@@ -309,6 +333,8 @@ static inline bool pipe_readable(const struct pipe_inode_info *pipe)
 
 	return !pipe_empty(idx.head, idx.tail) || !writers;
 }
+
+#ifndef CONFIG_RUST_PIPE_BUFFER_STATE
 
 static inline unsigned int pipe_update_tail(struct pipe_inode_info *pipe,
 					    struct pipe_buffer *buf,
@@ -340,8 +366,11 @@ static inline unsigned int pipe_update_tail(struct pipe_inode_info *pipe,
 	return tail;
 }
 
-static ssize_t
-anon_pipe_read(struct kiocb *iocb, struct iov_iter *to)
+#endif /* !CONFIG_RUST_PIPE_BUFFER_STATE */
+
+#ifndef CONFIG_RUST_PIPE_BUFFER_STATE
+
+ssize_t anon_pipe_read(struct kiocb *iocb, struct iov_iter *to)
 {
 	size_t total_len = iov_iter_count(to);
 	struct file *filp = iocb->ki_filp;
@@ -479,8 +508,7 @@ anon_pipe_read(struct kiocb *iocb, struct iov_iter *to)
 	return ret;
 }
 
-static ssize_t
-fifo_pipe_read(struct kiocb *iocb, struct iov_iter *to)
+ssize_t fifo_pipe_read(struct kiocb *iocb, struct iov_iter *to)
 {
 	int ret = anon_pipe_read(iocb, to);
 	if (ret > 0)
@@ -493,6 +521,8 @@ static inline int is_packetized(struct file *file)
 	return (file->f_flags & O_DIRECT) != 0;
 }
 
+#endif /* !CONFIG_RUST_PIPE_BUFFER_STATE */
+
 /* Done while waiting without holding the pipe lock - thus the READ_ONCE() */
 static inline bool pipe_writable(const struct pipe_inode_info *pipe)
 {
@@ -503,8 +533,9 @@ static inline bool pipe_writable(const struct pipe_inode_info *pipe)
 		!READ_ONCE(pipe->readers);
 }
 
-static ssize_t
-anon_pipe_write(struct kiocb *iocb, struct iov_iter *from)
+#ifndef CONFIG_RUST_PIPE_BUFFER_STATE
+
+ssize_t anon_pipe_write(struct kiocb *iocb, struct iov_iter *from)
 {
 	struct file *filp = iocb->ki_filp;
 	struct pipe_inode_info *pipe = filp->private_data;
@@ -675,8 +706,7 @@ out:
 	return ret;
 }
 
-static ssize_t
-fifo_pipe_write(struct kiocb *iocb, struct iov_iter *from)
+ssize_t fifo_pipe_write(struct kiocb *iocb, struct iov_iter *from)
 {
 	int ret = anon_pipe_write(iocb, from);
 	if (ret > 0) {
@@ -690,6 +720,8 @@ fifo_pipe_write(struct kiocb *iocb, struct iov_iter *from)
 	}
 	return ret;
 }
+
+#endif /* !CONFIG_RUST_PIPE_BUFFER_STATE */
 
 static long pipe_ioctl(struct file *filp, unsigned int cmd, unsigned long arg)
 {
@@ -849,6 +881,8 @@ pipe_fasync(int fd, struct file *filp, int on)
 	return retval;
 }
 
+#ifndef CONFIG_RUST_PIPE_BUFFER_STATE
+
 unsigned long account_pipe_buffers(struct user_struct *user,
 				   unsigned long old, unsigned long new)
 {
@@ -949,6 +983,219 @@ void free_pipe_info(struct pipe_inode_info *pipe)
 	kfree(pipe);
 }
 
+#endif /* !CONFIG_RUST_PIPE_BUFFER_STATE */
+
+static const struct file_operations pipeanon_fops;
+
+#ifdef CONFIG_RUST_PIPE_BUFFER_STATE
+
+static_assert(RUST_PIPE_GFP_PAGE == (GFP_HIGHUSER | __GFP_ACCOUNT));
+static_assert(RUST_PIPE_GFP_RING == (GFP_KERNEL_ACCOUNT | __GFP_NOWARN));
+
+struct pipe_inode_info *rust_helper_pipe_alloc_info(gfp_t gfp)
+{
+	return kzalloc_obj(struct pipe_inode_info, gfp);
+}
+
+void rust_helper_pipe_free_info(struct pipe_inode_info *pipe)
+{
+	kfree(pipe);
+}
+
+struct pipe_buffer *rust_helper_pipe_alloc_bufs(unsigned int nr_slots,
+						gfp_t gfp)
+{
+	return kzalloc_objs(struct pipe_buffer, nr_slots, gfp);
+}
+
+void rust_helper_pipe_free_bufs(struct pipe_buffer *bufs)
+{
+	kfree(bufs);
+}
+
+struct user_struct *rust_helper_pipe_current_user(void)
+{
+	return get_current_user();
+}
+
+void rust_helper_pipe_put_user(struct user_struct *user)
+{
+	free_uid(user);
+}
+
+unsigned long rust_helper_pipe_account_user(struct user_struct *user,
+					    unsigned long old,
+					    unsigned long new)
+{
+	return atomic_long_add_return(new - old, &user->pipe_bufs);
+}
+
+unsigned int rust_helper_pipe_max_size(void)
+{
+	return READ_ONCE(pipe_max_size);
+}
+
+unsigned long rust_helper_pipe_soft_limit(void)
+{
+	return READ_ONCE(pipe_user_pages_soft);
+}
+
+unsigned long rust_helper_pipe_hard_limit(void)
+{
+	return READ_ONCE(pipe_user_pages_hard);
+}
+
+bool rust_helper_pipe_can_overcommit(void)
+{
+	return capable(CAP_SYS_RESOURCE);
+}
+
+bool rust_helper_pipe_can_admin(void)
+{
+	return capable(CAP_SYS_ADMIN);
+}
+
+void rust_helper_pipe_init_rd_wait(struct pipe_inode_info *pipe)
+{
+	init_waitqueue_head(&pipe->rd_wait);
+}
+
+void rust_helper_pipe_init_wr_wait(struct pipe_inode_info *pipe)
+{
+	init_waitqueue_head(&pipe->wr_wait);
+}
+
+void rust_helper_pipe_init_mutex(struct pipe_inode_info *pipe)
+{
+	mutex_init(&pipe->mutex);
+	lock_set_cmp_fn(&pipe->mutex, pipe_lock_cmp_fn, NULL);
+}
+
+unsigned int rust_helper_pipe_read_head_acquire(struct pipe_inode_info *pipe)
+{
+	/* Order buffer publication before the pipe head observation. */
+	return smp_load_acquire(&pipe->head);
+}
+
+void rust_helper_pipe_read_head_tail_once(struct pipe_inode_info *pipe,
+					  unsigned int *head,
+					  unsigned int *tail)
+{
+	union pipe_index idx = { .head_tail = READ_ONCE(pipe->head_tail) };
+
+	*head = idx.head;
+	*tail = idx.tail;
+}
+
+unsigned int rust_helper_pipe_read_readers_once(struct pipe_inode_info *pipe)
+{
+	return READ_ONCE(pipe->readers);
+}
+
+unsigned int rust_helper_pipe_read_writers_once(struct pipe_inode_info *pipe)
+{
+	return READ_ONCE(pipe->writers);
+}
+
+unsigned int rust_helper_pipe_read_max_usage_once(struct pipe_inode_info *pipe)
+{
+	return READ_ONCE(pipe->max_usage);
+}
+
+void rust_helper_pipe_lock_rd_wait(struct pipe_inode_info *pipe)
+{
+	spin_lock_irq(&pipe->rd_wait.lock);
+}
+
+void rust_helper_pipe_unlock_rd_wait(struct pipe_inode_info *pipe)
+{
+	spin_unlock_irq(&pipe->rd_wait.lock);
+}
+
+struct page *rust_helper_pipe_alloc_page(gfp_t gfp)
+{
+	return alloc_page(gfp);
+}
+
+void rust_helper_pipe_put_page(struct page *page)
+{
+	put_page(page);
+}
+
+int rust_helper_pipe_page_count(struct page *page)
+{
+	return page_count(page);
+}
+
+bool rust_helper_pipe_try_get_page(struct page *page)
+{
+	return try_get_page(page);
+}
+
+void rust_helper_pipe_lock_page(struct page *page)
+{
+	lock_page(page);
+}
+
+void rust_helper_pipe_set_page_locked(struct page *page)
+{
+	__folio_set_locked(page_folio(page));
+}
+
+void rust_helper_pipe_memcg_uncharge_page(struct page *page)
+{
+	memcg_kmem_uncharge_page(page, 0);
+}
+
+size_t rust_helper_pipe_copy_page_from_iter(struct page *page, size_t offset,
+					    size_t len, struct iov_iter *iter)
+{
+	return copy_page_from_iter(page, offset, len, iter);
+}
+
+size_t rust_helper_pipe_copy_page_to_iter(struct page *page, size_t offset,
+					  size_t len, struct iov_iter *iter)
+{
+	return copy_page_to_iter(page, offset, len, iter);
+}
+
+size_t rust_helper_pipe_copy_to_iter(const void *from, size_t len,
+				     struct iov_iter *iter)
+{
+	return copy_to_iter(from, len, iter);
+}
+
+size_t rust_helper_pipe_iov_count(const struct iov_iter *iter)
+{
+	return iov_iter_count(iter);
+}
+
+#ifdef CONFIG_WATCH_QUEUE
+void rust_helper_pipe_make_loss_notice(struct watch_notification *notice)
+{
+	notice->type = WATCH_TYPE_META;
+	notice->subtype = WATCH_META_LOSS_NOTIFICATION;
+	notice->info = watch_sizeof(*notice);
+}
+#endif
+
+const struct pipe_buf_operations *rust_helper_pipe_anon_buf_ops(void)
+{
+	return &anon_pipe_buf_ops;
+}
+
+bool rust_helper_pipe_file_is_pipe(struct file *file)
+{
+	return file->f_op == &pipefifo_fops || file->f_op == &pipeanon_fops;
+}
+
+bool rust_helper_pipe_file_start_write_trylock(struct file *file)
+{
+	return sb_start_write_trylock(file_inode(file)->i_sb);
+}
+
+#endif /* CONFIG_RUST_PIPE_BUFFER_STATE */
+
 static struct vfsmount *pipe_mnt __ro_after_init;
 
 /*
@@ -963,8 +1210,6 @@ static char *pipefs_dname(struct dentry *dentry, char *buffer, int buflen)
 static const struct dentry_operations pipefs_dentry_operations = {
 	.d_dname	= pipefs_dname,
 };
-
-static const struct file_operations pipeanon_fops;
 
 static struct inode * get_pipe_inode(void)
 {
@@ -1352,6 +1597,8 @@ static const struct file_operations pipeanon_fops = {
  * Currently we rely on the pipe array holding a power-of-2 number
  * of pages. Returns 0 on error.
  */
+#ifndef CONFIG_RUST_PIPE_BUFFER_STATE
+
 unsigned int round_pipe_size(unsigned int size)
 {
 	if (size > (1U << 31))
@@ -1533,6 +1780,8 @@ long pipe_fcntl(struct file *file, unsigned int cmd, unsigned int arg)
 	mutex_unlock(&pipe->mutex);
 	return ret;
 }
+
+#endif /* !CONFIG_RUST_PIPE_BUFFER_STATE */
 
 static const struct super_operations pipefs_ops = {
 	.destroy_inode = free_inode_nonrcu,

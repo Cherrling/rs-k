@@ -3773,6 +3773,30 @@ config RUST_FSNOTIFY_GROUP_STATE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_PIPE_BUFFER_STATE
+	bool "Rust implementation of pipe-buffer state"
+	depends on RUST
+	depends on RUST_SPLICE_PIPE_STATE
+	default y
+	help
+	  Use Rust to directly define pipe-buffer reference, steal, and
+	  release operations, pipe allocation and teardown, quota admission,
+	  ring resizing, size rounding, lookup, fcntl, and anonymous and FIFO
+	  read/write state.
+
+	  Rust owns GFP and quota selection, allocation rollback, page-pool
+	  fill and trim order, merge and packet decisions, ring copy and
+	  publication, buffer release, wake and fasync order, and error
+	  conversion.
+
+	  Shared pipe, page, iterator, lock, waitqueue, callback, watchqueue,
+	  file, and user layouts remain in C. C also retains page and ring
+	  allocation, copy, wait, wake, fasync, signal, watchqueue, filesystem
+	  write context, and complete fallback primitives.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_TASK_WORK
 	bool "Rust implementation of task work queues"
 	depends on RUST

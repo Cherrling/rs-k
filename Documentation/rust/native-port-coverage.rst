@@ -14524,6 +14524,71 @@ Native fsnotify group state
   resolve the wrong group, leak or duplicate its entry, or return a raw helper
   error.
 
+Native pipe-buffer state
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-wave7-pipe-buffer-state`.
+
+  Rust directly defines ``generic_pipe_buf_try_steal()``,
+  ``generic_pipe_buf_get()``, ``generic_pipe_buf_release()``,
+  ``anon_pipe_buf_try_steal()``, ``anon_pipe_buf_release()``,
+  ``account_pipe_buffers()``, ``too_many_pipe_buffers_soft()``,
+  ``too_many_pipe_buffers_hard()``, ``pipe_is_unprivileged_user()``,
+  ``alloc_pipe_info()``, ``free_pipe_info()``, ``round_pipe_size()``,
+  ``pipe_resize_ring()``, ``get_pipe_info()``, ``pipe_fcntl()``,
+  ``anon_pipe_read()``, ``anon_pipe_write()``, ``fifo_pipe_read()``, and
+  ``fifo_pipe_write()``. Rust owns page references, steal and release,
+  page-pool fill and trim, quota and capability policy, allocation rollback,
+  initialization order, wrapped ring copy and publication, size control, pipe
+  lookup, anonymous and FIFO I/O, merge and packet selection, wait and wake
+  order, watchqueue handling, asynchronous dispatch, and final release.
+  C retains pipe, buffer, user, page, file, iterator, waitqueue, mutex,
+  preallocation, callback, filesystem, and watchqueue boundaries. This package
+  adds 36 unconditional helpers in ``fs/pipe.c`` and one conditional helper
+  with ``CONFIG_WATCH_QUEUE`` and retains complete fallback implementations.
+
+  Native, KASAN Native, KCSAN, PREEMPT_RT, and Production Rust objects define
+  all 19 entries. Their C objects define none of the entries and retain
+  exactly 36 unconditional helpers. Fallback, non-direct KASAN, and C-only C
+  objects retain all 19 complete implementations and no package helpers.
+  C-only has no Rust migration object. The three generic buffer entries keep
+  their ordinary exports through C metadata. The other 16 entries remain
+  unexported.
+
+  Test: Native, KASAN Native, KCSAN, and PREEMPT_RT with lockdep pass 88
+  focused cases across eight SMP1 and SMP4 starts without a failure, skip, or
+  runtime diagnostic. Six consecutive Native SMP4 stress starts pass 66
+  cases. Temporary Fallback, C-only, and non-direct KASAN configurations pass
+  48 common cases across six starts. A watchqueue diagnostic passes 11 focused
+  cases and retains 37 helpers. Twenty-one adjacent Native SMP4 starts cover
+  21 suites and 182 case instances. The common cases cover allocation,
+  accounting, lookup, size control, resize, buffer ownership, merge, packet
+  separation, FIFO wrappers, and four-worker concurrency. The native
+  19-entry by two-stage failure matrix proves rollback before unsafe argument
+  use or live side effects. KASAN and KASAN Native pass strict 2048-byte
+  package frame checks, and rebuilt objects match final-image objects byte for
+  byte. All 16 final startup checks reach only the expected missing-root
+  panic. Eight final builds, Native focused and complete Production Clippy,
+  full Rustdoc, object, helper, ordinary-export, KUnit-isolation, five
+  external-module ABI probes, disassembly, full static checks, and seven
+  negative gate checks pass. Evidence is recorded in
+  :doc:`native-wave7-pipe-buffer-state`.
+
+  Risk: A pipe-buffer defect can lose a page reference, steal a shared or
+  charged page, lock the wrong page, return a page to the wrong pool, or leak
+  a retained page. An accounting defect can publish the wrong charge, reject
+  a privileged caller, accept an unprivileged caller above a limit, or leave
+  quota charged after failure. An allocation defect can expose a
+  half-initialized pipe or leak a ring, object, or user reference. A resize
+  defect can copy outside the occupied slots, reverse wrapped order, publish
+  a partial ring, or fail to roll back quota. A read or write defect can merge
+  a packet, reverse publication and release, lose a wake or signal, dispatch
+  asynchronous I/O in the wrong order, or expose a freed page. A lookup or
+  FIFO defect can accept a non-pipe, splice a watchqueue pipe, or update file
+  time without the write context. A final-release defect can release an owner
+  twice or free storage before its last user, callback, or watchqueue owner
+  leaves.
+
 Pending inventory
 -----------------
 

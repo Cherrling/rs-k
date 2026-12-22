@@ -245,6 +245,8 @@ mod splice_pipe_state;
 mod fsnotify_event_state;
 #[cfg(CONFIG_RUST_FSNOTIFY_GROUP_STATE)]
 mod fsnotify_group_state;
+#[cfg(CONFIG_RUST_PIPE_BUFFER_STATE)]
+mod pipe_buffer_state;
 pub mod faux;
 #[cfg(CONFIG_RUST_FDTABLE_LIFECYCLE)]
 mod fdtable_lifecycle;

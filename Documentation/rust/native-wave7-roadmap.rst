@@ -303,7 +303,7 @@ notification groups, pipe buffers, filesystem context, and poll/select state.
      - Complete
    * - ``pipe-buffer-state``
      - Pipe buffer reservation, fill, merge, and release state
-     - Pending
+     - Complete
    * - ``fs-context-state``
      - Filesystem-context creation, parsing, and release state
      - Pending

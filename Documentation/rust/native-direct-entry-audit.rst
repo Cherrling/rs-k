@@ -881,6 +881,27 @@ completed closures. An open adapter is not counted as a direct native entry.
        all six complete C implementations. ``fsnotify_alloc_group()`` and
        ``fsnotify_put_group()`` keep their existing GPL-only exports through
        C metadata. The other four entries remain unexported.
+   * - Pipe-buffer state (closed)
+     - ``generic_pipe_buf_try_steal()``, ``generic_pipe_buf_get()``,
+       ``generic_pipe_buf_release()``, ``anon_pipe_buf_try_steal()``,
+       ``anon_pipe_buf_release()``, ``account_pipe_buffers()``,
+       ``too_many_pipe_buffers_soft()``, ``too_many_pipe_buffers_hard()``,
+       ``pipe_is_unprivileged_user()``, ``alloc_pipe_info()``,
+       ``free_pipe_info()``, ``round_pipe_size()``, ``pipe_resize_ring()``,
+       ``get_pipe_info()``, ``pipe_fcntl()``, ``anon_pipe_read()``,
+       ``anon_pipe_write()``, ``fifo_pipe_read()``, and
+       ``fifo_pipe_write()``.
+     - Wave 7 directly defines all 19 production entries. Rust owns page
+       references, steal and release decisions, pool fill and trim, quota and
+       capability policy, allocation rollback, initialization order, wrapped
+       ring copy and publication, ``fcntl`` control, pipe lookup, anonymous
+       and FIFO I/O, merge and packet selection, wait and wake order,
+       watchqueue handling, asynchronous dispatch, and final release. Native,
+       KASAN Native, KCSAN, PREEMPT_RT, and Production C objects define none
+       of the entries and retain 36 unconditional helpers. Fallback,
+       non-direct KASAN, and C-only retain all 19 complete C implementations.
+       The three generic buffer entries keep their ordinary exports through
+       C metadata. The other 16 entries remain unexported.
    * - Inline signal-wakeup boundaries
      - Inline ``signal_wake_up()``, ``ptrace_signal_wake_up()``, and
        ``synchronize_group_exit()``.

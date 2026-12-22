@@ -3900,3 +3900,105 @@ documented KUnit isolation as the complete new C boundary, retain complete
 Fallback, non-direct KASAN, and C-only implementations, and pass the symbol,
 disassembly, ABI, focused, adjacent, diagnostic, documentation, lint, and
 startup gates.
+
+Native pipe-buffer state
+------------------------
+
+:doc:`native-wave7-pipe-buffer-state` directly defines
+``generic_pipe_buf_try_steal()``, ``generic_pipe_buf_get()``,
+``generic_pipe_buf_release()``, ``anon_pipe_buf_try_steal()``,
+``anon_pipe_buf_release()``, ``account_pipe_buffers()``,
+``too_many_pipe_buffers_soft()``, ``too_many_pipe_buffers_hard()``,
+``pipe_is_unprivileged_user()``, ``alloc_pipe_info()``,
+``free_pipe_info()``, ``round_pipe_size()``, ``pipe_resize_ring()``,
+``get_pipe_info()``, ``pipe_fcntl()``, ``anon_pipe_read()``,
+``anon_pipe_write()``, ``fifo_pipe_read()``, and ``fifo_pipe_write()``.
+
+Rust owns page references, steal and release, pool fill and trim, quota and
+capability policy, allocation rollback, initialization order, wrapped ring
+copy and publication, size control, lookup, anonymous and FIFO I/O, merge and
+packet selection, wait and wake order, watchqueue handling, asynchronous
+dispatch, and final release.
+The three generic buffer entries keep their existing ordinary exports.
+The other 16 entries remain unexported.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - Pipe, buffer, user, page, file, iterator, waitqueue, mutex,
+       preallocation, and watchqueue layouts
+     - C ``fs/pipe.c`` and shared page, iterator, file, user, and watchqueue
+       layouts
+     - These structures hold ring indices, buffer operation pointers, user
+       accounting, page and memory-control ownership, waitqueue and mutex
+       state, pool storage, file identity, iterator state, and watchqueue
+       links. Rust needs exact ABI layouts to define direct entries and
+       inspect live state.
+     - object audits, allocation and resize cases, read and write cases,
+       four-worker concurrency, KASAN Native, KCSAN, PREEMPT_RT lockdep,
+       startup, and disassembly.
+   * - Pipe, ring, page, copy, memory-control, and capability primitives
+     - 12 allocation and accounting helpers plus 11 page and copy helpers in
+       ``fs/pipe.c``
+     - The retained helpers expose zeroed object and ring allocation,
+       current-user ownership, atomic accounting, synchronized limits,
+       capability checks, page allocation and reference operations, page
+       lock and memory-control transitions, and iterator copy. Rust owns
+       selection, admission, rollback, loop, and completion.
+     - allocation, accounting, generic-buffer, read, write, resize, failure
+       matrix, KASAN Native, KCSAN, PREEMPT_RT lockdep, and final startup.
+   * - Initialization, ring publication, wait and wake, signal, fasync,
+       watchqueue, FIFO, and callback primitives
+     - 13 unconditional observation, callback, file, and write-context
+       helpers, one conditional watchqueue helper in ``fs/pipe.c`` and
+       ``include/linux/pipe-watch-queue-state-rust.h``, and retained earlier
+       splice, waitqueue, asynchronous, filesystem, and watchqueue interfaces
+     - The retained interfaces initialize storage, observe heads and
+       counters, serialize ring publication, allocate or free rings, copy
+       pages and buffers, retain operation and file identity, deliver signal
+       and filesystem context, wake waiters, and dispatch asynchronous
+       notification. Rust owns ordering, decisions, rollback, and errors.
+     - allocation, resize, merge, packet, generic-buffer, FIFO, concurrency,
+       failure matrix, trace-order, diagnostic watchqueue, KASAN Native,
+       KCSAN, PREEMPT_RT lockdep, adjacent VFS suites, and final startup.
+   * - Complete fallback, 36 unconditional helpers, conditional helper, KUnit
+       harness, and isolation
+     - Complete C fallback and C-only bodies, 36 unconditional package
+       helpers, one conditional helper, the shared KUnit harness, and eight
+       Rust controls
+     - Rust directly defines all 19 entries. C retains complete fallback and
+       C-only paths with explicit auditable bodies, exactly 36 unconditional
+       helpers, one helper enabled by watchqueue, and an isolated KUnit suite.
+     - eight builds, strict frames, object and helper audits, KUnit isolation,
+       five external-module probes, disassembly, focused, stress, adjacent,
+       watchqueue, and fallback tests, and negative record checks.
+
+Risk: A pipe-buffer defect can lose or duplicate a page reference, steal a
+shared or charged page, lock the wrong page, return a page to the wrong pool,
+or leak a retained page. An accounting defect can publish the wrong charge,
+reject a privileged caller, accept an unprivileged caller above a limit, or
+leave quota charged after failure. An allocation defect can expose a
+half-initialized pipe or leak a ring, object, or user reference. A resize
+defect can copy outside the occupied slots, reverse wrapped order, publish a
+partial ring, or fail to roll back quota. A read or write defect can merge a
+packet, reverse publication and release, lose a wake or signal, dispatch
+asynchronous I/O in the wrong order, or expose a freed page. A lookup, FIFO,
+or final-release defect can accept a non-pipe, splice a watchqueue pipe,
+update file time without its write context, release an owner twice, or free
+storage before its last owner leaves. A helper or fallback defect can hide an
+entry body, duplicate ownership, leak an export, or move a Rust-owned decision
+into C.
+
+Exit condition: Remove a row when Rust can own the named layout, operation,
+lock, waitqueue, page, memory-control, filesystem, watchqueue, callback, or
+fallback body without an opaque projection or unguarded shared access. This
+package exits only when Native, KASAN Native, KCSAN, PREEMPT_RT, and
+Production directly define all 19 entries, preserve the export classes, keep
+the 36 unconditional helpers and conditional watchqueue helper, retain
+complete Fallback, non-direct KASAN, and C-only implementations, and pass the
+symbol, disassembly, ABI, focused, adjacent, diagnostic, documentation, lint,
+and startup gates.
