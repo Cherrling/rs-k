@@ -855,6 +855,18 @@ completed closures. An open adapter is not counted as a direct native entry.
        C-only retain all five complete C implementations.
        ``sync_filesystem()`` and ``iterate_supers_type()`` keep ordinary
        exports. The other three entries remain unexported.
+   * - Inode cache shrink state (closed)
+     - ``super_cache_scan()``, ``super_cache_count()``, and
+       ``evict_inodes()``.
+     - Wave 7 directly defines all three production entries. Rust owns
+       cache admission, scan ratios, dentry-inode-filesystem ordering,
+       shared superblock locking, lockless count barriers, inode-list
+       traversal, filtering, rescheduling handoff, and completion. Native,
+       KASAN Native, KCSAN, PREEMPT_RT, and Production C objects define none
+       of the entries and retain 23 narrow helpers. Fallback, non-direct
+       KASAN, and C-only retain all three complete C implementations.
+       ``super_cache_scan()`` and ``super_cache_count()`` remain unexported.
+       ``evict_inodes()`` keeps its GPL-only export through C metadata.
    * - Inline signal-wakeup boundaries
      - Inline ``signal_wake_up()``, ``ptrace_signal_wake_up()``, and
        ``synchronize_group_exit()``.

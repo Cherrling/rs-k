@@ -4449,6 +4449,23 @@ config INODE_LIFECYCLE_KUNIT_TEST
 
 	  If unsure, say N.
 
+config INODE_SHRINK_STATE_KUNIT_TEST
+	bool "KUnit test for inode cache shrink state" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit tests for superblock shrinker cache
+	  counts, scan admission and ratios, dentry-inode-filesystem scan
+	  ordering, inode eviction filtering and rescheduling, four-worker
+	  concurrency, failure injection, rollback, and stage order.
+
+	  The native Rust implementation adds direct-entry, three-entry
+	  failure-matrix, and stage-order cases. Shared behavior cases run
+	  with either the complete C implementation or the native Rust
+	  implementation.
+
+	  If unsure, say N.
+
 config DENTRY_INODE_LOCK_STATE_KUNIT_TEST
 	bool "KUnit test for dentry and inode-lock state" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y

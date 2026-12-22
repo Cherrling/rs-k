@@ -3729,3 +3729,84 @@ the two ordinary exports, keep the 27 helpers and documented KUnit isolation
 as the complete new C boundary, retain complete Fallback, non-direct KASAN,
 and C-only implementations, and pass the symbol, disassembly, ABI, focused,
 adjacent, diagnostic, documentation, lint, and startup gates.
+
+Native inode cache shrink state
+-------------------------------
+
+:doc:`native-wave7-inode-shrink-state` directly defines
+``super_cache_scan()``, ``super_cache_count()``, and ``evict_inodes()``.
+
+Rust owns cache admission, scan ratios, dentry-inode-filesystem ordering,
+shared-lock scope, lockless count barriers, inode-list traversal, filtering,
+rescheduling handoff, rollback, and completion.
+``super_cache_scan()`` and ``super_cache_count()`` remain unexported.
+``evict_inodes()`` keeps its GPL-only export.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - Superblock, inode, shrinker, LRU, list, cache-control, callback, and
+       operation-table layouts
+     - C ``fs/super.c``, ``fs/inode.c``, and shared kernel VFS layouts
+     - These structures hold retained list links, LRU nodes, shrinker
+       controls, cache counters, callback tables, and operation tables. Rust
+       needs exact C ABI layouts to define direct entries and access live
+       superblocks and inodes.
+     - object audits, cache-count and scan cases, eviction cases,
+       four-worker concurrency, KASAN Native, KCSAN, PREEMPT_RT lockdep,
+       startup, and disassembly.
+   * - Shared locking, list traversal, LRU removal, disposal, and reschedule
+       primitives
+     - C helpers in ``fs/super.c`` and ``fs/inode.c`` plus the existing
+       inode-lifecycle interface
+     - The retained helpers expose only cache admission, count and scan
+       primitives, shared superblock locking, inode-list first and next
+       operations, scheduling observation, list initialization, LRU removal,
+       disposal, and rescheduling. Rust owns their order, scope, filtering,
+       cursor lifetime, and rollback.
+     - injected failures, scan-order, eviction-filter, rescheduling, and
+       concurrency cases, KASAN Native, KCSAN, PREEMPT_RT lockdep, adjacent
+       VFS suites, and final startup.
+   * - Cache-count, prune, free, inode-state, and refcount operations
+     - C helpers beside retained superblock and inode state
+     - These interfaces retain filesystem, dentry, and inode counts,
+       proportional arithmetic, dcache and icache pruning, filesystem-cache
+       freeing, inode refcount and state access, and inode locking. Rust owns
+       admission, ratios, phase selection, counts, filters, errors, and
+       completion.
+     - count, scan, filesystem-cache, eviction, and failure-matrix cases,
+       KASAN Native, KCSAN, PREEMPT_RT lockdep, adjacent dcache, inode,
+       writeback, and VFS suites, and final startup.
+   * - Complete fallback, 23 helpers, KUnit harness, and isolation
+     - C complete fallback and C-only bodies, 23 package helpers, the shared
+       KUnit harness, and six Rust controls
+     - Rust directly defines all three entries. C retains complete fallback
+       and C-only paths with explicit auditable bodies, exactly 23 helpers,
+       and an isolated KUnit suite.
+     - eight builds, strict frames, object and helper audits, KUnit isolation,
+       external-module probes, disassembly, focused and adjacent tests,
+       fallback and C-only tests, and negative record checks.
+
+Risk: A count defect can dereference an unborn superblock, omit the retained
+barrier, include the wrong caches, or skip pressure scaling. A scan defect can
+ignore ``__GFP_FS``, scan without the shared lock, reverse cache order, omit
+the plus-one minimum, release the lock early, or lose a phase result. An
+eviction defect can remove a referenced or in-progress inode, traverse a
+freed node, reschedule under the list lock, dispose the current cursor, skip
+an eligible inode, or leave one on the LRU. A helper or fallback defect can
+hide an entry body, duplicate ownership, leak an export, or move a Rust-owned
+decision into C.
+
+Exit condition: Remove a row when Rust can own the named layout, LRU, list,
+lock, callback, operation-table, cache-pruning, disposal, or fallback body
+without an opaque projection or unguarded shared access. This package exits
+only when Native, KASAN Native, KCSAN, PREEMPT_RT, and Production directly
+define all three entries, preserve the export classes, keep the 23 helpers
+and documented KUnit isolation as the complete new C boundary, retain
+complete Fallback, non-direct KASAN, and C-only implementations, and pass the
+symbol, disassembly, ABI, focused, adjacent, diagnostic, documentation, lint,
+and startup gates.

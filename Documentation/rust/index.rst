@@ -284,6 +284,7 @@ more details.
     native-wave7-cpu-hotplug-state
     native-wave7-stage-g
     native-wave7-superblock-sync-state
+    native-wave7-inode-shrink-state
     native-wave7-roadmap
     native-wave6-seccomp-filter-state
     native-wave6-swap-slot-state

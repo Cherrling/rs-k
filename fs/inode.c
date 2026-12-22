@@ -23,6 +23,7 @@
 #include <linux/address-space-state-rust.h>
 #include <linux/dentry-inode-lock-state-rust.h>
 #include <linux/inode-rust.h>
+#include <linux/inode-shrink-state-rust.h>
 #include <linux/sched.h>
 #include <linux/rw_hint.h>
 #include <linux/seq_file.h>
@@ -946,6 +947,7 @@ static void dispose_list(struct list_head *head)
  * so any inode reaching zero refcount during or after that call will
  * be immediately evicted.
  */
+#ifndef CONFIG_RUST_INODE_SHRINK_STATE
 void evict_inodes(struct super_block *sb)
 {
 	struct inode *inode;
@@ -987,6 +989,7 @@ void evict_inodes(struct super_block *sb)
 
 	dispose_list(&dispose);
 }
+#endif /* !CONFIG_RUST_INODE_SHRINK_STATE */
 EXPORT_SYMBOL_GPL(evict_inodes);
 
 /*
@@ -2513,6 +2516,43 @@ void rust_helper_inode_write_now(struct inode *inode)
 	write_inode_now(inode, 1);
 }
 #endif /* CONFIG_RUST_INODE_LIFECYCLE */
+
+#ifdef CONFIG_RUST_INODE_SHRINK_STATE
+
+void rust_helper_inode_shrink_lock_sb_inodes(struct super_block *sb)
+{
+	spin_lock(&sb->s_inode_list_lock);
+}
+
+void rust_helper_inode_shrink_unlock_sb_inodes(struct super_block *sb)
+{
+	spin_unlock(&sb->s_inode_list_lock);
+}
+
+struct inode *rust_helper_inode_shrink_first_sb_inode(struct super_block *sb)
+{
+	return list_first_entry_or_null(&sb->s_inodes, struct inode, i_sb_list);
+}
+
+struct inode *rust_helper_inode_shrink_next_sb_inode(struct inode *inode)
+{
+	if (list_is_last(&inode->i_sb_list, &inode->i_sb->s_inodes))
+		return NULL;
+	return list_next_entry(inode, i_sb_list);
+}
+
+bool rust_helper_inode_shrink_need_resched(void)
+{
+	return need_resched();
+}
+
+void rust_helper_inode_shrink_dispose_add(struct inode *inode,
+					  struct list_head *head)
+{
+	list_add(&inode->i_lru, head);
+}
+
+#endif /* CONFIG_RUST_INODE_SHRINK_STATE */
 
 #ifdef CONFIG_RUST_DENTRY_INODE_LOCK_STATE
 

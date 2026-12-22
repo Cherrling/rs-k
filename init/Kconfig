@@ -4149,6 +4149,25 @@ config RUST_INODE_LIFECYCLE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_INODE_SHRINK_STATE
+	bool "Rust implementation of inode cache shrink state"
+	depends on RUST && RUST_INODE_LIFECYCLE && RUST_SUPERBLOCK_LIFECYCLE
+	default y
+	help
+	  Use Rust to directly define superblock shrinker counting and
+	  scanning, dentry-inode-filesystem cache scan ordering, and
+	  superblock inode eviction traversal.
+
+	  Rust owns cache admission, ratio selection, scan counts, shared
+	  superblock locking, dentry-inode-filesystem phase ordering,
+	  lockless cache count barriers, inode-list traversal, and
+	  rescheduling handoff. C retains superblock, inode, LRU, list,
+	  lock, callback, cache-pruning, disposal, and complete fallback
+	  boundaries.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_DENTRY_INODE_LOCK_STATE
 	bool "Rust implementation of dentry and inode-lock state"
 	depends on RUST

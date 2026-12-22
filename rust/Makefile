@@ -2194,9 +2194,17 @@ rust_unexported_symbols := \
 	prune_icache_sb \
 	put_files_struct \
 	put_super \
+	super_cache_scan \
+	super_cache_count \
 	iterate_supers \
 	ksys_sync \
 	emergency_sync \
+	rust_inode_shrink_test_reset \
+	rust_inode_shrink_test_scope \
+	rust_inode_shrink_test_capture \
+	rust_inode_shrink_test_fail_next \
+	rust_inode_shrink_test_failure_count \
+	rust_inode_shrink_test_count \
 	rust_super_sync_test_reset \
 	rust_super_sync_test_scope \
 	rust_super_sync_test_capture \
@@ -4113,6 +4121,7 @@ rust_c_gpl_exports += \
 	vfs_lock_file \
 	vfs_cancel_lock \
 	vfs_inode_has_locks \
+	evict_inodes \
 	__bio_add_page \
 	bio_add_virt_nofail \
 	bio_add_folio_nofail \

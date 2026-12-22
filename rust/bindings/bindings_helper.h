@@ -181,6 +181,7 @@
 #include <linux/fwctl.h>
 #include <linux/fs.h>
 #include <linux/inode-rust.h>
+#include <linux/inode-shrink-state-rust.h>
 #include <linux/superblock-rust.h>
 #include <linux/superblock-sync-state-rust.h>
 #include <linux/vfsmount-rust.h>

@@ -14424,6 +14424,52 @@ Native superblock synchronization state
   advance from a freed node. A work defect can leak or prematurely free an
   emergency work item or publish completion before ownership transfer.
 
+Native inode cache shrink state
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-wave7-inode-shrink-state`.
+
+  Rust directly defines ``super_cache_scan()``, ``super_cache_count()``, and
+  ``evict_inodes()``. Rust owns cache admission, ratios, dentry-inode-filesystem
+  phase order, shared-lock scope, lockless count barriers, inode-list
+  traversal, eviction filtering, rescheduling handoff, rollback, and
+  completion. C retains superblock, inode, LRU, list, lock, callback,
+  operation-table, cache-pruning, disposal, and fallback boundaries.
+  This package adds 23 narrow helpers in the two C objects and retains
+  complete fallback implementations.
+
+  Native, KASAN Native, KCSAN, PREEMPT_RT, and Production Rust objects define
+  all three entries. Their C objects define none of the entries and retain
+  exactly 23 helpers. Fallback, non-direct KASAN, and C-only C objects retain
+  all three complete implementations and no package helpers. C-only has no
+  Rust migration object. ``super_cache_scan()`` and ``super_cache_count()``
+  remain unexported. ``evict_inodes()`` keeps its GPL-only export.
+
+  Test: Native, KASAN Native, KCSAN, and PREEMPT_RT with lockdep passed 96
+  focused cases across eight SMP1 and SMP4 starts without a failure, skip, or
+  runtime diagnostic. Six consecutive Native SMP4 stress starts passed 72
+  cases. Temporary Fallback, C-only, and non-direct KASAN configurations
+  passed 54 common cases across six starts. Seventeen adjacent Native SMP4
+  starts covered 24 unique suites and 206 case instances. The shared cases
+  cover cache counts, pressure ratios, admission, shared-lock rejection,
+  phase order, filesystem-cache sharing, inode filtering, rescheduling, and
+  four-worker concurrency. The native three-entry by two-stage failure matrix
+  proves rollback before unsafe argument use or live side effects. KASAN and
+  KASAN Native passed strict 2048-byte package frame checks, and the rebuilt
+  objects matched their final-image objects byte for byte. Object, helper,
+  export, KUnit-isolation, 18 external-module probes, disassembly, static
+  checks, seven negative gate checks, and the 16 startup checks complete the
+  verification set. Evidence is recorded in
+  :doc:`native-wave7-inode-shrink-state`.
+
+  Risk: A count defect can dereference an unborn superblock, omit the count
+  barrier, include the wrong caches, or skip pressure scaling. A scan defect
+  can ignore ``__GFP_FS``, scan without the shared lock, reverse cache order,
+  omit the plus-one minimum, or release the lock early. An eviction defect
+  can remove a referenced or in-progress inode, traverse a freed node,
+  reschedule under the list lock, lose the current cursor, or leave an inode
+  on the LRU.
+
 Pending inventory
 -----------------
 

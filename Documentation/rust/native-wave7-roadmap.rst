@@ -297,7 +297,7 @@ notification groups, pipe buffers, filesystem context, and poll/select state.
      - Complete
    * - ``inode-shrink-state``
      - Inode cache shrink, reclaim, and disposal state
-     - Pending
+     - Complete
    * - ``fsnotify-group-state``
      - Notification-group allocation, marks, and release state
      - Pending

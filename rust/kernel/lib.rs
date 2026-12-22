@@ -316,6 +316,8 @@ pub mod impl_flags;
 pub mod init;
 #[cfg(CONFIG_RUST_INODE_LIFECYCLE)]
 mod inode_lifecycle;
+#[cfg(CONFIG_RUST_INODE_SHRINK_STATE)]
+mod inode_shrink_state;
 pub mod interop;
 pub mod interrupt;
 #[cfg(CONFIG_RUST_INTERVAL_TREE)]

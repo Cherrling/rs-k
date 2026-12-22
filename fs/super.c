@@ -41,6 +41,8 @@
 #include <linux/fserror.h>
 #include <linux/superblock-rust.h>
 #include <linux/superblock-sync-state-rust.h>
+#include <linux/inode-rust.h>
+#include <linux/inode-shrink-state-rust.h>
 #include <uapi/linux/mount.h>
 #include "internal.h"
 
@@ -180,6 +182,7 @@ static void super_wake(struct super_block *sb, unsigned int flag)
  * shrinker path and that leads to deadlock on the shrinker_mutex. Hence we
  * take a passive reference to the superblock to avoid this from occurring.
  */
+#ifndef CONFIG_RUST_INODE_SHRINK_STATE
 static unsigned long super_cache_scan(struct shrinker *shrink,
 				      struct shrink_control *sc)
 {
@@ -236,7 +239,9 @@ static unsigned long super_cache_scan(struct shrinker *shrink,
 	super_unlock_shared(sb);
 	return freed;
 }
+#endif /* !CONFIG_RUST_INODE_SHRINK_STATE */
 
+#ifndef CONFIG_RUST_INODE_SHRINK_STATE
 static unsigned long super_cache_count(struct shrinker *shrink,
 				       struct shrink_control *sc)
 {
@@ -275,6 +280,7 @@ static unsigned long super_cache_count(struct shrinker *shrink,
 	total_objects = vfs_pressure_ratio(total_objects);
 	return total_objects;
 }
+#endif /* !CONFIG_RUST_INODE_SHRINK_STATE */
 
 static struct super_dev *super_dev_alloc(dev_t dev, struct super_block *sb);
 
@@ -691,6 +697,104 @@ bool super_trylock_shared(struct super_block *sb)
 
 	return false;
 }
+
+#ifdef CONFIG_RUST_INODE_SHRINK_STATE
+
+struct super_block *rust_helper_inode_shrink_super(struct shrinker *shrink)
+{
+	return shrink->private_data;
+}
+
+bool rust_helper_inode_shrink_reclaim_allowed(struct shrink_control *sc)
+{
+	return !!(sc->gfp_mask & __GFP_FS);
+}
+
+bool rust_helper_inode_shrink_trylock_shared(struct super_block *sb)
+{
+	return super_trylock_shared(sb);
+}
+
+void rust_helper_inode_shrink_unlock_shared(struct super_block *sb)
+{
+	super_unlock_shared(sb);
+}
+
+bool rust_helper_inode_shrink_born(struct super_block *sb)
+{
+	return !!(sb->s_flags & SB_BORN);
+}
+
+void rust_helper_inode_shrink_read_barrier(void)
+{
+	/* Pairs with the release publication of SB_BORN in mount_fs(). */
+	smp_rmb();
+}
+
+bool rust_helper_inode_shrink_has_nr_cached_objects(struct super_block *sb)
+{
+	return sb->s_op && sb->s_op->nr_cached_objects;
+}
+
+long rust_helper_inode_shrink_nr_cached_objects(struct super_block *sb,
+						struct shrink_control *sc)
+{
+	return sb->s_op->nr_cached_objects(sb, sc);
+}
+
+long rust_helper_inode_shrink_dentry_count(struct super_block *sb,
+					   struct shrink_control *sc)
+{
+	return list_lru_shrink_count(&sb->s_dentry_lru, sc);
+}
+
+long rust_helper_inode_shrink_inode_count(struct super_block *sb,
+					  struct shrink_control *sc)
+{
+	return list_lru_shrink_count(&sb->s_inode_lru, sc);
+}
+
+unsigned long rust_helper_inode_shrink_nr_to_scan(struct shrink_control *sc)
+{
+	return sc->nr_to_scan;
+}
+
+void rust_helper_inode_shrink_set_nr_to_scan(struct shrink_control *sc,
+					     unsigned long nr)
+{
+	sc->nr_to_scan = nr;
+}
+
+long rust_helper_inode_shrink_scan_dcache(struct super_block *sb,
+					  struct shrink_control *sc)
+{
+	return prune_dcache_sb(sb, sc);
+}
+
+long rust_helper_inode_shrink_scan_icache(struct super_block *sb,
+					  struct shrink_control *sc)
+{
+	return prune_icache_sb(sb, sc);
+}
+
+long rust_helper_inode_shrink_free_cached_objects(struct super_block *sb,
+						  struct shrink_control *sc)
+{
+	return sb->s_op->free_cached_objects(sb, sc);
+}
+
+unsigned long rust_helper_inode_shrink_share(unsigned long nr_to_scan,
+					     long objects, long total)
+{
+	return mult_frac(nr_to_scan, objects, total);
+}
+
+unsigned long rust_helper_inode_shrink_pressure_ratio(long total)
+{
+	return vfs_pressure_ratio(total);
+}
+
+#endif /* CONFIG_RUST_INODE_SHRINK_STATE */
 
 /**
  *	retire_super	-	prevents superblock from being reused

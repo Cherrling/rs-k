@@ -144,6 +144,7 @@ obj-$(CONFIG_FD_FILE_RCU_STATE_KUNIT_TEST) += test_fd_file_rcu_state.o
 obj-$(CONFIG_DENTRY_LIFECYCLE_KUNIT_TEST) += dentry_lifecycle_kunit.o
 obj-$(CONFIG_DCACHE_SHRINK_STATE_KUNIT_TEST) += test_dcache_shrink_state.o
 obj-$(CONFIG_INODE_LIFECYCLE_KUNIT_TEST) += inode_lifecycle_kunit.o
+obj-$(CONFIG_INODE_SHRINK_STATE_KUNIT_TEST) += inode_shrink_state_kunit.o
 obj-$(CONFIG_DENTRY_INODE_LOCK_STATE_KUNIT_TEST) += test_dentry_inode_lock_state.o
 obj-$(CONFIG_SUPERBLOCK_LIFECYCLE_KUNIT_TEST) += superblock_lifecycle_kunit.o
 obj-$(CONFIG_SUPERBLOCK_SYNC_STATE_KUNIT_TEST) += superblock_sync_state_kunit.o
