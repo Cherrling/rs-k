@@ -15201,6 +15201,53 @@ Native GRO aggregate state
   or fallback defect can hide an entry body, change an export class, expose
   a control, or move GRO policy into C.
 
+Native GSO segment state
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-wave7-gso-segment-state`.
+
+  Rust directly defines ``skb_eth_gso_segment()``,
+  ``skb_mac_gso_segment()``, ``__skb_gso_segment()``,
+  ``skb_gso_validate_network_len()``,
+  ``skb_gso_validate_mac_len()``, ``skb_segment_list()``, and
+  ``skb_segment()``. Rust owns protocol and offload selection, network and
+  MAC length validation, feature admission, fragment-list conversion,
+  partial-segment planning, segment allocation and composition, fragment
+  and payload accounting, rollback, socket-ownership transfer, and
+  completion. C retains packet and shared-info layouts, fragment storage,
+  allocation and release, packet copies, checksum and linearization
+  primitives, offload callback ABI, hardware boundaries, and complete
+  fallback implementations. This package adds 89 narrow helpers and eight
+  Rust KUnit controls.
+
+  Native, KASAN Native, KCSAN, PREEMPT_RT, and Production Rust objects define
+  all seven entries. Their C objects define none of the entries and retain
+  exactly 89 helpers across ``net/core/gso.c`` and ``net/core/skbuff.c``.
+  Fallback, non-direct KASAN, and C-only retain all seven complete
+  implementations and no package helpers. C-only has no Rust migration
+  object. Three dispatch entries keep ordinary exports. Both validation
+  entries and both composition entries keep GPL-only exports. All 89 helpers
+  and eight controls remain unexported.
+
+  Test: Eight ``LLVM=1 W=1`` builds pass without compiler diagnostics.
+  Native, KASAN Native, KCSAN, and PREEMPT_RT pass seven cases at SMP1 and
+  SMP4. Auxiliary fallback, C-only, and KASAN test trees pass five common
+  cases at SMP1 and SMP4. The 14 focused runs pass 79 cases with seven
+  expected SMP1 concurrency skips and no failure. All 16 startup checks reach
+  only the expected missing-root panic, and 12 adjacent ``net_core`` cases
+  pass. KASAN, KASAN Native, and KASAN fallback pass strict 2048-byte frame
+  checks with byte-identical objects. The object audit confirms 56 entry
+  instances, 12957 disassembled instructions, exact export classes, and
+  helper and control isolation. Five external-module probes and seven
+  negative package gates pass.
+
+  Risk: A dispatch defect can select the wrong protocol callback, omit an RCU
+  scope, dispatch with altered MAC headers, or return the wrong error class.
+  A length defect can use the wrong header span or skip fragment-list members.
+  A planning defect can accept an incompatible partial plan, reuse
+  scatter-gather incorrectly, link a failed allocation, misaccount shared
+  fragments, or transfer socket ownership to the wrong segment.
+
 Pending inventory
 -----------------
 

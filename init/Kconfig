@@ -4902,6 +4902,26 @@ config RUST_GRO_AGGREGATE_STATE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_GSO_SEGMENT_STATE
+	bool "Rust implementation of GSO segment state"
+	depends on NET && RUST
+	default y
+	help
+	  Use Rust to directly define Ethernet and MAC GSO dispatch,
+	  GSO validation, fragment-list conversion, and segment planning.
+
+	  Rust owns protocol selection, length checks, feature admission,
+	  partial-segment planning, fragment accounting, output composition,
+	  rollback, and completion order.
+
+	  C retains packet and shared-info layouts, page and fragment
+	  storage, allocation and release primitives, packet copies,
+	  checksum and linearization primitives, protocol callbacks, hardware
+	  boundaries, and complete fallback implementations.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_SKB_LIFECYCLE
 	bool "Rust implementation of skb lifecycle"
 	depends on NET && RUST && TRACEPOINTS

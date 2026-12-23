@@ -4900,3 +4900,82 @@ retain exactly 120 helpers in C, retain complete Fallback, non-direct KASAN,
 and C-only implementations, and pass the symbol, disassembly, focused,
 fallback, adjacent, documentation, lint, startup, byte-comparison, and
 package gates.
+
+Native GSO segment state
+------------------------
+
+:doc:`native-wave7-gso-segment-state` directly defines
+``skb_eth_gso_segment()``, ``skb_mac_gso_segment()``,
+``__skb_gso_segment()``, ``skb_gso_validate_network_len()``,
+``skb_gso_validate_mac_len()``, ``skb_segment_list()``, and
+``skb_segment()``.
+
+Rust owns protocol selection, length validation, feature admission,
+fragment-list conversion, partial-segment planning, output composition,
+fragment and data accounting, rollback, socket-ownership transfer, and
+completion. Three dispatch entries keep ordinary exports. Both validation
+entries and both composition entries keep GPL-only exports.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - Packet, shared-info, offload, device, and GSO callback layouts
+     - C shared kernel layouts and retained field operations
+     - These structures contain packet ownership, fragment storage, offload
+       registration, checksum and GSO metadata, header offsets, and data
+       length. Rust needs these live objects to preserve dispatch,
+       validation, composition, accounting, and release semantics.
+     - object audits, dispatch and validation cases, segment-list and partial
+       composition cases, concurrency, failure recovery, KASAN Native, KCSAN,
+       PREEMPT_RT lockdep, startup, and disassembly.
+   * - RCU, offload, protocol, header, feature, and packet primitives
+     - 33 ``rust_helper_gso_*`` helpers in ``net/core/gso.c``
+     - Helpers retain RCU read sections, offload traversal and callback
+       invocation, protocol and feature lookup, MAC-header removal and
+       restoration, packet pull and push, callback fields, and error-pointer
+       construction. Rust owns every protocol, admission, ordering, and
+       rollback decision.
+     - dispatch and validation cases, failure matrix, adjacent GSO cases,
+       KASAN Native, KCSAN, PREEMPT_RT lockdep, startup, and disassembly.
+   * - Packet storage, copies, checksums, fragments, linearization, and release
+     - 56 ``rust_helper_gso_*`` helpers in ``net/core/skbuff.c``
+     - Helpers retain allocation, clone, copy, reference, and free
+       primitives, checksum and data movement, fragment descriptors and
+       references, linearization, header copying, length and truesize
+       fields, socket ownership, and diagnostics. Rust selects normal,
+       partial, fragment-list, copy, checksum, shared, or rollback paths.
+     - segment-list and partial composition cases, concurrency, failure
+       recovery, strict 2048-byte frames, and disassembly.
+   * - Complete fallback, export metadata, KUnit harness, and isolation
+     - Complete C fallback and C-only bodies, seven original export
+       declarations, seven direct entries, and eight Rust controls
+     - Rust directly defines all seven production entries. C retains
+       complete fallback and C-only bodies with exactly 89 helpers. The
+       export declarations remain in C metadata. Every helper and test
+       control remains unexported.
+     - eight builds, strict package frames, object and helper audits, KUnit
+       isolation, focused, fallback, adjacent, concurrency, startup, and
+       disassembly.
+
+Risk: A dispatch defect can choose the wrong offload callback, omit an RCU
+scope, lose MAC-header restoration, or return the wrong error. A validation
+defect can omit a transport or tunnel span or skip a fragment-list member. A
+planning or composition defect can accept an incompatible partial plan, link a
+failed allocation, alias shared fragments, misaccount data or truesize,
+linearize after publication, or free an owned packet. A helper or fallback
+defect can hide an entry body, change an export class, expose a control, or
+move GSO planning into C.
+
+Exit condition: Remove a row when Rust can own the named packet, offload,
+header, fragment, composition, release, or fallback primitive without an
+opaque projection or unguarded shared access. This package exits only when
+Native, KASAN Native, KCSAN, PREEMPT_RT, and Production directly define all
+seven entries, preserve three ordinary exports and four GPL-only exports,
+retain exactly 89 helpers in C, retain complete Fallback, non-direct KASAN,
+and C-only implementations, and pass the symbol, disassembly, focused,
+fallback, adjacent, documentation, lint, startup, byte-comparison, and
+package gates.

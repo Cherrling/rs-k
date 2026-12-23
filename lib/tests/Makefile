@@ -148,6 +148,7 @@ obj-$(CONFIG_SOCKET_CGROUP_STATE_KUNIT_TEST) += socket_cgroup_state_kunit.o
 obj-$(CONFIG_IPV4_ROUTE_LOOKUP_STATE_KUNIT_TEST) += ipv4_route_lookup_state_kunit.o
 obj-$(CONFIG_IPV6_ROUTE_LOOKUP_STATE_KUNIT_TEST) += ipv6_route_lookup_state_kunit.o
 obj-$(CONFIG_GRO_AGGREGATE_STATE_KUNIT_TEST) += gro_aggregate_state_kunit.o
+obj-$(CONFIG_GSO_SEGMENT_STATE_KUNIT_TEST) += gso_segment_state_kunit.o
 obj-$(CONFIG_FILE_LOCK_STATE_KUNIT_TEST) += test_file_lock_state.o
 obj-$(CONFIG_CRED_LIFECYCLE_KUNIT_TEST) += cred_lifecycle_kunit.o
 obj-$(CONFIG_NSPROXY_LIFECYCLE_KUNIT_TEST) += nsproxy_lifecycle_kunit.o

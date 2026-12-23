@@ -24774,6 +24774,7 @@ F:	Documentation/rust/native-wave7-cpu-hotplug-state.rst
 F:	Documentation/rust/native-wave7-cgroup-task-migration-state.rst
 F:	Documentation/rust/native-wave7-fs-context-state.rst
 F:	Documentation/rust/native-wave7-gro-aggregate-state.rst
+F:	Documentation/rust/native-wave7-gso-segment-state.rst
 F:	Documentation/rust/native-wave7-ipv4-route-lookup-state.rst
 F:	Documentation/rust/native-wave7-ipv6-route-lookup-state.rst
 F:	Documentation/rust/native-wave7-poll-select-state.rst
@@ -24862,6 +24863,7 @@ F:	include/linux/fd-file-rcu-rust.h
 F:	include/linux/futex-rust.h
 F:	include/linux/exit-mmap-rust.h
 F:	include/linux/generic-radix-tree-rust.h
+F:	include/linux/gso-segment-state-rust.h
 F:	include/linux/hrtimer-rust.h
 F:	include/linux/interval-tree-rust.h
 F:	include/linux/irq-event-rust.h
@@ -24978,6 +24980,7 @@ F:	lib/tests/cgroup_task_migration_state_kunit.c
 F:	lib/tests/cpu_hotplug_state_kunit.c
 F:	lib/tests/fs_context_state_kunit.c
 F:	lib/tests/gro_aggregate_state_kunit.c
+F:	lib/tests/gso_segment_state_kunit.c
 F:	lib/tests/ipv4_route_lookup_state_kunit.c
 F:	lib/tests/ipv6_route_lookup_state_kunit.c
 F:	lib/tests/poll_select_state_kunit.c
@@ -25154,6 +25157,7 @@ F:	rust/kernel/eventpoll_ready_list.rs
 F:	rust/kernel/execve_loader_state.rs
 F:	rust/kernel/execve_transition.rs
 F:	rust/kernel/gro_aggregate_state.rs
+F:	rust/kernel/gso_segment_state.rs
 F:	rust/kernel/iov_iter_state.rs
 F:	rust/kernel/ipv4_route_lookup_state.rs
 F:	rust/kernel/ipv6_route_lookup_state.rs

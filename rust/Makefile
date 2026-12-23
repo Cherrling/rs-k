@@ -4472,6 +4472,30 @@ rust_unexported_symbols += \
 	rust_gro_aggregate_test_trace_count \
 	rust_gro_aggregate_test_trace_at
 
+# Preserve the ordinary export classes of native GSO segment entries.
+rust_non_gpl_exports += \
+	skb_eth_gso_segment \
+	skb_mac_gso_segment \
+	__skb_gso_segment
+
+# Preserve the module-restricted GPL metadata of native GSO segment entries.
+rust_c_gpl_exports += \
+	skb_gso_validate_network_len \
+	skb_gso_validate_mac_len \
+	skb_segment_list \
+	skb_segment
+
+# Keep native GSO segment controls unexported.
+rust_unexported_symbols += \
+	rust_gso_segment_test_reset \
+	rust_gso_segment_test_scope \
+	rust_gso_segment_test_capture \
+	rust_gso_segment_test_fail_next \
+	rust_gso_segment_test_failure_count \
+	rust_gso_segment_test_count \
+	rust_gso_segment_test_trace_count \
+	rust_gso_segment_test_trace_at
+
 # Preserve the ordinary export classes of native IPv6 route entries.
 rust_non_gpl_exports += \
 	ip6_dst_alloc \

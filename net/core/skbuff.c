@@ -55,6 +55,7 @@
 #include <linux/skb-clone-fragment-rust.h>
 #include <linux/skb-fragment-lifecycle-rust.h>
 #include <linux/skb-lifecycle-rust.h>
+#include <linux/gso-segment-state-rust.h>
 #include <linux/socket-receive-queue-state-rust.h>
 #include <linux/socket-error-state-rust.h>
 #include <linux/splice.h>
@@ -5568,6 +5569,7 @@ static inline skb_frag_t skb_head_frag_to_page_desc(struct sk_buff *frag_skb)
 	return head_frag;
 }
 
+#ifndef CONFIG_RUST_GSO_SEGMENT_STATE
 struct sk_buff *skb_segment_list(struct sk_buff *skb,
 				 netdev_features_t features,
 				 unsigned int offset)
@@ -5660,6 +5662,7 @@ err_linearize:
 	skb->next = NULL;
 	return ERR_PTR(-ENOMEM);
 }
+#endif /* !CONFIG_RUST_GSO_SEGMENT_STATE */
 EXPORT_SYMBOL_GPL(skb_segment_list);
 
 /**
@@ -5671,6 +5674,7 @@ EXPORT_SYMBOL_GPL(skb_segment_list);
  *	a pointer to the first in a list of new skbs for the segments.
  *	In case of error it returns ERR_PTR(err).
  */
+#ifndef CONFIG_RUST_GSO_SEGMENT_STATE
 struct sk_buff *skb_segment(struct sk_buff *head_skb,
 			    netdev_features_t features)
 {
@@ -6025,11 +6029,320 @@ err:
 	kfree_skb_list(segs);
 	return ERR_PTR(err);
 }
+#endif /* !CONFIG_RUST_GSO_SEGMENT_STATE */
 EXPORT_SYMBOL_GPL(skb_segment);
 
+#ifdef CONFIG_RUST_GSO_SEGMENT_STATE
+
+struct skb_shared_info *rust_helper_gso_shinfo(const struct sk_buff *skb)
+{
+	return skb_shinfo(skb);
+}
+
+int rust_helper_gso_tnl_header_len(const struct sk_buff *skb)
+{
+	return skb_tnl_header_len(skb);
+}
+
+unsigned int rust_helper_gso_mac_offset_from_data(const struct sk_buff *skb)
+{
+	return skb->data - skb_mac_header(skb);
+}
+
+struct sk_buff *rust_helper_gso_skb_next(const struct sk_buff *skb)
+{
+	return skb->next;
+}
+
+void rust_helper_gso_skb_set_next(struct sk_buff *skb, struct sk_buff *next)
+{
+	skb->next = next;
+}
+
+void rust_helper_gso_skb_set_prev(struct sk_buff *skb, struct sk_buff *prev)
+{
+	skb->prev = prev;
+}
+
+int rust_helper_gso_skb_ip_summed(const struct sk_buff *skb)
+{
+	return skb->ip_summed;
+}
+
+void rust_helper_gso_skb_set_ip_summed(struct sk_buff *skb, int value)
+{
+	skb->ip_summed = value;
+}
+
+bool rust_helper_gso_skb_encapsulation(const struct sk_buff *skb)
+{
+	return skb->encapsulation;
+}
+
+struct net_device *rust_helper_gso_skb_dev(const struct sk_buff *skb)
+{
+	return skb->dev;
+}
+
+unsigned short rust_helper_gso_skb_transport_header(const struct sk_buff *skb)
+{
+	return skb->transport_header;
+}
+
+void rust_helper_gso_skb_add_transport_header(struct sk_buff *skb, int offset)
+{
+	skb->transport_header += offset;
+}
+
+bool rust_helper_gso_skb_head_frag(const struct sk_buff *skb)
+{
+	return skb->head_frag;
+}
+
+bool rust_helper_gso_skb_remcsum_offload(const struct sk_buff *skb)
+{
+	return skb->remcsum_offload;
+}
+
+unsigned int rust_helper_gso_skb_network_header_len(const struct sk_buff *skb)
+{
+	return skb_network_header_len(skb);
+}
+
+unsigned int rust_helper_gso_skb_end_offset(const struct sk_buff *skb)
+{
+	return skb_end_offset(skb);
+}
+
+void rust_helper_gso_skb_push_network_offset(struct sk_buff *skb,
+					     unsigned int offset)
+{
+	skb_push(skb, -skb_network_offset(skb) + offset);
+}
+
+void rust_helper_gso_skb_reserve(struct sk_buff *skb, unsigned int len)
+{
+	skb_reserve(skb, len);
+}
+
+void *rust_helper_gso_skb_put(struct sk_buff *skb, unsigned int len)
+{
+	return skb_put(skb, len);
+}
+
+void *rust_helper_gso_skb_put_raw(struct sk_buff *skb, unsigned int len)
+{
+	return __skb_put(skb, len);
+}
+
+struct sk_buff *rust_helper_gso_skb_alloc(unsigned int size, int flags,
+					  gfp_t gfp_mask)
+{
+	return __alloc_skb(size, gfp_mask, flags, NUMA_NO_NODE);
+}
+
+int rust_helper_gso_skb_alloc_rx_flag(const struct sk_buff *skb)
+{
+	return skb_alloc_rx_flag(skb);
+}
+
+int rust_helper_gso_skb_unclone(struct sk_buff *skb, gfp_t gfp_mask)
+{
+	return skb_unclone(skb, gfp_mask);
+}
+
+bool rust_helper_gso_skb_shared(const struct sk_buff *skb)
+{
+	return skb_shared(skb);
+}
+
+struct sk_buff *rust_helper_gso_skb_clone(struct sk_buff *skb, gfp_t gfp_mask)
+{
+	return skb_clone(skb, gfp_mask);
+}
+
+void rust_helper_gso_skb_consume(struct sk_buff *skb)
+{
+	consume_skb(skb);
+}
+
+void rust_helper_gso_skb_free(struct sk_buff *skb)
+{
+	kfree_skb(skb);
+}
+
+void rust_helper_gso_skb_free_list(struct sk_buff *skb)
+{
+	kfree_skb_list(skb);
+}
+
+void rust_helper_gso_skb_get(struct sk_buff *skb)
+{
+	skb_get(skb);
+}
+
+void rust_helper_gso_skb_release_head_state(struct sk_buff *skb)
+{
+	skb_release_head_state(skb);
+}
+
+void rust_helper_gso_skb_copy_header(struct sk_buff *new,
+				     const struct sk_buff *old)
+{
+	__copy_skb_header(new, old);
+}
+
+void rust_helper_gso_skb_headers_offset_update(struct sk_buff *skb, int off)
+{
+	skb_headers_offset_update(skb, off);
+}
+
+void rust_helper_gso_skb_copy_linear_offset(const struct sk_buff *source,
+					    int offset, void *destination,
+					    unsigned int len)
+{
+	skb_copy_from_linear_data_offset(source, offset, destination, len);
+}
+
+int rust_helper_gso_skb_trim(struct sk_buff *skb, unsigned int len)
+{
+	return pskb_trim(skb, len);
+}
+
+int rust_helper_gso_skb_orphan_frags(struct sk_buff *skb, gfp_t gfp_mask)
+{
+	return skb_orphan_frags(skb, gfp_mask);
+}
+
+int rust_helper_gso_skb_zerocopy_clone(struct sk_buff *destination,
+				       struct sk_buff *source, gfp_t gfp_mask)
+{
+	return skb_zerocopy_clone(destination, source, gfp_mask);
+}
+
+bool rust_helper_gso_skb_needs_linearize(struct sk_buff *skb,
+					 netdev_features_t features)
+{
+	return skb_needs_linearize(skb, features);
+}
+
+int rust_helper_gso_skb_linearize(struct sk_buff *skb)
+{
+	return __skb_linearize(skb);
+}
+
+bool rust_helper_gso_skb_can_checksum(netdev_features_t features,
+				      __be16 protocol)
+{
+	return can_checksum_protocol(features, protocol);
+}
+
+int rust_helper_gso_skb_copy_bits(const struct sk_buff *skb, int offset,
+				  void *destination, int len)
+{
+	return skb_copy_bits(skb, offset, destination, len);
+}
+
+__wsum rust_helper_gso_skb_copy_and_csum_bits(const struct sk_buff *skb,
+					      int offset, u8 *destination,
+					      int len)
+{
+	return skb_copy_and_csum_bits(skb, offset, destination, len);
+}
+
+__wsum rust_helper_gso_skb_checksum(const struct sk_buff *skb, int offset,
+				    int len, __wsum csum)
+{
+	return skb_checksum(skb, offset, len, csum);
+}
+
+bool rust_helper_gso_skb_has_shared_frag(const struct sk_buff *skb)
+{
+	return skb_has_shared_frag(skb);
+}
+
+void rust_helper_gso_reset_gso(struct sk_buff *skb)
+{
+	skb_gso_reset(skb);
+}
+
+unsigned int rust_helper_gso_frag_size_at(const struct sk_buff *skb, int index)
+{
+	return skb_frag_size(&skb_shinfo(skb)->frags[index]);
+}
+
+void rust_helper_gso_frag_copy(struct sk_buff *destination,
+			       int destination_index,
+			       const struct sk_buff *source, int source_index)
+{
+	skb_shinfo(destination)->frags[destination_index] =
+		skb_shinfo(source)->frags[source_index];
+}
+
+void rust_helper_gso_head_frag_copy(struct sk_buff *destination,
+				    int destination_index,
+				    struct sk_buff *source)
+{
+	skb_shinfo(destination)->frags[destination_index] =
+		skb_head_frag_to_page_desc(source);
+}
+
+void rust_helper_gso_frag_ref_at(struct sk_buff *skb, int index)
+{
+	__skb_frag_ref(&skb_shinfo(skb)->frags[index]);
+}
+
+void rust_helper_gso_frag_off_add(struct sk_buff *skb, int index,
+				  unsigned int offset)
+{
+	skb_frag_off_add(&skb_shinfo(skb)->frags[index], offset);
+}
+
+void rust_helper_gso_frag_size_sub(struct sk_buff *skb, int index,
+				   unsigned int len)
+{
+	skb_frag_size_sub(&skb_shinfo(skb)->frags[index], len);
+}
+
+void rust_helper_gso_add_frag(struct sk_buff *skb)
+{
+	skb_shinfo(skb)->nr_frags++;
+}
+
+bool rust_helper_gso_destructor_is_sock_wfree(const struct sk_buff *skb)
+{
+	return skb->destructor == sock_wfree;
+}
+
+void rust_helper_gso_swap_sock_ownership(struct sk_buff *tail,
+					 struct sk_buff *head)
+{
+	swap(tail->truesize, head->truesize);
+	swap(tail->destructor, head->destructor);
+	swap(tail->sk, head->sk);
+}
+
+void rust_helper_gso_debug_warn(bool condition)
+{
+	DEBUG_NET_WARN_ON_ONCE(condition);
+}
+
+void __noreturn rust_helper_gso_bug(void)
+{
+	BUG();
+}
+
+void rust_helper_gso_warn_too_many_frags(unsigned int pos, unsigned int mss)
+{
+	net_warn_ratelimited("skb_segment: too many frags: %u %u\n", pos, mss);
+}
+
+#endif /* CONFIG_RUST_GSO_SEGMENT_STATE */
+
 #ifdef CONFIG_SKB_EXTENSIONS
-#define SKB_EXT_ALIGN_VALUE	8
-#define SKB_EXT_CHUNKSIZEOF(x)	(ALIGN((sizeof(x)), SKB_EXT_ALIGN_VALUE) / SKB_EXT_ALIGN_VALUE)
+#define SKB_EXT_ALIGN_VALUE 8
+#define SKB_EXT_CHUNKSIZEOF(x) \
+	(ALIGN((sizeof(x)), SKB_EXT_ALIGN_VALUE) / SKB_EXT_ALIGN_VALUE)
 
 static const u8 skb_ext_type_len[] = {
 #if IS_ENABLED(CONFIG_BRIDGE_NETFILTER)

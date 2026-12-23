@@ -1379,3 +1379,26 @@ Fallback, non-direct KASAN, and C-only C objects retain all nineteen complete
 implementations. C-only has no Rust migration object. The object audit
 confirms 152 non-empty entry disassemblies and eight Rust KUnit controls
 isolated to the four final KUnit builds.
+
+Native GSO segment state
+------------------------
+
+:doc:`native-wave7-gso-segment-state` directly defines
+``skb_eth_gso_segment()``, ``skb_mac_gso_segment()``,
+``__skb_gso_segment()``, ``skb_gso_validate_network_len()``,
+``skb_gso_validate_mac_len()``, ``skb_segment_list()``, and
+``skb_segment()``.
+
+Rust owns protocol and offload selection, length validation, feature
+admission, fragment-list conversion, partial-segment planning, segment
+allocation and composition, fragment and payload accounting, rollback,
+socket-ownership transfer, and completion. C retains layouts, 89 narrow
+helpers, original export metadata, offload callbacks, hardware boundaries,
+and complete fallback bodies.
+
+The Native, KASAN Native, KCSAN, PREEMPT_RT, and Production Rust objects
+define all seven entries. Their C objects define none of the entries.
+Fallback, non-direct KASAN, and C-only C objects retain all seven complete
+implementations. C-only has no Rust migration object. The object audit
+confirms 56 non-empty entry disassemblies with 12957 combined instructions and
+eight Rust KUnit controls isolated to the four final KUnit builds.

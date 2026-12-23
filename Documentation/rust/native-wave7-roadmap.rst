@@ -369,7 +369,7 @@ netfilter verdict handling, and connection tracking.
      - Complete
    * - ``gso-segment-state``
      - GSO validation, segment planning, and completion state
-     - Pending
+     - Complete
    * - ``netfilter-verdict-state``
      - Netfilter verdict evaluation and rule traversal state
      - Pending

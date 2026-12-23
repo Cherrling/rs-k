@@ -329,6 +329,7 @@
 #include <linux/ipv4-route-lookup-state-rust.h>
 #include <linux/ipv6-route-lookup-state-rust.h>
 #include <linux/gro-aggregate-state-rust.h>
+#include <linux/gso-segment-state-rust.h>
 #include <linux/psi.h>
 #include <linux/sched.h>
 #include <linux/sched-numa-balance-state-rust.h>
