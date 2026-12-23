@@ -344,7 +344,7 @@ filters, wakeups, and control-group ownership state.
      - Socket control-group ownership and transfer state
      - Complete
 
-The Stage I gate runs after all six packages complete.
+The integrated Stage I gate is recorded in :doc:`native-wave7-stage-i`.
 
 Stage J: routing and packet pipeline
 ------------------------------------
