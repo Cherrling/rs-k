@@ -3928,6 +3928,22 @@ config RUST_SOCKET_WAKE_STATE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_SOCKET_CGROUP_STATE
+	bool "Rust implementation of socket cgroup state"
+	depends on RUST && CGROUPS && SOCK_CGROUP_DATA
+	depends on CGROUP_NET_CLASSID && CGROUP_NET_PRIO
+	default y
+	help
+	  Use Rust to directly define socket cgroup allocation, cloning,
+	  release, and receive-time update order.
+
+	  Shared cgroup, css-set, task, socket, file, and socket-cgroup-data
+	  layouts remain in C. C also retains references, RCU, context
+	  queries, field operations, and complete fallback implementations.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_TASK_WORK
 	bool "Rust implementation of task work queues"
 	depends on RUST

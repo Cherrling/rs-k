@@ -14995,6 +14995,52 @@ Native socket wake state
   body, duplicate a callback, change an export class, expose a control, or
   move a wake or signal decision into C.
 
+Native socket cgroup state
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-wave7-socket-cgroup-state`.
+
+  Rust directly defines ``cgroup_sk_alloc()``, ``cgroup_sk_clone()``,
+  ``cgroup_sk_free()``, and ``__receive_sock()``. Rust owns
+  interrupt-context selection, current-task default-cgroup acquisition,
+  reference retry, publication order, clone and release reference pairing,
+  and receive-time network priority and class update order. C retains cgroup,
+  task, css-set, socket, file, and socket-cgroup-data layouts, plus cgroup,
+  BPF, RCU, context, file-to-socket, task-css, and field primitives. This
+  package adds 20 narrow helpers and nine Rust KUnit controls.
+
+  The native ``socket_lifecycle`` path calls the direct Rust entries and
+  owns the inline network-priority and class update sequence. Four old C
+  socket-lifecycle adapters disappear from Native, KASAN Native, KCSAN,
+  PREEMPT_RT, and Production. Fallback configurations that enable only the
+  older lifecycle package retain their complete C policy path.
+
+  Native, KASAN Native, KCSAN, PREEMPT_RT, and Production Rust objects define
+  all four entries. Their C objects define none of the entries and retain
+  exactly 20 helpers, 13 in ``kernel/cgroup/cgroup.c`` and seven in
+  ``net/core/sock.c``. Fallback, non-direct KASAN, and C-only retain all four
+  complete implementations and no package helpers. C-only has no Rust
+  migration object. All four entries, all 20 helpers, and nine controls remain
+  unexported.
+
+  Test: Native, KASAN Native, KCSAN, and PREEMPT_RT with lockdep pass the
+  eight-case suite at SMP1 and SMP4. Fallback, C-only, and non-direct KASAN
+  pass the four common cases at SMP1 and SMP4. The final Native adjacent
+  image passes three consecutive SMP4 starts with 39 visible suites, 28 pass
+  totals, and 637 passing case instances. The socket-memory, receive-queue,
+  error, filter, wake, and cgroup suites each complete without failure or
+  skip.
+
+  Risk: An allocation defect can select the interrupted task's cgroup, retry
+  without waiting, publish before acquiring a reference, omit the BPF
+  reference, or leave RCU before publication completes. A clone or release
+  defect can pair references in the wrong order, release BPF state too late,
+  or release the cgroup before its last socket user. A receive defect can
+  update the wrong field first, write non-zero class identity in interrupt
+  context, use a stale task lookup, or apply updates to a non-socket file. A
+  helper or fallback defect can hide an entry body, retain a C policy adapter,
+  change an export class, expose a control, or remove a complete fallback.
+
 Pending inventory
 -----------------
 

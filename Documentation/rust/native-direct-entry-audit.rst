@@ -1012,6 +1012,20 @@ completed closures. An open adapter is not counted as a direct native entry.
        KASAN, and C-only retain all seven complete C implementations.
        ``sk_send_sigurg()`` and ``sock_wake_async()`` keep their ordinary
        exports while the five callback entries remain unexported.
+   * - Socket control-group state (closed)
+     - ``cgroup_sk_alloc()``, ``cgroup_sk_clone()``,
+       ``cgroup_sk_free()``, and ``__receive_sock()``.
+     - Wave 7 directly defines all four production entries. Rust owns
+       interrupt-context selection, current-task default-cgroup acquisition,
+       reference retry, publication order, clone and release reference
+       pairing, and receive-time network priority and class update order.
+       Native, KASAN Native, KCSAN, PREEMPT_RT, and Production C objects
+       define none of the entries and retain 20 narrow helpers across
+       ``kernel/cgroup/cgroup.c`` and ``net/core/sock.c``. Fallback,
+       non-direct KASAN, and C-only retain all four complete C
+       implementations. All four entries remain unexported. The native
+       socket-lifecycle path replaces four old C adapter helpers with the
+       Rust entries and retains one socket-layout pointer helper.
    * - Inline signal-wakeup boundaries
      - Inline ``signal_wake_up()``, ``ptrace_signal_wake_up()``, and
        ``synchronize_group_exit()``.

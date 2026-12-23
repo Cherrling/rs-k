@@ -86,7 +86,9 @@ int rust_helper_sock_security_alloc(struct sock *sk, int family,
 void rust_helper_sock_security_free(struct sock *sk);
 bool rust_helper_sock_module_get(struct proto *prot);
 void rust_helper_sock_module_put(struct proto *prot);
+#ifndef CONFIG_RUST_SOCKET_CGROUP_STATE
 void rust_helper_sock_cgroup_free(struct sock *sk);
+#endif
 void rust_helper_sock_memcg_free(struct sock *sk);
 void rust_helper_sock_owner_put(struct sock *sk);
 
@@ -111,9 +113,11 @@ void rust_helper_sock_inuse_add(struct net *net, int value);
 void rust_helper_sock_wmem_init(struct sock *sk);
 bool rust_helper_sock_wmem_put(struct sock *sk);
 void rust_helper_sock_memcg_alloc(struct sock *sk);
+#ifndef CONFIG_RUST_SOCKET_CGROUP_STATE
 void rust_helper_sock_cgroup_alloc(struct sock *sk);
 void rust_helper_sock_update_classid(struct sock *sk);
 void rust_helper_sock_update_netprioidx(struct sock *sk);
+#endif
 void rust_helper_sock_tx_queue_clear(struct sock *sk);
 bool rust_helper_sock_ref_put(struct sock *sk);
 

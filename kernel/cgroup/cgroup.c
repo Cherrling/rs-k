@@ -61,6 +61,7 @@
 #include <linux/cgroup-exit-sequence-rust.h>
 #include <linux/cgroup-task-migration-state-rust.h>
 #include <linux/cgroup-release-state-rust.h>
+#include <linux/socket-cgroup-state-rust.h>
 #include <net/sock.h>
 
 #define CREATE_TRACE_POINTS
@@ -7953,6 +7954,8 @@ int cgroup_parse_float(const char *input, unsigned dec_shift, s64 *v)
  */
 #ifdef CONFIG_SOCK_CGROUP_DATA
 
+#ifndef CONFIG_RUST_SOCKET_CGROUP_STATE
+
 void cgroup_sk_alloc(struct sock_cgroup_data *skcd)
 {
 	struct cgroup *cgroup;
@@ -8001,6 +8004,79 @@ void cgroup_sk_free(struct sock_cgroup_data *skcd)
 	cgroup_bpf_put(cgrp);
 	cgroup_put(cgrp);
 }
+
+#endif /* !CONFIG_RUST_SOCKET_CGROUP_STATE */
+
+#ifdef CONFIG_RUST_SOCKET_CGROUP_STATE
+
+void rust_helper_socket_cgroup_rcu_read_lock(void)
+{
+	rcu_read_lock();
+}
+
+void rust_helper_socket_cgroup_rcu_read_unlock(void)
+{
+	rcu_read_unlock();
+}
+
+bool rust_helper_socket_cgroup_in_interrupt(void)
+{
+	return in_interrupt();
+}
+
+struct cgroup *rust_helper_socket_cgroup_default_root(void)
+{
+	return &cgrp_dfl_root.cgrp;
+}
+
+struct cgroup *rust_helper_socket_cgroup_current_default_cgroup(void)
+{
+	return task_css_set(current)->dfl_cgrp;
+}
+
+bool rust_helper_socket_cgroup_cgroup_tryget(struct cgroup *cgrp)
+{
+	return cgroup_tryget(cgrp);
+}
+
+void rust_helper_socket_cgroup_cgroup_get(struct cgroup *cgrp)
+{
+	cgroup_get(cgrp);
+}
+
+void rust_helper_socket_cgroup_cgroup_put(struct cgroup *cgrp)
+{
+	cgroup_put(cgrp);
+}
+
+void rust_helper_socket_cgroup_bpf_get(struct cgroup *cgrp)
+{
+	cgroup_bpf_get(cgrp);
+}
+
+void rust_helper_socket_cgroup_bpf_put(struct cgroup *cgrp)
+{
+	cgroup_bpf_put(cgrp);
+}
+
+void rust_helper_socket_cgroup_cpu_relax(void)
+{
+	cpu_relax();
+}
+
+void rust_helper_socket_cgroup_publish_cgroup(struct sock_cgroup_data *skcd,
+					      struct cgroup *cgrp)
+{
+	skcd->cgroup = cgrp;
+}
+
+struct cgroup *
+rust_helper_socket_cgroup_cgroup_ptr(struct sock_cgroup_data *skcd)
+{
+	return sock_cgroup_ptr(skcd);
+}
+
+#endif /* CONFIG_RUST_SOCKET_CGROUP_STATE */
 
 #endif	/* CONFIG_SOCK_CGROUP_DATA */
 

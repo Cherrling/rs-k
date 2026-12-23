@@ -142,6 +142,7 @@
 #include <linux/socket-receive-queue-state-rust.h>
 #include <linux/socket-error-state-rust.h>
 #include <linux/socket-wake-state-rust.h>
+#include <linux/socket-cgroup-state-rust.h>
 
 #include <linux/filter.h>
 #include <net/sock_reuseport.h>
@@ -3333,10 +3334,14 @@ void rust_helper_sock_module_put(struct proto *prot)
 	module_put(prot->owner);
 }
 
+#ifndef CONFIG_RUST_SOCKET_CGROUP_STATE
+
 void rust_helper_sock_cgroup_free(struct sock *sk)
 {
 	cgroup_sk_free(&sk->sk_cgrp_data);
 }
+
+#endif /* !CONFIG_RUST_SOCKET_CGROUP_STATE */
 
 void rust_helper_sock_memcg_free(struct sock *sk)
 {
@@ -3442,6 +3447,8 @@ void rust_helper_sock_memcg_alloc(struct sock *sk)
 	mem_cgroup_sk_alloc(sk);
 }
 
+#ifndef CONFIG_RUST_SOCKET_CGROUP_STATE
+
 void rust_helper_sock_cgroup_alloc(struct sock *sk)
 {
 	cgroup_sk_alloc(&sk->sk_cgrp_data);
@@ -3456,6 +3463,8 @@ void rust_helper_sock_update_netprioidx(struct sock *sk)
 {
 	sock_update_netprioidx(&sk->sk_cgrp_data);
 }
+
+#endif /* !CONFIG_RUST_SOCKET_CGROUP_STATE */
 
 void rust_helper_sock_tx_queue_clear(struct sock *sk)
 {
@@ -5049,6 +5058,8 @@ EXPORT_SYMBOL(sock_no_mmap);
  * When a file is received (via SCM_RIGHTS, etc), we must bump the
  * various sock-based usage counts.
  */
+#ifndef CONFIG_RUST_SOCKET_CGROUP_STATE
+
 void __receive_sock(struct file *file)
 {
 	struct socket *sock;
@@ -5059,6 +5070,52 @@ void __receive_sock(struct file *file)
 		sock_update_classid(&sock->sk->sk_cgrp_data);
 	}
 }
+
+#endif /* !CONFIG_RUST_SOCKET_CGROUP_STATE */
+
+#ifdef CONFIG_RUST_SOCKET_CGROUP_STATE
+
+struct sock_cgroup_data *rust_helper_socket_cgroup_sock_data(struct sock *sk)
+{
+	return &sk->sk_cgrp_data;
+}
+
+struct sock_cgroup_data *
+rust_helper_socket_cgroup_socket_data(struct socket *sock)
+{
+	return &sock->sk->sk_cgrp_data;
+}
+
+struct socket *rust_helper_socket_cgroup_socket_from_file(struct file *file)
+{
+	return sock_from_file(file);
+}
+
+u16 rust_helper_socket_cgroup_current_netprio_index(void)
+{
+	return task_css(current, net_prio_cgrp_id)->id;
+}
+
+void rust_helper_socket_cgroup_publish_prioidx(struct sock_cgroup_data *skcd,
+					       u16 prioidx)
+{
+	sock_cgroup_set_prioidx(skcd, prioidx);
+}
+
+u32 rust_helper_socket_cgroup_current_classid(void)
+{
+	return container_of(task_css(current, net_cls_cgrp_id),
+			    struct cgroup_cls_state, css)
+		->classid;
+}
+
+void rust_helper_socket_cgroup_publish_classid(struct sock_cgroup_data *skcd,
+					       u32 classid)
+{
+	sock_cgroup_set_classid(skcd, classid);
+}
+
+#endif /* CONFIG_RUST_SOCKET_CGROUP_STATE */
 
 /*
  *	Default Socket Callbacks

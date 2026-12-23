@@ -4581,3 +4581,71 @@ entries, retain exactly 19 helpers in C, retain complete Fallback, non-direct
 KASAN, and C-only implementations, and pass the symbol, disassembly, ABI,
 focused, adjacent, documentation, lint, startup, byte-comparison,
 negative-record, and package gates.
+
+Native socket cgroup state
+---------------------------
+
+:doc:`native-wave7-socket-cgroup-state` directly defines
+``cgroup_sk_alloc()``, ``cgroup_sk_clone()``, ``cgroup_sk_free()``, and
+``__receive_sock()``.
+
+Rust owns interrupt-context selection, current-task default-cgroup
+acquisition, reference retry, publication order, clone and release reference
+pairing, and receive-time network-priority and class update order. All four
+entries remain unexported.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - Cgroup, task, css-set, socket, file, and socket-cgroup-data layouts
+     - C shared kernel layouts and retained field access
+     - These structures contain the published cgroup pointer, reference
+       counts, BPF counter, task css set, socket link, and legacy priority and
+       class fields. Rust needs the live objects to preserve reference and
+       update semantics.
+     - object audits, allocation, clone and release, receive updates,
+       concurrency, failure cases, KASAN Native, KCSAN, PREEMPT_RT lockdep,
+       startup, and disassembly.
+   * - Cgroup, BPF, RCU, context, lookup, and field primitives
+     - 20 helpers in ``kernel/cgroup/cgroup.c`` and ``net/core/sock.c``
+     - Thirteen cgroup helpers retain RCU, interrupt queries, root and task
+       css-set lookup, cgroup and BPF reference operations, CPU relaxation, and
+       cgroup field access. Seven socket helpers retain socket and receive
+       field access, file-to-socket lookup, current priority and class
+       lookup, and legacy field writes. Rust owns every selection, retry,
+       reference pairing, update order, and completion decision.
+     - allocation and interrupt trace, clone and release trace, receive trace,
+       failure matrix, KASAN Native, KCSAN, PREEMPT_RT lockdep, and startup.
+   * - Complete fallback, lifecycle composition, KUnit harness, and isolation
+     - Complete C fallback and C-only bodies, four unexported direct entries,
+       the shared KUnit harness, and nine Rust controls
+     - Rust directly defines all four production entries. C retains complete
+       fallback and C-only bodies with exactly 20 helpers. Native socket
+       lifecycle composition calls the Rust entries directly and removes four
+       old C adapters. Every helper and test control remains unexported.
+     - eight builds, strict package frames, object and helper audits, KUnit
+       isolation, four external-module probes, disassembly, focused,
+       adjacent, fallback, concurrency, startup, and negative record checks.
+
+Risk: An allocation defect can select an interrupted task's cgroup, spin
+without relaxing, publish before acquiring a reference, or omit the BPF
+pair. A clone or release defect can release BPF state late, drop the cgroup
+first, or duplicate ownership. A receive defect can update class before
+priority, write non-zero class identity in interrupt context, skip a
+non-socket file, or retain a stale css. A helper or fallback defect can hide an entry body,
+retain a C policy adapter, leak an export, expose a helper or control, or move
+a Rust policy decision into C.
+
+Exit condition: Remove a row when Rust can own the named cgroup, BPF, RCU,
+context, css-set, file, priority, class, or fallback primitive without an
+opaque projection or unguarded shared access. This package exits only when
+Native, KASAN Native, KCSAN, PREEMPT_RT, and Production directly define all
+four entries, retain 20 helpers in C, replace four native socket-lifecycle
+adapters, retain complete Fallback, non-direct KASAN, and C-only
+implementations, and pass the symbol, disassembly, ABI, focused, adjacent,
+documentation, lint, startup, byte-comparison, negative-record, and package
+gates.

@@ -635,9 +635,24 @@ unsafe extern "C" fn sk_alloc(
         bindings::rust_helper_sock_net_set(sk, net);
         bindings::rust_helper_sock_wmem_init(sk);
         bindings::rust_helper_sock_memcg_alloc(sk);
+    }
+    #[cfg(CONFIG_RUST_SOCKET_CGROUP_STATE)]
+    // SAFETY: The new object owns the embedded cgroup state.
+    unsafe {
+        let skcd = bindings::rust_helper_socket_cgroup_sock_data(sk);
+        bindings::cgroup_sk_alloc(skcd);
+        crate::socket_cgroup_state::socket_update_classid(skcd);
+        crate::socket_cgroup_state::socket_update_netprioidx(skcd);
+    }
+    #[cfg(not(CONFIG_RUST_SOCKET_CGROUP_STATE))]
+    // SAFETY: The new object owns the embedded cgroup state.
+    unsafe {
         bindings::rust_helper_sock_cgroup_alloc(sk);
         bindings::rust_helper_sock_update_classid(sk);
         bindings::rust_helper_sock_update_netprioidx(sk);
+    }
+    // SAFETY: The new object exclusively owns the transmit queue binding.
+    unsafe {
         bindings::rust_helper_sock_tx_queue_clear(sk);
     }
 
@@ -694,6 +709,9 @@ unsafe fn sock_destruct_final(sk: *mut Sock) {
     // SAFETY: The final reference owns cgroup, memcg, security, and owner
     // references.
     unsafe {
+        #[cfg(CONFIG_RUST_SOCKET_CGROUP_STATE)]
+        bindings::cgroup_sk_free(bindings::rust_helper_socket_cgroup_sock_data(sk));
+        #[cfg(not(CONFIG_RUST_SOCKET_CGROUP_STATE))]
         bindings::rust_helper_sock_cgroup_free(sk);
         bindings::rust_helper_sock_memcg_free(sk);
         bindings::rust_helper_sock_security_free(sk);

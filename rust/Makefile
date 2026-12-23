@@ -4430,6 +4430,22 @@ rust_unexported_symbols += \
 	rust_socket_wake_test_trace_count \
 	rust_socket_wake_test_trace_at
 
+# Keep native socket-cgroup entries and controls unexported.
+rust_unexported_symbols += \
+	cgroup_sk_alloc \
+	cgroup_sk_clone \
+	cgroup_sk_free \
+	__receive_sock \
+	rust_socket_cgroup_test_reset \
+	rust_socket_cgroup_test_scope \
+	rust_socket_cgroup_test_capture \
+	rust_socket_cgroup_test_in_interrupt \
+	rust_socket_cgroup_test_fail_next \
+	rust_socket_cgroup_test_failure_count \
+	rust_socket_cgroup_test_count \
+	rust_socket_cgroup_test_trace_count \
+	rust_socket_cgroup_test_trace_at
+
 # Preserve the module-restricted GPL metadata of the native NUMA lookup.
 rust_c_gpl_exports += \
 	get_task_policy

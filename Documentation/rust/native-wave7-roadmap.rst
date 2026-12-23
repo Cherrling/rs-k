@@ -342,7 +342,7 @@ filters, wakeups, and control-group ownership state.
      - Complete
    * - ``socket-cgroup-state``
      - Socket control-group ownership and transfer state
-     - Pending
+     - Complete
 
 The Stage I gate runs after all six packages complete.
 

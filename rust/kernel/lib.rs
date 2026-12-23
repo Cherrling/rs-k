@@ -261,6 +261,8 @@ mod socket_error_state;
 mod socket_filter_state;
 #[cfg(CONFIG_RUST_SOCKET_WAKE_STATE)]
 mod socket_wake_state;
+#[cfg(CONFIG_RUST_SOCKET_CGROUP_STATE)]
+mod socket_cgroup_state;
 pub mod faux;
 #[cfg(CONFIG_RUST_FDTABLE_LIFECYCLE)]
 mod fdtable_lifecycle;

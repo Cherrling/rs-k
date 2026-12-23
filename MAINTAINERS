@@ -24774,6 +24774,7 @@ F:	Documentation/rust/native-wave7-cpu-hotplug-state.rst
 F:	Documentation/rust/native-wave7-cgroup-task-migration-state.rst
 F:	Documentation/rust/native-wave7-fs-context-state.rst
 F:	Documentation/rust/native-wave7-poll-select-state.rst
+F:	Documentation/rust/native-wave7-socket-cgroup-state.rst
 F:	Documentation/rust/native-wave7-socket-error-state.rst
 F:	Documentation/rust/native-wave7-socket-filter-state.rst
 F:	Documentation/rust/native-wave7-socket-memory-state.rst
@@ -24816,6 +24817,7 @@ F:	include/linux/cgroup-task-migration-state-rust.h
 F:	include/linux/cpu-hotplug-state-rust.h
 F:	include/linux/fs-context-state-rust.h
 F:	include/linux/poll-select-state-rust.h
+F:	include/linux/socket-cgroup-state-rust.h
 F:	include/linux/socket-error-state-rust.h
 F:	include/linux/socket-filter-state-rust.h
 F:	include/linux/socket-memory-state-rust.h
@@ -24969,6 +24971,7 @@ F:	lib/tests/cgroup_task_migration_state_kunit.c
 F:	lib/tests/cpu_hotplug_state_kunit.c
 F:	lib/tests/fs_context_state_kunit.c
 F:	lib/tests/poll_select_state_kunit.c
+F:	lib/tests/socket_cgroup_state_kunit.c
 F:	lib/tests/socket_error_state_kunit.c
 F:	lib/tests/socket_filter_state_kunit.c
 F:	lib/tests/socket_memory_state_kunit.c
