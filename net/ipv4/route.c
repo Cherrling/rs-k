@@ -89,6 +89,7 @@
 #include <net/net_namespace.h>
 #include <net/ip.h>
 #include <net/route.h>
+#include <linux/ipv4-route-lookup-state-rust.h>
 #include <net/inetpeer.h>
 #include <net/sock.h>
 #include <net/ip_fib.h>
@@ -1045,7 +1046,10 @@ out:	kfree_skb_reason(skb, reason);
 	return 0;
 }
 
-static void __ip_rt_update_pmtu(struct rtable *rt, struct flowi4 *fl4, u32 mtu)
+#ifndef CONFIG_RUST_IPV4_ROUTE_LOOKUP_STATE
+
+static noinline void __ip_rt_update_pmtu(struct rtable *rt, struct flowi4 *fl4,
+					 u32 mtu)
 {
 	struct dst_entry *dst = &rt->dst;
 	struct fib_result res;
@@ -1098,6 +1102,8 @@ out:
 	rcu_read_unlock();
 }
 
+#endif /* !CONFIG_RUST_IPV4_ROUTE_LOOKUP_STATE */
+
 static void ip_rt_update_pmtu(struct dst_entry *dst, struct sock *sk,
 			      struct sk_buff *skb, u32 mtu,
 			      bool confirm_neigh)
@@ -1113,6 +1119,8 @@ static void ip_rt_update_pmtu(struct dst_entry *dst, struct sock *sk,
 
 	__ip_rt_update_pmtu(rt, &fl4, mtu);
 }
+
+#ifndef CONFIG_RUST_IPV4_ROUTE_LOOKUP_STATE
 
 void ipv4_update_pmtu(struct sk_buff *skb, struct net *net, u32 mtu,
 		      int oif, u8 protocol)
@@ -1130,6 +1138,9 @@ void ipv4_update_pmtu(struct sk_buff *skb, struct net *net, u32 mtu,
 		ip_rt_put(rt);
 	}
 }
+
+#endif /* !CONFIG_RUST_IPV4_ROUTE_LOOKUP_STATE */
+
 EXPORT_SYMBOL_GPL(ipv4_update_pmtu);
 
 static void __ipv4_sk_update_pmtu(struct sk_buff *skb, struct sock *sk, u32 mtu)
@@ -1203,6 +1214,8 @@ out:
 	dst_release(odst);
 }
 
+#ifndef CONFIG_RUST_IPV4_ROUTE_LOOKUP_STATE
+
 void ipv4_redirect(struct sk_buff *skb, struct net *net,
 		   int oif, u8 protocol)
 {
@@ -1217,6 +1230,9 @@ void ipv4_redirect(struct sk_buff *skb, struct net *net,
 		ip_rt_put(rt);
 	}
 }
+
+#endif /* !CONFIG_RUST_IPV4_ROUTE_LOOKUP_STATE */
+
 EXPORT_SYMBOL_GPL(ipv4_redirect);
 
 void ipv4_sk_redirect(struct sk_buff *skb, struct sock *sk)
@@ -1674,6 +1690,8 @@ static void rt_set_nexthop(struct rtable *rt, __be32 daddr,
 #endif
 }
 
+#ifndef CONFIG_RUST_IPV4_ROUTE_LOOKUP_STATE
+
 struct rtable *rt_dst_alloc(struct net_device *dev,
 			    unsigned int flags, u16 type,
 			    bool noxfrm)
@@ -1702,7 +1720,376 @@ struct rtable *rt_dst_alloc(struct net_device *dev,
 
 	return rt;
 }
+
+#endif /* !CONFIG_RUST_IPV4_ROUTE_LOOKUP_STATE */
+
 EXPORT_SYMBOL(rt_dst_alloc);
+
+#ifdef CONFIG_RUST_IPV4_ROUTE_LOOKUP_STATE
+
+void rust_helper_ipv4_route_rcu_read_lock(void)
+{
+	rcu_read_lock();
+}
+
+void rust_helper_ipv4_route_rcu_read_unlock(void)
+{
+	rcu_read_unlock();
+}
+
+struct rtable *rust_helper_ipv4_route_error(int error)
+{
+	return ERR_PTR(error);
+}
+
+bool rust_helper_ipv4_route_is_error(const void *ptr)
+{
+	return IS_ERR(ptr);
+}
+
+void rust_helper_ipv4_route_put(struct rtable *rt)
+{
+	ip_rt_put(rt);
+}
+
+bool rust_helper_ipv4_route_dst_hold_safe(struct dst_entry *dst)
+{
+	return dst_hold_safe(dst);
+}
+
+unsigned long rust_helper_ipv4_route_jiffies(void)
+{
+	return jiffies;
+}
+
+bool rust_helper_ipv4_route_time_before(unsigned long first,
+					unsigned long second)
+{
+	return time_before(first, second);
+}
+
+int rust_helper_ipv4_route_rt_genid(struct net_device *dev)
+{
+	return rt_genid_ipv4(dev_net(dev));
+}
+
+int rust_helper_ipv4_route_current_genid(const struct rtable *rt)
+{
+	int genid;
+
+	rcu_read_lock();
+	genid = rt_genid_ipv4(dev_net_rcu(rt->dst.dev));
+	rcu_read_unlock();
+
+	return genid;
+}
+
+void *rust_helper_ipv4_route_dst_alloc(struct net_device *dev, bool noxfrm)
+{
+	return dst_alloc(&ipv4_dst_ops, dev, DST_OBSOLETE_FORCE_CHK,
+			 noxfrm ? DST_NOXFRM : 0);
+}
+
+void rust_helper_ipv4_route_rt_clear_pmtu(struct rtable *rt)
+{
+	rt->rt_pmtu = 0;
+	rt->rt_mtu_locked = 0;
+}
+
+void rust_helper_ipv4_route_set_default_output(struct rtable *rt)
+{
+	rt->dst.output = ip_output;
+}
+
+void rust_helper_ipv4_route_set_local_input(struct rtable *rt)
+{
+	rt->dst.input = ip_local_deliver;
+}
+
+void rust_helper_ipv4_route_set_multicast_output(struct rtable *rt)
+{
+	rt->dst.output = ip_mc_output;
+}
+
+void rust_helper_ipv4_route_set_mroute_callbacks(struct rtable *rt)
+{
+	rt->dst.input = ip_mr_input;
+	rt->dst.output = ip_mr_output;
+}
+
+unsigned int rust_helper_ipv4_route_addr_class(__be32 addr)
+{
+	unsigned int flags = 0;
+
+	if (ipv4_is_multicast(addr))
+		flags |= RUST_IPV4_ROUTE_ADDR_MULTICAST;
+	if (ipv4_is_lbcast(addr))
+		flags |= RUST_IPV4_ROUTE_ADDR_LBCAST;
+	if (ipv4_is_loopback(addr))
+		flags |= RUST_IPV4_ROUTE_ADDR_LOOPBACK;
+	if (ipv4_is_zeronet(addr))
+		flags |= RUST_IPV4_ROUTE_ADDR_ZERONET;
+	if (ipv4_is_local_multicast(addr))
+		flags |= RUST_IPV4_ROUTE_ADDR_LOCAL_MULTICAST;
+
+	return flags;
+}
+
+unsigned int rust_helper_ipv4_route_dev_class(struct net_device *dev)
+{
+	unsigned int flags = 0;
+
+	if (dev->flags & IFF_LOOPBACK)
+		flags |= RUST_IPV4_ROUTE_DEV_LOOPBACK;
+	if (dev->flags & IFF_UP)
+		flags |= RUST_IPV4_ROUTE_DEV_UP;
+	if (netif_is_l3_master(dev))
+		flags |= RUST_IPV4_ROUTE_DEV_L3_MASTER;
+
+	return flags;
+}
+
+struct in_device *rust_helper_ipv4_route_in_dev_get_rcu(struct net_device *dev)
+{
+	return __in_dev_get_rcu(dev);
+}
+
+unsigned int rust_helper_ipv4_route_in_dev_class(struct in_device *in_dev)
+{
+	unsigned int flags = 0;
+
+	if (IN_DEV_ROUTE_LOCALNET(in_dev))
+		flags |= RUST_IPV4_ROUTE_INDEV_ROUTE_LOCALNET;
+	if (IN_DEV_ORCONF(in_dev, NOXFRM))
+		flags |= RUST_IPV4_ROUTE_INDEV_NOXFRM;
+	if (IN_DEV_MFORWARD(in_dev))
+		flags |= RUST_IPV4_ROUTE_INDEV_MFORWARD;
+
+	return flags;
+}
+
+bool rust_helper_ipv4_route_ip_check_mc_rcu(struct in_device *in_dev,
+					    __be32 daddr, __be32 saddr,
+					    u8 protocol)
+{
+	return ip_check_mc_rcu(in_dev, daddr, saddr, protocol);
+}
+
+struct net_device *
+rust_helper_ipv4_route_l3mdev_master_dev_rcu(struct net_device *dev)
+{
+	return l3mdev_master_dev_rcu(dev);
+}
+
+struct net_device *rust_helper_ipv4_route_loopback_dev(struct net *net)
+{
+	return net->loopback_dev;
+}
+
+struct net_device *rust_helper_ipv4_route_dev_by_index_rcu(struct net *net,
+							   int ifindex)
+{
+	return dev_get_by_index_rcu(net, ifindex);
+}
+
+struct net_device *rust_helper_ipv4_route_ip_dev_find(struct net *net,
+						      __be32 addr)
+{
+	return __ip_dev_find(net, addr, false);
+}
+
+__be32 rust_helper_ipv4_route_inet_select_addr(struct net_device *dev,
+					       __be32 dst, u8 scope)
+{
+	return inet_select_addr(dev, dst, scope);
+}
+
+int rust_helper_ipv4_route_fib_lookup(struct net *net, struct flowi4 *fl4,
+				      struct fib_result *res)
+{
+	return fib_lookup(net, fl4, res, 0);
+}
+
+void rust_helper_ipv4_route_fib_select_path(struct net *net,
+					    struct fib_result *res,
+					    struct flowi4 *fl4,
+					    const struct sk_buff *skb)
+{
+	fib_select_path(net, res, fl4, skb);
+}
+
+struct net_device *
+rust_helper_ipv4_route_fib_result_dev(const struct fib_result *res)
+{
+	return FIB_RES_DEV(*res);
+}
+
+int rust_helper_ipv4_route_fib_result_oif(const struct fib_result *res)
+{
+	return FIB_RES_OIF(*res);
+}
+
+struct fib_nh_common *
+rust_helper_ipv4_route_fib_result_nhc(const struct fib_result *res)
+{
+	return FIB_RES_NHC(*res);
+}
+
+__be32 rust_helper_ipv4_route_fib_result_prefsrc(const struct fib_result *res)
+{
+	return res->fi->fib_prefsrc;
+}
+
+unsigned int rust_helper_ipv4_route_fib_info_num_path(const struct fib_info *fi)
+{
+	return fib_info_num_path(fi);
+}
+
+struct fib_nh_common *
+rust_helper_ipv4_route_fib_info_nhc(const struct fib_info *fi,
+				    unsigned int index)
+{
+	return fib_info_nhc((struct fib_info *)fi, index);
+}
+
+bool rust_helper_ipv4_route_nhc_gateway_link(const struct fib_nh_common *nhc)
+{
+	return nhc->nhc_gw_family && nhc->nhc_scope == RT_SCOPE_LINK;
+}
+
+struct fib_nh_exception *
+rust_helper_ipv4_route_find_exception(struct fib_nh_common *nhc, __be32 daddr)
+{
+	return find_exception(nhc, daddr);
+}
+
+struct rtable *
+rust_helper_ipv4_route_exception_output_rt(struct fib_nh_exception *fnhe)
+{
+	return rcu_dereference(fnhe->fnhe_rth_output);
+}
+
+struct rtable *
+rust_helper_ipv4_route_nhc_pcpu_output_rt(struct fib_nh_common *nhc)
+{
+	return rcu_dereference(*raw_cpu_ptr(nhc->nhc_pcpu_rth_output));
+}
+
+short rust_helper_ipv4_route_dst_obsolete_read(const struct rtable *rt)
+{
+	return READ_ONCE(rt->dst.obsolete);
+}
+
+void rust_helper_ipv4_route_rt_set_nexthop(struct rtable *rt, __be32 daddr,
+					   const struct fib_result *res,
+					   struct fib_nh_exception *fnhe,
+					   struct fib_info *fi, u16 type,
+					   u32 itag, bool do_cache)
+{
+	rt_set_nexthop(rt, daddr, res, fnhe, fi, type, itag, do_cache);
+}
+
+void rust_helper_ipv4_route_lwtunnel_set_redirect(struct rtable *rt)
+{
+	lwtunnel_set_redirect(&rt->dst);
+}
+
+void rust_helper_ipv4_route_stat_increment(unsigned int stat)
+{
+	switch (stat) {
+	case RUST_IPV4_ROUTE_STAT_OUT_SLOW_TOT:
+		RT_CACHE_STAT_INC(out_slow_tot);
+		break;
+	case RUST_IPV4_ROUTE_STAT_OUT_SLOW_MC:
+		RT_CACHE_STAT_INC(out_slow_mc);
+		break;
+	}
+}
+
+u32 rust_helper_ipv4_route_net_min_pmtu(const struct net *net)
+{
+	return net->ipv4.ip_rt_min_pmtu;
+}
+
+u32 rust_helper_ipv4_route_net_mtu_expires(const struct net *net)
+{
+	return net->ipv4.ip_rt_mtu_expires;
+}
+
+struct net *rust_helper_ipv4_route_dst_dev_net_rcu(const struct dst_entry *dst)
+{
+	return dst_dev_net_rcu(dst);
+}
+
+bool rust_helper_ipv4_route_ip_mtu_locked(const struct dst_entry *dst)
+{
+	return ip_mtu_locked(dst);
+}
+
+u32 rust_helper_ipv4_route_ipv4_mtu(const struct dst_entry *dst)
+{
+	return ipv4_mtu(dst);
+}
+
+u32 rust_helper_ipv4_route_rt_pmtu(const struct rtable *rt)
+{
+	return rt->rt_pmtu;
+}
+
+unsigned long
+rust_helper_ipv4_route_dst_expires_read(const struct dst_entry *dst)
+{
+	return READ_ONCE(dst->expires);
+}
+
+void rust_helper_ipv4_route_update_or_create_fnhe(struct fib_nh_common *nhc,
+						  __be32 daddr, __be32 gw,
+						  u32 pmtu, bool lock,
+						  unsigned long expires)
+{
+	update_or_create_fnhe(nhc, daddr, gw, pmtu, lock, expires);
+}
+
+void rust_helper_ipv4_route_build_pmtu_flow(struct net *net, struct flowi4 *fl4,
+					    const struct sk_buff *skb, int oif,
+					    u8 protocol)
+{
+	const struct iphdr *iph = (const struct iphdr *)skb->data;
+	u32 mark = IP4_REPLY_MARK(net, skb->mark);
+
+	__build_flow_key(net, fl4, NULL, iph, oif, iph->tos, protocol, mark, 0);
+}
+
+void rust_helper_ipv4_route_build_redirect_flow(struct net *net,
+						struct flowi4 *fl4,
+						const struct sk_buff *skb,
+						int oif, u8 protocol)
+{
+	const struct iphdr *iph = (const struct iphdr *)skb->data;
+
+	__build_flow_key(net, fl4, NULL, iph, oif, iph->tos, protocol, 0, 0);
+}
+
+void rust_helper_ipv4_route_do_redirect(struct rtable *rt, struct sk_buff *skb,
+					struct flowi4 *fl4)
+{
+	__ip_do_redirect(rt, skb, fl4, false);
+}
+
+struct dst_entry *
+rust_helper_ipv4_route_xfrm_lookup_route(struct net *net, struct dst_entry *dst,
+					 struct flowi4 *fl4,
+					 const struct sock *sk)
+{
+	return xfrm_lookup_route(net, dst, flowi4_to_flowi(fl4), sk, 0);
+}
+
+struct rtable *rust_helper_ipv4_route_dst_to_rtable(struct dst_entry *dst)
+{
+	return dst_rtable(dst);
+}
+
+#endif /* CONFIG_RUST_IPV4_ROUTE_LOOKUP_STATE */
 
 struct rtable *rt_dst_clone(struct net_device *dev, struct rtable *rt)
 {
@@ -2590,10 +2977,11 @@ enum skb_drop_reason ip_route_input_noref(struct sk_buff *skb, __be32 daddr,
 EXPORT_SYMBOL(ip_route_input_noref);
 
 /* called with rcu_read_lock() */
-static struct rtable *__mkroute_output(const struct fib_result *res,
-				       const struct flowi4 *fl4, int orig_oif,
-				       struct net_device *dev_out,
-				       unsigned int flags)
+#ifndef CONFIG_RUST_IPV4_ROUTE_LOOKUP_STATE
+
+static noinline struct rtable *
+__mkroute_output(const struct fib_result *res, const struct flowi4 *fl4,
+		 int orig_oif, struct net_device *dev_out, unsigned int flags)
 {
 	struct fib_info *fi = res->fi;
 	struct fib_nh_exception *fnhe;
@@ -2715,9 +3103,13 @@ add:
 	return rth;
 }
 
+#endif /* !CONFIG_RUST_IPV4_ROUTE_LOOKUP_STATE */
+
 /*
  * Major route resolver routine.
  */
+
+#ifndef CONFIG_RUST_IPV4_ROUTE_LOOKUP_STATE
 
 struct rtable *ip_route_output_key_hash(struct net *net, struct flowi4 *fl4,
 					const struct sk_buff *skb)
@@ -2738,7 +3130,12 @@ struct rtable *ip_route_output_key_hash(struct net *net, struct flowi4 *fl4,
 
 	return rth;
 }
+
+#endif /* !CONFIG_RUST_IPV4_ROUTE_LOOKUP_STATE */
+
 EXPORT_SYMBOL_GPL(ip_route_output_key_hash);
+
+#ifndef CONFIG_RUST_IPV4_ROUTE_LOOKUP_STATE
 
 struct rtable *ip_route_output_key_hash_rcu(struct net *net, struct flowi4 *fl4,
 					    struct fib_result *res,
@@ -2909,6 +3306,8 @@ out:
 	return rth;
 }
 
+#endif /* !CONFIG_RUST_IPV4_ROUTE_LOOKUP_STATE */
+
 static struct dst_ops ipv4_dst_blackhole_ops = {
 	.family			= AF_INET,
 	.default_advmss		= ipv4_default_advmss,
@@ -2957,6 +3356,8 @@ struct dst_entry *ipv4_blackhole_route(struct net *net, struct dst_entry *dst_or
 	return rt ? &rt->dst : ERR_PTR(-ENOMEM);
 }
 
+#ifndef CONFIG_RUST_IPV4_ROUTE_LOOKUP_STATE
+
 struct rtable *ip_route_output_flow(struct net *net, struct flowi4 *flp4,
 				    const struct sock *sk)
 {
@@ -2974,6 +3375,9 @@ struct rtable *ip_route_output_flow(struct net *net, struct flowi4 *flp4,
 
 	return rt;
 }
+
+#endif /* !CONFIG_RUST_IPV4_ROUTE_LOOKUP_STATE */
+
 EXPORT_SYMBOL_GPL(ip_route_output_flow);
 
 /* called with rcu_read_lock held */

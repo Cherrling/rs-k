@@ -4649,3 +4649,77 @@ adapters, retain complete Fallback, non-direct KASAN, and C-only
 implementations, and pass the symbol, disassembly, ABI, focused, adjacent,
 documentation, lint, startup, byte-comparison, negative-record, and package
 gates.
+
+Native IPv4 route lookup state
+------------------------------
+
+:doc:`native-wave7-ipv4-route-lookup-state` directly defines
+``rt_dst_alloc()``, ``__mkroute_output()``,
+``ip_route_output_key_hash_rcu()``, ``ip_route_output_key_hash()``,
+``ip_route_output_flow()``, ``__ip_rt_update_pmtu()``,
+``ipv4_update_pmtu()``, and ``ipv4_redirect()``.
+
+Rust owns output flow validation, source and device selection, FIB result
+interpretation, cache validity and reference acquisition, route construction
+decisions, XFRM handoff, PMTU exception decisions, and redirect entry
+handling. ``rt_dst_alloc()`` keeps its ordinary export. Four lookup, flow, and
+exception entries keep GPL-only exports. Three internal entries remain
+unexported.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - Route, destination, flow, FIB, device, socket, and packet layouts
+     - C shared kernel layouts and retained field operations
+     - These structures contain route references, generation and cache state,
+       PMTU and exception fields, FIB results, device policy, network-device
+       and socket pointers, and packet headers. Rust needs these live objects
+       to preserve reference, cache, exception, and callback semantics.
+     - object audits, allocation, output lookup, flow and exception paths,
+       concurrency, failure cases, KASAN Native, KCSAN, PREEMPT_RT lockdep,
+       startup, and disassembly.
+   * - RCU, reference, FIB, allocation, policy, PMTU, XFRM, and redirect
+       primitives
+     - 55 helpers in ``net/ipv4/route.c``
+     - Ten helpers retain RCU, error-pointer, reference, clock, cache, and
+       generation operations. Sixteen retain allocation, field setup, address
+       and device policy, and device selection. Thirteen retain FIB
+       resolution, result access, and exception access. Sixteen retain route
+       construction, statistics, PMTU, packet parsing, XFRM, and redirect
+       operations. Rust owns every admission, validation, cache, reference,
+       rollback, and completion decision.
+     - output and failure-lookup trace, exception and redirect paths, failure
+       matrix, KASAN Native, KCSAN, PREEMPT_RT lockdep, and startup.
+   * - Complete fallback, export metadata, KUnit harness, and isolation
+     - Complete C fallback and C-only bodies, five original export
+       declarations, eight direct entries, the shared KUnit harness, and
+       eight Rust controls
+     - Rust directly defines all eight production entries. C retains complete
+       fallback and C-only bodies with exactly 55 helpers. The export
+       declarations remain in C metadata. Every helper and test control
+       remains unexported.
+     - eight builds, strict package frames, object and helper audits, KUnit
+       isolation, focused, fallback, concurrency, startup, and disassembly.
+
+Risk: An allocation or construction defect can publish the wrong generation,
+flags, type, PMTU state, callback, cache, nexthop, or route reference. A
+lookup or flow defect can skip policy validation, use the wrong FIB result,
+enter RCU too late, transfer an incorrect output interface to XFRM, or release
+a route while XFRM still owns the destination. A PMTU or redirect defect can
+ignore a locked or smaller MTU, update outside RCU, skip a multipath nexthop,
+change exception expiry, or release a route before completion. A helper or
+fallback defect can hide an entry body, change an export class, expose a
+helper or control, or move route policy into C.
+
+Exit condition: Remove a row when Rust can own the named route, FIB, device,
+reference, cache, PMTU, XFRM, redirect, or fallback primitive without an
+opaque projection or unguarded shared access. This package exits only when
+Native, KASAN Native, KCSAN, PREEMPT_RT, and Production directly define all
+eight entries, preserve five original exports and three unexported entries,
+retain exactly 55 helpers in C, retain complete Fallback, non-direct KASAN,
+and C-only implementations, and pass the symbol, disassembly, focused,
+fallback, documentation, lint, startup, byte-comparison, and package gates.

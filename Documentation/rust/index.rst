@@ -297,6 +297,7 @@ more details.
     native-wave7-socket-wake-state
     native-wave7-socket-cgroup-state
     native-wave7-stage-i
+    native-wave7-ipv4-route-lookup-state
     native-wave7-roadmap
     native-wave6-seccomp-filter-state
     native-wave6-swap-slot-state

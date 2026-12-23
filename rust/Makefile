@@ -4414,6 +4414,31 @@ rust_non_gpl_exports += \
 	sk_send_sigurg \
 	sock_wake_async
 
+# Preserve the ordinary export class of the native IPv4 route allocator.
+rust_non_gpl_exports += \
+	rt_dst_alloc
+
+# Preserve the module-restricted GPL metadata of native IPv4 route entries.
+rust_c_gpl_exports += \
+	ip_route_output_key_hash \
+	ip_route_output_flow \
+	ipv4_update_pmtu \
+	ipv4_redirect
+
+# Keep other native IPv4 route entries and controls unexported.
+rust_unexported_symbols += \
+	__mkroute_output \
+	ip_route_output_key_hash_rcu \
+	__ip_rt_update_pmtu \
+	rust_ipv4_route_lookup_test_reset \
+	rust_ipv4_route_lookup_test_scope \
+	rust_ipv4_route_lookup_test_capture \
+	rust_ipv4_route_lookup_test_fail_next \
+	rust_ipv4_route_lookup_test_failure_count \
+	rust_ipv4_route_lookup_test_count \
+	rust_ipv4_route_lookup_test_trace_count \
+	rust_ipv4_route_lookup_test_trace_at
+
 # Keep default socket-wake callbacks and controls unexported.
 rust_unexported_symbols += \
 	sock_def_wakeup \

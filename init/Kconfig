@@ -4840,6 +4840,27 @@ config RUST_ROUTE_NEIGHBOUR_STATE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_IPV4_ROUTE_LOOKUP_STATE
+	bool "Rust implementation of IPv4 route lookup state"
+	depends on INET && RUST
+	default y
+	help
+	  Use Rust to directly define IPv4 output route resolution, route
+	  object allocation, cache selection, flow handoff, PMTU exception
+	  decisions, and PMTU and redirect entry handling.
+
+	  Rust owns output flow validation, device and source selection,
+	  FIB-result interpretation, cache validity and reference acquisition,
+	  route construction decisions, XFRM handoff, and PMTU exception
+	  decisions.
+
+	  C retains FIB tables and programming, route and exception layouts,
+	  allocator operations, references, locks, RCU, neighbour and redirect
+	  policy, packet parsing, and complete fallback implementations.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_SKB_LIFECYCLE
 	bool "Rust implementation of skb lifecycle"
 	depends on NET && RUST && TRACEPOINTS

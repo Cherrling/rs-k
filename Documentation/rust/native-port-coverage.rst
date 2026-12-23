@@ -15041,6 +15041,56 @@ Native socket cgroup state
   helper or fallback defect can hide an entry body, retain a C policy adapter,
   change an export class, expose a control, or remove a complete fallback.
 
+Native IPv4 route lookup state
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-wave7-ipv4-route-lookup-state`.
+
+  Rust directly defines ``rt_dst_alloc()``, ``__mkroute_output()``,
+  ``ip_route_output_key_hash_rcu()``, ``ip_route_output_key_hash()``,
+  ``ip_route_output_flow()``, ``__ip_rt_update_pmtu()``,
+  ``ipv4_update_pmtu()``, and ``ipv4_redirect()``. Rust owns output flow
+  validation, source and device selection, FIB result interpretation, cache
+  validity and reference acquisition, route construction decisions, XFRM
+  handoff, PMTU exception decisions, and redirect entry handling. C retains
+  route, destination, flow, FIB, device, socket, and packet layouts, plus
+  RCU, references, allocation, field publication, FIB programming, clocks,
+  route statistics, PMTU, XFRM, packet parsing, and redirect primitives. This
+  package adds 55 narrow helpers and eight Rust KUnit controls.
+
+  Native, KASAN Native, KCSAN, PREEMPT_RT, and Production Rust objects define
+  all eight entries. Their C objects define none of the entries and retain
+  exactly 55 helpers in ``net/ipv4/route.c``. Fallback, non-direct KASAN, and
+  C-only retain all eight complete implementations and no package helpers.
+  C-only has no Rust migration object. ``rt_dst_alloc()`` keeps its ordinary
+  export. ``ip_route_output_key_hash()``, ``ip_route_output_flow()``,
+  ``ipv4_update_pmtu()``, and ``ipv4_redirect()`` keep GPL-only exports. The
+  three internal entries, all 55 helpers, and eight controls remain
+  unexported.
+
+  Test: Native, KASAN Native, KCSAN, and PREEMPT_RT with lockdep pass the
+  six-case suite at SMP1 and SMP4. Fallback, C-only, and non-direct KASAN
+  pass the four common cases at SMP1 and SMP4. Common cases cover route
+  allocation, zero-address local output lookup, invalid multicast source,
+  unknown output interface, flow output-interface publication, PMTU update,
+  redirect, and four-worker concurrency. Native cases cover eight injected
+  failures, successful recovery, stage counters, RCU lookup, route
+  construction, flow publication, and XFRM trace order. KASAN and KASAN
+  Native pass strict 2048-byte package frame checks, and rebuilt objects
+  match final objects byte for byte. All 16 final startup checks reach only
+  the expected missing-root panic. Eight final builds, the object, helper,
+  export, KUnit-isolation, and disassembly audits, and all 64 entry
+  disassemblies pass.
+
+  Risk: An allocation or construction defect can publish the wrong
+  generation, flags, type, PMTU state, callback, cache, nexthop, or reference.
+  A lookup or flow defect can skip validation, use the wrong FIB result,
+  enter RCU too late, publish the wrong XFRM output interface, or release a
+  route too early. A PMTU or redirect defect can ignore a locked or smaller
+  MTU, update outside RCU, skip a multipath nexthop, or change exception
+  expiry. A helper or fallback defect can hide an entry body, change an
+  export class, expose a control, or move route policy into C.
+
 Pending inventory
 -----------------
 

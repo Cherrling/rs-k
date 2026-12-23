@@ -1309,3 +1309,25 @@ This package changes documentation only. Native, fallback, C-only, QEMU,
 KASAN, lockdep, PREEMPT_RT, runtime integration, and external module ABI
 matrices do not execute any changed artifact. The first production package
 must run those matrices.
+
+Native IPv4 route lookup state
+------------------------------
+
+:doc:`native-wave7-ipv4-route-lookup-state` directly defines
+``rt_dst_alloc()``, ``__mkroute_output()``,
+``ip_route_output_key_hash_rcu()``, ``ip_route_output_key_hash()``,
+``ip_route_output_flow()``, ``__ip_rt_update_pmtu()``,
+``ipv4_update_pmtu()``, and ``ipv4_redirect()``.
+
+Rust owns route allocation decisions, route field and callback publication,
+output policy validation, source and device selection, FIB result
+interpretation, cache selection and references, route construction, XFRM
+handoff, PMTU exception decisions, and redirect handling. C retains layouts,
+55 narrow helpers, original export metadata, and complete fallback bodies.
+
+The Native, KASAN Native, KCSAN, PREEMPT_RT, and Production Rust objects
+define all eight entries. Their C objects define none of the entries.
+Fallback, non-direct KASAN, and C-only C objects retain all eight complete
+implementations. C-only has no Rust migration object. The object audit
+confirms 64 non-empty entry disassemblies and eight Rust KUnit controls
+isolated to the four final KUnit builds.

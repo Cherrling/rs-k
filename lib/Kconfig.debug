@@ -4432,6 +4432,22 @@ config SOCKET_CGROUP_STATE_KUNIT_TEST
 
 	  If unsure, say N.
 
+config IPV4_ROUTE_LOOKUP_STATE_KUNIT_TEST
+	bool "KUnit test for native IPv4 route lookup state" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y
+	depends on INET
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit coverage for IPv4 route allocation,
+	  output lookup, cache selection, flow handoff, PMTU exceptions,
+	  redirects, failure recovery, and concurrent workers.
+
+	  The behavior cases run with the native Rust and C implementations.
+	  Native runs also verify Rust stage counters, trace order, and failure
+	  controls.
+
+	  If unsure, say N.
+
 config TASK_TEARDOWN_KUNIT_TEST
 	bool "KUnit test for final task resource teardown" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y
