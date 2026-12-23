@@ -15091,6 +15091,61 @@ Native IPv4 route lookup state
   expiry. A helper or fallback defect can hide an entry body, change an
   export class, expose a control, or move route policy into C.
 
+Native IPv6 route lookup state
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-wave7-ipv6-route-lookup-state`.
+
+  Rust directly defines ``ip6_dst_alloc()``, ``rt6_lookup()``,
+  ``ip6_route_lookup()``, ``ip6_pol_route()``,
+  ``ip6_route_input_lookup()``, ``ip6_route_input()``,
+  ``ip6_route_output_flags()``, ``ip6_update_pmtu()``, ``ip6_redirect()``,
+  ``ip6_pol_route_lookup()``, ``ip6_pol_route_input()``,
+  ``ip6_pol_route_output()``, and ``__ip6_rt_update_pmtu()``. Rust owns route
+  allocation, FIB callback dispatch, cached and per-CPU route selection,
+  reference acquisition, input next-header flow setup, output policy
+  selection, PMTU exception decisions, redirect handling, rollback, and
+  completion. C retains route, destination, flow, FIB, nexthop, device,
+  socket, tunnel, packet, and IPv6-header layouts, plus RCU, references,
+  allocation, FIB programming, packet parsing, neighbour operations, and
+  complete fallback implementations. This package adds 72 narrow helpers
+  and eight Rust KUnit controls.
+
+  Native, KASAN Native, KCSAN, PREEMPT_RT, and Production Rust objects define
+  all thirteen entries. Their C objects define none of the entries and retain
+  exactly 72 helpers in ``net/ipv6/route.c``. Fallback, non-direct KASAN, and
+  C-only retain all thirteen complete implementations and no package helpers.
+  C-only has no Rust migration object. ``ip6_dst_alloc()`` and
+  ``rt6_lookup()`` keep ordinary exports. Seven lookup, input, output, PMTU,
+  and redirect entries keep GPL-only exports. The four internal entries, all
+  72 helpers, and eight controls remain unexported.
+
+  Test: Native, KASAN Native, KCSAN, and PREEMPT_RT with lockdep pass the
+  six-case suite at SMP1 and SMP4. Fallback, C-only, and non-direct KASAN
+  pass the four common cases at SMP1 and SMP4. Common cases cover route
+  allocation, a temporary ``/128`` route lookup, input and exception paths,
+  and four-worker concurrency. Native cases cover fourteen injected
+  entry/stage failures, successful recovery, stage counters, and ordered
+  allocation and output traces. An adjacent Native tree passes 30 cases
+  across IPv4 route lookup, IPv6 route lookup, route/neighbour state,
+  route-neighbour lifecycle, and IPv6 transport. KASAN and KASAN Native pass
+  strict 2048-byte package frame checks, and rebuilt objects match final
+  objects byte for byte. All 16 final startup checks reach only the expected
+  missing-root panic. Eight final builds, the object, helper, export,
+  KUnit-isolation, and disassembly audits, and all 104 entry disassemblies
+  pass.
+
+  Risk: A callback or selection defect can use the wrong FIB leaf, skip a
+  backtrack, choose a stale cache, omit a reference, enter or exit RCU at the
+  wrong point, or publish an incorrect per-CPU result. An input or output
+  defect can use the wrong strict or no-reference flags, skip tunnel or
+  multipath flow state, or attach a packet destination incorrectly. A PMTU
+  or redirect defect can use the wrong address tuple or mark, ignore MTU
+  bounds, match the wrong multipath nexthop, change expiry, or release a
+  route before completion. A helper or fallback defect can hide an entry
+  body, change an export class, expose a control, or move route policy into
+  C.
+
 Pending inventory
 -----------------
 

@@ -4861,6 +4861,26 @@ config RUST_IPV4_ROUTE_LOOKUP_STATE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_IPV6_ROUTE_LOOKUP_STATE
+	bool "Rust implementation of IPv6 route lookup state"
+	depends on IPV6 && RUST
+	default y
+	help
+	  Use Rust to directly define IPv6 route allocation, FIB lookup
+	  callbacks, input and output route selection, input next-header
+	  flow setup, PMTU exception decisions, and redirect flow handling.
+
+	  Rust owns cache and per-CPU route selection, reference acquisition,
+	  input and output policy order, and PMTU and redirect completion.
+
+	  C retains FIB tables and programming, route and nexthop layouts,
+	  allocator operations, references, locks, RCU, packet storage,
+	  neighbour and redirect policy, and complete fallback
+	  implementations.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_SKB_LIFECYCLE
 	bool "Rust implementation of skb lifecycle"
 	depends on NET && RUST && TRACEPOINTS

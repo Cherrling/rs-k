@@ -363,7 +363,7 @@ netfilter verdict handling, and connection tracking.
      - Complete
    * - ``ipv6-route-lookup-state``
      - IPv6 route lookup, exception, and next-header state
-     - Pending
+     - Complete
    * - ``gro-aggregate-state``
      - GRO packet comparison, aggregation, and completion state
      - Pending

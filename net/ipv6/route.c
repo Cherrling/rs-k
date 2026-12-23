@@ -47,6 +47,7 @@
 #include <net/ipv6.h>
 #include <net/ip6_fib.h>
 #include <net/ip6_route.h>
+#include <linux/ipv6-route-lookup-state-rust.h>
 #include <net/ndisc.h>
 #include <net/addrconf.h>
 #include <net/tcp.h>
@@ -337,6 +338,7 @@ static void rt6_info_init(struct rt6_info *rt)
 }
 
 /* allocate dst with ip6_dst_ops */
+#ifndef CONFIG_RUST_IPV6_ROUTE_LOOKUP_STATE
 struct rt6_info *ip6_dst_alloc(struct net *net, struct net_device *dev,
 			       int flags)
 {
@@ -350,6 +352,7 @@ struct rt6_info *ip6_dst_alloc(struct net *net, struct net_device *dev,
 
 	return rt;
 }
+#endif /* !CONFIG_RUST_IPV6_ROUTE_LOOKUP_STATE */
 EXPORT_SYMBOL(ip6_dst_alloc);
 
 static void ip6_dst_destroy(struct dst_entry *dst)
@@ -1254,6 +1257,7 @@ fallback:
 	return nrt;
 }
 
+#ifndef CONFIG_RUST_IPV6_ROUTE_LOOKUP_STATE
 INDIRECT_CALLABLE_SCOPE struct rt6_info *ip6_pol_route_lookup(struct net *net,
 					     struct fib6_table *table,
 					     struct flowi6 *fl6,
@@ -1306,14 +1310,18 @@ out:
 
 	return rt;
 }
+#endif /* !CONFIG_RUST_IPV6_ROUTE_LOOKUP_STATE */
 
+#ifndef CONFIG_RUST_IPV6_ROUTE_LOOKUP_STATE
 struct dst_entry *ip6_route_lookup(struct net *net, struct flowi6 *fl6,
 				   const struct sk_buff *skb, int flags)
 {
 	return fib6_rule_lookup(net, fl6, skb, flags, ip6_pol_route_lookup);
 }
+#endif /* !CONFIG_RUST_IPV6_ROUTE_LOOKUP_STATE */
 EXPORT_SYMBOL_GPL(ip6_route_lookup);
 
+#ifndef CONFIG_RUST_IPV6_ROUTE_LOOKUP_STATE
 struct rt6_info *rt6_lookup(struct net *net, const struct in6_addr *daddr,
 			    const struct in6_addr *saddr, int oif,
 			    const struct sk_buff *skb, int strict)
@@ -1338,6 +1346,7 @@ struct rt6_info *rt6_lookup(struct net *net, const struct in6_addr *daddr,
 
 	return NULL;
 }
+#endif /* !CONFIG_RUST_IPV6_ROUTE_LOOKUP_STATE */
 EXPORT_SYMBOL(rt6_lookup);
 
 /* ip6_ins_rt is called with FREE table->tb6_lock.
@@ -2276,6 +2285,7 @@ redo_rt6_select:
 	return 0;
 }
 
+#ifndef CONFIG_RUST_IPV6_ROUTE_LOOKUP_STATE
 struct rt6_info *ip6_pol_route(struct net *net, struct fib6_table *table,
 			       int oif, struct flowi6 *fl6,
 			       const struct sk_buff *skb, int flags)
@@ -2346,8 +2356,10 @@ out:
 
 	return rt;
 }
+#endif /* !CONFIG_RUST_IPV6_ROUTE_LOOKUP_STATE */
 EXPORT_SYMBOL_GPL(ip6_pol_route);
 
+#ifndef CONFIG_RUST_IPV6_ROUTE_LOOKUP_STATE
 INDIRECT_CALLABLE_SCOPE struct rt6_info *ip6_pol_route_input(struct net *net,
 					    struct fib6_table *table,
 					    struct flowi6 *fl6,
@@ -2356,7 +2368,9 @@ INDIRECT_CALLABLE_SCOPE struct rt6_info *ip6_pol_route_input(struct net *net,
 {
 	return ip6_pol_route(net, table, fl6->flowi6_iif, fl6, skb, flags);
 }
+#endif /* !CONFIG_RUST_IPV6_ROUTE_LOOKUP_STATE */
 
+#ifndef CONFIG_RUST_IPV6_ROUTE_LOOKUP_STATE
 struct dst_entry *ip6_route_input_lookup(struct net *net,
 					 struct net_device *dev,
 					 struct flowi6 *fl6,
@@ -2368,6 +2382,7 @@ struct dst_entry *ip6_route_input_lookup(struct net *net,
 
 	return fib6_rule_lookup(net, fl6, skb, flags, ip6_pol_route_input);
 }
+#endif /* !CONFIG_RUST_IPV6_ROUTE_LOOKUP_STATE */
 EXPORT_SYMBOL_GPL(ip6_route_input_lookup);
 
 static void ip6_multipath_l3_keys(const struct sk_buff *skb,
@@ -2643,6 +2658,7 @@ u32 rt6_multipath_hash(const struct net *net, const struct flowi6 *fl6,
 }
 
 /* Called with rcu held */
+#ifndef CONFIG_RUST_IPV6_ROUTE_LOOKUP_STATE
 void ip6_route_input(struct sk_buff *skb)
 {
 	const struct ipv6hdr *iph = ipv6_hdr(skb);
@@ -2672,8 +2688,10 @@ void ip6_route_input(struct sk_buff *skb)
 	skb_dst_set_noref(skb, ip6_route_input_lookup(net, skb->dev,
 						      &fl6, skb, flags));
 }
+#endif /* !CONFIG_RUST_IPV6_ROUTE_LOOKUP_STATE */
 EXPORT_SYMBOL_GPL(ip6_route_input);
 
+#ifndef CONFIG_RUST_IPV6_ROUTE_LOOKUP_STATE
 INDIRECT_CALLABLE_SCOPE struct rt6_info *ip6_pol_route_output(struct net *net,
 					     struct fib6_table *table,
 					     struct flowi6 *fl6,
@@ -2682,7 +2700,9 @@ INDIRECT_CALLABLE_SCOPE struct rt6_info *ip6_pol_route_output(struct net *net,
 {
 	return ip6_pol_route(net, table, fl6->flowi6_oif, fl6, skb, flags);
 }
+#endif /* !CONFIG_RUST_IPV6_ROUTE_LOOKUP_STATE */
 
+#ifndef CONFIG_RUST_IPV6_ROUTE_LOOKUP_STATE
 static struct dst_entry *ip6_route_output_flags_noref(struct net *net,
 						      const struct sock *sk,
 						      struct flowi6 *fl6,
@@ -2715,7 +2735,9 @@ static struct dst_entry *ip6_route_output_flags_noref(struct net *net,
 
 	return fib6_rule_lookup(net, fl6, NULL, flags, ip6_pol_route_output);
 }
+#endif /* !CONFIG_RUST_IPV6_ROUTE_LOOKUP_STATE */
 
+#ifndef CONFIG_RUST_IPV6_ROUTE_LOOKUP_STATE
 struct dst_entry *ip6_route_output_flags(struct net *net,
 					 const struct sock *sk,
 					 struct flowi6 *fl6,
@@ -2736,6 +2758,7 @@ struct dst_entry *ip6_route_output_flags(struct net *net,
 
 	return dst;
 }
+#endif /* !CONFIG_RUST_IPV6_ROUTE_LOOKUP_STATE */
 EXPORT_SYMBOL_GPL(ip6_route_output_flags);
 
 struct dst_entry *ip6_blackhole_route(struct net *net, struct dst_entry *dst_orig)
@@ -2919,12 +2942,15 @@ static void rt6_do_update_pmtu(struct rt6_info *rt, u32 mtu)
 	rt6_update_expires(rt, READ_ONCE(net->ipv6.sysctl.ip6_rt_mtu_expires));
 }
 
+#ifndef CONFIG_RUST_IPV6_ROUTE_LOOKUP_STATE
 static bool rt6_cache_allowed_for_pmtu(const struct rt6_info *rt)
 {
 	return !(rt->rt6i_flags & RTF_CACHE) &&
 		(rt->rt6i_flags & RTF_PCPU || rcu_access_pointer(rt->from));
 }
+#endif /* !CONFIG_RUST_IPV6_ROUTE_LOOKUP_STATE */
 
+#ifndef CONFIG_RUST_IPV6_ROUTE_LOOKUP_STATE
 static void __ip6_rt_update_pmtu(struct dst_entry *dst, const struct sock *sk,
 				 const struct ipv6hdr *iph, u32 mtu,
 				 bool confirm_neigh)
@@ -3003,6 +3029,7 @@ out_unlock:
 		rcu_read_unlock();
 	}
 }
+#endif /* !CONFIG_RUST_IPV6_ROUTE_LOOKUP_STATE */
 
 static void ip6_rt_update_pmtu(struct dst_entry *dst, struct sock *sk,
 			       struct sk_buff *skb, u32 mtu,
@@ -3012,6 +3039,7 @@ static void ip6_rt_update_pmtu(struct dst_entry *dst, struct sock *sk,
 			     confirm_neigh);
 }
 
+#ifndef CONFIG_RUST_IPV6_ROUTE_LOOKUP_STATE
 void ip6_update_pmtu(struct sk_buff *skb, struct net *net, __be32 mtu,
 		     int oif, u32 mark, kuid_t uid)
 {
@@ -3031,6 +3059,7 @@ void ip6_update_pmtu(struct sk_buff *skb, struct net *net, __be32 mtu,
 		__ip6_rt_update_pmtu(dst, NULL, iph, ntohl(mtu), true);
 	dst_release(dst);
 }
+#endif /* !CONFIG_RUST_IPV6_ROUTE_LOOKUP_STATE */
 EXPORT_SYMBOL_GPL(ip6_update_pmtu);
 
 void ip6_sk_update_pmtu(struct sk_buff *skb, struct sock *sk, __be32 mtu)
@@ -3220,6 +3249,7 @@ static struct dst_entry *ip6_route_redirect(struct net *net,
 				flags, __ip6_route_redirect);
 }
 
+#ifndef CONFIG_RUST_IPV6_ROUTE_LOOKUP_STATE
 void ip6_redirect(struct sk_buff *skb, struct net *net, int oif, u32 mark,
 		  kuid_t uid)
 {
@@ -3239,6 +3269,7 @@ void ip6_redirect(struct sk_buff *skb, struct net *net, int oif, u32 mark,
 	rt6_do_redirect(dst, NULL, skb);
 	dst_release(dst);
 }
+#endif /* !CONFIG_RUST_IPV6_ROUTE_LOOKUP_STATE */
 EXPORT_SYMBOL_GPL(ip6_redirect);
 
 void ip6_redirect_no_header(struct sk_buff *skb, struct net *net, int oif)
@@ -4389,6 +4420,436 @@ out:
 	rcu_read_unlock();
 	neigh_release(neigh);
 }
+
+#ifdef CONFIG_RUST_IPV6_ROUTE_LOOKUP_STATE
+
+void rust_helper_ipv6_route_rcu_read_lock(void)
+{
+	rcu_read_lock();
+}
+
+void rust_helper_ipv6_route_rcu_read_unlock(void)
+{
+	rcu_read_unlock();
+}
+
+bool rust_helper_ipv6_route_dst_hold_safe(struct dst_entry *dst)
+{
+	return dst_hold_safe(dst);
+}
+
+void rust_helper_ipv6_route_dst_hold(struct dst_entry *dst)
+{
+	dst_hold(dst);
+}
+
+void rust_helper_ipv6_route_dst_release(struct dst_entry *dst)
+{
+	dst_release(dst);
+}
+
+void rust_helper_ipv6_route_dst_release_immediate(struct dst_entry *dst)
+{
+	dst_release_immediate(dst);
+}
+
+void rust_helper_ipv6_route_dst_use_noref(struct dst_entry *dst,
+					  unsigned long tstamp)
+{
+	dst_use_noref(dst, tstamp);
+}
+
+unsigned long rust_helper_ipv6_route_jiffies(void)
+{
+	return jiffies;
+}
+
+struct dst_entry *rust_helper_ipv6_route_dst_alloc(struct net *net,
+						   struct net_device *dev,
+						   int flags)
+{
+	return dst_alloc(&net->ipv6.ip6_dst_ops, dev, DST_OBSOLETE_FORCE_CHK,
+			 flags);
+}
+
+void rust_helper_ipv6_route_rt6_info_init(struct rt6_info *rt)
+{
+	rt6_info_init(rt);
+}
+
+void rust_helper_ipv6_route_rt6_stat_alloc(struct net *net)
+{
+	atomic_inc(&net->ipv6.rt6_stats->fib_rt_alloc);
+}
+
+struct rt6_info *rust_helper_ipv6_route_rt6_null(struct net *net)
+{
+	return net->ipv6.ip6_null_entry;
+}
+
+struct fib6_info *rust_helper_ipv6_route_fib6_null(struct net *net)
+{
+	return net->ipv6.fib6_null_entry;
+}
+
+struct net *rust_helper_ipv6_route_dev_net(const struct net_device *dev)
+{
+	return dev_net(dev);
+}
+
+struct rt6_info *rust_helper_ipv6_route_dst_to_rt6(struct dst_entry *dst)
+{
+	return dst_rt6_info(dst);
+}
+
+bool rust_helper_ipv6_route_dst_is_uncached(const struct dst_entry *dst)
+{
+	return dst->rt_uncached_list;
+}
+
+void rust_helper_ipv6_route_validate_pol_noref(int flags)
+{
+	WARN_ON_ONCE((flags & RT6_LOOKUP_F_DST_NOREF) && !rcu_read_lock_held());
+}
+
+int rust_helper_ipv6_route_net_forwarding(const struct net *net)
+{
+	return READ_ONCE(net->ipv6.devconf_all->forwarding);
+}
+
+void rust_helper_ipv6_route_local_bh_disable(void)
+{
+	local_bh_disable();
+}
+
+void rust_helper_ipv6_route_local_bh_enable(void)
+{
+	local_bh_enable();
+}
+
+struct fib6_node *
+rust_helper_ipv6_route_fib6_node_lookup(struct fib6_table *table,
+					const struct in6_addr *daddr,
+					const struct in6_addr *saddr)
+{
+	return fib6_node_lookup(&table->tb6_root, daddr, saddr);
+}
+
+struct fib6_info *
+rust_helper_ipv6_route_fib6_node_leaf(const struct fib6_node *node)
+{
+	return rcu_dereference(node->leaf);
+}
+
+struct fib6_node *rust_helper_ipv6_route_fib6_backtrack(struct fib6_node *node,
+							struct in6_addr *saddr)
+{
+	return fib6_backtrack(node, saddr);
+}
+
+void rust_helper_ipv6_route_fib6_device_match(struct net *net,
+					      struct fib6_result *res,
+					      const struct in6_addr *saddr,
+					      int oif, int flags)
+{
+	rt6_device_match(net, res, saddr, oif, flags);
+}
+
+void rust_helper_ipv6_route_fib6_select_path(
+	const struct net *net, struct fib6_result *res, struct flowi6 *fl6,
+	int oif, bool have_oif_match, const struct sk_buff *skb, int strict)
+{
+	fib6_select_path(net, res, fl6, oif, have_oif_match, skb, strict);
+}
+
+int rust_helper_ipv6_route_fib6_table_lookup(struct net *net,
+					     struct fib6_table *table, int oif,
+					     struct flowi6 *fl6,
+					     struct fib6_result *res,
+					     int strict)
+{
+	return fib6_table_lookup(net, table, oif, fl6, res, strict);
+}
+
+struct dst_entry *rust_helper_ipv6_route_fib6_rule_lookup_lookup(
+	struct net *net, struct flowi6 *fl6, const struct sk_buff *skb,
+	int flags)
+{
+	return fib6_rule_lookup(net, fl6, skb, flags, ip6_pol_route_lookup);
+}
+
+struct dst_entry *rust_helper_ipv6_route_fib6_rule_lookup_input(
+	struct net *net, struct flowi6 *fl6, const struct sk_buff *skb,
+	int flags)
+{
+	return fib6_rule_lookup(net, fl6, skb, flags, ip6_pol_route_input);
+}
+
+struct dst_entry *rust_helper_ipv6_route_fib6_rule_lookup_output(
+	struct net *net, struct flowi6 *fl6, const struct sk_buff *skb,
+	int flags)
+{
+	return fib6_rule_lookup(net, fl6, skb, flags, ip6_pol_route_output);
+}
+
+struct rt6_info *
+rust_helper_ipv6_route_fib6_find_cached_rt(const struct fib6_result *res,
+					   const struct in6_addr *daddr,
+					   const struct in6_addr *saddr)
+{
+	return rt6_find_cached_rt(res, daddr, saddr);
+}
+
+void rust_helper_ipv6_route_rt6_copy_init(struct rt6_info *rt,
+					  const struct fib6_result *res)
+{
+	ip6_rt_copy_init(rt, res);
+}
+
+struct rt6_info *
+rust_helper_ipv6_route_rt6_cache_alloc(const struct fib6_result *res,
+				       const struct in6_addr *daddr,
+				       const struct in6_addr *saddr)
+{
+	return ip6_rt_cache_alloc(res, daddr, saddr);
+}
+
+void rust_helper_ipv6_route_rt6_uncached_add(struct rt6_info *rt)
+{
+	rt6_uncached_list_add(rt);
+}
+
+struct rt6_info *
+rust_helper_ipv6_route_rt6_get_pcpu_route(const struct fib6_result *res)
+{
+	return rt6_get_pcpu_route(res);
+}
+
+struct rt6_info *
+rust_helper_ipv6_route_rt6_make_pcpu_route(struct net *net,
+					   const struct fib6_result *res)
+{
+	return rt6_make_pcpu_route(net, res);
+}
+
+bool rust_helper_ipv6_route_fib6_info_hold_safe(struct fib6_info *f6i)
+{
+	return fib6_info_hold_safe(f6i);
+}
+
+void rust_helper_ipv6_route_fib6_info_release(struct fib6_info *f6i)
+{
+	fib6_info_release(f6i);
+}
+
+unsigned short rust_helper_ipv6_route_fib6_info_dst_flags(struct fib6_info *f6i)
+{
+	return fib6_info_dst_flags(f6i);
+}
+
+struct fib6_nh *rust_helper_ipv6_route_fib6_info_nh(struct fib6_info *f6i)
+{
+	return f6i->fib6_nh;
+}
+
+struct net_device *rust_helper_ipv6_route_fib6_nh_dev(const struct fib6_nh *nh)
+{
+	return nh->fib_nh_dev;
+}
+
+int rust_helper_ipv6_route_fib6_nh_gw_family(const struct fib6_nh *nh)
+{
+	return nh->fib_nh_gw_family;
+}
+
+int rust_helper_ipv6_route_fib6_nh_ifindex(const struct fib6_nh *nh)
+{
+	return nh->fib_nh_dev->ifindex;
+}
+
+struct fib6_info *rust_helper_ipv6_route_rt6_from_rcu(struct rt6_info *rt)
+{
+	return rcu_access_pointer(rt->from);
+}
+
+void rust_helper_ipv6_route_trace_fib6_table_lookup(
+	struct net *net, const struct fib6_result *res,
+	struct fib6_table *table, const struct flowi6 *fl6)
+{
+	trace_fib6_table_lookup(net, res, table, fl6);
+}
+
+bool rust_helper_ipv6_route_rt6_need_strict(const struct in6_addr *daddr)
+{
+	return rt6_need_strict(daddr);
+}
+
+unsigned int rust_helper_ipv6_route_ipv6_addr_type(const struct in6_addr *addr)
+{
+	return ipv6_addr_type(addr);
+}
+
+bool rust_helper_ipv6_route_ipv6_addr_any(const struct in6_addr *addr)
+{
+	return ipv6_addr_any(addr);
+}
+
+struct dst_entry *rust_helper_ipv6_route_l3mdev_link_scope(struct net *net,
+							   struct flowi6 *fl6)
+{
+	return l3mdev_link_scope_lookup(net, fl6);
+}
+
+unsigned int rust_helper_ipv6_route_dst6_mtu(const struct dst_entry *dst)
+{
+	return dst6_mtu(dst);
+}
+
+void rust_helper_ipv6_route_dst_confirm_neigh(const struct dst_entry *dst,
+					      const struct in6_addr *daddr)
+{
+	dst_confirm_neigh(dst, daddr);
+}
+
+int rust_helper_ipv6_route_sk_bound_dev_if(const struct sock *sk)
+{
+	return READ_ONCE(sk->sk_bound_dev_if);
+}
+
+unsigned int rust_helper_ipv6_route_sk_srcprefs(const struct sock *sk)
+{
+	return rt6_srcprefs2flags(READ_ONCE(inet6_sk(sk)->srcprefs));
+}
+
+void rust_helper_ipv6_route_sk_pmtu_addresses(const struct sock *sk,
+					      struct in6_addr *daddr,
+					      struct in6_addr *saddr)
+{
+	*daddr = sk->sk_v6_daddr;
+	*saddr = inet6_sk(sk)->saddr;
+}
+
+bool rust_helper_ipv6_route_net_fwmark_reflect(const struct net *net)
+{
+	return READ_ONCE(net->ipv6.sysctl.fwmark_reflect);
+}
+
+bool rust_helper_ipv6_route_nexthop_fib6_nh_match(struct fib6_info *f6i,
+						  const struct dst_entry *dst,
+						  const struct rt6_info *rt,
+						  struct fib6_result *res)
+{
+	struct fib6_nh_match_arg arg = {
+		.dev = dst_dev_rcu(dst),
+		.gw = &rt->rt6i_gateway,
+	};
+
+	nexthop_for_each_fib6_nh(f6i->nh, fib6_nh_find_match, &arg);
+	res->nh = arg.match;
+	return arg.match;
+}
+
+void rust_helper_ipv6_route_rt6_do_update_pmtu(struct rt6_info *rt, u32 mtu)
+{
+	rt6_do_update_pmtu(rt, mtu);
+}
+
+void rust_helper_ipv6_route_rt6_update_exception_stamp(struct rt6_info *rt)
+{
+	rt6_update_exception_stamp_rt(rt);
+}
+
+int rust_helper_ipv6_route_rt6_insert_exception(struct rt6_info *nrt,
+						const struct fib6_result *res)
+{
+	return rt6_insert_exception(nrt, res);
+}
+
+const struct ipv6hdr *
+rust_helper_ipv6_route_skb_ipv6_header(struct sk_buff *skb)
+{
+	return ipv6_hdr(skb);
+}
+
+struct net_device *rust_helper_ipv6_route_skb_dev(const struct sk_buff *skb)
+{
+	return skb->dev;
+}
+
+struct net *rust_helper_ipv6_route_skb_dev_net(const struct sk_buff *skb)
+{
+	return dev_net(skb->dev);
+}
+
+u32 rust_helper_ipv6_route_skb_mark(const struct sk_buff *skb)
+{
+	return READ_ONCE(skb->mark);
+}
+
+struct ip_tunnel_info *
+rust_helper_ipv6_route_skb_tunnel_info(const struct sk_buff *skb)
+{
+	return skb_tunnel_info(skb);
+}
+
+unsigned int
+rust_helper_ipv6_route_skb_tunnel_mode(const struct ip_tunnel_info *info)
+{
+	return info->mode;
+}
+
+__be64
+rust_helper_ipv6_route_skb_tunnel_tun_id(const struct ip_tunnel_info *info)
+{
+	return info->key.tun_id;
+}
+
+bool rust_helper_ipv6_route_fib6_rules_early_flow_dissect(
+	struct net *net, struct sk_buff *skb, struct flowi6 *fl6,
+	struct flow_keys *flkeys)
+{
+	return fib6_rules_early_flow_dissect(net, skb, fl6, flkeys);
+}
+
+u32 rust_helper_ipv6_route_rt6_multipath_hash(const struct net *net,
+					      const struct flowi6 *fl6,
+					      const struct sk_buff *skb,
+					      struct flow_keys *flkeys)
+{
+	return rt6_multipath_hash(net, fl6, skb, flkeys);
+}
+
+void rust_helper_ipv6_route_skb_dst_drop(struct sk_buff *skb)
+{
+	skb_dst_drop(skb);
+}
+
+void rust_helper_ipv6_route_skb_dst_set_noref(struct sk_buff *skb,
+					      struct dst_entry *dst)
+{
+	skb_dst_set_noref(skb, dst);
+}
+
+__be32 rust_helper_ipv6_route_ip6_flowinfo(const struct ipv6hdr *iph)
+{
+	return ip6_flowinfo(iph);
+}
+
+struct dst_entry *rust_helper_ipv6_route_route_redirect_lookup(
+	struct net *net, const struct flowi6 *fl6, const struct sk_buff *skb,
+	const struct in6_addr *gateway)
+{
+	return ip6_route_redirect(net, fl6, skb, gateway);
+}
+
+void rust_helper_ipv6_route_rt6_do_redirect(struct dst_entry *dst,
+					    struct sock *sk,
+					    struct sk_buff *skb)
+{
+	rt6_do_redirect(dst, sk, skb);
+}
+
+#endif /* CONFIG_RUST_IPV6_ROUTE_LOOKUP_STATE */
 
 #ifdef CONFIG_IPV6_ROUTE_INFO
 static struct fib6_info *rt6_get_route_info(struct net *net,

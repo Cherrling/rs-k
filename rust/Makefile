@@ -4439,6 +4439,36 @@ rust_unexported_symbols += \
 	rust_ipv4_route_lookup_test_trace_count \
 	rust_ipv4_route_lookup_test_trace_at
 
+# Preserve the ordinary export classes of native IPv6 route entries.
+rust_non_gpl_exports += \
+	ip6_dst_alloc \
+	rt6_lookup
+
+# Preserve the module-restricted GPL metadata of native IPv6 route entries.
+rust_c_gpl_exports += \
+	ip6_route_lookup \
+	ip6_pol_route \
+	ip6_route_input_lookup \
+	ip6_route_input \
+	ip6_route_output_flags \
+	ip6_update_pmtu \
+	ip6_redirect
+
+# Keep internal IPv6 route entries and controls unexported.
+rust_unexported_symbols += \
+	ip6_pol_route_lookup \
+	ip6_pol_route_input \
+	ip6_pol_route_output \
+	__ip6_rt_update_pmtu \
+	rust_ipv6_route_lookup_test_reset \
+	rust_ipv6_route_lookup_test_scope \
+	rust_ipv6_route_lookup_test_capture \
+	rust_ipv6_route_lookup_test_fail_next \
+	rust_ipv6_route_lookup_test_failure_count \
+	rust_ipv6_route_lookup_test_count \
+	rust_ipv6_route_lookup_test_trace_count \
+	rust_ipv6_route_lookup_test_trace_at
+
 # Keep default socket-wake callbacks and controls unexported.
 rust_unexported_symbols += \
 	sock_def_wakeup \

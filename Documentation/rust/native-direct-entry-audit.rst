@@ -1331,3 +1331,26 @@ Fallback, non-direct KASAN, and C-only C objects retain all eight complete
 implementations. C-only has no Rust migration object. The object audit
 confirms 64 non-empty entry disassemblies and eight Rust KUnit controls
 isolated to the four final KUnit builds.
+
+Native IPv6 route lookup state
+------------------------------
+
+:doc:`native-wave7-ipv6-route-lookup-state` directly defines
+``ip6_dst_alloc()``, ``rt6_lookup()``, ``ip6_route_lookup()``,
+``ip6_pol_route()``, ``ip6_route_input_lookup()``, ``ip6_route_input()``,
+``ip6_route_output_flags()``, ``ip6_update_pmtu()``, ``ip6_redirect()``,
+``ip6_pol_route_lookup()``, ``ip6_pol_route_input()``,
+``ip6_pol_route_output()``, and ``__ip6_rt_update_pmtu()``.
+
+Rust owns route allocation, FIB callback dispatch, cached and per-CPU route
+selection, reference acquisition, input next-header flow setup, output policy
+selection, PMTU exception decisions, redirect handling, rollback, and
+completion. C retains layouts, 72 narrow helpers, original export metadata,
+and complete fallback bodies.
+
+The Native, KASAN Native, KCSAN, PREEMPT_RT, and Production Rust objects
+define all thirteen entries. Their C objects define none of the entries.
+Fallback, non-direct KASAN, and C-only C objects retain all thirteen complete
+implementations. C-only has no Rust migration object. The object audit
+confirms 104 non-empty entry disassemblies and eight Rust KUnit controls
+isolated to the four final KUnit builds.

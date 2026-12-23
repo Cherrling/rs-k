@@ -327,6 +327,7 @@
 #include <linux/rwlock-rust.h>
 #include <linux/route-neighbour-state-rust.h>
 #include <linux/ipv4-route-lookup-state-rust.h>
+#include <linux/ipv6-route-lookup-state-rust.h>
 #include <linux/psi.h>
 #include <linux/sched.h>
 #include <linux/sched-numa-balance-state-rust.h>
@@ -447,6 +448,9 @@
 #include <net/dst.h>
 #include <net/neighbour.h>
 #include <net/netlink.h>
+#ifdef CONFIG_RUST_IPV6_ROUTE_LOOKUP_STATE
+#include <net/ip6_route.h>
+#endif
 #include <trace/events/rust_sample.h>
 
 /* The futex Rust code needs the internal queue layout. */

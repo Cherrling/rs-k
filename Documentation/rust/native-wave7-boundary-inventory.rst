@@ -4723,3 +4723,83 @@ eight entries, preserve five original exports and three unexported entries,
 retain exactly 55 helpers in C, retain complete Fallback, non-direct KASAN,
 and C-only implementations, and pass the symbol, disassembly, focused,
 fallback, documentation, lint, startup, byte-comparison, and package gates.
+
+Native IPv6 route lookup state
+------------------------------
+
+:doc:`native-wave7-ipv6-route-lookup-state` directly defines
+``ip6_dst_alloc()``, ``rt6_lookup()``, ``ip6_route_lookup()``,
+``ip6_pol_route()``, ``ip6_route_input_lookup()``, ``ip6_route_input()``,
+``ip6_route_output_flags()``, ``ip6_update_pmtu()``, ``ip6_redirect()``,
+``ip6_pol_route_lookup()``, ``ip6_pol_route_input()``,
+``ip6_pol_route_output()``, and ``__ip6_rt_update_pmtu()``.
+
+Rust owns route allocation, FIB callback dispatch, cached and per-CPU route
+selection, reference acquisition, input next-header flow setup, output policy
+selection, PMTU exception decisions, redirect handling, rollback, and
+completion. ``ip6_dst_alloc()`` and ``rt6_lookup()`` keep ordinary exports.
+Seven lookup, input, output, PMTU, and redirect entries keep GPL-only
+exports. Four callback and internal PMTU entries remain unexported.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - Route, destination, flow, FIB, nexthop, device, socket, tunnel, packet,
+       and IPv6-header layouts
+     - C shared kernel layouts and retained field operations
+     - These structures contain route references, FIB nodes and results,
+       nexthop and device policy, PMTU and exception fields, socket addresses,
+       tunnel metadata, packet headers, and callback state. Rust needs these
+       live objects to preserve reference, cache, exception, and packet
+       semantics.
+     - object audits, allocation, route lookup, input and output selection,
+       exception and redirect paths, concurrency, failure recovery, KASAN
+       Native, KCSAN, PREEMPT_RT lockdep, startup, and disassembly.
+   * - RCU, reference, FIB, allocation, input-output policy, PMTU, and
+       redirect primitives
+     - 72 helpers in ``net/ipv6/route.c``
+     - Twenty helpers retain RCU, references, allocation, null-route access,
+       and per-CPU synchronization. Twenty-four retain FIB traversal, rule
+       dispatch, cache and per-CPU route operations, and field access.
+       Nineteen retain address, socket, packet, tunnel, dissector, multipath,
+       and destination-attachment operations. Nine retain PMTU exception and
+       redirect operations. Rust owns every admission, validation, cache,
+       reference, rollback, and completion decision.
+     - route and allocation traces, input and output paths, exception and
+       redirect paths, failure matrix, adjacent suites, KASAN Native, KCSAN,
+       PREEMPT_RT lockdep, and startup.
+   * - Complete fallback, export metadata, KUnit harness, and isolation
+     - Complete C fallback and C-only bodies, nine original export
+       declarations, thirteen direct entries, the shared KUnit harness, and
+       eight Rust controls
+     - Rust directly defines all thirteen production entries. C retains
+       complete fallback and C-only bodies with exactly 72 helpers. The export
+       declarations remain in C metadata. Every helper and test control
+       remains unexported.
+     - eight builds, strict package frames, object and helper audits, KUnit
+       isolation, focused, fallback, adjacent, concurrency, startup, and
+       disassembly.
+
+Risk: A callback or selection defect can use the wrong FIB leaf, skip a
+backtrack, choose a stale cache, omit a reference, enter or exit RCU at the
+wrong point, or publish an incorrect per-CPU result. An input or output defect
+can use the wrong strict or no-reference flags, skip tunnel or multipath flow
+state, or attach a packet destination incorrectly. A PMTU or redirect defect
+can use the wrong address tuple or mark, ignore MTU bounds, match the wrong
+multipath nexthop, change expiry, or release a route before completion. A
+helper or fallback defect can hide an entry body, change an export class,
+expose a control, or move route policy into C.
+
+Exit condition: Remove a row when Rust can own the named route, FIB, device,
+reference, cache, input-output, packet, PMTU, redirect, or fallback primitive
+without an opaque projection or unguarded shared access. This package exits
+only when Native, KASAN Native, KCSAN, PREEMPT_RT, and Production directly
+define all thirteen entries, preserve nine original exports and four
+unexported entries, retain exactly 72 helpers in C, retain complete
+Fallback, non-direct KASAN, and C-only implementations, and pass the symbol,
+disassembly, focused, fallback, adjacent, documentation, lint, startup,
+byte-comparison, and package gates.
