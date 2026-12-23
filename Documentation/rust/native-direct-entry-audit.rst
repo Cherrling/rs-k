@@ -1402,3 +1402,22 @@ Fallback, non-direct KASAN, and C-only C objects retain all seven complete
 implementations. C-only has no Rust migration object. The object audit
 confirms 56 non-empty entry disassemblies with 12957 combined instructions and
 eight Rust KUnit controls isolated to the four final KUnit builds.
+
+Native netfilter verdict state
+------------------------------
+
+:doc:`native-wave7-netfilter-verdict-state` directly defines
+``nf_hook_slow()`` and ``nf_hook_slow_list()``.
+
+Rust owns hook-entry traversal, verdict classification, drop-error mapping,
+packet consumption, queue continuation, list ownership movement, failure
+cleanup, and completion order. C retains layouts, nine narrow helpers,
+callback and primitive ABI, invalid-verdict diagnostics, original export
+metadata, and complete fallback bodies.
+
+The Native, KASAN Native, KCSAN, PREEMPT_RT, and Production Rust objects
+define both entries. Their C objects define neither entry. Fallback,
+non-direct KASAN, and C-only C objects retain both complete implementations.
+C-only has no Rust migration object. The object audit confirms 16 non-empty
+entry disassemblies with 1693 combined instructions and nine Rust KUnit
+controls isolated to the four final KUnit builds.

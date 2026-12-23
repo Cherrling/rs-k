@@ -89,6 +89,7 @@
 #include <linux/workqueue-rescuer-state-rust.h>
 #include <linux/netdev-lifecycle-rust.h>
 #include <linux/netfilter-hook-state-rust.h>
+#include <linux/netfilter-verdict-state-rust.h>
 #include <linux/netfilter.h>
 #include <linux/netlink-message-state-rust.h>
 #include <linux/napi-lifecycle-rust.h>

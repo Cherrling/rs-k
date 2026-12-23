@@ -6086,6 +6086,28 @@ config RUST_NETFILTER_HOOK_STATE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_NETFILTER_VERDICT_STATE
+	bool "Rust implementation of netfilter verdict state"
+	depends on RUST && NETFILTER=y
+	default y
+	help
+	  Use Rust to directly define netfilter packet verdict traversal
+	  and packet-list verdict traversal.
+
+	  Rust owns rule dispatch, verdict classification, drop-error
+	  mapping, queue continuation, packet-list ownership movement,
+	  failure cleanup, and completion order.
+
+	  C retains hook-entry and hook-state layouts, callback invocation,
+	  packet release, queue integration, list primitives, diagnostics,
+	  and per-protocol primitives.
+
+	  The complete C implementation remains available when this option is
+	  disabled.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_NETDEV_LIFECYCLE
 	bool "Rust implementation of network-device lifecycle"
 	depends on RUST && NET

@@ -19346,18 +19346,22 @@ C:	irc://irc.libera.chat/netfilter
 T:	git git://git.kernel.org/pub/scm/linux/kernel/git/netfilter/nf.git
 T:	git git://git.kernel.org/pub/scm/linux/kernel/git/netfilter/nf-next.git
 F:	Documentation/rust/native-wave5-netfilter-hook-state.rst
+F:	Documentation/rust/native-wave7-netfilter-verdict-state.rst
 F:	include/linux/netfilter*
 F:	include/linux/netfilter-hook-state-rust.h
+F:	include/linux/netfilter-verdict-state-rust.h
 F:	include/linux/netfilter/
 F:	include/net/netfilter/
 F:	include/uapi/linux/netfilter*
 F:	include/uapi/linux/netfilter/
+F:	lib/tests/netfilter_verdict_state_kunit.c
 F:	lib/tests/test_netfilter_hook_state.c
 F:	net/*/netfilter.c
 F:	net/*/netfilter/
 F:	net/bridge/br_netfilter*.c
 F:	net/netfilter/
 F:	rust/kernel/netfilter_hook_state.rs
+F:	rust/kernel/netfilter_verdict_state.rs
 F:	tools/testing/selftests/net/netfilter/
 
 NETRONIX EMBEDDED CONTROLLER
@@ -24777,6 +24781,7 @@ F:	Documentation/rust/native-wave7-gro-aggregate-state.rst
 F:	Documentation/rust/native-wave7-gso-segment-state.rst
 F:	Documentation/rust/native-wave7-ipv4-route-lookup-state.rst
 F:	Documentation/rust/native-wave7-ipv6-route-lookup-state.rst
+F:	Documentation/rust/native-wave7-netfilter-verdict-state.rst
 F:	Documentation/rust/native-wave7-poll-select-state.rst
 F:	Documentation/rust/native-wave7-socket-cgroup-state.rst
 F:	Documentation/rust/native-wave7-socket-error-state.rst
@@ -24884,6 +24889,7 @@ F:	include/linux/lockref-rust.h
 F:	include/linux/memcg-lru-state-rust.h
 F:	include/linux/memcg-obj-charge-state-rust.h
 F:	include/linux/memory-hotplug-section-state-rust.h
+F:	include/linux/netfilter-verdict-state-rust.h
 F:	include/linux/mutex-rust.h
 F:	include/linux/pageblock-migratetype-state-rust.h
 F:	include/linux/percpu-allocator-state-rust.h
@@ -24983,6 +24989,7 @@ F:	lib/tests/gro_aggregate_state_kunit.c
 F:	lib/tests/gso_segment_state_kunit.c
 F:	lib/tests/ipv4_route_lookup_state_kunit.c
 F:	lib/tests/ipv6_route_lookup_state_kunit.c
+F:	lib/tests/netfilter_verdict_state_kunit.c
 F:	lib/tests/poll_select_state_kunit.c
 F:	lib/tests/socket_cgroup_state_kunit.c
 F:	lib/tests/socket_error_state_kunit.c
@@ -25161,6 +25168,7 @@ F:	rust/kernel/gso_segment_state.rs
 F:	rust/kernel/iov_iter_state.rs
 F:	rust/kernel/ipv4_route_lookup_state.rs
 F:	rust/kernel/ipv6_route_lookup_state.rs
+F:	rust/kernel/netfilter_verdict_state.rs
 F:	rust/kernel/pidfd_operation_state.rs
 F:	rust/kernel/process_vm_access_state.rs
 F:	rust/kernel/request_merge_state.rs

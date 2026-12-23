@@ -5649,6 +5649,23 @@ config NETFILTER_HOOK_STATE_KUNIT_TEST
 
 	  If unsure, say N.
 
+config NETFILTER_VERDICT_STATE_KUNIT_TEST
+	bool "KUnit test for netfilter verdict state" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y && NETFILTER=y
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit tests for netfilter rule traversal,
+	  verdict classification, drop-error mapping, stolen-packet
+	  handling, packet-list ordering, queue failure recovery, trace
+	  order, and concurrent workers.
+
+	  The failure-injection, queue-control, invalid-verdict, and trace
+	  cases run only with the native Rust implementation. The behavior
+	  cases run with either the C implementation or the native Rust
+	  implementation selected.
+
+	  If unsure, say N.
+
 config NETLINK_MESSAGE_STATE_KUNIT_TEST
 	bool "KUnit test for netlink message state" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y && RUST_NETLINK_MESSAGE_STATE

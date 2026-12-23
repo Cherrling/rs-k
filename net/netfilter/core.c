@@ -16,6 +16,7 @@
 #include <linux/if.h>
 #include <linux/netdevice.h>
 #include <linux/netfilter-hook-state-rust.h>
+#include <linux/netfilter-verdict-state-rust.h>
 #include <linux/netfilter_ipv6.h>
 #include <linux/inetdevice.h>
 #include <linux/proc_fs.h>
@@ -630,8 +631,73 @@ EXPORT_SYMBOL(nf_unregister_net_hooks);
 
 #endif /* !CONFIG_RUST_NETFILTER_HOOK_STATE */
 
+#ifdef CONFIG_RUST_NETFILTER_VERDICT_STATE
+
+unsigned int
+rust_helper_nf_verdict_entry_count(const struct nf_hook_entries *entries)
+{
+	return entries->num_hook_entries;
+}
+
+unsigned int rust_helper_nf_verdict_call(const struct nf_hook_entries *entries,
+					 unsigned int index,
+					 struct sk_buff *skb,
+					 struct nf_hook_state *state)
+{
+	return nf_hook_entry_hookfn(&entries->hooks[index], skb, state);
+}
+
+int rust_helper_nf_verdict_queue(struct sk_buff *skb,
+				 struct nf_hook_state *state,
+				 unsigned int index, unsigned int verdict)
+{
+	return nf_queue(skb, state, index, verdict);
+}
+
+void rust_helper_nf_verdict_drop(struct sk_buff *skb)
+{
+	kfree_skb_reason(skb, SKB_DROP_REASON_NETFILTER_DROP);
+}
+
+void rust_helper_nf_verdict_warn_invalid(void)
+{
+	WARN_ON_ONCE(1);
+}
+
+void rust_helper_nf_verdict_list_init(struct list_head *head)
+{
+	INIT_LIST_HEAD(head);
+}
+
+struct sk_buff *rust_helper_nf_verdict_list_take_first(struct list_head *head)
+{
+	struct sk_buff *skb;
+
+	if (list_empty(head))
+		return NULL;
+
+	skb = list_first_entry(head, struct sk_buff, list);
+	skb_list_del_init(skb);
+	return skb;
+}
+
+void rust_helper_nf_verdict_list_append(struct list_head *head,
+					struct sk_buff *skb)
+{
+	list_add_tail(&skb->list, head);
+}
+
+void rust_helper_nf_verdict_list_splice(struct list_head *head,
+					struct list_head *sublist)
+{
+	list_splice(sublist, head);
+}
+
+#endif /* CONFIG_RUST_NETFILTER_VERDICT_STATE */
+
 /* Returns 1 if okfn() needs to be executed by the caller,
  * -EPERM for NF_DROP, 0 otherwise.  Caller must hold rcu_read_lock. */
+#ifndef CONFIG_RUST_NETFILTER_VERDICT_STATE
 int nf_hook_slow(struct sk_buff *skb, struct nf_hook_state *state,
 		 const struct nf_hook_entries *e, unsigned int s)
 {
@@ -665,8 +731,10 @@ int nf_hook_slow(struct sk_buff *skb, struct nf_hook_state *state,
 
 	return 1;
 }
+#endif /* !CONFIG_RUST_NETFILTER_VERDICT_STATE */
 EXPORT_SYMBOL(nf_hook_slow);
 
+#ifndef CONFIG_RUST_NETFILTER_VERDICT_STATE
 void nf_hook_slow_list(struct list_head *head, struct nf_hook_state *state,
 		       const struct nf_hook_entries *e)
 {
@@ -683,6 +751,7 @@ void nf_hook_slow_list(struct list_head *head, struct nf_hook_state *state,
 	/* Put passed packets back on main list */
 	list_splice(&sublist, head);
 }
+#endif /* !CONFIG_RUST_NETFILTER_VERDICT_STATE */
 EXPORT_SYMBOL(nf_hook_slow_list);
 
 /* This needs to be compiled in any case to avoid dependencies between the

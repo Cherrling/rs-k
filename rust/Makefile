@@ -4201,7 +4201,21 @@ rust_non_gpl_exports += \
 	nf_register_net_hook \
 	nf_unregister_net_hook \
 	nf_register_net_hooks \
-	nf_unregister_net_hooks
+	nf_unregister_net_hooks \
+	nf_hook_slow \
+	nf_hook_slow_list
+
+# Keep native netfilter verdict controls unexported.
+rust_unexported_symbols += \
+	rust_nf_verdict_test_reset \
+	rust_nf_verdict_test_scope \
+	rust_nf_verdict_test_capture \
+	rust_nf_verdict_test_suppress_warn \
+	rust_nf_verdict_test_queue_next \
+	rust_nf_verdict_test_failure_count \
+	rust_nf_verdict_test_count \
+	rust_nf_verdict_test_trace_count \
+	rust_nf_verdict_test_trace_at
 
 # Preserve the ordinary export class of native netlink message entries.
 rust_non_gpl_exports += \

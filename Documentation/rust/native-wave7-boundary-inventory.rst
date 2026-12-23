@@ -4979,3 +4979,67 @@ retain exactly 89 helpers in C, retain complete Fallback, non-direct KASAN,
 and C-only implementations, and pass the symbol, disassembly, focused,
 fallback, adjacent, documentation, lint, startup, byte-comparison, and
 package gates.
+
+Native netfilter verdict state
+------------------------------
+
+:doc:`native-wave7-netfilter-verdict-state` directly defines
+``nf_hook_slow()`` and ``nf_hook_slow_list()``.
+
+Rust owns hook traversal, verdict classification, drop-error mapping,
+packet consumption, queue continuation, packet-list ownership movement,
+failure cleanup, and completion order. Both entries keep ordinary exports.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - Hook-entry, hook-state, packet, and list layouts
+     - C shared kernel layouts and retained field operations
+     - These structures contain flexible hook arrays, callback pointers and
+       private data, packet references and list links, and per-packet hook
+       state. Rust needs these live objects to preserve callback, ownership,
+       and ordering semantics.
+     - object audits, forward and start-index cases, list traversal,
+       queue recovery, concurrency, KASAN Native, KCSAN, PREEMPT_RT lockdep,
+       startup, and disassembly.
+   * - Callback, release, queue, list, and diagnostic primitives
+     - Nine ``rust_helper_nf_verdict_*`` helpers in ``net/netfilter/core.c``
+     - One helper reads the entry count, one invokes the callback, one
+       invokes the queue path, one releases a dropped packet, one emits the
+       invalid-verdict diagnostic, and four perform list initialization,
+       removal, append, and restoration. Rust owns every verdict
+       classification, error-mapping, continuation, failure-cleanup, and
+       ordering decision.
+     - direct and list verdict cases, injected queue recovery, invalid
+       verdict, ordered traces, concurrency, adjacent hook tests, KASAN
+       Native, KCSAN, PREEMPT_RT lockdep, startup, and disassembly.
+   * - Complete fallback, export metadata, KUnit harness, and isolation
+     - Complete C fallback and C-only bodies, two original export
+       declarations, two direct entries, and nine Rust controls
+     - Rust directly defines both production entries. C retains complete
+       fallback and C-only bodies with exactly nine helpers. The export
+       declarations remain in C metadata. Every helper and test control
+       remains unexported.
+     - eight builds, strict package frames, object audits, KUnit isolation,
+       focused, fallback, adjacent, concurrency, startup, and disassembly.
+
+Risk: A verdict defect can skip a retained hook, return a wrong drop error,
+continue after a terminal queue result, or release a stolen packet. A
+traversal defect can start at the wrong index or accept before all entries
+finish. A list defect can restore a consumed packet, reverse accepted order,
+or lose accepted packets after a failure. A helper or fallback defect can
+hide an entry body, change an export class, expose a control, or move verdict
+policy into C.
+
+Exit condition: Remove a row when Rust can own the named verdict, traversal,
+queue, packet, list, failure, or fallback primitive without an opaque
+projection or unguarded shared access. This package exits only when Native,
+KASAN Native, KCSAN, PREEMPT_RT, and Production directly define both entries,
+preserve two ordinary exports, retain exactly nine helpers in C, retain
+complete Fallback, non-direct KASAN, and C-only implementations, and pass the
+symbol, disassembly, focused, fallback, adjacent, documentation, lint,
+startup, byte-comparison, external-module, and package gates.

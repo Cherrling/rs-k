@@ -15248,6 +15248,49 @@ Native GSO segment state
   scatter-gather incorrectly, link a failed allocation, misaccount shared
   fragments, or transfer socket ownership to the wrong segment.
 
+Native netfilter verdict state
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-wave7-netfilter-verdict-state`.
+
+  Rust directly defines ``nf_hook_slow()`` and ``nf_hook_slow_list()``.
+  Rust owns hook-entry traversal, verdict classification, drop-error
+  mapping, queue continuation, packet consumption, list ownership movement,
+  failure cleanup, and completion order. C retains hook-entry, hook-state,
+  packet, and list layouts, callback ABI, packet release, queue integration,
+  list primitives, invalid-verdict diagnostics, and complete fallback
+  implementations. This package adds nine narrow helpers and nine Rust
+  KUnit controls.
+
+  Native, KASAN Native, KCSAN, PREEMPT_RT, and Production Rust objects define
+  both ordinary entries. Their C objects define neither entry and retain
+  exactly nine helpers. Fallback, non-direct KASAN, and C-only retain both
+  complete implementations and no package helper or control. C-only has no
+  Rust migration object. Both entries keep ordinary exports. All nine
+  helpers and nine controls remain unexported.
+
+  Test: Eight final ``LLVM=1 W=1`` builds pass without compiler
+  diagnostics. Native, KASAN Native, KCSAN, and PREEMPT_RT pass eight cases
+  at SMP1 and SMP4. Auxiliary Fallback, C-only, and KASAN test trees pass
+  four common cases at SMP1 and SMP4. The 14 focused runs select 88 cases,
+  pass 81 cases, and skip seven expected SMP1 concurrency cases. All 16
+  startup checks reach
+  only the expected missing-root panic. The adjacent ``netfilter_hook_state``
+  SMP4 run passes 7 of 7 cases. KASAN, KASAN Native, and the KASAN test tree
+  pass strict 2048-byte frame checks with byte-identical objects. Native and
+  Production Clippy pass with byte-identical restored Rust objects. GPL and
+  proprietary modules resolve both entries and load with status zero in
+  Production SMP4. Helper and control probes are rejected. The object audit
+  confirms 16 entry instances and 1693 combined disassembled instructions.
+  Seven negative package gates, targeted Rustfmt, clang-format, strict
+  checkpatch, focused Sphinx, and ``git diff --check`` pass.
+
+  Risk: A verdict defect can skip a hook, map a drop to the wrong error,
+  continue after a terminal queue result, or consume a stolen packet. A list
+  defect can restore a consumed packet, reverse accepted order, or omit an
+  accepted packet after a failure. A helper or fallback defect can change
+  ownership, expose a boundary symbol, or move verdict policy into C.
+
 Pending inventory
 -----------------
 

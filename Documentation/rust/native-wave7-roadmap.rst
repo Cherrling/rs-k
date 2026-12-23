@@ -372,7 +372,7 @@ netfilter verdict handling, and connection tracking.
      - Complete
    * - ``netfilter-verdict-state``
      - Netfilter verdict evaluation and rule traversal state
-     - Pending
+     - Complete
    * - ``netfilter-conntrack-state``
      - Connection-tracking lookup, confirmation, and expiry state
      - Pending

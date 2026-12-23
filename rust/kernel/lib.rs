@@ -508,6 +508,8 @@ pub mod net;
 mod netdev_lifecycle;
 #[cfg(CONFIG_RUST_NETFILTER_HOOK_STATE)]
 mod netfilter_hook_state;
+#[cfg(CONFIG_RUST_NETFILTER_VERDICT_STATE)]
+mod netfilter_verdict_state;
 #[cfg(CONFIG_RUST_NETLINK_MESSAGE_STATE)]
 mod netlink_message_state;
 #[cfg(CONFIG_RUST_NETWORK_RX_DISPATCH)]
