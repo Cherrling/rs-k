@@ -366,7 +366,7 @@ netfilter verdict handling, and connection tracking.
      - Complete
    * - ``gro-aggregate-state``
      - GRO packet comparison, aggregation, and completion state
-     - Pending
+     - Complete
    * - ``gso-segment-state``
      - GSO validation, segment planning, and completion state
      - Pending

@@ -24773,6 +24773,7 @@ F:	Documentation/rust/native-wave7-cgroup-release-state.rst
 F:	Documentation/rust/native-wave7-cpu-hotplug-state.rst
 F:	Documentation/rust/native-wave7-cgroup-task-migration-state.rst
 F:	Documentation/rust/native-wave7-fs-context-state.rst
+F:	Documentation/rust/native-wave7-gro-aggregate-state.rst
 F:	Documentation/rust/native-wave7-ipv4-route-lookup-state.rst
 F:	Documentation/rust/native-wave7-ipv6-route-lookup-state.rst
 F:	Documentation/rust/native-wave7-poll-select-state.rst
@@ -24845,6 +24846,7 @@ F:	include/linux/dup-task-struct-rust.h
 F:	include/linux/eventpoll-ready-list-rust.h
 F:	include/linux/execve-loader-state-rust.h
 F:	include/linux/execve-transition-rust.h
+F:	include/linux/gro-aggregate-state-rust.h
 F:	include/linux/iov-iter-state-rust.h
 F:	include/linux/ipv4-route-lookup-state-rust.h
 F:	include/linux/ipv6-route-lookup-state-rust.h
@@ -24975,6 +24977,7 @@ F:	lib/tests/cgroup_release_state_kunit.c
 F:	lib/tests/cgroup_task_migration_state_kunit.c
 F:	lib/tests/cpu_hotplug_state_kunit.c
 F:	lib/tests/fs_context_state_kunit.c
+F:	lib/tests/gro_aggregate_state_kunit.c
 F:	lib/tests/ipv4_route_lookup_state_kunit.c
 F:	lib/tests/ipv6_route_lookup_state_kunit.c
 F:	lib/tests/poll_select_state_kunit.c
@@ -25150,6 +25153,7 @@ F:	rust/kernel/driver_core.rs
 F:	rust/kernel/eventpoll_ready_list.rs
 F:	rust/kernel/execve_loader_state.rs
 F:	rust/kernel/execve_transition.rs
+F:	rust/kernel/gro_aggregate_state.rs
 F:	rust/kernel/iov_iter_state.rs
 F:	rust/kernel/ipv4_route_lookup_state.rs
 F:	rust/kernel/ipv6_route_lookup_state.rs

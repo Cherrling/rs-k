@@ -4439,6 +4439,39 @@ rust_unexported_symbols += \
 	rust_ipv4_route_lookup_test_trace_count \
 	rust_ipv4_route_lookup_test_trace_at
 
+# Preserve the ordinary export classes of native GRO aggregate entries.
+rust_non_gpl_exports += \
+	__gro_flush \
+	gro_find_receive_by_type \
+	gro_find_complete_by_type \
+	gro_receive_skb \
+	napi_gro_frags
+
+# Keep internal native GRO aggregate entries and controls unexported.
+rust_unexported_symbols += \
+	gro_init \
+	gro_cleanup \
+	skb_gro_receive \
+	skb_gro_receive_list \
+	gro_complete \
+	__gro_flush_chain \
+	gro_list_prepare \
+	gro_try_pull_from_frag0 \
+	gro_flush_oldest \
+	dev_gro_receive \
+	gro_skb_finish \
+	napi_reuse_skb \
+	napi_frags_finish \
+	napi_frags_skb \
+	rust_gro_aggregate_test_reset \
+	rust_gro_aggregate_test_scope \
+	rust_gro_aggregate_test_capture \
+	rust_gro_aggregate_test_fail_next \
+	rust_gro_aggregate_test_failure_count \
+	rust_gro_aggregate_test_count \
+	rust_gro_aggregate_test_trace_count \
+	rust_gro_aggregate_test_trace_at
+
 # Preserve the ordinary export classes of native IPv6 route entries.
 rust_non_gpl_exports += \
 	ip6_dst_alloc \

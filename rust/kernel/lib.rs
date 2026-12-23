@@ -618,6 +618,8 @@ mod route_neighbour_state;
 mod ipv4_route_lookup_state;
 #[cfg(CONFIG_RUST_IPV6_ROUTE_LOOKUP_STATE)]
 mod ipv6_route_lookup_state;
+#[cfg(CONFIG_RUST_GRO_AGGREGATE_STATE)]
+mod gro_aggregate_state;
 #[cfg(CONFIG_RUST_RWLOCK)]
 mod rwlock_core;
 #[cfg(CONFIG_RUST_RWSEM)]

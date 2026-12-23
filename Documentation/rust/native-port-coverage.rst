@@ -15146,6 +15146,61 @@ Native IPv6 route lookup state
   body, change an export class, expose a control, or move route policy into
   C.
 
+Native GRO aggregate state
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-wave7-gro-aggregate-state`.
+
+  Rust directly defines ``__gro_flush()``,
+  ``gro_find_receive_by_type()``, ``gro_find_complete_by_type()``,
+  ``gro_receive_skb()``, ``napi_gro_frags()``, ``gro_init()``,
+  ``gro_cleanup()``, ``skb_gro_receive()``, ``skb_gro_receive_list()``,
+  ``gro_complete()``, ``__gro_flush_chain()``, ``gro_list_prepare()``,
+  ``gro_try_pull_from_frag0()``, ``gro_flush_oldest()``,
+  ``dev_gro_receive()``, ``gro_skb_finish()``, ``napi_reuse_skb()``,
+  ``napi_frags_finish()``, and ``napi_frags_skb()``. Rust owns flow
+  comparison, merge admission, packet accounting, bucket and bitmask state,
+  reverse completion order, normal receive batching, callback selection,
+  final release selection, NAPI reuse, and fragment receive. C retains
+  packet and shared-info layouts, page and fragment storage, RCU, list and
+  release primitives, offload registration, callback ABI, protocol callback
+  recursion limits, hardware boundaries, and complete fallback
+  implementations. This package adds 120 narrow helpers and eight Rust
+  KUnit controls.
+
+  Native, KASAN Native, KCSAN, PREEMPT_RT, and Production Rust objects define
+  all nineteen entries. Their C objects define none of the entries and
+  retain exactly 120 helpers in ``net/core/gro.c``. Fallback, non-direct
+  KASAN, and C-only retain all nineteen complete implementations and no
+  package helpers. C-only has no Rust migration object. Five receive,
+  lookup, and flush entries keep ordinary exports. All fourteen internal
+  entries, all 120 helpers, and eight controls remain unexported.
+
+  Test: Native, KASAN Native, KCSAN, and PREEMPT_RT with lockdep pass the
+  eight-case suite at SMP1 and SMP4. Fallback, C-only, and non-direct KASAN
+  pass the five common cases at SMP1 and SMP4. Common cases cover
+  initialization and cleanup, merge and list receive, real offload receive
+  and flush, fragment receive, and four-worker concurrency. Native cases
+  cover NAPI reuse, 38 injected entry and stage failures with successful
+  recovery, stage counters, and ordered receive traces. An adjacent Native
+  tree passes 42 cases across GRO aggregate state, NAPI lifecycle, network
+  receive dispatch, and SKB lifecycle. KASAN and KASAN Native pass strict
+  2048-byte package frame checks, and rebuilt objects match final objects
+  byte for byte. All 16 final startup checks reach only the expected
+  missing-root panic. Eight final builds, the object, helper, export,
+  KUnit-isolation, and disassembly audits, and all 152 entry disassemblies
+  pass.
+
+  Risk: A comparison defect can merge different devices, VLANs, MAC
+  headers, metadata, sockets, conntrack state, traffic-control extensions,
+  or PSP state. An admission defect can mix page-pool packets, accept
+  zero-copy packets, ignore flush state, exceed GRO size limits, or publish
+  a packet into a full bucket. An accounting defect can count segments
+  twice, miss a tail update, leave the wrong truesize, retain socket
+  ownership, or release a packet that is still in a fragment list. A helper
+  or fallback defect can hide an entry body, change an export class, expose
+  a control, or move GRO policy into C.
+
 Pending inventory
 -----------------
 

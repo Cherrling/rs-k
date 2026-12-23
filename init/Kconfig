@@ -4881,6 +4881,27 @@ config RUST_IPV6_ROUTE_LOOKUP_STATE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_GRO_AGGREGATE_STATE
+	bool "Rust implementation of GRO aggregate state"
+	depends on NET && RUST
+	default y
+	help
+	  Use Rust to directly define packet comparison, GRO aggregation,
+	  completion, flush, offload lookup, NAPI reuse, and fragment
+	  receive state.
+
+	  Rust owns flow comparison, merge admission, packet accounting,
+	  bucket and bitmask state, reverse completion order, normal receive
+	  batching, callback selection, and reuse policy.
+
+	  C retains packet and shared-info layouts, page and fragment
+	  storage, locks and RCU, packet copy and release primitives, callback
+	  registration, protocol callback recursion limits, hardware
+	  boundaries, and complete fallback implementations.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_SKB_LIFECYCLE
 	bool "Rust implementation of skb lifecycle"
 	depends on NET && RUST && TRACEPOINTS

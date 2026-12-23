@@ -4803,3 +4803,100 @@ unexported entries, retain exactly 72 helpers in C, retain complete
 Fallback, non-direct KASAN, and C-only implementations, and pass the symbol,
 disassembly, focused, fallback, adjacent, documentation, lint, startup,
 byte-comparison, and package gates.
+
+Native GRO aggregate state
+--------------------------
+
+:doc:`native-wave7-gro-aggregate-state` directly defines
+``__gro_flush()``, ``gro_find_receive_by_type()``,
+``gro_find_complete_by_type()``, ``gro_receive_skb()``,
+``napi_gro_frags()``, ``gro_init()``, ``gro_cleanup()``,
+``skb_gro_receive()``, ``skb_gro_receive_list()``, ``gro_complete()``,
+``__gro_flush_chain()``, ``gro_list_prepare()``,
+``gro_try_pull_from_frag0()``, ``gro_flush_oldest()``,
+``dev_gro_receive()``, ``gro_skb_finish()``, ``napi_reuse_skb()``,
+``napi_frags_finish()``, and ``napi_frags_skb()``.
+
+Rust owns flow comparison, merge admission, packet accounting, bucket and
+bitmask state, reverse completion order, normal receive batching, callback
+selection, final release selection, NAPI reuse, and fragment receive.
+``__gro_flush()``, ``gro_find_receive_by_type()``,
+``gro_find_complete_by_type()``, ``gro_receive_skb()``, and
+``napi_gro_frags()`` keep ordinary exports. Fourteen callback, merge,
+completion, and internal entries remain unexported.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - Packet, shared-info, GRO bucket, NAPI, offload, and device layouts
+     - C shared kernel layouts and retained field operations
+     - These structures contain packet ownership, fragment storage, device
+       metadata, checksum and GSO state, callback state, bucket links, and
+       NAPI handoff. Rust needs these live objects to preserve comparison,
+       merge, flush, reuse, and release semantics.
+     - object audits, merge and receive paths, fragment and flush paths,
+       concurrency, failure recovery, KASAN Native, KCSAN, PREEMPT_RT
+       lockdep, startup, and disassembly.
+   * - RCU, offload traversal, callback dispatch, list, bucket, and release
+       primitives
+     - 120 helpers in ``net/core/gro.c``
+     - Helpers retain RCU locking, offload traversal, raw indirect calls,
+       list publication, bucket bits, normal receive handoff, NAPI IDs,
+       packet release, callback fields, tracepoints, and layout access.
+       Rust owns every admission, ordering, merge, flush, rollback, and
+       completion decision. Protocol callback wrappers retain the original
+       recursion limit.
+     - receive and merge traces, failure matrix, adjacent network suites,
+       KASAN Native, KCSAN, PREEMPT_RT lockdep, and startup.
+   * - Fragment merge, NAPI reuse, Ethernet extraction, and strict frame
+       behavior
+     - Retained merge, reuse, fragment, and layout helpers
+     - Helpers retain fragment copying, stolen-head merge, linear pull,
+       reserve restoration, VLAN and timestamp reset, Ethernet type
+       translation, malformed-packet diagnostics, and final release
+       primitives. Rust selects tail, stolen-head, fragment-list, normal,
+       held, merged, consumed, or reusable paths and checks size and
+       ownership limits.
+     - merge, fragment, NAPI reuse, failure, concurrency, strict 2048-byte
+       frames, and disassembly.
+   * - Complete fallback, export metadata, KUnit harness, and isolation
+     - Complete C fallback and C-only bodies, five original export
+       declarations, nineteen direct entries, the shared KUnit harness, and
+       eight Rust controls
+     - Rust directly defines all nineteen production entries. C retains
+       complete fallback and C-only bodies with exactly 120 helpers. Six
+       original static fallback entries retain local linkage and use
+       ``noinline`` so every selected implementation remains audit-visible.
+       The export declarations remain in C metadata. Every helper and test
+       control remains unexported.
+     - eight builds, strict package frames, object and helper audits, KUnit
+       isolation, focused, fallback, adjacent, concurrency, startup, and
+       disassembly.
+
+Risk: A comparison defect can merge different devices, VLANs, MAC headers,
+metadata, sockets, conntrack state, traffic-control extensions, or PSP state.
+An admission defect can mix page-pool packets, accept zero-copy packets,
+ignore flush state, exceed GRO size limits, or publish a packet into a full
+bucket. An accounting defect can count segments twice, miss a tail update,
+leave the wrong truesize, retain socket ownership, or release a packet that
+is still in a fragment list. An offload or callback defect can enter RCU late,
+select the wrong callback, mishandle callback progress, or run callback
+recursion policy in Rust. A reuse or fragment defect can reuse a pfmemalloc
+packet, misrestore headroom, omit a slow-GRO reset, pull a malformed Ethernet
+header without rollback, lose protocol state, or free a merged packet before
+its fragment owner finishes. A helper or fallback defect can hide an entry
+body, change an export class, expose a control, or move GRO policy into C.
+
+Exit condition: Remove a row when Rust can own the named packet, GRO, NAPI,
+callback, fragment, release, or fallback primitive without an opaque
+projection or unguarded shared access. This package exits only when Native,
+KASAN Native, KCSAN, PREEMPT_RT, and Production directly define all nineteen
+entries, preserve five ordinary exports and fourteen unexported entries,
+retain exactly 120 helpers in C, retain complete Fallback, non-direct KASAN,
+and C-only implementations, and pass the symbol, disassembly, focused,
+fallback, adjacent, documentation, lint, startup, byte-comparison, and
+package gates.

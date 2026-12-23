@@ -1354,3 +1354,28 @@ Fallback, non-direct KASAN, and C-only C objects retain all thirteen complete
 implementations. C-only has no Rust migration object. The object audit
 confirms 104 non-empty entry disassemblies and eight Rust KUnit controls
 isolated to the four final KUnit builds.
+
+Native GRO aggregate state
+--------------------------
+
+:doc:`native-wave7-gro-aggregate-state` directly defines ``__gro_flush()``,
+``gro_find_receive_by_type()``, ``gro_find_complete_by_type()``,
+``gro_receive_skb()``, ``napi_gro_frags()``, ``gro_init()``,
+``gro_cleanup()``, ``skb_gro_receive()``, ``skb_gro_receive_list()``,
+``gro_complete()``, ``__gro_flush_chain()``, ``gro_list_prepare()``,
+``gro_try_pull_from_frag0()``, ``gro_flush_oldest()``,
+``dev_gro_receive()``, ``gro_skb_finish()``, ``napi_reuse_skb()``,
+``napi_frags_finish()``, and ``napi_frags_skb()``.
+
+Rust owns flow comparison, merge admission, packet accounting, bucket and
+bitmask state, reverse completion order, normal receive batching, callback
+selection, final release selection, NAPI reuse, and fragment receive. C
+retains layouts, 120 narrow helpers, original export metadata, protocol
+callback recursion limits, and complete fallback bodies.
+
+The Native, KASAN Native, KCSAN, PREEMPT_RT, and Production Rust objects
+define all nineteen entries. Their C objects define none of the entries.
+Fallback, non-direct KASAN, and C-only C objects retain all nineteen complete
+implementations. C-only has no Rust migration object. The object audit
+confirms 152 non-empty entry disassemblies and eight Rust KUnit controls
+isolated to the four final KUnit builds.
