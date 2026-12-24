@@ -396,7 +396,7 @@ timeouts, throttling, and gendisk lifecycle state.
      - Complete
    * - ``blk-mq-scheduler-state``
      - Scheduler insertion, issue, completion, and teardown state
-     - Pending
+     - Complete
    * - ``elevator-switch-state``
      - Elevator registration, selection, and switch rollback state
      - Pending

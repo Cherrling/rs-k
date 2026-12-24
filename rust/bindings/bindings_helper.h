@@ -78,6 +78,7 @@
 #include <linux/buddy-block-selection-state-rust.h>
 #include <linux/blk-mq-tag-state-rust.h>
 #include <linux/blk-mq-request-state-rust.h>
+#include <linux/blk-mq-scheduler-state-rust.h>
 #include <linux/blk-merge-state-rust.h>
 #include <linux/pageblock-migratetype-state-rust.h>
 #include <linux/page-table-map-state-rust.h>
@@ -109,6 +110,12 @@
 #ifdef CONFIG_RUST_BLOCK_MQ_REQUEST_STATE
 #include "../../block/blk.h"
 #include "../../block/blk-mq.h"
+#endif
+#ifdef CONFIG_RUST_BLOCK_MQ_SCHEDULER_STATE
+#include <linux/list_sort.h>
+#include "../../block/blk-mq-sched.h"
+#include "../../block/blk-mq-debugfs.h"
+#include "../../block/elevator.h"
 #endif
 #include <linux/network-rx-dispatch-rust.h>
 #include <linux/network-tx-qdisc-rust.h>

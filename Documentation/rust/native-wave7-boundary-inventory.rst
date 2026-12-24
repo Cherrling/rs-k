@@ -5208,3 +5208,90 @@ retain exactly 58 helpers in C, retain complete Fallback, non-direct KASAN,
 and C-only implementations, and pass the symbol, disassembly, focused,
 fallback, adjacent, documentation, lint, startup, byte-comparison,
 external-module, and package gates.
+
+Native block-mq scheduler state
+-------------------------------
+
+:doc:`native-wave7-blk-mq-scheduler-state` directly defines
+``blk_mq_sched_mark_restart_hctx()``, ``__blk_mq_sched_restart()``,
+``blk_mq_sched_dispatch_requests()``, ``blk_mq_sched_bio_merge()``,
+``blk_mq_sched_try_insert_merge()``, ``blk_mq_sched_reg_debugfs()``,
+``blk_mq_sched_unreg_debugfs()``, ``blk_mq_free_sched_tags()``,
+``blk_mq_free_sched_res()``, ``blk_mq_free_sched_res_batch()``,
+``blk_mq_free_sched_ctx_batch()``, ``blk_mq_alloc_sched_ctx_batch()``,
+``blk_mq_alloc_sched_tags()``, ``blk_mq_alloc_sched_res()``,
+``blk_mq_alloc_sched_res_batch()``, ``blk_mq_init_sched()``,
+``blk_mq_sched_free_rqs()``, and ``blk_mq_exit_sched()``.
+
+Rust owns restart publication, residual dispatch priority, scheduler and
+software-queue selection, dispatch budgets, merge admission, request and tag
+ordering, tag and resource allocation, batch rollback, debugfs ordering,
+scheduler publication, callback order, and final release. Two entries keep
+GPL-only exports. The other sixteen remain unexported.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - Request, queue, context, hardware-context, elevator, tag, list, and
+       XArray layouts
+     - C shared kernel layouts and retained field operations
+     - These structures contain scheduler callbacks, request-list ownership,
+       dispatch and software-queue selection, tag maps, batch contexts, and
+       scheduler resource records. Rust needs these live objects to preserve
+       selection, publication, rollback, and teardown order.
+     - object audits, restart and dispatch cases, merge cases, resource and
+       initialization cases, concurrency, KASAN Native, KCSAN, PREEMPT_RT
+       lockdep, startup, and disassembly.
+   * - Restart, list, context-lock, dispatch-budget, tag, stop, quiesce, and
+       dispatch-selection primitives
+     - 32 ``rust_helper_blk_mq_scheduler_*`` helpers in
+       ``block/blk-mq-sched.c``
+     - Helpers retain bit, barrier, time, and reschedule checks, list
+       operations, context selection and locks, dispatch-selection access,
+       budget acquisition and release, driver-tag lookup, stopped and
+       quiesced checks, and shared-tag classification. Rust owns every
+       priority, retry, limit, merge, budget, and selection decision.
+     - restart, residual, multi-hctx, software-queue, merge, failure
+       recovery, concurrency, KASAN Native, KCSAN, PREEMPT_RT lockdep,
+       startup, and disassembly.
+   * - Resource allocation, rollback, XArray, debugfs, and diagnostic
+       primitives
+     - 17 ``rust_helper_blk_mq_scheduler_*`` helpers
+     - Helpers retain default request depth, scheduler-tag and context
+       allocation, XArray insertion and lookup, lock assertion, once warning,
+       and debugfs locking and registration. Rust owns tag-map layout,
+       scheduler-data allocation policy, batch rollback order, callback
+       publication, debugfs order, and final release.
+     - resource, resource-batch, initialization, exit, failure recovery,
+       ordered trace, concurrency, KASAN Native, KCSAN, PREEMPT_RT lockdep,
+       and disassembly.
+   * - Complete fallback, export metadata, KUnit harness, and isolation
+     - Complete C fallback and C-only bodies, two GPL-only export
+       declarations, eighteen direct entries, and seven Rust controls
+     - Rust directly defines all eighteen production entries. C retains
+       complete fallback and C-only bodies with exactly 49 helpers. The
+       original export declarations remain in C metadata. Every helper,
+       control, and the sixteen other entries remain unexported.
+     - eight builds, strict package frames, object audits, KUnit isolation,
+       focused, fallback, adjacent, concurrency, startup, and disassembly.
+
+Risk: A layout mismatch can corrupt request lists, dispatch selection,
+context mapping, tag maps, or scheduler resource ownership. A dispatch defect
+can prioritize scheduler work over residual flushes, reuse a budget token, or
+violate software-queue round-robin order. A resource or lifecycle defect can
+leak partial tag maps, release scheduler data with the wrong type, mis-order
+batch rollback, publish a partial scheduler, or clear a live callback mapping
+too early. A helper or fallback defect can expose a boundary symbol or move
+scheduler policy into C.
+
+Exit condition: Remove a row when Rust can own its named layout, operation,
+or policy without an opaque C projection. This package exits only when
+Native, KASAN Native, KCSAN, PREEMPT_RT, and Production directly define all
+eighteen entries, preserve two GPL-only exports, retain exactly 49 helpers in
+C, retain complete Fallback, non-direct KASAN, and C-only implementations, and
+pass the symbol, disassembly, focused, fallback, adjacent, documentation,
+lint, startup, byte-comparison, external-module, and package gates.

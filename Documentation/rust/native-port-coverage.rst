@@ -15382,6 +15382,61 @@ Native block-mq request state
   accounting, lose an end-I/O owner, or release a request twice. A helper or
   fallback defect can expose a boundary symbol or move request policy into C.
 
+Native block-mq scheduler state
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-wave7-blk-mq-scheduler-state`.
+
+  Rust directly defines ``blk_mq_sched_mark_restart_hctx()``,
+  ``__blk_mq_sched_restart()``, ``blk_mq_sched_dispatch_requests()``,
+  ``blk_mq_sched_bio_merge()``, ``blk_mq_sched_try_insert_merge()``,
+  ``blk_mq_sched_reg_debugfs()``, ``blk_mq_sched_unreg_debugfs()``,
+  ``blk_mq_free_sched_tags()``, ``blk_mq_free_sched_res()``,
+  ``blk_mq_free_sched_res_batch()``, ``blk_mq_free_sched_ctx_batch()``,
+  ``blk_mq_alloc_sched_ctx_batch()``, ``blk_mq_alloc_sched_tags()``,
+  ``blk_mq_alloc_sched_res()``, ``blk_mq_alloc_sched_res_batch()``,
+  ``blk_mq_init_sched()``, ``blk_mq_sched_free_rqs()``, and
+  ``blk_mq_exit_sched()``. Rust owns restart publication, residual dispatch
+  priority, scheduler and software-queue selection, budgets, request and tag
+  ordering, merge admission, tag and resource allocation, batch rollback,
+  debugfs ordering, initialization, teardown, and final release. C retains
+  request, queue, context, hardware-context, elevator, tag, list, and XArray
+  layouts and list, lock, bit, barrier, time, tag-map, budget, callback,
+  allocator, debugfs, and invariant primitives plus complete fallback
+  implementations. This package adds 49 narrow helpers and seven Rust KUnit
+  controls.
+
+  Native, KASAN Native, KCSAN, PREEMPT_RT, and Production Rust objects define
+  all eighteen production entries. Their C objects define none of those
+  entries and retain exactly 49 helpers. Fallback, non-direct KASAN, and
+  C-only retain all eighteen complete implementations and no package helper,
+  and C-only has no Rust migration object. Two entries keep GPL-only exports.
+  The other sixteen entries, all helpers, and all controls remain unexported.
+
+  Test: Eight final ``LLVM=1 W=1`` builds pass without compiler diagnostics.
+  Native, KASAN Native, KCSAN, and PREEMPT_RT pass twelve cases at SMP1 and
+  SMP4. Auxiliary Fallback, C-only, and KASAN test trees pass ten common cases
+  at SMP1 and SMP4. The 14 focused runs select 156 cases, pass 149 cases, and
+  skip seven expected SMP1 concurrency cases. All 16 startup checks reach
+  only the expected missing-root panic. Adjacent ``blk_mq_tag_state``,
+  ``blk_mq_request_state``, and ``block_request_queue_state`` suites pass
+  9 of 9, 8 of 8, and 4 of 4 cases. KASAN, KASAN Native, and the KASAN test
+  tree pass strict 2048-byte frame checks with eight byte-identical objects.
+  The object audit confirms 144 entry instances and 11071 combined
+  disassembled instructions. Every formal ``vmlinux.symvers`` retains the
+  two selected GPL-only exports. The GPL external module resolves both exports
+  and loads with status zero in Production SMP4. Proprietary and unexported
+  entry probes are rejected, along with all 49 helper and seven control
+  probes. Clippy, Rustdoc, focused Sphinx, strict checkpatch,
+  ``git diff --check``, and seven negative package gates pass.
+
+  Risk: A dispatch defect can prioritize scheduler work over residual flushes,
+  reuse a budget token, dispatch an unbounded batch, or violate software-queue
+  round-robin order. A resource defect can leak partial tag maps, release
+  scheduler data with the wrong type, mis-order batch rollback, or publish a
+  partial scheduler. A helper or fallback defect can expose a boundary symbol
+  or move scheduler policy into C.
+
 Pending inventory
 -----------------
 

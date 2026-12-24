@@ -6000,6 +6000,29 @@ config RUST_BLOCK_MQ_REQUEST_STATE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_BLOCK_MQ_SCHEDULER_STATE
+	bool "Rust implementation of block-mq scheduler state"
+	depends on RUST && BLOCK
+	depends on RUST_BLOCK_MQ_REQUEST_STATE
+	default y
+	help
+	  Use Rust to directly define block-mq scheduler restart, dispatch,
+	  merge admission, resource allocation, batch rollback,
+	  initialization, teardown, and debugfs state.
+
+	  Rust owns scheduler and software-queue dispatch selection, dispatch
+	  budgets, request and tag ordering, merge admission, tag-map
+	  allocation and rollback, scheduler data and resource publication,
+	  per-hardware cleanup, and final scheduler release.
+
+	  C retains request, queue, context, hardware-context, elevator, tag,
+	  list, and XArray layouts; list, lock, bit, memory-barrier, time,
+	  tag-map, budget, callback, allocator, debugfs, and diagnostic
+	  primitives; and complete fallback implementations.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_NETLINK_MESSAGE_STATE
 	bool "Rust implementation of netlink message state"
 	depends on RUST && NET

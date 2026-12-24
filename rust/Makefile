@@ -2133,6 +2133,31 @@ rust_unexported_symbols := \
 	rust_blk_mq_request_state_test_fail_next \
 	rust_blk_mq_request_state_test_trace_count \
 	rust_blk_mq_request_state_test_trace_at \
+	blk_mq_sched_mark_restart_hctx \
+	__blk_mq_sched_restart \
+	blk_mq_sched_dispatch_requests \
+	blk_mq_sched_bio_merge \
+	blk_mq_sched_try_insert_merge \
+	blk_mq_sched_reg_debugfs \
+	blk_mq_sched_unreg_debugfs \
+	blk_mq_free_sched_tags \
+	blk_mq_free_sched_res \
+	blk_mq_free_sched_res_batch \
+	blk_mq_free_sched_ctx_batch \
+	blk_mq_alloc_sched_ctx_batch \
+	blk_mq_alloc_sched_tags \
+	blk_mq_alloc_sched_res \
+	blk_mq_alloc_sched_res_batch \
+	blk_mq_init_sched \
+	blk_mq_sched_free_rqs \
+	blk_mq_exit_sched \
+	rust_blk_mq_scheduler_state_test_reset \
+	rust_blk_mq_scheduler_state_test_capture \
+	rust_blk_mq_scheduler_state_test_count \
+	rust_blk_mq_scheduler_state_test_failure_count \
+	rust_blk_mq_scheduler_state_test_fail_next \
+	rust_blk_mq_scheduler_state_test_trace_count \
+	rust_blk_mq_scheduler_state_test_trace_at \
 	finish_writeback_work \
 	get_next_work_item \
 	wb_do_writeback \

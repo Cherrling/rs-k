@@ -4724,11 +4724,13 @@ F:	Documentation/ABI/stable/sysfs-block
 F:	Documentation/block/
 F:	Documentation/rust/native-bio-block-lifecycle.rst
 F:	Documentation/rust/native-wave7-blk-mq-request-state.rst
+F:	Documentation/rust/native-wave7-blk-mq-scheduler-state.rst
 F:	block/
 F:	drivers/block/
 F:	include/linux/bio-block-lifecycle-rust.h
 F:	include/linux/bio.h
 F:	include/linux/blk-mq-request-state-rust.h
+F:	include/linux/blk-mq-scheduler-state-rust.h
 F:	include/linux/blk*
 F:	include/uapi/linux/blk*
 F:	include/uapi/linux/ioprio.h
@@ -4736,8 +4738,10 @@ F:	kernel/trace/blktrace.c
 F:	lib/sbitmap.c
 F:	lib/tests/bio_block_lifecycle_kunit.c
 F:	lib/tests/test_blk_mq_request_state.c
+F:	lib/tests/test_blk_mq_scheduler_state.c
 F:	rust/kernel/bio_block_lifecycle.rs
 F:	rust/kernel/blk_mq_request_state.rs
+F:	rust/kernel/blk_mq_scheduler_state.rs
 
 BLOCK LAYER DEVICE DRIVER API [RUST]
 M:	Andreas Hindborg <a.hindborg@kernel.org>
@@ -24782,6 +24786,7 @@ F:	Documentation/rust/native-wave6-vmalloc-space-state.rst
 F:	Documentation/rust/native-wave6-writeback-io-state.rst
 F:	Documentation/rust/native-wave6-zone-watermark-state.rst
 F:	Documentation/rust/native-wave7-blk-mq-request-state.rst
+F:	Documentation/rust/native-wave7-blk-mq-scheduler-state.rst
 F:	Documentation/rust/native-wave7-cgroup-release-state.rst
 F:	Documentation/rust/native-wave7-cpu-hotplug-state.rst
 F:	Documentation/rust/native-wave7-cgroup-task-migration-state.rst
@@ -24825,6 +24830,7 @@ F:	include/linux/bio-split-state-rust.h
 F:	include/linux/bio-vector-state-rust.h
 F:	include/linux/blk-merge-state-rust.h
 F:	include/linux/blk-mq-request-state-rust.h
+F:	include/linux/blk-mq-scheduler-state-rust.h
 F:	include/linux/blk-mq-tag-state-rust.h
 F:	include/linux/btree-rust.h
 F:	include/linux/buddy-block-selection-state-rust.h
@@ -25003,6 +25009,7 @@ F:	lib/tests/gso_segment_state_kunit.c
 F:	lib/tests/ipv4_route_lookup_state_kunit.c
 F:	lib/tests/ipv6_route_lookup_state_kunit.c
 F:	lib/tests/test_blk_mq_request_state.c
+F:	lib/tests/test_blk_mq_scheduler_state.c
 F:	lib/tests/netfilter_conntrack_state_kunit.c
 F:	lib/tests/netfilter_verdict_state_kunit.c
 F:	lib/tests/poll_select_state_kunit.c
@@ -25153,6 +25160,7 @@ F:	rust/kernel/bio_request_state.rs
 F:	rust/kernel/bio_split_state.rs
 F:	rust/kernel/bio_vector_state.rs
 F:	rust/kernel/blk_mq_request_state.rs
+F:	rust/kernel/blk_mq_scheduler_state.rs
 F:	rust/kernel/blk_mq_tag_state.rs
 F:	rust/kernel/buddy_block_selection_state.rs
 F:	rust/kernel/btree.rs

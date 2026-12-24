@@ -1469,3 +1469,32 @@ implementations. C-only has no Rust migration object. The object audit
 confirms 64 non-empty entry disassemblies with 8054 combined instructions,
 five unexported internal bridges, and seven Rust KUnit controls isolated to
 the four final KUnit builds.
+
+Native block-mq scheduler state
+-------------------------------
+
+:doc:`native-wave7-blk-mq-scheduler-state` directly defines
+``blk_mq_sched_mark_restart_hctx()``, ``__blk_mq_sched_restart()``,
+``blk_mq_sched_dispatch_requests()``, ``blk_mq_sched_bio_merge()``,
+``blk_mq_sched_try_insert_merge()``, ``blk_mq_sched_reg_debugfs()``,
+``blk_mq_sched_unreg_debugfs()``, ``blk_mq_free_sched_tags()``,
+``blk_mq_free_sched_res()``, ``blk_mq_free_sched_res_batch()``,
+``blk_mq_free_sched_ctx_batch()``, ``blk_mq_alloc_sched_ctx_batch()``,
+``blk_mq_alloc_sched_tags()``, ``blk_mq_alloc_sched_res()``,
+``blk_mq_alloc_sched_res_batch()``, ``blk_mq_init_sched()``,
+``blk_mq_sched_free_rqs()``, and ``blk_mq_exit_sched()``.
+
+Rust owns restart publication, residual dispatch priority, scheduler and
+software-queue selection, dispatch budgets, merge admission, request and tag
+ordering, tag and resource allocation, batch rollback, debugfs ordering,
+initialization, teardown, and final release. C retains layouts, 49 narrow
+helpers, list, lock, bit, barrier, time, tag-map, budget, callback, allocator,
+debugfs, and invariant primitives, original export metadata, and complete
+fallback bodies.
+
+The Native, KASAN Native, KCSAN, PREEMPT_RT, and Production Rust objects
+define all eighteen production entries. Their C objects define none of the
+entries. Fallback, non-direct KASAN, and C-only retain all eighteen complete
+implementations. C-only has no Rust migration object. The object audit
+confirms 144 non-empty entry disassemblies with 11071 combined instructions
+and seven Rust KUnit controls isolated to the four final KUnit builds.

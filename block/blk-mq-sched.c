@@ -15,10 +15,298 @@
 #include "blk-mq-debugfs.h"
 #include "blk-mq-sched.h"
 #include "blk-wbt.h"
+#include <linux/blk-mq-scheduler-state-rust.h>
+
+#ifdef CONFIG_RUST_BLOCK_MQ_SCHEDULER_STATE
+
+bool rust_helper_blk_mq_scheduler_test_hctx_state(struct blk_mq_hw_ctx *hctx,
+						  unsigned int state)
+{
+	return test_bit(state, &hctx->state);
+}
+
+void rust_helper_blk_mq_scheduler_set_hctx_state(struct blk_mq_hw_ctx *hctx,
+						 unsigned int state)
+{
+	set_bit(state, &hctx->state);
+}
+
+void rust_helper_blk_mq_scheduler_clear_hctx_state(struct blk_mq_hw_ctx *hctx,
+						   unsigned int state)
+{
+	clear_bit(state, &hctx->state);
+}
+
+void rust_helper_blk_mq_scheduler_set_elevator_flag(struct elevator_queue *eq,
+						    unsigned int flag)
+{
+	set_bit(flag, &eq->flags);
+}
+
+void rust_helper_blk_mq_scheduler_memory_barrier(void)
+{
+	/*
+	 * Pair scheduler restart state with hardware dispatch inspection.
+	 */
+	smp_mb();
+}
+
+unsigned long rust_helper_blk_mq_scheduler_jiffies_now(void)
+{
+	return jiffies;
+}
+
+bool rust_helper_blk_mq_scheduler_time_is_before_jiffies(unsigned long when)
+{
+	return time_is_before_jiffies(when);
+}
+
+bool rust_helper_blk_mq_scheduler_need_resched(void)
+{
+	return need_resched();
+}
+
+void rust_helper_blk_mq_scheduler_list_init(struct list_head *list)
+{
+	INIT_LIST_HEAD(list);
+}
+
+bool rust_helper_blk_mq_scheduler_list_empty(const struct list_head *list)
+{
+	return list_empty(list);
+}
+
+bool rust_helper_blk_mq_scheduler_list_empty_careful(
+	const struct list_head *list)
+{
+	return list_empty_careful(list);
+}
+
+struct request *
+rust_helper_blk_mq_scheduler_list_first_request(const struct list_head *list)
+{
+	return list_first_entry(list, struct request, queuelist);
+}
+
+struct request *rust_helper_blk_mq_scheduler_request_from_queuelist(
+	const struct list_head *node)
+{
+	return list_entry(node, struct request, queuelist);
+}
+
+struct request_queue *
+rust_helper_blk_mq_scheduler_queue_from_tag_list(const struct list_head *node)
+{
+	return list_entry(node, struct request_queue, tag_set_list);
+}
+
+void rust_helper_blk_mq_scheduler_list_add_tail_request(struct list_head *list,
+							struct request *rq)
+{
+	list_add_tail(&rq->queuelist, list);
+}
+
+void rust_helper_blk_mq_scheduler_list_add_head_request(struct list_head *list,
+							struct request *rq)
+{
+	list_add(&rq->queuelist, list);
+}
+
+void rust_helper_blk_mq_scheduler_list_cut_before(struct list_head *list,
+						  struct list_head *head,
+						  struct list_head *cut)
+{
+	list_cut_before(list, head, cut);
+}
+
+void rust_helper_blk_mq_scheduler_list_splice_tail_init(struct list_head *list,
+							struct list_head *head)
+{
+	list_splice_tail_init(list, head);
+}
+
+void rust_helper_blk_mq_scheduler_list_splice_init(struct list_head *list,
+						   struct list_head *head)
+{
+	list_splice_init(list, head);
+}
+
+struct blk_mq_ctx *rust_helper_blk_mq_scheduler_get_ctx(struct request_queue *q)
+{
+	return per_cpu_ptr(q->queue_ctx, raw_smp_processor_id());
+}
+
+struct blk_mq_hw_ctx *
+rust_helper_blk_mq_scheduler_map_queue(blk_opf_t opf, struct blk_mq_ctx *ctx)
+{
+	return blk_mq_map_queue(opf, ctx);
+}
+
+void rust_helper_blk_mq_scheduler_lock_ctx(struct blk_mq_ctx *ctx)
+{
+	spin_lock(&ctx->lock);
+}
+
+void rust_helper_blk_mq_scheduler_unlock_ctx(struct blk_mq_ctx *ctx)
+{
+	spin_unlock(&ctx->lock);
+}
+
+void rust_helper_blk_mq_scheduler_lock_hctx(struct blk_mq_hw_ctx *hctx)
+{
+	spin_lock(&hctx->lock);
+}
+
+void rust_helper_blk_mq_scheduler_unlock_hctx(struct blk_mq_hw_ctx *hctx)
+{
+	spin_unlock(&hctx->lock);
+}
+
+struct blk_mq_ctx *rust_helper_blk_mq_scheduler_read_dispatch_from(
+	const struct blk_mq_hw_ctx *hctx)
+{
+	return READ_ONCE(hctx->dispatch_from);
+}
+
+void rust_helper_blk_mq_scheduler_write_dispatch_from(
+	struct blk_mq_hw_ctx *hctx, struct blk_mq_ctx *ctx)
+{
+	WRITE_ONCE(hctx->dispatch_from, ctx);
+}
+
+int rust_helper_blk_mq_scheduler_get_dispatch_budget(struct request_queue *q)
+{
+	return blk_mq_get_dispatch_budget(q);
+}
+
+void rust_helper_blk_mq_scheduler_put_dispatch_budget(struct request_queue *q,
+						      int token)
+{
+	blk_mq_put_dispatch_budget(q, token);
+}
+
+void rust_helper_blk_mq_scheduler_set_rq_budget_token(struct request *rq,
+						      int token)
+{
+	blk_mq_set_rq_budget_token(rq, token);
+}
+
+bool rust_helper_blk_mq_scheduler_get_driver_tag(struct request *rq)
+{
+	return blk_mq_get_driver_tag(rq);
+}
+
+bool rust_helper_blk_mq_scheduler_hctx_stopped(struct blk_mq_hw_ctx *hctx)
+{
+	return blk_mq_hctx_stopped(hctx);
+}
+
+bool rust_helper_blk_mq_scheduler_queue_quiesced(struct request_queue *q)
+{
+	return blk_queue_quiesced(q);
+}
+
+bool rust_helper_blk_mq_scheduler_shared_tags(unsigned int flags)
+{
+	return blk_mq_is_shared_tags(flags);
+}
+
+unsigned int
+rust_helper_blk_mq_scheduler_default_nr_requests(struct blk_mq_tag_set *set)
+{
+	return blk_mq_default_nr_requests(set);
+}
+
+struct elevator_tags *
+rust_helper_blk_mq_scheduler_alloc_elevator_tags(unsigned int nr_tags)
+{
+	gfp_t gfp = GFP_NOIO | __GFP_ZERO | __GFP_NOWARN | __GFP_NORETRY;
+	struct elevator_tags *et;
+
+	et = kmalloc_flex(*et, tags, nr_tags, gfp);
+	return et;
+}
+
+struct elv_change_ctx *rust_helper_blk_mq_scheduler_alloc_elv_change_ctx(void)
+{
+	return kzalloc_obj(struct elv_change_ctx);
+}
+
+int rust_helper_blk_mq_scheduler_xa_insert(struct xarray *xa,
+					   unsigned long index, void *entry)
+{
+	return xa_insert(xa, index, entry, GFP_KERNEL);
+}
+
+void *rust_helper_blk_mq_scheduler_xa_find_present(struct xarray *xa,
+						   unsigned long *index)
+{
+	return xa_find(xa, index, ULONG_MAX, XA_PRESENT);
+}
+
+void rust_helper_blk_mq_scheduler_assert_update_nr_hwq_lock(
+	struct blk_mq_tag_set *set)
+{
+	lockdep_assert_held_write(&set->update_nr_hwq_lock);
+}
+
+void rust_helper_blk_mq_scheduler_warn_once(bool condition)
+{
+	WARN_ON_ONCE(condition);
+}
+
+unsigned int rust_helper_blk_mq_scheduler_debugfs_lock(struct request_queue *q)
+{
+	return blk_debugfs_lock(q);
+}
+
+void rust_helper_blk_mq_scheduler_debugfs_unlock(struct request_queue *q,
+						 unsigned int memflags)
+{
+	blk_debugfs_unlock(q, memflags);
+}
+
+void rust_helper_blk_mq_scheduler_debugfs_lock_nomemsave(struct request_queue *q)
+{
+	blk_debugfs_lock_nomemsave(q);
+}
+
+void rust_helper_blk_mq_scheduler_debugfs_unlock_nomemrestore(
+	struct request_queue *q)
+{
+	blk_debugfs_unlock_nomemrestore(q);
+}
+
+void rust_helper_blk_mq_scheduler_debugfs_register_sched(struct request_queue *q)
+{
+	blk_mq_debugfs_register_sched(q);
+}
+
+void rust_helper_blk_mq_scheduler_debugfs_register_sched_hctx(
+	struct request_queue *q, struct blk_mq_hw_ctx *hctx)
+{
+	blk_mq_debugfs_register_sched_hctx(q, hctx);
+}
+
+void rust_helper_blk_mq_scheduler_debugfs_unregister_sched(
+	struct request_queue *q)
+{
+	blk_mq_debugfs_unregister_sched(q);
+}
+
+void rust_helper_blk_mq_scheduler_debugfs_unregister_sched_hctx(
+	struct blk_mq_hw_ctx *hctx)
+{
+	blk_mq_debugfs_unregister_sched_hctx(hctx);
+}
+
+#endif /* CONFIG_RUST_BLOCK_MQ_SCHEDULER_STATE */
 
 /*
  * Mark a hardware queue as needing a restart.
  */
+#ifndef CONFIG_RUST_BLOCK_MQ_SCHEDULER_STATE
+
 void blk_mq_sched_mark_restart_hctx(struct blk_mq_hw_ctx *hctx)
 {
 	if (test_bit(BLK_MQ_S_SCHED_RESTART, &hctx->state))
@@ -26,7 +314,10 @@ void blk_mq_sched_mark_restart_hctx(struct blk_mq_hw_ctx *hctx)
 
 	set_bit(BLK_MQ_S_SCHED_RESTART, &hctx->state);
 }
+#endif /* CONFIG_RUST_BLOCK_MQ_SCHEDULER_STATE */
 EXPORT_SYMBOL_GPL(blk_mq_sched_mark_restart_hctx);
+
+#ifndef CONFIG_RUST_BLOCK_MQ_SCHEDULER_STATE
 
 void __blk_mq_sched_restart(struct blk_mq_hw_ctx *hctx)
 {
@@ -313,6 +604,9 @@ static int __blk_mq_sched_dispatch_requests(struct blk_mq_hw_ctx *hctx)
 	blk_mq_dispatch_rq_list(hctx, &rq_list, true);
 	return 0;
 }
+#endif /* CONFIG_RUST_BLOCK_MQ_SCHEDULER_STATE */
+
+#ifndef CONFIG_RUST_BLOCK_MQ_SCHEDULER_STATE
 
 void blk_mq_sched_dispatch_requests(struct blk_mq_hw_ctx *hctx)
 {
@@ -331,6 +625,9 @@ void blk_mq_sched_dispatch_requests(struct blk_mq_hw_ctx *hctx)
 			blk_mq_run_hw_queue(hctx, true);
 	}
 }
+#endif /* CONFIG_RUST_BLOCK_MQ_SCHEDULER_STATE */
+
+#ifndef CONFIG_RUST_BLOCK_MQ_SCHEDULER_STATE
 
 bool blk_mq_sched_bio_merge(struct request_queue *q, struct bio *bio,
 		unsigned int nr_segs)
@@ -366,15 +663,21 @@ bool blk_mq_sched_bio_merge(struct request_queue *q, struct bio *bio,
 out_put:
 	return ret;
 }
+#endif /* CONFIG_RUST_BLOCK_MQ_SCHEDULER_STATE */
+
+#ifndef CONFIG_RUST_BLOCK_MQ_SCHEDULER_STATE
 
 bool blk_mq_sched_try_insert_merge(struct request_queue *q, struct request *rq,
 				   struct list_head *free)
 {
 	return rq_mergeable(rq) && elv_attempt_insert_merge(q, rq, free);
 }
+#endif /* CONFIG_RUST_BLOCK_MQ_SCHEDULER_STATE */
 EXPORT_SYMBOL_GPL(blk_mq_sched_try_insert_merge);
 
 /* called in queue's release handler, tagset has gone away */
+#ifndef CONFIG_RUST_BLOCK_MQ_SCHEDULER_STATE
+
 static void blk_mq_sched_tags_teardown(struct request_queue *q, unsigned int flags)
 {
 	struct blk_mq_hw_ctx *hctx;
@@ -386,6 +689,9 @@ static void blk_mq_sched_tags_teardown(struct request_queue *q, unsigned int fla
 	if (blk_mq_is_shared_tags(flags))
 		q->sched_shared_tags = NULL;
 }
+#endif /* CONFIG_RUST_BLOCK_MQ_SCHEDULER_STATE */
+
+#ifndef CONFIG_RUST_BLOCK_MQ_SCHEDULER_STATE
 
 void blk_mq_sched_reg_debugfs(struct request_queue *q)
 {
@@ -411,6 +717,9 @@ void blk_mq_sched_unreg_debugfs(struct request_queue *q)
 	blk_mq_debugfs_unregister_sched(q);
 	blk_debugfs_unlock_nomemrestore(q);
 }
+#endif /* CONFIG_RUST_BLOCK_MQ_SCHEDULER_STATE */
+
+#ifndef CONFIG_RUST_BLOCK_MQ_SCHEDULER_STATE
 
 void blk_mq_free_sched_tags(struct elevator_tags *et,
 		struct blk_mq_tag_set *set)
@@ -704,3 +1013,4 @@ void blk_mq_exit_sched(struct request_queue *q, struct elevator_queue *e)
 	set_bit(ELEVATOR_FLAG_DYING, &q->elevator->flags);
 	q->elevator = NULL;
 }
+#endif /* CONFIG_RUST_BLOCK_MQ_SCHEDULER_STATE */
