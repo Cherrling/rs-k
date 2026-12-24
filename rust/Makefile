@@ -2158,6 +2158,28 @@ rust_unexported_symbols := \
 	rust_blk_mq_scheduler_state_test_fail_next \
 	rust_blk_mq_scheduler_state_test_trace_count \
 	rust_blk_mq_scheduler_state_test_trace_at \
+	elevator_alloc \
+	elv_update_nr_hw_queues \
+	elevator_set_default \
+	elevator_set_none \
+	elv_iosched_store \
+	elv_iosched_show \
+	rust_elevator_release \
+	rust_elevator_attr_show \
+	rust_elevator_attr_store \
+	rust_elevator_switch_state_test_reset \
+	rust_elevator_switch_state_test_capture \
+	rust_elevator_switch_state_test_count \
+	rust_elevator_switch_state_test_failure_count \
+	rust_elevator_switch_state_test_fail_next \
+	rust_elevator_switch_state_test_set_result \
+	rust_elevator_switch_state_test_trace_count \
+	rust_elevator_switch_state_test_trace_at \
+	rust_elevator_switch_state_test_change \
+	rust_elevator_switch_state_test_switch \
+	rust_elevator_switch_state_test_change_done \
+	rust_elevator_switch_state_test_register_queue \
+	rust_elevator_switch_state_test_unregister_queue \
 	finish_writeback_work \
 	get_next_work_item \
 	wb_do_writeback \
@@ -4640,6 +4662,12 @@ rust_unexported_symbols += \
 	rust_socket_cgroup_test_count \
 	rust_socket_cgroup_test_trace_count \
 	rust_socket_cgroup_test_trace_at
+
+# Preserve the module-restricted GPL metadata of native elevator-registration
+# entries.
+rust_c_gpl_exports += \
+	elv_register \
+	elv_unregister
 
 # Preserve the module-restricted GPL metadata of the native NUMA lookup.
 rust_c_gpl_exports += \

@@ -5295,3 +5295,86 @@ eighteen entries, preserve two GPL-only exports, retain exactly 49 helpers in
 C, retain complete Fallback, non-direct KASAN, and C-only implementations, and
 pass the symbol, disassembly, focused, fallback, adjacent, documentation,
 lint, startup, byte-comparison, external-module, and package gates.
+
+Native elevator switch state
+----------------------------
+
+:doc:`native-wave7-elevator-switch-state` directly defines
+``elv_register()``, ``elv_unregister()``, ``elevator_alloc()``,
+``elv_update_nr_hw_queues()``, ``elevator_set_default()``,
+``elevator_set_none()``, ``elv_iosched_store()``, and
+``elv_iosched_show()``.
+
+Rust owns registry lookup and duplicate admission, object initialization,
+sysfs selection, module-reference handoff, the two-stage switch, scheduler
+publication, old and new ownership, rollback, and final release. Rust also
+defines three unexported callbacks used by retained kobject and sysfs
+metadata. Two entries keep GPL-only exports. The other six remain
+unexported.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - Request queue, tag set, gendisk, elevator, resource, ``io_cq``, list,
+       kobject, type, attribute, sysfs-entry, mutex, and slab-cache layouts
+     - C shared kernel layouts and retained field operations
+     - These objects store scheduler names, callbacks, resource ownership,
+       lock state, kobject and sysfs metadata, and queue flags. Rust needs
+       them to preserve selection, publication, rollback, and release order.
+     - object audits, allocation, registry, switch, rollback, queue-count,
+       concurrency, KASAN Native, KCSAN, PREEMPT_RT lockdep, startup, and
+       disassembly.
+   * - Registry, object-layout, allocation, embedding, and flag primitives
+     - 19 ``rust_helper_elevator_switch_*`` helpers in ``block/elevator.c``
+     - Helpers retain registry storage and list nodes, type references,
+       elevator storage, kobject-type selection, sysfs-mutex and hash
+       initialization, embedded object recovery, and flag storage. Rust owns
+       duplicate, reference, allocation, embedding, and lifetime policy.
+     - registry, allocation, switch, failure, rollback, update, concurrency,
+       KASAN Native, KCSAN, PREEMPT_RT lockdep, startup, and disassembly.
+   * - Lock, queue-lifecycle, cache, registration, module, trace, output, and
+       callback primitives
+     - 25 ``rust_helper_elevator_switch_*`` helpers plus three internal Rust
+       callbacks
+     - Helpers retain lock assertions, I/O-context clearing, conditional
+       warnings, queue freeze state and flags, shared cache size and
+       alignment, cache and kobject registration ABI, attribute creation,
+       module requests, name copy and strip, trace, warning, and sysfs output.
+       The retained C kobject and sysfs metadata enters the three Rust
+       callbacks. Rust owns validation, selection, publication, callback
+       admission, and cleanup order.
+     - registration cache, sysfs output, store errors, trace, callback,
+       rollback, failure recovery, concurrency, KASAN Native, KCSAN,
+       PREEMPT_RT lockdep, startup, and disassembly.
+   * - Complete fallback, export metadata, KUnit harness, and isolation
+     - Complete C fallback and C-only bodies, two GPL-only export
+       declarations, eight direct entries, three callbacks, 44 helpers, and
+       13 Rust controls
+     - Rust directly defines all eight production entries and owns the named
+       state machines. C retains complete fallback and C-only bodies with
+       exactly 44 helpers. The original export declarations remain in C
+       metadata. Every callback, helper, control, and the six other entries
+       remain unexported.
+     - eight builds, strict package frames, object audits, KUnit isolation,
+       focused, fallback, adjacent, concurrency, startup, and disassembly.
+
+Risk: A layout mismatch can corrupt queue flags, scheduler callback state,
+kobject and sysfs storage, type references, or resource ownership. A
+registration defect can admit a duplicate name, leak an ``io_cq`` cache, or
+retire a cache too early. A switch defect can publish a partial scheduler,
+free old and new resources under the wrong owner, or release a type reference
+twice. A helper or fallback defect can expose a boundary symbol or move
+elevator policy into C.
+
+Exit condition: Remove a row when Rust can own its named layout, operation,
+or policy without an opaque C projection. This package exits only when
+Native, KASAN Native, KCSAN, PREEMPT_RT, and Production directly define all
+eight entries and three internal callbacks, preserve two GPL-only exports,
+retain exactly 44 helpers in C, retain complete Fallback, non-direct KASAN,
+and C-only implementations, and pass the symbol, disassembly, focused,
+fallback, adjacent, documentation, lint, startup, byte-comparison,
+external-module, and package gates.

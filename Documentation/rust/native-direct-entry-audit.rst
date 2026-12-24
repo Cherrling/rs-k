@@ -1498,3 +1498,30 @@ entries. Fallback, non-direct KASAN, and C-only retain all eighteen complete
 implementations. C-only has no Rust migration object. The object audit
 confirms 144 non-empty entry disassemblies with 11071 combined instructions
 and seven Rust KUnit controls isolated to the four final KUnit builds.
+
+Native elevator switch state
+----------------------------
+
+:doc:`native-wave7-elevator-switch-state` directly defines
+``elv_register()``, ``elv_unregister()``, ``elevator_alloc()``,
+``elv_update_nr_hw_queues()``, ``elevator_set_default()``,
+``elevator_set_none()``, ``elv_iosched_store()``, and
+``elv_iosched_show()``.
+
+Rust owns registry lookup and duplicate admission, object initialization,
+sysfs selection, module-reference handoff, the two-stage switch, scheduler
+publication, old and new ownership, rollback, and final release. It also
+defines three unexported callbacks used by retained kobject and sysfs
+metadata. C retains layouts, 44 narrow helpers, registry and queue storage,
+lock, bit, module, kobject, sysfs, allocator, cache, RCU, output, and
+diagnostic primitives, original export metadata, and complete fallback
+bodies.
+
+The Native, KASAN Native, KCSAN, PREEMPT_RT, and Production Rust objects
+define all eight production entries and the three internal callbacks. Their C
+objects define none of the production entries, callbacks, or helpers.
+Fallback, non-direct KASAN, and C-only retain all eight complete
+implementations. C-only has no Rust migration object. The object audit
+confirms 64 non-empty entry disassemblies with 7011 combined instructions,
+15 internal callback definitions, 44 helpers in each of the five direct C
+classes, and 13 Rust KUnit controls isolated to the four final KUnit builds.

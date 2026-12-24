@@ -399,7 +399,7 @@ timeouts, throttling, and gendisk lifecycle state.
      - Complete
    * - ``elevator-switch-state``
      - Elevator registration, selection, and switch rollback state
-     - Pending
+     - Complete
    * - ``request-timeout-state``
      - Request timeout dispatch, reset, and abort state
      - Pending

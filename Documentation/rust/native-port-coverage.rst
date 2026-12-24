@@ -15437,6 +15437,59 @@ Native block-mq scheduler state
   partial scheduler. A helper or fallback defect can expose a boundary symbol
   or move scheduler policy into C.
 
+Native elevator switch state
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-wave7-elevator-switch-state`.
+
+  Rust directly defines ``elv_register()``, ``elv_unregister()``,
+  ``elevator_alloc()``, ``elv_update_nr_hw_queues()``,
+  ``elevator_set_default()``, ``elevator_set_none()``,
+  ``elv_iosched_store()``, and ``elv_iosched_show()``. Rust owns registry
+  lookup and duplicate admission, object initialization, sysfs selection,
+  module-reference handoff, the two-stage switch, scheduler publication, old
+  and new ownership, rollback, and final release. It also defines three
+  unexported internal callbacks used by retained kobject and sysfs metadata.
+  C retains request, queue, tag-set, gendisk, elevator, resource, ``io_cq``,
+  list, kobject, attribute, and sysfs-entry layouts and registry, lock, bit,
+  module, kobject, sysfs, allocator, cache, RCU, output, and diagnostic
+  primitives plus complete fallback implementations. This package adds 44
+  narrow helpers, three internal callbacks, and 13 Rust KUnit controls.
+
+  Native, KASAN Native, KCSAN, PREEMPT_RT, and Production Rust objects define
+  all eight production entries and three internal callbacks. Their C objects
+  define none of those entries or callbacks and retain exactly 44 helpers.
+  Fallback, non-direct KASAN, and C-only retain all eight complete
+  implementations and no package helper, callback, or control. C-only has no
+  Rust migration object. Two entries keep GPL-only exports. The other six
+  entries, all callbacks, helpers, and controls remain unexported.
+
+  Test: Eight final ``LLVM=1 W=1`` builds pass without compiler diagnostics.
+  Native, KASAN Native, KCSAN, and PREEMPT_RT pass 16 cases at SMP1 and SMP4.
+  Auxiliary Fallback, C-only, and KASAN test trees pass six common cases at
+  SMP1 and SMP4. The 14 focused runs select 164 cases, pass 157 cases, and
+  skip seven expected SMP1 concurrency cases. All 16 startup checks reach
+  only the expected missing-root panic. Adjacent ``blk_mq_scheduler_state``,
+  ``blk_mq_request_state``, and ``block_request_queue_state`` suites pass
+  12 of 12, 8 of 8, and 4 of 4 cases. KASAN, KASAN Native, and the KASAN test
+  tree pass strict 2048-byte frame checks with eight byte-identical objects.
+  The object audit confirms 64 production-entry instances with 7011 combined
+  disassembled instructions, 15 callback instances, 220 helper instances, and
+  52 isolated control instances. Every formal ``vmlinux.symvers``
+  retains the two selected GPL-only exports. The GPL external module resolves
+  both exports and loads with status zero in Production SMP4. Proprietary and
+  unexported entry probes are rejected, along with all three callback, 44
+  helper, and 13 control probes. Clippy, Rustdoc, focused Sphinx, strict
+  checkpatch, ``git diff --check``, and seven negative package gates pass.
+
+  Risk: A registration defect can admit a duplicate name, leak an ``io_cq``
+  cache, or retire an RCU-managed cache too early. A switch defect can
+  publish a partial scheduler, free old and new resources under the wrong
+  owner, or restore queue protection before publication finishes. A show or
+  callback defect can violate sysfs lock, dying-state, output, or
+  missing-callback order. A helper or fallback defect can expose a boundary
+  symbol or move elevator policy into C.
+
 Pending inventory
 -----------------
 

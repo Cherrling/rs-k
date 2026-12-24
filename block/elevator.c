@@ -39,6 +39,7 @@
 #include <trace/events/block.h>
 
 #include <linux/blk-merge-state-rust.h>
+#include <linux/elevator-switch-state-rust.h>
 
 #include "elevator.h"
 #include "blk.h"
@@ -95,6 +96,8 @@ EXPORT_SYMBOL(elv_bio_merge_ok);
  *
  * Return true if the elevator @e's name or alias matches @name.
  */
+#ifndef CONFIG_RUST_ELEVATOR_SWITCH_STATE
+
 static bool elevator_match(const struct elevator_type *e, const char *name)
 {
 	return !strcmp(e->elevator_name, name) ||
@@ -166,6 +169,8 @@ static void elevator_exit(struct request_queue *q)
 	blk_mq_exit_sched(q, e);
 	mutex_unlock(&e->sysfs_lock);
 }
+
+#endif /* CONFIG_RUST_ELEVATOR_SWITCH_STATE */
 
 static inline void __elv_rqhash_del(struct request *rq)
 {
@@ -414,6 +419,8 @@ struct request *elv_former_request(struct request_queue *q, struct request *rq)
 	return NULL;
 }
 
+#ifndef CONFIG_RUST_ELEVATOR_SWITCH_STATE
+
 #define to_elv(atr) container_of_const((atr), struct elv_fs_entry, attr)
 
 static ssize_t
@@ -453,15 +460,28 @@ elv_attr_store(struct kobject *kobj, struct attribute *attr,
 	return error;
 }
 
+#endif /* CONFIG_RUST_ELEVATOR_SWITCH_STATE */
+
 static const struct sysfs_ops elv_sysfs_ops = {
-	.show	= elv_attr_show,
-	.store	= elv_attr_store,
+#ifdef CONFIG_RUST_ELEVATOR_SWITCH_STATE
+	.show = rust_elevator_attr_show,
+	.store = rust_elevator_attr_store,
+#else
+	.show = elv_attr_show,
+	.store = elv_attr_store,
+#endif
 };
 
 static const struct kobj_type elv_ktype = {
-	.sysfs_ops	= &elv_sysfs_ops,
-	.release	= elevator_release,
+	.sysfs_ops = &elv_sysfs_ops,
+#ifdef CONFIG_RUST_ELEVATOR_SWITCH_STATE
+	.release = rust_elevator_release,
+#else
+	.release = elevator_release,
+#endif
 };
+
+#ifndef CONFIG_RUST_ELEVATOR_SWITCH_STATE
 
 static int elv_register_queue(struct request_queue *q,
 			      struct elevator_queue *e,
@@ -504,6 +524,10 @@ static void elv_unregister_queue(struct request_queue *q,
 	}
 }
 
+#endif /* CONFIG_RUST_ELEVATOR_SWITCH_STATE */
+
+#ifndef CONFIG_RUST_ELEVATOR_SWITCH_STATE
+
 int elv_register(struct elevator_type *e)
 {
 	/* finish request is mandatory */
@@ -541,7 +565,10 @@ int elv_register(struct elevator_type *e)
 
 	return 0;
 }
+#endif /* CONFIG_RUST_ELEVATOR_SWITCH_STATE */
 EXPORT_SYMBOL_GPL(elv_register);
+
+#ifndef CONFIG_RUST_ELEVATOR_SWITCH_STATE
 
 void elv_unregister(struct elevator_type *e)
 {
@@ -560,7 +587,10 @@ void elv_unregister(struct elevator_type *e)
 		e->icq_cache = NULL;
 	}
 }
+#endif /* CONFIG_RUST_ELEVATOR_SWITCH_STATE */
 EXPORT_SYMBOL_GPL(elv_unregister);
+
+#ifndef CONFIG_RUST_ELEVATOR_SWITCH_STATE
 
 /*
  * Switch to new_e io scheduler.
@@ -875,6 +905,8 @@ ssize_t elv_iosched_show(struct gendisk *disk, char *name)
 	return len;
 }
 
+#endif /* CONFIG_RUST_ELEVATOR_SWITCH_STATE */
+
 struct request *elv_rb_former_request(struct request_queue *q,
 				      struct request *rq)
 {
@@ -898,6 +930,256 @@ struct request *elv_rb_latter_request(struct request_queue *q,
 	return NULL;
 }
 EXPORT_SYMBOL(elv_rb_latter_request);
+
+#ifdef CONFIG_RUST_ELEVATOR_SWITCH_STATE
+
+struct list_head *rust_helper_elevator_switch_registry_head(void)
+{
+	return &elv_list;
+}
+
+void rust_helper_elevator_switch_registry_lock(void)
+{
+	spin_lock(&elv_list_lock);
+}
+
+void rust_helper_elevator_switch_registry_unlock(void)
+{
+	spin_unlock(&elv_list_lock);
+}
+
+void rust_helper_elevator_switch_registry_add_tail(struct elevator_type *type)
+{
+	list_add_tail(&type->list, &elv_list);
+}
+
+void rust_helper_elevator_switch_registry_del_init(struct elevator_type *type)
+{
+	list_del_init(&type->list);
+}
+
+struct elevator_type *
+rust_helper_elevator_switch_type_from_list(const struct list_head *node)
+{
+	return list_entry(node, struct elevator_type, list);
+}
+
+bool rust_helper_elevator_switch_type_tryget(struct elevator_type *type)
+{
+	return elevator_tryget(type);
+}
+
+void rust_helper_elevator_switch_type_get(struct elevator_type *type)
+{
+	__elevator_get(type);
+}
+
+void rust_helper_elevator_switch_type_put(struct elevator_type *type)
+{
+	elevator_put(type);
+}
+
+struct elevator_queue *
+rust_helper_elevator_switch_alloc_queue(struct request_queue *queue)
+{
+	return kzalloc_node(sizeof(struct elevator_queue), GFP_KERNEL,
+			    queue->node);
+}
+
+const struct kobj_type *rust_helper_elevator_switch_ktype(void)
+{
+	return &elv_ktype;
+}
+
+void rust_helper_elevator_switch_sysfs_lock_init(struct elevator_queue *elevator)
+{
+	mutex_init(&elevator->sysfs_lock);
+}
+
+void rust_helper_elevator_switch_hash_init(struct elevator_queue *elevator)
+{
+	hash_init(elevator->hash);
+}
+
+struct elevator_queue *
+rust_helper_elevator_switch_queue_from_kobj(struct kobject *kobj)
+{
+	return container_of(kobj, struct elevator_queue, kobj);
+}
+
+const struct elv_fs_entry *
+rust_helper_elevator_switch_entry_from_attribute(const struct attribute *attr)
+{
+	return container_of_const(attr, struct elv_fs_entry, attr);
+}
+
+void rust_helper_elevator_switch_free_queue(struct elevator_queue *elevator)
+{
+	kfree(elevator);
+}
+
+bool rust_helper_elevator_switch_test_flag(struct elevator_queue *elevator,
+					   unsigned int flag)
+{
+	return test_bit(flag, &elevator->flags);
+}
+
+bool rust_helper_elevator_switch_test_and_clear_flag(
+	struct elevator_queue *elevator, unsigned int flag)
+{
+	return test_and_clear_bit(flag, &elevator->flags);
+}
+
+void rust_helper_elevator_switch_set_flag(struct elevator_queue *elevator,
+					  unsigned int flag)
+{
+	set_bit(flag, &elevator->flags);
+}
+
+void rust_helper_elevator_switch_ioc_clear_queue(struct request_queue *queue)
+{
+	ioc_clear_queue(queue);
+}
+
+void rust_helper_elevator_switch_assert_queue_lock(struct request_queue *queue)
+{
+	lockdep_assert_held(&queue->elevator_lock);
+}
+
+void rust_helper_elevator_switch_assert_update_lock(struct blk_mq_tag_set *set)
+{
+	lockdep_assert_held(&set->update_nr_hwq_lock);
+}
+
+bool rust_helper_elevator_switch_warn_once(bool condition)
+{
+	return WARN_ON_ONCE(condition);
+}
+
+bool rust_helper_elevator_switch_warn(bool condition)
+{
+	return WARN_ON(condition);
+}
+
+unsigned int
+rust_helper_elevator_switch_freeze_queue(struct request_queue *queue)
+{
+	return blk_mq_freeze_queue(queue);
+}
+
+void rust_helper_elevator_switch_unfreeze_queue(struct request_queue *queue,
+						unsigned int memflags)
+{
+	blk_mq_unfreeze_queue(queue, memflags);
+}
+
+void rust_helper_elevator_switch_unfreeze_queue_nomemrestore(
+	struct request_queue *queue)
+{
+	blk_mq_unfreeze_queue_nomemrestore(queue);
+}
+
+bool rust_helper_elevator_switch_queue_flag(struct request_queue *queue,
+					    unsigned int flag)
+{
+	return test_bit(flag, &queue->queue_flags);
+}
+
+size_t rust_helper_elevator_switch_icq_size(void)
+{
+	return sizeof(struct io_cq);
+}
+
+size_t rust_helper_elevator_switch_icq_align(void)
+{
+	return __alignof__(struct io_cq);
+}
+
+void rust_helper_elevator_switch_format_icq_cache_name(
+	struct elevator_type *type)
+{
+	snprintf(type->icq_cache_name, sizeof(type->icq_cache_name), "%s_io_cq",
+		 type->elevator_name);
+}
+
+struct kmem_cache *
+rust_helper_elevator_switch_create_icq_cache(struct elevator_type *type)
+{
+	return kmem_cache_create(type->icq_cache_name, type->icq_size,
+				 type->icq_align, 0, NULL);
+}
+
+void rust_helper_elevator_switch_print_registered(
+	const struct elevator_type *type)
+{
+	pr_info("io scheduler %s registered\n", type->elevator_name);
+}
+
+int rust_helper_elevator_switch_add_kobject(struct request_queue *queue,
+					    struct elevator_queue *elevator)
+{
+	return kobject_add(&elevator->kobj, &queue->disk->queue_kobj,
+			   "iosched");
+}
+
+int rust_helper_elevator_switch_create_elevator_attr(
+	struct elevator_queue *elevator, const struct elv_fs_entry *entry)
+{
+	return sysfs_create_file(&elevator->kobj, &entry->attr);
+}
+
+void rust_helper_elevator_switch_request_module(const char *name)
+{
+	request_module("%s-iosched", name);
+}
+
+const char *rust_helper_elevator_switch_copy_and_strip_name(const char *page,
+							    char *name)
+{
+	strscpy(name, page, ELV_NAME_MAX);
+	return strstrip(name);
+}
+
+void rust_helper_elevator_switch_trace_switch(struct request_queue *queue,
+					      const char *name)
+{
+	blk_add_trace_msg(queue, "elv switch: %s", name);
+}
+
+void rust_helper_elevator_switch_warn_switch(const char *name)
+{
+	pr_warn("elv: switch to \"%s\" failed, falling back to \"none\"\n",
+		name);
+}
+
+void rust_helper_elevator_switch_warn_default(const char *name, int error)
+{
+	pr_warn("\"%s\" elevator initialization, failed %d, falling back to \"none\"\n",
+		name, error);
+}
+
+void rust_helper_elevator_switch_warn_none(int error)
+{
+	pr_warn("elevator_set_none: set none elevator failed %d\n", error);
+}
+
+int rust_helper_elevator_switch_format_none(char *page, bool is_current)
+{
+	return sprintf(page, is_current ? "[none] " : "none ");
+}
+
+int rust_helper_elevator_switch_format_type(char *page, const char *name,
+					    bool is_current)
+{
+	return sprintf(page, is_current ? "[%s] " : "%s ", name);
+}
+
+int rust_helper_elevator_switch_format_newline(char *page)
+{
+	return sprintf(page, "\n");
+}
+
+#endif /* CONFIG_RUST_ELEVATOR_SWITCH_STATE */
 
 #ifdef CONFIG_RUST_BLOCK_REQUEST_MERGE_STATE
 

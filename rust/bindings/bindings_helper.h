@@ -80,6 +80,7 @@
 #include <linux/blk-mq-request-state-rust.h>
 #include <linux/blk-mq-scheduler-state-rust.h>
 #include <linux/blk-merge-state-rust.h>
+#include <linux/elevator-switch-state-rust.h>
 #include <linux/pageblock-migratetype-state-rust.h>
 #include <linux/page-table-map-state-rust.h>
 #include <linux/page-table-walk-state-rust.h>

@@ -6023,6 +6023,28 @@ config RUST_BLOCK_MQ_SCHEDULER_STATE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_ELEVATOR_SWITCH_STATE
+	bool "Rust implementation of elevator switch state"
+	depends on RUST && BLOCK
+	depends on RUST_BLOCK_MQ_SCHEDULER_STATE
+	default y
+	help
+	  Use Rust to directly define elevator object allocation, scheduler
+	  registration, sysfs selection, default and none switching, hardware
+	  queue-count reattachment, and switch rollback.
+
+	  Rust owns elevator lookup, registry and kobject order, sysfs attribute
+	  selection, resource and module-reference handoff, switch publication,
+	  rollback, and final release.
+
+	  C retains request, queue, tag-set, elevator, resource, kobject, mutex,
+	  list, and attribute layouts; registry storage, locks, bit, memory,
+	  module, kobject, sysfs, allocator, cache, and diagnostic primitives;
+	  and complete fallback implementations.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_NETLINK_MESSAGE_STATE
 	bool "Rust implementation of netlink message state"
 	depends on RUST && NET
