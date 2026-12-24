@@ -14,6 +14,13 @@ int firmware_fallback_sysfs(struct firmware *fw, const char *name,
 			    u32 opt_flags,
 			    int ret);
 void kill_pending_fw_fallback_reqs(bool kill_all);
+long firmware_loading_timeout(void);
+int fw_sysfs_wait_timeout(struct fw_priv *fw_priv, long timeout);
+int fw_load_sysfs_fallback(struct fw_sysfs *fw_sysfs, long timeout);
+int fw_load_from_user_helper(struct firmware *firmware, const char *name,
+			     struct device *device, u32 opt_flags);
+bool fw_force_sysfs_fallback(u32 opt_flags);
+bool fw_run_sysfs_fallback(u32 opt_flags);
 
 void fw_fallback_set_cache_timeout(void);
 void fw_fallback_set_default_timeout(void);

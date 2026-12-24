@@ -12,6 +12,7 @@
  * sysfs support for firmware loader
  */
 
+#ifndef CONFIG_RUST_FIRMWARE_LOAD_STATE
 void __fw_load_abort(struct fw_priv *fw_priv)
 {
 	/*
@@ -23,6 +24,12 @@ void __fw_load_abort(struct fw_priv *fw_priv)
 
 	fw_state_aborted(fw_priv);
 }
+
+void fw_load_abort(struct fw_sysfs *fw_sysfs)
+{
+	__fw_load_abort(fw_sysfs->fw_priv);
+}
+#endif /* !CONFIG_RUST_FIRMWARE_LOAD_STATE */
 
 #ifdef CONFIG_FW_LOADER_USER_HELPER
 static ssize_t timeout_show(const struct class *class, const struct class_attribute *attr,

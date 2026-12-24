@@ -95,6 +95,76 @@ DEFINE_MUTEX(fw_lock);
 struct firmware_cache fw_cache;
 bool fw_load_abort_all;
 
+#ifndef CONFIG_RUST_FIRMWARE_LOAD_STATE
+bool __fw_state_check(struct fw_priv *fw_priv, enum fw_status status)
+{
+	struct fw_state *fw_st = &fw_priv->fw_st;
+
+	return fw_st->status == status;
+}
+
+int __fw_state_wait_common(struct fw_priv *fw_priv, long timeout)
+{
+	struct fw_state *fw_st = &fw_priv->fw_st;
+	long ret;
+
+	ret = wait_for_completion_killable_timeout(&fw_st->completion, timeout);
+	if (ret != 0 && fw_st->status == FW_STATUS_ABORTED)
+		return -ENOENT;
+	if (!ret)
+		return -ETIMEDOUT;
+
+	return ret < 0 ? ret : 0;
+}
+
+void __fw_state_set(struct fw_priv *fw_priv, enum fw_status status)
+{
+	struct fw_state *fw_st = &fw_priv->fw_st;
+
+	WRITE_ONCE(fw_st->status, status);
+
+	if (status == FW_STATUS_DONE || status == FW_STATUS_ABORTED) {
+#ifdef CONFIG_FW_LOADER_USER_HELPER
+		/*
+		 * Doing this here ensures that the fw_priv is deleted from
+		 * the pending list in all abort/done paths.
+		 */
+		list_del_init(&fw_priv->pending_list);
+#endif
+		complete_all(&fw_st->completion);
+	}
+}
+
+void fw_state_aborted(struct fw_priv *fw_priv)
+{
+	__fw_state_set(fw_priv, FW_STATUS_ABORTED);
+}
+
+bool fw_state_is_aborted(struct fw_priv *fw_priv)
+{
+	return __fw_state_check(fw_priv, FW_STATUS_ABORTED);
+}
+
+void fw_state_start(struct fw_priv *fw_priv)
+{
+	__fw_state_set(fw_priv, FW_STATUS_LOADING);
+}
+
+void fw_state_done(struct fw_priv *fw_priv)
+{
+	__fw_state_set(fw_priv, FW_STATUS_DONE);
+}
+
+bool fw_state_is_done(struct fw_priv *fw_priv)
+{
+	return __fw_state_check(fw_priv, FW_STATUS_DONE);
+}
+
+bool fw_state_is_loading(struct fw_priv *fw_priv)
+{
+	return __fw_state_check(fw_priv, FW_STATUS_LOADING);
+}
+
 void fw_state_init(struct fw_priv *fw_priv)
 {
 	struct fw_state *fw_st = &fw_priv->fw_st;
@@ -103,19 +173,20 @@ void fw_state_init(struct fw_priv *fw_priv)
 	fw_st->status = FW_STATUS_UNKNOWN;
 }
 
-static inline int fw_state_wait(struct fw_priv *fw_priv)
+int fw_state_wait(struct fw_priv *fw_priv)
 {
 	return __fw_state_wait_common(fw_priv, MAX_SCHEDULE_TIMEOUT);
 }
+#endif /* !CONFIG_RUST_FIRMWARE_LOAD_STATE */
 
+#ifndef CONFIG_RUST_FIRMWARE_LOAD_STATE
 static void fw_cache_piggyback_on_request(struct fw_priv *fw_priv);
+#endif /* !CONFIG_RUST_FIRMWARE_LOAD_STATE */
 
-static struct fw_priv *__allocate_fw_priv(const char *fw_name,
-					  struct firmware_cache *fwc,
-					  void *dbuf,
-					  size_t size,
-					  size_t offset,
-					  u32 opt_flags)
+#ifndef CONFIG_RUST_FIRMWARE_LOAD_STATE
+struct fw_priv *__allocate_fw_priv(const char *fw_name,
+				   struct firmware_cache *fwc, void *dbuf,
+				   size_t size, size_t offset, u32 opt_flags)
 {
 	struct fw_priv *fw_priv;
 
@@ -153,7 +224,7 @@ static struct fw_priv *__allocate_fw_priv(const char *fw_name,
 	return fw_priv;
 }
 
-static struct fw_priv *__lookup_fw_priv(const char *fw_name)
+struct fw_priv *__lookup_fw_priv(const char *fw_name)
 {
 	struct fw_priv *tmp;
 	struct firmware_cache *fwc = &fw_cache;
@@ -199,9 +270,10 @@ int alloc_lookup_fw_priv(const char *fw_name, struct firmware_cache *fwc,
 
 	return tmp ? 0 : -ENOMEM;
 }
+#endif /* !CONFIG_RUST_FIRMWARE_LOAD_STATE */
 
-static void __free_fw_priv(struct kref *ref)
-	__releases(&fwc->lock)
+#ifndef CONFIG_RUST_FIRMWARE_LOAD_STATE
+void __free_fw_priv(struct kref *ref) __releases(&fwc->lock)
 {
 	struct fw_priv *fw_priv = to_fw_priv(ref);
 	struct firmware_cache *fwc = fw_priv->fwc;
@@ -229,6 +301,7 @@ void free_fw_priv(struct fw_priv *fw_priv)
 	if (!kref_put(&fw_priv->ref, __free_fw_priv))
 		spin_unlock(&fwc->lock);
 }
+#endif /* !CONFIG_RUST_FIRMWARE_LOAD_STATE */
 
 #ifdef CONFIG_FW_LOADER_PAGED_BUF
 bool fw_is_paged_buf(struct fw_priv *fw_priv)
@@ -616,6 +689,276 @@ static void fw_set_page_data(struct fw_priv *fw_priv, struct firmware *fw)
 		 (unsigned int)fw_priv->size);
 }
 
+static int fw_add_devm_name(struct device *dev, const char *name);
+
+#ifdef CONFIG_RUST_FIRMWARE_LOAD_STATE
+void rust_helper_firmware_load_state_completion_init(struct fw_priv *fw_priv)
+{
+	init_completion(&fw_priv->fw_st.completion);
+}
+
+int rust_helper_firmware_load_state_status_get(const struct fw_priv *fw_priv)
+{
+	return READ_ONCE(fw_priv->fw_st.status);
+}
+
+void rust_helper_firmware_load_state_status_set(struct fw_priv *fw_priv,
+						int status)
+{
+	WRITE_ONCE(fw_priv->fw_st.status, status);
+}
+
+long rust_helper_firmware_load_state_wait_raw(struct fw_priv *fw_priv,
+					      long timeout)
+{
+	return wait_for_completion_killable_timeout(&fw_priv->fw_st.completion,
+						    timeout);
+}
+
+void rust_helper_firmware_load_state_complete(struct fw_priv *fw_priv)
+{
+	complete_all(&fw_priv->fw_st.completion);
+}
+
+bool rust_helper_firmware_load_priv_is_paged_get(const struct fw_priv *fw_priv)
+{
+	return READ_ONCE(fw_priv->is_paged_buf);
+}
+
+void rust_helper_firmware_load_priv_is_paged_set(struct fw_priv *fw_priv,
+						 bool is_paged)
+{
+	WRITE_ONCE(fw_priv->is_paged_buf, is_paged);
+}
+
+bool rust_helper_firmware_load_priv_need_uevent_get(
+	const struct fw_priv *fw_priv)
+{
+	return READ_ONCE(fw_priv->need_uevent);
+}
+
+void rust_helper_firmware_load_priv_need_uevent_set(struct fw_priv *fw_priv,
+						    bool need_uevent)
+{
+	WRITE_ONCE(fw_priv->need_uevent, need_uevent);
+}
+
+size_t rust_helper_firmware_load_priv_size_get(const struct fw_priv *fw_priv)
+{
+	return READ_ONCE(fw_priv->size);
+}
+
+void *rust_helper_firmware_load_priv_data_get(const struct fw_priv *fw_priv)
+{
+	return READ_ONCE(fw_priv->data);
+}
+
+u32 rust_helper_firmware_load_priv_opt_flags_get(const struct fw_priv *fw_priv)
+{
+	return READ_ONCE(fw_priv->opt_flags);
+}
+
+size_t
+rust_helper_firmware_load_priv_allocated_size_get(const struct fw_priv *fw_priv)
+{
+	return READ_ONCE(fw_priv->allocated_size);
+}
+
+const char *
+rust_helper_firmware_load_priv_name_get(const struct fw_priv *fw_priv)
+{
+	return fw_priv->fw_name;
+}
+
+struct firmware_cache *
+rust_helper_firmware_load_priv_fwc_get(struct fw_priv *fw_priv)
+{
+	return fw_priv->fwc;
+}
+
+void rust_helper_firmware_load_priv_kref_get(struct fw_priv *fw_priv)
+{
+	kref_get(&fw_priv->ref);
+}
+
+int rust_helper_firmware_load_priv_kref_put(struct fw_priv *fw_priv,
+					    void (*release)(struct kref *ref))
+{
+	return kref_put(&fw_priv->ref, release);
+}
+
+struct fw_priv *rust_helper_firmware_load_priv_from_kref(struct kref *ref)
+{
+	return to_fw_priv(ref);
+}
+
+struct fw_priv *rust_helper_firmware_load_priv_alloc(const char *fw_name,
+						     struct firmware_cache *fwc,
+						     void *dbuf, size_t size,
+						     size_t offset,
+						     u32 opt_flags)
+{
+	struct fw_priv *fw_priv;
+
+	fw_priv = kzalloc_obj(*fw_priv, GFP_ATOMIC);
+	if (!fw_priv)
+		return NULL;
+
+	fw_priv->fw_name = kstrdup_const(fw_name, GFP_ATOMIC);
+	if (!fw_priv->fw_name) {
+		kfree(fw_priv);
+		return NULL;
+	}
+
+	kref_init(&fw_priv->ref);
+	fw_priv->fwc = fwc;
+	fw_priv->data = dbuf;
+	fw_priv->allocated_size = size;
+	fw_priv->offset = offset;
+	fw_priv->opt_flags = opt_flags;
+	return fw_priv;
+}
+
+void rust_helper_firmware_load_priv_free_paged_payload(struct fw_priv *fw_priv)
+{
+	fw_free_paged_buf(fw_priv);
+}
+
+void rust_helper_firmware_load_priv_free_raw_payload(struct fw_priv *fw_priv)
+{
+	vfree(fw_priv->data);
+}
+
+void rust_helper_firmware_load_priv_free_name(struct fw_priv *fw_priv)
+{
+	kfree_const(fw_priv->fw_name);
+}
+
+void rust_helper_firmware_load_priv_free_struct(struct fw_priv *fw_priv)
+{
+	kfree(fw_priv);
+}
+
+struct list_head *
+rust_helper_firmware_load_cache_head(struct firmware_cache *fwc)
+{
+	return &fwc->head;
+}
+
+void rust_helper_firmware_load_cache_lock(struct firmware_cache *fwc)
+{
+	spin_lock(&fwc->lock);
+}
+
+void rust_helper_firmware_load_cache_unlock(struct firmware_cache *fwc)
+{
+	spin_unlock(&fwc->lock);
+}
+
+struct list_head *rust_helper_firmware_load_priv_list(struct fw_priv *fw_priv)
+{
+	return &fw_priv->list;
+}
+
+struct fw_priv *rust_helper_firmware_load_priv_from_list(struct list_head *node)
+{
+	return list_entry(node, struct fw_priv, list);
+}
+
+struct list_head *rust_helper_firmware_load_list_next(struct list_head *node)
+{
+	return node->next;
+}
+
+void rust_helper_firmware_load_list_init(struct list_head *node)
+{
+	INIT_LIST_HEAD(node);
+}
+
+void rust_helper_firmware_load_list_add(struct list_head *node,
+					struct list_head *head)
+{
+	list_add(node, head);
+}
+
+void rust_helper_firmware_load_list_del(struct list_head *node)
+{
+	list_del(node);
+}
+
+void rust_helper_firmware_load_list_del_init(struct list_head *node)
+{
+	list_del_init(node);
+}
+
+bool rust_helper_firmware_load_priv_name_equal(const struct fw_priv *fw_priv,
+					       const char *name)
+{
+	return !strcmp(fw_priv->fw_name, name);
+}
+
+void rust_helper_firmware_load_global_mutex_lock(void)
+{
+	mutex_lock(&fw_lock);
+}
+
+void rust_helper_firmware_load_global_mutex_unlock(void)
+{
+	mutex_unlock(&fw_lock);
+}
+
+bool rust_helper_firmware_load_global_abort_get(void)
+{
+	return READ_ONCE(fw_load_abort_all);
+}
+
+void rust_helper_firmware_load_global_abort_set(bool abort_all)
+{
+	WRITE_ONCE(fw_load_abort_all, abort_all);
+}
+
+struct firmware_cache *rust_helper_firmware_load_global_cache_get(void)
+{
+	return &fw_cache;
+}
+
+int rust_helper_firmware_load_cache_state_get(struct firmware_cache *fwc)
+{
+	return READ_ONCE(fwc->state);
+}
+
+int rust_helper_firmware_load_add_devm_name(struct device *device,
+					    const char *name)
+{
+	return fw_add_devm_name(device, name);
+}
+
+void rust_helper_firmware_load_set_page_data(struct fw_priv *fw_priv,
+					     struct firmware *fw)
+{
+	fw_set_page_data(fw_priv, fw);
+}
+
+void rust_helper_firmware_load_log_priv_alloc(const char *name,
+					      const struct fw_priv *fw_priv)
+{
+	pr_debug("%s: fw-%s fw_priv=%p\n", "__allocate_fw_priv", name, fw_priv);
+}
+
+void rust_helper_firmware_load_log_priv_batched(void)
+{
+	pr_debug(
+		"batched request - sharing the same struct fw_priv and lookup for multiple requests\n");
+}
+
+void rust_helper_firmware_load_log_priv_free(const struct fw_priv *fw_priv)
+{
+	pr_debug("%s: fw-%s fw_priv=%p data=%p size=%u\n", "__free_fw_priv",
+		 fw_priv->fw_name, fw_priv, fw_priv->data,
+		 (unsigned int)fw_priv->size);
+}
+#endif /* CONFIG_RUST_FIRMWARE_LOAD_STATE */
+
 #ifdef CONFIG_FW_CACHE
 static void fw_name_devm_release(struct device *dev, void *res)
 {
@@ -692,6 +1035,7 @@ static int fw_add_devm_name(struct device *dev, const char *name)
 }
 #endif
 
+#ifndef CONFIG_RUST_FIRMWARE_LOAD_STATE
 int assign_fw(struct firmware *fw, struct device *device)
 {
 	struct fw_priv *fw_priv = fw->priv;
@@ -733,6 +1077,7 @@ int assign_fw(struct firmware *fw, struct device *device)
 	mutex_unlock(&fw_lock);
 	return 0;
 }
+#endif /* !CONFIG_RUST_FIRMWARE_LOAD_STATE */
 
 /* prepare firmware and firmware_buf structs;
  * return 0 if a firmware is already assigned, 1 if need to load one,
@@ -790,7 +1135,8 @@ _request_firmware_prepare(struct firmware **firmware_p, const char *name,
  * the struct fw_priv and won't release it until all requests are woken
  * and have gone through this same path.
  */
-static void fw_abort_batch_reqs(struct firmware *fw)
+#ifndef CONFIG_RUST_FIRMWARE_LOAD_STATE
+void fw_abort_batch_reqs(struct firmware *fw)
 {
 	struct fw_priv *fw_priv;
 
@@ -804,6 +1150,7 @@ static void fw_abort_batch_reqs(struct firmware *fw)
 		fw_state_aborted(fw_priv);
 	mutex_unlock(&fw_lock);
 }
+#endif /* !CONFIG_RUST_FIRMWARE_LOAD_STATE */
 
 #if defined(CONFIG_FW_LOADER_DEBUG)
 #include <crypto/sha2.h>
@@ -1424,7 +1771,11 @@ static int __fw_entry_found(const char *name)
 	return 0;
 }
 
+#ifdef CONFIG_RUST_FIRMWARE_LOAD_STATE
+void rust_helper_firmware_load_cache_piggyback(struct fw_priv *fw_priv)
+#else
 static void fw_cache_piggyback_on_request(struct fw_priv *fw_priv)
+#endif
 {
 	const char *name = fw_priv->fw_name;
 	struct firmware_cache *fwc = fw_priv->fwc;
@@ -1743,3 +2094,17 @@ static void __exit firmware_class_exit(void)
 
 fs_initcall(firmware_class_init);
 module_exit(firmware_class_exit);
+
+#ifdef CONFIG_FIRMWARE_LOAD_STATE_KUNIT_TEST
+int firmware_load_state_test_cache_state_get(void)
+{
+	return READ_ONCE(fw_cache.state);
+}
+
+void firmware_load_state_test_cache_state_set(int state)
+{
+	mutex_lock(&fw_lock);
+	WRITE_ONCE(fw_cache.state, state);
+	mutex_unlock(&fw_lock);
+}
+#endif /* CONFIG_FIRMWARE_LOAD_STATE_KUNIT_TEST */

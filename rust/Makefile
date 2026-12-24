@@ -4682,6 +4682,47 @@ rust_unexported_symbols += \
 	rust_device_uevent_state_test_trace_at \
 	rust_device_uevent_state_test_zap_modalias_env
 
+# Keep native firmware-loader entries, bridges, and controls unexported.
+rust_unexported_symbols += \
+	__allocate_fw_priv \
+	__free_fw_priv \
+	__fw_load_abort \
+	__fw_state_check \
+	__fw_state_set \
+	__fw_state_wait_common \
+	__lookup_fw_priv \
+	alloc_lookup_fw_priv \
+	assign_fw \
+	firmware_fallback_sysfs \
+	firmware_loading_timeout \
+	free_fw_priv \
+	fw_abort_batch_reqs \
+	fw_fallback_set_cache_timeout \
+	fw_fallback_set_default_timeout \
+	fw_force_sysfs_fallback \
+	fw_load_abort \
+	fw_load_from_user_helper \
+	fw_load_sysfs_fallback \
+	fw_run_sysfs_fallback \
+	fw_state_aborted \
+	fw_state_done \
+	fw_state_init \
+	fw_state_is_aborted \
+	fw_state_is_done \
+	fw_state_is_loading \
+	fw_state_start \
+	fw_state_wait \
+	fw_sysfs_wait_timeout \
+	kill_pending_fw_fallback_reqs \
+	rust_firmware_load_state_test_capture \
+	rust_firmware_load_state_test_fail_next \
+	rust_firmware_load_state_test_failure_count \
+	rust_firmware_load_state_test_reset \
+	rust_firmware_load_state_test_scope \
+	rust_firmware_load_state_test_stage_count \
+	rust_firmware_load_state_test_trace_at \
+	rust_firmware_load_state_test_trace_count
+
 # Keep native power-domain controls unexported.
 rust_unexported_symbols += \
 	rust_power_domain_state_add_device_locked \

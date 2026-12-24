@@ -1730,3 +1730,36 @@ allow GPL modules to resolve both GPL-only exports and reject proprietary use.
 They also reject the four unexported entries, all 83 helpers, and all nine
 controls. Every formal ``vmlinux.symvers`` contains only the two GPL-only
 package exports.
+
+Native firmware loader state
+----------------------------
+
+:doc:`native-wave7-firmware-load-state` directly defines 30 firmware-loader
+state entries. Rust owns state initialization, reads, writes, completion, and
+wait-result selection; lookup admission and duplicate references; cache-list
+publication and final release order; assignment rollback; batched and pending
+abort propagation; fallback admission; usermode-helper lock ordering; sysfs
+publication and cleanup; and timeout restoration.
+
+C retains the shared private layouts, cache and global locks, completion waits,
+lists, references, allocation and deallocation, paged buffers, filesystem and
+device-model operations, usermode-helper calls, security callbacks, logging,
+diagnostics, and complete fallback bodies.
+
+The Native, KASAN Native, KCSAN, PREEMPT_RT, and Production Rust objects
+define all 30 entries. Their C objects define none of the entries and retain
+exactly 79 helpers. Fallback, non-direct KASAN, and C-only retain all 30
+complete source implementations and no helper, control, or KUnit bridge.
+C-only has no Rust migration object. All 30 entries, 79 helpers, eight Rust
+KUnit controls, and ten KUnit-only C bridges remain local.
+
+The object audit confirms 240 non-empty production-entry disassemblies with
+7911 instructions, 395 helper definitions with 3612 instructions, 32 Rust
+control definitions with 540 instructions, and 40 KUnit-only C bridge
+definitions with 352 instructions. Helper, control, and bridge definitions
+remain isolated to the declared native and KUnit classes.
+
+Twenty-four external-module probes across Native, Fallback, and Production
+reject both proprietary and GPL modules for every package entry, helper,
+control, and bridge. Every formal ``vmlinux.symvers`` contains no package
+export.

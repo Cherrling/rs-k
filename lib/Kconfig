@@ -1196,6 +1196,27 @@ config RUST_DEVICE_UEVENT_STATE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_FIRMWARE_LOAD_STATE
+	bool "Rust implementation of firmware loader state"
+	depends on RUST && FW_LOADER=y && FW_CACHE=y
+	depends on FW_LOADER_USER_HELPER=y
+	default y
+	help
+	  Use Rust to directly define firmware request lookup, state,
+	  assignment, abort, fallback, loading, and timeout transitions.
+
+	  Rust owns batching admission, reference publication and release,
+	  completion and pending-list order, fallback policy, fallback load
+	  sequencing, abort cleanup, and timeout restoration.
+
+	  C retains shared layouts, allocator and reference primitives,
+	  locking, completions, lists, filesystem and sysfs access,
+	  usermode-helper calls, security callbacks, logging, and complete
+	  fallback implementations.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_DEVICE_LINK_STATE
 	bool "Rust implementation of device-link state"
 	depends on RUST_DRIVER_PROBE_STATE

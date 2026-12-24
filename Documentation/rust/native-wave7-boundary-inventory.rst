@@ -5854,3 +5854,80 @@ GPL-only and four unexported entry classes, retain complete Fallback,
 non-direct KASAN, and C-only implementations, and pass the symbol,
 disassembly, focused, fallback, adjacent, documentation, lint, startup,
 strict-frame, external-module, and package gates.
+
+Native firmware loader state
+----------------------------
+
+:doc:`native-wave7-firmware-load-state` directly defines 30 firmware-loader
+state entries. Rust owns state and wait selection, lookup batching, reference
+publication and final release order, assignment rollback, pending and batched
+abort propagation, fallback admission, usermode-helper lock order, sysfs
+publication and cleanup, and timeout restoration. All 30 entries remain
+unexported.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - Firmware request, state, cache, and sysfs layouts
+     - C shared layouts and retained field access
+     - These objects hold completion, reference, list, cache, payload, paged
+       page, timeout, pending, device, parent, class, and owner fields. Rust
+       needs stable layouts to preserve wait and release order.
+     - state transitions, lookup batching, assignment, abort and pending,
+       sysfs wait, full fallback, four-worker concurrency, failure recovery,
+       KASAN Native, KCSAN, PREEMPT_RT lockdep, and disassembly.
+   * - Allocation, references, lists, locks, cache entries, and payloads
+     - ``rust_helper_firmware_load_*`` helpers in
+       ``drivers/base/firmware_loader/main.o``
+     - Helpers retain request allocation and release, kref operations, paged
+       and raw payload release, cache and global locks, list operations,
+       cache-entry publication, devres names, and page-data transfer. Rust
+       owns admission, ordering, rollback, and final selection.
+     - lookup batching, assignment, final release, failure recovery, SMP4
+       workers, KASAN Native, KCSAN, PREEMPT_RT, and disassembly.
+   * - Security, helper locks, sysfs devices, callbacks, and diagnostics
+     - ``rust_helper_firmware_load_*`` helpers in
+       ``drivers/base/firmware_loader/fallback.o`` and ten KUnit-only C
+       bridges
+     - Helpers retain pending lists, timeout configuration, security callback
+       dispatch, usermode-helper locks, instance creation, device add, delete,
+       put, suppression, uevent dispatch, and logging. Rust owns policy and
+       cleanup order.
+     - policy and timeouts, terminal sysfs checks, sysfs wait and cleanup,
+       full fallback, failure recovery, trace, strict frames, KASAN Native,
+       KCSAN, and PREEMPT_RT.
+   * - Complete C fallback, C-only bodies, export metadata, KUnit harness, and
+       isolation
+     - Complete C fallback and C-only bodies, 30 unexported entries, 79
+       helpers, eight Rust controls, and ten KUnit C bridges
+     - C retains complete fallback and C-only bodies with exactly 79 helpers
+       in each native direct C class. Every entry, helper, control, and bridge
+       remains unexported.
+     - eight formal builds, three auxiliary test builds, focused KUnit,
+       fallback, adjacent firmware and driver suites, startup, strict frames,
+       object audits, and module rejection probes.
+
+Risk: A state or wait defect can publish status early, retain a pending link,
+wake waiters in the wrong order, or select the wrong error. A lookup or
+release defect can batch a partial request, expose a non-cacheable request,
+leak a reference, remove a live object, unlock twice, or free payload and name
+in the wrong order. An assignment or abort defect can publish firmware data
+before ownership is stable, duplicate devres or cache state, re-abort a
+terminal request, or abort the wrong pending group. A fallback defect can
+bypass admission, retain the usermode-helper lock, delete an unpublished
+device, publish uevent state while suppressed, select the wrong timeout, or
+free a device before list detachment. A boundary defect can export private
+state, omit a complete fallback body, or move policy into C.
+
+Exit condition: Remove a row when Rust can own its named layout, operation, or
+policy without an opaque C projection. This package exits only when Native,
+KASAN Native, KCSAN, PREEMPT_RT, and Production directly define all 30
+entries, retain exactly 79 helpers in each direct C class, preserve all 30
+entries as unexported, retain complete Fallback, non-direct KASAN, and C-only
+implementations, and pass the symbol, disassembly, focused, fallback,
+adjacent, documentation, lint, startup, strict-frame, external-module, and
+package gates.

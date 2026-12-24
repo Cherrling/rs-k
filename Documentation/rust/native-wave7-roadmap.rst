@@ -435,7 +435,7 @@ firmware loading, device attribute groups, and asynchronous probe state.
      - Complete
    * - ``firmware-load-state``
      - Firmware lookup, fallback, loading, and timeout state
-     - Pending
+     - Complete
    * - ``device-attribute-group-state``
      - Device attribute-group creation, visibility, and removal state
      - Pending

@@ -241,6 +241,7 @@ obj-$(CONFIG_GENDISK_LIFECYCLE_STATE_KUNIT_TEST) += test_gendisk_lifecycle_state
 obj-$(CONFIG_COMPONENT_FRAMEWORK_STATE_KUNIT_TEST) += test_component_framework_state.o
 obj-$(CONFIG_POWER_DOMAIN_STATE_KUNIT_TEST) += test_power_domain_state.o
 obj-$(CONFIG_DEVICE_UEVENT_STATE_KUNIT_TEST) += test_device_uevent_state.o
+obj-$(CONFIG_FIRMWARE_LOAD_STATE_KUNIT_TEST) += test_firmware_load_state.o
 obj-$(CONFIG_IPV6_TRANSPORT_STATE_KUNIT_TEST) += test_ipv6_transport_state.o
 obj-$(CONFIG_NETFILTER_HOOK_STATE_KUNIT_TEST) += test_netfilter_hook_state.o
 obj-$(CONFIG_NETFILTER_VERDICT_STATE_KUNIT_TEST) += netfilter_verdict_state_kunit.o

@@ -83,13 +83,7 @@ struct fw_sysfs {
 #define to_fw_sysfs(__dev)	container_of_const(__dev, struct fw_sysfs, dev)
 
 void __fw_load_abort(struct fw_priv *fw_priv);
-
-static inline void fw_load_abort(struct fw_sysfs *fw_sysfs)
-{
-	struct fw_priv *fw_priv = fw_sysfs->fw_priv;
-
-	__fw_load_abort(fw_priv);
-}
+void fw_load_abort(struct fw_sysfs *fw_sysfs);
 
 struct fw_sysfs *
 fw_create_instance(struct firmware *firmware, const char *fw_name,

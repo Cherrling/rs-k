@@ -15823,6 +15823,55 @@ Native device uevent state
   class, expose private symbols, incomplete the C fallback, or move policy
   into C.
 
+Native firmware loader state
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-wave7-firmware-load-state`.
+
+  Rust directly defines 30 firmware-loader state entries. Rust owns request
+  initialization, state writes and wait-result selection, duplicate lookup,
+  reference publication, final release order, assignment rollback, batched
+  and pending abort propagation, fallback policy, usermode-helper lock order,
+  sysfs publication and cleanup, and timeout restoration. C retains shared
+  layouts and field access, locking, completion waits, lists, references,
+  allocation, payload release, filesystem and device-model operations,
+  usermode-helper calls, security callbacks, logging, and complete fallback
+  implementations. This package adds 79 narrow helpers, eight Rust KUnit
+  controls, and ten unexported KUnit-only C bridges.
+
+  Native, KASAN Native, KCSAN, PREEMPT_RT, and Production Rust objects define
+  all 30 entries. Their C objects define none of the entries and retain
+  exactly 79 helpers. Fallback, non-direct KASAN, and C-only retain all 30
+  complete implementations and no helper, control, or KUnit bridge. C-only
+  has no Rust migration object. All 30 entries, 79 helpers, eight controls,
+  and ten KUnit bridges remain unexported, and every formal
+  ``vmlinux.symvers`` contains no package export.
+
+  Test: Eight final ``LLVM=1 W=1`` builds pass without compiler diagnostics.
+  Native, KASAN Native, KCSAN, and PREEMPT_RT pass eleven cases at SMP4 and
+  ten cases with one expected skip at SMP1. Auxiliary Fallback, C-only, and
+  KASAN test trees pass nine cases at SMP4 and eight cases with one expected
+  skip at SMP1. The 14 focused runs select 142 cases, pass 135, and skip the
+  seven expected SMP1 concurrency cases. All 16 startup checks reach only the
+  expected missing-root panic. Adjacent firmware and driver-core suites pass.
+  Strict 2048-byte stack-frame checks pass and restored objects match their
+  baselines byte for byte. The object audit confirms 240 entry instances with
+  7911 instructions, 395 helper instances with 3612 instructions, 32 isolated
+  control instances with 540 instructions, and 40 KUnit-only C bridge
+  instances with 352 instructions. Twenty-four external-module probes reject
+  package symbols in Native, Fallback, and Production. Clippy, Rustdoc,
+  focused Sphinx, strict checkpatch, ``git diff --check``, and seven negative
+  package gates pass.
+
+  Risk: A state, wait, lookup, reference, release, assignment, abort,
+  fallback, or cleanup defect can publish state early, batch a partial
+  request, leak or double-release an object, unlock a spinlock, abort the
+  wrong pending group, leave a request linked, retain the usermode-helper
+  lock, delete an unpublished device, publish uevent data while suppressed,
+  select the wrong timeout, or return a wrong wait or fallback result. A
+  boundary defect can expose a private symbol, omit a complete C fallback
+  body, or move policy into C.
+
 Pending inventory
 -----------------
 

@@ -88,82 +88,31 @@ extern struct mutex fw_lock;
 extern struct firmware_cache fw_cache;
 extern bool fw_load_abort_all;
 
-static inline bool __fw_state_check(struct fw_priv *fw_priv,
-				    enum fw_status status)
-{
-	struct fw_state *fw_st = &fw_priv->fw_st;
-
-	return fw_st->status == status;
-}
-
-static inline int __fw_state_wait_common(struct fw_priv *fw_priv, long timeout)
-{
-	struct fw_state *fw_st = &fw_priv->fw_st;
-	long ret;
-
-	ret = wait_for_completion_killable_timeout(&fw_st->completion, timeout);
-	if (ret != 0 && fw_st->status == FW_STATUS_ABORTED)
-		return -ENOENT;
-	if (!ret)
-		return -ETIMEDOUT;
-
-	return ret < 0 ? ret : 0;
-}
-
-static inline void __fw_state_set(struct fw_priv *fw_priv,
-				  enum fw_status status)
-{
-	struct fw_state *fw_st = &fw_priv->fw_st;
-
-	WRITE_ONCE(fw_st->status, status);
-
-	if (status == FW_STATUS_DONE || status == FW_STATUS_ABORTED) {
-#ifdef CONFIG_FW_LOADER_USER_HELPER
-		/*
-		 * Doing this here ensures that the fw_priv is deleted from
-		 * the pending list in all abort/done paths.
-		 */
-		list_del_init(&fw_priv->pending_list);
-#endif
-		complete_all(&fw_st->completion);
-	}
-}
-
-static inline void fw_state_aborted(struct fw_priv *fw_priv)
-{
-	__fw_state_set(fw_priv, FW_STATUS_ABORTED);
-}
-
-static inline bool fw_state_is_aborted(struct fw_priv *fw_priv)
-{
-	return __fw_state_check(fw_priv, FW_STATUS_ABORTED);
-}
-
-static inline void fw_state_start(struct fw_priv *fw_priv)
-{
-	__fw_state_set(fw_priv, FW_STATUS_LOADING);
-}
-
-static inline void fw_state_done(struct fw_priv *fw_priv)
-{
-	__fw_state_set(fw_priv, FW_STATUS_DONE);
-}
-
-static inline bool fw_state_is_done(struct fw_priv *fw_priv)
-{
-	return __fw_state_check(fw_priv, FW_STATUS_DONE);
-}
-
-static inline bool fw_state_is_loading(struct fw_priv *fw_priv)
-{
-	return __fw_state_check(fw_priv, FW_STATUS_LOADING);
-}
+bool __fw_state_check(struct fw_priv *fw_priv, enum fw_status status);
+int __fw_state_wait_common(struct fw_priv *fw_priv, long timeout);
+void __fw_state_set(struct fw_priv *fw_priv, enum fw_status status);
+void fw_state_aborted(struct fw_priv *fw_priv);
+bool fw_state_is_aborted(struct fw_priv *fw_priv);
+void fw_state_start(struct fw_priv *fw_priv);
+void fw_state_done(struct fw_priv *fw_priv);
+bool fw_state_is_done(struct fw_priv *fw_priv);
+bool fw_state_is_loading(struct fw_priv *fw_priv);
+int fw_state_wait(struct fw_priv *fw_priv);
+#ifdef CONFIG_RUST_FIRMWARE_LOAD_STATE
+#include <linux/firmware-load-state-rust.h>
+#endif /* CONFIG_RUST_FIRMWARE_LOAD_STATE */
 
 int alloc_lookup_fw_priv(const char *fw_name, struct firmware_cache *fwc,
 			 struct fw_priv **fw_priv, void *dbuf, size_t size,
 			 size_t offset, u32 opt_flags);
+struct fw_priv *__allocate_fw_priv(const char *fw_name,
+				   struct firmware_cache *fwc, void *dbuf,
+				   size_t size, size_t offset, u32 opt_flags);
+struct fw_priv *__lookup_fw_priv(const char *fw_name);
+void __free_fw_priv(struct kref *ref);
 int assign_fw(struct firmware *fw, struct device *device);
 void free_fw_priv(struct fw_priv *fw_priv);
+void fw_abort_batch_reqs(struct firmware *fw);
 void fw_state_init(struct fw_priv *fw_priv);
 
 #ifdef CONFIG_FW_LOADER
@@ -193,6 +142,10 @@ static inline void fw_free_paged_buf(struct fw_priv *fw_priv) {}
 static inline int fw_grow_paged_buf(struct fw_priv *fw_priv, int pages_needed) { return -ENXIO; }
 static inline int fw_map_paged_buf(struct fw_priv *fw_priv) { return -ENXIO; }
 static inline bool fw_is_paged_buf(struct fw_priv *fw_priv) { return false; }
+#endif
+
+#ifdef CONFIG_FIRMWARE_LOAD_STATE_KUNIT_TEST
+#include <linux/firmware-load-state-rust.h>
 #endif
 
 #endif /* __FIRMWARE_LOADER_H */

@@ -97,6 +97,8 @@ mod component_framework_state;
 mod power_domain_state;
 #[cfg(CONFIG_RUST_DEVICE_UEVENT_STATE)]
 mod device_uevent_state;
+#[cfg(CONFIG_RUST_FIRMWARE_LOAD_STATE)]
+mod firmware_load_state;
 #[cfg(CONFIG_RUST_BLOCK_REQUEST_MERGE_STATE)]
 mod request_merge_state;
 #[cfg(CONFIG_RUST_IPV6_TRANSPORT_STATE)]

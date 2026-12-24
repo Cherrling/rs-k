@@ -482,6 +482,12 @@
 /* The futex Rust code needs the internal queue layout. */
 #include "../../kernel/futex/futex.h"
 
+/* Firmware loader state needs the private loader object layouts. */
+#include "../../drivers/base/firmware_loader/firmware.h"
+#include "../../drivers/base/firmware_loader/fallback.h"
+#include "../../drivers/base/firmware_loader/sysfs.h"
+#include <linux/firmware-load-state-rust.h>
+
 /*
  * The driver-core Rust code needs to know about some C driver-core private
  * structures.

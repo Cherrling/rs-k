@@ -2826,6 +2826,22 @@ config DEVICE_UEVENT_STATE_KUNIT_TEST
 
 	  If unsure, say N.
 
+config FIRMWARE_LOAD_STATE_KUNIT_TEST
+	bool "KUnit test for firmware loader state" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y && FW_LOADER_USER_HELPER=y
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit tests for firmware loader state
+	  initialization, transition and completion, timeout and abort
+	  waits, lookup admission, assignment, fallback policy, and timeout
+	  restoration.
+
+	  The behavior cases run with either the C implementation or the
+	  native Rust implementation. Failure-injection and trace cases run
+	  only with the native Rust implementation.
+
+	  If unsure, say N.
+
 config SYSFS_ATTRIBUTE_STATE_KUNIT_TEST
 	bool "KUnit test for sysfs attribute state" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y && RUST_SYSFS_ATTRIBUTE_STATE

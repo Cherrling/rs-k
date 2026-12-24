@@ -308,6 +308,7 @@ more details.
     native-wave7-component-framework-state
     native-wave7-power-domain-state
     native-wave7-device-uevent-state
+    native-wave7-firmware-load-state
     native-wave7-ipv4-route-lookup-state
     native-wave7-ipv6-route-lookup-state
     native-wave7-gro-aggregate-state
