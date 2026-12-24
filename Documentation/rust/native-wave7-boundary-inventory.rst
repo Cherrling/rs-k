@@ -5123,3 +5123,88 @@ GPL-only exports, retain exactly 69 helpers in C, retain complete Fallback,
 non-direct KASAN, and C-only implementations, and pass the symbol,
 disassembly, focused, fallback, adjacent, documentation, lint, startup,
 byte-comparison, external-module, and package gates.
+
+Native block-mq request state
+-----------------------------
+
+:doc:`native-wave7-blk-mq-request-state` directly defines
+``blk_mq_alloc_request()``, ``blk_mq_alloc_request_hctx()``,
+``blk_mq_start_request()``, ``blk_mq_complete_request_remote()``,
+``blk_mq_complete_request()``, ``__blk_mq_end_request()``,
+``blk_mq_end_request()``, and ``blk_mq_free_request()``.
+
+Rust owns cache admission, queue entry, cached and batched allocation, tag
+retry order, active-request accounting, start publication, local and remote
+completion selection, request accounting, end-I/O dispatch, reference
+release, and final tag return. Five entries keep ordinary exports. Three keep
+GPL-only exports.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - Request, queue, hardware-context, tag, plug, scheduler, timer, and
+       completion layouts
+     - C shared kernel layouts and retained field operations
+     - These structures contain request ownership, queue and context maps,
+       tag arrays, plug caches, timeouts, completion callbacks, and reference
+       counts. Rust needs these live objects to preserve allocation,
+       publication, completion, and release order.
+     - object audits, allocation and cache cases, specified-hctx cases,
+       lifecycle and end-I/O cases, concurrency, KASAN Native, KCSAN,
+       PREEMPT_RT lockdep, startup, and disassembly.
+   * - Plug, queue, tag, timer, integrity, and start primitives
+     - 34 ``rust_helper_blk_mq_request_*`` helpers in
+       ``block/blk-mq.c``
+     - Helpers retain current-plug and request-list operations, queue and
+       context selection, atomic queue-flag tests, request field
+       initialization, active counts, tag selection integration, sleep and
+       prefetch, timestamps, trace and QoS entry, timeout arming, integrity
+       preparation, and poll-cookie writes. Rust owns cache acceptance, retry,
+       rollback, and publication decisions.
+     - allocation, cache, batch, hardware-context, start, failure recovery,
+       concurrency, KASAN Native, KCSAN, PREEMPT_RT lockdep, startup, and
+       disassembly.
+   * - Completion, packet advancement, accounting, callback, and release
+       primitives
+     - 24 ``rust_helper_blk_mq_request_*`` helpers plus five internal Rust
+       bridges
+     - Helpers retain CPU topology and IPI, softirq, and direct callback
+       primitives plus zone and scheduler finish, QoS completion, reference
+       drop, crypto and power-management release, scheduler restart,
+       statistics, accounting, state access, diagnostics, and the narrow
+       ``blk_update_request()`` packet/BIO boundary. Retained C caller paths
+       enter five unexported Rust bridges. Rust owns completion locality,
+       accounting order, end-I/O ownership, and final release.
+     - completion and end-I/O cases, failure recovery, ordered trace,
+       concurrency, adjacent tag and queue tests, KASAN Native, KCSAN,
+       PREEMPT_RT lockdep, and disassembly.
+   * - Complete fallback, export metadata, KUnit harness, and isolation
+     - Complete C fallback and C-only bodies, five ordinary and three GPL-only
+       export declarations, eight direct entries, and seven Rust controls
+     - Rust directly defines all eight production entries. C retains
+       complete fallback and C-only bodies with exactly 58 helpers. The
+       original export declarations remain in C metadata. Every helper,
+       internal bridge, and test control remains unexported.
+     - eight builds, strict package frames, object audits, KUnit isolation,
+       focused, fallback, adjacent, concurrency, startup, and disassembly.
+
+Risk: A layout mismatch can corrupt queue, tag, plug, timer, or reference
+state. An allocation or cache defect can accept the wrong host type, wait in
+a no-wait path, leak a queue reference, or retain a failed late-init tag. A
+start or completion defect can publish state too early or select the wrong
+IPI, softirq, or direct path. An end or release defect can lose an end-I/O
+owner, duplicate accounting, or release a request twice. A helper or fallback
+defect can expose a boundary symbol or move request policy into C.
+
+Exit condition: Remove a row when Rust can own its named layout, operation,
+or policy without an opaque C projection. This package exits only when
+Native, KASAN Native, KCSAN, PREEMPT_RT, and Production directly define all
+eight entries, preserve five ordinary exports and three GPL-only exports,
+retain exactly 58 helpers in C, retain complete Fallback, non-direct KASAN,
+and C-only implementations, and pass the symbol, disassembly, focused,
+fallback, adjacent, documentation, lint, startup, byte-comparison,
+external-module, and package gates.

@@ -35,6 +35,7 @@
 
 #include <linux/t10-pi.h>
 #include <linux/blk-mq-tag-state-rust.h>
+#include <linux/blk-mq-request-state-rust.h>
 #include "blk.h"
 #include "blk-mq.h"
 #include "blk-mq-debugfs.h"
@@ -54,6 +55,343 @@ static void blk_mq_try_issue_list_directly(struct blk_mq_hw_ctx *hctx,
 		struct list_head *list);
 static int blk_hctx_poll(struct request_queue *q, struct blk_mq_hw_ctx *hctx,
 			 struct io_comp_batch *iob, unsigned int flags);
+static void blk_account_io_done(struct request *req, u64 now);
+
+#ifdef CONFIG_RUST_BLOCK_MQ_REQUEST_STATE
+
+struct blk_plug *rust_helper_blk_mq_request_current_plug(void)
+{
+	return current->plug;
+}
+
+int rust_helper_blk_mq_request_rq_list_empty(const struct rq_list *list)
+{
+	return rq_list_empty(list);
+}
+
+struct request *rust_helper_blk_mq_request_rq_list_peek(struct rq_list *list)
+{
+	return rq_list_peek(list);
+}
+
+struct request *rust_helper_blk_mq_request_rq_list_pop(struct rq_list *list)
+{
+	return rq_list_pop(list);
+}
+
+void rust_helper_blk_mq_request_rq_list_add_head(struct rq_list *list,
+						 struct request *rq)
+{
+	rq_list_add_head(list, rq);
+}
+
+void rust_helper_blk_mq_request_list_init(struct request *rq)
+{
+	INIT_LIST_HEAD(&rq->queuelist);
+}
+
+struct blk_mq_ctx *rust_helper_blk_mq_request_get_ctx(struct request_queue *q)
+{
+	return blk_mq_get_ctx(q);
+}
+
+struct blk_mq_ctx *
+rust_helper_blk_mq_request_get_ctx_cpu(struct request_queue *q,
+				       unsigned int cpu)
+{
+	return __blk_mq_get_ctx(q, cpu);
+}
+
+struct blk_mq_hw_ctx *
+rust_helper_blk_mq_request_map_queue(blk_opf_t opf, struct blk_mq_ctx *ctx)
+{
+	return blk_mq_map_queue(opf, ctx);
+}
+
+int rust_helper_blk_mq_request_first_online_cpu(struct blk_mq_hw_ctx *hctx)
+{
+	unsigned int cpu = cpumask_first_and(hctx->cpumask, cpu_online_mask);
+
+	if (cpu >= nr_cpu_ids)
+		return -1;
+
+	return cpu;
+}
+
+bool rust_helper_blk_mq_request_queue_alloc_time(struct request_queue *q)
+{
+	return blk_queue_rq_alloc_time(q);
+}
+
+bool rust_helper_blk_mq_request_queue_flag(struct request_queue *q,
+					   unsigned int flag)
+{
+	return test_bit(flag, &q->queue_flags);
+}
+
+void rust_helper_blk_mq_request_limit_depth(struct request_queue *q,
+					    blk_opf_t opf,
+					    struct blk_mq_alloc_data *data)
+{
+	if (q->elevator->type->ops.limit_depth)
+		q->elevator->type->ops.limit_depth(opf, data);
+}
+
+struct request *rust_helper_blk_mq_request_error_ptr(int error)
+{
+	return ERR_PTR(error);
+}
+
+void rust_helper_blk_mq_request_rq_time_init(struct request *rq,
+					     u64 alloc_time_ns)
+{
+#ifdef CONFIG_BLK_RQ_ALLOC_TIME
+	if (blk_queue_rq_alloc_time(rq->q))
+		rq->alloc_time_ns = alloc_time_ns;
+	else
+		rq->alloc_time_ns = 0;
+#endif
+}
+
+void rust_helper_blk_mq_request_rq_hash_init(struct request *rq)
+{
+	INIT_HLIST_NODE(&rq->hash);
+	RB_CLEAR_NODE(&rq->rb_node);
+}
+
+void rust_helper_blk_mq_request_prepare_scheduler(struct request *rq)
+{
+	struct elevator_queue *e = rq->q->elevator;
+
+	if (e->type->ops.prepare_request)
+		e->type->ops.prepare_request(rq);
+}
+
+void rust_helper_blk_mq_request_crypto_defaults(struct request *rq)
+{
+	blk_crypto_rq_set_defaults(rq);
+}
+
+void rust_helper_blk_mq_request_ref_set(struct request *rq, int value)
+{
+	req_ref_set(rq, value);
+}
+
+void rust_helper_blk_mq_request_inc_active(struct blk_mq_hw_ctx *hctx)
+{
+	blk_mq_inc_active_requests(hctx);
+}
+
+void rust_helper_blk_mq_request_dec_active(struct blk_mq_hw_ctx *hctx)
+{
+	blk_mq_dec_active_requests(hctx);
+}
+
+void rust_helper_blk_mq_request_add_active(struct blk_mq_hw_ctx *hctx, int nr)
+{
+	blk_mq_add_active_requests(hctx, nr);
+}
+
+void rust_helper_blk_mq_request_q_usage_get_many(struct request_queue *q,
+						 unsigned int nr)
+{
+	percpu_ref_get_many(&q->q_usage_counter, nr);
+}
+
+void rust_helper_blk_mq_request_msleep_short(void)
+{
+	msleep(3);
+}
+
+void rust_helper_blk_mq_request_prefetch(struct request *rq)
+{
+	prefetch(rq);
+}
+
+u64 rust_helper_blk_mq_request_time_ns(void)
+{
+	return blk_time_get_ns();
+}
+
+void rust_helper_blk_mq_request_trace_issue(struct request *rq)
+{
+	trace_block_rq_issue(rq);
+}
+
+unsigned int rust_helper_blk_mq_request_rq_sectors(struct request *rq)
+{
+	return blk_rq_sectors(rq);
+}
+
+void rust_helper_blk_mq_request_qos_issue(struct request_queue *q,
+					  struct request *rq)
+{
+	rq_qos_issue(q, rq);
+}
+
+void rust_helper_blk_mq_request_warn_once(bool condition)
+{
+	WARN_ON_ONCE(condition);
+}
+
+void rust_helper_blk_mq_request_add_timer(struct request *rq)
+{
+	blk_add_timer(rq);
+}
+
+bool rust_helper_blk_mq_request_has_integrity(struct request *rq)
+{
+	return blk_integrity_rq(rq);
+}
+
+void rust_helper_blk_mq_request_integrity_prepare(struct request *rq)
+{
+#ifdef CONFIG_BLK_DEV_INTEGRITY
+	blk_integrity_prepare(rq);
+#endif
+}
+
+void rust_helper_blk_mq_request_set_poll_cookie(struct request *rq,
+						unsigned int queue_num)
+{
+	WRITE_ONCE(rq->bio->bi_cookie, queue_num);
+}
+
+int rust_helper_blk_mq_request_raw_cpu(void)
+{
+	return raw_smp_processor_id();
+}
+
+bool rust_helper_blk_mq_request_force_irqthreads(void)
+{
+	return force_irqthreads();
+}
+
+bool rust_helper_blk_mq_request_cpus_share_cache(int cpu1, int cpu2)
+{
+	return cpus_share_cache(cpu1, cpu2);
+}
+
+bool rust_helper_blk_mq_request_cpus_equal_capacity(int cpu1, int cpu2)
+{
+	return cpus_equal_capacity(cpu1, cpu2);
+}
+
+bool rust_helper_blk_mq_request_cpu_online(unsigned int cpu)
+{
+	return cpu_online(cpu);
+}
+
+void rust_helper_blk_mq_request_complete_send_ipi(struct request *rq)
+{
+	unsigned int cpu = rq->mq_ctx->cpu;
+
+	if (llist_add(&rq->ipi_list, &per_cpu(blk_cpu_done, cpu)))
+		smp_call_function_single_async(cpu, &per_cpu(blk_cpu_csd, cpu));
+}
+
+void rust_helper_blk_mq_request_complete_raise_softirq(struct request *rq)
+{
+	struct llist_head *list;
+
+	preempt_disable();
+	list = this_cpu_ptr(&blk_cpu_done);
+	if (llist_add(&rq->ipi_list, list))
+		raise_softirq(BLOCK_SOFTIRQ);
+	preempt_enable();
+}
+
+void rust_helper_blk_mq_request_complete_direct(struct request *rq)
+{
+	rq->q->mq_ops->complete(rq);
+}
+
+void rust_helper_blk_mq_request_zone_finish(struct request *rq)
+{
+	blk_zone_finish_request(rq);
+}
+
+void rust_helper_blk_mq_request_sched_finish(struct request *rq)
+{
+	rq->q->elevator->type->ops.finish_request(rq);
+}
+
+void rust_helper_blk_mq_request_qos_done(struct request_queue *q,
+					 struct request *rq)
+{
+	rq_qos_done(q, rq);
+}
+
+bool rust_helper_blk_mq_request_ref_put_and_test(struct request *rq)
+{
+	return req_ref_put_and_test(rq);
+}
+
+void rust_helper_blk_mq_request_crypto_free(struct request *rq)
+{
+	blk_crypto_free_request(rq);
+}
+
+void rust_helper_blk_mq_request_pm_mark_last_busy(struct request *rq)
+{
+	blk_pm_mark_last_busy(rq);
+}
+
+void rust_helper_blk_mq_request_sched_restart(struct blk_mq_hw_ctx *hctx)
+{
+	blk_mq_sched_restart(hctx);
+}
+
+void rust_helper_blk_mq_request_stat_add(struct request *rq, u64 now)
+{
+	blk_stat_add(rq, now);
+}
+
+void rust_helper_blk_mq_request_sched_completed(struct request *rq, u64 now)
+{
+	blk_mq_sched_completed_request(rq, now);
+}
+
+void rust_helper_blk_mq_request_account_io_done(struct request *rq, u64 now)
+{
+	blk_account_io_done(rq, now);
+}
+
+int rust_helper_blk_mq_request_end_io_call(struct request *rq,
+					   blk_status_t error)
+{
+	return rq->end_io(rq, error, NULL);
+}
+
+bool rust_helper_blk_mq_request_update(struct request *rq, blk_status_t error,
+				       unsigned int bytes)
+{
+	return blk_update_request(rq, error, bytes);
+}
+
+unsigned int rust_helper_blk_mq_request_rq_bytes(struct request *rq)
+{
+	return blk_rq_bytes(rq);
+}
+
+void rust_helper_blk_mq_request_warn_bug(bool condition)
+{
+	if (condition)
+		BUG();
+}
+
+void rust_helper_blk_mq_request_write_state(struct request *rq,
+					    unsigned int state)
+{
+	WRITE_ONCE(rq->state, state);
+}
+
+unsigned int rust_helper_blk_mq_request_read_state(struct request *rq)
+{
+	return READ_ONCE(rq->state);
+}
+
+#endif /* CONFIG_RUST_BLOCK_MQ_REQUEST_STATE */
 
 /*
  * Check if any of the ctx, dispatch list or elevator
@@ -389,6 +727,8 @@ void blk_rq_init(struct request_queue *q, struct request *rq)
 EXPORT_SYMBOL(blk_rq_init);
 
 /* Set start and alloc time when the allocated request is actually used */
+#ifndef CONFIG_RUST_BLOCK_MQ_REQUEST_STATE
+
 static inline void blk_mq_rq_time_init(struct request *rq, u64 alloc_time_ns)
 {
 #ifdef CONFIG_BLK_RQ_ALLOC_TIME
@@ -399,6 +739,8 @@ static inline void blk_mq_rq_time_init(struct request *rq, u64 alloc_time_ns)
 #endif
 }
 
+#endif /* CONFIG_RUST_BLOCK_MQ_REQUEST_STATE */
+
 static inline void blk_mq_bio_issue_init(struct request_queue *q,
 					 struct bio *bio)
 {
@@ -407,6 +749,8 @@ static inline void blk_mq_bio_issue_init(struct request_queue *q,
 		bio->issue_time_ns = blk_time_get_ns();
 #endif
 }
+
+#ifndef CONFIG_RUST_BLOCK_MQ_REQUEST_STATE
 
 static struct request *blk_mq_rq_ctx_init(struct blk_mq_alloc_data *data,
 		struct blk_mq_tags *tags, unsigned int tag)
@@ -671,6 +1015,24 @@ static struct request *blk_mq_alloc_cached_request(struct request_queue *q,
 
 	return rq;
 }
+#endif /* CONFIG_RUST_BLOCK_MQ_REQUEST_STATE */
+
+#ifdef CONFIG_RUST_BLOCK_MQ_REQUEST_STATE
+
+static inline struct request *
+__blk_mq_alloc_requests(struct blk_mq_alloc_data *data)
+{
+	return rust_blk_mq_request_alloc(data);
+}
+
+static inline void blk_mq_rq_late_init(struct request *rq, u64 alloc_time_ns)
+{
+	rust_blk_mq_request_late_init(rq, alloc_time_ns);
+}
+
+#endif /* CONFIG_RUST_BLOCK_MQ_REQUEST_STATE */
+
+#ifndef CONFIG_RUST_BLOCK_MQ_REQUEST_STATE
 
 struct request *blk_mq_alloc_request(struct request_queue *q, blk_opf_t opf,
 		blk_mq_req_flags_t flags)
@@ -709,7 +1071,10 @@ out_queue_exit:
 	blk_queue_exit(q);
 	return ERR_PTR(-EWOULDBLOCK);
 }
+#endif /* CONFIG_RUST_BLOCK_MQ_REQUEST_STATE */
 EXPORT_SYMBOL(blk_mq_alloc_request);
+
+#ifndef CONFIG_RUST_BLOCK_MQ_REQUEST_STATE
 
 struct request *blk_mq_alloc_request_hctx(struct request_queue *q,
 	blk_opf_t opf, blk_mq_req_flags_t flags, unsigned int hctx_idx)
@@ -791,7 +1156,10 @@ out_queue_exit:
 	blk_queue_exit(q);
 	return ERR_PTR(ret);
 }
+#endif /* CONFIG_RUST_BLOCK_MQ_REQUEST_STATE */
 EXPORT_SYMBOL_GPL(blk_mq_alloc_request_hctx);
+
+#ifndef CONFIG_RUST_BLOCK_MQ_REQUEST_STATE
 
 static void blk_mq_finish_request(struct request *rq)
 {
@@ -831,6 +1199,24 @@ static void __blk_mq_free_request(struct request *rq)
 	blk_queue_exit(q);
 }
 
+#endif /* CONFIG_RUST_BLOCK_MQ_REQUEST_STATE */
+
+#ifdef CONFIG_RUST_BLOCK_MQ_REQUEST_STATE
+
+static inline void blk_mq_finish_request(struct request *rq)
+{
+	rust_blk_mq_request_finish(rq);
+}
+
+static inline void __blk_mq_free_request(struct request *rq)
+{
+	rust_blk_mq_request_free_final(rq);
+}
+
+#endif /* CONFIG_RUST_BLOCK_MQ_REQUEST_STATE */
+
+#ifndef CONFIG_RUST_BLOCK_MQ_REQUEST_STATE
+
 void blk_mq_free_request(struct request *rq)
 {
 	struct request_queue *q = rq->q;
@@ -843,6 +1229,7 @@ void blk_mq_free_request(struct request *rq)
 	if (req_ref_put_and_test(rq))
 		__blk_mq_free_request(rq);
 }
+#endif /* CONFIG_RUST_BLOCK_MQ_REQUEST_STATE */
 EXPORT_SYMBOL_GPL(blk_mq_free_request);
 
 void blk_mq_free_plug_rqs(struct blk_plug *plug)
@@ -1130,6 +1517,15 @@ static inline void blk_account_io_start(struct request *req)
 	part_stat_unlock();
 }
 
+#ifdef CONFIG_RUST_BLOCK_MQ_REQUEST_STATE
+
+static inline void __blk_mq_end_request_acct(struct request *rq, u64 now)
+{
+	rust_blk_mq_request_end_acct(rq, now);
+}
+
+#else
+
 static inline void __blk_mq_end_request_acct(struct request *rq, u64 now)
 {
 	if (rq->rq_flags & RQF_STATS)
@@ -1138,6 +1534,10 @@ static inline void __blk_mq_end_request_acct(struct request *rq, u64 now)
 	blk_mq_sched_completed_request(rq, now);
 	blk_account_io_done(rq, now);
 }
+
+#endif /* CONFIG_RUST_BLOCK_MQ_REQUEST_STATE */
+
+#ifndef CONFIG_RUST_BLOCK_MQ_REQUEST_STATE
 
 inline void __blk_mq_end_request(struct request *rq, blk_status_t error)
 {
@@ -1154,7 +1554,10 @@ inline void __blk_mq_end_request(struct request *rq, blk_status_t error)
 		blk_mq_free_request(rq);
 	}
 }
+#endif /* CONFIG_RUST_BLOCK_MQ_REQUEST_STATE */
 EXPORT_SYMBOL(__blk_mq_end_request);
+
+#ifndef CONFIG_RUST_BLOCK_MQ_REQUEST_STATE
 
 void blk_mq_end_request(struct request *rq, blk_status_t error)
 {
@@ -1162,6 +1565,7 @@ void blk_mq_end_request(struct request *rq, blk_status_t error)
 		BUG();
 	__blk_mq_end_request(rq, error);
 }
+#endif /* CONFIG_RUST_BLOCK_MQ_REQUEST_STATE */
 EXPORT_SYMBOL(blk_mq_end_request);
 
 #define TAG_COMP_BATCH		32
@@ -1252,6 +1656,8 @@ static void __blk_mq_complete_request_remote(void *data)
 	__raise_softirq_irqoff(BLOCK_SOFTIRQ);
 }
 
+#ifndef CONFIG_RUST_BLOCK_MQ_REQUEST_STATE
+
 static inline bool blk_mq_complete_need_ipi(struct request *rq)
 {
 	int cpu = raw_smp_processor_id();
@@ -1299,6 +1705,10 @@ static void blk_mq_raise_softirq(struct request *rq)
 	preempt_enable();
 }
 
+#endif /* CONFIG_RUST_BLOCK_MQ_REQUEST_STATE */
+
+#ifndef CONFIG_RUST_BLOCK_MQ_REQUEST_STATE
+
 bool blk_mq_complete_request_remote(struct request *rq)
 {
 	WRITE_ONCE(rq->state, MQ_RQ_COMPLETE);
@@ -1324,6 +1734,7 @@ bool blk_mq_complete_request_remote(struct request *rq)
 	}
 	return false;
 }
+#endif /* CONFIG_RUST_BLOCK_MQ_REQUEST_STATE */
 EXPORT_SYMBOL_GPL(blk_mq_complete_request_remote);
 
 /**
@@ -1333,11 +1744,14 @@ EXPORT_SYMBOL_GPL(blk_mq_complete_request_remote);
  * Description:
  *	Complete a request by scheduling the ->complete_rq operation.
  **/
+#ifndef CONFIG_RUST_BLOCK_MQ_REQUEST_STATE
+
 void blk_mq_complete_request(struct request *rq)
 {
 	if (!blk_mq_complete_request_remote(rq))
 		rq->q->mq_ops->complete(rq);
 }
+#endif /* CONFIG_RUST_BLOCK_MQ_REQUEST_STATE */
 EXPORT_SYMBOL(blk_mq_complete_request);
 
 /**
@@ -1348,6 +1762,8 @@ EXPORT_SYMBOL(blk_mq_complete_request);
  * is going to be processed now, so blk layer can do proper initializations
  * such as starting the timeout timer.
  */
+#ifndef CONFIG_RUST_BLOCK_MQ_REQUEST_STATE
+
 void blk_mq_start_request(struct request *rq)
 {
 	struct request_queue *q = rq->q;
@@ -1374,6 +1790,7 @@ void blk_mq_start_request(struct request *rq)
 	if (rq->bio && rq->bio->bi_opf & REQ_POLLED)
 	        WRITE_ONCE(rq->bio->bi_cookie, rq->mq_hctx->queue_num);
 }
+#endif /* CONFIG_RUST_BLOCK_MQ_REQUEST_STATE */
 EXPORT_SYMBOL(blk_mq_start_request);
 
 /*

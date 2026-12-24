@@ -2113,6 +2113,26 @@ rust_unexported_symbols := \
 	rust_blk_mq_tag_state_test_fail_next \
 	rust_blk_mq_tag_state_test_wait_mode \
 	rust_blk_mq_tag_state_test_wait_count \
+	blk_mq_alloc_request \
+	blk_mq_alloc_request_hctx \
+	blk_mq_free_request \
+	blk_mq_complete_request_remote \
+	blk_mq_complete_request \
+	blk_mq_start_request \
+	__blk_mq_end_request \
+	blk_mq_end_request \
+	rust_blk_mq_request_alloc \
+	rust_blk_mq_request_late_init \
+	rust_blk_mq_request_finish \
+	rust_blk_mq_request_free_final \
+	rust_blk_mq_request_end_acct \
+	rust_blk_mq_request_state_test_reset \
+	rust_blk_mq_request_state_test_capture \
+	rust_blk_mq_request_state_test_count \
+	rust_blk_mq_request_state_test_failure_count \
+	rust_blk_mq_request_state_test_fail_next \
+	rust_blk_mq_request_state_test_trace_count \
+	rust_blk_mq_request_state_test_trace_at \
 	finish_writeback_work \
 	get_next_work_item \
 	wb_do_writeback \

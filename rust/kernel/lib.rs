@@ -79,6 +79,8 @@ mod bio_vector_state;
 mod block_request_queue_state;
 #[cfg(CONFIG_RUST_BLOCK_MQ_TAG_STATE)]
 mod blk_mq_tag_state;
+#[cfg(CONFIG_RUST_BLOCK_MQ_REQUEST_STATE)]
+mod blk_mq_request_state;
 #[cfg(CONFIG_RUST_BLOCK_REQUEST_MERGE_STATE)]
 mod request_merge_state;
 #[cfg(CONFIG_RUST_IPV6_TRANSPORT_STATE)]

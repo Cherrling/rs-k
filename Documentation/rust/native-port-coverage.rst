@@ -15331,6 +15331,57 @@ Native netfilter conntrack state
   helper or fallback defect can expose a boundary symbol or move policy into
   C.
 
+Native block-mq request state
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-wave7-blk-mq-request-state`.
+
+  Rust directly defines ``blk_mq_alloc_request()``,
+  ``blk_mq_alloc_request_hctx()``, ``blk_mq_start_request()``,
+  ``blk_mq_complete_request_remote()``, ``blk_mq_complete_request()``,
+  ``__blk_mq_end_request()``, ``blk_mq_end_request()``, and
+  ``blk_mq_free_request()``. Rust owns cache admission, queue entry, cached
+  and batched allocation, tag retry order, scheduler admission, late
+  initialization, active-request accounting, start publication, local and
+  remote completion selection, request accounting, end-I/O dispatch,
+  reference release, and final tag return. C retains request, queue, tag,
+  plug, packet, and scheduler layouts and queue, tag, reference, timer, IPI,
+  softirq, accounting, crypto, integrity, packet, and callback primitives plus
+  complete fallback implementations. This package adds 58 narrow helpers,
+  five internal Rust bridges, and seven Rust KUnit controls.
+
+  Native, KASAN Native, KCSAN, PREEMPT_RT, and Production Rust objects define
+  all eight production entries. Their C objects define none of those entries
+  and retain exactly 58 helpers. Fallback, non-direct KASAN, and C-only retain
+  all eight complete implementations and no package helper or control.
+  C-only has no Rust migration object. Five entries keep ordinary exports and
+  three keep GPL-only exports. All 58 helpers, five internal bridges, and
+  seven controls remain unexported.
+
+  Test: Eight final ``LLVM=1 W=1`` builds pass without compiler diagnostics.
+  Native, KASAN Native, KCSAN, and PREEMPT_RT pass eight cases at SMP1 and
+  SMP4. Auxiliary Fallback, C-only, and KASAN test trees pass six common cases
+  at SMP1 and SMP4. The 14 focused runs select 100 cases, pass 93 cases, and
+  skip seven expected SMP1 concurrency cases. All 16 startup checks reach
+  only the expected missing-root panic. The adjacent ``blk_mq_tag_state`` and
+  ``block_request_queue_state`` suites pass 9 of 9 and 4 of 4 cases at SMP4.
+  KASAN, KASAN Native, and the KASAN test tree pass strict 2048-byte frame
+  checks with byte-identical objects. The object audit confirms 64 entry
+  instances and 8054 combined disassembled instructions. Every formal
+  ``vmlinux.symvers`` retains five ordinary exports and three GPL-only
+  exports. The GPL external module resolves all eight entries and loads with
+  status zero in Production SMP4. Proprietary, helper, bridge, and control
+  probes are rejected. Strict checkpatch, focused Sphinx, ``git diff --check``,
+  and seven negative package gates pass.
+
+  Risk: An allocation defect can accept a cached request from another queue
+  or host type, leak a queue reference, wait in a no-wait path, or retain a
+  tag after failed late initialization. A start or completion defect can
+  arm a timer before publication, choose the wrong completion path, or
+  publish an invalid state. An end or release defect can duplicate request
+  accounting, lose an end-I/O owner, or release a request twice. A helper or
+  fallback defect can expose a boundary symbol or move request policy into C.
+
 Pending inventory
 -----------------
 

@@ -1445,3 +1445,27 @@ retain all six complete source implementations and the complete C GC caller.
 C-only has no Rust migration object. The object audit confirms 48 non-empty
 entry disassemblies with 11835 combined instructions and ten Rust KUnit
 controls isolated to the four final KUnit builds.
+
+Native block-mq request state
+-----------------------------
+
+:doc:`native-wave7-blk-mq-request-state` directly defines
+``blk_mq_alloc_request()``, ``blk_mq_alloc_request_hctx()``,
+``blk_mq_start_request()``, ``blk_mq_complete_request_remote()``,
+``blk_mq_complete_request()``, ``__blk_mq_end_request()``,
+``blk_mq_end_request()``, and ``blk_mq_free_request()``.
+
+Rust owns cache admission, queue entry, cached and batched allocation, tag
+retry order, scheduler admission, late initialization, active-request
+accounting, start publication, local and remote completion selection,
+request accounting, end-I/O dispatch, release, and final tag return. C
+retains layouts, 58 narrow helpers, packet/BIO advancement, callback and
+primitive ABI, original export metadata, and complete fallback bodies.
+
+The Native, KASAN Native, KCSAN, PREEMPT_RT, and Production Rust objects
+define all eight production entries. Their C objects define none of the
+entries. Fallback, non-direct KASAN, and C-only retain all eight complete
+implementations. C-only has no Rust migration object. The object audit
+confirms 64 non-empty entry disassemblies with 8054 combined instructions,
+five unexported internal bridges, and seven Rust KUnit controls isolated to
+the four final KUnit builds.

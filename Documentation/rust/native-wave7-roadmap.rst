@@ -393,7 +393,7 @@ timeouts, throttling, and gendisk lifecycle state.
      - Status
    * - ``blk-mq-request-state``
      - Request allocation, dispatch, completion, and release state
-     - Pending
+     - Complete
    * - ``blk-mq-scheduler-state``
      - Scheduler insertion, issue, completion, and teardown state
      - Pending

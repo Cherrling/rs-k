@@ -5977,6 +5977,29 @@ config RUST_BLOCK_MQ_TAG_STATE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_BLOCK_MQ_REQUEST_STATE
+	bool "Rust implementation of block-mq request state"
+	depends on RUST && BLOCK
+	depends on RUST_BLOCK_MQ_TAG_STATE
+	depends on RUST_BLOCK_REQUEST_QUEUE_STATE
+	default y
+	help
+	  Use Rust to directly define block-mq request allocation, cached
+	  allocation, specified-hctx allocation, start, local and remote
+	  completion, request end, and final release.
+
+	  Rust owns cache admission, queue-entry rollback, tag acquisition and
+	  retry ordering, active-request accounting, scheduler admission, start
+	  publication, completion dispatch selection, accounting order, end-I/O
+	  handling, reference release, and tag return.
+
+	  C retains request, queue, tag, packet, and plug layouts; queue, tag,
+	  RCU, reference, timer, IPI, softirq, accounting, crypto, integrity,
+	  and callback primitives; and complete fallback implementations.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_NETLINK_MESSAGE_STATE
 	bool "Rust implementation of netlink message state"
 	depends on RUST && NET
