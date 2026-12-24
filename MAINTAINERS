@@ -24834,6 +24834,7 @@ F:	Documentation/rust/native-wave7-stage-g.rst
 F:	Documentation/rust/native-wave7-stage-h.rst
 F:	Documentation/rust/native-wave7-stage-i.rst
 F:	Documentation/rust/native-wave7-stage-j.rst
+F:	Documentation/rust/native-wave7-stage-k.rst
 F:	Documentation/rust/native-wave7-superblock-sync-state.rst
 F:	Documentation/rust/native-workqueue-pool-lifecycle.rst
 F:	Documentation/rust/native-workqueue-work-lifecycle.rst

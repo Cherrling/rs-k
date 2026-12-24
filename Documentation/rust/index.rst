@@ -298,6 +298,7 @@ more details.
     native-wave7-socket-cgroup-state
     native-wave7-stage-i
     native-wave7-stage-j
+    native-wave7-stage-k
     native-wave7-blk-mq-request-state
     native-wave7-blk-mq-scheduler-state
     native-wave7-elevator-switch-state

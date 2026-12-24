@@ -410,7 +410,7 @@ timeouts, throttling, and gendisk lifecycle state.
      - Disk allocation, registration, deletion, and release state
      - Complete
 
-The Stage K gate runs after all six packages complete.
+The integrated Stage K gate is recorded in :doc:`native-wave7-stage-k`.
 
 Stage L: driver core and asynchronous interfaces
 ------------------------------------------------
