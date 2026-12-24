@@ -89,6 +89,8 @@ mod elevator_switch_state;
 mod request_timeout_state;
 #[cfg(CONFIG_RUST_BLOCK_THROTTLE_STATE)]
 mod block_throttle_state;
+#[cfg(CONFIG_RUST_GENDISK_LIFECYCLE_STATE)]
+mod gendisk_lifecycle_state;
 #[cfg(CONFIG_RUST_BLOCK_REQUEST_MERGE_STATE)]
 mod request_merge_state;
 #[cfg(CONFIG_RUST_IPV6_TRANSPORT_STATE)]

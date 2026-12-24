@@ -15596,6 +15596,63 @@ Native block throttle state
   A cancellation or helper defect can release a bio before removal, move
   policy into C, or expose an unexported symbol.
 
+Native gendisk lifecycle state
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-wave7-gendisk-lifecycle-state`.
+
+  Rust directly defines ``__alloc_disk_node()``, ``__blk_alloc_disk()``,
+  ``add_disk_final()``, ``__add_disk()``, ``add_disk_fwnode()``,
+  ``device_add_disk()``, ``blk_report_disk_dead()``,
+  ``__blk_mark_disk_dead()``, ``blk_mark_disk_dead()``,
+  ``__del_gendisk()``, ``disable_elv_switch()``, ``del_gendisk()``,
+  ``disk_release()``, and ``put_disk()``. Rust owns disk allocation and
+  rollback order, device-number publication, registration rollback,
+  hidden-device handling, death admission, partition reporting, removal
+  ordering, queue drain and freeze decisions, elevator-switch serialization,
+  queue ownership cleanup, reference release, and final release.
+  C retains gendisk, block-device, queue, device, backing-device, kobject,
+  and xarray layouts and allocation, reference, xarray, lock, device-model,
+  sysfs, backing-device, block, callback, and diagnostic primitives plus
+  complete fallback implementations. This package adds 106 narrow helpers
+  and seven Rust KUnit controls.
+
+  Native, KASAN Native, KCSAN, PREEMPT_RT, and Production Rust objects define
+  all fourteen production entries. Their C objects define none of the entries
+  and retain exactly 106 helpers. Fallback, non-direct KASAN, and C-only
+  retain all fourteen complete implementations and no helper or control.
+  C-only has no Rust migration object. Four entries keep ordinary exports,
+  two entries keep GPL-only exports, and the other eight entries, all
+  helpers, and all controls remain unexported.
+
+  Test: Eight final ``LLVM=1 W=1`` builds pass without diagnostics.
+  Native, KASAN Native, KCSAN, and PREEMPT_RT pass nine cases at SMP4 and
+  eight cases with one expected skip at SMP1. Auxiliary Fallback, C-only, and
+  KASAN test trees pass seven cases at SMP4 and six cases with one expected
+  skip at SMP1. The 14 focused runs select 114 cases, pass 107, and skip the
+  seven expected SMP1 concurrency cases. All 16 startup checks reach only the
+  expected missing-root panic. Adjacent ``elevator_switch_state``,
+  ``blk_mq_scheduler_state``, ``blk_mq_request_timeout_state``,
+  ``blk_mq_request_state``, and ``block_request_queue_state`` pass 16, 12,
+  10, 8, and 4 cases. KASAN, KASAN Native, and the KASAN test tree pass strict
+  2048-byte frame checks with eight byte-identical objects. The object audit
+  confirms 112 entry instances with 6256 disassembled instructions, 530
+  helper instances with 5129 instructions, and 28 isolated control instances
+  with 605 instructions. Every formal ``vmlinux.symvers`` preserves four
+  ordinary and two GPL-only exports. Eighteen external-module probes preserve
+  those classes and reject eight unexported entries, all 106 helpers, and all
+  seven controls. Clippy, Rustdoc, focused Sphinx, strict checkpatch,
+  ``git diff --check``, and seven negative package gates pass.
+
+  Risk: An allocation or registration defect can leak a queue or bdi
+  reference, destroy a partially initialized xarray, publish an extended
+  minor before rollback, or leave a device registered after failure. A death
+  or removal defect can violate open-mutex reporting order, start drain
+  twice, reverse backing-device and queue cleanup, or release a queue
+  kobject early. A final-release or helper defect can invoke ``free_disk``
+  for an unregistered disk, double-drop a queue reference, free the disk
+  before its block device, change an export class, or move policy into C.
+
 Pending inventory
 -----------------
 

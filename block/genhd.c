@@ -32,6 +32,7 @@
 #include "blk-mq-sched.h"
 #include "blk-rq-qos.h"
 #include "blk-cgroup.h"
+#include <linux/gendisk-lifecycle-state-rust.h>
 
 static struct kobject *block_depr;
 
@@ -55,6 +56,623 @@ static atomic64_t diskseq;
 /* for extended dynamic devt allocation, currently only one major is used */
 #define NR_EXT_DEVT		(1 << MINORBITS)
 static DEFINE_IDA(ext_devt_ida);
+
+#ifdef CONFIG_RUST_GENDISK_LIFECYCLE_STATE
+
+static struct lock_class_key gendisk_lifecycle_open_mutex_key;
+static struct lock_class_key gendisk_lifecycle_rqos_mutex_key;
+static struct lock_class_key gendisk_lifecycle_error_injection_key
+	__maybe_unused;
+
+struct gendisk *rust_helper_gendisk_lifecycle_alloc_disk(gfp_t gfp, int node)
+{
+	return kzalloc_node(sizeof(struct gendisk), gfp, node);
+}
+
+void rust_helper_gendisk_lifecycle_free_disk(struct gendisk *disk)
+{
+	kfree(disk);
+}
+
+int rust_helper_gendisk_lifecycle_bioset_init(struct gendisk *disk)
+{
+	return bioset_init(&disk->bio_split, BIO_POOL_SIZE, 0, 0);
+}
+
+void rust_helper_gendisk_lifecycle_bioset_exit(struct gendisk *disk)
+{
+	bioset_exit(&disk->bio_split);
+}
+
+struct backing_dev_info *rust_helper_gendisk_lifecycle_bdi_alloc(int node)
+{
+	return bdi_alloc(node);
+}
+
+void rust_helper_gendisk_lifecycle_bdi_put(struct backing_dev_info *bdi)
+{
+	bdi_put(bdi);
+}
+
+struct block_device *
+rust_helper_gendisk_lifecycle_bdev_alloc(struct gendisk *disk,
+					 unsigned int partno)
+{
+	return bdev_alloc(disk, partno);
+}
+
+void rust_helper_gendisk_lifecycle_bdev_drop(struct block_device *bdev)
+{
+	bdev_drop(bdev);
+}
+
+void rust_helper_gendisk_lifecycle_clear_part_disk(struct block_device *bdev)
+{
+	bdev->bd_disk = NULL;
+}
+
+void rust_helper_gendisk_lifecycle_init_open_mutex(struct gendisk *disk)
+{
+	mutex_init_with_key(&disk->open_mutex,
+			    &gendisk_lifecycle_open_mutex_key);
+}
+
+void rust_helper_gendisk_lifecycle_xa_init(struct gendisk *disk)
+{
+	xa_init(&disk->part_tbl);
+}
+
+int rust_helper_gendisk_lifecycle_xa_insert_part0(struct gendisk *disk,
+						  struct block_device *part0)
+{
+	return xa_insert(&disk->part_tbl, 0, part0, GFP_KERNEL);
+}
+
+void rust_helper_gendisk_lifecycle_xa_erase_part0(struct gendisk *disk)
+{
+	xa_erase(&disk->part_tbl, 0);
+}
+
+void rust_helper_gendisk_lifecycle_xa_destroy(struct gendisk *disk)
+{
+	xa_destroy(&disk->part_tbl);
+}
+
+int rust_helper_gendisk_lifecycle_blkcg_init(struct gendisk *disk)
+{
+	return blkcg_init_disk(disk);
+}
+
+void rust_helper_gendisk_lifecycle_blkcg_exit(struct gendisk *disk)
+{
+	blkcg_exit_disk(disk);
+}
+
+void rust_helper_gendisk_lifecycle_zone_init(struct gendisk *disk)
+{
+	disk_init_zone_resources(disk);
+}
+
+void rust_helper_gendisk_lifecycle_zone_release(struct gendisk *disk)
+{
+	disk_release_zone_resources(disk);
+}
+
+void rust_helper_gendisk_lifecycle_random_init(struct gendisk *disk)
+{
+	rand_initialize_disk(disk);
+}
+
+void rust_helper_gendisk_lifecycle_random_free(struct gendisk *disk)
+{
+	kfree(disk->random);
+}
+
+void rust_helper_gendisk_lifecycle_classify_device(struct gendisk *disk)
+{
+	disk_to_dev(disk)->class = &block_class;
+	disk_to_dev(disk)->type = &disk_type;
+}
+
+void rust_helper_gendisk_lifecycle_device_initialize(struct device *dev)
+{
+	device_initialize(dev);
+}
+
+void rust_helper_gendisk_lifecycle_inc_diskseq(struct gendisk *disk)
+{
+	inc_diskseq(disk);
+}
+
+void rust_helper_gendisk_lifecycle_init_completion_map(
+	struct gendisk *disk, struct lock_class_key *key)
+{
+	lockdep_init_map(&disk->lockdep_map, "(bio completion)", key, 0);
+}
+
+void rust_helper_gendisk_lifecycle_init_optional_state(struct gendisk *disk)
+{
+#ifdef CONFIG_BLOCK_HOLDER_DEPRECATED
+	INIT_LIST_HEAD(&disk->slave_bdevs);
+#endif
+#ifdef CONFIG_BLK_ERROR_INJECTION
+	mutex_init_with_key(&disk->error_injection_lock,
+			    &gendisk_lifecycle_error_injection_key);
+	INIT_LIST_HEAD(&disk->error_injection_list);
+#endif
+}
+
+void rust_helper_gendisk_lifecycle_init_queue_kobject(struct gendisk *disk)
+{
+	mutex_init_with_key(&disk->rqos_state_mutex,
+			    &gendisk_lifecycle_rqos_mutex_key);
+	kobject_init(&disk->queue_kobj, &blk_queue_ktype);
+}
+
+void rust_helper_gendisk_lifecycle_log_part_limit(void)
+{
+	pr_err("block: can't allocate more than %d partitions\n",
+	       DISK_MAX_PARTS);
+}
+
+struct request_queue *
+rust_helper_gendisk_lifecycle_alloc_queue(struct queue_limits *lim, int node)
+{
+	struct queue_limits default_lim = {};
+
+	return blk_alloc_queue(lim ? lim : &default_lim, node);
+}
+
+bool rust_helper_gendisk_lifecycle_queue_is_error(const struct request_queue *q)
+{
+	return IS_ERR(q);
+}
+
+struct gendisk *
+rust_helper_gendisk_lifecycle_queue_error_ptr(const struct request_queue *q)
+{
+	return ERR_PTR(PTR_ERR(q));
+}
+
+struct gendisk *rust_helper_gendisk_lifecycle_gendisk_error_ptr(int errno)
+{
+	return ERR_PTR(errno);
+}
+
+void rust_helper_gendisk_lifecycle_put_queue(struct request_queue *q)
+{
+	blk_put_queue(q);
+}
+
+void rust_helper_gendisk_lifecycle_set_queue_disk(struct request_queue *q,
+						  struct gendisk *disk)
+{
+	q->disk = disk;
+}
+
+void rust_helper_gendisk_lifecycle_clear_queue_disk(struct request_queue *q)
+{
+	q->disk = NULL;
+}
+
+bool rust_helper_gendisk_lifecycle_is_mq(struct request_queue *q)
+{
+	return queue_is_mq(q);
+}
+
+bool rust_helper_gendisk_lifecycle_is_zoned(struct request_queue *q)
+{
+	return blk_queue_is_zoned(q);
+}
+
+void rust_helper_gendisk_lifecycle_set_queue_flag(struct request_queue *q,
+						  unsigned int flag)
+{
+	blk_queue_flag_set(flag, q);
+}
+
+bool rust_helper_gendisk_lifecycle_start_drain(struct request_queue *q)
+{
+	return blk_queue_start_drain(q);
+}
+
+void rust_helper_gendisk_lifecycle_freeze_acquire(struct request_queue *q)
+{
+	blk_freeze_acquire_lock(q);
+}
+
+void rust_helper_gendisk_lifecycle_freeze_wait(struct request_queue *q)
+{
+	blk_mq_freeze_queue_wait(q);
+}
+
+void rust_helper_gendisk_lifecycle_cancel_mq_work(struct request_queue *q)
+{
+	blk_mq_cancel_work_sync(q);
+}
+
+void rust_helper_gendisk_lifecycle_sync_queue(struct request_queue *q)
+{
+	blk_sync_queue(q);
+}
+
+void rust_helper_gendisk_lifecycle_flush_integrity(void)
+{
+	blk_flush_integrity();
+}
+
+void rust_helper_gendisk_lifecycle_exit_mq_queue(struct request_queue *q)
+{
+	blk_mq_exit_queue(q);
+}
+
+void rust_helper_gendisk_lifecycle_unfreeze_queue(struct request_queue *q)
+{
+	__blk_mq_unfreeze_queue(q, true);
+}
+
+void rust_helper_gendisk_lifecycle_unfreeze_release(struct request_queue *q)
+{
+	blk_unfreeze_release_lock(q);
+}
+
+void rust_helper_gendisk_lifecycle_rq_qos_exit(struct request_queue *q)
+{
+	rq_qos_exit(q);
+}
+
+int rust_helper_gendisk_lifecycle_register_queue(struct gendisk *disk)
+{
+	return blk_register_queue(disk);
+}
+
+void rust_helper_gendisk_lifecycle_unregister_queue(struct gendisk *disk)
+{
+	blk_unregister_queue(disk);
+}
+
+void rust_helper_gendisk_lifecycle_cancel_throttle(struct gendisk *disk)
+{
+	blk_throtl_cancel_bios(disk);
+}
+
+void rust_helper_gendisk_lifecycle_trace_remove(struct request_queue *q)
+{
+	blk_trace_remove(q);
+}
+
+void rust_helper_gendisk_lifecycle_queue_kobject_put(struct gendisk *disk)
+{
+	kobject_put(&disk->queue_kobj);
+}
+
+int rust_helper_gendisk_lifecycle_alloc_events(struct gendisk *disk)
+{
+	return disk_alloc_events(disk);
+}
+
+void rust_helper_gendisk_lifecycle_add_events(struct gendisk *disk)
+{
+	disk_add_events(disk);
+}
+
+void rust_helper_gendisk_lifecycle_del_events(struct gendisk *disk)
+{
+	disk_del_events(disk);
+}
+
+void rust_helper_gendisk_lifecycle_release_events(struct gendisk *disk)
+{
+	disk_release_events(disk);
+}
+
+void rust_helper_gendisk_lifecycle_prepare_device(
+	struct gendisk *disk, struct device *parent,
+	const struct attribute_group **groups, struct fwnode_handle *fwnode,
+	bool hidden)
+{
+	struct device *ddev = disk_to_dev(disk);
+
+	dev_set_uevent_suppress(ddev, 1);
+	ddev->parent = parent;
+	ddev->groups = groups;
+	dev_set_name(ddev, "%s", disk->disk_name);
+	if (fwnode)
+		device_set_node(ddev, fwnode);
+	if (!hidden)
+		ddev->devt = MKDEV(disk->major, disk->first_minor);
+}
+
+int rust_helper_gendisk_lifecycle_device_add(struct device *dev)
+{
+	return device_add(dev);
+}
+
+void rust_helper_gendisk_lifecycle_device_del(struct device *dev)
+{
+	device_del(dev);
+}
+
+void rust_helper_gendisk_lifecycle_put_device(struct device *dev)
+{
+	put_device(dev);
+}
+
+void rust_helper_gendisk_lifecycle_pm_runtime_memalloc_noio(struct device *dev,
+							    bool enable)
+{
+	pm_runtime_set_memalloc_noio(dev, enable);
+}
+
+void rust_helper_gendisk_lifecycle_enable_uevent(struct device *dev)
+{
+	dev_set_uevent_suppress(dev, 0);
+}
+
+int rust_helper_gendisk_lifecycle_block_link(struct device *dev)
+{
+	return sysfs_create_link(block_depr, &dev->kobj,
+				 kobject_name(&dev->kobj));
+}
+
+void rust_helper_gendisk_lifecycle_remove_block_link(struct device *dev)
+{
+	sysfs_remove_link(block_depr, dev_name(dev));
+}
+
+int rust_helper_gendisk_lifecycle_create_holder_dir(struct gendisk *disk)
+{
+	disk->part0->bd_holder_dir =
+		kobject_create_and_add("holders", &disk_to_dev(disk)->kobj);
+	return disk->part0->bd_holder_dir ? 0 : -ENOMEM;
+}
+
+void rust_helper_gendisk_lifecycle_put_holder_dir(struct gendisk *disk)
+{
+	kobject_put(disk->part0->bd_holder_dir);
+}
+
+int rust_helper_gendisk_lifecycle_create_slave_dir(struct gendisk *disk)
+{
+	disk->slave_dir =
+		kobject_create_and_add("slaves", &disk_to_dev(disk)->kobj);
+	return disk->slave_dir ? 0 : -ENOMEM;
+}
+
+void rust_helper_gendisk_lifecycle_put_slave_dir(struct gendisk *disk)
+{
+	kobject_put(disk->slave_dir);
+	disk->slave_dir = NULL;
+}
+
+int rust_helper_gendisk_lifecycle_alloc_ext_minor(void)
+{
+	return blk_alloc_ext_minor();
+}
+
+void rust_helper_gendisk_lifecycle_free_ext_minor(unsigned int minor)
+{
+	blk_free_ext_minor(minor);
+}
+
+void rust_helper_gendisk_lifecycle_apply_bdi_limits(struct gendisk *disk)
+{
+	blk_apply_bdi_limits(disk->bdi, &disk->queue->limits);
+}
+
+int rust_helper_gendisk_lifecycle_register_bdi(struct gendisk *disk)
+{
+	return bdi_register(disk->bdi, "%u:%u", disk->major, disk->first_minor);
+}
+
+void rust_helper_gendisk_lifecycle_unregister_bdi(struct gendisk *disk)
+{
+	bdi_unregister(disk->bdi);
+}
+
+void rust_helper_gendisk_lifecycle_set_bdi_owner(struct gendisk *disk)
+{
+	bdi_set_owner(disk->bdi, disk_to_dev(disk));
+}
+
+int rust_helper_gendisk_lifecycle_create_bdi_link(struct gendisk *disk)
+{
+	return sysfs_create_link(&disk_to_dev(disk)->kobj,
+				 &disk->bdi->dev->kobj, "bdi");
+}
+
+void rust_helper_gendisk_lifecycle_remove_bdi_link(struct gendisk *disk)
+{
+	sysfs_remove_link(&disk_to_dev(disk)->kobj, "bdi");
+}
+
+void rust_helper_gendisk_lifecycle_bdev_add(struct block_device *part,
+					    dev_t dev)
+{
+	bdev_add(part, dev);
+}
+
+unsigned long long
+rust_helper_gendisk_lifecycle_bdev_nr_sectors(struct block_device *part)
+{
+	return bdev_nr_sectors(part);
+}
+
+void rust_helper_gendisk_lifecycle_bdev_set_submit_bio(struct block_device *part)
+{
+	bdev_set_flag(part, BD_HAS_SUBMIT_BIO);
+}
+
+dev_t rust_helper_gendisk_lifecycle_make_dev(unsigned int major,
+					     unsigned int minor)
+{
+	return MKDEV(major, minor);
+}
+
+sector_t rust_helper_gendisk_lifecycle_capacity(struct gendisk *disk)
+{
+	return get_capacity(disk);
+}
+
+void rust_helper_gendisk_lifecycle_set_zero_capacity(struct gendisk *disk)
+{
+	set_capacity(disk, 0);
+}
+
+void rust_helper_gendisk_lifecycle_lock_open_mutex(struct gendisk *disk)
+{
+	mutex_lock(&disk->open_mutex);
+}
+
+void rust_helper_gendisk_lifecycle_unlock_open_mutex(struct gendisk *disk)
+{
+	mutex_unlock(&disk->open_mutex);
+}
+
+void rust_helper_gendisk_lifecycle_unhash_parts(struct gendisk *disk)
+{
+	struct block_device *part;
+	unsigned long idx;
+
+	xa_for_each(&disk->part_tbl, idx, part)
+		bdev_unhash(part);
+}
+
+void rust_helper_gendisk_lifecycle_drop_parts(struct gendisk *disk)
+{
+	struct block_device *part;
+	unsigned long idx;
+
+	xa_for_each_start(&disk->part_tbl, idx, part, 1)
+		drop_partition(part);
+}
+
+void rust_helper_gendisk_lifecycle_report_parts(struct gendisk *disk,
+						bool surprise)
+{
+	struct block_device *bdev;
+	unsigned long idx;
+
+	rcu_read_lock();
+	xa_for_each(&disk->part_tbl, idx, bdev) {
+		if (!kobject_get_unless_zero(&bdev->bd_device.kobj))
+			continue;
+		rcu_read_unlock();
+
+		bdev_mark_dead(bdev, surprise);
+
+		put_device(&bdev->bd_device);
+		rcu_read_lock();
+	}
+	rcu_read_unlock();
+}
+
+void rust_helper_gendisk_lifecycle_clear_part_stats(struct gendisk *disk)
+{
+	part_stat_set_all(disk->part0, 0);
+}
+
+void rust_helper_gendisk_lifecycle_reset_part_stamp(struct gendisk *disk)
+{
+	disk->part0->bd_stamp = 0;
+}
+
+bool rust_helper_gendisk_lifecycle_disk_live(struct gendisk *disk)
+{
+	return disk_live(disk);
+}
+
+struct device *
+rust_helper_gendisk_lifecycle_disk_to_device(struct gendisk *disk)
+{
+	return disk_to_dev(disk);
+}
+
+struct gendisk *
+rust_helper_gendisk_lifecycle_disk_from_device(struct device *dev)
+{
+	return dev_to_disk(dev);
+}
+
+bool rust_helper_gendisk_lifecycle_state_test(struct gendisk *disk,
+					      unsigned int bit)
+{
+	return test_bit(bit, &disk->state);
+}
+
+void rust_helper_gendisk_lifecycle_state_set(struct gendisk *disk,
+					     unsigned int bit)
+{
+	set_bit(bit, &disk->state);
+}
+
+bool rust_helper_gendisk_lifecycle_state_test_and_set(struct gendisk *disk,
+						      unsigned int bit)
+{
+	return test_and_set_bit(bit, &disk->state);
+}
+
+void rust_helper_gendisk_lifecycle_warn_once(bool condition)
+{
+	WARN_ON_ONCE(condition);
+}
+
+void rust_helper_gendisk_lifecycle_might_sleep(void)
+{
+	might_sleep();
+}
+
+void rust_helper_gendisk_lifecycle_assert_open_mutex_not_held(
+	struct gendisk *disk)
+{
+	lockdep_assert_not_held(&disk->open_mutex);
+}
+
+void rust_helper_gendisk_lifecycle_disk_uevent_add(struct gendisk *disk)
+{
+	disk_uevent(disk, KOBJ_ADD);
+}
+
+int rust_helper_gendisk_lifecycle_scan_partitions(struct gendisk *disk)
+{
+	return disk_scan_partitions(disk, BLK_OPEN_READ);
+}
+
+void rust_helper_gendisk_lifecycle_update_nr_hwq_read_lock(
+	struct request_queue *q)
+{
+	down_read(&q->tag_set->update_nr_hwq_lock);
+}
+
+void rust_helper_gendisk_lifecycle_update_nr_hwq_read_unlock(
+	struct request_queue *q)
+{
+	up_read(&q->tag_set->update_nr_hwq_lock);
+}
+
+void rust_helper_gendisk_lifecycle_update_nr_hwq_write_lock(
+	struct request_queue *q)
+{
+	down_write(&q->tag_set->update_nr_hwq_lock);
+}
+
+void rust_helper_gendisk_lifecycle_update_nr_hwq_write_unlock(
+	struct request_queue *q)
+{
+	up_write(&q->tag_set->update_nr_hwq_lock);
+}
+
+unsigned int rust_helper_gendisk_lifecycle_memalloc_noio_save(void)
+{
+	return memalloc_noio_save();
+}
+
+void rust_helper_gendisk_lifecycle_memalloc_noio_restore(unsigned int flags)
+{
+	memalloc_noio_restore(flags);
+}
+
+#endif /* CONFIG_RUST_GENDISK_LIFECYCLE_STATE */
 
 void set_capacity(struct gendisk *disk, sector_t sectors)
 {
@@ -402,7 +1020,8 @@ int disk_scan_partitions(struct gendisk *disk, blk_mode_t mode)
 	return ret;
 }
 
-static void add_disk_final(struct gendisk *disk)
+#ifndef CONFIG_RUST_GENDISK_LIFECYCLE_STATE
+static noinline void add_disk_final(struct gendisk *disk)
 {
 	struct device *ddev = disk_to_dev(disk);
 
@@ -423,7 +1042,9 @@ static void add_disk_final(struct gendisk *disk)
 	disk_add_events(disk);
 	set_bit(GD_ADDED, &disk->state);
 }
+#endif /* CONFIG_RUST_GENDISK_LIFECYCLE_STATE */
 
+#ifndef CONFIG_RUST_GENDISK_LIFECYCLE_STATE
 static int __add_disk(struct device *parent, struct gendisk *disk,
 		      const struct attribute_group **groups,
 		      struct fwnode_handle *fwnode)
@@ -574,6 +1195,7 @@ out_free_ext_minor:
 out:
 	return ret;
 }
+#endif /* CONFIG_RUST_GENDISK_LIFECYCLE_STATE */
 
 /**
  * add_disk_fwnode - add disk information to kernel list with fwnode
@@ -585,6 +1207,7 @@ out:
  * This function registers the partitioning information in @disk
  * with the kernel. Also attach a fwnode to the disk device.
  */
+#ifndef CONFIG_RUST_GENDISK_LIFECYCLE_STATE
 int __must_check add_disk_fwnode(struct device *parent, struct gendisk *disk,
 				 const struct attribute_group **groups,
 				 struct fwnode_handle *fwnode)
@@ -613,6 +1236,7 @@ int __must_check add_disk_fwnode(struct device *parent, struct gendisk *disk,
 		add_disk_final(disk);
 	return ret;
 }
+#endif /* CONFIG_RUST_GENDISK_LIFECYCLE_STATE */
 EXPORT_SYMBOL_GPL(add_disk_fwnode);
 
 /**
@@ -624,13 +1248,16 @@ EXPORT_SYMBOL_GPL(add_disk_fwnode);
  * This function registers the partitioning information in @disk
  * with the kernel.
  */
+#ifndef CONFIG_RUST_GENDISK_LIFECYCLE_STATE
 int __must_check device_add_disk(struct device *parent, struct gendisk *disk,
 				 const struct attribute_group **groups)
 {
 	return add_disk_fwnode(parent, disk, groups, NULL);
 }
+#endif /* CONFIG_RUST_GENDISK_LIFECYCLE_STATE */
 EXPORT_SYMBOL(device_add_disk);
 
+#ifndef CONFIG_RUST_GENDISK_LIFECYCLE_STATE
 static void blk_report_disk_dead(struct gendisk *disk, bool surprise)
 {
 	struct block_device *bdev;
@@ -656,8 +1283,10 @@ static void blk_report_disk_dead(struct gendisk *disk, bool surprise)
 	}
 	rcu_read_unlock();
 }
+#endif /* CONFIG_RUST_GENDISK_LIFECYCLE_STATE */
 
-static bool __blk_mark_disk_dead(struct gendisk *disk)
+#ifndef CONFIG_RUST_GENDISK_LIFECYCLE_STATE
+static noinline bool __blk_mark_disk_dead(struct gendisk *disk)
 {
 	/*
 	 * Fail any new I/O.
@@ -678,6 +1307,7 @@ static bool __blk_mark_disk_dead(struct gendisk *disk)
 	 */
 	return blk_queue_start_drain(disk->queue);
 }
+#endif /* CONFIG_RUST_GENDISK_LIFECYCLE_STATE */
 
 /**
  * blk_mark_disk_dead - mark a disk as dead
@@ -686,14 +1316,17 @@ static bool __blk_mark_disk_dead(struct gendisk *disk)
  * Mark as disk as dead (e.g. surprise removed) and don't accept any new I/O
  * to this disk.
  */
+#ifndef CONFIG_RUST_GENDISK_LIFECYCLE_STATE
 void blk_mark_disk_dead(struct gendisk *disk)
 {
 	blk_queue_flag_set(QUEUE_FLAG_DYING, disk->queue);
 	__blk_mark_disk_dead(disk);
 	blk_report_disk_dead(disk, true);
 }
+#endif /* CONFIG_RUST_GENDISK_LIFECYCLE_STATE */
 EXPORT_SYMBOL_GPL(blk_mark_disk_dead);
 
+#ifndef CONFIG_RUST_GENDISK_LIFECYCLE_STATE
 static void __del_gendisk(struct gendisk *disk)
 {
 	struct request_queue *q = disk->queue;
@@ -780,8 +1413,10 @@ static void __del_gendisk(struct gendisk *disk)
 	if (start_drain)
 		blk_unfreeze_release_lock(q);
 }
+#endif /* CONFIG_RUST_GENDISK_LIFECYCLE_STATE */
 
-static void disable_elv_switch(struct request_queue *q)
+#ifndef CONFIG_RUST_GENDISK_LIFECYCLE_STATE
+static noinline void disable_elv_switch(struct request_queue *q)
 {
 	struct blk_mq_tag_set *set = q->tag_set;
 	WARN_ON_ONCE(!queue_is_mq(q));
@@ -790,6 +1425,7 @@ static void disable_elv_switch(struct request_queue *q)
 	blk_queue_flag_set(QUEUE_FLAG_NO_ELV_SWITCH, q);
 	up_write(&set->update_nr_hwq_lock);
 }
+#endif /* CONFIG_RUST_GENDISK_LIFECYCLE_STATE */
 
 /**
  * del_gendisk - remove the gendisk
@@ -810,6 +1446,7 @@ static void disable_elv_switch(struct request_queue *q)
  *
  * Context: can sleep
  */
+#ifndef CONFIG_RUST_GENDISK_LIFECYCLE_STATE
 void del_gendisk(struct gendisk *disk)
 {
 	struct blk_mq_tag_set *set;
@@ -829,6 +1466,7 @@ void del_gendisk(struct gendisk *disk)
 		memalloc_noio_restore(memflags);
 	}
 }
+#endif /* CONFIG_RUST_GENDISK_LIFECYCLE_STATE */
 EXPORT_SYMBOL(del_gendisk);
 
 /**
@@ -1277,6 +1915,7 @@ static const struct attribute_group *disk_attr_groups[] = {
  *
  * Context: can sleep
  */
+#ifndef CONFIG_RUST_GENDISK_LIFECYCLE_STATE
 static void disk_release(struct device *dev)
 {
 	struct gendisk *disk = dev_to_disk(dev);
@@ -1320,6 +1959,7 @@ static void disk_release(struct device *dev)
 
 	bdev_drop(disk->part0);	/* frees the disk */
 }
+#endif /* CONFIG_RUST_GENDISK_LIFECYCLE_STATE */
 
 static int block_uevent(const struct device *dev, struct kobj_uevent_env *env)
 {
@@ -1451,6 +2091,7 @@ dev_t part_devt(struct gendisk *disk, u8 partno)
 	return devt;
 }
 
+#ifndef CONFIG_RUST_GENDISK_LIFECYCLE_STATE
 struct gendisk *__alloc_disk_node(struct request_queue *q, int node_id,
 		struct lock_class_key *lkclass)
 {
@@ -1516,7 +2157,9 @@ out_free_disk:
 	kfree(disk);
 	return NULL;
 }
+#endif /* CONFIG_RUST_GENDISK_LIFECYCLE_STATE */
 
+#ifndef CONFIG_RUST_GENDISK_LIFECYCLE_STATE
 struct gendisk *__blk_alloc_disk(struct queue_limits *lim, int node,
 		struct lock_class_key *lkclass)
 {
@@ -1536,6 +2179,7 @@ struct gendisk *__blk_alloc_disk(struct queue_limits *lim, int node,
 	set_bit(GD_OWNS_QUEUE, &disk->state);
 	return disk;
 }
+#endif /* CONFIG_RUST_GENDISK_LIFECYCLE_STATE */
 EXPORT_SYMBOL(__blk_alloc_disk);
 
 /**
@@ -1551,11 +2195,13 @@ EXPORT_SYMBOL(__blk_alloc_disk);
  * Context: Any context, but the last reference must not be dropped from
  *          atomic context.
  */
+#ifndef CONFIG_RUST_GENDISK_LIFECYCLE_STATE
 void put_disk(struct gendisk *disk)
 {
 	if (disk)
 		put_device(disk_to_dev(disk));
 }
+#endif /* CONFIG_RUST_GENDISK_LIFECYCLE_STATE */
 EXPORT_SYMBOL(put_disk);
 
 static void set_disk_ro_uevent(struct gendisk *gd, int ro)

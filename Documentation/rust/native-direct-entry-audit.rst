@@ -1582,3 +1582,37 @@ instructions, 430 helper definitions with 10760 combined instructions, and
 28 Rust KUnit control definitions with 485 combined instructions.
 Helper and control definitions remain isolated to the declared native
 classes, and every formal export class is preserved.
+
+Native gendisk lifecycle state
+------------------------------
+
+:doc:`native-wave7-gendisk-lifecycle-state` directly defines
+``__alloc_disk_node()``, ``__blk_alloc_disk()``, ``add_disk_final()``,
+``__add_disk()``, ``add_disk_fwnode()``, ``device_add_disk()``,
+``blk_report_disk_dead()``, ``__blk_mark_disk_dead()``,
+``blk_mark_disk_dead()``, ``__del_gendisk()``, ``disable_elv_switch()``,
+``del_gendisk()``, ``disk_release()``, and ``put_disk()``.
+
+Rust owns allocation and rollback order, extended-minor publication,
+registration rollback, hidden and visible publication, partition death
+reporting, removal ordering, queue drain and freeze decisions, elevator
+switch serialization, queue ownership cleanup, reference release, and final
+cleanup. C retains layouts, 106 narrow helpers, allocation, reference,
+xarray, lock, device-model, sysfs, backing-device, block, callback, and
+diagnostic primitives, original export metadata, and complete fallback
+bodies.
+
+The Native, KASAN Native, KCSAN, PREEMPT_RT, and Production Rust objects
+define all fourteen production entries. Their C objects define none of the
+entries and retain exactly 106 helpers. Fallback, non-direct KASAN, and
+C-only retain all fourteen complete source implementations and no helper or
+control. C-only has no Rust migration object. Four entries keep ordinary
+exports and two entries keep GPL-only exports. The other eight entries, all
+106 helpers, and seven Rust KUnit controls remain unexported.
+
+The object audit confirms 112 non-empty production-entry disassemblies with
+6256 combined instructions, 530 helper definitions with 5129 combined
+instructions, and 28 Rust KUnit control definitions with 605 combined
+instructions. Export-class probes across Native, Fallback, and Production
+resolve four ordinary and two GPL-only exports, reject GPL-only symbols in
+proprietary modules, and reject every unexported entry, helper, and control.

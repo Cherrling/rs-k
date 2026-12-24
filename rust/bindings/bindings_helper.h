@@ -81,6 +81,7 @@
 #include <linux/blk-mq-scheduler-state-rust.h>
 #include <linux/request-timeout-state-rust.h>
 #include <linux/block-throttle-state-rust.h>
+#include <linux/gendisk-lifecycle-state-rust.h>
 #include <linux/blk-merge-state-rust.h>
 #include <linux/elevator-switch-state-rust.h>
 #include <linux/pageblock-migratetype-state-rust.h>

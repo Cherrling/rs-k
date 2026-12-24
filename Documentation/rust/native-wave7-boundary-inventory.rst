@@ -5534,3 +5534,83 @@ fourteen entries, retain exactly 86 helpers in each direct C class, preserve
 complete Fallback, non-direct KASAN, and C-only implementations, and pass the
 symbol, disassembly, focused, fallback, adjacent, documentation, lint,
 startup, strict-frame, external-module, and package gates.
+
+Native gendisk lifecycle state
+------------------------------
+
+:doc:`native-wave7-gendisk-lifecycle-state` directly defines
+``__alloc_disk_node()``, ``__blk_alloc_disk()``, ``add_disk_final()``,
+``__add_disk()``, ``add_disk_fwnode()``, ``device_add_disk()``,
+``blk_report_disk_dead()``, ``__blk_mark_disk_dead()``,
+``blk_mark_disk_dead()``, ``__del_gendisk()``, ``disable_elv_switch()``,
+``del_gendisk()``, ``disk_release()``, and ``put_disk()``.
+
+Rust owns disk allocation and rollback order, device-number publication,
+registration rollback, hidden and visible publication, partition death
+reporting, removal ordering, queue drain and freeze decisions, elevator
+switch serialization, queue ownership cleanup, reference release, and final
+release. Four entries keep ordinary exports, two keep GPL-only exports, and
+eight remain unexported.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - Gendisk, block-device, request-queue, device, bdi, kobject, and xarray
+       layouts
+     - C shared kernel layouts and retained conversions
+     - These objects store block-device identity, queue ownership, device
+       presentation, backing-device state, xarray partitions, and callback
+       metadata. Rust needs the layouts to preserve allocation and removal
+       order.
+     - allocation, registration, removal, death, trace, KASAN Native, KCSAN,
+       PREEMPT_RT lockdep, startup, and disassembly.
+   * - Allocation, initialization, xarray, reference, and device-model
+       primitives
+     - ``rust_helper_gendisk_lifecycle_*`` helpers in ``block/genhd.c``
+     - Helpers retain allocator calls, bioset and bdi lifetime, bdev and inode
+       references, xarray operations, mutex and lockdep initialization,
+       device add and delete, kobject creation and release, sysfs links,
+       extended-minor allocation, and backing-device registration. Rust owns
+       ordering, rollback selection, publication timing, and failure recovery.
+     - allocation, duplicate rollback, failure recovery, hidden lifecycle,
+       SMP4 workers, KASAN Native, KCSAN, and PREEMPT_RT.
+   * - Queue, block, drain, integrity, throttle, and final-release primitives
+     - ``rust_helper_gendisk_lifecycle_*`` helpers in ``block/genhd.c``
+     - Helpers retain queue flags and references, registration and teardown,
+       freeze and drain operations, throttling cancellation, integrity
+       synchronization, rq-qos exit, trace removal, partition callbacks,
+       statistics, and final block-device release. Rust owns every deadline,
+       ordering, ownership, and rollback decision.
+     - non-hidden removal, death transition, MQ lifecycle, trace, failure
+       recovery, strict frames, KASAN Native, KCSAN, and PREEMPT_RT.
+   * - Complete C fallback, C-only bodies, export metadata, KUnit harness, and
+       isolation
+     - Complete C fallback and C-only bodies, fourteen entries, four ordinary
+       exports, two GPL-only exports, 106 helpers, and seven Rust controls
+     - C retains complete fallback and C-only bodies with exactly 106
+       helpers. The original export declarations remain in C metadata. Eight
+       unexported entries, every helper, and every control remain unexported.
+     - eight formal builds, three auxiliary test builds, focused KUnit,
+       fallback, adjacent block suites, startup, strict frames, object audits,
+       and module rejection probes.
+
+Risk: An allocation defect can leak a queue or bdi reference or free a
+partially initialized xarray. A registration defect can reverse rollback
+order, publish an extended minor too early, or leave a device registered.
+A removal defect can report under the open mutex, start drain twice, skip
+queue synchronization, or release a queue kobject early. A final-release
+defect can invoke ``free_disk`` for an unregistered disk, free the disk
+before its block device, double-drop a queue reference, or move policy into C.
+
+Exit condition: Remove a row when Rust can own its named layout, operation,
+or policy without an opaque C projection. This package exits only when
+Native, KASAN Native, KCSAN, PREEMPT_RT, and Production directly define all
+fourteen entries, retain exactly 106 helpers in each direct C class, preserve
+four ordinary and two GPL-only exports, retain complete Fallback, non-direct
+KASAN, and C-only implementations, and pass the symbol, disassembly, focused,
+fallback, adjacent, documentation, lint, startup, strict-frame,
+external-module, and package gates.

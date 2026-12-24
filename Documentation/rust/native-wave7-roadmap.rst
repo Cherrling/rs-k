@@ -408,7 +408,7 @@ timeouts, throttling, and gendisk lifecycle state.
      - Complete
    * - ``gendisk-lifecycle-state``
      - Disk allocation, registration, deletion, and release state
-     - Pending
+     - Complete
 
 The Stage K gate runs after all six packages complete.
 

@@ -2221,6 +2221,21 @@ rust_unexported_symbols := \
 	rust_block_throttle_state_test_capture \
 	rust_block_throttle_state_test_trace_count \
 	rust_block_throttle_state_test_trace_at \
+	__alloc_disk_node \
+	add_disk_final \
+	__add_disk \
+	blk_report_disk_dead \
+	__blk_mark_disk_dead \
+	__del_gendisk \
+	disable_elv_switch \
+	disk_release \
+	rust_gendisk_lifecycle_test_reset \
+	rust_gendisk_lifecycle_test_capture \
+	rust_gendisk_lifecycle_test_count \
+	rust_gendisk_lifecycle_test_failure_count \
+	rust_gendisk_lifecycle_test_fail_next \
+	rust_gendisk_lifecycle_test_trace_count \
+	rust_gendisk_lifecycle_test_trace_at \
 	finish_writeback_work \
 	get_next_work_item \
 	wb_do_writeback \
@@ -4584,6 +4599,18 @@ rust_unexported_symbols += \
 	rust_ipv4_route_lookup_test_count \
 	rust_ipv4_route_lookup_test_trace_count \
 	rust_ipv4_route_lookup_test_trace_at
+
+# Preserve the ordinary export classes of native gendisk lifecycle entries.
+rust_non_gpl_exports += \
+	__blk_alloc_disk \
+	device_add_disk \
+	del_gendisk \
+	put_disk
+
+# Preserve the module-restricted GPL metadata of native gendisk entries.
+rust_c_gpl_exports += \
+	add_disk_fwnode \
+	blk_mark_disk_dead
 
 # Preserve the ordinary export classes of native GRO aggregate entries.
 rust_non_gpl_exports += \

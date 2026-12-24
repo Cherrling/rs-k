@@ -6087,6 +6087,28 @@ config RUST_BLOCK_THROTTLE_STATE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_GENDISK_LIFECYCLE_STATE
+	bool "Rust implementation of gendisk lifecycle state"
+	depends on RUST && BLOCK
+	default y
+	help
+	  Use Rust to directly define gendisk allocation, registration,
+	  registration rollback, death admission, removal, queue-switch
+	  locking, reference release, and final cleanup.
+
+	  Rust owns allocation and rollback order, device-number publication,
+	  registration rollback, partition and death transitions, removal
+	  ordering, queue drain decisions, queue serialization, and final
+	  resource release.
+
+	  C retains gendisk, block-device, queue, device, backing-device,
+	  kobject, and xarray layouts; allocation, reference, xarray, lock,
+	  device-model, sysfs, block-layer, callback, and diagnostic
+	  primitives; and complete fallback implementations.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_NETLINK_MESSAGE_STATE
 	bool "Rust implementation of netlink message state"
 	depends on RUST && NET
