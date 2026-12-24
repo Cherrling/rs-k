@@ -377,7 +377,7 @@ netfilter verdict handling, and connection tracking.
      - Connection-tracking lookup, confirmation, and expiry state
      - Complete
 
-The Stage J gate runs after all six packages complete.
+The integrated Stage J gate is recorded in :doc:`native-wave7-stage-j`.
 
 Stage K: block layer core
 -------------------------
