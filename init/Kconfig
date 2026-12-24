@@ -6108,6 +6108,31 @@ config RUST_NETFILTER_VERDICT_STATE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_NETFILTER_CONNTRACK_STATE
+	bool "Rust implementation of netfilter connection-tracking state"
+	depends on RUST && NF_CONNTRACK=y
+	default y
+	help
+	  Use Rust to directly define netfilter connection lookup, tuple
+	  collision lookup, hash insertion, confirmation, deletion, and
+	  accounting-assisted expiry.
+
+	  Rust owns RCU-traversal retry, expired-entry recovery, hash-chain
+	  accounting, insertion and confirmation ordering, clash resolution,
+	  destruction rollback, reference transfer, and completion order.
+
+	  C retains conntrack, tuple, zone, hash, accounting, extension,
+	  packet, event-cache, and RCU-list layouts; spinlock, sequence,
+	  RCU, bottom-half, reference, list, and hash primitives; packet and
+	  accounting integration; event delivery; and complete fallback
+	  implementations.
+
+	  The complete C implementation remains available when this option is
+	  disabled.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_NETDEV_LIFECYCLE
 	bool "Rust implementation of network-device lifecycle"
 	depends on RUST && NET

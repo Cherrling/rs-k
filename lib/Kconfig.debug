@@ -5666,6 +5666,23 @@ config NETFILTER_VERDICT_STATE_KUNIT_TEST
 
 	  If unsure, say N.
 
+config NETFILTER_CONNTRACK_STATE_KUNIT_TEST
+	bool "KUnit test for netfilter connection-tracking state" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y && NF_CONNTRACK=y
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit tests for connection lookup, tuple
+	  collision lookup, insertion, confirmation, deletion, accounting-
+	  assisted expiry, failure recovery, trace order, and concurrent
+	  workers.
+
+	  The failure-injection, warning-control, and trace cases run only
+	  with the native Rust implementation. The behavior cases run with
+	  either the C implementation or the native Rust implementation
+	  selected.
+
+	  If unsure, say N.
+
 config NETLINK_MESSAGE_STATE_KUNIT_TEST
 	bool "KUnit test for netlink message state" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y && RUST_NETLINK_MESSAGE_STATE

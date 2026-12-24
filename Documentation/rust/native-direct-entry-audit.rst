@@ -1421,3 +1421,27 @@ non-direct KASAN, and C-only C objects retain both complete implementations.
 C-only has no Rust migration object. The object audit confirms 16 non-empty
 entry disassemblies with 1693 combined instructions and nine Rust KUnit
 controls isolated to the four final KUnit builds.
+
+Native netfilter conntrack state
+--------------------------------
+
+:doc:`native-wave7-netfilter-conntrack-state` directly defines
+``nf_conntrack_find_get()``, ``nf_conntrack_tuple_taken()``,
+``nf_conntrack_hash_check_insert()``, ``__nf_conntrack_confirm()``,
+``nf_ct_delete()``, and ``nf_ct_kill_acct()``.
+
+Rust owns lookup and retry, expired-entry recovery, tuple collision, hash
+chain limits, insertion publication, clash resolution, confirmation order,
+deletion rollback, accounting-assisted kill, reference transfer, and
+completion order. It also defines the unexported recovery entry used by
+retained C GC callers. C retains layouts, 69 narrow helpers, lock, RCU,
+reference, packet, accounting, and event primitives, original GPL-only export
+metadata, and complete fallback bodies.
+
+The Native, KASAN Native, KCSAN, PREEMPT_RT, and Production Rust objects
+define all six production entries and the internal recovery entry. Their C
+objects define none of those entries. Fallback, non-direct KASAN, and C-only
+retain all six complete source implementations and the complete C GC caller.
+C-only has no Rust migration object. The object audit confirms 48 non-empty
+entry disassemblies with 11835 combined instructions and ten Rust KUnit
+controls isolated to the four final KUnit builds.

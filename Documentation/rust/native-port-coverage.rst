@@ -15291,6 +15291,46 @@ Native netfilter verdict state
   accepted packet after a failure. A helper or fallback defect can change
   ownership, expose a boundary symbol, or move verdict policy into C.
 
+Native netfilter conntrack state
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-wave7-netfilter-conntrack-state`.
+
+  Rust directly defines ``nf_conntrack_find_get()``,
+  ``nf_conntrack_tuple_taken()``, ``nf_conntrack_hash_check_insert()``,
+  ``__nf_conntrack_confirm()``, ``nf_ct_delete()``, and
+  ``nf_ct_kill_acct()``. Rust also defines the unexported recovery entry used
+  by retained C GC callers. Rust owns lookup and retry, expired-entry
+  recovery, tuple collision, hash-chain traversal and limits, insertion
+  publication, clash resolution, confirmation order, deletion rollback,
+  accounting-assisted kill, reference transfer, and completion order. C
+  retains conntrack, tuple, zone, hash, extension, packet, and event-cache
+  layouts and lock, RCU, reference, list, hash, accounting, event, and
+  diagnostic primitives plus complete fallback implementations. This package
+  adds 69 narrow helpers and ten Rust KUnit controls.
+
+  Native, KASAN Native, KCSAN, PREEMPT_RT, and Production Rust objects define
+  all six production entries and the internal recovery entry. Their C objects
+  define none of those entries and retain exactly 69 helpers. Fallback,
+  non-direct KASAN, and C-only retain all six complete implementations and no
+  package helper or control. C-only has no Rust migration object. All six
+  production entries keep GPL-only exports. All 69 helpers, the internal
+  recovery entry, and ten controls remain unexported.
+
+  Test: Final package evidence is recorded in the package document. The
+  suite has eight KUnit cases: four common behavior cases and four native-only
+  failure, recovery, ordering, and observation cases. The package retains
+  complete fallback and C-only behavior and isolates all test controls from
+  production and fallback classes.
+
+  Risk: A lookup or collision defect can close RCU early, miss the reply-zone
+  fallback, misuse an ignored entry, or keep an expired conntrack. A chain or
+  clash defect can apply the wrong limit, publish before status, double
+  release a loser, or omit drop accounting. A deletion defect can leave one
+  hash direction linked, transfer a reference twice, or skip rollback. A
+  helper or fallback defect can expose a boundary symbol or move policy into
+  C.
+
 Pending inventory
 -----------------
 

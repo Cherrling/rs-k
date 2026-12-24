@@ -375,7 +375,7 @@ netfilter verdict handling, and connection tracking.
      - Complete
    * - ``netfilter-conntrack-state``
      - Connection-tracking lookup, confirmation, and expiry state
-     - Pending
+     - Complete
 
 The Stage J gate runs after all six packages complete.
 

@@ -5043,3 +5043,83 @@ preserve two ordinary exports, retain exactly nine helpers in C, retain
 complete Fallback, non-direct KASAN, and C-only implementations, and pass the
 symbol, disassembly, focused, fallback, adjacent, documentation, lint,
 startup, byte-comparison, external-module, and package gates.
+
+Native netfilter conntrack state
+--------------------------------
+
+:doc:`native-wave7-netfilter-conntrack-state` directly defines
+``nf_conntrack_find_get()``, ``nf_conntrack_tuple_taken()``,
+``nf_conntrack_hash_check_insert()``, ``__nf_conntrack_confirm()``,
+``nf_ct_delete()``, and ``nf_ct_kill_acct()``.
+
+Rust owns lookup and retry, expired-entry recovery, tuple collision, hash
+chain limits, insertion publication, clash resolution, confirmation order,
+deletion rollback, accounting-assisted kill, reference transfer, and
+completion order. All six production entries keep GPL-only exports.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - Conntrack, tuple, zone, hash, extension, packet, and event layouts
+     - C shared kernel layouts and retained field operations
+     - These structures contain the conntrack lifecycle, directional tuple
+       nodes, zone selection, reference count, status, timeout, extension
+       storage, packet attachment, and event-cache state. Rust needs these
+       live objects to preserve lookup, publication, rollback, and release.
+     - object audits, lookup and lifecycle cases, collision and confirmation
+       cases, deletion failure, concurrency, KASAN Native, KCSAN, PREEMPT_RT
+       lockdep, startup, and disassembly.
+   * - Locking, hash-list, tuple, zone, reference, status, and time primitives
+     - 49 ``rust_helper_nf_ct_*`` helpers in
+       ``net/netfilter/nf_conntrack_core.c``
+     - Helpers retain RCU, bottom-half, bucket-lock, generation, random,
+       ordering, hash-list traversal, tuple and zone comparison, reference
+       atomics, status transitions, and timestamp access. Rust selects every
+       retry, limit, key comparison, expiry transition, and ordering point.
+     - lookup, expiry, insertion, chain-limit, confirmation, clash, deletion,
+       failure recovery, concurrency, KASAN Native, KCSAN, PREEMPT_RT lockdep,
+       startup, and disassembly.
+   * - Packet, hash-maintenance, accounting, event, and C GC consumer bridges
+     - 20 ``rust_helper_nf_ct_*`` helpers plus the unexported Rust recovery
+       entry used by retained C GC callers
+     - Helpers retain packet attachment, hash-node insertion and removal,
+       expectation removal, accounting, statistics, helper destruction,
+       event caching and delivery, dying-list insertion, and event work.
+       Native C GC and early-drop callers enter the unexported Rust recovery
+       entry. Rust owns every publication and rollback decision.
+     - packet-reference transfer, accounting-assisted kill, delete failure,
+       repeated deletion, GC recovery, event-disabled release, concurrency,
+       KASAN Native, KCSAN, PREEMPT_RT lockdep, and disassembly.
+   * - Complete fallback, export metadata, KUnit harness, and isolation
+     - Complete C fallback and C-only bodies, six original GPL export
+       declarations, six direct entries, and ten Rust controls
+     - Rust directly defines all six production entries and the internal
+       recovery entry. C retains complete fallback and C-only bodies with
+       exactly 69 helpers. The original export declarations remain in C
+       metadata. The internal recovery entry, every helper, and every test
+       control remain unexported.
+     - eight builds, strict package frames, object audits, KUnit isolation,
+       focused, fallback, adjacent, concurrency, startup, and disassembly.
+
+Risk: A layout mismatch can corrupt tuple, zone, status, or reference state.
+A lookup or collision defect can close RCU early, miss reply-zone fallback,
+report an identical original flow as taken, or keep an expired entry. A chain
+defect can apply the wrong limit, test the limit before a key, leak a bucket
+lock, or publish an unconfirmed object. A clash or confirmation defect can
+merge unlike flow state, publish before status, double-release a loser, or
+omit drop accounting. A deletion defect can leave one hash direction linked,
+skip failed-event rollback, or transfer a reference twice. A helper or
+fallback defect can expose a boundary symbol or move conntrack policy into C.
+
+Exit condition: Remove a row when Rust can own its named layout, operation,
+or policy without an opaque C projection. This package exits only when
+Native, KASAN Native, KCSAN, PREEMPT_RT, and Production directly define all
+six production entries and the internal recovery entry, preserve six
+GPL-only exports, retain exactly 69 helpers in C, retain complete Fallback,
+non-direct KASAN, and C-only implementations, and pass the symbol,
+disassembly, focused, fallback, adjacent, documentation, lint, startup,
+byte-comparison, external-module, and package gates.

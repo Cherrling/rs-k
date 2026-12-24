@@ -53,6 +53,7 @@
 #include <net/ip.h>
 
 #include "nf_internals.h"
+#include <linux/netfilter-conntrack-state-rust.h>
 
 __cacheline_aligned_in_smp spinlock_t nf_conntrack_locks[CONNTRACK_LOCKS];
 EXPORT_SYMBOL_GPL(nf_conntrack_locks);
@@ -96,8 +97,8 @@ static DEFINE_MUTEX(nf_conntrack_mutex);
 #define GC_SCAN_MAX_DURATION	msecs_to_jiffies(10)
 #define GC_SCAN_EXPIRED_MAX	(64000u / HZ)
 
-#define MIN_CHAINLEN	50u
-#define MAX_CHAINLEN	(80u - MIN_CHAINLEN)
+#define MIN_CHAINLEN RUST_NF_CT_MIN_CHAINLEN
+#define MAX_CHAINLEN RUST_NF_CT_RANDOM_CHAINLEN
 
 static struct conntrack_gc_work conntrack_gc_work;
 
@@ -225,11 +226,6 @@ static u32 hash_conntrack_raw(const struct nf_conntrack_tuple *tuple,
 			&key);
 }
 
-static u32 scale_hash(u32 hash)
-{
-	return reciprocal_scale(hash, nf_conntrack_htable_size);
-}
-
 static u32 __hash_conntrack(const struct net *net,
 			    const struct nf_conntrack_tuple *tuple,
 			    unsigned int zoneid,
@@ -238,12 +234,19 @@ static u32 __hash_conntrack(const struct net *net,
 	return reciprocal_scale(hash_conntrack_raw(tuple, zoneid, net), size);
 }
 
+#ifndef CONFIG_RUST_NETFILTER_CONNTRACK_STATE
+static u32 scale_hash(u32 hash)
+{
+	return reciprocal_scale(hash, nf_conntrack_htable_size);
+}
+
 static u32 hash_conntrack(const struct net *net,
 			  const struct nf_conntrack_tuple *tuple,
 			  unsigned int zoneid)
 {
 	return scale_hash(hash_conntrack_raw(tuple, zoneid, net));
 }
+#endif
 
 static bool nf_ct_get_tuple_ports(const struct sk_buff *skb,
 				  unsigned int dataoff,
@@ -504,6 +507,7 @@ static u32 nf_conntrack_get_id(const struct nf_conntrack *nfct)
 	return nf_ct_get_id(nf_ct_to_nf_conn(nfct));
 }
 
+#ifndef CONFIG_RUST_NETFILTER_CONNTRACK_STATE
 static void
 clean_from_lists(struct nf_conn *ct)
 {
@@ -513,6 +517,7 @@ clean_from_lists(struct nf_conn *ct)
 	/* Destroy all pending expectations */
 	nf_ct_remove_expectations(ct);
 }
+#endif
 
 #define NFCT_ALIGN(len)	(((len) + NFCT_INFOMASK) & ~NFCT_INFOMASK)
 
@@ -617,6 +622,7 @@ void nf_ct_destroy(struct nf_conntrack *nfct)
 }
 EXPORT_SYMBOL(nf_ct_destroy);
 
+#ifndef CONFIG_RUST_NETFILTER_CONNTRACK_STATE
 static void __nf_ct_delete_from_lists(struct nf_conn *ct)
 {
 	struct net *net = nf_ct_net(ct);
@@ -646,6 +652,7 @@ static void nf_ct_delete_from_lists(struct nf_conn *ct)
 
 	local_bh_enable();
 }
+#endif
 
 static void nf_ct_add_to_ecache_list(struct nf_conn *ct)
 {
@@ -659,6 +666,7 @@ static void nf_ct_add_to_ecache_list(struct nf_conn *ct)
 #endif
 }
 
+#ifndef CONFIG_RUST_NETFILTER_CONNTRACK_STATE
 bool nf_ct_delete(struct nf_conn *ct, u32 portid, int report)
 {
 	struct nf_conn_tstamp *tstamp;
@@ -698,6 +706,7 @@ bool nf_ct_delete(struct nf_conn *ct, u32 portid, int report)
 	nf_ct_put(ct);
 	return true;
 }
+#endif
 EXPORT_SYMBOL_GPL(nf_ct_delete);
 
 static inline bool
@@ -729,6 +738,9 @@ nf_ct_match(const struct nf_conn *ct1, const struct nf_conn *ct2)
 	       net_eq(nf_ct_net(ct1), nf_ct_net(ct2));
 }
 
+#ifdef CONFIG_RUST_NETFILTER_CONNTRACK_STATE
+#define nf_ct_gc_expired rust_nf_ct_state_gc_expired
+#else
 /* caller must hold rcu readlock and none of the nf_conntrack_locks */
 static void nf_ct_gc_expired(struct nf_conn *ct)
 {
@@ -743,12 +755,14 @@ static void nf_ct_gc_expired(struct nf_conn *ct)
 
 	nf_ct_put(ct);
 }
+#endif
 
 /*
  * Warning :
  * - Caller must take a reference on returned object
  *   and recheck nf_ct_tuple_equal(tuple, &h->tuple)
  */
+#ifndef CONFIG_RUST_NETFILTER_CONNTRACK_STATE
 static struct nf_conntrack_tuple_hash *
 ____nf_conntrack_find(struct net *net, const struct nf_conntrack_zone *zone,
 		      const struct nf_conntrack_tuple *tuple, u32 hash)
@@ -817,7 +831,9 @@ __nf_conntrack_find_get(struct net *net, const struct nf_conntrack_zone *zone,
 
 	return h;
 }
+#endif
 
+#ifndef CONFIG_RUST_NETFILTER_CONNTRACK_STATE
 struct nf_conntrack_tuple_hash *
 nf_conntrack_find_get(struct net *net, const struct nf_conntrack_zone *zone,
 		      const struct nf_conntrack_tuple *tuple)
@@ -842,8 +858,10 @@ out_unlock:
 	rcu_read_unlock();
 	return thash;
 }
+#endif
 EXPORT_SYMBOL_GPL(nf_conntrack_find_get);
 
+#ifndef CONFIG_RUST_NETFILTER_CONNTRACK_STATE
 static void __nf_conntrack_hash_insert(struct nf_conn *ct,
 				       unsigned int hash,
 				       unsigned int reply_hash)
@@ -853,7 +871,9 @@ static void __nf_conntrack_hash_insert(struct nf_conn *ct,
 	hlist_nulls_add_head_rcu(&ct->tuplehash[IP_CT_DIR_REPLY].hnnode,
 			   &nf_conntrack_hash[reply_hash]);
 }
+#endif
 
+#ifndef CONFIG_RUST_NETFILTER_CONNTRACK_STATE
 int
 nf_conntrack_hash_check_insert(struct nf_conn *ct)
 {
@@ -919,6 +939,7 @@ out:
 	local_bh_enable();
 	return err;
 }
+#endif
 EXPORT_SYMBOL_GPL(nf_conntrack_hash_check_insert);
 
 void nf_ct_acct_add(struct nf_conn *ct, u32 dir, unsigned int packets,
@@ -952,6 +973,464 @@ static void nf_ct_acct_merge(struct nf_conn *ct, enum ip_conntrack_info ctinfo,
 	}
 }
 
+#ifdef CONFIG_RUST_NETFILTER_CONNTRACK_STATE
+
+void rust_helper_nf_ct_rcu_lock(void)
+{
+	rcu_read_lock();
+}
+
+void rust_helper_nf_ct_rcu_unlock(void)
+{
+	rcu_read_unlock();
+}
+
+void rust_helper_nf_ct_bh_disable(void)
+{
+	local_bh_disable();
+}
+
+void rust_helper_nf_ct_bh_enable(void)
+{
+	local_bh_enable();
+}
+
+unsigned int rust_helper_nf_ct_generation_begin(void)
+{
+	return read_seqcount_begin(&nf_conntrack_generation);
+}
+
+bool rust_helper_nf_ct_double_lock(unsigned int h1, unsigned int h2,
+				   unsigned int sequence)
+{
+	return nf_conntrack_double_lock(h1, h2, sequence);
+}
+
+void rust_helper_nf_ct_double_unlock(unsigned int h1, unsigned int h2)
+{
+	nf_conntrack_double_unlock(h1, h2);
+}
+
+unsigned int rust_helper_nf_ct_random_below(unsigned int upper_bound)
+{
+	return get_random_u32_below(upper_bound);
+}
+
+void rust_helper_nf_ct_acquire_after_ctrl_dep(void)
+{
+	smp_acquire__after_ctrl_dep();
+}
+
+void rust_helper_nf_ct_mb_before_atomic(void)
+{
+	/* Preserve ordering with the caller's following atomic operation. */
+	smp_mb__before_atomic();
+}
+
+void rust_helper_nf_ct_smp_wmb(void)
+{
+	/* Publish prior state before the caller exposes hash nodes. */
+	smp_wmb();
+}
+
+void rust_helper_nf_ct_warn_confirmed(void)
+{
+	WARN_ON_ONCE(1);
+}
+
+void rust_helper_nf_ct_get_ht(struct hlist_nulls_head **hash,
+			      unsigned int *size)
+{
+	nf_conntrack_get_ht(hash, size);
+}
+
+struct hlist_nulls_head *
+rust_helper_nf_ct_hash_at(struct hlist_nulls_head *hash, unsigned int index)
+{
+	return &hash[index];
+}
+
+static struct hlist_nulls_node *
+rust_helper_nf_ct_hash_first_internal(const struct hlist_nulls_head *head)
+{
+	barrier();
+	return rcu_dereference_raw(hlist_nulls_first_rcu(head));
+}
+
+struct hlist_nulls_node *
+rust_helper_nf_ct_hash_first(const struct hlist_nulls_head *head)
+{
+	return rust_helper_nf_ct_hash_first_internal(head);
+}
+
+struct hlist_nulls_node *
+rust_helper_nf_ct_hash_next(const struct hlist_nulls_node *node)
+{
+	return rcu_dereference_raw(hlist_nulls_next_rcu(node));
+}
+
+bool rust_helper_nf_ct_hash_is_nulls(const struct hlist_nulls_node *node)
+{
+	return is_a_nulls(node);
+}
+
+unsigned long
+rust_helper_nf_ct_hash_nulls_value(const struct hlist_nulls_node *node)
+{
+	return get_nulls_value(node);
+}
+
+struct nf_conntrack_tuple_hash *
+rust_helper_nf_ct_hash_from_node(const struct hlist_nulls_node *node)
+{
+	return container_of(node, struct nf_conntrack_tuple_hash, hnnode);
+}
+
+struct nf_conn *
+rust_helper_nf_ct_from_hash(const struct nf_conntrack_tuple_hash *hash)
+{
+	return nf_ct_tuplehash_to_ctrack(hash);
+}
+
+u32 rust_helper_nf_ct_raw_hash(const struct nf_conntrack_tuple *tuple,
+			       unsigned int zone_id, const struct net *net)
+{
+	return hash_conntrack_raw(tuple, zone_id, net);
+}
+
+u32 rust_helper_nf_ct_saved_raw_hash(const struct nf_conn *ct)
+{
+	return *(unsigned long *)&ct->tuplehash[IP_CT_DIR_REPLY].hnnode.pprev;
+}
+
+struct net *rust_helper_nf_ct_net(const struct nf_conn *ct)
+{
+	return nf_ct_net(ct);
+}
+
+const struct nf_conntrack_zone *rust_helper_nf_ct_zone(const struct nf_conn *ct)
+{
+	return nf_ct_zone(ct);
+}
+
+const struct nf_conntrack_tuple *
+rust_helper_nf_ct_tuple(const struct nf_conn *ct, unsigned int direction)
+{
+	return &ct->tuplehash[direction].tuple;
+}
+
+unsigned int rust_helper_nf_ct_zone_id(const struct nf_conntrack_zone *zone,
+				       unsigned int direction)
+{
+	return nf_ct_zone_id(zone, direction);
+}
+
+bool rust_helper_nf_ct_tuple_equal(const struct nf_conntrack_tuple *left,
+				   const struct nf_conntrack_tuple *right)
+{
+	return nf_ct_tuple_equal(left, right);
+}
+
+bool rust_helper_nf_ct_zone_equal(const struct nf_conn *ct,
+				  const struct nf_conntrack_zone *zone,
+				  unsigned int direction)
+{
+	return nf_ct_zone_equal(ct, zone, direction);
+}
+
+bool rust_helper_nf_ct_key_equal(const struct nf_conntrack_tuple_hash *hash,
+				 const struct nf_conntrack_tuple *tuple,
+				 const struct nf_conntrack_zone *zone,
+				 const struct net *net)
+{
+	return nf_ct_key_equal((struct nf_conntrack_tuple_hash *)hash, tuple,
+			       zone, net);
+}
+
+bool rust_helper_nf_ct_match(const struct nf_conn *left,
+			     const struct nf_conn *right)
+{
+	return nf_ct_match(left, right);
+}
+
+bool rust_helper_nf_ct_match_reverse(const struct nf_conn *left,
+				     const struct nf_conn *right)
+{
+	u16 left_id, right_id;
+
+	if (!nf_ct_tuple_equal(&left->tuplehash[IP_CT_DIR_ORIGINAL].tuple,
+			       &right->tuplehash[IP_CT_DIR_REPLY].tuple))
+		return false;
+	if (!nf_ct_tuple_equal(&left->tuplehash[IP_CT_DIR_REPLY].tuple,
+			       &right->tuplehash[IP_CT_DIR_ORIGINAL].tuple))
+		return false;
+
+	left_id = nf_ct_zone_id(nf_ct_zone(left), IP_CT_DIR_ORIGINAL);
+	right_id = nf_ct_zone_id(nf_ct_zone(right), IP_CT_DIR_REPLY);
+	if (left_id != right_id)
+		return false;
+
+	left_id = nf_ct_zone_id(nf_ct_zone(left), IP_CT_DIR_REPLY);
+	right_id = nf_ct_zone_id(nf_ct_zone(right), IP_CT_DIR_ORIGINAL);
+	return left_id == right_id;
+}
+
+bool rust_helper_nf_ct_allow_clash(const struct nf_conn *ct)
+{
+	const struct nf_conntrack_l4proto *l4proto;
+
+	l4proto = nf_ct_l4proto_find(nf_ct_protonum(ct));
+	return l4proto->allow_clash;
+}
+
+bool rust_helper_nf_ct_has_master(const struct nf_conn *ct)
+{
+	return !!ct->master;
+}
+
+bool rust_helper_nf_ct_has_helper(const struct nf_conn *ct)
+{
+	struct nf_conn_help *help = nfct_help(ct);
+
+	return help && help->helper;
+}
+
+bool rust_helper_nf_ct_ref_inc_not_zero(struct nf_conn *ct)
+{
+	return refcount_inc_not_zero(&ct->ct_general.use);
+}
+
+void rust_helper_nf_ct_ref_inc(struct nf_conn *ct)
+{
+	refcount_inc(&ct->ct_general.use);
+}
+
+void rust_helper_nf_ct_ref_set(struct nf_conn *ct, unsigned int value)
+{
+	refcount_set(&ct->ct_general.use, value);
+}
+
+void rust_helper_nf_ct_put(struct nf_conn *ct)
+{
+	nf_ct_put(ct);
+}
+
+bool rust_helper_nf_ct_is_expired(const struct nf_conn *ct)
+{
+	return nf_ct_is_expired(ct);
+}
+
+bool rust_helper_nf_ct_is_confirmed(const struct nf_conn *ct)
+{
+	return nf_ct_is_confirmed(ct);
+}
+
+bool rust_helper_nf_ct_is_dying(const struct nf_conn *ct)
+{
+	return nf_ct_is_dying(ct);
+}
+
+bool rust_helper_nf_ct_test_and_set_status_bit(struct nf_conn *ct,
+					       unsigned int bit)
+{
+	return test_and_set_bit(bit, &ct->status);
+}
+
+void rust_helper_nf_ct_or_status_bits(struct nf_conn *ct, unsigned long bits)
+{
+	ct->status |= bits;
+}
+
+u32 rust_helper_nf_ct_timeout_get(const struct nf_conn *ct)
+{
+	return READ_ONCE(ct->timeout);
+}
+
+void rust_helper_nf_ct_timeout_set(struct nf_conn *ct, u32 timeout)
+{
+	WRITE_ONCE(ct->timeout, timeout);
+}
+
+u32 rust_helper_nf_ct_time_stamp(void)
+{
+	return nfct_time_stamp;
+}
+
+u32 rust_helper_nf_ct_hz(void)
+{
+	return HZ;
+}
+
+void rust_helper_nf_ct_tstamp_start(struct nf_conn *ct)
+{
+	struct nf_conn_tstamp *tstamp = nf_conn_tstamp_find(ct);
+
+	if (tstamp)
+		tstamp->start = ktime_get_real_ns();
+}
+
+void rust_helper_nf_ct_tstamp_stop(struct nf_conn *ct)
+{
+	struct nf_conn_tstamp *tstamp = nf_conn_tstamp_find(ct);
+
+	if (tstamp) {
+		s32 timeout = READ_ONCE(ct->timeout) - nfct_time_stamp;
+
+		tstamp->stop = ktime_get_real_ns();
+		if (timeout < 0)
+			tstamp->stop -= jiffies_to_nsecs(-timeout);
+	}
+}
+
+struct nf_conn *rust_helper_nf_ct_skb_get(const struct sk_buff *skb,
+					  enum ip_conntrack_info *ctinfo)
+{
+	return nf_ct_get(skb, ctinfo);
+}
+
+void rust_helper_nf_ct_skb_set(struct sk_buff *skb, struct nf_conn *ct,
+			       enum ip_conntrack_info ctinfo)
+{
+	nf_ct_set(skb, ct, ctinfo);
+}
+
+void rust_helper_nf_ct_skb_reset(struct sk_buff *skb)
+{
+	nf_reset_ct(skb);
+}
+
+unsigned int rust_helper_nf_ct_skb_len(const struct sk_buff *skb)
+{
+	return skb->len;
+}
+
+unsigned int rust_helper_nf_ct_ctinfo_dir(enum ip_conntrack_info ctinfo)
+{
+	return CTINFO2DIR(ctinfo);
+}
+
+void rust_helper_nf_ct_hash_add_head(struct nf_conn *ct, unsigned int direction,
+				     struct hlist_nulls_head *head)
+{
+	hlist_nulls_add_head_rcu(&ct->tuplehash[direction].hnnode, head);
+}
+
+void rust_helper_nf_ct_hash_add_fake(struct nf_conn *ct, unsigned int direction)
+{
+	hlist_nulls_add_fake(&ct->tuplehash[direction].hnnode);
+}
+
+void rust_helper_nf_ct_hash_del(struct nf_conn *ct, unsigned int direction)
+{
+	hlist_nulls_del_rcu(&ct->tuplehash[direction].hnnode);
+}
+
+void rust_helper_nf_ct_remove_expectations(struct nf_conn *ct)
+{
+	nf_ct_remove_expectations(ct);
+}
+
+void rust_helper_nf_ct_acct_merge(struct nf_conn *ct,
+				  enum ip_conntrack_info ctinfo,
+				  const struct nf_conn *loser_ct)
+{
+	nf_ct_acct_merge(ct, ctinfo, loser_ct);
+}
+
+void rust_helper_nf_ct_acct_update(struct nf_conn *ct, unsigned int direction,
+				   unsigned int bytes)
+{
+	nf_ct_acct_update(ct, direction, bytes);
+}
+
+void rust_helper_nf_ct_stat_add(struct net *net,
+				enum rust_nf_conntrack_stat stat, int value)
+{
+	switch (stat) {
+	case RUST_NF_CT_STAT_SEARCH_RESTART:
+		NF_CT_STAT_ADD_ATOMIC(net, search_restart, value);
+		break;
+	case RUST_NF_CT_STAT_FOUND:
+		NF_CT_STAT_ADD_ATOMIC(net, found, value);
+		break;
+	case RUST_NF_CT_STAT_INSERT:
+		NF_CT_STAT_ADD_ATOMIC(net, insert, value);
+		break;
+	case RUST_NF_CT_STAT_CHAINTOOLONG:
+		NF_CT_STAT_ADD_ATOMIC(net, chaintoolong, value);
+		break;
+	case RUST_NF_CT_STAT_INSERT_FAILED:
+		NF_CT_STAT_ADD_ATOMIC(net, insert_failed, value);
+		break;
+	case RUST_NF_CT_STAT_CLASH_RESOLVE:
+		NF_CT_STAT_ADD_ATOMIC(net, clash_resolve, value);
+		break;
+	case RUST_NF_CT_STAT_DROP:
+		NF_CT_STAT_ADD_ATOMIC(net, drop, value);
+		break;
+	default:
+		break;
+	}
+}
+
+void rust_helper_nf_ct_helper_destroy(struct nf_conn *ct)
+{
+	nf_ct_helper_destroy(ct);
+}
+
+int rust_helper_nf_ct_event_report(struct nf_conn *ct, u32 portid, int report)
+{
+	return nf_conntrack_event_report(IPCT_DESTROY, ct, portid, report);
+}
+
+void rust_helper_nf_ct_event_cache_helper(struct nf_conn *ct)
+{
+	nf_conntrack_event_cache(IPCT_HELPER, ct);
+}
+
+void rust_helper_nf_ct_event_cache_new(struct nf_conn *ct, bool related)
+{
+	nf_conntrack_event_cache(related ? IPCT_RELATED : IPCT_NEW, ct);
+}
+
+void rust_helper_nf_ct_add_dying_list(struct nf_conn *ct)
+{
+	nf_ct_add_to_ecache_list(ct);
+}
+
+void rust_helper_nf_ct_ecache_work_fail(struct net *net)
+{
+	nf_conntrack_ecache_work(net, NFCT_ECACHE_DESTROY_FAIL);
+}
+
+void rust_helper_nf_ct_ecache_work_sent(struct net *net)
+{
+	nf_conntrack_ecache_work(net, NFCT_ECACHE_DESTROY_SENT);
+}
+
+bool rust_helper_nf_ct_ecache_dwork_pending(const struct net *net)
+{
+	return nf_conntrack_ecache_dwork_pending(net);
+}
+
+#endif /* CONFIG_RUST_NETFILTER_CONNTRACK_STATE */
+
+#ifdef CONFIG_NETFILTER_CONNTRACK_STATE_KUNIT_TEST
+
+void nf_conntrack_state_test_prepare_confirm(struct nf_conn *ct)
+{
+	unsigned int zone_id;
+	u32 hash;
+
+	zone_id = nf_ct_zone_id(nf_ct_zone(ct), IP_CT_DIR_ORIGINAL);
+	hash = hash_conntrack_raw(&ct->tuplehash[IP_CT_DIR_ORIGINAL].tuple,
+				  zone_id, nf_ct_net(ct));
+	*(unsigned long *)&ct->tuplehash[IP_CT_DIR_REPLY].hnnode.pprev = hash;
+}
+
+#endif /* CONFIG_NETFILTER_CONNTRACK_STATE_KUNIT_TEST */
+
+#ifndef CONFIG_RUST_NETFILTER_CONNTRACK_STATE
 static void __nf_conntrack_insert_prepare(struct nf_conn *ct)
 {
 	struct nf_conn_tstamp *tstamp;
@@ -1173,8 +1652,10 @@ drop:
 	NF_CT_STAT_INC(net, insert_failed);
 	return NF_DROP;
 }
+#endif
 
 /* Confirm a connection given skb; places it in hash table */
+#ifndef CONFIG_RUST_NETFILTER_CONNTRACK_STATE
 int
 __nf_conntrack_confirm(struct sk_buff *skb)
 {
@@ -1306,10 +1787,12 @@ dying:
 	local_bh_enable();
 	return ret;
 }
+#endif
 EXPORT_SYMBOL_GPL(__nf_conntrack_confirm);
 
 /* Returns true if a connection corresponds to the tuple (required
    for NAT). */
+#ifndef CONFIG_RUST_NETFILTER_CONNTRACK_STATE
 int
 nf_conntrack_tuple_taken(const struct nf_conntrack_tuple *tuple,
 			 const struct nf_conn *ignored_conntrack)
@@ -1373,6 +1856,7 @@ nf_conntrack_tuple_taken(const struct nf_conntrack_tuple *tuple,
 
 	return 0;
 }
+#endif
 EXPORT_SYMBOL_GPL(nf_conntrack_tuple_taken);
 
 #define NF_CT_EVICTION_RANGE	8
@@ -1870,7 +2354,10 @@ resolve_normal_ct(struct nf_conn *tmpl,
 	struct nf_conntrack_tuple_hash *h;
 	enum ip_conntrack_info ctinfo;
 	struct nf_conntrack_zone tmp;
-	u32 hash, zone_id, rid;
+	u32 hash, zone_id;
+#ifndef CONFIG_RUST_NETFILTER_CONNTRACK_STATE
+	u32 rid;
+#endif
 	struct nf_conn *ct;
 
 	if (!nf_ct_get_tuple(skb, skb_network_offset(skb),
@@ -1883,6 +2370,7 @@ resolve_normal_ct(struct nf_conn *tmpl,
 
 	zone_id = nf_ct_zone_id(zone, IP_CT_DIR_ORIGINAL);
 	hash = hash_conntrack_raw(&tuple, zone_id, state->net);
+#ifndef CONFIG_RUST_NETFILTER_CONNTRACK_STATE
 	h = __nf_conntrack_find_get(state->net, zone, &tuple, hash);
 
 	if (!h) {
@@ -1893,6 +2381,9 @@ resolve_normal_ct(struct nf_conn *tmpl,
 			h = __nf_conntrack_find_get(state->net, zone, &tuple, tmp);
 		}
 	}
+#else
+	h = nf_conntrack_find_get(state->net, zone, &tuple);
+#endif
 
 	if (!h) {
 		h = init_conntrack(state->net, tmpl, &tuple,
@@ -2108,6 +2599,7 @@ acct:
 }
 EXPORT_SYMBOL_GPL(__nf_ct_refresh_acct);
 
+#ifndef CONFIG_RUST_NETFILTER_CONNTRACK_STATE
 bool nf_ct_kill_acct(struct nf_conn *ct,
 		     enum ip_conntrack_info ctinfo,
 		     const struct sk_buff *skb)
@@ -2116,6 +2608,7 @@ bool nf_ct_kill_acct(struct nf_conn *ct,
 
 	return nf_ct_delete(ct, 0, 0);
 }
+#endif
 EXPORT_SYMBOL_GPL(nf_ct_kill_acct);
 
 #if IS_ENABLED(CONFIG_NF_CT_NETLINK)

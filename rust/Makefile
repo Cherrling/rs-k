@@ -4217,6 +4217,30 @@ rust_unexported_symbols += \
 	rust_nf_verdict_test_trace_count \
 	rust_nf_verdict_test_trace_at
 
+# Preserve the module-restricted GPL metadata of native netfilter
+# connection-tracking entries.
+rust_c_gpl_exports += \
+	nf_conntrack_find_get \
+	nf_conntrack_tuple_taken \
+	nf_conntrack_hash_check_insert \
+	__nf_conntrack_confirm \
+	nf_ct_delete \
+	nf_ct_kill_acct
+
+# Keep native netfilter connection-tracking controls unexported.
+rust_unexported_symbols += \
+	rust_nf_ct_state_gc_expired \
+	rust_nf_ct_test_reset \
+	rust_nf_ct_test_scope \
+	rust_nf_ct_test_capture \
+	rust_nf_ct_test_suppress_warn \
+	rust_nf_ct_test_force_chain_limit \
+	rust_nf_ct_test_force_delete_failure \
+	rust_nf_ct_test_failure_count \
+	rust_nf_ct_test_count \
+	rust_nf_ct_test_trace_count \
+	rust_nf_ct_test_trace_at
+
 # Preserve the ordinary export class of native netlink message entries.
 rust_non_gpl_exports += \
 	__nlmsg_put \
