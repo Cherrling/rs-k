@@ -15712,6 +15712,63 @@ Native component framework state
   change an export class, expose the callback or helpers, or move ordering
   policy into C.
 
+Native generic power-domain state
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-wave7-power-domain-state`.
+
+  Rust directly defines ``pm_genpd_add_device()``,
+  ``pm_genpd_remove_device()``, ``pm_genpd_add_subdomain()``,
+  ``pm_genpd_remove_subdomain()``, ``pm_genpd_remove()``,
+  ``dev_pm_genpd_set_next_wakeup()``, ``dev_pm_genpd_get_next_hrtimer()``,
+  ``dev_pm_genpd_synced_poweroff()``, ``dev_pm_genpd_set_hwmode()``,
+  ``dev_pm_genpd_get_hwmode()``, ``dev_pm_genpd_rpm_always_on()``,
+  ``dev_pm_genpd_is_on()``, ``dev_pm_genpd_suspend()``, and
+  ``dev_pm_genpd_resume()``. Rust owns device admission and rollback, CPU-mask
+  propagation, subdomain linkage, hierarchy cleanup, hardware-mode cache
+  retention, wakeup and runtime always-on state, counters, and synchronous
+  suspend and resume ordering. C retains shared power-domain layouts, lock
+  selection, lists, atomics, allocator, QoS and OPP calls, callbacks, debugfs,
+  workqueues, logging, and complete fallback implementations. This package
+  adds 55 narrow helpers, seven fixed internal Rust bridges, seven Rust KUnit
+  controls, and one unexported KUnit-only C bridge.
+
+  Native, KASAN Native, KCSAN, PREEMPT_RT, and Production Rust objects define
+  all fourteen production entries. Their C objects define none of the entries
+  and retain exactly 55 helpers. Fallback, non-direct KASAN, and C-only retain
+  all fourteen complete implementations and no helper, bridge, or control.
+  C-only has no Rust migration object. All fourteen entries keep GPL-only
+  exports, and every helper, bridge, control, and KUnit bridge remains
+  unexported.
+
+  Test: Eight final ``LLVM=1 W=1`` builds pass without compiler diagnostics.
+  Native, KASAN Native, KCSAN, and PREEMPT_RT pass ten cases at SMP4 and nine
+  cases with one expected skip at SMP1. Auxiliary Fallback, C-only, and KASAN
+  test trees pass eight cases at SMP4 and seven cases with one expected skip
+  at SMP1. The 14 focused runs select 128 cases, pass 121, and skip the seven
+  expected SMP1 concurrency cases. All 16 startup checks reach only the
+  expected missing-root panic. Adjacent driver-core suites pass 70 cases.
+  Strict 2048-byte stack-frame checks pass and restored objects match their
+  baselines byte for byte. The object audit confirms 112 entry instances with
+  7311 disassembled instructions, 275 helper instances with 4343
+  instructions, 28 isolated control instances with 505 instructions, 35
+  isolated bridge instances with 409 instructions, and four isolated KUnit C
+  bridge instances with 89 instructions. Every formal ``vmlinux.symvers``
+  preserves fourteen GPL-only exports and no ordinary, helper, bridge,
+  control, or KUnit bridge export. Twenty-one external-module probes preserve
+  those classes, reject proprietary use, and reject the unexported symbols.
+  Clippy, Rustdoc, focused Sphinx, strict checkpatch, ``git diff --check``,
+  and seven negative package gates pass.
+
+  Risk: An admission or removal defect can publish device state before attach
+  or QoS completion, retain a CPU bit, free a domain with a provider, device,
+  or child link, remove a busy subdomain, or leak a link endpoint. A hardware
+  or synchronous defect can publish a new cache after failed callback work,
+  lock parent and child domains in the wrong order, change status before
+  counts permit it, or expose a partially powered hierarchy. A helper or
+  boundary defect can move rollback policy into C, change an export class, or
+  expose a helper, bridge, or control.
+
 Pending inventory
 -----------------
 

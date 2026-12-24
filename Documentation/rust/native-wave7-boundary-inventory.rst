@@ -5694,3 +5694,82 @@ and twelve GPL-only exports, retain complete Fallback, non-direct KASAN, and
 C-only implementations, and pass the symbol, disassembly, focused, fallback,
 adjacent, documentation, lint, startup, strict-frame, external-module, and
 package gates.
+
+Native generic power-domain state
+---------------------------------
+
+:doc:`native-wave7-power-domain-state` directly defines
+``pm_genpd_add_device()``, ``pm_genpd_remove_device()``,
+``pm_genpd_add_subdomain()``, ``pm_genpd_remove_subdomain()``,
+``pm_genpd_remove()``, ``dev_pm_genpd_set_next_wakeup()``,
+``dev_pm_genpd_get_next_hrtimer()``, ``dev_pm_genpd_synced_poweroff()``,
+``dev_pm_genpd_set_hwmode()``, ``dev_pm_genpd_get_hwmode()``,
+``dev_pm_genpd_rpm_always_on()``, ``dev_pm_genpd_is_on()``,
+``dev_pm_genpd_suspend()``, and ``dev_pm_genpd_resume()``.
+
+Rust owns device admission and removal validation, attach and detach ordering,
+CPU-mask propagation, device and subdomain counters, link publication and
+rollback, hierarchy cleanup, hardware-mode cache rollback, wakeup and runtime
+always-on publication, and synchronous parent-before-child transitions. All
+fourteen entries keep GPL-only exports.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - Device, domain, link, timing, and governor layouts
+     - C shared power-domain layouts and retained conversions
+     - These objects store device identity, counters, CPU masks, power states,
+       cached modes, link endpoints, governor timing, and list linkage. Rust
+       needs stable layouts to preserve admission, ordering, and rollback.
+     - device lifecycle, hardware state, subdomain lifecycle, domain removal,
+       failure recovery, trace, KASAN Native, KCSAN, PREEMPT_RT lockdep,
+       startup, and disassembly.
+   * - Global and domain locks, lists, atomics, allocation, and diagnostics
+     - ``rust_helper_power_domain_*`` helpers in ``drivers/pmdomain/core.c``
+     - Helpers retain mixed mutex and spinlock selection, nested locking,
+       list and atomic mutation, allocation, warnings, and logging. Rust owns
+       lock order, traversal policy, counter decisions, and rollback choice.
+     - device lifecycle, subdomain lifecycle, domain removal, failure
+       recovery, SMP4 workers, KASAN Native, KCSAN, and PREEMPT_RT.
+   * - QoS, OPP, callbacks, debugfs, workqueues, and system-power policy
+     - ``rust_helper_power_domain_*`` helpers and the unexported synchronous
+       Rust bridges
+     - Helpers retain QoS and OPP calls, hardware and lifecycle callbacks,
+       debugfs, work cancellation, and system-power predicates. Rust owns
+       callback admission, cache rollback, and parent or child transition
+       order.
+     - wakeup state, hardware state, synchronous suspend and resume, failure
+       recovery, trace, strict frames, KASAN Native, KCSAN, and PREEMPT_RT.
+   * - Complete C fallback, C-only bodies, export metadata, KUnit harness, and
+       isolation
+     - Complete C fallback and C-only bodies, fourteen GPL-only entries, 55
+       helpers, seven Rust bridges, seven Rust controls, and one KUnit C
+       bridge
+     - C retains complete fallback and C-only bodies with exactly 55 helpers.
+       C metadata keeps all fourteen GPL-only export declarations. Every
+       helper, bridge, control, and KUnit bridge remains unexported.
+     - eight formal builds, three auxiliary test builds, focused KUnit,
+       fallback, adjacent driver suites, startup, strict frames, object audits,
+       and module rejection probes.
+
+Risk: An admission or removal defect can publish device state before attach or
+QoS completion, retain a CPU bit, free a domain with a provider, device, or
+child link, remove a busy subdomain, or leak a link endpoint. A hardware or
+synchronous defect can publish a new cache after failed callback work, lock
+parent and child domains in the wrong order, change status before counts
+permit it, or expose a partially powered hierarchy. A helper or boundary
+defect can move rollback policy into C, change an export class, or expose a
+helper, bridge, or control.
+
+Exit condition: Remove a row when Rust can own its named layout, operation, or
+policy without an opaque C projection. This package exits only when Native,
+KASAN Native, KCSAN, PREEMPT_RT, and Production directly define all fourteen
+entries, retain exactly 55 helpers in each direct C class, retain fourteen
+GPL-only exports, retain complete Fallback, non-direct KASAN, and C-only
+implementations, and pass the symbol, disassembly, focused, fallback,
+adjacent, documentation, lint, startup, strict-frame, external-module, and
+package gates.

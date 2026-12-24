@@ -1651,3 +1651,44 @@ instructions, and five callback definitions with 148 combined instructions.
 Export-class probes across Native, Fallback, and Production resolve two
 ordinary and twelve GPL-only exports, allow a proprietary module to use both
 ordinary exports, and reject the callback, every helper, and every control.
+
+Native generic power-domain state
+---------------------------------
+
+:doc:`native-wave7-power-domain-state` directly defines
+``pm_genpd_add_device()``, ``pm_genpd_remove_device()``,
+``pm_genpd_add_subdomain()``, ``pm_genpd_remove_subdomain()``,
+``pm_genpd_remove()``, ``dev_pm_genpd_set_next_wakeup()``,
+``dev_pm_genpd_get_next_hrtimer()``, ``dev_pm_genpd_synced_poweroff()``,
+``dev_pm_genpd_set_hwmode()``, ``dev_pm_genpd_get_hwmode()``,
+``dev_pm_genpd_rpm_always_on()``, ``dev_pm_genpd_is_on()``,
+``dev_pm_genpd_suspend()``, and ``dev_pm_genpd_resume()``.
+
+Rust owns device admission and rollback, attach and detach ordering, CPU-mask
+propagation, device and subdomain counters, link publication, hierarchy
+removal, hardware-mode cache rollback, wakeup and runtime always-on
+publication, and synchronous parent-before-child transitions. C retains
+shared layouts, lock selection, list and atomic primitives, allocation,
+device-model and OPP integration, callback dispatch, debugfs, workqueues,
+logging, and complete fallback bodies.
+
+The Native, KASAN Native, KCSAN, PREEMPT_RT, and Production Rust objects
+define all fourteen production entries. Their C objects define none of the
+entries and retain exactly 55 helpers. Fallback, non-direct KASAN, and C-only
+retain all fourteen complete source implementations and no helper, bridge, or
+control. C-only has no Rust migration object. All fourteen entries keep
+GPL-only exports. All 55 helpers, seven Rust internal bridges, seven Rust
+KUnit controls, and the KUnit-only C bridge remain local.
+
+The object audit confirms 112 non-empty production-entry disassemblies with
+7311 combined instructions, 275 helper definitions with 4343 combined
+instructions, 28 Rust KUnit control definitions with 505 combined
+instructions, 35 Rust bridge definitions with 409 combined instructions, and
+four KUnit C bridge definitions with 89 combined instructions.
+
+Export-class probes across Native, Fallback, and Production resolve fourteen
+GPL-only exports and no ordinary exports. GPL modules resolve and use all
+fourteen entries. Proprietary modules reject every GPL-only entry and resolve
+no ordinary entry. Probes for all seven bridges, all 55 helpers, and all seven
+controls are rejected. Every formal ``vmlinux.symvers`` preserves the fourteen
+GPL-only exports and contains no helper, bridge, control, or KUnit bridge.

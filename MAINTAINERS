@@ -11173,9 +11173,13 @@ M:	Ulf Hansson <ulfh@kernel.org>
 L:	linux-pm@vger.kernel.org
 S:	Supported
 F:	Documentation/devicetree/bindings/power/power?domain*
+F:	Documentation/rust/native-wave7-power-domain-state.rst
 T:	git git://git.kernel.org/pub/scm/linux/kernel/git/ulfh/linux-pm.git
 F:	drivers/pmdomain/
+F:	include/linux/power-domain-state-rust.h
 F:	include/linux/pm_domain.h
+F:	lib/tests/test_power_domain_state.c
+F:	rust/kernel/power_domain_state.rs
 
 GENERIC RADIX TREE
 M:	Kent Overstreet <kent.overstreet@linux.dev>

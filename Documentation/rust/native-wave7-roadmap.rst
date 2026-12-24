@@ -429,7 +429,7 @@ firmware loading, device attribute groups, and asynchronous probe state.
      - Complete
    * - ``power-domain-state``
      - Power-domain attachment, enabling, disabling, and release state
-     - Pending
+     - Complete
    * - ``device-uevent-state``
      - Device uevent assembly, filtering, and publication state
      - Pending

@@ -1158,6 +1158,24 @@ config RUST_COMPONENT_FRAMEWORK_STATE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_POWER_DOMAIN_STATE
+	bool "Rust implementation of generic power-domain state"
+	depends on RUST && PM_SLEEP
+	select PM_GENERIC_DOMAINS
+	default y
+	help
+	  Use Rust to directly define generic power-domain device attachment,
+	  subdomain linkage, domain release, hardware-mode control, wakeup
+	  state, and synchronous suspend and resume transitions.
+
+	  Rust owns validation, lock order, counters, publication, rollback,
+	  hierarchy cleanup, and state transitions. C retains shared layouts,
+	  locking, allocator, device-model, QoS, OPP, callback, debugfs, and
+	  logging primitives plus complete fallback implementations.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_DEVICE_LINK_STATE
 	bool "Rust implementation of device-link state"
 	depends on RUST_DRIVER_PROBE_STATE

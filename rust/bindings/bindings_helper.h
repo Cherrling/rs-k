@@ -100,6 +100,7 @@
 #include <linux/netfilter.h>
 #include <linux/netlink-message-state-rust.h>
 #include <linux/component-framework-state-rust.h>
+#include <linux/power-domain-state-rust.h>
 #include <linux/napi-lifecycle-rust.h>
 #include <linux/xdp-action-state-rust.h>
 #include <linux/perf-event-state-rust.h>

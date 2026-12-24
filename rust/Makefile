@@ -4643,6 +4643,40 @@ rust_unexported_symbols += \
 	rust_component_framework_state_test_trace_count \
 	rust_component_framework_state_test_trace_at
 
+# Preserve the module-restricted GPL metadata of native power-domain entries.
+rust_c_gpl_exports += \
+	pm_genpd_add_device \
+	pm_genpd_remove_device \
+	pm_genpd_add_subdomain \
+	pm_genpd_remove_subdomain \
+	pm_genpd_remove \
+	dev_pm_genpd_set_next_wakeup \
+	dev_pm_genpd_get_next_hrtimer \
+	dev_pm_genpd_synced_poweroff \
+	dev_pm_genpd_set_hwmode \
+	dev_pm_genpd_get_hwmode \
+	dev_pm_genpd_rpm_always_on \
+	dev_pm_genpd_is_on \
+	dev_pm_genpd_suspend \
+	dev_pm_genpd_resume
+
+# Keep native power-domain controls unexported.
+rust_unexported_symbols += \
+	rust_power_domain_state_add_device_locked \
+	rust_power_domain_state_add_subdomain_locked \
+	rust_power_domain_state_remove_device \
+	rust_power_domain_state_remove_domain_locked \
+	rust_power_domain_state_remove_subdomain_locked \
+	rust_power_domain_state_sync_resume_locked \
+	rust_power_domain_state_sync_suspend_locked \
+	rust_power_domain_state_test_reset \
+	rust_power_domain_state_test_capture \
+	rust_power_domain_state_test_count \
+	rust_power_domain_state_test_failure_count \
+	rust_power_domain_state_test_fail_next \
+	rust_power_domain_state_test_trace_count \
+	rust_power_domain_state_test_trace_at
+
 # Preserve the ordinary export classes of native GRO aggregate entries.
 rust_non_gpl_exports += \
 	__gro_flush \

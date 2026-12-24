@@ -14,6 +14,7 @@
 #include <linux/pm_opp.h>
 #include <linux/pm_runtime.h>
 #include <linux/pm_domain.h>
+#include <linux/power-domain-state-rust.h>
 #include <linux/pm_qos.h>
 #include <linux/pm_clock.h>
 #include <linux/slab.h>
@@ -592,6 +593,8 @@ int dev_pm_genpd_set_performance_state(struct device *dev, unsigned int state)
 }
 EXPORT_SYMBOL_GPL(dev_pm_genpd_set_performance_state);
 
+#ifndef CONFIG_RUST_POWER_DOMAIN_STATE
+
 /**
  * dev_pm_genpd_set_next_wakeup - Notify PM framework of an impending wakeup.
  *
@@ -620,7 +623,11 @@ void dev_pm_genpd_set_next_wakeup(struct device *dev, ktime_t next)
 	if (td)
 		td->next_wakeup = next;
 }
+
+#endif /* !CONFIG_RUST_POWER_DOMAIN_STATE */
 EXPORT_SYMBOL_GPL(dev_pm_genpd_set_next_wakeup);
+
+#ifndef CONFIG_RUST_POWER_DOMAIN_STATE
 
 /**
  * dev_pm_genpd_get_next_hrtimer - Return the next_hrtimer for the genpd
@@ -645,7 +652,11 @@ ktime_t dev_pm_genpd_get_next_hrtimer(struct device *dev)
 
 	return KTIME_MAX;
 }
+
+#endif /* !CONFIG_RUST_POWER_DOMAIN_STATE */
 EXPORT_SYMBOL_GPL(dev_pm_genpd_get_next_hrtimer);
+
+#ifndef CONFIG_RUST_POWER_DOMAIN_STATE
 
 /*
  * dev_pm_genpd_synced_poweroff - Next power off should be synchronous
@@ -670,7 +681,11 @@ void dev_pm_genpd_synced_poweroff(struct device *dev)
 	genpd->synced_poweroff = true;
 	genpd_unlock(genpd);
 }
+
+#endif /* !CONFIG_RUST_POWER_DOMAIN_STATE */
 EXPORT_SYMBOL_GPL(dev_pm_genpd_synced_poweroff);
+
+#ifndef CONFIG_RUST_POWER_DOMAIN_STATE
 
 /**
  * dev_pm_genpd_set_hwmode() - Set the HW mode for the device and its PM domain.
@@ -713,7 +728,11 @@ out:
 	genpd_unlock(genpd);
 	return ret;
 }
+
+#endif /* !CONFIG_RUST_POWER_DOMAIN_STATE */
 EXPORT_SYMBOL_GPL(dev_pm_genpd_set_hwmode);
+
+#ifndef CONFIG_RUST_POWER_DOMAIN_STATE
 
 /**
  * dev_pm_genpd_get_hwmode() - Get the HW mode setting for the device.
@@ -732,7 +751,11 @@ bool dev_pm_genpd_get_hwmode(struct device *dev)
 {
 	return dev_gpd_data(dev)->hw_mode;
 }
+
+#endif /* !CONFIG_RUST_POWER_DOMAIN_STATE */
 EXPORT_SYMBOL_GPL(dev_pm_genpd_get_hwmode);
+
+#ifndef CONFIG_RUST_POWER_DOMAIN_STATE
 
 /**
  * dev_pm_genpd_rpm_always_on() - Control if the PM domain can be powered off.
@@ -763,7 +786,11 @@ int dev_pm_genpd_rpm_always_on(struct device *dev, bool on)
 
 	return 0;
 }
+
+#endif /* !CONFIG_RUST_POWER_DOMAIN_STATE */
 EXPORT_SYMBOL_GPL(dev_pm_genpd_rpm_always_on);
+
+#ifndef CONFIG_RUST_POWER_DOMAIN_STATE
 
 /**
  * dev_pm_genpd_is_on() - Get device's current power domain status
@@ -796,6 +823,8 @@ bool dev_pm_genpd_is_on(struct device *dev)
 
 	return is_on;
 }
+
+#endif /* !CONFIG_RUST_POWER_DOMAIN_STATE */
 EXPORT_SYMBOL_GPL(dev_pm_genpd_is_on);
 
 /**
@@ -1388,6 +1417,8 @@ late_initcall_sync(genpd_power_off_unused);
 
 #ifdef CONFIG_PM_SLEEP
 
+#ifndef CONFIG_RUST_POWER_DOMAIN_STATE
+
 /**
  * genpd_sync_power_off - Synchronously power off a PM domain and its parents.
  * @genpd: PM domain to power off, if possible.
@@ -1491,6 +1522,8 @@ static void genpd_sync_power_on(struct generic_pm_domain *genpd, bool use_lock,
 	genpd->status = GENPD_STATE_ON;
 }
 
+#endif /* !CONFIG_RUST_POWER_DOMAIN_STATE */
+
 /**
  * genpd_prepare - Start power transition of a device in a PM domain.
  * @dev: Device to start the transition of.
@@ -1567,8 +1600,12 @@ static int genpd_finish_suspend(struct device *dev,
 	}
 
 	genpd_lock(genpd);
+#ifdef CONFIG_RUST_POWER_DOMAIN_STATE
+	rust_power_domain_state_sync_suspend_locked(genpd);
+#else
 	genpd->suspended_count++;
 	genpd_sync_power_off(genpd, true, 0);
+#endif
 	genpd_unlock(genpd);
 
 	return 0;
@@ -1614,8 +1651,12 @@ static int genpd_finish_resume(struct device *dev,
 		return resume_noirq(dev);
 
 	genpd_lock(genpd);
+#ifdef CONFIG_RUST_POWER_DOMAIN_STATE
+	rust_power_domain_state_sync_resume_locked(genpd);
+#else
 	genpd_sync_power_on(genpd, true, 0);
 	genpd->suspended_count--;
+#endif
 	genpd_unlock(genpd);
 
 	if (genpd->dev_ops.stop && genpd->dev_ops.start &&
@@ -1734,6 +1775,8 @@ static void genpd_complete(struct device *dev)
 	genpd_unlock(genpd);
 }
 
+#ifndef CONFIG_RUST_POWER_DOMAIN_STATE
+
 static void genpd_switch_state(struct device *dev, bool suspend)
 {
 	struct generic_pm_domain *genpd;
@@ -1773,7 +1816,11 @@ void dev_pm_genpd_suspend(struct device *dev)
 {
 	genpd_switch_state(dev, true);
 }
+
+#endif /* !CONFIG_RUST_POWER_DOMAIN_STATE */
 EXPORT_SYMBOL_GPL(dev_pm_genpd_suspend);
+
+#ifndef CONFIG_RUST_POWER_DOMAIN_STATE
 
 /**
  * dev_pm_genpd_resume - Synchronously try to resume the genpd for @dev
@@ -1787,6 +1834,8 @@ void dev_pm_genpd_resume(struct device *dev)
 {
 	genpd_switch_state(dev, false);
 }
+
+#endif /* !CONFIG_RUST_POWER_DOMAIN_STATE */
 EXPORT_SYMBOL_GPL(dev_pm_genpd_resume);
 
 #else /* !CONFIG_PM_SLEEP */
@@ -1873,6 +1922,8 @@ static void genpd_free_dev_data(struct device *dev,
 	dev_pm_put_subsys_data(dev);
 }
 
+#ifndef CONFIG_RUST_POWER_DOMAIN_STATE
+
 static void genpd_update_cpumask(struct generic_pm_domain *genpd,
 				 int cpu, bool set, unsigned int depth)
 {
@@ -1907,6 +1958,8 @@ static void genpd_clear_cpumask(struct generic_pm_domain *genpd, int cpu)
 		genpd_update_cpumask(genpd, cpu, false, 0);
 }
 
+#endif /* !CONFIG_RUST_POWER_DOMAIN_STATE */
+
 static int genpd_get_cpu(struct generic_pm_domain *genpd, struct device *dev)
 {
 	int cpu;
@@ -1922,9 +1975,16 @@ static int genpd_get_cpu(struct generic_pm_domain *genpd, struct device *dev)
 	return -1;
 }
 
+#if !defined(CONFIG_RUST_POWER_DOMAIN_STATE) ||  \
+	defined(CONFIG_PM_GENERIC_DOMAINS_OF) || \
+	defined(CONFIG_POWER_DOMAIN_STATE_KUNIT_TEST)
+
 static int genpd_add_device(struct generic_pm_domain *genpd, struct device *dev,
 			    struct device *base_dev)
 {
+#ifdef CONFIG_RUST_POWER_DOMAIN_STATE
+	return rust_power_domain_state_add_device_locked(genpd, dev, base_dev);
+#else
 	struct genpd_governor_data *gd = genpd->gd;
 	struct generic_pm_domain_data *gpd_data;
 	int ret;
@@ -1963,7 +2023,26 @@ static int genpd_add_device(struct generic_pm_domain *genpd, struct device *dev,
 					DEV_PM_QOS_RESUME_LATENCY);
 
 	return ret;
+#endif
 }
+
+#endif
+
+#ifdef CONFIG_POWER_DOMAIN_STATE_KUNIT_TEST
+int power_domain_state_test_add_device(struct generic_pm_domain *genpd,
+				       struct device *dev,
+				       struct device *base_dev)
+{
+	int ret;
+
+	mutex_lock(&gpd_list_lock);
+	ret = genpd_add_device(genpd, dev, base_dev);
+	mutex_unlock(&gpd_list_lock);
+	return ret;
+}
+#endif
+
+#ifndef CONFIG_RUST_POWER_DOMAIN_STATE
 
 /**
  * pm_genpd_add_device - Add a device to an I/O PM domain.
@@ -1983,11 +2062,19 @@ int pm_genpd_add_device(struct generic_pm_domain *genpd, struct device *dev)
 
 	return ret;
 }
+
+#endif /* !CONFIG_RUST_POWER_DOMAIN_STATE */
 EXPORT_SYMBOL_GPL(pm_genpd_add_device);
+
+#if !defined(CONFIG_RUST_POWER_DOMAIN_STATE) || \
+	defined(CONFIG_PM_GENERIC_DOMAINS_OF)
 
 static int genpd_remove_device(struct generic_pm_domain *genpd,
 			       struct device *dev)
 {
+#ifdef CONFIG_RUST_POWER_DOMAIN_STATE
+	return rust_power_domain_state_remove_device(genpd, dev);
+#else
 	struct generic_pm_domain_data *gpd_data;
 	struct pm_domain_data *pdd;
 	int ret = 0;
@@ -2030,7 +2117,12 @@ static int genpd_remove_device(struct generic_pm_domain *genpd,
 	dev_pm_qos_add_notifier(dev, &gpd_data->nb, DEV_PM_QOS_RESUME_LATENCY);
 
 	return ret;
+#endif
 }
+
+#endif /* !RUST_POWER_DOMAIN_STATE || PM_GENERIC_DOMAINS_OF */
+
+#ifndef CONFIG_RUST_POWER_DOMAIN_STATE
 
 /**
  * pm_genpd_remove_device - Remove a device from an I/O PM domain.
@@ -2045,6 +2137,8 @@ int pm_genpd_remove_device(struct device *dev)
 
 	return genpd_remove_device(genpd, dev);
 }
+
+#endif /* !CONFIG_RUST_POWER_DOMAIN_STATE */
 EXPORT_SYMBOL_GPL(pm_genpd_remove_device);
 
 /**
@@ -2142,9 +2236,15 @@ int dev_pm_genpd_remove_notifier(struct device *dev)
 }
 EXPORT_SYMBOL_GPL(dev_pm_genpd_remove_notifier);
 
+#if !defined(CONFIG_RUST_POWER_DOMAIN_STATE) || \
+	defined(CONFIG_PM_GENERIC_DOMAINS_OF)
+
 static int genpd_add_subdomain(struct generic_pm_domain *genpd,
 			       struct generic_pm_domain *subdomain)
 {
+#ifdef CONFIG_RUST_POWER_DOMAIN_STATE
+	return rust_power_domain_state_add_subdomain_locked(genpd, subdomain);
+#else
 	struct gpd_link *link, *itr;
 	int ret = 0;
 
@@ -2195,7 +2295,12 @@ static int genpd_add_subdomain(struct generic_pm_domain *genpd,
 	if (ret)
 		kfree(link);
 	return ret;
+#endif
 }
+
+#endif /* !RUST_POWER_DOMAIN_STATE || PM_GENERIC_DOMAINS_OF */
+
+#ifndef CONFIG_RUST_POWER_DOMAIN_STATE
 
 /**
  * pm_genpd_add_subdomain - Add a subdomain to an I/O PM domain.
@@ -2213,16 +2318,25 @@ int pm_genpd_add_subdomain(struct generic_pm_domain *genpd,
 
 	return ret;
 }
+
+#endif /* !CONFIG_RUST_POWER_DOMAIN_STATE */
 EXPORT_SYMBOL_GPL(pm_genpd_add_subdomain);
 
-/**
+/*
  * pm_genpd_remove_subdomain - Remove a subdomain from an I/O PM domain.
  * @genpd: Leader PM domain to remove the subdomain from.
- * @subdomain: Subdomain to be removed.
+ * @subdomain: Subdomain that is to be removed.
  */
-int pm_genpd_remove_subdomain(struct generic_pm_domain *genpd,
-			      struct generic_pm_domain *subdomain)
+#if !defined(CONFIG_RUST_POWER_DOMAIN_STATE) || \
+	defined(CONFIG_PM_GENERIC_DOMAINS_OF)
+
+static int genpd_remove_subdomain(struct generic_pm_domain *genpd,
+				  struct generic_pm_domain *subdomain)
 {
+#ifdef CONFIG_RUST_POWER_DOMAIN_STATE
+	return rust_power_domain_state_remove_subdomain_locked(genpd,
+							       subdomain);
+#else
 	struct gpd_link *l, *link;
 	int ret = -EINVAL;
 
@@ -2258,7 +2372,26 @@ out:
 	genpd_unlock(subdomain);
 
 	return ret;
+#endif
 }
+
+#endif /* !RUST_POWER_DOMAIN_STATE || PM_GENERIC_DOMAINS_OF */
+
+#ifndef CONFIG_RUST_POWER_DOMAIN_STATE
+
+int pm_genpd_remove_subdomain(struct generic_pm_domain *genpd,
+			      struct generic_pm_domain *subdomain)
+{
+	int ret;
+
+	mutex_lock(&gpd_list_lock);
+	ret = genpd_remove_subdomain(genpd, subdomain);
+	mutex_unlock(&gpd_list_lock);
+
+	return ret;
+}
+
+#endif /* !CONFIG_RUST_POWER_DOMAIN_STATE */
 EXPORT_SYMBOL_GPL(pm_genpd_remove_subdomain);
 
 static void genpd_free_default_power_state(struct genpd_power_state *states,
@@ -2357,6 +2490,354 @@ static void genpd_free_data(struct generic_pm_domain *genpd)
 		genpd->free_states(genpd->states, genpd->state_count);
 	kfree(genpd->gd);
 }
+
+#ifdef CONFIG_RUST_POWER_DOMAIN_STATE
+
+void rust_helper_power_domain_global_lock(void)
+{
+	mutex_lock(&gpd_list_lock);
+}
+
+void rust_helper_power_domain_global_unlock(void)
+{
+	mutex_unlock(&gpd_list_lock);
+}
+
+void rust_helper_power_domain_lock(struct generic_pm_domain *genpd)
+{
+	genpd_lock(genpd);
+}
+
+void rust_helper_power_domain_lock_nested(struct generic_pm_domain *genpd,
+					  int depth)
+{
+	genpd_lock_nested(genpd, depth);
+}
+
+void rust_helper_power_domain_unlock(struct generic_pm_domain *genpd)
+{
+	genpd_unlock(genpd);
+}
+
+bool rust_helper_power_domain_is_err_or_null(const void *ptr)
+{
+	return IS_ERR_OR_NULL(ptr);
+}
+
+struct generic_pm_domain *
+rust_helper_power_domain_dev_to_safe(struct device *dev)
+{
+	return dev_to_genpd_safe(dev);
+}
+
+struct generic_pm_domain_data *
+rust_helper_power_domain_dev_data(struct device *dev)
+{
+	struct pm_domain_data *pdd;
+
+	if (IS_ERR_OR_NULL(dev) || !dev->power.subsys_data)
+		return NULL;
+
+	pdd = dev->power.subsys_data->domain_data;
+	if (IS_ERR_OR_NULL(pdd))
+		return NULL;
+
+	return to_gpd_data(pdd);
+}
+
+bool rust_helper_power_domain_is_cpu_domain(struct generic_pm_domain *genpd)
+{
+	return genpd_is_cpu_domain(genpd);
+}
+
+bool rust_helper_power_domain_is_irq_safe(struct generic_pm_domain *genpd)
+{
+	return genpd_is_irq_safe(genpd);
+}
+
+bool rust_helper_power_domain_is_always_on(struct generic_pm_domain *genpd)
+{
+	return genpd_is_always_on(genpd);
+}
+
+int rust_helper_power_domain_get_cpu(struct generic_pm_domain *genpd,
+				     struct device *dev)
+{
+	return genpd_get_cpu(genpd, dev);
+}
+
+void rust_helper_power_domain_set_cpumask(struct generic_pm_domain *genpd,
+					  int cpu)
+{
+	cpumask_set_cpu(cpu, genpd->cpus);
+}
+
+void rust_helper_power_domain_clear_cpumask(struct generic_pm_domain *genpd,
+					    int cpu)
+{
+	cpumask_clear_cpu(cpu, genpd->cpus);
+}
+
+struct gpd_link *rust_helper_power_domain_link_alloc(void)
+{
+	return kzalloc_obj(struct gpd_link);
+}
+
+void rust_helper_power_domain_link_free(struct gpd_link *link)
+{
+	kfree(link);
+}
+
+void rust_helper_power_domain_list_add_tail(struct list_head *new,
+					    struct list_head *head)
+{
+	list_add_tail(new, head);
+}
+
+void rust_helper_power_domain_list_del(struct list_head *entry)
+{
+	list_del(entry);
+}
+
+void rust_helper_power_domain_list_del_init(struct list_head *entry)
+{
+	list_del_init(entry);
+}
+
+bool rust_helper_power_domain_list_empty(struct list_head *head)
+{
+	return list_empty(head);
+}
+
+struct gpd_link *
+rust_helper_power_domain_parent_link_first(struct generic_pm_domain *genpd)
+{
+	struct gpd_link *link;
+
+	list_for_each_entry(link, &genpd->parent_links, parent_node)
+		return link;
+
+	return NULL;
+}
+
+struct gpd_link *
+rust_helper_power_domain_parent_link_next(struct gpd_link *link)
+{
+	struct gpd_link *next;
+
+	list_for_each_entry(next, &link->parent->parent_links, parent_node)
+		if (&next->parent_node == link->parent_node.next)
+			return next;
+
+	return NULL;
+}
+
+struct gpd_link *
+rust_helper_power_domain_child_link_first(struct generic_pm_domain *genpd)
+{
+	struct gpd_link *link;
+
+	list_for_each_entry(link, &genpd->child_links, child_node)
+		return link;
+
+	return NULL;
+}
+
+struct gpd_link *rust_helper_power_domain_child_link_next(struct gpd_link *link)
+{
+	struct gpd_link *next;
+
+	list_for_each_entry(next, &link->child->child_links, child_node)
+		if (&next->child_node == link->child_node.next)
+			return next;
+
+	return NULL;
+}
+
+int rust_helper_power_domain_sd_count_read(struct generic_pm_domain *genpd)
+{
+	return atomic_read(&genpd->sd_count);
+}
+
+void rust_helper_power_domain_sd_count_inc(struct generic_pm_domain *genpd)
+{
+	genpd_sd_counter_inc(genpd);
+}
+
+bool rust_helper_power_domain_sd_count_dec(struct generic_pm_domain *genpd)
+{
+	return genpd_sd_counter_dec(genpd);
+}
+
+int rust_helper_power_domain_alloc_dev_data(
+	struct device *dev, bool has_governor,
+	struct generic_pm_domain_data **gpd_data)
+{
+	struct generic_pm_domain_data *data;
+
+	*gpd_data = NULL;
+	data = genpd_alloc_dev_data(dev, has_governor);
+	if (IS_ERR(data))
+		return PTR_ERR(data);
+
+	*gpd_data = data;
+	return 0;
+}
+
+void rust_helper_power_domain_free_dev_data(
+	struct device *dev, struct generic_pm_domain_data *gpd_data)
+{
+	genpd_free_dev_data(dev, gpd_data);
+}
+
+int rust_helper_power_domain_qos_add(struct device *dev,
+				     struct generic_pm_domain_data *gpd_data)
+{
+	return dev_pm_qos_add_notifier(dev, &gpd_data->nb,
+				       DEV_PM_QOS_RESUME_LATENCY);
+}
+
+int rust_helper_power_domain_qos_remove(struct device *dev,
+					struct generic_pm_domain_data *gpd_data)
+{
+	return dev_pm_qos_remove_notifier(dev, &gpd_data->nb,
+					  DEV_PM_QOS_RESUME_LATENCY);
+}
+
+void rust_helper_power_domain_set_device_domain(struct device *dev,
+						struct generic_pm_domain *genpd)
+{
+	dev_pm_domain_set(dev, genpd ? &genpd->domain : NULL);
+}
+
+bool rust_helper_power_domain_has_attach_dev(struct generic_pm_domain *genpd)
+{
+	return genpd->attach_dev;
+}
+
+int rust_helper_power_domain_call_attach_dev(struct generic_pm_domain *genpd,
+					     struct device *dev)
+{
+	return genpd->attach_dev(genpd, dev);
+}
+
+bool rust_helper_power_domain_has_detach_dev(struct generic_pm_domain *genpd)
+{
+	return genpd->detach_dev;
+}
+
+void rust_helper_power_domain_call_detach_dev(struct generic_pm_domain *genpd,
+					      struct device *dev)
+{
+	genpd->detach_dev(genpd, dev);
+}
+
+bool rust_helper_power_domain_has_get_hwmode_dev(struct generic_pm_domain *genpd)
+{
+	return genpd->get_hwmode_dev;
+}
+
+bool rust_helper_power_domain_call_get_hwmode_dev(
+	struct generic_pm_domain *genpd, struct device *dev)
+{
+	return genpd->get_hwmode_dev(genpd, dev);
+}
+
+bool rust_helper_power_domain_has_set_hwmode_dev(struct generic_pm_domain *genpd)
+{
+	return genpd->set_hwmode_dev;
+}
+
+int rust_helper_power_domain_call_set_hwmode_dev(
+	struct generic_pm_domain *genpd, struct device *dev, bool enable)
+{
+	return genpd->set_hwmode_dev(genpd, dev, enable);
+}
+
+bool rust_helper_power_domain_has_system_power_down_ok(
+	struct generic_pm_domain *genpd)
+{
+	return genpd->gov && genpd->gov->system_power_down_ok;
+}
+
+bool rust_helper_power_domain_call_system_power_down_ok(
+	struct generic_pm_domain *genpd)
+{
+	return genpd->gov->system_power_down_ok(&genpd->domain);
+}
+
+int rust_helper_power_domain_power_off(struct generic_pm_domain *genpd)
+{
+	return _genpd_power_off(genpd, false);
+}
+
+int rust_helper_power_domain_power_on(struct generic_pm_domain *genpd)
+{
+	return _genpd_power_on(genpd, false);
+}
+
+void rust_helper_power_domain_debug_remove(struct generic_pm_domain *genpd)
+{
+	genpd_debug_remove(genpd);
+}
+
+void rust_helper_power_domain_cancel_work(struct generic_pm_domain *genpd)
+{
+	cancel_work_sync(&genpd->power_off_work);
+}
+
+void rust_helper_power_domain_free_domain_data(struct generic_pm_domain *genpd)
+{
+	genpd_free_data(genpd);
+}
+
+void rust_helper_power_domain_warn(bool condition)
+{
+	WARN_ON(condition);
+}
+
+void rust_helper_power_domain_log_add_device(struct device *dev)
+{
+	dev_dbg(dev, "adding device to PM domain\n");
+}
+
+void rust_helper_power_domain_log_remove_device(struct device *dev)
+{
+	dev_dbg(dev, "removing device from PM domain\n");
+}
+
+void rust_helper_power_domain_log_subdomain_irq(
+	struct generic_pm_domain *genpd, struct generic_pm_domain *subdomain)
+{
+	WARN(1, "Parent %s of subdomain %s must be IRQ safe\n",
+	     dev_name(&genpd->dev), subdomain->name);
+}
+
+void rust_helper_power_domain_log_subdomain_busy(
+	struct generic_pm_domain *genpd, struct generic_pm_domain *subdomain)
+{
+	pr_warn("%s: unable to remove subdomain %s\n", dev_name(&genpd->dev),
+		subdomain->name);
+}
+
+void rust_helper_power_domain_log_domain_provider(
+	struct generic_pm_domain *genpd)
+{
+	pr_err("Provider present, unable to remove %s\n",
+	       dev_name(&genpd->dev));
+}
+
+void rust_helper_power_domain_log_domain_busy(struct generic_pm_domain *genpd)
+{
+	pr_err("unable to remove %s\n", dev_name(&genpd->dev));
+}
+
+void rust_helper_power_domain_log_domain_removed(struct generic_pm_domain *genpd)
+{
+	pr_debug("removed %s\n", dev_name(&genpd->dev));
+}
+
+#endif /* CONFIG_RUST_POWER_DOMAIN_STATE */
 
 static void genpd_lock_init(struct generic_pm_domain *genpd)
 {
@@ -2463,8 +2944,14 @@ int pm_genpd_init(struct generic_pm_domain *genpd,
 }
 EXPORT_SYMBOL_GPL(pm_genpd_init);
 
+#if !defined(CONFIG_RUST_POWER_DOMAIN_STATE) || \
+	defined(CONFIG_PM_GENERIC_DOMAINS_OF)
+
 static int genpd_remove(struct generic_pm_domain *genpd)
 {
+#ifdef CONFIG_RUST_POWER_DOMAIN_STATE
+	return rust_power_domain_state_remove_domain_locked(genpd);
+#else
 	struct gpd_link *l, *link;
 
 	if (IS_ERR_OR_NULL(genpd))
@@ -2499,7 +2986,12 @@ static int genpd_remove(struct generic_pm_domain *genpd)
 	pr_debug("%s: removed %s\n", __func__, dev_name(&genpd->dev));
 
 	return 0;
+#endif
 }
+
+#endif /* !RUST_POWER_DOMAIN_STATE || PM_GENERIC_DOMAINS_OF */
+
+#ifndef CONFIG_RUST_POWER_DOMAIN_STATE
 
 /**
  * pm_genpd_remove - Remove a generic I/O PM domain
@@ -2524,6 +3016,8 @@ int pm_genpd_remove(struct generic_pm_domain *genpd)
 
 	return ret;
 }
+
+#endif /* !CONFIG_RUST_POWER_DOMAIN_STATE */
 EXPORT_SYMBOL_GPL(pm_genpd_remove);
 
 #ifdef CONFIG_PM_GENERIC_DOMAINS_OF
@@ -3191,7 +3685,7 @@ int of_genpd_remove_subdomain(const struct of_phandle_args *parent_spec,
 		goto out;
 	}
 
-	ret = pm_genpd_remove_subdomain(parent, subdomain);
+	ret = genpd_remove_subdomain(parent, subdomain);
 
 out:
 	mutex_unlock(&gpd_list_lock);

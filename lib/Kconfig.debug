@@ -2794,6 +2794,22 @@ config COMPONENT_FRAMEWORK_STATE_KUNIT_TEST
 
 	  If unsure, say N.
 
+config POWER_DOMAIN_STATE_KUNIT_TEST
+	bool "KUnit test for generic power-domain state" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y && PM_SLEEP
+	select PM_GENERIC_DOMAINS
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit tests for generic power-domain device
+	  attachment, subdomain linkage, teardown, hardware mode, wakeup state,
+	  synchronous transitions, failure recovery, and concurrent workers.
+
+	  The behavior cases run with either the C implementation or the native
+	  Rust implementation. Failure-injection and trace cases run only with
+	  the native Rust implementation.
+
+	  If unsure, say N.
+
 config SYSFS_ATTRIBUTE_STATE_KUNIT_TEST
 	bool "KUnit test for sysfs attribute state" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y && RUST_SYSFS_ATTRIBUTE_STATE
