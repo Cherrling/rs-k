@@ -1138,6 +1138,26 @@ config RUST_DRIVER_PROBE_STATE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_COMPONENT_FRAMEWORK_STATE
+	bool "Rust implementation of component framework state"
+	depends on RUST
+	default y
+	help
+	  Use Rust to directly define component matching, aggregate
+	  registration, component binding, reverse unbinding, rollback, and
+	  final release.
+
+	  Rust owns match-array growth and release order, aggregate and
+	  component registration, lookup and duplicate admission, devres
+	  group transaction order, bind and unbind sequencing, and removal.
+
+	  C retains shared object layouts, list and mutex operations, devres,
+	  allocator, device-model, callback, debugfs, and diagnostic
+	  primitives plus complete fallback implementations.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_DEVICE_LINK_STATE
 	bool "Rust implementation of device-link state"
 	depends on RUST_DRIVER_PROBE_STATE

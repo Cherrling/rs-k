@@ -4612,6 +4612,37 @@ rust_c_gpl_exports += \
 	add_disk_fwnode \
 	blk_mark_disk_dead
 
+# Preserve the ordinary export classes of native component entries.
+rust_non_gpl_exports += \
+	component_match_add_release \
+	component_match_add_typed
+
+# Preserve the module-restricted GPL metadata of native component entries.
+rust_c_gpl_exports += \
+	component_compare_of \
+	component_release_of \
+	component_compare_dev \
+	component_compare_dev_name \
+	component_master_add_with_match \
+	component_master_del \
+	component_master_is_bound \
+	component_unbind_all \
+	component_bind_all \
+	component_add_typed \
+	component_add \
+	component_del
+
+# Keep native component bindings and controls unexported.
+rust_unexported_symbols += \
+	component_match_devres_release \
+	rust_component_framework_state_test_reset \
+	rust_component_framework_state_test_capture \
+	rust_component_framework_state_test_count \
+	rust_component_framework_state_test_failure_count \
+	rust_component_framework_state_test_fail_next \
+	rust_component_framework_state_test_trace_count \
+	rust_component_framework_state_test_trace_at
+
 # Preserve the ordinary export classes of native GRO aggregate entries.
 rust_non_gpl_exports += \
 	__gro_flush \

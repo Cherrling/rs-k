@@ -426,7 +426,7 @@ firmware loading, device attribute groups, and asynchronous probe state.
      - Status
    * - ``component-framework-state``
      - Component matching, binding, unbinding, and rollback state
-     - Pending
+     - Complete
    * - ``power-domain-state``
      - Power-domain attachment, enabling, disabling, and release state
      - Pending

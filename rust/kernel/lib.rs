@@ -91,6 +91,8 @@ mod request_timeout_state;
 mod block_throttle_state;
 #[cfg(CONFIG_RUST_GENDISK_LIFECYCLE_STATE)]
 mod gendisk_lifecycle_state;
+#[cfg(CONFIG_RUST_COMPONENT_FRAMEWORK_STATE)]
+mod component_framework_state;
 #[cfg(CONFIG_RUST_BLOCK_REQUEST_MERGE_STATE)]
 mod request_merge_state;
 #[cfg(CONFIG_RUST_IPV6_TRANSPORT_STATE)]

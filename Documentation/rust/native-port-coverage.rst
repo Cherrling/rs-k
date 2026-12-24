@@ -15653,6 +15653,65 @@ Native gendisk lifecycle state
   for an unregistered disk, double-drop a queue reference, free the disk
   before its block device, change an export class, or move policy into C.
 
+Native component framework state
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-wave7-component-framework-state`.
+
+  Rust directly defines ``component_compare_of()``,
+  ``component_release_of()``, ``component_compare_dev()``,
+  ``component_compare_dev_name()``, ``component_match_add_release()``,
+  ``component_match_add_typed()``, ``component_master_add_with_match()``,
+  ``component_master_del()``, ``component_master_is_bound()``,
+  ``component_unbind_all()``, ``component_bind_all()``,
+  ``component_add_typed()``, ``component_add()``, and ``component_del()``.
+  Rust owns match allocation, growth, callbacks, and array release, aggregate
+  and component publication, lookup, duplicate admission, devres group
+  ordering, aggregate bring-up, forward bind, reverse unbind, partial-bind
+  rollback, forced removal, and final release. C retains aggregate, component,
+  match, and match-array layouts; entity lists; the recursive mutex; and
+  allocator, devres, device-model, callback, debugfs, logging, and export
+  primitives plus complete fallback implementations. This package adds 49
+  narrow helpers, one fixed unexported callback, and seven Rust KUnit
+  controls.
+
+  Native, KASAN Native, KCSAN, PREEMPT_RT, and Production Rust objects define
+  all fourteen production entries. Their C objects define none of the entries
+  and retain exactly 49 helpers. Fallback, non-direct KASAN, and C-only retain
+  all fourteen complete implementations and no helper or control. C-only has
+  no Rust migration object. Two entries keep ordinary exports, twelve keep
+  GPL-only exports, and all helpers, controls, and the callback remain
+  unexported.
+
+  Test: Eight final ``LLVM=1 W=1`` builds pass without diagnostics. Native,
+  KASAN Native, KCSAN, and PREEMPT_RT pass nine cases at SMP4 and eight cases
+  with one expected skip at SMP1. Auxiliary Fallback, C-only, and KASAN test
+  trees pass seven cases at SMP4 and six cases with one expected skip at SMP1.
+  The 14 focused runs select 114 cases, pass 107, and skip the seven expected
+  SMP1 concurrency cases. All 16 startup checks reach only the expected
+  missing-root panic. Adjacent ``driver_probe_state``, ``device_link_state``,
+  and ``deferred_probe_state`` pass 8, 12, and 13 cases. Strict 2048-byte
+  stack-frame checks pass and restored objects match their baselines byte for
+  byte. The object audit confirms 112 entry instances with 7161 disassembled
+  instructions, 245 helper instances with 2789 instructions, 28 isolated
+  control instances with 509 instructions, and five callback instances with
+  148 instructions. Every formal ``vmlinux.symvers`` preserves two ordinary
+  and twelve GPL-only exports. Twenty-one external-module probes preserve
+  those classes, allow proprietary use of both ordinary exports, and reject
+  the callback, all 49 helpers, and all seven controls. Clippy, Rustdoc,
+  focused Sphinx, strict checkpatch, ``git diff --check``, and seven negative
+  package gates pass.
+
+  Risk: An allocation or publication defect can retain an unreachable
+  component in a match, expose an incomplete aggregate, or leak a devres
+  group. A lookup or duplicate defect can attach one component to the wrong
+  aggregate or skip a required component. A bind or rollback defect can leave
+  an aggregate bound after partial failure or invoke an unbind callback for an
+  unbound component. A removal or helper defect can remove a component while
+  its aggregate remains bound, free a component before match detachment,
+  change an export class, expose the callback or helpers, or move ordering
+  policy into C.
+
 Pending inventory
 -----------------
 

@@ -5614,3 +5614,83 @@ four ordinary and two GPL-only exports, retain complete Fallback, non-direct
 KASAN, and C-only implementations, and pass the symbol, disassembly, focused,
 fallback, adjacent, documentation, lint, startup, strict-frame,
 external-module, and package gates.
+
+Native component framework state
+--------------------------------
+
+:doc:`native-wave7-component-framework-state` directly defines
+``component_compare_of()``, ``component_release_of()``,
+``component_compare_dev()``, ``component_compare_dev_name()``,
+``component_match_add_release()``, ``component_match_add_typed()``,
+``component_master_add_with_match()``, ``component_master_del()``,
+``component_master_is_bound()``, ``component_unbind_all()``,
+``component_bind_all()``, ``component_add_typed()``, ``component_add()``, and
+``component_del()``.
+
+Rust owns match allocation, growth, callback release, and array release,
+aggregate and component publication, lookup, duplicate admission, devres
+group ordering, aggregate bring-up, forward bind, reverse unbind,
+partial-bind rollback, forced removal, and final release. Two entries keep
+ordinary exports and twelve keep GPL-only exports.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - Aggregate, component, match, and match-array layouts
+     - C shared kernel layouts and retained conversions
+     - These objects store component identity, aggregate ownership, match
+       callback metadata, duplicate state, and list linkage. Rust needs the
+       layouts to preserve admission, ordering, and release policy.
+     - match lifecycle, master lifecycle, typed duplicates, failure recovery,
+       trace, KASAN Native, KCSAN, PREEMPT_RT lockdep, startup, and
+       disassembly.
+   * - Entity lists, recursive mutex, allocation, and diagnostics
+     - ``rust_helper_component_framework_*`` helpers in
+       ``drivers/base/component.c``
+     - Helpers retain list traversal and mutation, recursive mutex
+       acquisition, allocator calls, warnings, and log delivery. Rust owns
+       every traversal policy, publication decision, rollback selection, and
+       failure recovery.
+     - complete assembly, incomplete assembly, failure recovery, typed
+       duplicates, SMP4 workers, KASAN Native, KCSAN, and PREEMPT_RT.
+   * - Devres, device-model, debugfs, and match callback ABI
+     - ``rust_helper_component_framework_*`` helpers and the fixed unexported
+       ``component_match_devres_release()`` callback
+     - Helpers retain devres group transactions, device and firmware-node
+       matching, debugfs registration, callback delivery, and callback release.
+       Rust owns group order, callback invocation, publication, and teardown.
+     - match lifecycle, bind rollback, forced removal, failure recovery,
+       trace, strict frames, KASAN Native, KCSAN, and PREEMPT_RT.
+   * - Complete C fallback, C-only bodies, export metadata, KUnit harness, and
+       isolation
+     - Complete C fallback and C-only bodies, fourteen entries, two ordinary
+       exports, twelve GPL-only exports, 49 helpers, one callback, and seven
+       Rust controls
+     - C retains complete fallback and C-only bodies with exactly 49 helpers.
+       The original export declarations remain in C metadata. Every helper,
+       callback, and control remains unexported.
+     - eight formal builds, three auxiliary test builds, focused KUnit,
+       fallback, adjacent driver suites, startup, strict frames, object audits,
+       and module rejection probes.
+
+Risk: An allocation or publication defect can retain an unreachable component
+in a match, expose an incomplete aggregate, or leak a devres group. A lookup
+or duplicate defect can attach one component to the wrong aggregate or skip a
+required component. A bind or rollback defect can leave an aggregate bound
+after partial failure or invoke an unbind callback for an unbound component.
+A removal or helper defect can remove a component while its aggregate remains
+bound, free a component before match detachment, expose the callback or
+helpers, or move ordering policy into C.
+
+Exit condition: Remove a row when Rust can own its named layout, operation,
+or policy without an opaque C projection. This package exits only when Native,
+KASAN Native, KCSAN, PREEMPT_RT, and Production directly define all fourteen
+entries, retain exactly 49 helpers in each direct C class, retain two ordinary
+and twelve GPL-only exports, retain complete Fallback, non-direct KASAN, and
+C-only implementations, and pass the symbol, disassembly, focused, fallback,
+adjacent, documentation, lint, startup, strict-frame, external-module, and
+package gates.

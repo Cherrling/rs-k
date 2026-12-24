@@ -305,6 +305,7 @@ more details.
     native-wave7-request-timeout-state
     native-wave7-block-throttle-state
     native-wave7-gendisk-lifecycle-state
+    native-wave7-component-framework-state
     native-wave7-ipv4-route-lookup-state
     native-wave7-ipv6-route-lookup-state
     native-wave7-gro-aggregate-state

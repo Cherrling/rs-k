@@ -8007,8 +8007,12 @@ F:	include/uapi/linux/media/dreamchip/rppx1-config.h
 
 DRIVER COMPONENT FRAMEWORK
 L:	dri-devel@lists.freedesktop.org
+F:	Documentation/rust/native-wave7-component-framework-state.rst
 F:	drivers/base/component.c
+F:	include/linux/component-framework-state-rust.h
 F:	include/linux/component.h
+F:	lib/tests/test_component_framework_state.c
+F:	rust/kernel/component_framework_state.rs
 
 DRIVER CORE, KOBJECTS, DEBUGFS AND SYSFS
 M:	Greg Kroah-Hartman <gregkh@linuxfoundation.org>
@@ -24808,6 +24812,7 @@ F:	Documentation/rust/native-wave7-elevator-switch-state.rst
 F:	Documentation/rust/native-wave7-gendisk-lifecycle-state.rst
 F:	Documentation/rust/native-wave7-request-timeout-state.rst
 F:	Documentation/rust/native-wave7-cgroup-release-state.rst
+F:	Documentation/rust/native-wave7-component-framework-state.rst
 F:	Documentation/rust/native-wave7-cpu-hotplug-state.rst
 F:	Documentation/rust/native-wave7-cgroup-task-migration-state.rst
 F:	Documentation/rust/native-wave7-fs-context-state.rst
@@ -24867,6 +24872,7 @@ F:	include/linux/file-lock-state-rust.h
 F:	include/linux/cgroup-exit-sequence-rust.h
 F:	include/linux/cgroup-release-state-rust.h
 F:	include/linux/cgroup-task-migration-state-rust.h
+F:	include/linux/component-framework-state-rust.h
 F:	include/linux/cpu-hotplug-state-rust.h
 F:	include/linux/fs-context-state-rust.h
 F:	include/linux/poll-select-state-rust.h
@@ -25053,6 +25059,7 @@ F:	lib/tests/inode_shrink_state_kunit.c
 F:	lib/tests/pipe_buffer_state_kunit.c
 F:	lib/tests/superblock_sync_state_kunit.c
 F:	lib/tests/test_cgroup_exit_sequence.c
+F:	lib/tests/test_component_framework_state.c
 F:	lib/tests/dec_and_lock_kunit.c
 F:	lib/tests/eventpoll_ready_list_kunit.c
 F:	lib/tests/genradix_kunit.c
@@ -25202,6 +25209,7 @@ F:	rust/kernel/cgroup_css.rs
 F:	rust/kernel/cgroup_exit_sequence.rs
 F:	rust/kernel/cgroup_release_state.rs
 F:	rust/kernel/cgroup_task_migration_state.rs
+F:	rust/kernel/component_framework_state.rs
 F:	rust/kernel/cpu_hotplug_state.rs
 F:	rust/kernel/fs_context_state.rs
 F:	rust/kernel/poll_select_state.rs

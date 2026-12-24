@@ -1616,3 +1616,38 @@ instructions, and 28 Rust KUnit control definitions with 605 combined
 instructions. Export-class probes across Native, Fallback, and Production
 resolve four ordinary and two GPL-only exports, reject GPL-only symbols in
 proprietary modules, and reject every unexported entry, helper, and control.
+
+Native component framework state
+--------------------------------
+
+:doc:`native-wave7-component-framework-state` directly defines
+``component_compare_of()``, ``component_release_of()``,
+``component_compare_dev()``, ``component_compare_dev_name()``,
+``component_match_add_release()``, ``component_match_add_typed()``,
+``component_master_add_with_match()``, ``component_master_del()``,
+``component_master_is_bound()``, ``component_unbind_all()``,
+``component_bind_all()``, ``component_add_typed()``, ``component_add()``,
+and ``component_del()``.
+
+Rust owns match allocation, growth, callback release, and array release,
+aggregate and component publication, lookup, duplicate admission, devres group
+ordering, forward bind, reverse unbind, partial-bind rollback, forced removal,
+and final cleanup. C retains layouts, 49 narrow helpers, entity lists, the
+recursive mutex, allocator, devres, device-model, callback, debugfs, logging,
+and export primitives, and complete fallback bodies.
+
+The Native, KASAN Native, KCSAN, PREEMPT_RT, and Production Rust objects
+define all fourteen production entries. Their C objects define none of the
+entries and retain exactly 49 helpers. Fallback, non-direct KASAN, and C-only
+retain all fourteen complete source implementations and no helper or control.
+C-only has no Rust migration object. Two entries keep ordinary exports and
+twelve keep GPL-only exports. All 49 helpers, seven Rust KUnit controls, and
+the unexported ``component_match_devres_release()`` callback remain local.
+
+The object audit confirms 112 non-empty production-entry disassemblies with
+7161 combined instructions, 245 helper definitions with 2789 combined
+instructions, 28 Rust KUnit control definitions with 509 combined
+instructions, and five callback definitions with 148 combined instructions.
+Export-class probes across Native, Fallback, and Production resolve two
+ordinary and twelve GPL-only exports, allow a proprietary module to use both
+ordinary exports, and reject the callback, every helper, and every control.

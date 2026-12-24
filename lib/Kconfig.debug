@@ -2779,6 +2779,21 @@ config PM_RUNTIME_STATE_KUNIT_TEST
 
 	  If unsure, say N.
 
+config COMPONENT_FRAMEWORK_STATE_KUNIT_TEST
+	bool "KUnit test for component framework state" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit tests for component matching, aggregate
+	  registration, component binding, reverse unbinding, failure
+	  recovery, and concurrent workers.
+
+	  The behavior cases run with either the C implementation or the
+	  native Rust implementation. Failure-injection and trace cases run
+	  only with the native Rust implementation.
+
+	  If unsure, say N.
+
 config SYSFS_ATTRIBUTE_STATE_KUNIT_TEST
 	bool "KUnit test for sysfs attribute state" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y && RUST_SYSFS_ATTRIBUTE_STATE

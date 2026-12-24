@@ -3,6 +3,7 @@
  * Componentized device handling.
  */
 #include <linux/component.h>
+#include <linux/component-framework-state-rust.h>
 #include <linux/device.h>
 #include <linux/list.h>
 #include <linux/mutex.h>
@@ -35,42 +36,6 @@
  * using component_master_add_with_match(), and unregistered using
  * component_master_del().
  */
-
-struct component;
-
-struct component_match_array {
-	void *data;
-	int (*compare)(struct device *, void *);
-	int (*compare_typed)(struct device *, int, void *);
-	void (*release)(struct device *, void *);
-	struct component *component;
-	bool duplicate;
-};
-
-struct component_match {
-	size_t alloc;
-	size_t num;
-	struct component_match_array *compare;
-};
-
-struct aggregate_device {
-	struct list_head node;
-	bool bound;
-
-	const struct component_master_ops *ops;
-	struct device *parent;
-	struct component_match *match;
-};
-
-struct component {
-	struct list_head node;
-	struct aggregate_device *adev;
-	bool bound;
-
-	const struct component_ops *ops;
-	int subcomponent;
-	struct device *dev;
-};
 
 static DEFINE_MUTEX(component_mutex);
 static LIST_HEAD(component_list);
@@ -138,8 +103,349 @@ static void component_debugfs_del(struct aggregate_device *m)
 
 #endif
 
-static struct aggregate_device *__aggregate_find(struct device *parent,
-	const struct component_master_ops *ops)
+#ifdef CONFIG_RUST_COMPONENT_FRAMEWORK_STATE
+
+struct component_match *rust_helper_component_framework_match_alloc(
+	void (*release)(struct device *, void *))
+{
+	return devres_alloc(release, sizeof(struct component_match),
+			    GFP_KERNEL);
+}
+
+bool rust_helper_component_framework_match_is_error(
+	struct component_match **matchptr)
+{
+	return IS_ERR(*matchptr);
+}
+
+void rust_helper_component_framework_match_set_error(
+	struct component_match **matchptr, long error)
+{
+	*matchptr = ERR_PTR(error);
+}
+
+int rust_helper_component_framework_match_resize(struct component_match *match,
+						 size_t num)
+{
+	struct component_match_array *new;
+
+	if (match->alloc == num)
+		return 0;
+
+	new = kmalloc_objs(*new, num);
+	if (!new)
+		return -ENOMEM;
+
+	if (match->compare) {
+		memcpy(new, match->compare,
+		       sizeof(*new) * min(match->num, num));
+		kfree(match->compare);
+	}
+	match->compare = new;
+	match->alloc = num;
+
+	return 0;
+}
+
+void rust_helper_component_framework_match_free_compare(
+	struct component_match *match)
+{
+	kfree(match->compare);
+}
+
+void rust_helper_component_framework_match_devres_add(
+	struct device *parent, struct component_match *match)
+{
+	devres_add(parent, match);
+}
+
+struct aggregate_device *rust_helper_component_framework_aggregate_alloc(void)
+{
+	return kzalloc_obj(struct aggregate_device);
+}
+
+void rust_helper_component_framework_aggregate_free(
+	struct aggregate_device *adev)
+{
+	kfree(adev);
+}
+
+struct component *rust_helper_component_framework_component_alloc(void)
+{
+	return kzalloc_obj(struct component);
+}
+
+void rust_helper_component_framework_component_free(struct component *component)
+{
+	kfree(component);
+}
+
+void rust_helper_component_framework_aggregate_list_add(
+	struct aggregate_device *adev)
+{
+	list_add(&adev->node, &aggregate_devices);
+}
+
+void rust_helper_component_framework_aggregate_list_del(
+	struct aggregate_device *adev)
+{
+	list_del(&adev->node);
+}
+
+struct aggregate_device *rust_helper_component_framework_aggregate_first(void)
+{
+	struct aggregate_device *adev;
+
+	list_for_each_entry(adev, &aggregate_devices, node)
+		return adev;
+
+	return NULL;
+}
+
+struct aggregate_device *
+rust_helper_component_framework_aggregate_next(struct aggregate_device *adev)
+{
+	struct aggregate_device *next;
+
+	list_for_each_entry(next, &aggregate_devices, node)
+		if (&next->node == adev->node.next)
+			return next;
+
+	return NULL;
+}
+
+void rust_helper_component_framework_component_list_add_tail(
+	struct component *component)
+{
+	list_add_tail(&component->node, &component_list);
+}
+
+void rust_helper_component_framework_component_list_del(
+	struct component *component)
+{
+	list_del(&component->node);
+}
+
+struct component *rust_helper_component_framework_component_first(void)
+{
+	struct component *component;
+
+	list_for_each_entry(component, &component_list, node)
+		return component;
+
+	return NULL;
+}
+
+struct component *
+rust_helper_component_framework_component_next(struct component *component)
+{
+	struct component *next;
+
+	list_for_each_entry(next, &component_list, node)
+		if (&next->node == component->node.next)
+			return next;
+
+	return NULL;
+}
+
+void rust_helper_component_framework_mutex_lock(void)
+{
+	mutex_lock(&component_mutex);
+}
+
+void rust_helper_component_framework_mutex_unlock(void)
+{
+	mutex_unlock(&component_mutex);
+}
+
+bool rust_helper_component_framework_mutex_is_locked(void)
+{
+	return mutex_is_locked(&component_mutex);
+}
+
+void rust_helper_component_framework_warn(bool condition)
+{
+	WARN_ON(condition);
+}
+
+bool rust_helper_component_framework_devres_open_group(struct device *dev,
+						       void *id)
+{
+	return devres_open_group(dev, id, GFP_KERNEL);
+}
+
+void rust_helper_component_framework_devres_close_group(struct device *dev,
+							void *id)
+{
+	devres_close_group(dev, id);
+}
+
+void rust_helper_component_framework_devres_remove_group(struct device *dev,
+							 void *id)
+{
+	devres_remove_group(dev, id);
+}
+
+void rust_helper_component_framework_devres_release_group(struct device *dev,
+							  void *id)
+{
+	devres_release_group(dev, id);
+}
+
+void rust_helper_component_framework_debugfs_add(struct aggregate_device *adev)
+{
+	component_debugfs_add(adev);
+}
+
+void rust_helper_component_framework_debugfs_del(struct aggregate_device *adev)
+{
+	component_debugfs_del(adev);
+}
+
+int rust_helper_component_framework_master_bind(struct aggregate_device *adev)
+{
+	return adev->ops->bind(adev->parent);
+}
+
+void rust_helper_component_framework_master_unbind(struct aggregate_device *adev)
+{
+	adev->ops->unbind(adev->parent);
+}
+
+int rust_helper_component_framework_component_bind(
+	struct component *component, struct aggregate_device *adev, void *data)
+{
+	return component->ops->bind(component->dev, adev->parent, data);
+}
+
+void rust_helper_component_framework_component_unbind(
+	struct component *component, struct aggregate_device *adev, void *data)
+{
+	if (component->ops && component->ops->unbind)
+		component->ops->unbind(component->dev, adev->parent, data);
+}
+
+int rust_helper_component_framework_match_compare_simple(
+	struct component_match *match, size_t index, struct device *dev)
+{
+	struct component_match_array *mc = &match->compare[index];
+
+	return mc->compare ? mc->compare(dev, mc->data) : 0;
+}
+
+int rust_helper_component_framework_match_compare_typed(
+	struct component_match *match, size_t index, struct device *dev,
+	int subcomponent)
+{
+	struct component_match_array *mc = &match->compare[index];
+
+	return mc->compare_typed ?
+		       mc->compare_typed(dev, subcomponent, mc->data) :
+		       0;
+}
+
+void rust_helper_component_framework_match_release(
+	struct component_match *match, size_t index, struct device *parent)
+{
+	struct component_match_array *mc = &match->compare[index];
+
+	if (mc->release)
+		mc->release(parent, mc->data);
+}
+
+int rust_helper_component_framework_device_match_of_node(struct device *dev,
+							 void *data)
+{
+	return device_match_of_node(dev, data);
+}
+
+void rust_helper_component_framework_of_node_put(void *data)
+{
+	of_node_put(data);
+}
+
+int rust_helper_component_framework_device_match_name(struct device *dev,
+						      void *name)
+{
+	return device_match_name(dev, name);
+}
+
+void rust_helper_component_framework_log_adding(struct device *dev,
+						const struct component_ops *ops)
+{
+	dev_dbg(dev, "adding component (ops %ps)\n", ops);
+}
+
+void rust_helper_component_framework_log_master_try(struct device *parent)
+{
+	dev_dbg(parent, "trying to bring up adev\n");
+}
+
+void rust_helper_component_framework_log_master_lookup(struct device *parent,
+						       size_t index)
+{
+	dev_dbg(parent, "Looking for component %zu\n", index);
+}
+
+void rust_helper_component_framework_log_master_found(
+	struct device *parent, struct component *component)
+{
+	dev_dbg(parent, "found component %s, duplicate %u\n",
+		dev_name(component->dev), !!component->adev);
+}
+
+void rust_helper_component_framework_log_master_incomplete(struct device *parent)
+{
+	dev_dbg(parent, "master has incomplete components\n");
+}
+
+void rust_helper_component_framework_log_master_mismatch(
+	struct device *parent, struct device *component)
+{
+	dev_dbg(parent, "master is not for this component (%s)\n",
+		dev_name(component));
+}
+
+void rust_helper_component_framework_log_master_bind_failed(
+	struct device *parent, int ret)
+{
+	dev_info(parent, "adev bind failed: %d\n", ret);
+}
+
+void rust_helper_component_framework_log_component_binding(
+	struct device *parent, struct component *component)
+{
+	dev_dbg(parent, "binding %s (ops %ps)\n", dev_name(component->dev),
+		component->ops);
+}
+
+void rust_helper_component_framework_log_component_bound(
+	struct device *parent, struct component *component)
+{
+	dev_info(parent, "bound %s (ops %ps)\n", dev_name(component->dev),
+		 component->ops);
+}
+
+void rust_helper_component_framework_log_component_bind_failed(
+	struct device *parent, struct component *component, int ret)
+{
+	dev_err(parent, "failed to bind %s (ops %ps): %d\n",
+		dev_name(component->dev), component->ops, ret);
+}
+
+void rust_helper_component_framework_log_component_unbinding(
+	struct device *parent, struct component *component)
+{
+	dev_dbg(parent, "unbinding %s component %p (ops %ps)\n",
+		dev_name(component->dev), component, component->ops);
+}
+
+#endif /* CONFIG_RUST_COMPONENT_FRAMEWORK_STATE */
+
+#ifndef CONFIG_RUST_COMPONENT_FRAMEWORK_STATE
+
+static struct aggregate_device *
+__aggregate_find(struct device *parent, const struct component_master_ops *ops)
 {
 	struct aggregate_device *m;
 
@@ -297,7 +603,10 @@ int component_compare_of(struct device *dev, void *data)
 {
 	return device_match_of_node(dev, data);
 }
+#endif /* CONFIG_RUST_COMPONENT_FRAMEWORK_STATE */
 EXPORT_SYMBOL_GPL(component_compare_of);
+
+#ifndef CONFIG_RUST_COMPONENT_FRAMEWORK_STATE
 
 /**
  * component_release_of - A common component release function for of_node
@@ -310,7 +619,10 @@ void component_release_of(struct device *dev, void *data)
 {
 	of_node_put(data);
 }
+#endif /* CONFIG_RUST_COMPONENT_FRAMEWORK_STATE */
 EXPORT_SYMBOL_GPL(component_release_of);
+
+#ifndef CONFIG_RUST_COMPONENT_FRAMEWORK_STATE
 
 /**
  * component_compare_dev - A common component compare function for dev
@@ -324,7 +636,10 @@ int component_compare_dev(struct device *dev, void *data)
 {
 	return dev == data;
 }
+#endif /* CONFIG_RUST_COMPONENT_FRAMEWORK_STATE */
 EXPORT_SYMBOL_GPL(component_compare_dev);
+
+#ifndef CONFIG_RUST_COMPONENT_FRAMEWORK_STATE
 
 /**
  * component_compare_dev_name - A common component compare function for device name
@@ -339,7 +654,10 @@ int component_compare_dev_name(struct device *dev, void *data)
 {
 	return device_match_name(dev, data);
 }
+#endif /* CONFIG_RUST_COMPONENT_FRAMEWORK_STATE */
 EXPORT_SYMBOL_GPL(component_compare_dev_name);
+
+#ifndef CONFIG_RUST_COMPONENT_FRAMEWORK_STATE
 
 static void devm_component_match_release(struct device *parent, void *res)
 {
@@ -450,7 +768,10 @@ void component_match_add_release(struct device *parent,
 	__component_match_add(parent, matchptr, release, compare, NULL,
 			      compare_data);
 }
+#endif /* CONFIG_RUST_COMPONENT_FRAMEWORK_STATE */
 EXPORT_SYMBOL(component_match_add_release);
+
+#ifndef CONFIG_RUST_COMPONENT_FRAMEWORK_STATE
 
 /**
  * component_match_add_typed - add a component match entry for a typed component
@@ -476,7 +797,10 @@ void component_match_add_typed(struct device *parent,
 	__component_match_add(parent, matchptr, NULL, NULL, compare_typed,
 			      compare_data);
 }
+#endif /* CONFIG_RUST_COMPONENT_FRAMEWORK_STATE */
 EXPORT_SYMBOL(component_match_add_typed);
+
+#ifndef CONFIG_RUST_COMPONENT_FRAMEWORK_STATE
 
 static void free_aggregate_device(struct aggregate_device *adev)
 {
@@ -543,7 +867,10 @@ int component_master_add_with_match(struct device *parent,
 
 	return ret < 0 ? ret : 0;
 }
+#endif /* CONFIG_RUST_COMPONENT_FRAMEWORK_STATE */
 EXPORT_SYMBOL_GPL(component_master_add_with_match);
+
+#ifndef CONFIG_RUST_COMPONENT_FRAMEWORK_STATE
 
 /**
  * component_master_del - unregister an aggregate driver
@@ -567,10 +894,13 @@ void component_master_del(struct device *parent,
 	}
 	mutex_unlock(&component_mutex);
 }
+#endif /* CONFIG_RUST_COMPONENT_FRAMEWORK_STATE */
 EXPORT_SYMBOL_GPL(component_master_del);
 
+#ifndef CONFIG_RUST_COMPONENT_FRAMEWORK_STATE
+
 bool component_master_is_bound(struct device *parent,
-	const struct component_master_ops *ops)
+			       const struct component_master_ops *ops)
 {
 	struct aggregate_device *adev;
 
@@ -581,10 +911,13 @@ bool component_master_is_bound(struct device *parent,
 
 	return adev->bound;
 }
+#endif /* CONFIG_RUST_COMPONENT_FRAMEWORK_STATE */
 EXPORT_SYMBOL_GPL(component_master_is_bound);
 
+#ifndef CONFIG_RUST_COMPONENT_FRAMEWORK_STATE
+
 static void component_unbind(struct component *component,
-	struct aggregate_device *adev, void *data)
+			     struct aggregate_device *adev, void *data)
 {
 	if (WARN_ON(!component->bound))
 		return;
@@ -628,10 +961,13 @@ void component_unbind_all(struct device *parent, void *data)
 			component_unbind(c, adev, data);
 		}
 }
+#endif /* CONFIG_RUST_COMPONENT_FRAMEWORK_STATE */
 EXPORT_SYMBOL_GPL(component_unbind_all);
 
-static int component_bind(struct component *component, struct aggregate_device *adev,
-	void *data)
+#ifndef CONFIG_RUST_COMPONENT_FRAMEWORK_STATE
+
+static int component_bind(struct component *component,
+			  struct aggregate_device *adev, void *data)
 {
 	int ret;
 
@@ -724,10 +1060,13 @@ int component_bind_all(struct device *parent, void *data)
 
 	return ret;
 }
+#endif /* CONFIG_RUST_COMPONENT_FRAMEWORK_STATE */
 EXPORT_SYMBOL_GPL(component_bind_all);
 
+#ifndef CONFIG_RUST_COMPONENT_FRAMEWORK_STATE
+
 static int __component_add(struct device *dev, const struct component_ops *ops,
-	int subcomponent)
+			   int subcomponent)
 {
 	struct component *component;
 	int ret;
@@ -785,7 +1124,10 @@ int component_add_typed(struct device *dev, const struct component_ops *ops,
 
 	return __component_add(dev, ops, subcomponent);
 }
+#endif /* CONFIG_RUST_COMPONENT_FRAMEWORK_STATE */
 EXPORT_SYMBOL_GPL(component_add_typed);
+
+#ifndef CONFIG_RUST_COMPONENT_FRAMEWORK_STATE
 
 /**
  * component_add - register a component
@@ -806,7 +1148,10 @@ int component_add(struct device *dev, const struct component_ops *ops)
 {
 	return __component_add(dev, ops, 0);
 }
+#endif /* CONFIG_RUST_COMPONENT_FRAMEWORK_STATE */
 EXPORT_SYMBOL_GPL(component_add);
+
+#ifndef CONFIG_RUST_COMPONENT_FRAMEWORK_STATE
 
 /**
  * component_del - unregister a component
@@ -839,4 +1184,6 @@ void component_del(struct device *dev, const struct component_ops *ops)
 	WARN_ON(!component);
 	kfree(component);
 }
+
+#endif /* CONFIG_RUST_COMPONENT_FRAMEWORK_STATE */
 EXPORT_SYMBOL_GPL(component_del);
