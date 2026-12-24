@@ -5773,3 +5773,84 @@ GPL-only exports, retain complete Fallback, non-direct KASAN, and C-only
 implementations, and pass the symbol, disassembly, focused, fallback,
 adjacent, documentation, lint, startup, strict-frame, external-module, and
 package gates.
+
+Native device uevent state
+--------------------------
+
+:doc:`native-wave7-device-uevent-state` directly defines
+``kobject_uevent_env()``, ``kobject_uevent()``, ``kobject_synth_uevent()``,
+``dev_uevent_filter()``, ``dev_uevent_name()``, and ``dev_uevent()``.
+
+Rust owns kset lookup, suppression and filtering, subsystem selection,
+environment assembly and caller insertion, add and remove flags, modalias
+removal, sequence publication, network and usermode-helper selection,
+synthetic parsing, device callback ordering, and failure cleanup. Both public
+kobject entries keep GPL-only exports. The other four entries remain
+unexported.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - Kobject, kset, environment, namespace, and device layouts
+     - C shared layouts and retained field access
+     - These objects hold hierarchy links, callback tables, environment
+       pointers, namespaces, device identity, bus and class relationships,
+       driver pointers, device numbers, and list or lock state. Rust needs
+       stable layouts to preserve lookup, publication, and callback order.
+     - event assembly, suppression and filter, device callbacks, network
+       selection, full device events, failure recovery, trace, KASAN Native,
+       KCSAN, PREEMPT_RT lockdep, startup, and disassembly.
+   * - Allocation, variable formatting, atomics, locks, and raw state
+     - ``rust_helper_device_uevent_*`` helpers in
+       ``lib/kobject_uevent.c`` and ``drivers/base/core.c``
+     - Helpers retain zeroed allocation, path allocation, variadic field
+       formatting, sequence atomics, add and remove raw state, namespace
+       lookup, subsystem references, driver-list locking, and diagnostics.
+       Rust owns traversal, admission, field order, state publication, and
+       rollback choice.
+     - event assembly, modalias removal, failure recovery, SMP4 workers,
+       KASAN Native, KCSAN, PREEMPT_RT, and disassembly.
+   * - Netlink, usermode-helper, device-node, devres, and callback ABI
+     - ``rust_helper_device_uevent_*`` helpers and two KUnit-only C bridges
+     - Helpers retain netlink and helper delivery, device-node allocation,
+       user-namespace identity conversion, OF and lifecycle callbacks, and
+       logging. Rust owns delivery selection, ownership transfer, callback
+       order, and error choice.
+     - synthetic parsing, device callbacks, network selection, full device
+       events, failure recovery, trace, strict frames, KASAN Native, KCSAN,
+       and PREEMPT_RT.
+   * - Complete C fallback, C-only bodies, export metadata, KUnit harness, and
+       isolation
+     - Complete C fallback and C-only bodies, six entries, two GPL-only
+       exports, four unexported entries, 83 helpers, nine Rust controls, and
+       two KUnit C bridges
+     - C retains complete fallback and C-only bodies with exactly 83 helpers.
+       C metadata keeps both GPL-only export declarations. Every helper,
+       unexported entry, control, and KUnit bridge remains unexported.
+     - eight formal builds, three auxiliary test builds, focused KUnit,
+       fallback, adjacent driver suites, startup, strict frames, object audits,
+       and module rejection probes.
+
+Risk: A lookup or admission defect can publish a suppressed event, drop a
+valid event, omit a parent kset, or publish fields before eligibility. An
+assembly or parsing defect can change field order, omit caller variables,
+publish add or sequence state early, retain modalias data, accept malformed
+synthetic input, or leak a temporary environment. A delivery defect can
+select the wrong network target, enter the helper for a non-initial
+namespace, or double-free transferred state. A device callback defect can
+skip the retained driver lock, use the wrong subsystem, change callback
+order, or omit identity and OF data. A boundary defect can change an export
+class, expose private state, incomplete the fallback, or move policy into C.
+
+Exit condition: Remove a row when Rust can own its named layout, operation, or
+policy without an opaque C projection. This package exits only when Native,
+KASAN Native, KCSAN, PREEMPT_RT, and Production directly define all six
+entries, retain exactly 83 helpers in each direct C class, preserve two
+GPL-only and four unexported entry classes, retain complete Fallback,
+non-direct KASAN, and C-only implementations, and pass the symbol,
+disassembly, focused, fallback, adjacent, documentation, lint, startup,
+strict-frame, external-module, and package gates.

@@ -15769,6 +15769,60 @@ Native generic power-domain state
   boundary defect can move rollback policy into C, change an export class, or
   expose a helper, bridge, or control.
 
+Native device uevent state
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-wave7-device-uevent-state`.
+
+  Rust directly defines ``kobject_uevent_env()``, ``kobject_uevent()``,
+  ``kobject_synth_uevent()``, ``dev_uevent_filter()``, ``dev_uevent_name()``,
+  and ``dev_uevent()``. Rust owns kset lookup, suppression and filtering,
+  subsystem selection, environment assembly, caller variables, add and
+  remove flags, modalias removal, sequence publication, network and
+  usermode-helper selection, synthetic parsing, device callback order, and
+  cleanup. C retains shared layouts and field access, allocation, variadic
+  formatting, raw state and atomics, namespace lookup, delivery,
+  device-model and callback ABI, OF dispatch, logging, and complete fallback
+  implementations. This package adds 83 narrow helpers, nine Rust KUnit
+  controls, and two unexported KUnit-only C bridges.
+
+  Native, KASAN Native, KCSAN, PREEMPT_RT, and Production Rust objects define
+  all six production entries. Their C objects define none of the entries and
+  retain exactly 83 helpers. Fallback, non-direct KASAN, and C-only retain
+  all six complete implementations and no helper, control, or KUnit bridge.
+  C-only has no Rust migration object. The two public kobject entries keep
+  GPL-only exports, the other four entries remain unexported, and every
+  helper, control, and KUnit bridge remains unexported.
+
+  Test: Eight final ``LLVM=1 W=1`` builds pass without compiler diagnostics.
+  Native, KASAN Native, KCSAN, and PREEMPT_RT pass ten cases at SMP4 and nine
+  cases with one expected skip at SMP1. Auxiliary Fallback, C-only, and KASAN
+  test trees pass eight cases at SMP4 and seven cases with one expected skip
+  at SMP1. The 14 focused runs select 128 cases, pass 121, and skip the seven
+  expected SMP1 concurrency cases. All 16 startup checks reach only the
+  expected missing-root panic. Adjacent driver-core suites pass 70 cases.
+  Strict 2048-byte stack-frame checks pass and restored objects match their
+  baselines byte for byte. The object audit confirms 48 entry instances with
+  5839 disassembled instructions, 415 helper instances with 3990
+  instructions, 36 isolated control instances with 513 instructions, and
+  eight KUnit-only C bridge instances with 29 instructions. Every formal
+  ``vmlinux.symvers`` preserves two GPL-only exports and no ordinary,
+  helper, control, or KUnit bridge export. Twenty-one external-module probes
+  preserve those classes, allow GPL modules to resolve both GPL-only entries,
+  reject proprietary use, and reject the four unexported entries, all 83
+  helpers, and all nine controls. Clippy, Rustdoc, focused Sphinx, strict
+  checkpatch, ``git diff --check``, and seven negative package gates pass.
+
+  Risk: A kset, filtering, assembly, parsing, or cleanup defect can publish a
+  dropped event, change field order, omit caller data, publish add or
+  sequence state before a stopped gate, accept malformed synthetic input, or
+  leak a temporary environment. A delivery or callback defect can select the
+  wrong network target, enter the helper for a non-initial namespace,
+  double-free transferred state, skip the retained driver lock, reorder
+  device callbacks, or omit OF data. A boundary defect can change an export
+  class, expose private symbols, incomplete the C fallback, or move policy
+  into C.
+
 Pending inventory
 -----------------
 

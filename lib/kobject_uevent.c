@@ -25,6 +25,7 @@
 #include <linux/uidgid.h>
 #include <linux/uuid.h>
 #include <linux/ctype.h>
+#include <linux/device-uevent-state-rust.h>
 #include <net/sock.h>
 #include <net/netlink.h>
 #include <net/net_namespace.h>
@@ -46,6 +47,7 @@ static LIST_HEAD(uevent_sock_list);
 static DEFINE_MUTEX(uevent_sock_mutex);
 #endif
 
+#ifndef CONFIG_RUST_DEVICE_UEVENT_STATE
 /* the strings here must match the enum in include/linux/kobject.h */
 static const char *kobject_actions[] = {
 	[KOBJ_ADD] =		"add",
@@ -178,6 +180,9 @@ out:
 	return r;
 }
 
+#endif /* !CONFIG_RUST_DEVICE_UEVENT_STATE */
+
+#ifndef CONFIG_RUST_DEVICE_UEVENT_STATE
 /**
  * kobject_synth_uevent - send synthetic uevent with arguments
  *
@@ -230,8 +235,10 @@ out:
 	}
 	return r;
 }
+#endif /* !CONFIG_RUST_DEVICE_UEVENT_STATE */
 
 #ifdef CONFIG_UEVENT_HELPER
+#ifndef CONFIG_RUST_DEVICE_UEVENT_STATE
 static int kobj_usermode_filter(struct kobject *kobj)
 {
 	const struct kobj_ns_type_operations *ops;
@@ -247,6 +254,7 @@ static int kobj_usermode_filter(struct kobject *kobj)
 
 	return 0;
 }
+#endif /* !CONFIG_RUST_DEVICE_UEVENT_STATE */
 
 static int init_uevent_argv(struct kobj_uevent_env *env, const char *subsystem)
 {
@@ -379,6 +387,7 @@ static int uevent_net_broadcast_tagged(struct sock *usk,
 }
 #endif
 
+#ifndef CONFIG_RUST_DEVICE_UEVENT_STATE
 static int kobject_uevent_net_broadcast(struct kobject *kobj,
 					struct kobj_uevent_env *env,
 					const char *action_string,
@@ -419,7 +428,9 @@ static int kobject_uevent_net_broadcast(struct kobject *kobj,
 
 	return ret;
 }
+#endif /* !CONFIG_RUST_DEVICE_UEVENT_STATE */
 
+#ifndef CONFIG_RUST_DEVICE_UEVENT_STATE
 static void zap_modalias_env(struct kobj_uevent_env *env)
 {
 	static const char modalias_prefix[] = "MODALIAS=";
@@ -462,6 +473,340 @@ static void zap_modalias_env(struct kobj_uevent_env *env)
 		env->buflen -= len;
 	}
 }
+#endif /* !CONFIG_RUST_DEVICE_UEVENT_STATE */
+
+#ifdef CONFIG_RUST_DEVICE_UEVENT_STATE
+struct kobj_uevent_env *rust_helper_device_uevent_env_alloc(void)
+{
+	return kzalloc_obj(struct kobj_uevent_env);
+}
+
+void rust_helper_device_uevent_memory_free(const void *ptr)
+{
+	kfree(ptr);
+}
+
+char *rust_helper_device_uevent_get_path(const struct kobject *kobj)
+{
+	return kobject_get_path(kobj, GFP_KERNEL);
+}
+
+int rust_helper_device_uevent_add_action(struct kobj_uevent_env *env,
+					 const char *action)
+{
+	return add_uevent_var(env, "ACTION=%s", action);
+}
+
+int rust_helper_device_uevent_add_devpath(struct kobj_uevent_env *env,
+					  const char *devpath)
+{
+	return add_uevent_var(env, "DEVPATH=%s", devpath);
+}
+
+int rust_helper_device_uevent_add_subsystem(struct kobj_uevent_env *env,
+					    const char *subsystem)
+{
+	return add_uevent_var(env, "SUBSYSTEM=%s", subsystem);
+}
+
+int rust_helper_device_uevent_add_caller(struct kobj_uevent_env *env,
+					 const char *value)
+{
+	return add_uevent_var(env, "%s", value);
+}
+
+int rust_helper_device_uevent_add_seqnum(struct kobj_uevent_env *env,
+					 u64 seqnum)
+{
+	return add_uevent_var(env, "SEQNUM=%llu", seqnum);
+}
+
+int rust_helper_device_uevent_add_synth_uuid(struct kobj_uevent_env *env,
+					     const char *buf)
+{
+	return add_uevent_var(env, "SYNTH_UUID=%.*s", UUID_STRING_LEN, buf);
+}
+
+int rust_helper_device_uevent_add_synth_arg(struct kobj_uevent_env *env,
+					    const char *key, size_t key_len,
+					    const char *value, size_t value_len)
+{
+	return add_uevent_var(env, "SYNTH_ARG_%.*s=%.*s", (int)key_len, key,
+			      (int)value_len, value);
+}
+
+u64 rust_helper_device_uevent_seqnum_next(void)
+{
+	return atomic64_inc_return(&uevent_seqnum);
+}
+
+struct kset *rust_helper_device_uevent_kobj_kset(const struct kobject *kobj)
+{
+	return kobj->kset;
+}
+
+struct kobject *
+rust_helper_device_uevent_kobj_parent(const struct kobject *kobj)
+{
+	return kobj->parent;
+}
+
+const struct kobj_type *
+rust_helper_device_uevent_kobj_ktype(const struct kobject *kobj)
+{
+	return get_ktype(kobj);
+}
+
+const struct kset_uevent_ops *
+rust_helper_device_uevent_kset_ops(const struct kset *kset)
+{
+	return kset->uevent_ops;
+}
+
+struct kobject *rust_helper_device_uevent_kset_parent(const struct kset *kset)
+{
+	return kset->kobj.parent;
+}
+
+const char *rust_helper_device_uevent_kset_name(const struct kset *kset)
+{
+	return kobject_name(&kset->kobj);
+}
+
+bool rust_helper_device_uevent_has_filter(const struct kset_uevent_ops *ops)
+{
+	return ops && ops->filter;
+}
+
+int rust_helper_device_uevent_call_filter(const struct kset_uevent_ops *ops,
+					  const struct kobject *kobj)
+{
+	return ops->filter(kobj);
+}
+
+bool rust_helper_device_uevent_has_name(const struct kset_uevent_ops *ops)
+{
+	return ops && ops->name;
+}
+
+const char *
+rust_helper_device_uevent_call_name(const struct kset_uevent_ops *ops,
+				    const struct kobject *kobj)
+{
+	return ops->name(kobj);
+}
+
+bool rust_helper_device_uevent_has_uevent(const struct kset_uevent_ops *ops)
+{
+	return ops && ops->uevent;
+}
+
+int rust_helper_device_uevent_call_uevent(const struct kset_uevent_ops *ops,
+					  const struct kobject *kobj,
+					  struct kobj_uevent_env *env)
+{
+	return ops->uevent(kobj, env);
+}
+
+const struct kobj_ns_type_operations *
+rust_helper_device_uevent_ns_ops(const struct kobject *kobj)
+{
+	return kobj_ns_ops(kobj);
+}
+
+enum kobj_ns_type
+rust_helper_device_uevent_ns_ops_type(const struct kobj_ns_type_operations *ops)
+{
+	return ops ? ops->type : KOBJ_NS_TYPE_NONE;
+}
+
+bool rust_helper_device_uevent_ns_has_netlink(
+	const struct kobj_ns_type_operations *ops)
+{
+	return ops && ops->netlink_ns;
+}
+
+const struct ns_common *
+rust_helper_device_uevent_kobject_namespace(const struct kobject *kobj)
+{
+	if (!kobj->ktype || !kobj->ktype->namespace)
+		return NULL;
+	return kobj->ktype->namespace(kobj);
+}
+
+int rust_helper_device_uevent_add_major(struct kobj_uevent_env *env,
+					unsigned int major)
+{
+	return add_uevent_var(env, "MAJOR=%u", major);
+}
+
+int rust_helper_device_uevent_add_minor(struct kobj_uevent_env *env,
+					unsigned int minor)
+{
+	return add_uevent_var(env, "MINOR=%u", minor);
+}
+
+int rust_helper_device_uevent_add_devname(struct kobj_uevent_env *env,
+					  const char *name)
+{
+	return add_uevent_var(env, "DEVNAME=%s", name);
+}
+
+int rust_helper_device_uevent_add_devmode(struct kobj_uevent_env *env,
+					  unsigned int mode)
+{
+	return add_uevent_var(env, "DEVMODE=%#o", mode);
+}
+
+int rust_helper_device_uevent_add_devuid(struct kobj_uevent_env *env, uid_t uid)
+{
+	return add_uevent_var(env, "DEVUID=%u", uid);
+}
+
+int rust_helper_device_uevent_add_devgid(struct kobj_uevent_env *env, gid_t gid)
+{
+	return add_uevent_var(env, "DEVGID=%u", gid);
+}
+
+int rust_helper_device_uevent_add_devtype(struct kobj_uevent_env *env,
+					  const char *name)
+{
+	return add_uevent_var(env, "DEVTYPE=%s", name);
+}
+
+int rust_helper_device_uevent_add_driver(struct kobj_uevent_env *env,
+					 const char *name)
+{
+	return add_uevent_var(env, "DRIVER=%s", name);
+}
+
+void rust_helper_device_uevent_log_no_kset(const struct kobject *kobj)
+{
+	pr_debug(
+		"kobject: '%s' (%p): %s: attempted to send uevent without kset!\n",
+		kobject_name(kobj), kobj, "kobject_uevent_env");
+}
+
+void rust_helper_device_uevent_log_suppressed(const struct kobject *kobj)
+{
+	pr_debug(
+		"kobject: '%s' (%p): %s: uevent_suppress caused the event to drop!\n",
+		kobject_name(kobj), kobj, "kobject_uevent_env");
+}
+
+void rust_helper_device_uevent_log_filtered(const struct kobject *kobj)
+{
+	pr_debug(
+		"kobject: '%s' (%p): %s: filter function caused the event to drop!\n",
+		kobject_name(kobj), kobj, "kobject_uevent_env");
+}
+
+void rust_helper_device_uevent_log_unset_subsystem(const struct kobject *kobj)
+{
+	pr_debug(
+		"kobject: '%s' (%p): %s: unset subsystem caused the event to drop!\n",
+		kobject_name(kobj), kobj, "kobject_uevent_env");
+}
+
+void rust_helper_device_uevent_log_event_error(const struct kobject *kobj,
+					       int error)
+{
+	pr_debug("kobject: '%s' (%p): %s: uevent() returned %d\n",
+		 kobject_name(kobj), kobj, "kobject_uevent_env", error);
+}
+
+void rust_helper_device_uevent_log_synth_error(const char *devpath,
+					       const char *message)
+{
+	pr_warn_ratelimited("synth uevent: %s: %s\n",
+			    devpath ?: "unknown device",
+			    message ?: "failed to send uevent");
+}
+
+#ifdef CONFIG_NET
+struct sock *rust_helper_device_uevent_ns_sock(const struct ns_common *ns)
+{
+	const struct net *net;
+
+	if (!ns)
+		return NULL;
+	net = container_of(ns, struct net, ns);
+	return net->uevent_sock ? net->uevent_sock->sk : NULL;
+}
+
+int rust_helper_device_uevent_broadcast_untagged(struct kobj_uevent_env *env,
+						 const char *action_string,
+						 const char *devpath)
+{
+	return uevent_net_broadcast_untagged(env, action_string, devpath);
+}
+
+int rust_helper_device_uevent_broadcast_tagged(struct sock *sock,
+					       struct kobj_uevent_env *env,
+					       const char *action_string,
+					       const char *devpath)
+{
+	return uevent_net_broadcast_tagged(sock, env, action_string, devpath);
+}
+#endif
+
+#ifdef CONFIG_UEVENT_HELPER
+bool rust_helper_device_uevent_helper_enabled(void)
+{
+	return uevent_helper[0] != '\0';
+}
+
+int rust_helper_device_uevent_add_home(struct kobj_uevent_env *env)
+{
+	return add_uevent_var(env, "HOME=/");
+}
+
+int rust_helper_device_uevent_add_path(struct kobj_uevent_env *env)
+{
+	return add_uevent_var(env, "PATH=/sbin:/bin:/usr/sbin:/usr/bin");
+}
+
+const struct ns_common *
+rust_helper_device_uevent_ns_initial(const struct kobj_ns_type_operations *ops)
+{
+	return ops && ops->initial_ns ? ops->initial_ns() : NULL;
+}
+
+int rust_helper_device_uevent_usermode_argv(struct kobj_uevent_env *env,
+					    const char *subsystem)
+{
+	return init_uevent_argv(env, subsystem);
+}
+
+int rust_helper_device_uevent_usermode_run(struct kobj_uevent_env *env,
+					   bool *consumed)
+{
+	struct subprocess_info *info;
+	int ret = -ENOMEM;
+
+	*consumed = false;
+	info = call_usermodehelper_setup(env->argv[0], env->argv, env->envp,
+					 GFP_KERNEL, NULL, cleanup_uevent_env,
+					 env);
+	if (info) {
+		ret = call_usermodehelper_exec(info, UMH_NO_WAIT);
+		*consumed = true;
+	}
+	return ret;
+}
+#endif
+#endif /* CONFIG_RUST_DEVICE_UEVENT_STATE */
+
+#ifdef CONFIG_DEVICE_UEVENT_STATE_KUNIT_TEST
+void device_uevent_state_test_zap_modalias_env(struct kobj_uevent_env *env)
+{
+#ifdef CONFIG_RUST_DEVICE_UEVENT_STATE
+	rust_device_uevent_state_test_zap_modalias_env(env);
+#else
+	zap_modalias_env(env);
+#endif
+}
+#endif
 
 /**
  * kobject_uevent_env - send an uevent with environmental data
@@ -473,6 +818,7 @@ static void zap_modalias_env(struct kobj_uevent_env *env)
  * Returns 0 if kobject_uevent_env() is completed with success or the
  * corresponding error when it fails.
  */
+#ifndef CONFIG_RUST_DEVICE_UEVENT_STATE
 int kobject_uevent_env(struct kobject *kobj, enum kobject_action action,
 		       char *envp_ext[])
 {
@@ -643,6 +989,7 @@ exit:
 	kfree(env);
 	return retval;
 }
+#endif /* !CONFIG_RUST_DEVICE_UEVENT_STATE */
 EXPORT_SYMBOL_GPL(kobject_uevent_env);
 
 /**
@@ -654,10 +1001,12 @@ EXPORT_SYMBOL_GPL(kobject_uevent_env);
  * Returns 0 if kobject_uevent() is completed with success or the
  * corresponding error when it fails.
  */
+#ifndef CONFIG_RUST_DEVICE_UEVENT_STATE
 int kobject_uevent(struct kobject *kobj, enum kobject_action action)
 {
 	return kobject_uevent_env(kobj, action, NULL);
 }
+#endif /* !CONFIG_RUST_DEVICE_UEVENT_STATE */
 EXPORT_SYMBOL_GPL(kobject_uevent);
 
 /**

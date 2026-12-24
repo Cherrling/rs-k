@@ -95,6 +95,8 @@ mod gendisk_lifecycle_state;
 mod component_framework_state;
 #[cfg(CONFIG_RUST_POWER_DOMAIN_STATE)]
 mod power_domain_state;
+#[cfg(CONFIG_RUST_DEVICE_UEVENT_STATE)]
+mod device_uevent_state;
 #[cfg(CONFIG_RUST_BLOCK_REQUEST_MERGE_STATE)]
 mod request_merge_state;
 #[cfg(CONFIG_RUST_IPV6_TRANSPORT_STATE)]

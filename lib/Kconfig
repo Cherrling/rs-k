@@ -1176,6 +1176,26 @@ config RUST_POWER_DOMAIN_STATE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_DEVICE_UEVENT_STATE
+	bool "Rust implementation of device uevent state"
+	depends on RUST
+	default y
+	help
+	  Use Rust to directly define kobject uevent publication, synthetic
+	  uevent parsing, and device uevent callbacks.
+
+	  Rust owns kset lookup, suppression and filtering, subsystem selection,
+	  environment assembly order, caller variables, add and remove state,
+	  sequence publication, broadcast target selection, device callback
+	  ordering, and failure cleanup.
+
+	  C retains shared layouts, locks, allocation and formatting primitives,
+	  netlink and usermode-helper delivery, callback ABI, logging, and
+	  complete fallback implementations.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_DEVICE_LINK_STATE
 	bool "Rust implementation of device-link state"
 	depends on RUST_DRIVER_PROBE_STATE

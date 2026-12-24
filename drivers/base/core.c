@@ -15,6 +15,7 @@
 #include <linux/device.h>
 #include <linux/device-link-state-rust.h>
 #include <linux/device-rust.h>
+#include <linux/device-uevent-state-rust.h>
 #include <linux/dma-map-ops.h> /* for dma_default_coherent */
 #include <linux/err.h>
 #include <linux/fwnode.h>
@@ -2709,7 +2710,7 @@ static const struct kobj_type device_ktype = {
 	.get_ownership	= device_get_ownership,
 };
 
-
+#ifndef CONFIG_RUST_DEVICE_UEVENT_STATE
 static int dev_uevent_filter(const struct kobject *kobj)
 {
 	const struct kobj_type *ktype = get_ktype(kobj);
@@ -2829,12 +2830,204 @@ static int dev_uevent(const struct kobject *kobj, struct kobj_uevent_env *env)
 
 	return retval;
 }
+#endif /* !CONFIG_RUST_DEVICE_UEVENT_STATE */
 
 static const struct kset_uevent_ops device_uevent_ops = {
 	.filter =	dev_uevent_filter,
 	.name =		dev_uevent_name,
 	.uevent =	dev_uevent,
 };
+
+#ifdef CONFIG_DEVICE_UEVENT_STATE_KUNIT_TEST
+const struct kset_uevent_ops *device_uevent_state_test_ops(void)
+{
+	return &device_uevent_ops;
+}
+#endif
+
+#ifdef CONFIG_RUST_DEVICE_UEVENT_STATE
+const struct kobj_type *rust_helper_device_uevent_ktype(void)
+{
+	return &device_ktype;
+}
+
+const struct device *
+rust_helper_device_uevent_to_device(const struct kobject *kobj)
+{
+	return kobj_to_dev(kobj);
+}
+
+const struct bus_type *rust_helper_device_uevent_bus(const struct device *dev)
+{
+	return dev->bus;
+}
+
+const struct class *rust_helper_device_uevent_class(const struct device *dev)
+{
+	return dev->class;
+}
+
+const struct device_type *
+rust_helper_device_uevent_type(const struct device *dev)
+{
+	return dev->type;
+}
+
+const char *rust_helper_device_uevent_bus_name(const struct bus_type *bus)
+{
+	return bus->name;
+}
+
+const char *rust_helper_device_uevent_class_name(const struct class *class)
+{
+	return class->name;
+}
+
+const char *rust_helper_device_uevent_type_name(const struct device_type *type)
+{
+	return type->name;
+}
+
+unsigned int rust_helper_device_uevent_major(const struct device *dev)
+{
+	return MAJOR(dev->devt);
+}
+
+unsigned int rust_helper_device_uevent_minor(const struct device *dev)
+{
+	return MINOR(dev->devt);
+}
+
+const char *rust_helper_device_uevent_get_devnode(const struct device *dev,
+						  umode_t *mode, kuid_t *uid,
+						  kgid_t *gid, const char **tmp)
+{
+	return device_get_devnode(dev, mode, uid, gid, tmp);
+}
+
+kuid_t rust_helper_device_uevent_root_uid(void)
+{
+	return GLOBAL_ROOT_UID;
+}
+
+kgid_t rust_helper_device_uevent_root_gid(void)
+{
+	return GLOBAL_ROOT_GID;
+}
+
+bool rust_helper_device_uevent_uid_eq_root(kuid_t uid)
+{
+	return uid_eq(uid, GLOBAL_ROOT_UID);
+}
+
+bool rust_helper_device_uevent_gid_eq_root(kgid_t gid)
+{
+	return gid_eq(gid, GLOBAL_ROOT_GID);
+}
+
+uid_t rust_helper_device_uevent_from_kuid(kuid_t uid)
+{
+	return from_kuid(&init_user_ns, uid);
+}
+
+gid_t rust_helper_device_uevent_from_kgid(kgid_t gid)
+{
+	return from_kgid(&init_user_ns, gid);
+}
+
+struct subsys_private *
+rust_helper_device_uevent_get_bus_subsys(const struct bus_type *bus)
+{
+	return bus_to_subsys(bus);
+}
+
+void rust_helper_device_uevent_put_bus_subsys(struct subsys_private *sp)
+{
+	subsys_put(sp);
+}
+
+void rust_helper_device_uevent_drivers_lock(struct subsys_private *sp)
+{
+	spin_lock(&sp->klist_drivers.k_lock);
+}
+
+void rust_helper_device_uevent_drivers_unlock(struct subsys_private *sp)
+{
+	spin_unlock(&sp->klist_drivers.k_lock);
+}
+
+struct device_driver *
+rust_helper_device_uevent_read_driver(const struct device *dev)
+{
+	return READ_ONCE(dev->driver);
+}
+
+const char *
+rust_helper_device_uevent_driver_name(const struct device_driver *driver)
+{
+	return driver->name;
+}
+
+bool rust_helper_device_uevent_has_bus_callback(const struct device *dev)
+{
+	return dev->bus && dev->bus->uevent;
+}
+
+int rust_helper_device_uevent_call_bus(const struct device *dev,
+				       struct kobj_uevent_env *env)
+{
+	return dev->bus->uevent(dev, env);
+}
+
+bool rust_helper_device_uevent_has_class_callback(const struct device *dev)
+{
+	return dev->class && dev->class->dev_uevent;
+}
+
+int rust_helper_device_uevent_call_class(const struct device *dev,
+					 struct kobj_uevent_env *env)
+{
+	return dev->class->dev_uevent(dev, env);
+}
+
+bool rust_helper_device_uevent_has_type_callback(const struct device *dev)
+{
+	return dev->type && dev->type->uevent;
+}
+
+int rust_helper_device_uevent_call_type(const struct device *dev,
+					struct kobj_uevent_env *env)
+{
+	return dev->type->uevent(dev, env);
+}
+
+void rust_helper_device_uevent_of(const struct device *dev,
+				  struct kobj_uevent_env *env)
+{
+	of_device_uevent(dev, env);
+}
+
+void rust_helper_device_uevent_log_bus_error(const struct device *dev,
+					     int error)
+{
+	pr_debug("device: '%s': dev_uevent: bus uevent() returned %d\n",
+		 dev_name(dev), error);
+}
+
+void rust_helper_device_uevent_log_class_error(const struct device *dev,
+					       int error)
+{
+	pr_debug("device: '%s': dev_uevent: class uevent() returned %d\n",
+		 dev_name(dev), error);
+}
+
+void rust_helper_device_uevent_log_type_error(const struct device *dev,
+					      int error)
+{
+	pr_debug("device: '%s': dev_uevent: dev_type uevent() returned %d\n",
+		 dev_name(dev), error);
+}
+#endif /* CONFIG_RUST_DEVICE_UEVENT_STATE */
 
 static ssize_t uevent_show(struct device *dev, const struct device_attribute *attr,
 			   char *buf)

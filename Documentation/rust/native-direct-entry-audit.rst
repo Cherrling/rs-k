@@ -1692,3 +1692,41 @@ fourteen entries. Proprietary modules reject every GPL-only entry and resolve
 no ordinary entry. Probes for all seven bridges, all 55 helpers, and all seven
 controls are rejected. Every formal ``vmlinux.symvers`` preserves the fourteen
 GPL-only exports and contains no helper, bridge, control, or KUnit bridge.
+
+Native device uevent state
+--------------------------
+
+:doc:`native-wave7-device-uevent-state` directly defines
+``kobject_uevent_env()``, ``kobject_uevent()``, ``kobject_synth_uevent()``,
+``dev_uevent_filter()``, ``dev_uevent_name()``, and ``dev_uevent()``.
+
+Rust owns kset lookup, suppression and filtering, subsystem selection,
+environment assembly and caller insertion, add and remove flags, modalias
+removal, sequence publication, network and usermode-helper selection,
+synthetic action and argument parsing, device callback ordering, and cleanup.
+C retains shared layouts and field access, allocation, variadic formatting,
+raw state and atomics, namespace access, netlink and helper delivery,
+device-model and callback ABI, OF dispatch, logging, and complete fallback
+bodies.
+
+The Native, KASAN Native, KCSAN, PREEMPT_RT, and Production Rust objects
+define all six production entries. Their C objects define none of the entries
+and retain exactly 83 helpers. Fallback, non-direct KASAN, and C-only retain
+all six complete source implementations and no helper, control, or KUnit
+bridge. C-only has no Rust migration object. Both public kobject entries keep
+GPL-only exports. The synthetic entry, all three device callback entries, all
+83 helpers, all nine Rust KUnit controls, and both KUnit-only C bridges remain
+local.
+
+The object audit confirms 48 non-empty production-entry disassemblies with
+5839 combined instructions, 415 helper definitions with 3990 instructions,
+36 Rust KUnit control definitions with 513 instructions, and eight KUnit-only
+C bridge definitions with 29 instructions. Helper, control, and bridge
+definitions remain isolated to the declared native and KUnit classes, and
+every formal export class is preserved.
+
+Twenty-one external-module probes across Native, Fallback, and Production
+allow GPL modules to resolve both GPL-only exports and reject proprietary use.
+They also reject the four unexported entries, all 83 helpers, and all nine
+controls. Every formal ``vmlinux.symvers`` contains only the two GPL-only
+package exports.

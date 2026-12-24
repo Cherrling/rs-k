@@ -4660,6 +4660,28 @@ rust_c_gpl_exports += \
 	dev_pm_genpd_suspend \
 	dev_pm_genpd_resume
 
+# Preserve the module-restricted GPL metadata of native uevent entries.
+rust_c_gpl_exports += \
+	kobject_uevent_env \
+	kobject_uevent
+
+# Keep native uevent callbacks, synthetic events, bridges, and controls
+# unexported.
+rust_unexported_symbols += \
+	kobject_synth_uevent \
+	dev_uevent_filter \
+	dev_uevent_name \
+	dev_uevent \
+	rust_device_uevent_state_test_reset \
+	rust_device_uevent_state_test_scope \
+	rust_device_uevent_state_test_capture \
+	rust_device_uevent_state_test_count \
+	rust_device_uevent_state_test_failure_count \
+	rust_device_uevent_state_test_fail_next \
+	rust_device_uevent_state_test_trace_count \
+	rust_device_uevent_state_test_trace_at \
+	rust_device_uevent_state_test_zap_modalias_env
+
 # Keep native power-domain controls unexported.
 rust_unexported_symbols += \
 	rust_power_domain_state_add_device_locked \

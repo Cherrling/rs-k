@@ -432,7 +432,7 @@ firmware loading, device attribute groups, and asynchronous probe state.
      - Complete
    * - ``device-uevent-state``
      - Device uevent assembly, filtering, and publication state
-     - Pending
+     - Complete
    * - ``firmware-load-state``
      - Firmware lookup, fallback, loading, and timeout state
      - Pending
