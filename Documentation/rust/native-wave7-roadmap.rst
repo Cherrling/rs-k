@@ -402,7 +402,7 @@ timeouts, throttling, and gendisk lifecycle state.
      - Complete
    * - ``request-timeout-state``
      - Request timeout dispatch, reset, and abort state
-     - Pending
+     - Complete
    * - ``block-throttle-state``
      - Block throttle admission, charge, and replenishment state
      - Pending

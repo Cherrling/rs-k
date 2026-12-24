@@ -5378,3 +5378,79 @@ retain exactly 44 helpers in C, retain complete Fallback, non-direct KASAN,
 and C-only implementations, and pass the symbol, disassembly, focused,
 fallback, adjacent, documentation, lint, startup, byte-comparison,
 external-module, and package gates.
+
+Native request timeout state
+----------------------------
+
+:doc:`native-wave7-request-timeout-state` directly defines
+``__blk_mq_requeue_request()``, ``blk_mq_requeue_request()``,
+``blk_mq_requeue_work()``, ``blk_mq_kick_requeue_list()``,
+``blk_mq_delay_kick_requeue_list()``, ``blk_mq_rq_timed_out()``,
+``blk_mq_req_expired()``, ``blk_mq_handle_expired()``,
+``blk_mq_check_expired()``, ``blk_mq_timeout_work()``,
+``blk_abort_request()``, ``blk_rq_timeout()``, and ``blk_add_timer()``.
+
+Rust owns requeue reset and insertion order, requeue and flush list
+selection, rolling timeout scan admission, callback results,
+earliest-deadline tracking, timer replacement, queue cleanup, abort ordering,
+and timeout clamping. Three entries keep ordinary exports and
+``blk_abort_request()`` keeps its GPL-only export. The other nine remain
+unexported.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - Request, queue, hardware-context, tag-set, tag-map, list, timer,
+       workqueue, per-CPU reference, and completion layouts
+     - C shared kernel layouts and retained field operations
+     - These objects store request state, deadlines, list links, queue and
+       hardware-context storage, tag iteration state, timers, work items, and
+       queue references. Rust needs them to preserve requeue and timeout order.
+     - object audits, requeue, timer, abort, timeout scan, concurrency,
+       KASAN Native, KCSAN, PREEMPT_RT lockdep, startup, and disassembly.
+   * - Time, rounding, timer, callback, and workqueue primitives
+     - 18 ``rust_helper_request_timeout_*`` helpers in
+       ``block/blk-timeout.c``
+     - Helpers retain request timeout and deadline fields, jiffies, wraparound
+       comparison, rounding, maximum timeout, timer state and update, callback
+       ABI, and work scheduling. Rust owns timeout selection, guard clearing,
+       replacement policy, abort ordering, and scan decisions.
+     - timer, callback, abort, failure recovery, KASAN Native, KCSAN,
+       PREEMPT_RT lockdep, startup, and disassembly.
+   * - Requeue, list, lock, insertion, and queue primitive operations
+     - 34 ``rust_helper_request_timeout_*`` helpers in ``block/blk-mq.c``
+     - Helpers retain tag release, tracing, QoS delivery, state access,
+       scheduler notification, requeue locking and list mutation, work and
+       queue recovery, insertion dispatch, queue running, tag iteration,
+       quiesce waiting, reference publication, and hardware iteration. Rust
+       owns destination, priority, publication, callback, and cleanup policy.
+     - requeue work, timeout scan, callback, failure recovery, concurrency,
+       KASAN Native, KCSAN, PREEMPT_RT lockdep, startup, and disassembly.
+   * - Complete fallback, export metadata, KUnit harness, and isolation
+     - Complete C fallback and C-only bodies, three ordinary exports, one
+       GPL-only export, 13 direct entries, 52 helpers, and seven Rust controls
+     - C retains complete fallback and C-only bodies with exactly 52 helpers.
+       The original export declarations remain in C metadata. Every helper,
+       control, and the nine other entries remain unexported.
+     - eight builds, strict package frames, object audits, KUnit isolation,
+       focused, fallback, adjacent, concurrency, startup, and disassembly.
+
+Risk: A layout mismatch can corrupt request state, list links, deadlines,
+timer state, or queue references. A requeue defect can change recovery order
+or insert a request into the wrong queue. A timeout defect can skip, duplicate,
+or delay callback recovery. A helper or fallback defect can expose a boundary
+symbol or move timeout policy into C.
+
+Exit condition: Remove a row when Rust can own its named layout, operation,
+or policy without an opaque C projection. This package exits only when
+Native, KASAN Native, KCSAN, PREEMPT_RT, and Production directly define all
+thirteen entries, preserve three ordinary exports and one GPL-only export,
+retain
+exactly 52 helpers in C, retain complete Fallback, non-direct KASAN, and
+C-only implementations, and pass the symbol, disassembly, focused, fallback,
+adjacent, documentation, lint, startup, byte-comparison, external-module, and
+package gates.

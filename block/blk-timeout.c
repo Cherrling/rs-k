@@ -9,6 +9,9 @@
 
 #include "blk.h"
 #include "blk-mq.h"
+#include <linux/request-timeout-state-rust.h>
+
+static inline unsigned long blk_round_jiffies(unsigned long j);
 
 #ifdef CONFIG_FAIL_IO_TIMEOUT
 
@@ -67,6 +70,108 @@ ssize_t part_timeout_store(struct device *dev, struct device_attribute *attr,
 
 #endif /* CONFIG_FAIL_IO_TIMEOUT */
 
+#ifdef CONFIG_RUST_REQUEST_TIMEOUT_STATE
+
+bool rust_helper_request_timeout_test_rq_timed_out(const struct request *rq)
+{
+	return rq->rq_flags & RQF_TIMED_OUT;
+}
+
+void rust_helper_request_timeout_set_rq_timed_out(struct request *rq)
+{
+	rq->rq_flags |= RQF_TIMED_OUT;
+}
+
+void rust_helper_request_timeout_clear_rq_timed_out(struct request *rq)
+{
+	rq->rq_flags &= ~RQF_TIMED_OUT;
+}
+
+unsigned int
+rust_helper_request_timeout_read_rq_timeout(const struct request *rq)
+{
+	return rq->timeout;
+}
+
+void rust_helper_request_timeout_set_rq_timeout_default(struct request *rq)
+{
+	rq->timeout = rq->q->rq_timeout;
+}
+
+void rust_helper_request_timeout_write_deadline(struct request *rq,
+						unsigned long deadline)
+{
+	WRITE_ONCE(rq->deadline, deadline);
+}
+
+unsigned long
+rust_helper_request_timeout_read_deadline(const struct request *rq)
+{
+	return READ_ONCE(rq->deadline);
+}
+
+unsigned long rust_helper_request_timeout_jiffies_now(void)
+{
+	return jiffies;
+}
+
+bool rust_helper_request_timeout_time_after_eq(unsigned long left,
+					       unsigned long right)
+{
+	return time_after_eq(left, right);
+}
+
+bool rust_helper_request_timeout_time_after(unsigned long left,
+					    unsigned long right)
+{
+	return time_after(left, right);
+}
+
+bool rust_helper_request_timeout_time_before(unsigned long left,
+					     unsigned long right)
+{
+	return time_before(left, right);
+}
+
+unsigned long rust_helper_request_timeout_round_jiffies(unsigned long j)
+{
+	return blk_round_jiffies(j);
+}
+
+unsigned long rust_helper_request_timeout_max_timeout(void)
+{
+	return BLK_MAX_TIMEOUT;
+}
+
+bool rust_helper_request_timeout_timer_pending(const struct request_queue *q)
+{
+	return timer_pending(&q->timeout);
+}
+
+unsigned long
+rust_helper_request_timeout_timer_expires(const struct request_queue *q)
+{
+	return q->timeout.expires;
+}
+
+unsigned long rust_helper_request_timeout_timer_tolerance(void)
+{
+	return HZ / 2;
+}
+
+void rust_helper_request_timeout_mod_timer(struct request_queue *q,
+					   unsigned long expiry)
+{
+	mod_timer(&q->timeout, expiry);
+}
+
+void rust_helper_request_timeout_schedule_timeout_work(struct request_queue *q)
+{
+	kblockd_schedule_work(&q->timeout_work);
+}
+
+#endif /* CONFIG_RUST_REQUEST_TIMEOUT_STATE */
+
 /**
  * blk_abort_request - Request recovery for the specified command
  * @req:	pointer to the request of interest
@@ -76,6 +181,8 @@ ssize_t part_timeout_store(struct device *dev, struct device_attribute *attr,
  * LLDDs who implement their own error recovery MAY ignore the timeout
  * event if they generated blk_abort_request.
  */
+#ifndef CONFIG_RUST_REQUEST_TIMEOUT_STATE
+
 void blk_abort_request(struct request *req)
 {
 	/*
@@ -86,6 +193,7 @@ void blk_abort_request(struct request *req)
 	WRITE_ONCE(req->deadline, jiffies);
 	kblockd_schedule_work(&req->q->timeout_work);
 }
+#endif /* CONFIG_RUST_REQUEST_TIMEOUT_STATE */
 EXPORT_SYMBOL_GPL(blk_abort_request);
 
 static unsigned long blk_timeout_mask __read_mostly;
@@ -106,6 +214,8 @@ static inline unsigned long blk_round_jiffies(unsigned long j)
 	return (j + blk_timeout_mask) + 1;
 }
 
+#ifndef CONFIG_RUST_REQUEST_TIMEOUT_STATE
+
 unsigned long blk_rq_timeout(unsigned long timeout)
 {
 	unsigned long maxt;
@@ -116,6 +226,7 @@ unsigned long blk_rq_timeout(unsigned long timeout)
 
 	return timeout;
 }
+#endif /* CONFIG_RUST_REQUEST_TIMEOUT_STATE */
 
 /**
  * blk_add_timer - Start timeout timer for a single request
@@ -125,6 +236,8 @@ unsigned long blk_rq_timeout(unsigned long timeout)
  *    Each request has its own timer, and as it is added to the queue, we
  *    set up the timer. When the request completes, we cancel the timer.
  */
+#ifndef CONFIG_RUST_REQUEST_TIMEOUT_STATE
+
 void blk_add_timer(struct request *req)
 {
 	struct request_queue *q = req->q;
@@ -165,3 +278,4 @@ void blk_add_timer(struct request *req)
 	}
 
 }
+#endif /* CONFIG_RUST_REQUEST_TIMEOUT_STATE */

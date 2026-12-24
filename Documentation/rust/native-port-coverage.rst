@@ -15490,6 +15490,57 @@ Native elevator switch state
   missing-callback order. A helper or fallback defect can expose a boundary
   symbol or move elevator policy into C.
 
+Native request timeout state
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-wave7-request-timeout-state`.
+
+  Rust directly defines ``__blk_mq_requeue_request()``,
+  ``blk_mq_requeue_request()``, ``blk_mq_requeue_work()``,
+  ``blk_mq_kick_requeue_list()``, ``blk_mq_delay_kick_requeue_list()``,
+  ``blk_mq_rq_timed_out()``, ``blk_mq_req_expired()``,
+  ``blk_mq_check_expired()``, ``blk_mq_handle_expired()``,
+  ``blk_mq_timeout_work()``, ``blk_abort_request()``,
+  ``blk_rq_timeout()``, and ``blk_add_timer()``. Rust owns requeue reset,
+  list admission, lock and publication order, work-list selection, failure
+  insertion priority, rolling scan admission, earliest-deadline tracking,
+  timeout callback interpretation, timer replacement, queue cleanup, abort
+  ordering, and timeout clamping. C retains request, queue, hardware-context,
+  tag-set, tag-map, list, timer, workqueue, per-CPU reference, and completion
+  layouts and list, lock, queue, tag iterator, workqueue, timer, RCU,
+  diagnostic, and output primitives plus complete fallback implementations.
+  This package adds 52 narrow helpers and seven Rust KUnit controls.
+
+  Native, KASAN Native, KCSAN, PREEMPT_RT, and Production Rust objects define
+  all thirteen production entries. Their C objects define none of the entries
+  and retain exactly 52 helpers. Fallback, non-direct KASAN, and C-only retain
+  all thirteen complete implementations and no helper or control. C-only has
+  no Rust migration object. Three entries keep ordinary exports and
+  ``blk_abort_request()`` keeps its GPL-only export. The other nine entries,
+  all helpers, and controls remain unexported.
+
+  Test: Eight final ``LLVM=1 W=1`` builds pass without compiler diagnostics.
+  Native, KASAN Native, KCSAN, and PREEMPT_RT pass all ten cases at SMP1 and
+  SMP4. Auxiliary Fallback, C-only, and KASAN test trees pass all five common
+  cases at SMP1 and SMP4. The 14 focused runs select 110 cases, pass 103
+  cases, and skip seven expected SMP1 concurrency cases. All 16 startup checks
+  reach only the expected missing-root panic. Adjacent
+  ``blk_mq_scheduler_state``, ``blk_mq_request_state``, and
+  ``block_request_queue_state`` suites pass 12 of 12, 8 of 8, and 4 of 4
+  cases. KASAN, KASAN Native, and the KASAN test tree pass strict 2048-byte
+  frame checks. Every formal ``vmlinux.symvers`` retains the selected ordinary
+  and GPL exports. External-module probes preserve the export classes and
+  reject unexported entries, helpers, and controls. Clippy, Rustdoc, focused
+  Sphinx, strict checkpatch, ``git diff --check``, and seven negative package
+  gates pass.
+
+  Risk: A requeue defect can recover request state before tag and QoS
+  accounting, violate queue lock order, or insert into the wrong destination.
+  A scan defect can skip an expired request, lose the earliest deadline, call
+  a timeout handler twice, or leak a queue reference. A timer or abort defect
+  can clear the timeout guard too early, replace the rolling timer with a
+  later deadline, or reverse deadline visibility and work publication.
+
 Pending inventory
 -----------------
 

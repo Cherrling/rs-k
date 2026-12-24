@@ -301,6 +301,7 @@ more details.
     native-wave7-blk-mq-request-state
     native-wave7-blk-mq-scheduler-state
     native-wave7-elevator-switch-state
+    native-wave7-request-timeout-state
     native-wave7-ipv4-route-lookup-state
     native-wave7-ipv6-route-lookup-state
     native-wave7-gro-aggregate-state

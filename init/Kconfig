@@ -6045,6 +6045,27 @@ config RUST_ELEVATOR_SWITCH_STATE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_REQUEST_TIMEOUT_STATE
+	bool "Rust implementation of request timeout state"
+	depends on RUST && BLOCK
+	depends on RUST_ELEVATOR_SWITCH_STATE
+	default y
+	help
+	  Use Rust to directly define block-mq requeue dispatch, timeout
+	  scan, callback reset, timer restart, and request abort state.
+
+	  Rust owns requeue list selection and insertion order, rolling
+	  timeout scan admission, callback results, earliest-deadline
+	  tracking, timer replacement policy, queue cleanup, and abort
+	  ordering.
+
+	  C retains request and queue layouts, lists, locks, queue and tag
+	  iterators, module workqueue, timer, reference, and diagnostic
+	  primitives, and complete fallback implementations.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_NETLINK_MESSAGE_STATE
 	bool "Rust implementation of netlink message state"
 	depends on RUST && NET

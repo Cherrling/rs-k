@@ -1525,3 +1525,31 @@ implementations. C-only has no Rust migration object. The object audit
 confirms 64 non-empty entry disassemblies with 7011 combined instructions,
 15 internal callback definitions, 44 helpers in each of the five direct C
 classes, and 13 Rust KUnit controls isolated to the four final KUnit builds.
+
+Native request timeout state
+----------------------------
+
+:doc:`native-wave7-request-timeout-state` directly defines
+``__blk_mq_requeue_request()``, ``blk_mq_requeue_request()``,
+``blk_mq_requeue_work()``, ``blk_mq_kick_requeue_list()``,
+``blk_mq_delay_kick_requeue_list()``, ``blk_mq_rq_timed_out()``,
+``blk_mq_req_expired()``, ``blk_mq_check_expired()``,
+``blk_mq_handle_expired()``, ``blk_mq_timeout_work()``,
+``blk_abort_request()``, ``blk_rq_timeout()``, and ``blk_add_timer()``.
+
+Rust owns requeue reset and insertion order, work-list selection, rolling
+timeout scan admission, callback results, earliest-deadline tracking, timer
+replacement, queue cleanup, abort ordering, and timeout clamping. C retains
+layouts, 52 narrow helpers, list, lock, queue, tag iterator, workqueue, timer,
+RCU, reference, and diagnostic primitives, original export metadata, and
+complete fallback bodies.
+
+The Native, KASAN Native, KCSAN, PREEMPT_RT, and Production Rust objects
+define all thirteen production entries. Their C objects define none of the
+entries. Fallback, non-direct KASAN, and C-only retain all thirteen complete
+implementations. C-only has no Rust migration object. The object audit
+confirms 104 non-empty production-entry disassemblies with 4238 combined
+instructions, 260 helper definitions with 2905 combined instructions, and
+28 Rust KUnit control definitions with 473 combined instructions.
+Helper and control definitions remain isolated to the declared native
+classes, and every formal export class is preserved.

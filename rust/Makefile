@@ -2180,6 +2180,26 @@ rust_unexported_symbols := \
 	rust_elevator_switch_state_test_change_done \
 	rust_elevator_switch_state_test_register_queue \
 	rust_elevator_switch_state_test_unregister_queue \
+	__blk_mq_requeue_request \
+	blk_mq_requeue_request \
+	blk_mq_requeue_work \
+	blk_mq_kick_requeue_list \
+	blk_mq_delay_kick_requeue_list \
+	blk_mq_rq_timed_out \
+	blk_mq_req_expired \
+	blk_mq_check_expired \
+	blk_mq_handle_expired \
+	blk_mq_timeout_work \
+	blk_abort_request \
+	blk_rq_timeout \
+	blk_add_timer \
+	rust_request_timeout_state_test_reset \
+	rust_request_timeout_state_test_count \
+	rust_request_timeout_state_test_failure_count \
+	rust_request_timeout_state_test_fail_next \
+	rust_request_timeout_state_test_capture \
+	rust_request_timeout_state_test_trace_count \
+	rust_request_timeout_state_test_trace_at \
 	finish_writeback_work \
 	get_next_work_item \
 	wb_do_writeback \

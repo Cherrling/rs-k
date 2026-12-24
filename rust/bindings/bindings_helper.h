@@ -79,6 +79,7 @@
 #include <linux/blk-mq-tag-state-rust.h>
 #include <linux/blk-mq-request-state-rust.h>
 #include <linux/blk-mq-scheduler-state-rust.h>
+#include <linux/request-timeout-state-rust.h>
 #include <linux/blk-merge-state-rust.h>
 #include <linux/elevator-switch-state-rust.h>
 #include <linux/pageblock-migratetype-state-rust.h>

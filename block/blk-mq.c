@@ -36,6 +36,7 @@
 #include <linux/t10-pi.h>
 #include <linux/blk-mq-tag-state-rust.h>
 #include <linux/blk-mq-request-state-rust.h>
+#include <linux/request-timeout-state-rust.h>
 #include "blk.h"
 #include "blk-mq.h"
 #include "blk-mq-debugfs.h"
@@ -392,6 +393,196 @@ unsigned int rust_helper_blk_mq_request_read_state(struct request *rq)
 }
 
 #endif /* CONFIG_RUST_BLOCK_MQ_REQUEST_STATE */
+
+#ifdef CONFIG_RUST_REQUEST_TIMEOUT_STATE
+
+void rust_helper_request_timeout_put_driver_tag(struct request *rq)
+{
+	blk_mq_put_driver_tag(rq);
+}
+
+void rust_helper_request_timeout_trace_requeue(struct request *rq)
+{
+	trace_block_rq_requeue(rq);
+}
+
+void rust_helper_request_timeout_rq_qos_requeue(struct request_queue *q,
+						struct request *rq)
+{
+	rq_qos_requeue(q, rq);
+}
+
+bool rust_helper_request_timeout_rq_started(const struct request *rq)
+{
+	return blk_mq_request_started((struct request *)rq);
+}
+
+void rust_helper_request_timeout_write_rq_idle(struct request *rq)
+{
+	WRITE_ONCE(rq->state, MQ_RQ_IDLE);
+}
+
+void rust_helper_request_timeout_sched_requeue_request(struct request *rq)
+{
+	blk_mq_sched_requeue_request(rq);
+}
+
+void rust_helper_request_timeout_lock_requeue(struct request_queue *q)
+{
+	spin_lock_irq(&q->requeue_lock);
+}
+
+void rust_helper_request_timeout_unlock_requeue(struct request_queue *q)
+{
+	spin_unlock_irq(&q->requeue_lock);
+}
+
+void rust_helper_request_timeout_list_add_tail_request(struct list_head *list,
+						       struct request *rq)
+{
+	list_add_tail(&rq->queuelist, list);
+}
+
+void rust_helper_request_timeout_list_splice_init(struct list_head *list,
+						  struct list_head *head)
+{
+	list_splice_init(list, head);
+}
+
+bool rust_helper_request_timeout_list_empty(const struct list_head *list)
+{
+	return list_empty(list);
+}
+
+struct request *
+rust_helper_request_timeout_first_request(const struct list_head *list)
+{
+	return list_first_entry(list, struct request, queuelist);
+}
+
+void rust_helper_request_timeout_del_init_request(struct request *rq)
+{
+	list_del_init(&rq->queuelist);
+}
+
+bool rust_helper_request_timeout_rq_dontprep(const struct request *rq)
+{
+	return rq->rq_flags & RQF_DONTPREP;
+}
+
+void rust_helper_request_timeout_bypass_insert(struct request *rq)
+{
+	blk_mq_request_bypass_insert(rq, 0);
+}
+
+void rust_helper_request_timeout_insert_head(struct request *rq)
+{
+	blk_mq_insert_request(rq, BLK_MQ_INSERT_AT_HEAD);
+}
+
+void rust_helper_request_timeout_insert_tail(struct request *rq)
+{
+	blk_mq_insert_request(rq, 0);
+}
+
+void rust_helper_request_timeout_run_hw_queues(struct request_queue *q)
+{
+	blk_mq_run_hw_queues(q, false);
+}
+
+struct request_queue *rust_helper_request_timeout_queue_from_requeue_work(
+	const struct work_struct *work)
+{
+	return container_of(work, struct request_queue, requeue_work.work);
+}
+
+void rust_helper_request_timeout_kick_requeue_work(struct request_queue *q)
+{
+	kblockd_mod_delayed_work_on(WORK_CPU_UNBOUND, &q->requeue_work, 0);
+}
+
+void rust_helper_request_timeout_delay_kick_requeue_work(
+	struct request_queue *q, unsigned long msecs)
+{
+	kblockd_mod_delayed_work_on(WORK_CPU_UNBOUND, &q->requeue_work,
+				    msecs_to_jiffies(msecs));
+}
+
+void rust_helper_request_timeout_list_init(struct list_head *list)
+{
+	INIT_LIST_HEAD(list);
+}
+
+int rust_helper_request_timeout_call_callback(struct request *rq)
+{
+	if (!rq->q->mq_ops->timeout)
+		return -1;
+
+	return rq->q->mq_ops->timeout(rq);
+}
+
+bool rust_helper_request_timeout_warn_once(bool condition)
+{
+	return WARN_ON_ONCE(condition);
+}
+
+unsigned int rust_helper_request_timeout_read_rq_state(const struct request *rq)
+{
+	return READ_ONCE(rq->state);
+}
+
+struct request_queue *rust_helper_request_timeout_queue_from_timeout_work(
+	const struct work_struct *work)
+{
+	return container_of(work, struct request_queue, timeout_work);
+}
+
+bool rust_helper_request_timeout_queue_usage_tryget(struct request_queue *q)
+{
+	return percpu_ref_tryget(&q->q_usage_counter);
+}
+
+void rust_helper_request_timeout_queue_exit(struct request_queue *q)
+{
+	blk_queue_exit(q);
+}
+
+void rust_helper_request_timeout_busy_iter(struct request_queue *q,
+					   busy_tag_iter_fn *fn, void *priv)
+{
+	blk_mq_queue_tag_busy_iter(q, fn, priv);
+}
+
+void rust_helper_request_timeout_wait_quiesce(struct blk_mq_tag_set *set)
+{
+	blk_mq_wait_quiesce_done(set);
+}
+
+unsigned int
+rust_helper_request_timeout_hw_queue_count(const struct request_queue *q)
+{
+	return q->nr_hw_queues;
+}
+
+struct blk_mq_hw_ctx *
+rust_helper_request_timeout_hw_queue_at(const struct request_queue *q,
+					unsigned int index)
+{
+	return q->queue_hw_ctx[index];
+}
+
+bool rust_helper_request_timeout_hw_queue_mapped(
+	const struct blk_mq_hw_ctx *hctx)
+{
+	return blk_mq_hw_queue_mapped((struct blk_mq_hw_ctx *)hctx);
+}
+
+void rust_helper_request_timeout_tag_idle(struct blk_mq_hw_ctx *hctx)
+{
+	blk_mq_tag_idle(hctx);
+}
+
+#endif /* CONFIG_RUST_REQUEST_TIMEOUT_STATE */
 
 /*
  * Check if any of the ctx, dispatch list or elevator
@@ -1932,6 +2123,8 @@ blk_status_t blk_execute_rq(struct request *rq, bool at_head)
 }
 EXPORT_SYMBOL(blk_execute_rq);
 
+#ifndef CONFIG_RUST_REQUEST_TIMEOUT_STATE
+
 static void __blk_mq_requeue_request(struct request *rq)
 {
 	struct request_queue *q = rq->q;
@@ -1964,7 +2157,10 @@ void blk_mq_requeue_request(struct request *rq, bool kick_requeue_list)
 	if (kick_requeue_list)
 		blk_mq_kick_requeue_list(q);
 }
+#endif /* CONFIG_RUST_REQUEST_TIMEOUT_STATE */
 EXPORT_SYMBOL(blk_mq_requeue_request);
+
+#ifndef CONFIG_RUST_REQUEST_TIMEOUT_STATE
 
 static void blk_mq_requeue_work(struct work_struct *work)
 {
@@ -2002,12 +2198,18 @@ static void blk_mq_requeue_work(struct work_struct *work)
 
 	blk_mq_run_hw_queues(q, false);
 }
+#endif /* CONFIG_RUST_REQUEST_TIMEOUT_STATE */
+
+#ifndef CONFIG_RUST_REQUEST_TIMEOUT_STATE
 
 void blk_mq_kick_requeue_list(struct request_queue *q)
 {
 	kblockd_mod_delayed_work_on(WORK_CPU_UNBOUND, &q->requeue_work, 0);
 }
+#endif /* CONFIG_RUST_REQUEST_TIMEOUT_STATE */
 EXPORT_SYMBOL(blk_mq_kick_requeue_list);
+
+#ifndef CONFIG_RUST_REQUEST_TIMEOUT_STATE
 
 void blk_mq_delay_kick_requeue_list(struct request_queue *q,
 				    unsigned long msecs)
@@ -2015,6 +2217,7 @@ void blk_mq_delay_kick_requeue_list(struct request_queue *q,
 	kblockd_mod_delayed_work_on(WORK_CPU_UNBOUND, &q->requeue_work,
 				    msecs_to_jiffies(msecs));
 }
+#endif /* CONFIG_RUST_REQUEST_TIMEOUT_STATE */
 EXPORT_SYMBOL(blk_mq_delay_kick_requeue_list);
 
 static bool blk_is_flush_data_rq(struct request *rq)
@@ -2055,7 +2258,9 @@ bool blk_mq_queue_inflight(struct request_queue *q)
 }
 EXPORT_SYMBOL_GPL(blk_mq_queue_inflight);
 
-static void blk_mq_rq_timed_out(struct request *req)
+#ifndef CONFIG_RUST_REQUEST_TIMEOUT_STATE
+
+static noinline void blk_mq_rq_timed_out(struct request *req)
 {
 	req->rq_flags |= RQF_TIMED_OUT;
 	if (req->q->mq_ops->timeout) {
@@ -2069,6 +2274,9 @@ static void blk_mq_rq_timed_out(struct request *req)
 
 	blk_add_timer(req);
 }
+#endif /* CONFIG_RUST_REQUEST_TIMEOUT_STATE */
+
+#ifndef CONFIG_RUST_REQUEST_TIMEOUT_STATE
 
 struct blk_expired_data {
 	bool has_timedout_rq;
@@ -2076,7 +2284,8 @@ struct blk_expired_data {
 	unsigned long timeout_start;
 };
 
-static bool blk_mq_req_expired(struct request *rq, struct blk_expired_data *expired)
+static noinline bool blk_mq_req_expired(struct request *rq,
+					struct blk_expired_data *expired)
 {
 	unsigned long deadline;
 
@@ -2095,6 +2304,7 @@ static bool blk_mq_req_expired(struct request *rq, struct blk_expired_data *expi
 		expired->next = deadline;
 	return false;
 }
+#endif /* CONFIG_RUST_REQUEST_TIMEOUT_STATE */
 
 void blk_mq_put_rq_ref(struct request *rq)
 {
@@ -2105,6 +2315,8 @@ void blk_mq_put_rq_ref(struct request *rq)
 		__blk_mq_free_request(rq);
 	}
 }
+
+#ifndef CONFIG_RUST_REQUEST_TIMEOUT_STATE
 
 static bool blk_mq_check_expired(struct request *rq, void *priv)
 {
@@ -2123,6 +2335,9 @@ static bool blk_mq_check_expired(struct request *rq, void *priv)
 	}
 	return true;
 }
+#endif /* CONFIG_RUST_REQUEST_TIMEOUT_STATE */
+
+#ifndef CONFIG_RUST_REQUEST_TIMEOUT_STATE
 
 static bool blk_mq_handle_expired(struct request *rq, void *priv)
 {
@@ -2132,6 +2347,9 @@ static bool blk_mq_handle_expired(struct request *rq, void *priv)
 		blk_mq_rq_timed_out(rq);
 	return true;
 }
+#endif /* CONFIG_RUST_REQUEST_TIMEOUT_STATE */
+
+#ifndef CONFIG_RUST_REQUEST_TIMEOUT_STATE
 
 static void blk_mq_timeout_work(struct work_struct *work)
 {
@@ -2191,6 +2409,7 @@ static void blk_mq_timeout_work(struct work_struct *work)
 	}
 	blk_queue_exit(q);
 }
+#endif /* CONFIG_RUST_REQUEST_TIMEOUT_STATE */
 
 struct flush_busy_ctx_data {
 	struct blk_mq_hw_ctx *hctx;
