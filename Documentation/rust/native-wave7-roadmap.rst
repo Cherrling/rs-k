@@ -405,7 +405,7 @@ timeouts, throttling, and gendisk lifecycle state.
      - Complete
    * - ``block-throttle-state``
      - Block throttle admission, charge, and replenishment state
-     - Pending
+     - Complete
    * - ``gendisk-lifecycle-state``
      - Disk allocation, registration, deletion, and release state
      - Pending

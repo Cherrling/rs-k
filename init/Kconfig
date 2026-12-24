@@ -6066,6 +6066,27 @@ config RUST_REQUEST_TIMEOUT_STATE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_BLOCK_THROTTLE_STATE
+	bool "Rust implementation of block throttle state"
+	depends on RUST && BLOCK && BLK_DEV_THROTTLING
+	depends on RUST_REQUEST_TIMEOUT_STATE
+	default y
+	help
+	  Use Rust to directly define block-throttle group lifecycle, queue
+	  initialization and teardown, bio admission, charge, replenishment,
+	  timer dispatch, cancellation, and limit-change state.
+
+	  Rust owns service-tree and queue order, slice accounting, carryover,
+	  rate calculation, dispatch selection, cancellation order, rollback,
+	  and final release.
+
+	  C retains throttle, request, bio, cgroup, list, tree, timer,
+	  workqueue, lock, RCU, allocator, and diagnostic primitives and
+	  complete fallback implementations.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_NETLINK_MESSAGE_STATE
 	bool "Rust implementation of netlink message state"
 	depends on RUST && NET

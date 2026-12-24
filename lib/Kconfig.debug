@@ -5678,6 +5678,21 @@ config BLK_MQ_REQUEST_TIMEOUT_STATE_KUNIT_TEST
 
 	  If unsure, say N.
 
+config BLOCK_THROTTLE_STATE_KUNIT_TEST
+	bool "KUnit test for block throttle state" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y && BLK_DEV_THROTTLING
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit coverage for block-throttle service queues,
+	  slice replenishment, carryover, bio admission, timer dispatch,
+	  cancellation, failure recovery, and concurrent workers.
+
+	  The failure-injection and trace cases run only with the native Rust
+	  implementation. The behavior cases run with either the C
+	  implementation or the native Rust implementation selected.
+
+	  If unsure, say N.
+
 config IPV6_TRANSPORT_STATE_KUNIT_TEST
 	bool "KUnit test for IPv6 transport dispatcher state" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y && IPV6

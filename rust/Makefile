@@ -2200,6 +2200,27 @@ rust_unexported_symbols := \
 	rust_request_timeout_state_test_capture \
 	rust_request_timeout_state_test_trace_count \
 	rust_request_timeout_state_test_trace_at \
+	throtl_pd_alloc \
+	throtl_pd_init \
+	throtl_pd_online \
+	throtl_pd_offline \
+	throtl_pd_free \
+	tg_release \
+	tg_update_carryover \
+	tg_conf_updated \
+	blk_throtl_init \
+	throtl_pending_timer_fn \
+	blk_throtl_dispatch_work_fn \
+	blk_throtl_cancel_bios \
+	__blk_throtl_bio \
+	blk_throtl_exit \
+	rust_block_throttle_state_test_reset \
+	rust_block_throttle_state_test_count \
+	rust_block_throttle_state_test_failure_count \
+	rust_block_throttle_state_test_fail_next \
+	rust_block_throttle_state_test_capture \
+	rust_block_throttle_state_test_trace_count \
+	rust_block_throttle_state_test_trace_at \
 	finish_writeback_work \
 	get_next_work_item \
 	wb_do_writeback \

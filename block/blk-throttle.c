@@ -13,6 +13,7 @@
 #include "blk.h"
 #include "blk-cgroup-rwstat.h"
 #include "blk-throttle.h"
+#include <linux/block-throttle-state-rust.h>
 
 /* Max dispatch from a group in 1 round */
 #define THROTL_GRP_QUANTUM 8
@@ -28,21 +29,9 @@ static struct workqueue_struct *kthrotld_workqueue;
 
 #define rb_entry_tg(node)	rb_entry((node), struct throtl_grp, rb_node)
 
-struct throtl_data
-{
-	/* service tree for active throtl groups */
-	struct throtl_service_queue service_queue;
-
-	struct request_queue *queue;
-
-	/* Total Number of queued bios on READ and WRITE lists */
-	unsigned int nr_queued[2];
-
-	/* Work for dispatching throttled bios */
-	struct work_struct dispatch_work;
-};
-
+#ifndef CONFIG_RUST_BLOCK_THROTTLE_STATE
 static void throtl_pending_timer_fn(struct timer_list *t);
+#endif
 
 static inline struct blkcg_gq *tg_to_blkg(struct throtl_grp *tg)
 {
@@ -81,6 +70,7 @@ static struct throtl_data *sq_to_td(struct throtl_service_queue *sq)
 		return container_of(sq, struct throtl_data, service_queue);
 }
 
+#ifndef CONFIG_RUST_BLOCK_THROTTLE_STATE
 static uint64_t tg_bps_limit(struct throtl_grp *tg, int rw)
 {
 	struct blkcg_gq *blkg = tg_to_blkg(tg);
@@ -100,6 +90,7 @@ static unsigned int tg_iops_limit(struct throtl_grp *tg, int rw)
 
 	return tg->iops[rw];
 }
+#endif /* CONFIG_RUST_BLOCK_THROTTLE_STATE */
 
 /**
  * throtl_log - log debug message via blktrace
@@ -125,6 +116,568 @@ static unsigned int tg_iops_limit(struct throtl_grp *tg, int rw)
 	}								\
 } while (0)
 
+#ifdef CONFIG_RUST_BLOCK_THROTTLE_STATE
+
+struct throtl_grp *rust_helper_block_throttle_alloc_group(gfp_t gfp, int node)
+{
+	return kzalloc_node(sizeof(struct throtl_grp), gfp, node);
+}
+
+void rust_helper_block_throttle_free_group(struct throtl_grp *tg)
+{
+	kfree(tg);
+}
+
+int rust_helper_block_throttle_rwstat_init(struct blkg_rwstat *stat, gfp_t gfp)
+{
+	return blkg_rwstat_init(stat, gfp);
+}
+
+void rust_helper_block_throttle_rwstat_exit(struct blkg_rwstat *stat)
+{
+	blkg_rwstat_exit(stat);
+}
+
+void rust_helper_block_throttle_service_queue_init(
+	struct throtl_service_queue *sq, block_throttle_timer_fn timer_fn)
+{
+	INIT_LIST_HEAD(&sq->queued[READ]);
+	INIT_LIST_HEAD(&sq->queued[WRITE]);
+	sq->pending_tree = RB_ROOT_CACHED;
+	timer_setup(&sq->pending_timer, timer_fn, 0);
+}
+
+void rust_helper_block_throttle_qnode_init(struct throtl_qnode *qn,
+					   struct throtl_grp *tg)
+{
+	INIT_LIST_HEAD(&qn->node);
+	bio_list_init(&qn->bios_bps);
+	bio_list_init(&qn->bios_iops);
+	qn->tg = tg;
+}
+
+void rust_helper_block_throttle_rb_clear_node(struct throtl_grp *tg)
+{
+	RB_CLEAR_NODE(&tg->rb_node);
+}
+
+struct throtl_grp *
+rust_helper_block_throttle_pd_to_tg(struct blkg_policy_data *pd)
+{
+	return pd ? pd_to_tg(pd) : NULL;
+}
+
+struct throtl_grp *rust_helper_block_throttle_blkg_to_tg(struct blkcg_gq *blkg)
+{
+	return blkg ? blkg_to_tg(blkg) : NULL;
+}
+
+struct blkcg_gq *rust_helper_block_throttle_tg_to_blkg(struct throtl_grp *tg)
+{
+	return tg ? tg_to_blkg(tg) : NULL;
+}
+
+struct throtl_grp *
+rust_helper_block_throttle_sq_to_tg(struct throtl_service_queue *sq)
+{
+	return sq ? sq_to_tg(sq) : NULL;
+}
+
+struct throtl_data *
+rust_helper_block_throttle_sq_to_td(struct throtl_service_queue *sq)
+{
+	return sq ? sq_to_td(sq) : NULL;
+}
+
+struct throtl_service_queue *
+rust_helper_block_throttle_timer_to_sq(struct timer_list *timer)
+{
+	struct throtl_service_queue *sq;
+
+	return timer_container_of(sq, timer, pending_timer);
+}
+
+struct throtl_data *
+rust_helper_block_throttle_work_to_td(struct work_struct *work)
+{
+	return container_of(work, struct throtl_data, dispatch_work);
+}
+
+struct throtl_grp *rust_helper_block_throttle_rcu_to_tg(struct rcu_head *rcu)
+{
+	return pd_to_tg(container_of(rcu, struct blkg_policy_data, rcu_head));
+}
+
+bool rust_helper_block_throttle_dfl_enabled(void)
+{
+	return cgroup_subsys_on_dfl(io_cgrp_subsys);
+}
+
+struct throtl_service_queue *
+rust_helper_block_throttle_parent_service_queue(struct blkcg_gq *blkg)
+{
+	if (!cgroup_subsys_on_dfl(io_cgrp_subsys) || !blkg || !blkg->parent)
+		return NULL;
+
+	return &blkg_to_tg(blkg->parent)->service_queue;
+}
+
+struct throtl_data *rust_helper_block_throttle_alloc_data(int node)
+{
+	return kzalloc_node(sizeof(struct throtl_data), GFP_KERNEL, node);
+}
+
+void rust_helper_block_throttle_free_data(struct throtl_data *td)
+{
+	kfree(td);
+}
+
+void rust_helper_block_throttle_init_dispatch_work(struct throtl_data *td)
+{
+	INIT_WORK(&td->dispatch_work, blk_throtl_dispatch_work_fn);
+}
+
+void rust_helper_block_throttle_cancel_dispatch_work(struct throtl_data *td)
+{
+	cancel_work_sync(&td->dispatch_work);
+}
+
+void rust_helper_block_throttle_queue_dispatch_work(struct throtl_data *td)
+{
+	queue_work(kthrotld_workqueue, &td->dispatch_work);
+}
+
+unsigned int rust_helper_block_throttle_freeze_queue(struct request_queue *q)
+{
+	return blk_mq_freeze_queue(q);
+}
+
+void rust_helper_block_throttle_quiesce_queue(struct request_queue *q)
+{
+	blk_mq_quiesce_queue(q);
+}
+
+void rust_helper_block_throttle_unquiesce_queue(struct request_queue *q)
+{
+	blk_mq_unquiesce_queue(q);
+}
+
+void rust_helper_block_throttle_unfreeze_queue(struct request_queue *q,
+					       unsigned int memflags)
+{
+	blk_mq_unfreeze_queue(q, memflags);
+}
+
+int rust_helper_block_throttle_activate_policy(struct gendisk *disk)
+{
+	return blkcg_activate_policy(disk, &blkcg_policy_throtl);
+}
+
+bool rust_helper_block_throttle_activated(struct request_queue *q)
+{
+	return blk_throtl_activated(q);
+}
+
+void rust_helper_block_throttle_delete_pending_timer(
+	struct throtl_service_queue *sq)
+{
+	timer_delete_sync(&sq->pending_timer);
+}
+
+void rust_helper_block_throttle_mod_pending_timer(
+	struct throtl_service_queue *sq, unsigned long expires)
+{
+	mod_timer(&sq->pending_timer, expires);
+}
+
+void rust_helper_block_throttle_call_rcu(struct blkg_policy_data *pd,
+					 block_throttle_rcu_fn callback)
+{
+	call_rcu(&pd->rcu_head, callback);
+}
+
+void rust_helper_block_throttle_rb_insert_pending(
+	struct throtl_grp *tg, struct throtl_service_queue *parent_sq)
+{
+	struct rb_node **node = &parent_sq->pending_tree.rb_root.rb_node;
+	struct rb_node *parent = NULL;
+	struct throtl_grp *__tg;
+	unsigned long key = tg->disptime;
+	bool leftmost = true;
+
+	while (*node) {
+		parent = *node;
+		__tg = rb_entry_tg(parent);
+
+		if (time_before(key, __tg->disptime)) {
+			node = &parent->rb_left;
+		} else {
+			node = &parent->rb_right;
+			leftmost = false;
+		}
+	}
+
+	rb_link_node(&tg->rb_node, parent, node);
+	rb_insert_color_cached(&tg->rb_node, &parent_sq->pending_tree,
+			       leftmost);
+}
+
+struct throtl_grp *
+rust_helper_block_throttle_rb_first_tg(struct throtl_service_queue *parent_sq)
+{
+	struct rb_node *node = rb_first_cached(&parent_sq->pending_tree);
+
+	WARN_ON_ONCE(!node);
+	return node ? rb_entry_tg(node) : NULL;
+}
+
+void rust_helper_block_throttle_rb_erase_pending(
+	struct throtl_grp *tg, struct throtl_service_queue *parent_sq)
+{
+	rb_erase_cached(&tg->rb_node, &parent_sq->pending_tree);
+	RB_CLEAR_NODE(&tg->rb_node);
+}
+
+void rust_helper_block_throttle_spin_lock_irq(struct request_queue *q)
+{
+	spin_lock_irq(&q->queue_lock);
+}
+
+void rust_helper_block_throttle_spin_unlock_irq(struct request_queue *q)
+{
+	spin_unlock_irq(&q->queue_lock);
+}
+
+void rust_helper_block_throttle_rcu_read_lock(void)
+{
+	rcu_read_lock();
+}
+
+void rust_helper_block_throttle_rcu_read_unlock(void)
+{
+	rcu_read_unlock();
+}
+
+void rust_helper_block_throttle_cpu_relax(void)
+{
+	cpu_relax();
+}
+
+void rust_helper_block_throttle_walk_descendant_pre(struct blkcg_gq *root,
+						    block_throttle_walk_fn fn,
+						    void *priv)
+{
+	struct blkcg_gq *blkg;
+	struct cgroup_subsys_state *pos_css;
+
+	blkg_for_each_descendant_pre(blkg, pos_css, root)
+		fn(blkg_to_tg(blkg), priv);
+}
+
+void rust_helper_block_throttle_walk_descendant_post(struct blkcg_gq *root,
+						     block_throttle_walk_fn fn,
+						     void *priv)
+{
+	struct blkcg_gq *blkg;
+	struct cgroup_subsys_state *pos_css;
+
+	blkg_for_each_descendant_post(blkg, pos_css, root)
+		fn(blkg_to_tg(blkg), priv);
+}
+
+bool rust_helper_block_throttle_list_empty(const struct list_head *list)
+{
+	return list_empty(list);
+}
+
+struct throtl_qnode *
+rust_helper_block_throttle_list_first_qnode(const struct list_head *list)
+{
+	return list_first_entry(list, struct throtl_qnode, node);
+}
+
+void rust_helper_block_throttle_list_add_tail_qnode(struct list_head *list,
+						    struct throtl_qnode *qn)
+{
+	list_add_tail(&qn->node, list);
+}
+
+void rust_helper_block_throttle_list_del_init_qnode(struct throtl_qnode *qn)
+{
+	list_del_init(&qn->node);
+}
+
+void rust_helper_block_throttle_list_move_tail_qnode(struct throtl_qnode *qn,
+						     struct list_head *list)
+{
+	list_move_tail(&qn->node, list);
+}
+
+void rust_helper_block_throttle_bio_list_init(struct bio_list *list)
+{
+	bio_list_init(list);
+}
+
+bool rust_helper_block_throttle_bio_list_empty(const struct bio_list *list)
+{
+	return bio_list_empty(list);
+}
+
+struct bio *rust_helper_block_throttle_bio_list_peek(struct bio_list *list)
+{
+	return bio_list_peek(list);
+}
+
+struct bio *rust_helper_block_throttle_bio_list_pop(struct bio_list *list)
+{
+	return bio_list_pop(list);
+}
+
+void rust_helper_block_throttle_bio_list_add(struct bio_list *list,
+					     struct bio *bio)
+{
+	bio_list_add(list, bio);
+}
+
+void rust_helper_block_throttle_blkg_get_tg(struct throtl_grp *tg)
+{
+	blkg_get(tg_to_blkg(tg));
+}
+
+void rust_helper_block_throttle_blkg_put_tg(struct throtl_grp *tg)
+{
+	blkg_put(tg_to_blkg(tg));
+}
+
+int rust_helper_block_throttle_bio_rw(const struct bio *bio)
+{
+	return bio_data_dir(bio);
+}
+
+unsigned int rust_helper_block_throttle_bio_data_size(const struct bio *bio)
+{
+	if (unlikely(bio_op(bio) == REQ_OP_DISCARD))
+		return 512;
+	return bio->bi_iter.bi_size;
+}
+
+struct request_queue *
+rust_helper_block_throttle_bio_queue(const struct bio *bio)
+{
+	return bdev_get_queue(bio->bi_bdev);
+}
+
+bool rust_helper_block_throttle_bio_test_tg_bps_throttled(const struct bio *bio)
+{
+	return bio_flagged(bio, BIO_TG_BPS_THROTTLED);
+}
+
+bool rust_helper_block_throttle_bio_test_bps_throttled(const struct bio *bio)
+{
+	return bio_flagged(bio, BIO_BPS_THROTTLED);
+}
+
+void rust_helper_block_throttle_bio_set_tg_bps_throttled(struct bio *bio)
+{
+	bio_set_flag(bio, BIO_TG_BPS_THROTTLED);
+}
+
+void rust_helper_block_throttle_bio_set_bps_throttled(struct bio *bio)
+{
+	bio_set_flag(bio, BIO_BPS_THROTTLED);
+}
+
+void rust_helper_block_throttle_bio_clear_tg_bps_throttled(struct bio *bio)
+{
+	bio_clear_flag(bio, BIO_TG_BPS_THROTTLED);
+}
+
+bool rust_helper_block_throttle_bio_issue_as_root(struct bio *bio)
+{
+	return bio_issue_as_root_blkg(bio);
+}
+
+void rust_helper_block_throttle_bio_io_error(struct bio *bio)
+{
+	bio_io_error(bio);
+}
+
+void rust_helper_block_throttle_submit_bio(struct bio *bio)
+{
+	submit_bio_noacct_nocheck(bio, false);
+}
+
+void rust_helper_block_throttle_plug_start(struct blk_plug *plug)
+{
+	blk_start_plug(plug);
+}
+
+void rust_helper_block_throttle_plug_finish(struct blk_plug *plug)
+{
+	blk_finish_plug(plug);
+}
+
+unsigned long rust_helper_block_throttle_jiffies_now(void)
+{
+	return jiffies;
+}
+
+bool rust_helper_block_throttle_time_after(unsigned long left,
+					   unsigned long right)
+{
+	return time_after(left, right);
+}
+
+bool rust_helper_block_throttle_time_before(unsigned long left,
+					    unsigned long right)
+{
+	return time_before(left, right);
+}
+
+bool rust_helper_block_throttle_time_in_range(unsigned long now,
+					      unsigned long start,
+					      unsigned long end)
+{
+	return time_in_range(now, start, end);
+}
+
+unsigned long rust_helper_block_throttle_roundup(unsigned long value,
+						 unsigned long slice)
+{
+	return roundup(value, slice);
+}
+
+unsigned long rust_helper_block_throttle_rounddown(unsigned long value,
+						   unsigned long slice)
+{
+	return rounddown(value, slice);
+}
+
+unsigned int rust_helper_block_throttle_ilog2_u64(u64 value)
+{
+	return ilog2(value);
+}
+
+u64 rust_helper_block_throttle_mul_div_u64(u64 left, u64 right, u64 divisor)
+{
+	return mul_u64_u64_div_u64(left, right, divisor);
+}
+
+void rust_helper_block_throttle_warn_once(bool condition)
+{
+	WARN_ON_ONCE(condition);
+}
+
+void rust_helper_block_throttle_bug_if(bool condition)
+{
+	BUG_ON(condition);
+}
+
+void rust_helper_block_throttle_log_schedule_timer(
+	struct throtl_service_queue *sq, unsigned long expires)
+{
+	throtl_log(sq, "schedule timer. delay=%lu jiffies=%lu",
+		   expires - jiffies, jiffies);
+}
+
+void rust_helper_block_throttle_log_slice_new_credit(struct throtl_grp *tg,
+						     bool rw,
+						     unsigned long start)
+{
+	throtl_log(&tg->service_queue,
+		   "[%c] new slice with credit start=%lu end=%lu jiffies=%lu",
+		   rw == READ ? 'R' : 'W', tg->slice_start[rw],
+		   tg->slice_end[rw], jiffies);
+}
+
+void rust_helper_block_throttle_log_slice_new(struct throtl_grp *tg, bool rw)
+{
+	throtl_log(&tg->service_queue,
+		   "[%c] new slice start=%lu end=%lu jiffies=%lu",
+		   rw == READ ? 'R' : 'W', tg->slice_start[rw],
+		   tg->slice_end[rw], jiffies);
+}
+
+void rust_helper_block_throttle_log_slice_extend(struct throtl_grp *tg, bool rw)
+{
+	throtl_log(&tg->service_queue,
+		   "[%c] extend slice start=%lu end=%lu jiffies=%lu",
+		   rw == READ ? 'R' : 'W', tg->slice_start[rw],
+		   tg->slice_end[rw], jiffies);
+}
+
+void rust_helper_block_throttle_log_slice_trim(struct throtl_grp *tg, bool rw,
+					       unsigned long time_elapsed,
+					       long long bytes_trim,
+					       int io_trim)
+{
+	throtl_log(
+		&tg->service_queue,
+		"[%c] trim slice nr=%lu bytes=%lld io=%d start=%lu end=%lu jiffies=%lu",
+		rw == READ ? 'R' : 'W', time_elapsed / DFL_THROTL_SLICE,
+		bytes_trim, io_trim, tg->slice_start[rw], tg->slice_end[rw],
+		jiffies);
+}
+
+void rust_helper_block_throttle_log_carryover(struct throtl_grp *tg,
+					      long long read_bytes,
+					      long long write_bytes,
+					      int read_ios, int write_ios)
+{
+	throtl_log(&tg->service_queue, "tg_update_carryover: %lld %lld %d %d\n",
+		   read_bytes, write_bytes, read_ios, write_ios);
+}
+
+void rust_helper_block_throttle_log_limit_change(struct throtl_grp *tg)
+{
+	struct blkcg_gq *blkg = tg_to_blkg(tg);
+	bool dfl = cgroup_subsys_on_dfl(io_cgrp_subsys) && !blkg->parent;
+
+	throtl_log(&tg->service_queue,
+		   "limit change rbps=%llu wbps=%llu riops=%u wiops=%u",
+		   dfl ? U64_MAX : tg->bps[READ],
+		   dfl ? U64_MAX : tg->bps[WRITE],
+		   dfl ? UINT_MAX : tg->iops[READ],
+		   dfl ? UINT_MAX : tg->iops[WRITE]);
+}
+
+void rust_helper_block_throttle_log_bio_limited(struct throtl_service_queue *sq,
+						struct throtl_grp *tg, bool rw,
+						struct bio *bio)
+{
+	struct blkcg_gq *blkg = tg_to_blkg(tg);
+	bool dfl = cgroup_subsys_on_dfl(io_cgrp_subsys) && !blkg->parent;
+
+	throtl_log(
+		sq,
+		"[%c] bio. bdisp=%llu sz=%u bps=%llu iodisp=%u iops=%u queued=%d/%d",
+		rw == READ ? 'R' : 'W', tg->bytes_disp[rw],
+		bio->bi_iter.bi_size, dfl ? U64_MAX : tg->bps[rw],
+		tg->io_disp[rw], dfl ? UINT_MAX : tg->iops[rw],
+		sq->nr_queued_bps[READ] + sq->nr_queued_iops[READ],
+		sq->nr_queued_bps[WRITE] + sq->nr_queued_iops[WRITE]);
+}
+
+void rust_helper_block_throttle_log_dispatch(struct throtl_service_queue *sq)
+{
+	unsigned int bio_cnt_r =
+		sq->nr_queued_bps[READ] + sq->nr_queued_iops[READ];
+	unsigned int bio_cnt_w =
+		sq->nr_queued_bps[WRITE] + sq->nr_queued_iops[WRITE];
+
+	throtl_log(sq, "dispatch nr_queued=%u read=%u write=%u",
+		   bio_cnt_r + bio_cnt_w, bio_cnt_r, bio_cnt_w);
+}
+
+void rust_helper_block_throttle_log_dispatched(struct throtl_service_queue *sq,
+					       int count)
+{
+	throtl_log(sq, "bios disp=%u", count);
+}
+
+#endif /* CONFIG_RUST_BLOCK_THROTTLE_STATE */
+
+#ifndef CONFIG_RUST_BLOCK_THROTTLE_STATE
 static inline unsigned int throtl_bio_data_size(struct bio *bio)
 {
 	/* assume it's one sector */
@@ -1230,6 +1783,7 @@ static void blk_throtl_dispatch_work_fn(struct work_struct *work)
 		blk_finish_plug(&plug);
 	}
 }
+#endif /* CONFIG_RUST_BLOCK_THROTTLE_STATE */
 
 static u64 tg_prfill_conf_u64(struct seq_file *sf, struct blkg_policy_data *pd,
 			      int off)
@@ -1267,6 +1821,7 @@ static int tg_print_conf_uint(struct seq_file *sf, void *v)
 	return 0;
 }
 
+#ifndef CONFIG_RUST_BLOCK_THROTTLE_STATE
 static void tg_conf_updated(struct throtl_grp *tg, bool global)
 {
 	struct throtl_service_queue *sq = &tg->service_queue;
@@ -1314,7 +1869,9 @@ static void tg_conf_updated(struct throtl_grp *tg, bool global)
 		throtl_schedule_next_dispatch(sq->parent_sq, true);
 	}
 }
+#endif /* CONFIG_RUST_BLOCK_THROTTLE_STATE */
 
+#ifndef CONFIG_RUST_BLOCK_THROTTLE_STATE
 static int blk_throtl_init(struct gendisk *disk)
 {
 	struct request_queue *q = disk->queue;
@@ -1347,7 +1904,7 @@ static int blk_throtl_init(struct gendisk *disk)
 
 	return ret;
 }
-
+#endif /* CONFIG_RUST_BLOCK_THROTTLE_STATE */
 
 static ssize_t tg_set_conf(struct kernfs_open_file *of,
 			   char *buf, size_t nbytes, loff_t off, bool is_u64)
@@ -1629,6 +2186,7 @@ static struct cftype throtl_files[] = {
 	{ }	/* terminate */
 };
 
+#ifndef CONFIG_RUST_BLOCK_THROTTLE_STATE
 static void throtl_shutdown_wq(struct request_queue *q)
 {
 	struct throtl_data *td = q->td;
@@ -1671,6 +2229,7 @@ static void throtl_pd_offline(struct blkg_policy_data *pd)
 {
 	tg_flush_bios(pd_to_tg(pd));
 }
+#endif /* CONFIG_RUST_BLOCK_THROTTLE_STATE */
 
 struct blkcg_policy blkcg_policy_throtl = {
 	.dfl_cftypes		= throtl_files,
@@ -1683,6 +2242,7 @@ struct blkcg_policy blkcg_policy_throtl = {
 	.pd_free_fn		= throtl_pd_free,
 };
 
+#ifndef CONFIG_RUST_BLOCK_THROTTLE_STATE
 static void tg_cancel_writeback_bios(struct throtl_grp *tg,
 				      struct bio_list *cancel_bios)
 {
@@ -1898,6 +2458,7 @@ void blk_throtl_exit(struct gendisk *disk)
 	throtl_shutdown_wq(q);
 	kfree(q->td);
 }
+#endif /* CONFIG_RUST_BLOCK_THROTTLE_STATE */
 
 static int __init throtl_init(void)
 {

@@ -4725,6 +4725,7 @@ F:	Documentation/block/
 F:	Documentation/rust/native-bio-block-lifecycle.rst
 F:	Documentation/rust/native-wave7-blk-mq-request-state.rst
 F:	Documentation/rust/native-wave7-blk-mq-scheduler-state.rst
+F:	Documentation/rust/native-wave7-block-throttle-state.rst
 F:	Documentation/rust/native-wave7-elevator-switch-state.rst
 F:	Documentation/rust/native-wave7-request-timeout-state.rst
 F:	block/
@@ -4736,6 +4737,7 @@ F:	include/linux/blk-mq-scheduler-state-rust.h
 F:	include/linux/elevator-switch-state-rust.h
 F:	include/linux/request-timeout-state-rust.h
 F:	include/linux/blk*
+F:	include/linux/block-throttle-state-rust.h
 F:	include/uapi/linux/blk*
 F:	include/uapi/linux/ioprio.h
 F:	kernel/trace/blktrace.c
@@ -4743,11 +4745,13 @@ F:	lib/sbitmap.c
 F:	lib/tests/bio_block_lifecycle_kunit.c
 F:	lib/tests/test_blk_mq_request_state.c
 F:	lib/tests/test_blk_mq_scheduler_state.c
+F:	lib/tests/test_block_throttle_state.c
 F:	lib/tests/test_elevator_switch_state.c
 F:	lib/tests/test_request_timeout_state.c
 F:	rust/kernel/bio_block_lifecycle.rs
 F:	rust/kernel/blk_mq_request_state.rs
 F:	rust/kernel/blk_mq_scheduler_state.rs
+F:	rust/kernel/block_throttle_state.rs
 F:	rust/kernel/elevator_switch_state.rs
 F:	rust/kernel/request_timeout_state.rs
 
@@ -24795,6 +24799,7 @@ F:	Documentation/rust/native-wave6-writeback-io-state.rst
 F:	Documentation/rust/native-wave6-zone-watermark-state.rst
 F:	Documentation/rust/native-wave7-blk-mq-request-state.rst
 F:	Documentation/rust/native-wave7-blk-mq-scheduler-state.rst
+F:	Documentation/rust/native-wave7-block-throttle-state.rst
 F:	Documentation/rust/native-wave7-elevator-switch-state.rst
 F:	Documentation/rust/native-wave7-request-timeout-state.rst
 F:	Documentation/rust/native-wave7-cgroup-release-state.rst
@@ -24844,6 +24849,7 @@ F:	include/linux/blk-mq-scheduler-state-rust.h
 F:	include/linux/elevator-switch-state-rust.h
 F:	include/linux/request-timeout-state-rust.h
 F:	include/linux/blk-mq-tag-state-rust.h
+F:	include/linux/block-throttle-state-rust.h
 F:	include/linux/btree-rust.h
 F:	include/linux/buddy-block-selection-state-rust.h
 F:	include/linux/bus-rust.h
@@ -25022,6 +25028,7 @@ F:	lib/tests/ipv4_route_lookup_state_kunit.c
 F:	lib/tests/ipv6_route_lookup_state_kunit.c
 F:	lib/tests/test_blk_mq_request_state.c
 F:	lib/tests/test_blk_mq_scheduler_state.c
+F:	lib/tests/test_block_throttle_state.c
 F:	lib/tests/test_elevator_switch_state.c
 F:	lib/tests/test_request_timeout_state.c
 F:	lib/tests/netfilter_conntrack_state_kunit.c
@@ -25178,6 +25185,7 @@ F:	rust/kernel/blk_mq_scheduler_state.rs
 F:	rust/kernel/elevator_switch_state.rs
 F:	rust/kernel/request_timeout_state.rs
 F:	rust/kernel/blk_mq_tag_state.rs
+F:	rust/kernel/block_throttle_state.rs
 F:	rust/kernel/buddy_block_selection_state.rs
 F:	rust/kernel/btree.rs
 F:	rust/kernel/bus.rs

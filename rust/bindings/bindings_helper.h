@@ -80,6 +80,7 @@
 #include <linux/blk-mq-request-state-rust.h>
 #include <linux/blk-mq-scheduler-state-rust.h>
 #include <linux/request-timeout-state-rust.h>
+#include <linux/block-throttle-state-rust.h>
 #include <linux/blk-merge-state-rust.h>
 #include <linux/elevator-switch-state-rust.h>
 #include <linux/pageblock-migratetype-state-rust.h>
@@ -118,6 +119,9 @@
 #include "../../block/blk-mq-sched.h"
 #include "../../block/blk-mq-debugfs.h"
 #include "../../block/elevator.h"
+#endif
+#ifdef CONFIG_RUST_BLOCK_THROTTLE_STATE
+#include "../../block/blk-throttle.h"
 #endif
 #include <linux/network-rx-dispatch-rust.h>
 #include <linux/network-tx-qdisc-rust.h>

@@ -55,6 +55,19 @@ struct throtl_service_queue {
 	struct timer_list	pending_timer;	/* fires on first_pending_disptime */
 };
 
+struct throtl_data {
+	/* service tree for active throtl groups */
+	struct throtl_service_queue service_queue;
+
+	struct request_queue *queue;
+
+	/* Total number of queued bios on READ and WRITE lists */
+	unsigned int nr_queued[2];
+
+	/* Work for dispatching throttled bios */
+	struct work_struct dispatch_work;
+};
+
 enum tg_state_flags {
 	THROTL_TG_PENDING		= 1 << 0,	/* on parent's pending tree */
 	THROTL_TG_WAS_EMPTY		= 1 << 1,	/* bio_lists[] became non-empty */

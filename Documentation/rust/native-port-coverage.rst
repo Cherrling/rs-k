@@ -15541,6 +15541,61 @@ Native request timeout state
   can clear the timeout guard too early, replace the rolling timer with a
   later deadline, or reverse deadline visibility and work publication.
 
+Native block throttle state
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-wave7-block-throttle-state`.
+
+  Rust directly defines ``throtl_pd_alloc()``, ``throtl_pd_init()``,
+  ``throtl_pd_online()``, ``throtl_pd_offline()``, ``throtl_pd_free()``,
+  ``tg_release()``, ``tg_update_carryover()``, ``tg_conf_updated()``,
+  ``blk_throtl_init()``, ``throtl_pending_timer_fn()``,
+  ``blk_throtl_dispatch_work_fn()``, ``blk_throtl_cancel_bios()``,
+  ``__blk_throtl_bio()``, and ``blk_throtl_exit()``. Rust owns group
+  allocation and rollback, lifecycle, inherited-rule state, carryover,
+  configuration updates, queue activation and teardown, hierarchical
+  service-tree order, BPS and IOPS charging, slice replenishment, dispatch
+  timing, timer and work progression, cancellation order, and final release.
+  C retains group, policy, service-queue, qnode, bio-list, queue, timer, work,
+  and reference layouts and list, tree, lock, RCU, timer, workqueue,
+  allocator, bio, time, arithmetic, and diagnostic primitives plus complete
+  fallback implementations. This package adds 86 narrow helpers and seven
+  Rust KUnit controls.
+
+  Native, KASAN Native, KCSAN, PREEMPT_RT, and Production Rust objects define
+  all fourteen production entries. Their C objects define none of the entries
+  and retain exactly 86 helpers. Fallback, non-direct KASAN, and C-only retain
+  all fourteen complete implementations and no helper or control. C-only has
+  no Rust migration object. Every entry, helper, and control remains
+  unexported.
+
+  Test: Eight final ``LLVM=1 W=1`` builds pass without compiler diagnostics in
+  changed files. Native, KASAN Native, KCSAN, and PREEMPT_RT pass all ten
+  cases at SMP1 and SMP4. Auxiliary Fallback, C-only, and KASAN test trees pass
+  all six common cases at SMP1 and SMP4. The 14 focused runs select 116 cases,
+  pass 109 cases, and skip seven expected SMP1 concurrency cases. All 16
+  startup checks reach only the expected missing-root panic. Adjacent
+  ``elevator_switch_state``, ``blk_mq_scheduler_state``,
+  ``blk_mq_request_timeout_state``, ``blk_mq_request_state``, and
+  ``block_request_queue_state`` suites pass 16 of 16, 12 of 12, 10 of 10,
+  8 of 8, and 4 of 4 cases. KASAN, KASAN Native, and the KASAN test tree pass
+  strict 2048-byte frame checks with eight byte-identical objects. The object
+  audit confirms 112 production-entry instances with 14564 combined
+  disassembled instructions, 430 helper instances with 10760 instructions,
+  and 28 isolated control instances with 485 instructions. Formal
+  ``vmlinux.symvers`` files retain no selected package export. External-module
+  probes reject all entries, helpers, and controls. Clippy, Rustdoc, focused
+  Sphinx, strict checkpatch, ``git diff --check``, and seven negative package
+  gates pass.
+
+  Risk: A lifecycle defect can leak a qnode reference, free a group before
+  its timer stops, or reuse throttle data after activation failure. A tree or
+  queue defect can break round-robin fairness, dispatch the wrong direction,
+  or corrupt the pending tree. A rate defect can apply the wrong carryover
+  sign, mismatch overflow semantics, overcharge a limit, or resume too early.
+  A cancellation or helper defect can release a bio before removal, move
+  policy into C, or expose an unexported symbol.
+
 Pending inventory
 -----------------
 

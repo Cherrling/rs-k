@@ -5454,3 +5454,83 @@ exactly 52 helpers in C, retain complete Fallback, non-direct KASAN, and
 C-only implementations, and pass the symbol, disassembly, focused, fallback,
 adjacent, documentation, lint, startup, byte-comparison, external-module, and
 package gates.
+
+Native block throttle state
+---------------------------
+
+:doc:`native-wave7-block-throttle-state` directly defines
+``throtl_pd_alloc()``, ``throtl_pd_init()``, ``throtl_pd_online()``,
+``throtl_pd_offline()``, ``throtl_pd_free()``, ``tg_release()``,
+``tg_update_carryover()``, ``tg_conf_updated()``, ``blk_throtl_init()``,
+``throtl_pending_timer_fn()``, ``blk_throtl_dispatch_work_fn()``,
+``blk_throtl_cancel_bios()``, ``__blk_throtl_bio()``, and
+``blk_throtl_exit()``.
+
+Rust owns throttle-group allocation, rollback, lifecycle, online and offline
+state, carryover signs, configuration publication, queue activation and
+teardown, hierarchical service-tree order, BPS and IOPS charging, slice
+replenishment, dispatch timing, cancellation order, timer and work
+publication, and final release. All fourteen entries remain unexported.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - Throttle group, policy, service-queue, qnode, bio-list, queue, timer,
+       work, and reference layouts
+     - C shared kernel layouts and retained field operations
+     - These objects store policy data, rate limits, slices, nested service
+       queues, qnodes, bio lists, pending-tree nodes, timers, work, and queue
+       ownership. Rust needs them to preserve hierarchical throttle order.
+     - object audits, admission, carryover, lifecycle, cancellation,
+       concurrency, KASAN Native, KCSAN, PREEMPT_RT lockdep, startup, and
+       disassembly.
+   * - Allocation, list, tree, queue-reference, and cancellation primitives
+     - ``rust_helper_block_throttle_*`` helpers in
+       ``block/blk-throttle.c``
+     - Helpers retain allocation, statistics initialization and release,
+       qnode and bio-list operations, red-black insertion and removal, queue
+       references, queue-lock sections, descendant walks, and error
+       completion. Rust owns queue choice, insertion order, charging, tree
+       decisions, cancellation traversal, and rollback.
+     - BPS, IOPS, FIFO, cancellation, carryover, failure recovery, SMP4
+       workers, KASAN Native, KCSAN, and PREEMPT_RT lockdep.
+   * - Time, arithmetic, timer, workqueue, bio, plug, and diagnostic primitives
+     - ``rust_helper_block_throttle_*`` helpers in
+       ``block/blk-throttle.c``
+     - Helpers retain jiffies, wraparound comparisons, rounding, multiply and
+       divide behavior, timer state and update, work initialization and
+       publication, queue freeze and quiesce, bio flags and submission, and
+       trace diagnostics. Rust owns limits, slices, waits, dispatch policy,
+       timer selection, and teardown order.
+     - carryover, pending timer, work dispatch, failure recovery, trace
+       capture, KASAN, KCSAN, and PREEMPT_RT.
+   * - Complete C fallback, C-only bodies, export metadata, KUnit harness, and
+       isolation
+     - Complete C fallback and C-only bodies, fourteen unexported entries,
+       86 helpers, and seven Rust controls
+     - C retains complete fallback and C-only bodies with exactly 86 helpers.
+       Every production entry, helper, and control remains unexported.
+     - eight formal builds, three auxiliary test builds, focused KUnit,
+       fallback, adjacent block suites, startup, strict frames, object audits,
+       and module rejection probes.
+
+Risk: A lifecycle defect can retain a qnode reference, release a group before
+its timer stops, reuse throttle data after activation failure, or move work
+state under the wrong lock. A tree or queue defect can break round-robin
+fairness, dispatch from the wrong direction, or corrupt the pending tree. A
+rate defect can apply the wrong carryover sign, use mismatched overflow
+semantics, overcharge a limit, or resume too early. A helper or fallback
+defect can release a bio before removal, move policy into C, or expose an
+unexported boundary symbol.
+
+Exit condition: Remove a row when Rust can own its named layout, operation,
+or policy without an opaque C projection. This package exits only when
+Native, KASAN Native, KCSAN, PREEMPT_RT, and Production directly define all
+fourteen entries, retain exactly 86 helpers in each direct C class, preserve
+complete Fallback, non-direct KASAN, and C-only implementations, and pass the
+symbol, disassembly, focused, fallback, adjacent, documentation, lint,
+startup, strict-frame, external-module, and package gates.

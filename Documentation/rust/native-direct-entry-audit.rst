@@ -1553,3 +1553,32 @@ instructions, 260 helper definitions with 2905 combined instructions, and
 28 Rust KUnit control definitions with 473 combined instructions.
 Helper and control definitions remain isolated to the declared native
 classes, and every formal export class is preserved.
+
+Native block throttle state
+---------------------------
+
+:doc:`native-wave7-block-throttle-state` directly defines
+``throtl_pd_alloc()``, ``throtl_pd_init()``, ``throtl_pd_online()``,
+``throtl_pd_offline()``, ``throtl_pd_free()``, ``tg_release()``,
+``tg_update_carryover()``, ``tg_conf_updated()``, ``blk_throtl_init()``,
+``throtl_pending_timer_fn()``, ``blk_throtl_dispatch_work_fn()``,
+``blk_throtl_cancel_bios()``, ``__blk_throtl_bio()``, and
+``blk_throtl_exit()``.
+
+Rust owns throttle-group lifecycle, allocation rollback, inherited-rule
+publication, carryover, configuration updates, queue activation and teardown,
+service-tree order, BPS and IOPS charging, slice replenishment, dispatch
+timing, timer and work progression, cancellation order, and final release.
+C retains layouts, 86 narrow helpers, list, tree, lock, reference, timer,
+workqueue, allocator, bio, time, arithmetic, and diagnostic primitives,
+original export metadata, and complete fallback bodies.
+
+The Native, KASAN Native, KCSAN, PREEMPT_RT, and Production Rust objects
+define all fourteen production entries. Their C objects define none of the
+entries. Fallback, non-direct KASAN, and C-only retain all fourteen complete
+implementations. C-only has no Rust migration object. The object audit
+confirms 112 non-empty production-entry disassemblies with 14564 combined
+instructions, 430 helper definitions with 10760 combined instructions, and
+28 Rust KUnit control definitions with 485 combined instructions.
+Helper and control definitions remain isolated to the declared native
+classes, and every formal export class is preserved.
