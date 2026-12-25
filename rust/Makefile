@@ -4723,6 +4723,40 @@ rust_unexported_symbols += \
 	rust_firmware_load_state_test_trace_at \
 	rust_firmware_load_state_test_trace_count
 
+# Preserve the module-restricted GPL metadata of native attribute-group
+# entries.
+rust_c_gpl_exports += \
+	sysfs_create_group \
+	sysfs_create_groups \
+	sysfs_update_groups \
+	sysfs_update_group \
+	sysfs_remove_group \
+	sysfs_remove_groups \
+	sysfs_merge_group \
+	sysfs_unmerge_group \
+	device_add_groups \
+	device_remove_groups \
+	devm_device_add_group
+
+# Keep internal native attribute-group entries and controls unexported.
+rust_unexported_symbols += \
+	sysfs_remove_group_files \
+	sysfs_first_visible \
+	sysfs_create_group_files \
+	sysfs_internal_create_group \
+	sysfs_internal_create_groups \
+	device_add_attrs \
+	device_remove_attrs \
+	devm_attr_group_remove \
+	rust_device_attribute_group_state_test_reset \
+	rust_device_attribute_group_state_test_scope \
+	rust_device_attribute_group_state_test_capture \
+	rust_device_attribute_group_state_test_count \
+	rust_device_attribute_group_state_test_failure_count \
+	rust_device_attribute_group_state_test_fail_next \
+	rust_device_attribute_group_state_test_trace_count \
+	rust_device_attribute_group_state_test_trace_at
+
 # Keep native power-domain controls unexported.
 rust_unexported_symbols += \
 	rust_power_domain_state_add_device_locked \

@@ -14,11 +14,12 @@
 #include <linux/namei.h>
 #include <linux/err.h>
 #include <linux/fs.h>
+#include <linux/device-attribute-group-state-rust.h>
 #include "sysfs.h"
 
-
-static void remove_files(struct kernfs_node *parent,
-			 const struct attribute_group *grp)
+#ifndef CONFIG_RUST_DEVICE_ATTRIBUTE_GROUP_STATE
+void sysfs_remove_group_files(struct kobject *kobj, struct kernfs_node *parent,
+			      const struct attribute_group *grp)
 {
 	struct attribute *const *attr;
 	const struct bin_attribute *const *bin_attr;
@@ -31,7 +32,8 @@ static void remove_files(struct kernfs_node *parent,
 			kernfs_remove_by_name(parent, (*bin_attr)->attr.name);
 }
 
-static umode_t __first_visible(const struct attribute_group *grp, struct kobject *kobj)
+umode_t sysfs_first_visible(const struct attribute_group *grp,
+			    struct kobject *kobj)
 {
 	if (grp->attrs && grp->attrs[0] && grp->is_visible)
 		return grp->is_visible(kobj, grp->attrs[0], 0);
@@ -45,9 +47,9 @@ static umode_t __first_visible(const struct attribute_group *grp, struct kobject
 	return 0;
 }
 
-static int create_files(struct kernfs_node *parent, struct kobject *kobj,
-			kuid_t uid, kgid_t gid,
-			const struct attribute_group *grp, int update)
+int sysfs_create_group_files(struct kernfs_node *parent, struct kobject *kobj,
+			     kuid_t uid, kgid_t gid,
+			     const struct attribute_group *grp, int update)
 {
 	struct attribute *const *attr;
 	const struct bin_attribute *const *bin_attr;
@@ -85,7 +87,7 @@ static int create_files(struct kernfs_node *parent, struct kobject *kobj,
 				break;
 		}
 		if (error) {
-			remove_files(parent, grp);
+			sysfs_remove_group_files(kobj, parent, grp);
 			goto exit;
 		}
 	}
@@ -119,15 +121,14 @@ static int create_files(struct kernfs_node *parent, struct kobject *kobj,
 				break;
 		}
 		if (error)
-			remove_files(parent, grp);
+			sysfs_remove_group_files(kobj, parent, grp);
 	}
 exit:
 	return error;
 }
 
-
-static int internal_create_group(struct kobject *kobj, int update,
-				 const struct attribute_group *grp)
+int sysfs_internal_create_group(struct kobject *kobj, int update,
+				const struct attribute_group *grp)
 {
 	struct kernfs_node *kn;
 	kuid_t uid;
@@ -149,7 +150,7 @@ static int internal_create_group(struct kobject *kobj, int update,
 
 	kobject_get_ownership(kobj, &uid, &gid);
 	if (grp->name) {
-		umode_t mode = __first_visible(grp, kobj);
+		umode_t mode = sysfs_first_visible(grp, kobj);
 
 		if (mode & SYSFS_GROUP_INVISIBLE)
 			mode = 0;
@@ -186,7 +187,7 @@ static int internal_create_group(struct kobject *kobj, int update,
 	}
 
 	kernfs_get(kn);
-	error = create_files(kn, kobj, uid, gid, grp, update);
+	error = sysfs_create_group_files(kn, kobj, uid, gid, grp, update);
 	if (error) {
 		if (grp->name && !update)
 			kernfs_remove(kn);
@@ -198,6 +199,7 @@ static int internal_create_group(struct kobject *kobj, int update,
 
 	return error;
 }
+#endif /* !CONFIG_RUST_DEVICE_ATTRIBUTE_GROUP_STATE */
 
 /**
  * sysfs_create_group - given a directory kobject, create an attribute group
@@ -209,15 +211,18 @@ static int internal_create_group(struct kobject *kobj, int update,
  *
  * Returns 0 on success or error code on failure.
  */
+#ifndef CONFIG_RUST_DEVICE_ATTRIBUTE_GROUP_STATE
 int sysfs_create_group(struct kobject *kobj,
 		       const struct attribute_group *grp)
 {
-	return internal_create_group(kobj, 0, grp);
+	return sysfs_internal_create_group(kobj, 0, grp);
 }
+#endif
 EXPORT_SYMBOL_GPL(sysfs_create_group);
 
-static int internal_create_groups(struct kobject *kobj, int update,
-				  const struct attribute_group *const *groups)
+#ifndef CONFIG_RUST_DEVICE_ATTRIBUTE_GROUP_STATE
+int sysfs_internal_create_groups(struct kobject *kobj, int update,
+				 const struct attribute_group *const *groups)
 {
 	int error = 0;
 	int i;
@@ -226,7 +231,7 @@ static int internal_create_groups(struct kobject *kobj, int update,
 		return 0;
 
 	for (i = 0; groups[i]; i++) {
-		error = internal_create_group(kobj, update, groups[i]);
+		error = sysfs_internal_create_group(kobj, update, groups[i]);
 		if (error) {
 			while (--i >= 0)
 				sysfs_remove_group(kobj, groups[i]);
@@ -235,6 +240,7 @@ static int internal_create_groups(struct kobject *kobj, int update,
 	}
 	return error;
 }
+#endif /* !CONFIG_RUST_DEVICE_ATTRIBUTE_GROUP_STATE */
 
 /**
  * sysfs_create_groups - given a directory kobject, create a bunch of attribute groups
@@ -249,11 +255,13 @@ static int internal_create_groups(struct kobject *kobj, int update,
  *
  * Returns 0 on success or error code from sysfs_create_group on failure.
  */
+#ifndef CONFIG_RUST_DEVICE_ATTRIBUTE_GROUP_STATE
 int sysfs_create_groups(struct kobject *kobj,
 			const struct attribute_group *const *groups)
 {
-	return internal_create_groups(kobj, 0, groups);
+	return sysfs_internal_create_groups(kobj, 0, groups);
 }
+#endif
 EXPORT_SYMBOL_GPL(sysfs_create_groups);
 
 /**
@@ -267,11 +275,13 @@ EXPORT_SYMBOL_GPL(sysfs_create_groups);
  *
  * Returns 0 on success or error code from sysfs_update_group on failure.
  */
+#ifndef CONFIG_RUST_DEVICE_ATTRIBUTE_GROUP_STATE
 int sysfs_update_groups(struct kobject *kobj,
 			const struct attribute_group *const *groups)
 {
-	return internal_create_groups(kobj, 1, groups);
+	return sysfs_internal_create_groups(kobj, 1, groups);
 }
+#endif
 EXPORT_SYMBOL_GPL(sysfs_update_groups);
 
 /**
@@ -292,11 +302,13 @@ EXPORT_SYMBOL_GPL(sysfs_update_groups);
  *
  * Returns 0 on success or error code on failure.
  */
+#ifndef CONFIG_RUST_DEVICE_ATTRIBUTE_GROUP_STATE
 int sysfs_update_group(struct kobject *kobj,
 		       const struct attribute_group *grp)
 {
-	return internal_create_group(kobj, 1, grp);
+	return sysfs_internal_create_group(kobj, 1, grp);
 }
+#endif
 EXPORT_SYMBOL_GPL(sysfs_update_group);
 
 /**
@@ -307,6 +319,7 @@ EXPORT_SYMBOL_GPL(sysfs_update_group);
  * This function removes a group of attributes from a kobject.  The attributes
  * previously have to have been created for this group, otherwise it will fail.
  */
+#ifndef CONFIG_RUST_DEVICE_ATTRIBUTE_GROUP_STATE
 void sysfs_remove_group(struct kobject *kobj,
 			const struct attribute_group *grp)
 {
@@ -325,12 +338,13 @@ void sysfs_remove_group(struct kobject *kobj,
 		kernfs_get(kn);
 	}
 
-	remove_files(kn, grp);
+	sysfs_remove_group_files(kobj, kn, grp);
 	if (grp->name)
 		kernfs_remove(kn);
 
 	kernfs_put(kn);
 }
+#endif
 EXPORT_SYMBOL_GPL(sysfs_remove_group);
 
 /**
@@ -341,6 +355,7 @@ EXPORT_SYMBOL_GPL(sysfs_remove_group);
  *
  * If groups is not NULL, remove the specified groups from the kobject.
  */
+#ifndef CONFIG_RUST_DEVICE_ATTRIBUTE_GROUP_STATE
 void sysfs_remove_groups(struct kobject *kobj,
 			 const struct attribute_group *const *groups)
 {
@@ -351,6 +366,7 @@ void sysfs_remove_groups(struct kobject *kobj,
 	for (i = 0; groups[i]; i++)
 		sysfs_remove_group(kobj, groups[i]);
 }
+#endif
 EXPORT_SYMBOL_GPL(sysfs_remove_groups);
 
 /**
@@ -362,6 +378,7 @@ EXPORT_SYMBOL_GPL(sysfs_remove_groups);
  * NULL or any of the files already exist in that group, in which case none of
  * the new files are created.
  */
+#ifndef CONFIG_RUST_DEVICE_ATTRIBUTE_GROUP_STATE
 int sysfs_merge_group(struct kobject *kobj,
 		       const struct attribute_group *grp)
 {
@@ -389,6 +406,7 @@ int sysfs_merge_group(struct kobject *kobj,
 
 	return error;
 }
+#endif
 EXPORT_SYMBOL_GPL(sysfs_merge_group);
 
 /**
@@ -396,6 +414,7 @@ EXPORT_SYMBOL_GPL(sysfs_merge_group);
  * @kobj:	The kobject containing the group.
  * @grp:	The files to remove and the attribute group they belong to.
  */
+#ifndef CONFIG_RUST_DEVICE_ATTRIBUTE_GROUP_STATE
 void sysfs_unmerge_group(struct kobject *kobj,
 		       const struct attribute_group *grp)
 {
@@ -409,7 +428,192 @@ void sysfs_unmerge_group(struct kobject *kobj,
 		kernfs_put(parent);
 	}
 }
+#endif
 EXPORT_SYMBOL_GPL(sysfs_unmerge_group);
+
+#ifdef CONFIG_RUST_DEVICE_ATTRIBUTE_GROUP_STATE
+const char *
+rust_helper_device_attr_group_name(const struct attribute_group *grp)
+{
+	return grp->name;
+}
+
+bool rust_helper_device_attr_group_has_attrs(const struct attribute_group *grp)
+{
+	return grp && grp->attrs;
+}
+
+const struct attribute *const *
+rust_helper_device_attr_group_attrs(const struct attribute_group *grp)
+{
+	return (const struct attribute *const *)grp->attrs;
+}
+
+bool rust_helper_device_attr_group_has_bin_attrs(
+	const struct attribute_group *grp)
+{
+	return grp && grp->bin_attrs;
+}
+
+const struct bin_attribute *const *
+rust_helper_device_attr_group_bin_attrs(const struct attribute_group *grp)
+{
+	return grp->bin_attrs;
+}
+
+const char *
+rust_helper_device_attr_group_attr_name(const struct attribute *attr)
+{
+	return attr->name;
+}
+
+umode_t rust_helper_device_attr_group_attr_mode(const struct attribute *attr)
+{
+	return attr->mode;
+}
+
+const char *
+rust_helper_device_attr_group_bin_name(const struct bin_attribute *battr)
+{
+	return battr->attr.name;
+}
+
+umode_t
+rust_helper_device_attr_group_bin_mode(const struct bin_attribute *battr)
+{
+	return battr->attr.mode;
+}
+
+size_t
+rust_helper_device_attr_group_bin_attr_size(const struct bin_attribute *battr)
+{
+	return battr->size;
+}
+
+bool rust_helper_device_attr_group_has_visible(const struct attribute_group *grp)
+{
+	return grp->is_visible || grp->is_visible_const;
+}
+
+umode_t
+rust_helper_device_attr_group_call_visible(const struct attribute_group *grp,
+					   struct kobject *kobj,
+					   struct attribute *attr, int index)
+{
+	if (grp->is_visible)
+		return grp->is_visible(kobj, attr, index);
+	return grp->is_visible_const(kobj, attr, index);
+}
+
+bool rust_helper_device_attr_group_has_bin_visible(
+	const struct attribute_group *grp)
+{
+	return grp->is_bin_visible;
+}
+
+umode_t rust_helper_device_attr_group_call_bin_visible(
+	const struct attribute_group *grp, struct kobject *kobj,
+	const struct bin_attribute *battr, int index)
+{
+	return grp->is_bin_visible(kobj, battr, index);
+}
+
+bool rust_helper_device_attr_group_has_bin_size(
+	const struct attribute_group *grp)
+{
+	return grp->bin_size;
+}
+
+size_t rust_helper_device_attr_group_call_bin_size(
+	const struct attribute_group *grp, struct kobject *kobj,
+	const struct bin_attribute *battr, int index)
+{
+	return grp->bin_size(kobj, battr, index);
+}
+
+bool rust_helper_device_attr_group_warn_invalid_group(
+	const struct kobject *kobj, int update)
+{
+	return WARN_ON(!kobj || (!update && !kobj->sd));
+}
+
+void rust_helper_device_attr_group_warn_invalid_mode(const char *name,
+						     umode_t mode)
+{
+	WARN(mode & ~(SYSFS_PREALLOC | 0664),
+	     "Attribute %s: Invalid permissions 0%o\n", name, mode);
+}
+
+void rust_helper_device_attr_group_warn_duplicate(struct kernfs_node *parent,
+						  const char *name)
+{
+	sysfs_warn_dup(parent, name);
+}
+
+void rust_helper_device_attr_group_log_no_attrs(const struct kobject *kobj,
+						const char *name)
+{
+	pr_debug(
+		"sysfs: (bin_)attrs not set by subsystem for group: %s/%s, skipping\n",
+		kobject_name(kobj), name ?: "");
+}
+
+void rust_helper_device_attr_group_log_missing_node(const struct kobject *kobj,
+						    const char *name)
+{
+	pr_debug("attr grp %s/%s not created yet\n", kobject_name(kobj), name);
+}
+
+void rust_helper_device_attr_group_log_missing_group(const struct kobject *kobj,
+						     const char *name)
+{
+	pr_debug("sysfs group '%s' not found for kobject '%s'\n", name,
+		 kobject_name(kobj));
+}
+
+bool rust_helper_device_attr_group_is_error(const void *ptr)
+{
+	return IS_ERR(ptr);
+}
+
+long rust_helper_device_attr_group_ptr_error(const void *ptr)
+{
+	return PTR_ERR(ptr);
+}
+
+struct kernfs_node *
+rust_helper_device_attr_group_kobject_sd(struct kobject *kobj)
+{
+	return kobj ? kobj->sd : NULL;
+}
+
+void rust_helper_device_attr_group_get_ownership(struct kobject *kobj,
+						 kuid_t *uid, kgid_t *gid)
+{
+	kobject_get_ownership(kobj, uid, gid);
+}
+
+int rust_helper_device_attr_group_add_file(struct kernfs_node *parent,
+					   const struct attribute *attr,
+					   umode_t mode, kuid_t uid, kgid_t gid)
+{
+	return sysfs_add_file_mode_ns(parent, attr, mode, uid, gid, NULL);
+}
+
+int rust_helper_device_attr_group_add_bin_file(
+	struct kernfs_node *parent, const struct bin_attribute *battr,
+	umode_t mode, size_t size, kuid_t uid, kgid_t gid)
+{
+	return sysfs_add_bin_file_mode_ns(parent, battr, mode, size, uid, gid,
+					  NULL);
+}
+
+int rust_helper_device_attr_group_remove_by_name(struct kernfs_node *parent,
+						 const char *name)
+{
+	return kernfs_remove_by_name(parent, name);
+}
+#endif /* CONFIG_RUST_DEVICE_ATTRIBUTE_GROUP_STATE */
 
 /**
  * sysfs_add_link_to_group - add a symlink to an attribute group.

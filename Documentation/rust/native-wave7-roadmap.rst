@@ -438,7 +438,7 @@ firmware loading, device attribute groups, and asynchronous probe state.
      - Complete
    * - ``device-attribute-group-state``
      - Device attribute-group creation, visibility, and removal state
-     - Pending
+     - Complete
    * - ``driver-async-probe-state``
      - Asynchronous probe ownership, dependency, and completion state
      - Pending

@@ -12,6 +12,7 @@
 #include <linux/blkdev.h>
 #include <linux/cleanup.h>
 #include <linux/cpufreq.h>
+#include <linux/device-attribute-group-state-rust.h>
 #include <linux/device.h>
 #include <linux/device-link-state-rust.h>
 #include <linux/device-rust.h>
@@ -3140,18 +3141,22 @@ static ssize_t removable_show(struct device *dev, const struct device_attribute 
 }
 static const DEVICE_ATTR_RO(removable);
 
+#ifndef CONFIG_RUST_DEVICE_ATTRIBUTE_GROUP_STATE
 int device_add_groups(struct device *dev,
 		      const struct attribute_group *const *groups)
 {
 	return sysfs_create_groups(&dev->kobj, groups);
 }
+#endif
 EXPORT_SYMBOL_GPL(device_add_groups);
 
+#ifndef CONFIG_RUST_DEVICE_ATTRIBUTE_GROUP_STATE
 void device_remove_groups(struct device *dev,
 			  const struct attribute_group *const *groups)
 {
 	sysfs_remove_groups(&dev->kobj, groups);
 }
+#endif
 EXPORT_SYMBOL_GPL(device_remove_groups);
 
 union device_attr_group_devres {
@@ -3159,7 +3164,8 @@ union device_attr_group_devres {
 	const struct attribute_group **groups;
 };
 
-static void devm_attr_group_remove(struct device *dev, void *res)
+#ifndef CONFIG_RUST_DEVICE_ATTRIBUTE_GROUP_STATE
+void devm_attr_group_remove(struct device *dev, void *res)
 {
 	union device_attr_group_devres *devres = res;
 	const struct attribute_group *group = devres->group;
@@ -3198,9 +3204,11 @@ int devm_device_add_group(struct device *dev, const struct attribute_group *grp)
 	devres_add(dev, devres);
 	return 0;
 }
+#endif
 EXPORT_SYMBOL_GPL(devm_device_add_group);
 
-static int device_add_attrs(struct device *dev)
+#ifndef CONFIG_RUST_DEVICE_ATTRIBUTE_GROUP_STATE
+int device_add_attrs(struct device *dev)
 {
 	const struct class *class = dev->class;
 	const struct device_type *type = dev->type;
@@ -3267,7 +3275,7 @@ static int device_add_attrs(struct device *dev)
 	return error;
 }
 
-static void device_remove_attrs(struct device *dev)
+void device_remove_attrs(struct device *dev)
 {
 	const struct class *class = dev->class;
 	const struct device_type *type = dev->type;
@@ -3288,6 +3296,143 @@ static void device_remove_attrs(struct device *dev)
 	if (class)
 		device_remove_groups(dev, class->dev_groups);
 }
+#endif /* !CONFIG_RUST_DEVICE_ATTRIBUTE_GROUP_STATE */
+
+#ifdef CONFIG_RUST_DEVICE_ATTRIBUTE_GROUP_STATE
+const struct attribute_group *const *
+rust_helper_device_attr_group_class_groups(const struct device *dev)
+{
+	return dev->class ? dev->class->dev_groups : NULL;
+}
+
+const struct attribute_group *const *
+rust_helper_device_attr_group_type_groups(const struct device *dev)
+{
+	return (const struct attribute_group *const *)dev->type->groups;
+}
+
+const struct attribute_group *const *
+rust_helper_device_attr_group_dev_groups(const struct device *dev)
+{
+	return dev->groups;
+}
+
+bool rust_helper_device_attr_group_needs_online(const struct device *dev)
+{
+	return device_supports_offline((struct device *)dev) &&
+	       !dev_offline_disabled(dev);
+}
+
+bool rust_helper_device_attr_group_needs_waiting_supplier(
+	const struct device *dev)
+{
+	return fw_devlink_flags && !fw_devlink_is_permissive() && dev->fwnode;
+}
+
+bool rust_helper_device_attr_group_needs_removable(const struct device *dev)
+{
+	return dev_removable_is_valid((struct device *)dev);
+}
+
+bool rust_helper_device_attr_group_has_physical_location(
+	const struct device *dev)
+{
+	return dev->physical_location;
+}
+
+bool rust_helper_device_attr_group_add_physical_location(struct device *dev)
+{
+	return dev_add_physical_location(dev);
+}
+
+const struct attribute_group *
+rust_helper_device_attr_group_physical_location_group(void)
+{
+	return &dev_attr_physical_location_group;
+}
+
+void rust_helper_device_attr_group_free_physical_location(struct device *dev)
+{
+	kfree(dev->physical_location);
+}
+
+int rust_helper_device_attr_group_add_online_file(struct device *dev)
+{
+	return device_create_file(dev, &dev_attr_online);
+}
+
+void rust_helper_device_attr_group_remove_online_file(struct device *dev)
+{
+	device_remove_file(dev, &dev_attr_online);
+}
+
+int rust_helper_device_attr_group_add_waiting_file(struct device *dev)
+{
+	return device_create_file(dev, &dev_attr_waiting_for_supplier);
+}
+
+void rust_helper_device_attr_group_remove_waiting_file(struct device *dev)
+{
+	device_remove_file(dev, &dev_attr_waiting_for_supplier);
+}
+
+int rust_helper_device_attr_group_add_removable_file(struct device *dev)
+{
+	return device_create_file(dev, &dev_attr_removable);
+}
+
+void rust_helper_device_attr_group_remove_removable_file(struct device *dev)
+{
+	device_remove_file(dev, &dev_attr_removable);
+}
+
+void *rust_helper_device_attr_group_devres_alloc(
+	void (*release)(struct device *, void *))
+{
+	return devres_alloc(release, sizeof(union device_attr_group_devres),
+			    GFP_KERNEL);
+}
+
+void rust_helper_device_attr_group_devres_store_group(
+	void *devres, const struct attribute_group *grp)
+{
+	union device_attr_group_devres *group_devres = devres;
+
+	group_devres->group = grp;
+}
+
+const struct attribute_group *
+rust_helper_device_attr_group_devres_group(const void *devres)
+{
+	const union device_attr_group_devres *group_devres = devres;
+
+	return group_devres->group;
+}
+
+void rust_helper_device_attr_group_devres_add(struct device *dev, void *devres)
+{
+	devres_add(dev, devres);
+}
+
+void rust_helper_device_attr_group_devres_free(void *devres)
+{
+	devres_free(devres);
+}
+
+void rust_helper_device_attr_group_log_remove(const struct device *dev,
+					      const struct attribute_group *grp)
+{
+	dev_dbg((struct device *)dev, "%s: removing group %p\n",
+		"devm_attr_group_remove", grp);
+}
+#endif /* CONFIG_RUST_DEVICE_ATTRIBUTE_GROUP_STATE */
+
+#ifdef CONFIG_DEVICE_ATTRIBUTE_GROUP_STATE_KUNIT_TEST
+int device_attribute_group_state_test_release_devres(struct device *dev)
+{
+	return devres_release_all(dev);
+}
+#endif /* CONFIG_DEVICE_ATTRIBUTE_GROUP_STATE_KUNIT_TEST */
 
 static ssize_t dev_show(struct device *dev, const struct device_attribute *attr,
 			char *buf)
@@ -4384,16 +4529,6 @@ int rust_helper_device_add_class_symlinks(struct device *dev)
 void rust_helper_device_remove_class_symlinks(struct device *dev)
 {
 	device_remove_class_symlinks(dev);
-}
-
-int rust_helper_device_add_attrs(struct device *dev)
-{
-	return device_add_attrs(dev);
-}
-
-void rust_helper_device_remove_attrs(struct device *dev)
-{
-	device_remove_attrs(dev);
 }
 
 int rust_helper_device_dpm_sysfs_add(struct device *dev)

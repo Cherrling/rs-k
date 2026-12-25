@@ -1217,6 +1217,28 @@ config RUST_FIRMWARE_LOAD_STATE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_DEVICE_ATTRIBUTE_GROUP_STATE
+	bool "Rust implementation of device attribute-group state"
+	depends on RUST && SYSFS=y
+	default y
+	help
+	  Use Rust to directly define sysfs group creation, visibility,
+	  update, merge, rollback, and removal together with device attribute
+	  publication and managed-group release.
+
+	  Rust owns visibility callback selection, per-attribute admission,
+	  file creation and ordered rollback, named group directory
+	  publication and update, batch removal order, partial merge rollback,
+	  device class/type/device group order, special attribute admission,
+	  managed-device-resource ownership, and final release.
+
+	  C retains shared group, device, kobject, kernfs, and devres layouts,
+	  callback ABI, allocation, ownership, kernfs and file primitives,
+	  diagnostics, and complete fallback implementations.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_DEVICE_LINK_STATE
 	bool "Rust implementation of device-link state"
 	depends on RUST_DRIVER_PROBE_STATE

@@ -5774,6 +5774,86 @@ implementations, and pass the symbol, disassembly, focused, fallback,
 adjacent, documentation, lint, startup, strict-frame, external-module, and
 package gates.
 
+Native device attribute-group state
+-----------------------------------
+
+:doc:`native-wave7-device-attribute-group-state` directly defines 19 sysfs
+and device attribute-group entries. Rust owns visibility and admission,
+ordered file creation, update replacement, named directory publication,
+merge and batch rollback, device group and special attribute order, managed
+resource ownership, and final removal. Eleven public entries remain GPL-only.
+Eight internal entries remain unexported.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - Attribute, attribute-group, binary-attribute, kobject, kernfs, device,
+       devres, and callback layouts
+     - Shared C layouts and retained field-access helpers
+     - These objects hold visibility callback unions, attribute arrays,
+       directory and file nodes, device class and type lists, special
+       attribute descriptors, physical-location data, and devres callbacks.
+       Rust needs stable projections for order and rollback.
+     - creation, visibility, binary size, update, batch and merge rollback,
+       device order, managed release, SMP4 workers, KASAN Native, KCSAN,
+       PREEMPT_RT, and disassembly.
+   * - Group callback dispatch, ownership, sysfs-file and kernfs primitives,
+       and diagnostics
+     - ``rust_helper_device_attr_group_*`` helpers in
+       ``fs/sysfs/group.o``
+     - Helpers retain callback ABI selection, ownership lookup, regular and
+       binary creation, name removal, reference operations, duplicate notices,
+       permission validation, and debug formatting. Rust owns visibility,
+       admission, indexes, order, and rollback.
+     - visibility, const and binary callbacks, update, duplicate rejection,
+       all 19 failure gates, trace order, SMP4 workers, strict frames,
+       KASAN Native, KCSAN, and PREEMPT_RT.
+   * - Device predicates, special files, physical location, devres, and
+       logging
+     - ``rust_helper_device_attr_group_*`` helpers in
+       ``drivers/base/core.o`` and one KUnit-only devres bridge
+     - Helpers retain device group fields, online and removable predicates,
+       firmware-link supplier condition, special file creation and removal,
+       ACPI physical-location acquisition and free, devres allocation, pointer
+       storage, registration, allocation release, and diagnostics. Rust owns
+       order, partial rollback, resource ownership, and final release.
+     - device lifecycle, removable rollback, failure recovery, trace order,
+       adjacent driver-core suites, KASAN Native, KCSAN, PREEMPT_RT, and
+       strict frames.
+   * - Complete C fallback, C-only bodies, inline module wrappers, export
+       metadata, KUnit harness, and isolation
+     - Complete C bodies, 11 GPL-only entries, eight internal entries, 51
+       helpers, eight Rust controls, and one KUnit C bridge
+     - C retains complete implementations and the inline
+       ``device_add_group()`` and ``device_remove_group()`` module ABI
+       projections. All internal entries, helpers, controls, and the bridge
+       remain unexported.
+     - eight formal builds, three auxiliary tests, focused and fallback KUnit,
+       adjacent suites, startup, strict frames, object audits, export checks,
+       and module rejection probes.
+
+Risk: A visibility or callback-index defect can expose or omit the wrong
+attribute, create a hidden directory, or change permissions. An update or
+rollback defect can re-add before removal, retain files from a failed group or
+merge, remove preceding groups in source order, or leak directory references.
+A device defect can publish groups or special files in the wrong order, skip
+partial rollback, free physical-location data at the wrong point, publish a
+devres before creation succeeds, or skip final removal. A boundary defect can
+export an internal symbol, drop a GPL class, break the module inline wrapper,
+or move policy into C.
+
+Exit condition: Remove a row when Rust can own its layout projection operation
+or policy without an opaque C helper. This package exits only when Native,
+KASAN Native, KCSAN, PREEMPT_RT, and Production directly define all 19 entries,
+retain exactly 51 helpers, preserve 11 GPL-only and eight internal entry
+classes, retain complete Fallback, non-direct KASAN, and C-only
+implementations, and pass the focused, fallback, adjacent, diagnostic, startup,
+strict-frame, external-module, lint, documentation, and package gates.
+
 Native device uevent state
 --------------------------
 

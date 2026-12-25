@@ -34,8 +34,6 @@ int rust_helper_device_add_uevent_file(struct device *dev);
 void rust_helper_device_remove_uevent_file(struct device *dev);
 int rust_helper_device_add_class_symlinks(struct device *dev);
 void rust_helper_device_remove_class_symlinks(struct device *dev);
-int rust_helper_device_add_attrs(struct device *dev);
-void rust_helper_device_remove_attrs(struct device *dev);
 int rust_helper_device_dpm_sysfs_add(struct device *dev);
 void rust_helper_device_dpm_sysfs_remove(struct device *dev);
 void rust_helper_device_pm_add(struct device *dev);

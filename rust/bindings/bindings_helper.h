@@ -487,6 +487,7 @@
 #include "../../drivers/base/firmware_loader/fallback.h"
 #include "../../drivers/base/firmware_loader/sysfs.h"
 #include <linux/firmware-load-state-rust.h>
+#include <linux/device-attribute-group-state-rust.h>
 
 /*
  * The driver-core Rust code needs to know about some C driver-core private

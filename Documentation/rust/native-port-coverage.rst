@@ -15872,6 +15872,59 @@ Native firmware loader state
   boundary defect can expose a private symbol, omit a complete C fallback
   body, or move policy into C.
 
+Native device attribute-group state
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-wave7-device-attribute-group-state`.
+
+  Rust directly defines 19 sysfs and device attribute-group entries. Rust
+  owns visibility selection, regular and binary admission, permission
+  masking, ordered file creation, update replacement, named directory
+  publication and removal, batch and merge rollback, device group and special
+  attribute order, managed-resource ownership, and final release. C retains
+  shared layouts and callback ABI, ownership lookup, kernfs and sysfs file
+  primitives, allocation and references, ACPI physical-location acquisition,
+  diagnostics, and complete fallback implementations. This package adds 51
+  narrow helpers, eight Rust KUnit controls, and one unexported KUnit-only C
+  bridge.
+
+  Native, KASAN Native, KCSAN, PREEMPT_RT, and Production Rust objects define
+  all 19 entries. Their C objects define none of the entries and retain
+  exactly 51 helpers. Fallback, non-direct KASAN, and C-only retain all 19
+  complete implementations and no helper, control, or KUnit bridge. C-only
+  has no Rust migration object. Eleven public entries remain GPL-only. Eight
+  internal entries, 51 helpers, eight controls, and the bridge remain
+  unexported.
+
+  Test: Eight final ``LLVM=1 W=1`` builds pass without compiler diagnostics.
+  Native, KASAN Native, KCSAN, and PREEMPT_RT pass ten cases at SMP4 and nine
+  cases with one expected skip at SMP1. Auxiliary Fallback, C-only, and KASAN
+  test trees pass eight cases at SMP4 and seven cases with one expected skip
+  at SMP1. The 14 focused runs select 128 cases, pass 121, and skip the seven
+  expected SMP1 concurrency cases. All 16 startup checks reach only the
+  expected missing-root panic. Adjacent driver-core, sysfs, PM runtime,
+  devres, QoS, and device uevent suites pass 70 cases. Strict 2048-byte
+  stack-frame checks pass and restored objects match their baselines byte for
+  byte. The object audit confirms 209 entry instances with 17085
+  instructions, 255 helper instances with 2019 instructions, 32 isolated
+  control instances with 286 instructions, and seven KUnit-only C bridge
+  instances with 22 instructions. Every formal ``vmlinux.symvers`` preserves
+  eleven GPL-only exports and no internal package export. Thirty
+  external-module probes preserve those classes, allow GPL modules to resolve
+  all 11 public entries, reject proprietary use, and reject all eight
+  internal entries, 51 helpers, eight controls, and one bridge. Clippy,
+  Rustdoc, focused Sphinx, strict checkpatch, ``git diff --check``, and seven
+  negative package gates pass.
+
+  Risk: A visibility, callback-index, update, or permission defect can expose
+  or omit the wrong file or directory. An order or rollback defect can leave
+  a partial group, retain a merged file, remove a preceding group in the
+  wrong order, leak a kernfs reference, publish device type groups before
+  class groups, remove a special file that was never added, or leak or
+  double-free physical-location and devres state. A boundary defect can
+  export an internal symbol, drop a GPL class, break the inline module
+  wrapper, or leave C fallback incomplete.
+
 Pending inventory
 -----------------
 

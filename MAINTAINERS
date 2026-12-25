@@ -8025,6 +8025,7 @@ F:	Documentation/core-api/kobject.rst
 F:	Documentation/driver-api/driver-model/
 F:	Documentation/rust/native-wave5-block-request-queue-state.rst
 F:	Documentation/rust/native-wave5-devres-resource-state.rst
+F:	Documentation/rust/native-wave7-device-attribute-group-state.rst
 F:	Documentation/rust/native-wave7-device-uevent-state.rst
 F:	Documentation/rust/native-wave7-firmware-load-state.rst
 F:	drivers/base/
@@ -8034,6 +8035,7 @@ F:	fs/sysfs/
 F:	include/linux/block-request-queue-state-rust.h
 F:	include/linux/device/
 F:	include/linux/debugfs.h
+F:	include/linux/device-attribute-group-state-rust.h
 F:	include/linux/device-uevent-state-rust.h
 F:	include/linux/device.h
 F:	include/linux/devres-resource-state-rust.h
@@ -8047,6 +8049,7 @@ F:	include/linux/sysfs.h
 F:	kernel/ksysfs.c
 F:	lib/kobj*
 F:	lib/tests/test_block_request_queue_state.c
+F:	lib/tests/test_device_attribute_group_state.c
 F:	lib/tests/test_device_uevent_state.c
 F:	lib/tests/test_firmware_load_state.c
 F:	rust/kernel/block_request_queue_state.rs
@@ -8054,6 +8057,7 @@ F:	rust/kernel/debugfs.rs
 F:	rust/kernel/debugfs/
 F:	rust/kernel/device.rs
 F:	rust/kernel/device/
+F:	rust/kernel/device_attribute_group_state.rs
 F:	rust/kernel/device_id.rs
 F:	rust/kernel/device_uevent_state.rs
 F:	rust/kernel/devres.rs

@@ -106,7 +106,7 @@ unsafe fn rollback_added_device(dev: *mut Device, parent: *mut Device, stage: Ad
     }
     if stage >= AddStage::Attrs {
         // SAFETY: Device attribute groups were created.
-        unsafe { bindings::rust_helper_device_remove_attrs(dev) };
+        unsafe { bindings::device_remove_attrs(dev) };
     }
     if stage >= AddStage::Symlinks {
         // SAFETY: Device class links were created.
@@ -231,10 +231,10 @@ unsafe fn add_device(dev: *mut Device) -> c_int {
     }
 
     // SAFETY: The device hierarchy and class links are registered.
-    error = unsafe { bindings::rust_helper_device_add_attrs(dev) };
+    error = unsafe { bindings::device_add_attrs(dev) };
     if error != 0 {
-        // SAFETY: Class symlinks are registered.
-        unsafe { rollback_added_device(dev, parent, AddStage::Symlinks) };
+        // SAFETY: Partial attributes require removal before continuing.
+        unsafe { rollback_added_device(dev, parent, AddStage::Attrs) };
         return error;
     }
 
@@ -464,7 +464,7 @@ unsafe extern "C" fn device_del(dev: *mut Device) {
     // still live at this point in teardown.
     unsafe {
         bindings::rust_helper_device_remove_uevent_file(dev);
-        bindings::rust_helper_device_remove_attrs(dev);
+        bindings::device_remove_attrs(dev);
         bindings::bus_remove_device(dev);
         bindings::rust_helper_device_pm_remove(dev);
         bindings::driver_deferred_probe_del(dev);

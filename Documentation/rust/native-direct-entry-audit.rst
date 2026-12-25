@@ -1763,3 +1763,42 @@ Twenty-four external-module probes across Native, Fallback, and Production
 reject both proprietary and GPL modules for every package entry, helper,
 control, and bridge. Every formal ``vmlinux.symvers`` contains no package
 export.
+
+Native device attribute-group state
+-----------------------------------
+
+:doc:`native-wave7-device-attribute-group-state` directly defines 19 sysfs
+and device attribute-group state entries. Rust owns visibility callback
+selection, attribute and binary admission, permission masking, ordered file
+creation, update replacement, named directory publication and removal, batch
+rollback, merge rollback, device group order, special attribute order,
+managed-resource ownership, and final release.
+
+C retains shared group, attribute, binary-attribute, kobject, kernfs, device,
+devres, and callback layouts. C also retains ownership lookup, kernfs and
+sysfs file primitives, allocation and reference operations, ACPI
+physical-location acquisition, diagnostics, and complete fallback bodies.
+
+The Native, KASAN Native, KCSAN, PREEMPT_RT, and Production Rust objects
+define all 19 entries. Their C objects define none of the entries and retain
+51 helpers: 29 in ``fs/sysfs/group.o`` and 22 in ``drivers/base/core.o``.
+Fallback, non-direct KASAN, and C-only retain all 19 complete implementations.
+C-only has no Rust migration object. All 11 public exports remain GPL-only.
+All eight internal entries, 51 helpers, eight Rust KUnit controls, and one
+KUnit-only C bridge remain unexported.
+
+The package preserves the header inline bodies of ``device_add_group()`` and
+``device_remove_group()`` as module ABI projections. They call the native
+group-list entries and do not own state.
+
+The object audit confirms 209 non-empty production-entry disassemblies with
+17085 instructions, 255 helper definitions with 2019 instructions, 32 Rust
+control definitions with 286 instructions, and seven KUnit-only C bridge
+definitions with 22 instructions. Helper, control, and bridge definitions
+remain isolated to the declared native, fallback-test, C-only-test, and
+KASAN-test classes.
+
+Thirty external-module probes across Native, Fallback, and Production allow
+GPL modules to resolve the 11 public entries, reject proprietary use, and
+reject both GPL and proprietary modules for the eight internal entries, 51
+helpers, eight controls, and one bridge.
