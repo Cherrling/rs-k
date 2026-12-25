@@ -259,7 +259,7 @@ cases with one expected skip at SMP1. The 14 focused runs select 128 cases,
 pass 121, and skip the seven expected SMP1 concurrency cases.
 
 All 16 startup checks reach only the expected missing-root panic. Adjacent
-driver-core, sysfs, PM runtime, devres, QoS, and device uevent suites pass 70
+driver-core, sysfs, PM runtime, devres, QoS, and device uevent suites pass 80
 cases. Strict 2048-byte stack-frame checks pass and restored objects match
 their baselines byte for byte. The object audit confirms 209 production-entry
 instances with 17085 instructions, 255 helper instances with 2019

@@ -443,7 +443,7 @@ firmware loading, device attribute groups, and asynchronous probe state.
      - Asynchronous probe ownership, dependency, and completion state
      - Complete
 
-The Stage L gate runs after all six packages complete.
+The integrated Stage L gate is recorded in :doc:`native-wave7-stage-l`.
 
 Optional packages
 -----------------
@@ -479,3 +479,6 @@ packages and stage gates complete.
 Only the 72 mandatory packages and 12 stage gates can complete the mandatory
 objective. Completion requires a Wave 7 report with zero failures and commits
 present on both ``master`` and ``rs``.
+
+The Wave 7 mandatory objective is complete.
+The optional package sequence may start with ``epoll-watch-state``.

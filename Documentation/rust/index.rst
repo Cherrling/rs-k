@@ -311,6 +311,7 @@ more details.
     native-wave7-firmware-load-state
     native-wave7-device-attribute-group-state
     native-wave7-driver-async-probe-state
+    native-wave7-stage-l
     native-wave7-ipv4-route-lookup-state
     native-wave7-ipv6-route-lookup-state
     native-wave7-gro-aggregate-state
