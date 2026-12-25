@@ -4104,6 +4104,29 @@ config RUST_EPOLL_WATCH_STATE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_USERMODE_HELPER_STATE
+	bool "Rust implementation of usermode-helper state"
+	depends on RUST
+	default y
+	help
+	  Use Rust to directly define usermode-helper setup, execution,
+	  asynchronous and synchronous thread callbacks, work dispatch,
+	  completion ownership, running-helper accounting, disable-depth
+	  transitions, read-lock waits, and capability-mask policy.
+
+	  Rust owns request construction, path admission, wait-mode
+	  selection, completion ownership, killable-wait recovery,
+	  disable publication and timeout rollback, read-lock retries,
+	  and capability intersection decisions.
+
+	  C retains request, credential, workqueue, task, completion, and
+	  sysctl layouts, allocator and callback ABI, thread and exec
+	  primitives, signal and credential boundaries, locks, wait queues,
+	  static-helper path configuration, and the complete fallback.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_IRQ_EVENT
 	bool "Rust implementation of IRQ event dispatch"
 	depends on RUST

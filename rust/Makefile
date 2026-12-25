@@ -4962,6 +4962,36 @@ rust_c_gpl_exports += \
 rust_c_gpl_exports += \
 	put_pid_ns
 
+# Preserve the ordinary export class of native usermode-helper entries.
+rust_non_gpl_exports += \
+	call_usermodehelper_setup \
+	call_usermodehelper_exec \
+	call_usermodehelper
+
+# Preserve the module-restricted GPL metadata of native usermode-helper
+# read-lock entries.
+rust_c_gpl_exports += \
+	usermodehelper_read_trylock \
+	usermodehelper_read_lock_wait \
+	usermodehelper_read_unlock
+
+# Keep internal native usermode-helper entries and controls unexported.
+rust_unexported_symbols += \
+	__usermodehelper_set_disable_depth \
+	__usermodehelper_disable \
+	helper_lock \
+	helper_unlock \
+	call_usermodehelper_freeinfo \
+	umh_complete \
+	call_usermodehelper_exec_async \
+	call_usermodehelper_exec_sync \
+	call_usermodehelper_exec_work \
+	proc_cap_handler \
+	rust_usermode_helper_state_test_reset \
+	rust_usermode_helper_state_test_count \
+	rust_usermode_helper_state_test_failure_count \
+	rust_usermode_helper_state_test_fail_next
+
 rust_exports = $(NM) -p --defined-only $(1) | awk '$$2~/(T|R|D|B)/ && $$3!~/__(pfx|cfi|odr_asan)/ { printf $(2),$$3 }'
 rust_auto_export_skip := $(rust_non_gpl_exports) $(rust_c_gpl_exports) \
 	$(rust_unexported_symbols)

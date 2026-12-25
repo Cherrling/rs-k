@@ -5999,6 +5999,23 @@ config EPOLL_WATCH_STATE_KUNIT_TEST
 
 	  If unsure, say N.
 
+config USERMODE_HELPER_STATE_KUNIT_TEST
+	bool "KUnit test for usermode-helper state" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit tests for usermode-helper setup,
+	  request validation, wait modes, work and thread dispatch,
+	  completion ownership, disable-depth publication and rollback,
+	  read-lock and freezer transitions, credential and exec failure
+	  recovery, capability-mask policy, failure injection, and
+	  four-worker concurrency.
+
+	  The behavior cases run with either the C implementation or the
+	  native Rust implementation selected.
+
+	  If unsure, say N.
+
 config NETWORK_RX_DISPATCH_KUNIT_TEST
 	bool "KUnit test for network receive dispatch" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y && NET

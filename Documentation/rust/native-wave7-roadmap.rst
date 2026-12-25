@@ -453,10 +453,13 @@ progress is ahead of the checkpoint schedule. They use the same direct-entry
 and validation rules. Each completed optional package is recorded in the
 coverage ledger before it enters the wave report.
 
-``epoll-watch-state`` is complete. Its evidence is recorded in
-:doc:`native-wave7-epoll-watch-state`.
+``epoll-watch-state`` is complete.
+Its evidence is recorded in :doc:`native-wave7-epoll-watch-state`.
 
-The next optional package is ``usermode-helper-state``.
+``usermode-helper-state`` is complete.
+Its evidence is recorded in :doc:`native-wave7-usermode-helper-state`.
+
+The next optional package is ``key-lifecycle-state``.
 
 1. ``epoll-watch-state``.
 2. ``usermode-helper-state``.

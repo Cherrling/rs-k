@@ -393,6 +393,8 @@ mod tasklet_lifecycle;
 mod eventpoll_ready_list;
 #[cfg(CONFIG_RUST_EPOLL_WATCH_STATE)]
 mod epoll_watch;
+#[cfg(CONFIG_RUST_USERMODE_HELPER_STATE)]
+mod usermode_helper_state;
 #[cfg(CONFIG_RUST_ITIMER)]
 mod itimer_core;
 #[cfg(CONFIG_RUST_TIMERFD_STATE)]

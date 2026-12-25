@@ -1870,3 +1870,38 @@ Twenty-four external-module probes across Native, Fallback, and Production
 reject both GPL and proprietary modules for the ten unexported entries, 61
 helpers, four controls, and one bridge. Every formal ``vmlinux.symvers``
 contains no package export.
+
+Native usermode-helper state
+----------------------------
+
+:doc:`native-wave7-usermode-helper-state` directly defines sixteen
+usermode-helper state entries. Rust owns request setup and static-path
+selection, null and empty path admission, running-helper admission and final
+release, disable-depth publication and timeout rollback, read-lock retry and
+timeout retention, wait-mode selection, completion ownership, killable
+recovery, work dispatch, synchronous process waiting, asynchronous signal,
+umask, nice, credential, init-callback, initramfs, exec, result, and exit
+order, final cleanup, and monotonic capability-mask intersection.
+
+C retains shared request, credential, workqueue, completion, rwsem,
+waitqueue, and sysctl layouts. C also retains allocation, callback ABI,
+workqueue, user-mode-thread, kernel-wait, signal-action, current-task,
+credential, initramfs, exec, exit, lock, waitqueue, scheduler, freezer,
+timeout, atomic, completion, memory-barrier, exchange, wakeup, sysctl
+parsing, capability-check, static-path, diagnostic, export, early-init
+registration, and complete fallback boundaries.
+
+The Native, KASAN Native, KCSAN, PREEMPT_RT, and Production Rust objects
+define all sixteen entries. Their C objects define none of the entries and
+retain exactly 58 helpers. Fallback, non-direct KASAN, and C-only retain all
+sixteen complete implementations and no helper, control, or KUnit bridge.
+C-only has no Rust migration object. Three public request entries are
+ordinary exports, three public read-lock entries are GPL-only, and ten
+internal entries remain unexported. ``init_umh_sysctls()`` remains an
+early-initcall registration adapter whose table handler is a direct Rust
+entry.
+
+The final object and external-module audits verify every direct definition,
+isolated helper, control, and bridge instance, the exact three ordinary and
+three GPL-only classes, and rejection of both module licenses for all ten
+internal entries, 58 helpers, four controls, and one bridge.

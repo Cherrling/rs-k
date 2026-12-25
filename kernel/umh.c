@@ -31,19 +31,23 @@
 
 #include <trace/events/module.h>
 
+#include <linux/usermode-helper-state-rust.h>
+
 static kernel_cap_t usermodehelper_bset = CAP_FULL_SET;
 static kernel_cap_t usermodehelper_inheritable = CAP_FULL_SET;
 static DEFINE_SPINLOCK(umh_sysctl_lock);
 static DECLARE_RWSEM(umhelper_sem);
 
-static void call_usermodehelper_freeinfo(struct subprocess_info *info)
+#ifndef CONFIG_RUST_USERMODE_HELPER_STATE
+
+static noinline void call_usermodehelper_freeinfo(struct subprocess_info *info)
 {
 	if (info->cleanup)
 		(*info->cleanup)(info);
 	kfree(info);
 }
 
-static void umh_complete(struct subprocess_info *sub_info)
+static noinline void umh_complete(struct subprocess_info *sub_info)
 {
 	struct completion *comp = xchg(&sub_info->complete, NULL);
 	/*
@@ -121,7 +125,8 @@ out:
 }
 
 /* Handles UMH_WAIT_PROC.  */
-static void call_usermodehelper_exec_sync(struct subprocess_info *sub_info)
+static noinline void
+call_usermodehelper_exec_sync(struct subprocess_info *sub_info)
 {
 	pid_t pid;
 
@@ -175,6 +180,8 @@ static void call_usermodehelper_exec_work(struct work_struct *work)
 	}
 }
 
+#endif /* !CONFIG_RUST_USERMODE_HELPER_STATE */
+
 /*
  * If set, call_usermodehelper_exec() will exit immediately returning -EBUSY
  * (used for preventing user land processes from being created after the user
@@ -204,6 +211,11 @@ static DECLARE_WAIT_QUEUE_HEAD(usermodehelper_disabled_waitq);
  */
 #define RUNNING_HELPERS_TIMEOUT	(5 * HZ)
 
+#ifdef CONFIG_USERMODE_HELPER_STATE_KUNIT_TEST
+static unsigned long umh_test_running_timeout = RUNNING_HELPERS_TIMEOUT;
+#endif
+
+#ifndef CONFIG_RUST_USERMODE_HELPER_STATE
 int usermodehelper_read_trylock(void)
 {
 	DEFINE_WAIT(wait);
@@ -232,8 +244,10 @@ int usermodehelper_read_trylock(void)
 	finish_wait(&usermodehelper_disabled_waitq, &wait);
 	return ret;
 }
+#endif
 EXPORT_SYMBOL_GPL(usermodehelper_read_trylock);
 
+#ifndef CONFIG_RUST_USERMODE_HELPER_STATE
 long usermodehelper_read_lock_wait(long timeout)
 {
 	DEFINE_WAIT(wait);
@@ -259,12 +273,15 @@ long usermodehelper_read_lock_wait(long timeout)
 	finish_wait(&usermodehelper_disabled_waitq, &wait);
 	return timeout;
 }
+#endif
 EXPORT_SYMBOL_GPL(usermodehelper_read_lock_wait);
 
+#ifndef CONFIG_RUST_USERMODE_HELPER_STATE
 void usermodehelper_read_unlock(void)
 {
 	up_read(&umhelper_sem);
 }
+#endif
 EXPORT_SYMBOL_GPL(usermodehelper_read_unlock);
 
 /**
@@ -274,6 +291,7 @@ EXPORT_SYMBOL_GPL(usermodehelper_read_unlock);
  * Change the value of usermodehelper_disabled (under umhelper_sem locked for
  * writing) and wakeup tasks waiting for it to change.
  */
+#ifndef CONFIG_RUST_USERMODE_HELPER_STATE
 void __usermodehelper_set_disable_depth(enum umh_disable_depth depth)
 {
 	down_write(&umhelper_sem);
@@ -315,17 +333,19 @@ int __usermodehelper_disable(enum umh_disable_depth depth)
 	return -EAGAIN;
 }
 
-static void helper_lock(void)
+static noinline void helper_lock(void)
 {
 	atomic_inc(&running_helpers);
 	smp_mb__after_atomic();
 }
 
-static void helper_unlock(void)
+static noinline void helper_unlock(void)
 {
 	if (atomic_dec_and_test(&running_helpers))
 		wake_up(&running_helpers_waitq);
 }
+
+#endif /* !CONFIG_RUST_USERMODE_HELPER_STATE */
 
 /**
  * call_usermodehelper_setup - prepare to call a usermode helper
@@ -350,6 +370,7 @@ static void helper_unlock(void)
  * Function must be runnable in either a process context or the
  * context in which call_usermodehelper_exec is called.
  */
+#ifndef CONFIG_RUST_USERMODE_HELPER_STATE
 struct subprocess_info *call_usermodehelper_setup(const char *path, char **argv,
 		char **envp, gfp_t gfp_mask,
 		int (*init)(struct subprocess_info *info, struct cred *new),
@@ -377,6 +398,7 @@ struct subprocess_info *call_usermodehelper_setup(const char *path, char **argv,
   out:
 	return sub_info;
 }
+#endif
 EXPORT_SYMBOL(call_usermodehelper_setup);
 
 /**
@@ -396,6 +418,7 @@ EXPORT_SYMBOL(call_usermodehelper_setup);
  * UMH_WAIT_* wait modes as STATIC_USERMODEHELPER_PATH="" turns all helpers
  * into a successful no-op.
  */
+#ifndef CONFIG_RUST_USERMODE_HELPER_STATE
 int call_usermodehelper_exec(struct subprocess_info *sub_info, int wait)
 {
 	unsigned int state = TASK_UNINTERRUPTIBLE;
@@ -462,6 +485,7 @@ unlock:
 	helper_unlock();
 	return retval;
 }
+#endif
 EXPORT_SYMBOL(call_usermodehelper_exec);
 
 /**
@@ -477,6 +501,7 @@ EXPORT_SYMBOL(call_usermodehelper_exec);
  * This function is the equivalent to use call_usermodehelper_setup() and
  * call_usermodehelper_exec().
  */
+#ifndef CONFIG_RUST_USERMODE_HELPER_STATE
 int call_usermodehelper(const char *path, char **argv, char **envp, int wait)
 {
 	struct subprocess_info *info;
@@ -489,9 +514,356 @@ int call_usermodehelper(const char *path, char **argv, char **envp, int wait)
 
 	return call_usermodehelper_exec(info, wait);
 }
+#endif
 EXPORT_SYMBOL(call_usermodehelper);
 
+#ifdef CONFIG_RUST_USERMODE_HELPER_STATE
+
+void rust_helper_umh_completion_init(struct completion *comp)
+{
+	init_completion(comp);
+}
+
+int rust_helper_umh_completion_wait(struct completion *comp, unsigned int state)
+{
+	return wait_for_completion_state(comp, state);
+}
+
+void rust_helper_umh_completion_complete(struct completion *comp)
+{
+	complete(comp);
+}
+
+struct subprocess_info *rust_helper_umh_alloc_info(gfp_t gfp_mask)
+{
+	return kzalloc_obj(struct subprocess_info, gfp_mask);
+}
+
+void rust_helper_umh_free_info(struct subprocess_info *info)
+{
+	kfree(info);
+}
+
+void rust_helper_umh_init_work(struct subprocess_info *info,
+			       void (*fn)(struct work_struct *))
+{
+	INIT_WORK(&info->work, fn);
+}
+
+void rust_helper_umh_set_path(struct subprocess_info *info, const char *path)
+{
+#ifdef CONFIG_STATIC_USERMODEHELPER
+	info->path = CONFIG_STATIC_USERMODEHELPER_PATH;
+#else
+	info->path = path;
+#endif
+}
+
+void rust_helper_umh_set_argv(struct subprocess_info *info, char **argv)
+{
+	info->argv = argv;
+}
+
+void rust_helper_umh_set_envp(struct subprocess_info *info, char **envp)
+{
+	info->envp = envp;
+}
+
+void rust_helper_umh_set_init(struct subprocess_info *info,
+			      int (*fn)(struct subprocess_info *info,
+					struct cred *new))
+{
+	info->init = fn;
+}
+
+void rust_helper_umh_set_cleanup(struct subprocess_info *info,
+				 void (*fn)(struct subprocess_info *info))
+{
+	info->cleanup = fn;
+}
+
+void rust_helper_umh_set_data(struct subprocess_info *info, void *data)
+{
+	info->data = data;
+}
+
+int rust_helper_umh_path_state(const struct subprocess_info *info)
+{
+	if (!info->path)
+		return UMH_PATH_NULL;
+	if (!info->path[0])
+		return UMH_PATH_EMPTY;
+	return UMH_PATH_SET;
+}
+
+void rust_helper_umh_set_complete(struct subprocess_info *info,
+				  struct completion *comp)
+{
+	info->complete = comp;
+}
+
+struct completion *rust_helper_umh_xchg_complete(struct subprocess_info *info,
+						 struct completion *comp)
+{
+	return xchg(&info->complete, comp);
+}
+
+int rust_helper_umh_get_wait(const struct subprocess_info *info)
+{
+	return info->wait;
+}
+
+void rust_helper_umh_set_wait(struct subprocess_info *info, int wait)
+{
+	info->wait = wait;
+}
+
+int rust_helper_umh_get_retval(const struct subprocess_info *info)
+{
+	return info->retval;
+}
+
+void rust_helper_umh_set_retval(struct subprocess_info *info, int retval)
+{
+	info->retval = retval;
+}
+
+int rust_helper_umh_invoke_init(struct subprocess_info *info, struct cred *new)
+{
+	if (!info->init)
+		return 0;
+	return info->init(info, new);
+}
+
+void rust_helper_umh_invoke_cleanup(struct subprocess_info *info)
+{
+	if (info->cleanup)
+		info->cleanup(info);
+}
+
+void rust_helper_umh_flush_signals_current(void)
+{
+	spin_lock_irq(&current->sighand->siglock);
+	flush_signal_handlers(current, 1);
+	spin_unlock_irq(&current->sighand->siglock);
+}
+
+void rust_helper_umh_set_current_umask(unsigned short umask)
+{
+	current->fs->umask = umask;
+}
+
+void rust_helper_umh_set_current_nice(int nice)
+{
+	set_user_nice(current, nice);
+}
+
+struct cred *rust_helper_umh_prepare_kernel_cred(void)
+{
+	return prepare_kernel_cred(current);
+}
+
+void rust_helper_umh_intersect_cred_caps(struct cred *new_cred)
+{
+	spin_lock(&umh_sysctl_lock);
+	new_cred->cap_bset =
+		cap_intersect(usermodehelper_bset, new_cred->cap_bset);
+	new_cred->cap_inheritable = cap_intersect(usermodehelper_inheritable,
+						  new_cred->cap_inheritable);
+	spin_unlock(&umh_sysctl_lock);
+}
+
+void rust_helper_umh_commit_creds(struct cred *new_cred)
+{
+	commit_creds(new_cred);
+}
+
+void rust_helper_umh_abort_creds(struct cred *new_cred)
+{
+	abort_creds(new_cred);
+}
+
+void rust_helper_umh_wait_for_initramfs(void)
+{
+	wait_for_initramfs();
+}
+
+int rust_helper_umh_kernel_execve(struct subprocess_info *info)
+{
+	return kernel_execve(info->path, (const char *const *)info->argv,
+			     (const char *const *)info->envp);
+}
+
+void __noreturn rust_helper_umh_do_exit(void)
+{
+	do_exit(0);
+}
+
+int rust_helper_umh_user_mode_thread(int (*fn)(void *), void *data,
+				     unsigned long flags)
+{
+	return user_mode_thread(fn, data, flags);
+}
+
+void rust_helper_umh_kernel_wait(int pid, int *retval)
+{
+	kernel_wait(pid, retval);
+}
+
+void rust_helper_umh_set_sigchld(bool ignore)
+{
+	if (ignore)
+		kernel_sigaction(SIGCHLD, SIG_IGN);
+	else
+		kernel_sigaction(SIGCHLD, SIG_DFL);
+}
+
+void rust_helper_umh_queue_work(struct subprocess_info *info)
+{
+	queue_work(system_dfl_wq, &info->work);
+}
+
+struct subprocess_info *rust_helper_umh_work_to_info(struct work_struct *work)
+{
+	return container_of(work, struct subprocess_info, work);
+}
+
+void rust_helper_umh_down_read_sem(void)
+{
+	down_read(&umhelper_sem);
+}
+
+void rust_helper_umh_up_read_sem(void)
+{
+	up_read(&umhelper_sem);
+}
+
+void rust_helper_umh_down_write_sem(void)
+{
+	down_write(&umhelper_sem);
+}
+
+void rust_helper_umh_up_write_sem(void)
+{
+	up_write(&umhelper_sem);
+}
+
+void rust_helper_umh_wait_init(wait_queue_entry_t *wait)
+{
+	init_wait_entry(wait, 0);
+}
+
+void rust_helper_umh_prepare_wait(wait_queue_entry_t *wait, unsigned int state)
+{
+	prepare_to_wait(&usermodehelper_disabled_waitq, wait, state);
+}
+
+void rust_helper_umh_finish_wait(wait_queue_entry_t *wait)
+{
+	finish_wait(&usermodehelper_disabled_waitq, wait);
+}
+
+void rust_helper_umh_schedule(void)
+{
+	schedule();
+}
+
+void rust_helper_umh_try_to_freeze(void)
+{
+	try_to_freeze();
+}
+
+long rust_helper_umh_schedule_timeout(long timeout)
+{
+	return schedule_timeout(timeout);
+}
+
+unsigned int rust_helper_umh_read_disable_depth(void)
+{
+	return usermodehelper_disabled;
+}
+
+void rust_helper_umh_set_disable_depth(unsigned int depth)
+{
+	usermodehelper_disabled = depth;
+}
+
+void rust_helper_umh_wake_disable_waiters(void)
+{
+	wake_up(&usermodehelper_disabled_waitq);
+}
+
+void rust_helper_umh_running_inc(void)
+{
+	atomic_inc(&running_helpers);
+	smp_mb__after_atomic();
+}
+
+bool rust_helper_umh_running_dec_and_test(void)
+{
+	return atomic_dec_and_test(&running_helpers);
+}
+
+void rust_helper_umh_wake_running_waiters(void)
+{
+	wake_up(&running_helpers_waitq);
+}
+
+long rust_helper_umh_wait_running_zero(void)
+{
+#ifdef CONFIG_USERMODE_HELPER_STATE_KUNIT_TEST
+	long timeout = umh_test_running_timeout;
+#else
+	long timeout = RUNNING_HELPERS_TIMEOUT;
+#endif
+
+	return wait_event_timeout(running_helpers_waitq,
+				  atomic_read(&running_helpers) == 0, timeout);
+}
+
+u64 rust_helper_umh_cap_read(kernel_cap_t *cap)
+{
+	u64 value;
+
+	spin_lock(&umh_sysctl_lock);
+	value = cap->val;
+	spin_unlock(&umh_sysctl_lock);
+	return value;
+}
+
+void rust_helper_umh_cap_intersect(kernel_cap_t *cap, u64 value)
+{
+	kernel_cap_t new_cap = { .val = value };
+
+	spin_lock(&umh_sysctl_lock);
+	*cap = cap_intersect(*cap, new_cap);
+	spin_unlock(&umh_sysctl_lock);
+}
+
+void *rust_helper_umh_ctl_table_data(const struct ctl_table *table)
+{
+	return table->data;
+}
+
+bool rust_helper_umh_capable_for_caps(void)
+{
+	return capable(CAP_SETPCAP) && capable(CAP_SYS_MODULE);
+}
+
+int rust_helper_umh_proc_doulongvec_data(const struct ctl_table *source,
+					 void *data, int write, void *buffer,
+					 size_t *lenp, loff_t *ppos)
+{
+	struct ctl_table copy = *source;
+
+	copy.data = data;
+	return proc_doulongvec_minmax(&copy, write, buffer, lenp, ppos);
+}
+
+#endif /* CONFIG_RUST_USERMODE_HELPER_STATE */
+
 #if defined(CONFIG_SYSCTL)
+#ifndef CONFIG_RUST_USERMODE_HELPER_STATE
 static int proc_cap_handler(const struct ctl_table *table, int write,
 			 void *buffer, size_t *lenp, loff_t *ppos)
 {
@@ -541,6 +913,7 @@ static int proc_cap_handler(const struct ctl_table *table, int write,
 
 	return 0;
 }
+#endif /* !CONFIG_RUST_USERMODE_HELPER_STATE */
 
 static const struct ctl_table usermodehelper_table[] = {
 	{
@@ -566,3 +939,129 @@ static int __init init_umh_sysctls(void)
 }
 early_initcall(init_umh_sysctls);
 #endif /* CONFIG_SYSCTL */
+
+#ifdef CONFIG_USERMODE_HELPER_STATE_KUNIT_TEST
+
+long usermode_helper_state_test_bridge(int command, unsigned long arg0,
+				       unsigned long arg1, unsigned long arg2)
+{
+#ifdef CONFIG_SYSCTL
+	struct umh_proc_call *call;
+#endif
+	kernel_cap_t *cap;
+	unsigned int depth;
+
+	switch (command) {
+	case UMH_TEST_BRIDGE_RESET:
+		down_write(&umhelper_sem);
+		usermodehelper_disabled = UMH_ENABLED;
+		up_write(&umhelper_sem);
+		atomic_set(&running_helpers, 0);
+		spin_lock(&umh_sysctl_lock);
+		usermodehelper_bset = CAP_FULL_SET;
+		usermodehelper_inheritable = CAP_FULL_SET;
+		spin_unlock(&umh_sysctl_lock);
+		umh_test_running_timeout = RUNNING_HELPERS_TIMEOUT;
+		return 0;
+	case UMH_TEST_BRIDGE_ENABLE:
+		down_write(&umhelper_sem);
+		usermodehelper_disabled = UMH_ENABLED;
+		up_write(&umhelper_sem);
+		wake_up(&usermodehelper_disabled_waitq);
+		return 0;
+	case UMH_TEST_BRIDGE_SET_DISABLED:
+		depth = arg0;
+		down_write(&umhelper_sem);
+		usermodehelper_disabled = depth;
+		up_write(&umhelper_sem);
+		wake_up(&usermodehelper_disabled_waitq);
+		return 0;
+	case UMH_TEST_BRIDGE_GET_DISABLED:
+		down_read(&umhelper_sem);
+		depth = usermodehelper_disabled;
+		up_read(&umhelper_sem);
+		return depth;
+	case UMH_TEST_BRIDGE_GET_RUNNING:
+		return atomic_read(&running_helpers);
+	case UMH_TEST_BRIDGE_SET_RUNNING:
+		atomic_set(&running_helpers, arg0);
+		return 0;
+	case UMH_TEST_BRIDGE_SET_TIMEOUT:
+		umh_test_running_timeout = arg0;
+		return 0;
+	case UMH_TEST_BRIDGE_HELPER_LOCK:
+		helper_lock();
+		return 0;
+	case UMH_TEST_BRIDGE_HELPER_UNLOCK:
+		helper_unlock();
+		return 0;
+	case UMH_TEST_BRIDGE_EXEC_WORK:
+		call_usermodehelper_exec_work(
+			&((struct subprocess_info *)arg0)->work);
+		return 0;
+	case UMH_TEST_BRIDGE_FREE_INFO:
+		call_usermodehelper_freeinfo((struct subprocess_info *)arg0);
+		return 0;
+#ifdef CONFIG_SYSCTL
+	case UMH_TEST_BRIDGE_CALL_BSET:
+	case UMH_TEST_BRIDGE_CALL_INHERITABLE:
+		call = (struct umh_proc_call *)arg0;
+		cap = command == UMH_TEST_BRIDGE_CALL_BSET ?
+			      &usermodehelper_bset :
+			      &usermodehelper_inheritable;
+		{
+			struct ctl_table table = {
+				.data = cap,
+				.maxlen = 2 * sizeof(unsigned long),
+				.mode = 0600,
+				.proc_handler = proc_cap_handler,
+			};
+
+			return proc_cap_handler(&table, call->write,
+						call->buffer, &call->len,
+						&call->pos);
+		}
+	case UMH_TEST_BRIDGE_GET_BSET:
+		spin_lock(&umh_sysctl_lock);
+		{
+			u64 value = usermodehelper_bset.val;
+
+			spin_unlock(&umh_sysctl_lock);
+			return value;
+		}
+	case UMH_TEST_BRIDGE_GET_INHERITABLE:
+		spin_lock(&umh_sysctl_lock);
+		{
+			u64 value = usermodehelper_inheritable.val;
+
+			spin_unlock(&umh_sysctl_lock);
+			return value;
+		}
+	case UMH_TEST_BRIDGE_SET_BSET:
+		spin_lock(&umh_sysctl_lock);
+		usermodehelper_bset.val = arg0;
+		spin_unlock(&umh_sysctl_lock);
+		return 0;
+	case UMH_TEST_BRIDGE_SET_INHERITABLE:
+		spin_lock(&umh_sysctl_lock);
+		usermodehelper_inheritable.val = arg0;
+		spin_unlock(&umh_sysctl_lock);
+		return 0;
+	case UMH_TEST_BRIDGE_CAN_WRITE_CAPS:
+		return capable(CAP_SETPCAP) && capable(CAP_SYS_MODULE);
+#else
+	case UMH_TEST_BRIDGE_CALL_BSET:
+	case UMH_TEST_BRIDGE_CALL_INHERITABLE:
+	case UMH_TEST_BRIDGE_GET_BSET:
+	case UMH_TEST_BRIDGE_GET_INHERITABLE:
+	case UMH_TEST_BRIDGE_SET_BSET:
+	case UMH_TEST_BRIDGE_SET_INHERITABLE:
+	case UMH_TEST_BRIDGE_CAN_WRITE_CAPS:
+		return -ENOSYS;
+#endif
+	default:
+		return -EINVAL;
+	}
+}
+
+#endif /* CONFIG_USERMODE_HELPER_STATE_KUNIT_TEST */

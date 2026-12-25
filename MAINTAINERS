@@ -24677,6 +24677,7 @@ F:	Documentation/rust/native-device.rst
 F:	Documentation/rust/native-driver.rst
 F:	Documentation/rust/native-eventpoll-ready-list.rst
 F:	Documentation/rust/native-wave7-epoll-watch-state.rst
+F:	Documentation/rust/native-wave7-usermode-helper-state.rst
 F:	Documentation/rust/native-execve-transition.rst
 F:	Documentation/rust/native-fair-dequeue-state.rst
 F:	Documentation/rust/native-fair-enqueue-state.rst
@@ -24937,6 +24938,7 @@ F:	include/linux/seccomp-filter-state-rust.h
 F:	include/linux/splice-pipe-state-rust.h
 F:	include/linux/unshare-setns-state-rust.h
 F:	include/linux/user-namespace-state-rust.h
+F:	include/linux/usermode-helper-state-rust.h
 F:	include/linux/wait-child-state-rust.h
 F:	include/linux/fd-file-rcu-rust.h
 F:	include/linux/futex-rust.h
@@ -25087,6 +25089,7 @@ F:	lib/tests/test_cgroup_exit_sequence.c
 F:	lib/tests/test_component_framework_state.c
 F:	lib/tests/dec_and_lock_kunit.c
 F:	lib/tests/epoll_watch_state_kunit.c
+F:	lib/tests/usermode_helper_state_kunit.c
 F:	lib/tests/eventpoll_ready_list_kunit.c
 F:	lib/tests/genradix_kunit.c
 F:	lib/tests/interval_tree_kunit.c
@@ -25268,6 +25271,7 @@ F:	rust/kernel/rseq_transition_state.rs
 F:	rust/kernel/splice_pipe_state.rs
 F:	rust/kernel/unshare_setns_state.rs
 F:	rust/kernel/user_namespace_state.rs
+F:	rust/kernel/usermode_helper_state.rs
 F:	rust/kernel/wait_child_state.rs
 F:	rust/kernel/fd_file_rcu_state.rs
 F:	rust/kernel/futex_wait_wake.rs

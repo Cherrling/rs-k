@@ -6165,3 +6165,88 @@ preserve all entries as unexported, retain complete Fallback, non-direct
 KASAN, and C-only implementations, and pass the focused, fallback, adjacent,
 failure, startup, strict-frame, external-module, lint, documentation, and
 package gates.
+
+Native usermode-helper state
+----------------------------
+
+:doc:`native-wave7-usermode-helper-state` directly defines sixteen
+usermode-helper setup, execution, dispatch, completion, disable-depth,
+read-lock, and capability-policy entries. Rust owns setup field order, path
+admission, running-helper accounting, disable publication and timeout
+rollback, read-lock retry and timeout retention, wait-mode and completion
+ownership, killable recovery, synchronous and asynchronous execution state,
+signal and credential ordering, final cleanup, and monotonic capability
+intersection. Three public entries remain ordinary exports, three public
+read-lock entries remain GPL-only, and ten internal entries remain
+unexported.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - Request, credential, workqueue, completion, rwsem, waitqueue, and
+       sysctl layouts
+     - Shared C layouts and retained field access
+     - These objects hold randomized-layout fields, completion ownership,
+       callback pointers, wait entries, running and disable state, capability
+       masks, worker links, and sysctl descriptions. Rust needs stable field
+       projection to preserve publication and release order.
+     - setup, execution wait modes, work completion, disable and read-lock,
+       capability policy, concurrency, KASAN Native, KCSAN, PREEMPT_RT
+       lockdep, startup, and disassembly.
+   * - Allocation, workqueue, thread, wait, credential, signal, exec, exit,
+       lock, completion, atomic, and wakeup primitives
+     - ``rust_helper_umh_*`` helpers in ``kernel/umh.c``
+     - Helpers retain allocation and deallocation, work initialization and
+       queueing, task creation and waiting, signal actions, current-task
+       updates, credential preparation, commit, abort, and intersection,
+       initramfs and exec, job exit, rwsem, wait queues, scheduling, freezer,
+       completion, atomic ordering, exchange, and wake operations. Rust owns
+       every admission, retry, rollback, publication, and lifetime decision.
+     - null and empty paths, setup and combined execution, all wait modes,
+       init and exec failure, killable recovery, disable timeout, freezer
+       wakeup, SMP4 workers, KASAN Native, KCSAN, and PREEMPT_RT.
+   * - Static-path policy, sysctl parsing, early-init registration, and KUnit
+       observation
+     - Static-path and sysctl helpers, ``init_umh_sysctls()``, and the
+       unexported KUnit bridge
+     - Helpers retain compile-time static-path selection, generic ctl-table
+       numeric parsing, and capability checks. Rust owns the capability
+       policy and intersection. ``init_umh_sysctls()`` only occupies the
+       early-initcall registration boundary, while the test bridge observes
+       exact retained state and invokes isolated work and lifecycle actions.
+     - empty-path recovery, sysctl read and monotonic write policy, failure
+       injection, trace order, strict frames, and cross-configuration KUnit.
+   * - Complete C fallback, C-only bodies, export metadata, helpers, controls,
+       and isolation
+     - Complete C bodies, three ordinary exports, three GPL-only exports, ten
+       internal entries, 58 helpers, four Rust controls, and one KUnit C
+       bridge
+     - C retains complete implementations and original export declarations.
+       Every internal entry, helper, Rust control, and bridge remains
+       unexported. Fallback, non-direct KASAN, and C-only retain complete
+       behavior with no native helper.
+     - eight formal builds, three auxiliary tests, focused and fallback KUnit,
+       adjacent suites, startup, strict frames, object audits, export checks,
+       and external-module probes.
+
+Risk: A disable or read-lock defect can publish without serialized ownership,
+admit helpers after disable, lose timeout remainder, omit a freezer point, or
+return with the wrong rwsem ownership. An execution defect can lose or
+double-free a request, hang killable recovery, dispatch the wrong wait mode,
+skip cleanup, invert SIGCHLD restoration, commit credentials after init
+failure, record the wrong process result, or bypass capability checks and
+monotonic intersection. A boundary defect can change an export class, leak a
+helper or control, move owned policy into C, or leave Fallback incomplete.
+
+Exit condition: Remove a row when Rust can own its layout projection,
+primitive, or policy without changing ordering or lifetime ownership. This
+package exits only when Native, KASAN Native, KCSAN, PREEMPT_RT, and
+Production directly define all sixteen entries, retain exactly 58 helpers,
+preserve three ordinary and three GPL-only public classes, keep ten internal
+entries unexported, retain complete Fallback, non-direct KASAN, and C-only
+implementations, and pass the focused, fallback, adjacent, failure, startup,
+strict-frame, external-module, lint, documentation, and package gates.

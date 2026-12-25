@@ -16024,6 +16024,53 @@ Native epoll watch state
   and tree teardown, lose a file or eventpoll reference, free before RCU
   readers, expose a private symbol, or leave Fallback incomplete.
 
+Native usermode-helper state
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-wave7-usermode-helper-state`.
+
+  Rust directly defines sixteen usermode-helper state entries. Rust owns
+  request setup and field order, static-path and empty-path admission,
+  running-helper accounting, disable-depth publication and timeout rollback,
+  read-lock retry and timeout retention, wait-mode selection, completion
+  ownership, killable recovery, work dispatch, synchronous process waiting,
+  asynchronous signal, umask, nice, credential, init-callback, initramfs,
+  exec, result, and exit order, final request cleanup, and monotonic
+  capability-mask intersection. C retains shared layouts, allocation and
+  callback ABI, workqueue, task, signal, wait, credential, exec, exit, lock,
+  completion, atomic, wakeup, sysctl, static-path, diagnostics, export, and
+  early-init registration boundaries plus complete fallback implementations.
+  This package adds 58 narrow helpers, four Rust KUnit controls, and one
+  unexported KUnit-only C bridge.
+
+  Native, KASAN Native, KCSAN, PREEMPT_RT, and Production Rust objects define
+  all sixteen entries. Their C objects define none of the entries and retain
+  exactly 58 helpers. Fallback, non-direct KASAN, and C-only retain all
+  sixteen complete implementations and no helper, control, or KUnit bridge.
+  C-only has no Rust migration object. Three public request entries remain
+  ordinary exports, three public read-lock entries remain GPL-only, and ten
+  internal entries, 58 helpers, four controls, and the bridge remain
+  unexported.
+
+  Test: Eight final ``LLVM=1 W=1`` builds pass without diagnostics. The
+  four Rust KUnit classes pass eight cases at SMP4 and seven cases plus one
+  expected skip at SMP1. Auxiliary Fallback-test, C-only-test, and KASAN-test
+  pass six cases at SMP4 and five cases plus one expected skip at SMP1. The
+  14 focused runs select 100 cases, pass 93, and skip the seven expected SMP1
+  concurrency cases. Four adjacent suites pass 43 cases on Native SMP4. All
+  16 formal startup checks reach only the expected missing-root panic, and
+  KASAN, KASAN Native, and KASAN-test pass strict 2048-byte frame checks with
+  byte-identical object restore. The object audit confirms 128 entry
+  instances, 290 helper instances, 16 Rust controls, and four bridges.
+  Thirty-six external-module ABI probes preserve the ordinary and GPL-only
+  exports and reject every internal, helper, control, and bridge symbol.
+
+  Risk: A setup, admission, dispatch, credential, wait, completion, lock, or
+  capability defect can lose or double-free a request, invert publication or
+  cleanup order, hang a waiter or helper disable, admit after disable, leak a
+  callback or credential, skip an initramfs or signal boundary, change an
+  export class, expose a private symbol, or leave C fallback incomplete.
+
 Pending inventory
 -----------------
 
