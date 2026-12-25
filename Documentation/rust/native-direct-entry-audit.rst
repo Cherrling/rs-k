@@ -1802,3 +1802,39 @@ Thirty external-module probes across Native, Fallback, and Production allow
 GPL modules to resolve the 11 public entries, reject proprietary use, and
 reject both GPL and proprietary modules for the eight internal entries, 51
 helpers, eight controls, and one bridge.
+
+Native driver asynchronous-probe state
+--------------------------------------
+
+:doc:`native-wave7-driver-async-probe-state` directly defines ten
+asynchronous-probe state entries. Rust owns boot-option policy, driver
+admission, synchronous and asynchronous scans, async-slot publication,
+occupied and stale-device rejection, scheduling-failure retry, device,
+runtime-PM, scheduler, and subsystem reference ownership, completion order,
+and device-lock release.
+
+C retains shared device, driver-private, device-private, subsystem, module,
+and callback layouts. C also retains locks, references, bus iteration, match
+and probe callbacks, deferred admission, runtime PM, asynchronous scheduling,
+diagnostics, and complete fallback bodies.
+
+The Native, KASAN Native, KCSAN, PREEMPT_RT, and Production Rust objects
+define all ten entries. Their C objects define none of the entries and retain
+exactly 42 helpers. Fallback, non-direct KASAN, and C-only retain all ten
+complete source implementations and no helper, control, or KUnit bridge.
+C-only has no Rust migration object. Both public entries remain GPL-only.
+All eight internal entries, 42 helpers, eight Rust controls, and one KUnit
+bridge remain local.
+
+The object audit confirms 110 non-empty production-entry disassemblies with
+7519 instructions, 210 helper definitions with 1819 instructions, 32 Rust
+control definitions with 249 instructions, and seven KUnit-only C bridge
+definitions with 673 instructions. Helper, control, and bridge definitions
+remain isolated to the declared native, fallback-test, C-only-test, and
+KASAN-test classes.
+
+Thirty external-module probes across Native, Fallback, and Production allow
+GPL modules to resolve the two public entries, reject proprietary use, and
+reject both GPL and proprietary modules for the eight internal entries, 42
+helpers, eight controls, and one bridge. Every formal ``vmlinux.symvers``
+contains only the two GPL-only package exports.

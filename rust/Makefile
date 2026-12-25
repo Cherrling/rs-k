@@ -4757,6 +4757,26 @@ rust_unexported_symbols += \
 	rust_device_attribute_group_state_test_trace_count \
 	rust_device_attribute_group_state_test_trace_at
 
+# Keep internal native driver asynchronous-probe entries and controls
+# unexported.
+rust_unexported_symbols += \
+	save_async_options \
+	driver_allows_async_probing \
+	__device_attach_driver \
+	__device_attach_async_helper \
+	__device_attach \
+	device_initial_probe \
+	__driver_attach_async_helper \
+	__driver_attach \
+	rust_driver_async_probe_state_test_reset \
+	rust_driver_async_probe_state_test_scope \
+	rust_driver_async_probe_state_test_capture \
+	rust_driver_async_probe_state_test_count \
+	rust_driver_async_probe_state_test_failure_count \
+	rust_driver_async_probe_state_test_fail_next \
+	rust_driver_async_probe_state_test_trace_count \
+	rust_driver_async_probe_state_test_trace_at
+
 # Keep native power-domain controls unexported.
 rust_unexported_symbols += \
 	rust_power_domain_state_add_device_locked \

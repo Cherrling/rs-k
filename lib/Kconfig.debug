@@ -2859,6 +2859,23 @@ config DEVICE_ATTRIBUTE_GROUP_STATE_KUNIT_TEST
 
 	  If unsure, say N.
 
+config DRIVER_ASYNC_PROBE_STATE_KUNIT_TEST
+	bool "KUnit test for driver asynchronous-probe state" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit tests for asynchronous-probe option
+	  policy, synchronous and asynchronous device attachment,
+	  driver-side async-slot admission, completion, scheduling-failure
+	  retry, deferral propagation, stale-device admission, failure
+	  recovery, exact entry order, and concurrent attachment.
+
+	  The behavior cases run with either the C implementation or the
+	  native Rust implementation. Failure-injection and trace cases run
+	  only with the native Rust implementation.
+
+	  If unsure, say N.
+
 config SYSFS_ATTRIBUTE_STATE_KUNIT_TEST
 	bool "KUnit test for sysfs attribute state" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y && RUST_SYSFS_ATTRIBUTE_STATE

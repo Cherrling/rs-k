@@ -1239,6 +1239,30 @@ config RUST_DEVICE_ATTRIBUTE_GROUP_STATE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_DRIVER_ASYNC_PROBE_STATE
+	bool "Rust implementation of driver asynchronous-probe state"
+	depends on RUST
+	default y
+	help
+	  Use Rust to directly define asynchronous-probe policy selection,
+	  device and driver matching scans, scheduling, completion, stale
+	  admission, scheduling-failure retry, reference ownership, and
+	  public device and driver attachment entries.
+
+	  Rust owns boot-option interpretation, preferred, forced, module,
+	  and command-line policy, synchronous-first and asynchronous-second
+	  scans, driver-side async-slot admission, stale-device guards,
+	  scheduling and completion order, and retry after scheduling
+	  failure.
+
+	  C retains device, driver, bus, private-slot, and PM layouts,
+	  device and bus locks, references, iteration and scheduling
+	  primitives, retained probe and deferred callbacks, diagnostics,
+	  and complete fallback implementations.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_DEVICE_LINK_STATE
 	bool "Rust implementation of device-link state"
 	depends on RUST_DRIVER_PROBE_STATE

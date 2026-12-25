@@ -15925,6 +15925,57 @@ Native device attribute-group state
   export an internal symbol, drop a GPL class, break the inline module
   wrapper, or leave C fallback incomplete.
 
+Native driver asynchronous-probe state
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-wave7-driver-async-probe-state`.
+
+  Rust directly defines ten asynchronous-probe state entries. Rust owns
+  boot-option policy, driver admission, synchronous-first and
+  asynchronous-second scans, driver-side async-slot admission, occupied and
+  stale-device rejection, scheduling-failure retry, extra device-reference
+  ownership, completion order, subsystem-reference lifetime, and device-lock
+  release. C retains shared layouts and field access, device and parent
+  locks, references, bus iteration, match and probe callbacks, deferred
+  admission, runtime PM, asynchronous scheduling, diagnostics, and complete
+  fallback implementations. This package adds 42 narrow helpers, eight Rust
+  KUnit controls, and one unexported KUnit-only C bridge.
+
+  Native, KASAN Native, KCSAN, PREEMPT_RT, and Production Rust objects define
+  all ten entries. Their C objects define none of the entries and retain
+  exactly 42 helpers. Fallback, non-direct KASAN, and C-only retain all ten
+  complete implementations and no helper, control, or KUnit bridge. C-only
+  has no Rust migration object. Both public entries remain GPL-only. Eight
+  internal entries, 42 helpers, eight controls, and the bridge remain
+  unexported.
+
+  Test: Eight final ``LLVM=1 W=1`` builds pass without compiler diagnostics.
+  Native, KASAN Native, KCSAN, and PREEMPT_RT pass 11 cases at SMP4 and ten
+  cases with one expected skip at SMP1. Auxiliary Fallback, C-only, and KASAN
+  test trees pass nine cases at SMP4 and eight cases with one expected skip
+  at SMP1. The 14 focused runs select 142 cases, pass 135, and skip the seven
+  expected SMP1 concurrency cases. Two additional KCSAN rounds and one RT
+  repeat pass 33 cases. All 16 startup checks reach only the expected
+  missing-root panic. Adjacent driver-core, component, probe, device-link,
+  deferred-probe, attribute-group, and lifecycle suites pass 67 cases.
+  Strict 2048-byte stack-frame checks pass and restored objects match their
+  baselines byte for byte. The object audit confirms 110 entry instances
+  with 7519 instructions, 210 helper instances with 1819 instructions, 32
+  isolated control instances with 249 instructions, and seven KUnit-only C
+  bridge instances with 673 instructions. Thirty external-module probes
+  allow GPL modules to resolve ``device_attach()`` and ``driver_attach()``,
+  reject proprietary use, and reject both GPL and proprietary modules for
+  every internal entry, 42 helpers, eight controls, and one bridge. Clippy,
+  Rustdoc, focused Sphinx, strict checkpatch, ``git diff --check``, and seven
+  negative package gates pass.
+
+  Risk: A policy, scan, slot, reference, completion, or boundary defect can
+  admit or probe the wrong driver, skip a synchronous retry, overwrite an
+  async slot, schedule after rejected admission, retain the device lock,
+  leak or double-release a device, runtime-PM, scheduler, or subsystem
+  reference, probe a stale device, reorder completion, expose a private
+  symbol, or leave C fallback incomplete.
+
 Pending inventory
 -----------------
 

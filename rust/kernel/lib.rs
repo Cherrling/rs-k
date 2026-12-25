@@ -101,6 +101,8 @@ mod device_uevent_state;
 mod firmware_load_state;
 #[cfg(CONFIG_RUST_DEVICE_ATTRIBUTE_GROUP_STATE)]
 mod device_attribute_group_state;
+#[cfg(CONFIG_RUST_DRIVER_ASYNC_PROBE_STATE)]
+mod driver_async_probe_state;
 #[cfg(CONFIG_RUST_BLOCK_REQUEST_MERGE_STATE)]
 mod request_merge_state;
 #[cfg(CONFIG_RUST_IPV6_TRANSPORT_STATE)]

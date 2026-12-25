@@ -21,6 +21,7 @@
 #include <linux/delay.h>
 #include <linux/deferred-probe-state-rust.h>
 #include <linux/dma-map-ops.h>
+#include <linux/driver-async-probe-state-rust.h>
 #include <linux/driver-probe-state-rust.h>
 #include <linux/init.h>
 #include <linux/module.h>
@@ -61,9 +62,11 @@ static atomic_t deferred_trigger_count = ATOMIC_INIT(0);
 static bool initcalls_done;
 
 /* Save the async probe drivers' name from kernel cmdline */
-#define ASYNC_DRV_NAMES_MAX_LEN	256
-static char async_probe_drv_names[ASYNC_DRV_NAMES_MAX_LEN];
+static char async_probe_drv_names[DRIVER_ASYNC_PROBE_NAMES_MAX_LEN];
 static bool async_probe_default;
+#ifdef CONFIG_DRIVER_ASYNC_PROBE_STATE_KUNIT_TEST
+static bool driver_async_probe_test_fail_schedule;
+#endif
 
 /*
  * In some cases, like suspend to RAM or hibernation, It might be reasonable
@@ -1421,6 +1424,7 @@ static int driver_probe_device(const struct device_driver *drv, struct device *d
 	return ret;
 }
 
+#ifndef CONFIG_RUST_DRIVER_ASYNC_PROBE_STATE
 static inline bool cmdline_requested_async_probing(const char *drv_name)
 {
 	bool async_drv;
@@ -1431,19 +1435,21 @@ static inline bool cmdline_requested_async_probing(const char *drv_name)
 }
 
 /* The option format is "driver_async_probe=drv_name1,drv_name2,..." */
-static int __init save_async_options(char *buf)
+noinline int __init save_async_options(char *buf)
 {
-	if (strlen(buf) >= ASYNC_DRV_NAMES_MAX_LEN)
+	if (strlen(buf) >= DRIVER_ASYNC_PROBE_NAMES_MAX_LEN)
 		pr_warn("Too long list of driver names for 'driver_async_probe'!\n");
 
-	strscpy(async_probe_drv_names, buf, ASYNC_DRV_NAMES_MAX_LEN);
+	strscpy(async_probe_drv_names, buf, DRIVER_ASYNC_PROBE_NAMES_MAX_LEN);
 	async_probe_default = parse_option_str(async_probe_drv_names, "*");
 
 	return 1;
 }
+#endif
 __setup("driver_async_probe=", save_async_options);
 
-static bool driver_allows_async_probing(const struct device_driver *drv)
+#ifndef CONFIG_RUST_DRIVER_ASYNC_PROBE_STATE
+noinline bool driver_allows_async_probing(const struct device_driver *drv)
 {
 	switch (drv->probe_type) {
 	case PROBE_PREFER_ASYNCHRONOUS:
@@ -1538,6 +1544,7 @@ static int __device_attach_driver(struct device_driver *drv, void *_data)
 		return ret;
 	return ret == 0;
 }
+#endif
 
 /*
  * __device_driver_lock - acquire locks needed to manipulate dev->drv
@@ -1571,6 +1578,256 @@ static void __device_driver_unlock(struct device *dev, struct device *parent)
 		device_unlock(parent);
 }
 
+#ifdef CONFIG_DRIVER_ASYNC_PROBE_STATE_KUNIT_TEST
+static bool driver_async_probe_schedule_nocall(async_func_t func,
+					       struct device *dev)
+{
+	if (driver_async_probe_test_fail_schedule)
+		return false;
+
+	return async_schedule_dev_nocall(func, dev);
+}
+#else
+static inline bool driver_async_probe_schedule_nocall(async_func_t func,
+						      struct device *dev)
+{
+	return async_schedule_dev_nocall(func, dev);
+}
+#endif
+
+#ifdef CONFIG_RUST_DRIVER_ASYNC_PROBE_STATE
+size_t rust_helper_driver_async_probe_strlen(const char *buf)
+{
+	return strlen(buf);
+}
+
+void rust_helper_driver_async_probe_warn_too_long(void)
+{
+	pr_warn("Too long list of driver names for 'driver_async_probe'!\n");
+}
+
+void rust_helper_driver_async_probe_store_names(char *buf)
+{
+	strscpy(async_probe_drv_names, buf, DRIVER_ASYNC_PROBE_NAMES_MAX_LEN);
+}
+
+bool rust_helper_driver_async_probe_parse_option(const char *name)
+{
+	return parse_option_str(async_probe_drv_names, name);
+}
+
+bool rust_helper_driver_async_probe_default(void)
+{
+	return async_probe_default;
+}
+
+void rust_helper_driver_async_probe_set_default(bool enabled)
+{
+	async_probe_default = enabled;
+}
+
+int rust_helper_driver_async_probe_driver_probe_type(
+	const struct device_driver *drv)
+{
+	return drv->probe_type;
+}
+
+const char *
+rust_helper_driver_async_probe_driver_name(const struct device_driver *drv)
+{
+	return drv->name;
+}
+
+bool rust_helper_driver_async_probe_module_requested(
+	const struct device_driver *drv)
+{
+	return module_requested_async_probing(drv->owner);
+}
+
+int rust_helper_driver_async_probe_match_driver(const struct device_driver *drv,
+						struct device *dev)
+{
+	return driver_match_device(drv, dev);
+}
+
+void rust_helper_driver_async_probe_set_can_match(struct device *dev)
+{
+	dev_set_can_match(dev);
+}
+
+void rust_helper_driver_async_probe_log_match_defer(struct device *dev)
+{
+	dev_dbg(dev, "Device match requests probe deferral\n");
+}
+
+void rust_helper_driver_async_probe_log_match_error(struct device *dev, int ret)
+{
+	dev_dbg(dev, "Bus failed to match device: %d\n", ret);
+}
+
+int rust_helper_driver_async_probe_iterate_drivers(
+	struct device *dev, void *data,
+	int (*callback)(struct device_driver *drv, void *data))
+{
+	return bus_for_each_drv(dev->bus, NULL, data, callback);
+}
+
+int rust_helper_driver_async_probe_iterate_devices(
+	const struct device_driver *drv, void *data,
+	int (*callback)(struct device *dev, void *data))
+{
+	return bus_for_each_dev(drv->bus, NULL, data, callback);
+}
+
+int rust_helper_driver_async_probe_probe_device(const struct device_driver *drv,
+						struct device *dev)
+{
+	return driver_probe_device(drv, dev);
+}
+
+void rust_helper_driver_async_probe_log_schedule_device(struct device *dev)
+{
+	dev_dbg(dev, "scheduling asynchronous probe\n");
+}
+
+void rust_helper_driver_async_probe_log_async_completed(struct device *dev)
+{
+	dev_dbg(dev, "async probe completed\n");
+}
+
+void rust_helper_driver_async_probe_log_driver_async(
+	struct device *dev, const struct device_driver *drv)
+{
+	dev_dbg(dev, "probing driver %s asynchronously\n", drv->name);
+}
+
+void rust_helper_driver_async_probe_log_driver_completed(
+	struct device *dev, const struct device_driver *drv, int ret)
+{
+	dev_dbg(dev, "driver %s async attach completed: %d\n", drv->name, ret);
+}
+
+struct subsys_private *
+rust_helper_driver_async_probe_bus_subsys(struct device *dev)
+{
+	return bus_to_subsys(dev->bus);
+}
+
+bool rust_helper_driver_async_probe_subsys_autoprobe(struct subsys_private *sp)
+{
+	return sp->drivers_autoprobe;
+}
+
+void rust_helper_driver_async_probe_subsys_put(struct subsys_private *sp)
+{
+	subsys_put(sp);
+}
+
+struct device *rust_helper_driver_async_probe_device_parent(struct device *dev)
+{
+	return dev->parent;
+}
+
+bool rust_helper_driver_async_probe_device_is_dead(struct device *dev)
+{
+	return dev->p->dead;
+}
+
+struct device_driver *
+rust_helper_driver_async_probe_device_driver(struct device *dev)
+{
+	return dev->driver;
+}
+
+void rust_helper_driver_async_probe_device_set_driver(
+	struct device *dev, const struct device_driver *drv)
+{
+	device_set_driver(dev, drv);
+}
+
+bool rust_helper_driver_async_probe_device_is_bound(struct device *dev)
+{
+	return device_is_bound(dev);
+}
+
+int rust_helper_driver_async_probe_device_bind_driver(struct device *dev)
+{
+	return device_bind_driver(dev);
+}
+
+void rust_helper_driver_async_probe_device_get(struct device *dev)
+{
+	(void)get_device(dev);
+}
+
+void rust_helper_driver_async_probe_device_put(struct device *dev)
+{
+	put_device(dev);
+}
+
+const struct device_driver *
+rust_helper_driver_async_probe_device_async_driver(struct device *dev)
+{
+	return dev->p->async_driver;
+}
+
+void rust_helper_driver_async_probe_device_set_async_driver(
+	struct device *dev, const struct device_driver *drv)
+{
+	dev->p->async_driver = drv;
+}
+
+void rust_helper_driver_async_probe_lock_device(struct device *dev)
+{
+	device_lock(dev);
+}
+
+void rust_helper_driver_async_probe_unlock_device(struct device *dev)
+{
+	device_unlock(dev);
+}
+
+void rust_helper_driver_async_probe_lock_driver_pair(struct device *dev,
+						     struct device *parent)
+{
+	__device_driver_lock(dev, parent);
+}
+
+void rust_helper_driver_async_probe_unlock_driver_pair(struct device *dev,
+						       struct device *parent)
+{
+	__device_driver_unlock(dev, parent);
+}
+
+void rust_helper_driver_async_probe_pm_runtime_get(struct device *dev)
+{
+	pm_runtime_get_sync(dev);
+}
+
+void rust_helper_driver_async_probe_pm_runtime_put(struct device *dev)
+{
+	pm_runtime_put(dev);
+}
+
+void rust_helper_driver_async_probe_pm_request_idle(struct device *dev)
+{
+	pm_request_idle(dev);
+}
+
+bool rust_helper_driver_async_probe_schedule_nocall(async_func_t func,
+						    struct device *dev)
+{
+	return driver_async_probe_schedule_nocall(func, dev);
+}
+
+void rust_helper_driver_async_probe_schedule(async_func_t func,
+					     struct device *dev)
+{
+	(void)async_schedule_dev(func, dev);
+}
+#endif
+
+#ifndef CONFIG_RUST_DRIVER_ASYNC_PROBE_STATE
 static void __device_attach_async_helper(void *_dev, async_cookie_t cookie)
 {
 	struct device *dev = _dev;
@@ -1659,7 +1916,8 @@ static int __device_attach(struct device *dev, bool allow_async)
 	}
 out_unlock:
 	device_unlock(dev);
-	if (async && !async_schedule_dev_nocall(__device_attach_async_helper, dev)) {
+	if (async && !driver_async_probe_schedule_nocall(
+			     __device_attach_async_helper, dev)) {
 		put_device(dev);
 		ret = 2;	/* retry synchronously */
 	}
@@ -1703,6 +1961,7 @@ void device_initial_probe(struct device *dev)
 
 	subsys_put(sp);
 }
+#endif
 
 /**
  * device_driver_attach - attach a specific driver to a specific device
@@ -1729,6 +1988,7 @@ int device_driver_attach(const struct device_driver *drv, struct device *dev)
 }
 EXPORT_SYMBOL_GPL(device_driver_attach);
 
+#ifndef CONFIG_RUST_DRIVER_ASYNC_PROBE_STATE
 static void __driver_attach_async_helper(void *_dev, async_cookie_t cookie)
 {
 	struct device *dev = _dev;
@@ -1827,6 +2087,38 @@ int driver_attach(const struct device_driver *drv)
 	return bus_for_each_dev(drv->bus, NULL, (void *)drv, __driver_attach);
 }
 EXPORT_SYMBOL_GPL(driver_attach);
+#endif
+
+#ifdef CONFIG_DRIVER_ASYNC_PROBE_STATE_KUNIT_TEST
+long driver_async_probe_state_test_bridge(unsigned int operation, void *object,
+					  long value)
+{
+	struct device *dev = object;
+	const struct device_driver *drv = object;
+
+	switch (operation) {
+	case DRIVER_ASYNC_PROBE_BRIDGE_SET_OPTIONS:
+		return save_async_options(object);
+	case DRIVER_ASYNC_PROBE_BRIDGE_QUERY_ALLOWS:
+		return driver_allows_async_probing(drv);
+	case DRIVER_ASYNC_PROBE_BRIDGE_ASYNC_DRIVER:
+		return !IS_ERR_OR_NULL(dev) && dev->p && dev->p->async_driver;
+	case DRIVER_ASYNC_PROBE_BRIDGE_DEFERRED_NODE:
+		return !IS_ERR_OR_NULL(dev) && dev->p &&
+		       !list_empty(&dev->p->deferred_probe);
+	case DRIVER_ASYNC_PROBE_BRIDGE_SET_DEAD:
+		if (IS_ERR_OR_NULL(dev) || !dev->p)
+			return -EINVAL;
+		dev->p->dead = !!value;
+		return 0;
+	case DRIVER_ASYNC_PROBE_BRIDGE_FORCE_SCHEDULE_FAILURE:
+		driver_async_probe_test_fail_schedule = !!value;
+		return 0;
+	default:
+		return -EINVAL;
+	}
+}
+#endif
 
 /*
  * __device_release_driver() must be called with @dev lock held.

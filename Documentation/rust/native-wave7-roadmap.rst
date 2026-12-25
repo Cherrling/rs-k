@@ -441,7 +441,7 @@ firmware loading, device attribute groups, and asynchronous probe state.
      - Complete
    * - ``driver-async-probe-state``
      - Asynchronous probe ownership, dependency, and completion state
-     - Pending
+     - Complete
 
 The Stage L gate runs after all six packages complete.
 

@@ -6011,3 +6011,81 @@ entries as unexported, retain complete Fallback, non-direct KASAN, and C-only
 implementations, and pass the symbol, disassembly, focused, fallback,
 adjacent, documentation, lint, startup, strict-frame, external-module, and
 package gates.
+
+Native driver asynchronous-probe state
+--------------------------------------
+
+:doc:`native-wave7-driver-async-probe-state` directly defines ten
+asynchronous-probe policy, attachment, scheduling, and completion entries.
+Rust owns boot-option policy, preferred, forced, command-line, default, and
+module admission, synchronous-first and asynchronous-second scans, async-slot
+publication, occupied and stale-device rejection, scheduling-failure retry,
+device, runtime-PM, scheduler, and subsystem reference ownership, completion
+order, and device-lock release. The two public entries remain GPL-only. The
+eight internal entries remain unexported.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - Device, driver-private, device-private, subsystem, module, and callback
+       layouts
+     - C shared layouts and retained field access
+     - These objects hold dead, driver, bound, async-driver, parent,
+       probe-type, owner, subsystem, and runtime-PM state. Rust needs stable
+       projections to preserve admission, stale checks, and release order.
+     - policy selection, synchronous and asynchronous attachment, occupied
+       and stale slots, failure retry, concurrency, KASAN Native, KCSAN,
+       PREEMPT_RT lockdep, and disassembly.
+   * - Device and parent locks, references, bus iteration, callbacks,
+       deferred admission, runtime PM, and diagnostics
+     - ``rust_helper_driver_async_probe_*`` helpers in
+       ``drivers/base/dd.o``
+     - Helpers retain lock selection, device references, bus scans, match
+       and probe callback dispatch, deferred queue admission, runtime PM,
+       and logging. Rust owns policy, scan phase, slot admission, retry, and
+       ownership order.
+     - synchronous and asynchronous passes, deferred and error paths,
+       occupied-driver lock release, scheduling-failure retry, SMP4 workers,
+       KASAN Native, KCSAN, PREEMPT_RT, and strict frames.
+   * - Subsystem reference, asynchronous scheduling, and KUnit-only state
+     - Three subsystem helpers, two scheduling helpers, and one KUnit-only C
+       bridge
+     - Helpers acquire and release the bus subsystem reference, read
+       ``drivers_autoprobe``, and schedule the retained asynchronous
+       callbacks. Rust holds the subsystem reference across both passes and
+       schedules only after slot admission and unlock. The test bridge
+       observes package state and forces scheduling failure.
+     - initial probing, two-pass retry, scheduling failure, failure
+       injection, trace order, strict frames, and cross-configuration KUnit.
+   * - Complete C fallback, C-only bodies, export metadata, KUnit harness, and
+       isolation
+     - Complete C bodies, two GPL-only entries, eight internal entries, 42
+       helpers, eight Rust controls, and one KUnit C bridge
+     - C retains complete implementations and the original export
+       declarations. Every internal entry, helper, control, and bridge
+       remains unexported.
+     - eight formal builds, three auxiliary tests, focused and fallback KUnit,
+       adjacent suites, startup, strict frames, object audits, export checks,
+       and external-module rejection probes.
+
+Risk: A policy or scan defect can admit or probe the wrong driver, skip a
+synchronous retry, or change deferred and error order. A slot defect can
+overwrite an async slot, publish while a driver exists, schedule after
+rejected admission, or retain the device lock. A reference defect can leak or
+double-release a device, runtime-PM, scheduler, or subsystem reference. A
+completion defect can probe a stale device, request runtime-PM idle early, or
+record completion before release. A boundary defect can export a private
+symbol, drop a GPL class, expose a helper or control, or move policy into C.
+
+Exit condition: Remove a row when Rust can own its layout projection,
+operation, or policy without an opaque C helper. This package exits only when
+Native, KASAN Native, KCSAN, PREEMPT_RT, and Production directly define all
+ten entries, retain exactly 42 helpers, preserve two GPL-only and eight
+internal entry classes, retain complete Fallback, non-direct KASAN, and
+C-only implementations, and pass the focused, fallback, adjacent, diagnostic,
+startup, strict-frame, external-module, lint, documentation, and package
+gates.

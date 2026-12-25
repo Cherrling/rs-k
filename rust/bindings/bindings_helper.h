@@ -178,6 +178,7 @@
 #include <linux/device-link-state-rust.h>
 #include <linux/device-rust.h>
 #include <linux/devres-resource-state-rust.h>
+#include <linux/driver-async-probe-state-rust.h>
 #include <linux/driver-probe-state-rust.h>
 #include <linux/driver-rust.h>
 #include <linux/dma-direction.h>
