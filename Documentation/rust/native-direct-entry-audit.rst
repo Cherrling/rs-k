@@ -1905,3 +1905,39 @@ The final object and external-module audits verify every direct definition,
 isolated helper, control, and bridge instance, the exact three ordinary and
 three GPL-only classes, and rejection of both module licenses for all ten
 internal entries, 58 helpers, four controls, and one bridge.
+
+Native key lifecycle state
+--------------------------
+
+:doc:`native-wave7-key-lifecycle-state` directly defines thirteen key
+lifecycle entries. Rust owns quota reservation and rollback, serial lookup and
+reference admission, preparse and type-callback order, construction
+serialization, positive and negative state publication, keyring restriction
+and edit commit order, notification, authorization invalidation, expiry and GC
+scheduling, create/update selection, update publication, timeout, revocation,
+invalidation, generic payload transfer, final reference accounting, and final
+graveyard cleanup.
+
+C retains randomized and shared key, key-user, key-type, preparse,
+restriction, index-key, assoc-array-edit, RB-tree, list, and GC layouts. C
+also retains allocation, type registry, keyring edits, permissions, LSM and
+type callbacks, diagnostics, export metadata, locks, references, trees,
+timers, workqueues, GC scanning and reaping, and complete fallback boundaries.
+
+The Native, KASAN Native, KCSAN, PREEMPT_RT, and Production Rust objects
+define all thirteen entries. Their C objects define none of the entries and
+retain exactly 94 helpers. Fallback, non-direct KASAN, and C-only retain all
+thirteen complete implementations and no helper or control. C-only has no
+Rust migration object. Eleven lifecycle entries remain ordinary exports,
+``key_set_timeout()`` remains GPL-only, and ``key_gc_unused_keys()`` remains
+unexported.
+
+The object audit confirms 104 production-entry instances with 6739
+instructions, 470 helper instances with 4753 instructions, 20 isolated Rust
+control instances with 290 instructions, and four focused KUnit object
+instances with 29032 instructions. Thirty-six external-module probes across
+Native, Fallback, and Production resolve the eleven ordinary and one GPL-only
+lifecycle entries under the existing export classes and reject both license
+classes for ``key_gc_unused_keys()``, all 94 helpers, and five controls.
+Every formal ``vmlinux.symvers`` contains exactly eleven ordinary and one
+GPL-only package exports and no internal entry, helper, or control.

@@ -459,7 +459,10 @@ Its evidence is recorded in :doc:`native-wave7-epoll-watch-state`.
 ``usermode-helper-state`` is complete.
 Its evidence is recorded in :doc:`native-wave7-usermode-helper-state`.
 
-The next optional package is ``key-lifecycle-state``.
+``key-lifecycle-state`` is complete.
+Its evidence is recorded in :doc:`native-wave7-key-lifecycle-state`.
+
+The next optional package is ``bpf-program-ref-state``.
 
 1. ``epoll-watch-state``.
 2. ``usermode-helper-state``.

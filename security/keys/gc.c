@@ -7,6 +7,7 @@
 
 #include <linux/slab.h>
 #include <linux/security.h>
+#include <linux/key-lifecycle-state-rust.h>
 #include <keys/keyring-type.h>
 #include "internal.h"
 
@@ -132,6 +133,7 @@ void key_gc_keytype(struct key_type *ktype)
 /*
  * Garbage collect a list of unreferenced, detached keys
  */
+#ifndef CONFIG_RUST_KEY_LIFECYCLE_STATE
 static noinline void key_gc_unused_keys(struct list_head *keys)
 {
 	while (!list_empty(keys)) {
@@ -167,6 +169,7 @@ static noinline void key_gc_unused_keys(struct list_head *keys)
 		kmem_cache_free(key_jar, key);
 	}
 }
+#endif /* !CONFIG_RUST_KEY_LIFECYCLE_STATE */
 
 /*
  * Garbage collector for unused keys.

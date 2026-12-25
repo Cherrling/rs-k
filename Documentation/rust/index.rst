@@ -315,6 +315,7 @@ more details.
     native-wave7-final-report
     native-wave7-epoll-watch-state
     native-wave7-usermode-helper-state
+    native-wave7-key-lifecycle-state
     native-wave7-ipv4-route-lookup-state
     native-wave7-ipv6-route-lookup-state
     native-wave7-gro-aggregate-state

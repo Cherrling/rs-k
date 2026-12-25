@@ -24677,6 +24677,7 @@ F:	Documentation/rust/native-device.rst
 F:	Documentation/rust/native-driver.rst
 F:	Documentation/rust/native-eventpoll-ready-list.rst
 F:	Documentation/rust/native-wave7-epoll-watch-state.rst
+F:	Documentation/rust/native-wave7-key-lifecycle-state.rst
 F:	Documentation/rust/native-wave7-usermode-helper-state.rst
 F:	Documentation/rust/native-execve-transition.rst
 F:	Documentation/rust/native-fair-dequeue-state.rst
@@ -24953,6 +24954,7 @@ F:	include/linux/irq-resend-rust.h
 F:	include/linux/irq-work-rust.h
 F:	include/linux/itimer-rust.h
 F:	include/linux/kernel-clone-state-rust.h
+F:	include/linux/key-lifecycle-state-rust.h
 F:	include/linux/keyring-link-state-rust.h
 F:	include/linux/kobject-rust.h
 F:	include/linux/klist-rust.h
@@ -25094,6 +25096,7 @@ F:	lib/tests/eventpoll_ready_list_kunit.c
 F:	lib/tests/genradix_kunit.c
 F:	lib/tests/interval_tree_kunit.c
 F:	lib/tests/irq_work_kunit.c
+F:	lib/tests/key_lifecycle_state_kunit.c
 F:	lib/tests/kfifo_kunit.c
 F:	lib/tests/kthread_lifecycle_state_kunit.c
 F:	lib/tests/pid_namespace_state_kunit.c
@@ -25282,6 +25285,7 @@ F:	rust/kernel/irq_spurious.rs
 F:	rust/kernel/irq_resend.rs
 F:	rust/kernel/irq_work.rs
 F:	rust/kernel/kernel_clone_state.rs
+F:	rust/kernel/key_lifecycle_state.rs
 F:	rust/kernel/keyring_link_state.rs
 F:	rust/kernel/seccomp_filter_state.rs
 F:	rust/kernel/kobject.rs

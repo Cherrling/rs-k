@@ -451,6 +451,7 @@
 #include <linux/tracepoint-state-rust.h>
 #include <linux/usb.h>
 #include <linux/usermode-helper-state-rust.h>
+#include <linux/key-lifecycle-state-rust.h>
 #include "../../mm/vma.h"
 #include <linux/vma-copy-rust.h>
 #include <linux/vma-merge-compat-rust.h>

@@ -395,6 +395,8 @@ mod eventpoll_ready_list;
 mod epoll_watch;
 #[cfg(CONFIG_RUST_USERMODE_HELPER_STATE)]
 mod usermode_helper_state;
+#[cfg(CONFIG_RUST_KEY_LIFECYCLE_STATE)]
+mod key_lifecycle_state;
 #[cfg(CONFIG_RUST_ITIMER)]
 mod itimer_core;
 #[cfg(CONFIG_RUST_TIMERFD_STATE)]

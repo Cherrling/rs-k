@@ -4127,6 +4127,29 @@ config RUST_USERMODE_HELPER_STATE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_KEY_LIFECYCLE_STATE
+	bool "Rust implementation of key lifecycle state"
+	depends on RUST && KEYS
+	default y
+	help
+	  Use Rust to directly define key quota reservation, construction,
+	  negative construction, updates, creation, reference release,
+	  lookup, timeout, revocation, invalidation, generic payload
+	  publication, and final graveyard cleanup.
+
+	  Rust owns quota rollback, lookup reference admission, construction
+	  and update ordering, keyring-link restriction and rollback,
+	  create/update selection, timeout and expiry publication, revoke and
+	  invalidation ordering, final reference decisions, and final cleanup
+	  order.
+
+	  C retains shared key, user, type, preparse, and restriction layouts,
+	  allocation, key-type registration, locks and trees, keyring edits,
+	  callbacks, LSM hooks, GC scanning, and the complete fallback.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_IRQ_EVENT
 	bool "Rust implementation of IRQ event dispatch"
 	depends on RUST

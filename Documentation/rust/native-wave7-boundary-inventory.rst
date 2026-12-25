@@ -6250,3 +6250,91 @@ preserve three ordinary and three GPL-only public classes, keep ten internal
 entries unexported, retain complete Fallback, non-direct KASAN, and C-only
 implementations, and pass the focused, fallback, adjacent, failure, startup,
 strict-frame, external-module, lint, documentation, and package gates.
+
+Native key lifecycle state
+--------------------------
+
+:doc:`native-wave7-key-lifecycle-state` directly defines thirteen key
+lifecycle entries. Rust owns quota reservation and rollback, serial lookup and
+reference admission, preparse and type-callback order, construction
+serialization, positive and negative state publication, keyring restriction
+and edit commit order, notification, authorization invalidation, expiry and GC
+scheduling, create/update selection, update publication, timeout, revocation,
+invalidation, generic payload transfer, final reference accounting, and final
+graveyard cleanup. Eleven entries remain ordinary exports, one entry remains
+GPL-only, and one internal entry remains unexported.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - Randomized key, key-user, key-type, preparsed-payload, restriction,
+       index-key, assoc-array-edit, RB-tree, list, and GC layouts
+     - Shared C layouts and retained field access
+     - These objects hold randomized-layout fields, per-user quota and RB-tree
+       state, callback pointers, preparse ownership, keyring edits, serial and
+       graveyard links, and GC work and timer state. Rust needs stable field
+       projection to preserve state and release ordering.
+     - quota and payload, lookup and release, construction, create/update,
+       timeout/revoke/invalidate, final GC, concurrency, KASAN Native, KCSAN,
+       PREEMPT_RT lockdep, startup, and disassembly.
+   * - Key allocation, key-type registry, keyring link edits, restrictions,
+       permissions, LSM callbacks, notifications, and type callbacks
+     - Retained C allocation and registry entries and
+       ``rust_helper_key_lifecycle_*`` helpers in ``security/keys/key.c``
+     - Helpers retain slab and description allocation, LSM allocation and
+       post-create hooks, random serial insertion, key-user and domain-tag
+       ownership, key-type registration, assoc-array link and restriction
+       operations, permission and type callbacks, notifications, and
+       diagnostics. Rust owns every lifecycle selection, rollback,
+       publication, and release decision.
+     - allocation and link failure, permissions, restrictions, positive and
+       negative construction, updates, failure injection, SMP4 workers,
+       KASAN Native, KCSAN, and PREEMPT_RT.
+   * - Locks, references, state transitions, flags, time, GC scheduling,
+       graveyard cleanup, and KUnit observation
+     - Shared primitives, 94 helpers, and the focused KUnit-only C harness
+     - Helpers retain serial, construction, user-quota, and nested key
+       semaphore operations, reference and bit transitions, memory ordering,
+       wakeup, time, timer/workqueue scheduling, watcher removal, security and
+       description release, zeroing, and slab release. Rust orders construction
+       and update rollback, first revocation and invalidation, final-reference
+       accounting, and graveyard cleanup. The focused harness observes exact
+       retained state.
+     - timeout and invalidation, final GC, all 23 failure and rollback gates,
+       trace order, strict frames, and cross-configuration KUnit.
+   * - Complete C fallback, C-only bodies, export metadata, controls, and
+       isolation
+     - Complete C bodies, eleven ordinary lifecycle exports, one GPL-only
+       export, one internal entry, 94 helpers, and five Rust controls
+     - C retains complete implementations and original export declarations.
+       The GC entry, every helper, and every control remain unexported.
+       Fallback, non-direct KASAN, and C-only retain complete behavior with no
+       native helper or control.
+     - eight formal builds, three auxiliary tests, focused and fallback KUnit,
+       adjacent suites, startup, strict frames, object audits, export checks,
+       and external-module probes.
+
+Risk: A quota or reference defect can publish a length before quota succeeds,
+accept overflow, return quota twice, admit a dead reference, free a live key,
+or schedule GC before final-user publication. A construction or update defect
+can serialize after state publication, commit a restricted link, leak or
+double-free preparse ownership, invert notification and expiry order, commit
+a failed update, or leave an edit, lock, type reference, or count behind. A
+revocation, invalidation, or GC defect can invoke a callback twice, move the
+earliest revocation time, destroy a negative payload, release accounting
+before the type callback, return a key user or tag too early, or free a
+watcher-visible object. A boundary defect can change an export class, leak a
+helper or control, move owned policy into C, or leave Fallback incomplete.
+
+Exit condition: Remove a row when Rust can own its layout projection,
+primitive, or policy without changing ordering or lifetime ownership. This
+package exits only when Native, KASAN Native, KCSAN, PREEMPT_RT, and
+Production directly define all thirteen entries, retain exactly 94 helpers,
+preserve eleven ordinary and one GPL-only public classes, keep the GC entry
+unexported, retain complete Fallback, non-direct KASAN, and C-only
+implementations, and pass the focused, fallback, adjacent, failure, startup,
+strict-frame, external-module, lint, documentation, and package gates.

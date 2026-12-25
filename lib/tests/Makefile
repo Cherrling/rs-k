@@ -258,6 +258,7 @@ obj-$(CONFIG_TASKLET_LIFECYCLE_KUNIT_TEST) += tasklet_lifecycle_kunit.o
 obj-$(CONFIG_EVENTPOLL_READY_LIST_KUNIT_TEST) += eventpoll_ready_list_kunit.o
 obj-$(CONFIG_EPOLL_WATCH_STATE_KUNIT_TEST) += epoll_watch_state_kunit.o
 obj-$(CONFIG_USERMODE_HELPER_STATE_KUNIT_TEST) += usermode_helper_state_kunit.o
+obj-$(CONFIG_KEY_LIFECYCLE_STATE_KUNIT_TEST) += key_lifecycle_state_kunit.o
 obj-$(CONFIG_NETWORK_RX_DISPATCH_KUNIT_TEST) += network_rx_dispatch_kunit.o
 obj-$(CONFIG_NETWORK_TX_QDISC_KUNIT_TEST) += network_tx_qdisc_kunit.o
 obj-$(CONFIG_ROUTE_NEIGH_LIFECYCLE_KUNIT_TEST) += route_neigh_lifecycle_kunit.o

@@ -14,6 +14,7 @@
 #include <linux/workqueue.h>
 #include <linux/random.h>
 #include <linux/err.h>
+#include <linux/key-lifecycle-state-rust.h>
 #include "internal.h"
 
 struct kmem_cache *key_jar;
@@ -360,6 +361,8 @@ no_quota:
 }
 EXPORT_SYMBOL(key_alloc);
 
+#ifndef CONFIG_RUST_KEY_LIFECYCLE_STATE
+
 /**
  * key_payload_reserve - Adjust data quota reservation for the key's payload
  * @key: The key to make the reservation for.
@@ -404,7 +407,10 @@ int key_payload_reserve(struct key *key, size_t datalen)
 
 	return ret;
 }
+#endif /* !CONFIG_RUST_KEY_LIFECYCLE_STATE */
 EXPORT_SYMBOL(key_payload_reserve);
+
+#ifndef CONFIG_RUST_KEY_LIFECYCLE_STATE
 
 /*
  * Change the key state to being instantiated.
@@ -548,8 +554,11 @@ error:
 		key->type->free_preparse(&prep);
 	return ret;
 }
+#endif /* !CONFIG_RUST_KEY_LIFECYCLE_STATE */
 
 EXPORT_SYMBOL(key_instantiate_and_link);
+
+#ifndef CONFIG_RUST_KEY_LIFECYCLE_STATE
 
 /**
  * key_reject_and_link - Negatively instantiate a key and link it into the keyring.
@@ -641,7 +650,10 @@ int key_reject_and_link(struct key *key,
 
 	return ret == 0 ? link_ret : ret;
 }
+#endif /* !CONFIG_RUST_KEY_LIFECYCLE_STATE */
 EXPORT_SYMBOL(key_reject_and_link);
+
+#ifndef CONFIG_RUST_KEY_LIFECYCLE_STATE
 
 /**
  * key_put - Discard a reference to a key.
@@ -672,11 +684,13 @@ void key_put(struct key *key)
 		}
 	}
 }
+#endif /* !CONFIG_RUST_KEY_LIFECYCLE_STATE */
 EXPORT_SYMBOL(key_put);
 
 /*
  * Find a key by its serial number.
  */
+#ifndef CONFIG_RUST_KEY_LIFECYCLE_STATE
 struct key *key_lookup(key_serial_t id)
 {
 	struct rb_node *n;
@@ -712,6 +726,7 @@ error:
 	spin_unlock(&key_serial_lock);
 	return key;
 }
+#endif /* !CONFIG_RUST_KEY_LIFECYCLE_STATE */
 EXPORT_SYMBOL(key_lookup);
 
 /*
@@ -740,6 +755,7 @@ found_kernel_type:
 	return ktype;
 }
 
+#ifndef CONFIG_RUST_KEY_LIFECYCLE_STATE
 void key_set_timeout(struct key *key, unsigned timeout)
 {
 	time64_t expiry = TIME64_MAX;
@@ -753,6 +769,7 @@ void key_set_timeout(struct key *key, unsigned timeout)
 
 	up_write(&key->sem);
 }
+#endif /* !CONFIG_RUST_KEY_LIFECYCLE_STATE */
 EXPORT_SYMBOL_GPL(key_set_timeout);
 
 /*
@@ -762,6 +779,8 @@ void key_type_put(struct key_type *ktype)
 {
 	up_read(&key_types_sem);
 }
+
+#ifndef CONFIG_RUST_KEY_LIFECYCLE_STATE
 
 /*
  * Attempt to update an existing key.
@@ -991,6 +1010,7 @@ error:
 
 	goto error_free_prep;
 }
+#endif /* !CONFIG_RUST_KEY_LIFECYCLE_STATE */
 
 /**
  * key_create_or_update - Update or create and instantiate a key.
@@ -1017,6 +1037,7 @@ error:
  * On success, the possession flag from the keyring ref will be tacked on to
  * the key ref before it is returned.
  */
+#ifndef CONFIG_RUST_KEY_LIFECYCLE_STATE
 key_ref_t key_create_or_update(key_ref_t keyring_ref,
 			       const char *type,
 			       const char *description,
@@ -1028,6 +1049,7 @@ key_ref_t key_create_or_update(key_ref_t keyring_ref,
 	return __key_create_or_update(keyring_ref, type, description, payload,
 				      plen, perm, flags, true);
 }
+#endif /* !CONFIG_RUST_KEY_LIFECYCLE_STATE */
 EXPORT_SYMBOL(key_create_or_update);
 
 /**
@@ -1054,6 +1076,7 @@ EXPORT_SYMBOL(key_create_or_update);
  * On success, the possession flag from the keyring ref will be tacked on to
  * the key ref before it is returned.
  */
+#ifndef CONFIG_RUST_KEY_LIFECYCLE_STATE
 key_ref_t key_create(key_ref_t keyring_ref,
 		     const char *type,
 		     const char *description,
@@ -1065,6 +1088,7 @@ key_ref_t key_create(key_ref_t keyring_ref,
 	return __key_create_or_update(keyring_ref, type, description, payload,
 				      plen, perm, flags, false);
 }
+#endif /* !CONFIG_RUST_KEY_LIFECYCLE_STATE */
 EXPORT_SYMBOL(key_create);
 
 /**
@@ -1080,6 +1104,7 @@ EXPORT_SYMBOL(key_create);
  * Returns 0 on success, -EACCES if not permitted and -EOPNOTSUPP if the key
  * type does not support updating.  The key type may return other errors.
  */
+#ifndef CONFIG_RUST_KEY_LIFECYCLE_STATE
 int key_update(key_ref_t key_ref, const void *payload, size_t plen)
 {
 	struct key_preparsed_payload prep;
@@ -1124,7 +1149,10 @@ error:
 		key->type->free_preparse(&prep);
 	return ret;
 }
+#endif /* !CONFIG_RUST_KEY_LIFECYCLE_STATE */
 EXPORT_SYMBOL(key_update);
+
+#ifndef CONFIG_RUST_KEY_LIFECYCLE_STATE
 
 /**
  * key_revoke - Revoke a key.
@@ -1162,7 +1190,10 @@ void key_revoke(struct key *key)
 
 	up_write(&key->sem);
 }
+#endif /* !CONFIG_RUST_KEY_LIFECYCLE_STATE */
 EXPORT_SYMBOL(key_revoke);
+
+#ifndef CONFIG_RUST_KEY_LIFECYCLE_STATE
 
 /**
  * key_invalidate - Invalidate a key.
@@ -1186,7 +1217,10 @@ void key_invalidate(struct key *key)
 		up_write(&key->sem);
 	}
 }
+#endif /* !CONFIG_RUST_KEY_LIFECYCLE_STATE */
 EXPORT_SYMBOL(key_invalidate);
+
+#ifndef CONFIG_RUST_KEY_LIFECYCLE_STATE
 
 /**
  * generic_key_instantiate - Simple instantiation of a key from preparsed data
@@ -1218,6 +1252,7 @@ int generic_key_instantiate(struct key *key, struct key_preparsed_payload *prep)
 	pr_devel("<==%s() = %d\n", __func__, ret);
 	return ret;
 }
+#endif /* !CONFIG_RUST_KEY_LIFECYCLE_STATE */
 EXPORT_SYMBOL(generic_key_instantiate);
 
 /**
@@ -1298,3 +1333,572 @@ void __init key_init(void)
 	rb_insert_color(&root_key_user.node,
 			&key_user_tree);
 }
+
+#ifdef CONFIG_RUST_KEY_LIFECYCLE_STATE
+
+void rust_helper_key_lifecycle_lock_serial(void)
+{
+	spin_lock(&key_serial_lock);
+}
+
+void rust_helper_key_lifecycle_unlock_serial(void)
+{
+	spin_unlock(&key_serial_lock);
+}
+
+struct rb_node *rust_helper_key_lifecycle_serial_root(void)
+{
+	return key_serial_tree.rb_node;
+}
+
+struct key *
+rust_helper_key_lifecycle_serial_node_key(const struct rb_node *node)
+{
+	return rb_entry((struct rb_node *)node, struct key, serial_node);
+}
+
+bool rust_helper_key_lifecycle_ref_inc_not_zero(struct key *key)
+{
+	return refcount_inc_not_zero(&key->usage);
+}
+
+bool rust_helper_key_lifecycle_ref_dec_and_test(struct key *key)
+{
+	return refcount_dec_and_test(&key->usage);
+}
+
+void rust_helper_key_lifecycle_lock_construction(void)
+{
+	mutex_lock(&key_construction_mutex);
+}
+
+void rust_helper_key_lifecycle_unlock_construction(void)
+{
+	mutex_unlock(&key_construction_mutex);
+}
+
+void rust_helper_key_lifecycle_sem_down_write(struct key *key)
+{
+	down_write(&key->sem);
+}
+
+void rust_helper_key_lifecycle_sem_down_write_nested(struct key *key)
+{
+	down_write_nested(&key->sem, 1);
+}
+
+void rust_helper_key_lifecycle_sem_up_write(struct key *key)
+{
+	up_write(&key->sem);
+}
+
+bool rust_helper_key_lifecycle_flag_test(const struct key *key,
+					 unsigned int bit)
+{
+	return test_bit(bit, &key->flags);
+}
+
+bool rust_helper_key_lifecycle_flag_test_and_set(struct key *key,
+						 unsigned int bit)
+{
+	return test_and_set_bit(bit, &key->flags);
+}
+
+bool rust_helper_key_lifecycle_flag_test_and_clear(struct key *key,
+						   unsigned int bit)
+{
+	return test_and_clear_bit(bit, &key->flags);
+}
+
+void rust_helper_key_lifecycle_flag_set(struct key *key, unsigned int bit)
+{
+	set_bit(bit, &key->flags);
+}
+
+void rust_helper_key_lifecycle_flag_clear_unlock(struct key *key,
+						 unsigned int bit)
+{
+	clear_bit_unlock(bit, &key->flags);
+}
+
+int rust_helper_key_lifecycle_state_read(struct key *key)
+{
+	return READ_ONCE(key->state);
+}
+
+void rust_helper_key_lifecycle_state_store_release(struct key *key, int state)
+{
+	smp_store_release(&key->state, state);
+}
+
+void rust_helper_key_lifecycle_wake_user_construct(struct key *key)
+{
+	wake_up_bit(&key->flags, KEY_FLAG_USER_CONSTRUCT);
+}
+
+unsigned long rust_helper_key_lifecycle_user_lock(struct key *key)
+{
+	unsigned long flags;
+
+	spin_lock_irqsave(&key->user->lock, flags);
+	return flags;
+}
+
+void rust_helper_key_lifecycle_user_unlock(struct key *key, unsigned long flags)
+{
+	spin_unlock_irqrestore(&key->user->lock, flags);
+}
+
+int rust_helper_key_lifecycle_user_qnkeys(const struct key *key)
+{
+	return key->user->qnkeys;
+}
+
+void rust_helper_key_lifecycle_user_set_qnkeys(struct key *key, int value)
+{
+	key->user->qnkeys = value;
+}
+
+int rust_helper_key_lifecycle_user_qnbytes(const struct key *key)
+{
+	return key->user->qnbytes;
+}
+
+void rust_helper_key_lifecycle_user_set_qnbytes(struct key *key, int value)
+{
+	key->user->qnbytes = value;
+}
+
+unsigned int rust_helper_key_lifecycle_maxbytes(const struct key *key)
+{
+	return uid_eq(key->user->uid, GLOBAL_ROOT_UID) ?
+		       key_quota_root_maxbytes :
+		       key_quota_maxbytes;
+}
+
+unsigned short rust_helper_key_lifecycle_quotalen(const struct key *key)
+{
+	return key->quotalen;
+}
+
+void rust_helper_key_lifecycle_set_quotalen(struct key *key,
+					    unsigned short value)
+{
+	key->quotalen = value;
+}
+
+unsigned short rust_helper_key_lifecycle_datalen(const struct key *key)
+{
+	return key->datalen;
+}
+
+void rust_helper_key_lifecycle_set_datalen(struct key *key,
+					   unsigned short value)
+{
+	key->datalen = value;
+}
+
+void rust_helper_key_lifecycle_user_nkeys_dec(struct key *key)
+{
+	atomic_dec(&key->user->nkeys);
+}
+
+void rust_helper_key_lifecycle_user_nikeys_inc(struct key *key)
+{
+	atomic_inc(&key->user->nikeys);
+}
+
+void rust_helper_key_lifecycle_user_nikeys_dec(struct key *key)
+{
+	atomic_dec(&key->user->nikeys);
+}
+
+void rust_helper_key_lifecycle_user_put(struct key *key)
+{
+	key_user_put(key->user);
+}
+
+struct key_type *rust_helper_key_lifecycle_key_type(const struct key *key)
+{
+	return key->type;
+}
+
+void rust_helper_key_lifecycle_type_view(
+	const struct key_type *type, struct rust_key_lifecycle_type_view *view)
+{
+	view->def_datalen = type->def_datalen;
+	view->flags = type->flags;
+	view->has_instantiate = type->instantiate != NULL;
+	view->has_preparse = type->preparse != NULL;
+	view->has_update = type->update != NULL;
+	view->has_revoke = type->revoke != NULL;
+	view->has_destroy = type->destroy != NULL;
+	view->has_read = type->read != NULL;
+}
+
+bool rust_helper_key_lifecycle_is_keyring(const struct key *key)
+{
+	return key->type == &key_type_keyring;
+}
+
+const char *rust_helper_key_lifecycle_description(const struct key *key)
+{
+	return key->description;
+}
+
+key_serial_t rust_helper_key_lifecycle_serial(const struct key *key)
+{
+	return key->serial;
+}
+
+struct keyring_index_key *
+rust_helper_key_lifecycle_key_index_key(struct key *key)
+{
+	return &key->index_key;
+}
+
+int rust_helper_key_lifecycle_preparse(struct key_type *type,
+				       struct key_preparsed_payload *prep)
+{
+	return type->preparse(prep);
+}
+
+void rust_helper_key_lifecycle_free_preparse(struct key_type *type,
+					     struct key_preparsed_payload *prep)
+{
+	if (type->free_preparse)
+		type->free_preparse(prep);
+}
+
+int rust_helper_key_lifecycle_instantiate(struct key *key,
+					  struct key_preparsed_payload *prep)
+{
+	return key->type->instantiate(key, prep);
+}
+
+int rust_helper_key_lifecycle_update(struct key *key,
+				     struct key_preparsed_payload *prep)
+{
+	return key->type->update(key, prep);
+}
+
+void rust_helper_key_lifecycle_revoke_type(struct key *key)
+{
+	key->type->revoke(key);
+}
+
+void rust_helper_key_lifecycle_destroy_type(struct key *key)
+{
+	key->type->destroy(key);
+}
+
+void rust_helper_key_lifecycle_preparse_init(struct key_preparsed_payload *prep,
+					     const char *orig_description,
+					     const void *data, size_t datalen,
+					     size_t quotalen)
+{
+	memset(prep, 0, sizeof(*prep));
+	prep->orig_description = orig_description;
+	prep->data = data;
+	prep->datalen = datalen;
+	prep->quotalen = quotalen;
+	prep->expiry = TIME64_MAX;
+}
+
+const char *rust_helper_key_lifecycle_preparse_description(
+	const struct key_preparsed_payload *prep)
+{
+	return prep->description;
+}
+
+time64_t rust_helper_key_lifecycle_preparse_expiry(
+	const struct key_preparsed_payload *prep)
+{
+	return prep->expiry;
+}
+
+size_t rust_helper_key_lifecycle_preparse_quotalen(
+	const struct key_preparsed_payload *prep)
+{
+	return prep->quotalen;
+}
+
+const union key_payload *rust_helper_key_lifecycle_preparse_payload(
+	const struct key_preparsed_payload *prep)
+{
+	return &prep->payload;
+}
+
+void rust_helper_key_lifecycle_set_preparse_stage(
+	struct key_preparsed_payload *prep, const struct key *key,
+	const void *data, size_t datalen)
+{
+	memset(prep, 0, sizeof(*prep));
+	prep->orig_description = key->description;
+	prep->data = data;
+	prep->datalen = datalen;
+	prep->quotalen = key->type->def_datalen;
+	prep->expiry = TIME64_MAX;
+}
+
+void rust_helper_key_lifecycle_set_create_stage(
+	struct key_preparsed_payload *prep, const char *description,
+	const void *data, size_t datalen, const struct key_type *type)
+{
+	memset(prep, 0, sizeof(*prep));
+	prep->orig_description = description;
+	prep->data = data;
+	prep->datalen = datalen;
+	prep->quotalen = type->def_datalen;
+	prep->expiry = TIME64_MAX;
+}
+
+size_t rust_helper_key_lifecycle_strlen(const char *string)
+{
+	return strlen(string);
+}
+
+void rust_helper_key_lifecycle_init_index_key(
+	struct keyring_index_key *index_key, const char *description,
+	const struct key_type *type, size_t desc_len)
+{
+	memset(index_key, 0, sizeof(*index_key));
+	index_key->description = description;
+	index_key->type = (struct key_type *)type;
+	index_key->desc_len = desc_len;
+}
+
+void rust_helper_key_lifecycle_set_index_key(struct keyring_index_key *index_key)
+{
+	key_set_index_key(index_key);
+}
+
+void rust_helper_key_lifecycle_copy_payload(struct key *key,
+					    struct key_preparsed_payload *prep)
+{
+	rcu_assign_keypointer(key, prep->payload.data[0]);
+	key->payload.data[1] = prep->payload.data[1];
+	key->payload.data[2] = prep->payload.data[2];
+	key->payload.data[3] = prep->payload.data[3];
+	prep->payload.data[0] = NULL;
+	prep->payload.data[1] = NULL;
+	prep->payload.data[2] = NULL;
+	prep->payload.data[3] = NULL;
+}
+
+bool rust_helper_key_lifecycle_key_is_error(const struct key *key)
+{
+	return IS_ERR(key);
+}
+
+long rust_helper_key_lifecycle_key_error(const struct key *key)
+{
+	return PTR_ERR(key);
+}
+
+struct key *rust_helper_key_lifecycle_key_from_error(long error)
+{
+	return ERR_PTR(error);
+}
+
+key_ref_t rust_helper_key_lifecycle_derive_key_ref(key_ref_t keyring_ref,
+						   const struct key *key)
+{
+	return make_key_ref(key, is_key_possessed(keyring_ref));
+}
+
+struct key *rust_helper_key_lifecycle_key_ref_key(key_ref_t key_ref)
+{
+	return key_ref_to_ptr(key_ref);
+}
+
+bool rust_helper_key_lifecycle_key_ref_is_error(key_ref_t key_ref)
+{
+	return IS_ERR(key_ref);
+}
+
+key_ref_t rust_helper_key_lifecycle_key_ref_from_error(long error)
+{
+	return ERR_PTR(error);
+}
+
+int rust_helper_key_lifecycle_link_lock(
+	struct key *keyring, const struct keyring_index_key *index_key)
+{
+	return __key_link_lock(keyring, index_key);
+}
+
+int rust_helper_key_lifecycle_link_begin(
+	struct key *keyring, const struct keyring_index_key *index_key,
+	struct assoc_array_edit **edit)
+{
+	return __key_link_begin(keyring, index_key, edit);
+}
+
+void rust_helper_key_lifecycle_link(struct key *keyring, struct key *key,
+				    struct assoc_array_edit **edit)
+{
+	__key_link(keyring, key, edit);
+}
+
+void rust_helper_key_lifecycle_link_end(
+	struct key *keyring, const struct keyring_index_key *index_key,
+	struct assoc_array_edit *edit)
+{
+	__key_link_end(keyring, index_key, edit);
+}
+
+bool rust_helper_key_lifecycle_has_restriction(const struct key *keyring)
+{
+	return keyring->restrict_link != NULL;
+}
+
+bool rust_helper_key_lifecycle_restriction_has_check(const struct key *keyring)
+{
+	return keyring->restrict_link && keyring->restrict_link->check;
+}
+
+int rust_helper_key_lifecycle_check_restriction(struct key *keyring,
+						const struct key_type *type,
+						const union key_payload *payload)
+{
+	return keyring->restrict_link->check(keyring, type, payload,
+					     keyring->restrict_link->key);
+}
+
+key_ref_t rust_helper_key_lifecycle_find_key_to_update(
+	key_ref_t keyring_ref, const struct keyring_index_key *index_key)
+{
+	return find_key_to_update(keyring_ref, index_key);
+}
+
+int rust_helper_key_lifecycle_key_permission(key_ref_t key_ref,
+					     enum key_need_perm need_perm)
+{
+	return key_permission(key_ref, need_perm);
+}
+
+struct key_type *rust_helper_key_lifecycle_type_lookup(const char *type)
+{
+	return key_type_lookup(type);
+}
+
+void rust_helper_key_lifecycle_type_put(struct key_type *type)
+{
+	key_type_put(type);
+}
+
+int rust_helper_key_lifecycle_wait_for_construction(struct key *key,
+						    bool interruptible)
+{
+	return wait_for_key_construction(key, interruptible);
+}
+
+int rust_helper_key_lifecycle_security_post(struct key *keyring,
+					    struct key *key,
+					    const void *payload, size_t plen,
+					    unsigned long flags, bool update)
+{
+	security_key_post_create_or_update(keyring, key, payload, plen, flags,
+					   update);
+	return 0;
+}
+
+struct key *rust_helper_key_lifecycle_alloc_current(struct key_type *type,
+						    const char *description,
+						    key_perm_t perm,
+						    unsigned long flags)
+{
+	const struct cred *cred = current_cred();
+
+	return key_alloc(type, description, cred->fsuid, cred->fsgid, cred,
+			 perm, flags, NULL);
+}
+
+void rust_helper_key_lifecycle_notify(struct key *key, unsigned int subtype,
+				      unsigned int aux)
+{
+	notify_key(key, (enum key_notification_subtype)subtype, aux);
+}
+
+time64_t rust_helper_key_lifecycle_now(void)
+{
+	return ktime_get_real_seconds();
+}
+
+void rust_helper_key_lifecycle_set_expiry(struct key *key, time64_t expiry)
+{
+	key->expiry = expiry;
+}
+
+time64_t rust_helper_key_lifecycle_revoked_at(const struct key *key)
+{
+	return key->revoked_at;
+}
+
+void rust_helper_key_lifecycle_set_revoked_at(struct key *key, time64_t value)
+{
+	key->revoked_at = value;
+}
+
+unsigned int rust_helper_key_lifecycle_gc_delay(void)
+{
+	return key_gc_delay;
+}
+
+void rust_helper_key_lifecycle_schedule_gc(time64_t gc_at)
+{
+	key_schedule_gc(gc_at);
+}
+
+void rust_helper_key_lifecycle_schedule_gc_links(void)
+{
+	key_schedule_gc_links();
+}
+
+void rust_helper_key_lifecycle_remove_watchers(struct key *key)
+{
+#ifdef CONFIG_KEY_NOTIFICATIONS
+	remove_watch_list(key->watchers, key->serial);
+	key->watchers = NULL;
+#endif
+}
+
+void rust_helper_key_lifecycle_security_free(struct key *key)
+{
+	security_key_free(key);
+}
+
+bool rust_helper_key_lifecycle_key_put_tag(struct key *key)
+{
+	return key_put_tag(key->domain_tag);
+}
+
+void rust_helper_key_lifecycle_free_description(struct key *key)
+{
+	kfree(key->description);
+}
+
+void rust_helper_key_lifecycle_zero_and_free(struct key *key)
+{
+	memzero_explicit(key, sizeof(*key));
+	kmem_cache_free(key_jar, key);
+}
+
+bool rust_helper_key_lifecycle_graveyard_empty(const struct list_head *keys)
+{
+	return list_empty(keys);
+}
+
+struct key *
+rust_helper_key_lifecycle_graveyard_first(const struct list_head *keys)
+{
+	return list_first_entry(keys, struct key, graveyard_link);
+}
+
+void rust_helper_key_lifecycle_graveyard_remove(struct key *key)
+{
+	list_del(&key->graveyard_link);
+}
+
+#endif /* CONFIG_RUST_KEY_LIFECYCLE_STATE */

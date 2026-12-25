@@ -16071,6 +16071,57 @@ Native usermode-helper state
   callback or credential, skip an initramfs or signal boundary, change an
   export class, expose a private symbol, or leave C fallback incomplete.
 
+Native key lifecycle state
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-wave7-key-lifecycle-state`.
+
+  Rust directly defines thirteen key lifecycle entries. Rust owns quota
+  reservation and rollback, serial-tree lookup and reference admission,
+  preparse and type-callback order, construction serialization, positive and
+  negative state publication, keyring restriction and edit commit order,
+  notification, authorization invalidation, expiry and GC scheduling,
+  create/update selection, update publication, timeout, revocation,
+  invalidation, generic payload transfer, final reference accounting, and
+  final graveyard cleanup. C retains shared randomized layouts, allocation
+  and type registry, keyring edits, callbacks, LSM hooks, locks, trees,
+  references, GC scan and reaping, export metadata, diagnostics, and complete
+  fallback implementations. This package adds 94 narrow helpers and five Rust
+  KUnit controls.
+
+  Native, KASAN Native, KCSAN, PREEMPT_RT, and Production Rust objects define
+  all thirteen entries. Their C objects define none of the entries and retain
+  exactly 94 helpers. Fallback, non-direct KASAN, and C-only retain all
+  thirteen complete implementations and no helper or control. C-only has no
+  Rust migration object. Eleven entries remain ordinary exports,
+  ``key_set_timeout()`` remains GPL-only, and ``key_gc_unused_keys()``,
+  ninety-four helpers, and five controls remain unexported.
+
+  Test: Eight final ``LLVM=1 W=1`` builds pass without compiler diagnostics.
+  Native, KASAN Native, KCSAN, and PREEMPT_RT pass eight cases at SMP4 and
+  seven cases plus one expected skip at SMP1. Auxiliary Fallback-test,
+  C-only-test, and KASAN-test pass seven cases at SMP4 and six cases plus one
+  expected skip at SMP1. The 14 focused runs select 106 cases, pass 99, and
+  skip the seven expected SMP1 concurrency cases. Four adjacent suites pass
+  42 cases on Native SMP4. All 16 startup checks reach only the expected
+  missing-root panic. KASAN, KASAN Native, and KASAN-test pass strict
+  2048-byte stack-frame checks, and rebuilt objects match default-frame
+  objects byte for byte. The object audit confirms 104 entry instances with
+  6739 instructions, 470 helper instances with 4753 instructions, 20 Rust
+  controls with 290 instructions, and four focused KUnit object instances with
+  29032 instructions. Thirty-six external-module probes preserve the eleven
+  ordinary, one GPL-only, and three retained ordinary exports, and reject
+  both license classes for one internal entry, 94 helpers, and five controls.
+  Clippy, Rustdoc, focused Sphinx, strict checkpatch, ``git diff --check``,
+  commit-email checkpatch, and seven negative package gates pass.
+
+  Risk: A quota, lookup, construction, update, timeout, revocation,
+  invalidation, generic-payload, reference, GC, or boundary defect can publish
+  state or length early, accept an overflow, leak or double-free preparse or
+  payload ownership, commit a restricted link, move a revocation time, return
+  a key user too early, free a live key, change an export class, expose a
+  private symbol, or leave Fallback incomplete.
+
 Pending inventory
 -----------------
 

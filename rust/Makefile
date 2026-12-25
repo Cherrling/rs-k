@@ -4975,6 +4975,33 @@ rust_c_gpl_exports += \
 	usermodehelper_read_lock_wait \
 	usermodehelper_read_unlock
 
+# Preserve the ordinary export class of native key lifecycle entries.
+rust_non_gpl_exports += \
+	key_payload_reserve \
+	key_instantiate_and_link \
+	key_reject_and_link \
+	key_put \
+	key_lookup \
+	key_create_or_update \
+	key_create \
+	key_update \
+	key_revoke \
+	key_invalidate \
+	generic_key_instantiate
+
+# Preserve the module-restricted GPL metadata of the native timeout entry.
+rust_c_gpl_exports += \
+	key_set_timeout
+
+# Keep the final GC entry and test controls unexported.
+rust_unexported_symbols += \
+	key_gc_unused_keys \
+	rust_key_lifecycle_test_reset \
+	rust_key_lifecycle_test_count \
+	rust_key_lifecycle_test_failure_count \
+	rust_key_lifecycle_test_fail_next \
+	rust_key_lifecycle_test_simulate_failure
+
 # Keep internal native usermode-helper entries and controls unexported.
 rust_unexported_symbols += \
 	__usermodehelper_set_disable_depth \
