@@ -25,6 +25,7 @@
 #include <linux/wait.h>
 #include <linux/eventpoll.h>
 #include <linux/eventpoll-ready-list-rust.h>
+#include <linux/eventpoll-watch-rust.h>
 #include <linux/mount.h>
 #include <linux/bitops.h>
 #include <linux/mutex.h>
@@ -224,12 +225,6 @@
 
 #define EP_ITEM_COST (sizeof(struct epitem) + sizeof(struct eppoll_entry))
 
-/* Wrapper struct used by poll queueing */
-struct ep_pqueue {
-	poll_table pt;
-	struct epitem *epi;
-};
-
 /*
  * Configuration options available inside /proc/sys/fs/epoll/
  */
@@ -278,59 +273,13 @@ static long max_user_watches __read_mostly;
 static DEFINE_MUTEX(epnested_mutex);
 static u64 loop_check_gen = 0;
 
-#define PATH_ARR_SIZE 5
-
-/*
- * Per-do_epoll_ctl() scratch for the loop / path checks. Allocated on
- * the caller's stack; populated by ep_ctl_lock() and the downward
- * walk; consumed by reverse_path_check(); released by ep_ctl_unlock().
- * Only valid while the caller holds epnested_mutex.
- */
-struct ep_ctl_ctx {
-	/*
-	 * Outer eventpoll for one ep_loop_check(); if the downward walk
-	 * reaches it the insert would form a cycle.
-	 */
-	struct eventpoll *inserting_into;
-
-	/*
-	 * Singly-linked list of epitems_head objects collected during
-	 * ep_loop_check_proc(), then walked by reverse_path_check().
-	 * Terminated by EP_UNACTIVE_PTR, not NULL: epitems_head->next
-	 * doubles as a membership flag (a NULL ->next means "not on this
-	 * list", see ep_remove_file()), so the list uses a non-NULL
-	 * sentinel to keep the tail head distinguishable from an unlisted
-	 * one.
-	 */
-	struct epitems_head *tfile_check_list;
-
-	/*
-	 * Per-depth wakeup-path tally used by reverse_path_check_proc();
-	 * reinitialized to zero at the start of each reverse_path_check()
-	 * iteration.
-	 */
-	int path_count[PATH_ARR_SIZE];
-};
+#define PATH_ARR_SIZE EPOLL_WATCH_PATH_ARR_SIZE
 
 /* Slab cache used to allocate "struct epitem" */
 static struct kmem_cache *epi_cache __ro_after_init;
 
 /* Slab cache used to allocate "struct eppoll_entry" */
 static struct kmem_cache *pwq_cache __ro_after_init;
-
-/*
- * Wrapper anchor for file->f_ep when the watched file is not itself an
- * eventpoll; for the epoll-watches-epoll case, file->f_ep points at
- * &watched_ep->refs directly. The ->next field threads
- * ctx->tfile_check_list during one EPOLL_CTL_ADD path check. The ->file
- * field holds a reference to the associated file while the head is on
- * the list.
- */
-struct epitems_head {
-	struct hlist_head epitems;
-	struct epitems_head *next;
-	struct file *file;
-};
 
 static struct kmem_cache *ephead_cache __ro_after_init;
 
@@ -926,7 +875,8 @@ static bool ep_put(struct eventpoll *ep)
 	return true;
 }
 
-static void ep_free(struct eventpoll *ep)
+#ifndef CONFIG_RUST_EPOLL_WATCH_STATE
+static noinline void ep_free(struct eventpoll *ep)
 {
 	ep_resume_napi_irqs(ep);
 	mutex_destroy(&ep->mtx);
@@ -935,6 +885,7 @@ static void ep_free(struct eventpoll *ep)
 	/* ep_get_upwards_depth_proc() may still hold epi->ep under RCU */
 	kfree_rcu(ep, rcu);
 }
+#endif /* !CONFIG_RUST_EPOLL_WATCH_STATE */
 
 /*
  * Pin @epi->ffd.file for operations that require both safe dereference
@@ -1023,10 +974,11 @@ static void ep_remove_epi(struct eventpoll *ep, struct epitem *epi)
 	percpu_counter_dec(&ep->user->epoll_watches);
 }
 
+#ifndef CONFIG_RUST_EPOLL_WATCH_STATE
 /*
  * ep_remove variant for callers owing an additional reference to the ep
  */
-static void ep_remove(struct eventpoll *ep, struct epitem *epi)
+static noinline void ep_remove(struct eventpoll *ep, struct epitem *epi)
 {
 	struct file *file __free(fput) = NULL;
 
@@ -1058,7 +1010,7 @@ static void ep_remove(struct eventpoll *ep, struct epitem *epi)
  * two walks would let a callback queued on epi_i still fire after
  * epi_{i+k} had already been freed.
  */
-static void ep_drain_pollwaits(struct eventpoll *ep)
+static noinline void ep_drain_pollwaits(struct eventpoll *ep)
 {
 	struct rb_node *rbp;
 	struct epitem *epi;
@@ -1085,7 +1037,7 @@ static void ep_drain_pollwaits(struct eventpoll *ep)
  * hands off any epi whose file is in __fput() by bailing when
  * epi_fget() returns NULL, and path C will clean that epi up.
  */
-static void ep_drain_tree(struct eventpoll *ep)
+static noinline void ep_drain_tree(struct eventpoll *ep)
 {
 	struct rb_node *rbp, *next;
 	struct epitem *epi;
@@ -1110,7 +1062,7 @@ static void ep_drain_tree(struct eventpoll *ep)
  * share, which we drop below; ep_free() runs iff we were the last
  * holder after the tree drained.
  */
-static void ep_clear_and_put(struct eventpoll *ep)
+static noinline void ep_clear_and_put(struct eventpoll *ep)
 {
 	/* Release any threads blocked in poll-on-ep. */
 	if (waitqueue_active(&ep->poll_wait))
@@ -1124,6 +1076,7 @@ static void ep_clear_and_put(struct eventpoll *ep)
 	if (ep_put(ep))
 		ep_free(ep);
 }
+#endif /* !CONFIG_RUST_EPOLL_WATCH_STATE */
 
 static long ep_eventpoll_ioctl(struct file *file, unsigned int cmd,
 			       unsigned long arg)
@@ -1269,6 +1222,7 @@ static const struct file_operations eventpoll_fops = {
  * interface. We need to have this facility to cleanup correctly files that are
  * closed without being removed from the eventpoll interface.
  */
+#ifndef CONFIG_RUST_EPOLL_WATCH_STATE
 void eventpoll_release_file(struct file *file)
 {
 	struct eventpoll *ep;
@@ -1306,6 +1260,7 @@ again:
 	}
 	spin_unlock(&file->f_lock);
 }
+#endif /* !CONFIG_RUST_EPOLL_WATCH_STATE */
 
 static int ep_alloc(struct eventpoll **pep)
 {
@@ -1722,6 +1677,7 @@ static struct epitem *ep_alloc_epitem(struct eventpoll *ep,
 	return epi;
 }
 
+#ifndef CONFIG_RUST_EPOLL_WATCH_STATE
 /*
  * Install @epi into its target file's f_ep hlist and into @ep's rbtree,
  * taking one additional reference on @ep for the lifetime of the item.
@@ -1926,6 +1882,7 @@ static int ep_modify(struct eventpoll *ep, struct epitem *epi,
 
 	return 0;
 }
+#endif /* !CONFIG_RUST_EPOLL_WATCH_STATE */
 
 /*
  * Attempt to deliver one event for @epi into @*uevents.
@@ -2733,6 +2690,7 @@ static void ep_ctl_unlock(struct ep_ctl_ctx *ctx, struct eventpoll *ep,
 	}
 }
 
+#ifndef CONFIG_RUST_EPOLL_WATCH_STATE
 int do_epoll_ctl_file(struct file *f, int op, struct epoll_key *tf,
 		      struct epoll_event *epds, bool nonblock)
 {
@@ -2838,6 +2796,7 @@ int do_epoll_ctl(int epfd, int op, int fd, struct epoll_event *epds,
 	efd.fd = fd;
 	return do_epoll_ctl_file(fd_file(f), op, &efd, epds, nonblock);
 }
+#endif /* !CONFIG_RUST_EPOLL_WATCH_STATE */
 
 /*
  * The following function implements the controller interface for
@@ -3125,3 +3084,447 @@ static int __init eventpoll_init(void)
 	return 0;
 }
 fs_initcall(eventpoll_init);
+
+#ifdef CONFIG_RUST_EPOLL_WATCH_STATE
+struct file *rust_helper_epoll_watch_file_get(int fd)
+{
+	return fget(fd);
+}
+
+void rust_helper_epoll_watch_file_put(struct file *file)
+{
+	fput(file);
+}
+
+bool rust_helper_epoll_watch_file_can_poll(struct file *file)
+{
+	return file_can_poll(file);
+}
+
+bool rust_helper_epoll_watch_is_file_epoll(struct file *file)
+{
+	return is_file_epoll(file);
+}
+
+void rust_helper_epoll_watch_take_care_of_wakeup(struct epoll_event *event,
+						 bool has_event)
+{
+	if (has_event)
+		ep_take_care_of_epollwakeup(event);
+}
+
+u32 rust_helper_epoll_watch_exclusive_ok_bits(void)
+{
+	return EPOLLEXCLUSIVE_OK_BITS;
+}
+
+u32 rust_helper_epoll_watch_error_hup_bits(void)
+{
+	return EPOLLERR | EPOLLHUP;
+}
+
+int rust_helper_epoll_watch_ep_ctl_lock(struct ep_ctl_ctx *ctx,
+					struct eventpoll *ep, int op,
+					struct file *epfile, struct file *tfile,
+					bool nonblock)
+{
+	return ep_ctl_lock(ctx, ep, op, epfile, tfile, nonblock);
+}
+
+void rust_helper_epoll_watch_ep_ctl_unlock(struct ep_ctl_ctx *ctx,
+					   struct eventpoll *ep, int full_check)
+{
+	ep_ctl_unlock(ctx, ep, full_check);
+}
+
+struct epitem *rust_helper_epoll_watch_ep_find(struct eventpoll *ep,
+					       struct epoll_key *tf)
+{
+	return ep_find(ep, tf);
+}
+
+void rust_helper_epoll_watch_mutex_lock(struct eventpoll *ep)
+{
+	mutex_lock(&ep->mtx);
+}
+
+void rust_helper_epoll_watch_mutex_unlock(struct eventpoll *ep)
+{
+	mutex_unlock(&ep->mtx);
+}
+
+void rust_helper_epoll_watch_target_mutex_lock(struct eventpoll *ep)
+{
+	mutex_lock_nested(&ep->mtx, 1);
+}
+
+void rust_helper_epoll_watch_target_mutex_unlock(struct eventpoll *ep)
+{
+	mutex_unlock(&ep->mtx);
+}
+
+struct epitem *
+rust_helper_epoll_watch_alloc_epitem(struct eventpoll *ep,
+				     const struct epoll_event *event,
+				     struct epoll_key *tf)
+{
+	return ep_alloc_epitem(ep, event, tf);
+}
+
+bool rust_helper_epoll_watch_epitem_is_error(const struct epitem *epi)
+{
+	return IS_ERR(epi);
+}
+
+int rust_helper_epoll_watch_epitem_error(const struct epitem *epi)
+{
+	return PTR_ERR(epi);
+}
+
+void rust_helper_epoll_watch_free_unregistered_epitem(struct eventpoll *ep,
+						      struct epitem *epi)
+{
+	kmem_cache_free(epi_cache, epi);
+	percpu_counter_dec(&ep->user->epoll_watches);
+}
+
+int rust_helper_epoll_watch_attach_file(struct file *file, struct epitem *epi)
+{
+	return ep_attach_file(file, epi);
+}
+
+void rust_helper_epoll_watch_list_file(struct file *file,
+				       struct ep_ctl_ctx *ctx)
+{
+	list_file(file, ctx);
+}
+
+void rust_helper_epoll_watch_rbtree_insert(struct eventpoll *ep,
+					   struct epitem *epi)
+{
+	ep_rbtree_insert(ep, epi);
+}
+
+void rust_helper_epoll_watch_get(struct eventpoll *ep)
+{
+	ep_get(ep);
+}
+
+bool rust_helper_epoll_watch_put(struct eventpoll *ep)
+{
+	return ep_put(ep);
+}
+
+int rust_helper_epoll_watch_reverse_path_check(struct ep_ctl_ctx *ctx)
+{
+	return reverse_path_check(ctx);
+}
+
+bool rust_helper_epoll_watch_has_wakeup_source(const struct epitem *epi)
+{
+	return ep_has_wakeup_source((struct epitem *)epi);
+}
+
+int rust_helper_epoll_watch_create_wakeup_source(struct epitem *epi)
+{
+	return ep_create_wakeup_source(epi);
+}
+
+void rust_helper_epoll_watch_destroy_wakeup_source(struct epitem *epi)
+{
+	ep_destroy_wakeup_source(epi);
+}
+
+void rust_helper_epoll_watch_set_interest(struct epitem *epi,
+					  const struct epoll_event *event)
+{
+	epi->event.events = event->events;
+	epi->event.data = event->data;
+}
+
+void rust_helper_epoll_watch_memory_barrier(void)
+{
+	/*
+	 * Publish interest changes before observing the target's poll state.
+	 */
+	smp_mb();
+}
+
+void rust_helper_epoll_watch_init_plain_poll_table(poll_table *pt)
+{
+	init_poll_funcptr(pt, NULL);
+}
+
+void rust_helper_epoll_watch_init_insert_poll_table(struct ep_pqueue *epq,
+						    struct epitem *epi)
+{
+	epq->epi = epi;
+	init_poll_funcptr(&epq->pt, ep_ptable_queue_proc);
+}
+
+bool rust_helper_epoll_watch_poll_queue_ok(const struct ep_pqueue *epq)
+{
+	return epq->epi;
+}
+
+u32 rust_helper_epoll_watch_item_poll(const struct epitem *epi, poll_table *pt,
+				      int depth)
+{
+	return ep_item_poll(epi, pt, depth);
+}
+
+void rust_helper_epoll_watch_set_busy_poll_napi_id(struct epitem *epi)
+{
+	ep_set_busy_poll_napi_id(epi);
+}
+
+bool rust_helper_epoll_watch_item_linked(const struct epitem *epi)
+{
+	return ep_is_linked((struct epitem *)epi);
+}
+
+void rust_helper_epoll_watch_lock_ready(struct eventpoll *ep)
+{
+	spin_lock_irq(&ep->lock);
+}
+
+void rust_helper_epoll_watch_unlock_ready(struct eventpoll *ep)
+{
+	spin_unlock_irq(&ep->lock);
+}
+
+void rust_helper_epoll_watch_add_ready_tail(struct epitem *epi)
+{
+	list_add_tail(&epi->rdllink, &epi->ep->rdllist);
+}
+
+void rust_helper_epoll_watch_pm_stay_awake_epi(struct epitem *epi)
+{
+	ep_pm_stay_awake(epi);
+}
+
+bool rust_helper_epoll_watch_waitqueue_active(wait_queue_head_t *wq)
+{
+	/*
+	 * The caller holds the eventpoll lock and decides whether an active
+	 * queue should be woken.
+	 */
+	return waitqueue_active(wq);
+}
+
+void rust_helper_epoll_watch_wake_up(wait_queue_head_t *wq)
+{
+	wake_up(wq);
+}
+
+void rust_helper_epoll_watch_safewake(struct eventpoll *ep, struct epitem *epi,
+				      u32 pollflags)
+{
+	ep_poll_safewake(ep, epi, pollflags);
+}
+
+void rust_helper_epoll_watch_assert_holds(struct eventpoll *ep)
+{
+	lockdep_assert_irqs_enabled();
+	lockdep_assert_held(&ep->mtx);
+}
+
+void rust_helper_epoll_watch_unregister_pollwait(struct eventpoll *ep,
+						 struct epitem *epi)
+{
+	ep_unregister_pollwait(ep, epi);
+}
+
+struct file *rust_helper_epoll_watch_pin_file(const struct epitem *epi)
+{
+	return epi_fget(epi);
+}
+
+void rust_helper_epoll_watch_remove_file(struct eventpoll *ep,
+					 struct epitem *epi, struct file *file)
+{
+	ep_remove_file(ep, epi, file);
+}
+
+void rust_helper_epoll_watch_remove_epi(struct eventpoll *ep,
+					struct epitem *epi)
+{
+	ep_remove_epi(ep, epi);
+}
+
+void rust_helper_epoll_watch_warn_last_put(void)
+{
+	WARN_ON_ONCE(true);
+}
+
+void rust_helper_epoll_watch_lock_file(struct file *file)
+{
+	spin_lock(&file->f_lock);
+}
+
+void rust_helper_epoll_watch_unlock_file(struct file *file)
+{
+	spin_unlock(&file->f_lock);
+}
+
+bool rust_helper_epoll_watch_file_has_epitems(struct file *file)
+{
+	return file->f_ep && file->f_ep->first;
+}
+
+struct epitem *rust_helper_epoll_watch_first_file_epi(struct file *file)
+{
+	return hlist_entry(file->f_ep->first, struct epitem, fllink);
+}
+
+struct rb_node *rust_helper_epoll_watch_rb_first(struct eventpoll *ep)
+{
+	return rb_first_cached(&ep->rbr);
+}
+
+struct rb_node *rust_helper_epoll_watch_rb_next(struct rb_node *node)
+{
+	return rb_next(node);
+}
+
+struct epitem *rust_helper_epoll_watch_rb_epi(struct rb_node *node)
+{
+	return rb_entry(node, struct epitem, rbn);
+}
+
+void rust_helper_epoll_watch_cond_resched(void)
+{
+	cond_resched();
+}
+
+void rust_helper_epoll_watch_resume_napi_irqs(struct eventpoll *ep)
+{
+	ep_resume_napi_irqs(ep);
+}
+
+void rust_helper_epoll_watch_mutex_destroy(struct eventpoll *ep)
+{
+	mutex_destroy(&ep->mtx);
+}
+
+void rust_helper_epoll_watch_put_user_watches(struct eventpoll *ep)
+{
+	free_uid(ep->user);
+}
+
+void rust_helper_epoll_watch_wakeup_source_unregister(struct wakeup_source *ws)
+{
+	wakeup_source_unregister(ws);
+}
+
+void rust_helper_epoll_watch_free_eventpoll_rcu(struct eventpoll *ep)
+{
+	/* ep_get_upwards_depth_proc() may still hold epi->ep under RCU. */
+	kfree_rcu(ep, rcu);
+}
+#endif /* CONFIG_RUST_EPOLL_WATCH_STATE */
+
+#ifdef CONFIG_EPOLL_WATCH_STATE_KUNIT_TEST
+long epoll_watch_state_test_bridge(unsigned int operation, int fd, int target,
+				   long value)
+{
+	struct eventpoll *ep;
+	struct epitem *epi;
+	struct file *file;
+	struct file *target_file;
+	struct rb_node *node;
+	unsigned long flags;
+	long result = 0;
+
+	if (operation == EPOLL_WATCH_BRIDGE_CREATE)
+		return do_epoll_create(value);
+
+	file = fget(fd);
+	if (!file)
+		return -EBADF;
+	if (!is_file_epoll(file)) {
+		fput(file);
+		return -EINVAL;
+	}
+	ep = file->private_data;
+
+	switch (operation) {
+	case EPOLL_WATCH_BRIDGE_COUNT:
+		mutex_lock(&ep->mtx);
+		for (node = rb_first_cached(&ep->rbr); node;
+		     node = rb_next(node))
+			result++;
+		mutex_unlock(&ep->mtx);
+		break;
+	case EPOLL_WATCH_BRIDGE_EVENT:
+		target_file = fget(target);
+		if (!target_file) {
+			result = -EBADF;
+			break;
+		}
+		{
+			struct epoll_key key = {
+				.file = target_file,
+				.fd = target,
+			};
+
+			mutex_lock(&ep->mtx);
+			epi = ep_find(ep, &key);
+			if (epi)
+				result = READ_ONCE(epi->event.events);
+			else
+				result = -ENOENT;
+			mutex_unlock(&ep->mtx);
+		}
+		fput(target_file);
+		break;
+	case EPOLL_WATCH_BRIDGE_USER_WATCHES:
+		result = percpu_counter_sum(&ep->user->epoll_watches);
+		break;
+	case EPOLL_WATCH_BRIDGE_FILE_HAS_EP:
+		target_file = fget(target);
+		if (!target_file) {
+			result = -EBADF;
+			break;
+		}
+		result = !!READ_ONCE(target_file->f_ep);
+		fput(target_file);
+		break;
+	case EPOLL_WATCH_BRIDGE_READY_COUNT:
+		spin_lock_irqsave(&ep->lock, flags);
+		if (!list_empty_careful(&ep->rdllist)) {
+			struct epitem *ready;
+
+			list_for_each_entry(ready, &ep->rdllist, rdllink)
+				result++;
+		}
+		spin_unlock_irqrestore(&ep->lock, flags);
+		break;
+	case EPOLL_WATCH_BRIDGE_POLLWAIT:
+		target_file = fget(target);
+		if (!target_file) {
+			result = -EBADF;
+			break;
+		}
+		{
+			struct epoll_key key = {
+				.file = target_file,
+				.fd = target,
+			};
+
+			mutex_lock(&ep->mtx);
+			epi = ep_find(ep, &key);
+			result = epi && READ_ONCE(epi->pwqlist);
+			mutex_unlock(&ep->mtx);
+		}
+		fput(target_file);
+		break;
+	default:
+		result = -EINVAL;
+		break;
+	}
+
+	fput(file);
+	return result;
+}
+#endif /* CONFIG_EPOLL_WATCH_STATE_KUNIT_TEST */

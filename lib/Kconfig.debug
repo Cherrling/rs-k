@@ -5982,6 +5982,23 @@ config EVENTPOLL_READY_LIST_KUNIT_TEST
 
 	  If unsure, say N.
 
+config EPOLL_WATCH_STATE_KUNIT_TEST
+	bool "KUnit test for eventpoll watch state" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y && EPOLL
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit tests for epoll control transactions,
+	  watch insertion and modification, quota and allocation rollback,
+	  poll-hook failure recovery, initial and modified readiness
+	  publication, removal ownership, closing-file cleanup, two-pass
+	  eventpoll teardown, final reference release, nesting rejection,
+	  and four-worker concurrency.
+
+	  The behavior cases run with either the C implementation or the
+	  native Rust implementation selected.
+
+	  If unsure, say N.
+
 config NETWORK_RX_DISPATCH_KUNIT_TEST
 	bool "KUnit test for network receive dispatch" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y && NET

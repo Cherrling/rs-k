@@ -15976,6 +15976,54 @@ Native driver asynchronous-probe state
   reference, probe a stale device, reorder completion, expose a private
   symbol, or leave C fallback incomplete.
 
+Native epoll watch state
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-wave7-epoll-watch-state`.
+
+  Rust directly defines ten eventpoll watch state entries. Rust owns
+  descriptor transaction ordering, duplicate and missing lookup, ADD, DEL,
+  and MOD selection, exclusive-watch validation, eventmask expansion, quota
+  and attachment rollback, wait-hook installation, initial and modified
+  readiness publication, wakeup-source lifetime, single-item removal,
+  watched-file close loops, callback quiescence before tree removal,
+  eventpoll close ordering, final-reference decisions, and final release.
+  C retains shared layouts, descriptor and poll callback ABI, nested-topology
+  and reverse-path checks, RB-tree and list primitives, locks, sequence,
+  reference, RCU, allocator, waitqueue, wakeup-source, PM, diagnostics, and
+  complete fallback implementations. This package adds 61 narrow helpers,
+  four Rust KUnit controls, and one unexported KUnit-only C bridge.
+
+  Native, KASAN Native, KCSAN, PREEMPT_RT, and Production Rust objects define
+  all ten entries. Their C objects define none of the entries and retain
+  exactly 61 helpers. Fallback, non-direct KASAN, and C-only retain all ten
+  complete implementations and no helper, control, or KUnit bridge. C-only
+  has no Rust migration object. All ten entries, 61 helpers, four controls,
+  and the bridge remain unexported.
+
+  Test: Eight final ``LLVM=1 W=1`` builds pass without compiler diagnostics.
+  Native, KASAN Native, KCSAN, and PREEMPT_RT pass eight cases at SMP4 and
+  seven cases plus one expected skip at SMP1. Auxiliary Fallback-test,
+  C-only-test, and KASAN-test pass six cases at SMP4 and five cases plus one
+  expected skip at SMP1. The 14 focused runs select 100 cases, pass 93, and
+  skip the seven expected SMP1 concurrency cases. Five adjacent suites pass
+  36 cases. All 16 startup checks reach only the expected missing-root panic.
+  KASAN, KASAN Native, and KASAN-test pass strict 2048-byte stack-frame checks,
+  and rebuilt objects match default-frame objects byte for byte. The object
+  audit confirms 80 entry instances with 9736 instructions, 305 helper
+  instances with 6695 instructions, 16 Rust control instances with 173
+  instructions, and four KUnit-only C bridge instances with 752 instructions.
+  Twenty-four external-module probes reject GPL and proprietary access to
+  every entry, helper, control, and bridge. Clippy, Rustdoc, focused Sphinx,
+  strict checkpatch, ``git diff --check``, commit-email checkpatch, and seven
+  negative package gates pass.
+
+  Risk: A transaction, insertion, modification, removal, close, reference, or
+  boundary defect can accept duplicate state, skip required validation,
+  publish before attachment, retain quota or a reverse link, invert callback
+  and tree teardown, lose a file or eventpoll reference, free before RCU
+  readers, expose a private symbol, or leave Fallback incomplete.
+
 Pending inventory
 -----------------
 

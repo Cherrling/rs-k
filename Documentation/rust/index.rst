@@ -313,6 +313,7 @@ more details.
     native-wave7-driver-async-probe-state
     native-wave7-stage-l
     native-wave7-final-report
+    native-wave7-epoll-watch-state
     native-wave7-ipv4-route-lookup-state
     native-wave7-ipv6-route-lookup-state
     native-wave7-gro-aggregate-state

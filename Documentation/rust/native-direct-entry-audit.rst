@@ -1838,3 +1838,35 @@ GPL modules to resolve the two public entries, reject proprietary use, and
 reject both GPL and proprietary modules for the eight internal entries, 42
 helpers, eight controls, and one bridge. Every formal ``vmlinux.symvers``
 contains only the two GPL-only package exports.
+
+Native epoll watch state
+------------------------
+
+:doc:`native-wave7-epoll-watch-state` directly defines ten eventpoll watch
+state entries. Rust owns descriptor acquisition, duplicate and missing lookup,
+ADD/DEL/MOD selection, exclusive validation, quota and attachment rollback,
+poll-hook installation, initial and modified readiness publication,
+wakeup-source lifetime, watched-file cleanup loops, two-pass eventpoll
+teardown, final-reference decisions, and final release order.
+
+C retains shared eventpoll, epitem, wait-entry, queue-anchor, control-context,
+and poll-queue layouts. C also retains descriptor, file, poll, nested
+topology, RB-tree, list, lock, sequence, reference, RCU, allocator,
+waitqueue, wakeup-source, PM, diagnostic, and complete fallback boundaries.
+
+The Native, KASAN Native, KCSAN, PREEMPT_RT, and Production Rust objects
+define all ten entries. Their C objects define none of the entries and retain
+exactly 61 helpers. Fallback, non-direct KASAN, and C-only retain all ten
+complete implementations and no helper, control, or KUnit bridge. C-only has
+no Rust migration object. All ten entries remain unexported.
+
+The object audit confirms 80 non-empty production-entry disassemblies with
+9736 instructions, 305 helper definitions with 6695 instructions, 16 Rust
+control definitions with 173 instructions, and four KUnit-only C bridge
+definitions with 752 instructions. Helper, control, and bridge definitions
+remain isolated to the declared direct and auxiliary test classes.
+
+Twenty-four external-module probes across Native, Fallback, and Production
+reject both GPL and proprietary modules for the ten unexported entries, 61
+helpers, four controls, and one bridge. Every formal ``vmlinux.symvers``
+contains no package export.

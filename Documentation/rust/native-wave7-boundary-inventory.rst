@@ -6089,3 +6089,79 @@ internal entry classes, retain complete Fallback, non-direct KASAN, and
 C-only implementations, and pass the focused, fallback, adjacent, diagnostic,
 startup, strict-frame, external-module, lint, documentation, and package
 gates.
+
+Native epoll watch state
+------------------------
+
+:doc:`native-wave7-epoll-watch-state` directly defines ten eventpoll watch
+transaction, insertion, modification, removal, close, and release entries.
+Rust owns descriptor transaction order, duplicate and missing results,
+ADD/DEL/MOD selection, exclusive validation, quota and attachment rollback,
+poll-hook installation, readiness publication, watched-file cleanup, two-pass
+eventpoll teardown, reference decisions, and final release order. All ten
+entries remain unexported.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - Eventpoll, epitem, wait-entry, queue-anchor, control-context, and
+       poll-queue layouts
+     - Shared C layouts and retained field access
+     - These objects hold RB-tree and ready-list links, file reverse links,
+       event masks, waitqueue state, references, locks, topology scratch
+       storage, and poll callback context. Rust needs stable projections to
+       preserve publication and release order.
+     - ADD/DEL/MOD, readiness, close cleanup, topology rejection, concurrency,
+       KASAN Native, KCSAN, PREEMPT_RT lockdep, startup, and disassembly.
+   * - Descriptor, file, poll, topology, tree, list, lock, RCU, allocator, and
+       wakeup primitives
+     - ``rust_helper_epoll_watch_*`` helpers in ``fs/eventpoll.c``
+     - Helpers retain file pins and predicates, wakeup masks, nested topology
+       locking and path checks, slab and quota accounting, reverse links,
+       RB-tree and list operations, references, callbacks, waitqueue and
+       wakeup-source operations, scheduling, and diagnostics. Rust owns every
+       selection, rollback, publication, and lifetime decision.
+     - add/modify/delete, duplicate and missing lookup, quota, attachment,
+       reverse path, wakeup and poll failures, readiness, SMP4 workers, KASAN
+       Native, KCSAN, and PREEMPT_RT.
+   * - File-close, two-pass teardown, and final-release ordering
+     - Six helpers, the retained C close and poll callbacks, and the unexported
+       KUnit bridge
+     - Helpers pin and detach a closing file, visit and remove tree items,
+       resume NAPI, destroy locks, release accounting, unregister wakeup
+       sources, and perform the final RCU free. Rust orders callback
+       quiescence before tree removal and final release only after the last
+       reference decision. The test bridge observes exact live state.
+     - watched-file close, eventpoll close, failure rollback, failure
+       injection, trace order, strict frames, and cross-configuration KUnit.
+   * - Complete C fallback, C-only bodies, export metadata, KUnit harness, and
+       isolation
+     - Complete C bodies, ten unexported entries, 61 helpers, four Rust
+       controls, and one KUnit C bridge
+     - C retains complete implementations without export declarations. Every
+       entry, helper, control, and bridge remains unexported, and Fallback,
+       non-direct KASAN, and C-only keep complete behavior.
+     - eight formal builds, three auxiliary tests, focused and fallback KUnit,
+       adjacent suites, startup, strict frames, object audits, export checks,
+       and external-module rejection probes.
+
+Risk: A transaction or insertion defect can accept duplicate state, publish
+before attachment, retain quota or a reverse link, invert wakeup-source and
+poll registration, or leak a file or eventpoll reference. A removal or close
+defect can free an item before callback quiescence, erase the wrong node,
+invert the two drain passes, or free before RCU readers. A boundary defect
+can export a private symbol, omit a helper, move policy into C, or leave
+Fallback incomplete.
+
+Exit condition: Remove a row when Rust can own its layout projection,
+primitive, or policy without changing ordering or lifetime ownership. This
+package exits only when Native, KASAN Native, KCSAN, PREEMPT_RT, and
+Production directly define all ten entries, retain exactly 61 helpers,
+preserve all entries as unexported, retain complete Fallback, non-direct
+KASAN, and C-only implementations, and pass the focused, fallback, adjacent,
+failure, startup, strict-frame, external-module, lint, documentation, and
+package gates.

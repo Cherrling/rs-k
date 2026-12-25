@@ -3607,6 +3607,20 @@ rust_unexported_symbols := \
 	ep_send_events \
 	rust_eventpoll_ready_list_test_reset \
 	rust_eventpoll_ready_list_test_count \
+	do_epoll_ctl \
+	do_epoll_ctl_file \
+	eventpoll_release_file \
+	ep_insert \
+	ep_modify \
+	ep_remove \
+	ep_drain_pollwaits \
+	ep_drain_tree \
+	ep_clear_and_put \
+	ep_free \
+	rust_epoll_watch_state_test_reset \
+	rust_epoll_watch_state_test_count \
+	rust_epoll_watch_state_test_failure_count \
+	rust_epoll_watch_state_test_fail_next \
 	__handle_irq_event_percpu \
 	__irq_wake_thread \
 	handle_irq_event \

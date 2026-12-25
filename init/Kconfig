@@ -4080,6 +4080,30 @@ config RUST_EVENTPOLL_READY_LIST
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_EPOLL_WATCH_STATE
+	bool "Rust implementation of eventpoll watch state"
+	depends on RUST && EPOLL
+	default y
+	help
+	  Use Rust to directly define epoll control transactions,
+	  closing-file cleanup, watch insertion and modification, watch
+	  removal, and eventpoll final teardown.
+
+	  Rust owns descriptor transaction ordering, duplicate and missing
+	  lookup decisions, quota and registration rollback, poll-hook
+	  installation failure recovery, initial readiness publication,
+	  interest-change ordering, file-close cleanup loops, the two-pass
+	  eventpoll close sequence, reference decisions, and final release
+	  order.
+
+	  C retains eventpoll, epitem, wait-entry, queue-anchor, and control
+	  layouts, descriptor and poll callback ABI, nested-topology checks,
+	  RB-tree and list primitives, locks, RCU, allocators, wait queues,
+	  wakeup sources, and the complete fallback implementation.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_IRQ_EVENT
 	bool "Rust implementation of IRQ event dispatch"
 	depends on RUST

@@ -391,6 +391,8 @@ mod irq_work;
 mod tasklet_lifecycle;
 #[cfg(CONFIG_RUST_EVENTPOLL_READY_LIST)]
 mod eventpoll_ready_list;
+#[cfg(CONFIG_RUST_EPOLL_WATCH_STATE)]
+mod epoll_watch;
 #[cfg(CONFIG_RUST_ITIMER)]
 mod itimer_core;
 #[cfg(CONFIG_RUST_TIMERFD_STATE)]

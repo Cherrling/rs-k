@@ -8034,6 +8034,7 @@ F:	Documentation/rust/native-wave7-stage-l.rst
 F:	drivers/base/
 F:	drivers/base/test/devres-test.c
 F:	fs/debugfs/
+F:	fs/eventpoll.c
 F:	fs/sysfs/
 F:	include/linux/block-request-queue-state-rust.h
 F:	include/linux/device/
@@ -24675,6 +24676,7 @@ F:	Documentation/rust/native-robust-list-exit-cleanup.rst
 F:	Documentation/rust/native-device.rst
 F:	Documentation/rust/native-driver.rst
 F:	Documentation/rust/native-eventpoll-ready-list.rst
+F:	Documentation/rust/native-wave7-epoll-watch-state.rst
 F:	Documentation/rust/native-execve-transition.rst
 F:	Documentation/rust/native-fair-dequeue-state.rst
 F:	Documentation/rust/native-fair-enqueue-state.rst
@@ -24921,6 +24923,7 @@ F:	include/linux/driver-rust.h
 F:	include/linux/dup-mmap-rust.h
 F:	include/linux/dup-task-struct-rust.h
 F:	include/linux/eventpoll-ready-list-rust.h
+F:	include/linux/eventpoll-watch-rust.h
 F:	include/linux/execve-loader-state-rust.h
 F:	include/linux/execve-transition-rust.h
 F:	include/linux/gro-aggregate-state-rust.h
@@ -25083,6 +25086,7 @@ F:	lib/tests/superblock_sync_state_kunit.c
 F:	lib/tests/test_cgroup_exit_sequence.c
 F:	lib/tests/test_component_framework_state.c
 F:	lib/tests/dec_and_lock_kunit.c
+F:	lib/tests/epoll_watch_state_kunit.c
 F:	lib/tests/eventpoll_ready_list_kunit.c
 F:	lib/tests/genradix_kunit.c
 F:	lib/tests/interval_tree_kunit.c
