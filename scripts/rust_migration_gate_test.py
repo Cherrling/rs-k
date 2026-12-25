@@ -1131,6 +1131,27 @@ class TestCommandLine(unittest.TestCase):
             self.assertEqual(output, "")
             self.assertIn("schema must be", error)
 
+    def test_mandatory_only_parser_and_package_selection(self):
+        args = gate.build_parser().parse_args(["wave", "--mandatory-only"])
+        self.assertTrue(args.mandatory_only)
+
+        roadmap = {
+            "mandatory_packages": {
+                "mandatory-state": {"name": "mandatory-state"},
+            },
+            "optional_packages": [
+                {"name": "optional-state"},
+            ],
+        }
+        self.assertEqual(
+            gate.wave_package_names(roadmap),
+            ["mandatory-state", "optional-state"],
+        )
+        self.assertEqual(
+            gate.wave_package_names(roadmap, include_optional=False),
+            ["mandatory-state"],
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -2915,6 +2915,17 @@ def audit_package(
     }
 
 
+def wave_package_names(
+    roadmap: Dict[str, Any], include_optional: bool = True
+) -> List[str]:
+    ordered_packages = list(roadmap["mandatory_packages"])
+    if include_optional:
+        ordered_packages.extend(
+            item["name"] for item in roadmap["optional_packages"]
+        )
+    return ordered_packages
+
+
 def build_wave_report(
     root: Path,
     wave: str,
@@ -2925,6 +2936,7 @@ def build_wave_report(
     require_commits: bool,
     require_builds: bool,
     require_symbols: bool,
+    include_optional: bool = True,
 ) -> Dict[str, Any]:
     roadmap = parse_roadmap(root, wave)
     stage_records = {
@@ -2991,11 +3003,10 @@ def build_wave_report(
         )
 
     package_reports: List[Dict[str, Any]] = []
-    ordered_packages = list(roadmap["mandatory_packages"])
-    ordered_packages.extend(
-        item["name"] for item in roadmap["optional_packages"]
+    package_names = wave_package_names(
+        roadmap, include_optional=include_optional
     )
-    for package in ordered_packages:
+    for package in package_names:
         package_reports.append(
             audit_package(
                 root,
@@ -3035,6 +3046,7 @@ def build_wave_report(
         "schema": SCHEMA,
         "wave": wave,
         "status": "pass",
+        "mandatory_only": not include_optional,
         "summary": {
             "mandatory_packages": len(roadmap["mandatory_packages"]),
             "mandatory_complete": mandatory_complete,
@@ -3146,6 +3158,11 @@ def build_parser() -> argparse.ArgumentParser:
         "wave", help="audit every package and stage gate in a wave"
     )
     add_common_arguments(wave_parser)
+    wave_parser.add_argument(
+        "--mandatory-only",
+        action="store_true",
+        help="audit mandatory packages and stage gates only",
+    )
 
     package_parser = subparsers.add_parser(
         "package", help="audit one package"
@@ -3187,6 +3204,7 @@ def run_command(args: argparse.Namespace) -> int:
             args.require_commits,
             args.require_builds,
             args.require_symbols,
+            include_optional=not args.mandatory_only,
         )
     else:
         roadmap = parse_roadmap(root, args.wave)

@@ -481,4 +481,5 @@ objective. Completion requires a Wave 7 report with zero failures and commits
 present on both ``master`` and ``rs``.
 
 The Wave 7 mandatory objective is complete.
+The final report is recorded in :doc:`native-wave7-final-report`.
 The optional package sequence may start with ``epoll-watch-state``.

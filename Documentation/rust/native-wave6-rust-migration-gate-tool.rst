@@ -23,6 +23,16 @@ Report the complete wave without build or symbol records:
 
    python3 -B scripts/rust_migration_gate.py wave --root .
 
+Report only the mandatory packages and stage gates:
+
+.. code-block:: shell
+
+   python3 -B scripts/rust_migration_gate.py wave \
+     --mandatory-only --root .
+
+The optional package counts remain in the summary. Pending optional packages
+do not enter package reports or the wave failure list in this mode.
+
 Report one package:
 
 .. code-block:: shell
