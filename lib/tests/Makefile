@@ -43,6 +43,7 @@ obj-$(CONFIG_PAGE_OWNER_STATE_KUNIT_TEST) += test_page_owner_state.o
 obj-$(CONFIG_ZSWAP_POOL_STATE_KUNIT_TEST) += test_zswap_pool_state.o
 obj-$(CONFIG_USERFAULTFD_STATE_KUNIT_TEST) += test_userfaultfd_state.o
 obj-$(CONFIG_IO_URING_REQUEST_STATE_KUNIT_TEST) += test_io_uring_request_state.o
+obj-$(CONFIG_IO_URING_SUBMISSION_STATE_KUNIT_TEST) += test_io_uring_submission_state.o
 obj-$(CONFIG_CLOCKSOURCE_WATCHDOG_STATE_KUNIT_TEST) += test_clocksource_watchdog_state.o
 obj-$(CONFIG_TICK_BROADCAST_STATE_KUNIT_TEST) += test_tick_broadcast_state.o
 obj-$(CONFIG_CLOCKEVENT_STATE_KUNIT_TEST) += clockevent_state_kunit.o

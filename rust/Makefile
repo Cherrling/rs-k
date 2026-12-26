@@ -1359,6 +1359,24 @@ rust_unexported_symbols := \
 	rust_io_uring_request_test_reset \
 	rust_io_uring_request_test_count \
 	rust_io_uring_request_test_stage \
+	io_submit_sqes \
+	io_get_sqe \
+	io_init_req \
+	io_check_restriction \
+	io_submit_sqe \
+	io_submit_fail_init \
+	io_req_sqe_copy \
+	io_queue_sqe \
+	io_queue_async \
+	io_queue_sqe_fallback \
+	io_submit_state_start \
+	io_submit_state_end \
+	io_commit_sqring \
+	rust_io_uring_submission_state_test_reset \
+	rust_io_uring_submission_state_test_count \
+	rust_io_uring_submission_state_test_failure_count \
+	rust_io_uring_submission_state_test_fail_next \
+	rust_io_uring_submission_state_test_simulate_failure \
 	new_userfaultfd \
 	userfaultfd_ctx_get \
 	userfaultfd_ctx_put \

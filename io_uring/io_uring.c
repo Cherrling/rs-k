@@ -60,6 +60,7 @@
 #include <linux/security.h>
 #include <linux/jump_label.h>
 #include <linux/kcov.h>
+#include <linux/io-uring-submission-state-rust.h>
 
 #define CREATE_TRACE_POINTS
 #include <trace/events/io_uring.h>
@@ -119,8 +120,17 @@
 /* requests with any of those set should undergo io_disarm_next() */
 #define IO_DISARM_MASK (REQ_F_ARM_LTIMEOUT | REQ_F_LINK_TIMEOUT | REQ_F_FAIL)
 
-static void io_queue_sqe(struct io_kiocb *req, unsigned int extra_flags);
+#ifndef CONFIG_RUST_IO_URING_SUBMISSION_STATE
+static noinline void io_queue_sqe(struct io_kiocb *req,
+				  unsigned int extra_flags);
+#endif
 static void __io_req_caches_free(struct io_ring_ctx *ctx);
+#ifdef CONFIG_IO_URING_SUBMISSION_STATE_KUNIT_TEST
+static __cold void io_req_caches_free(struct io_ring_ctx *ctx);
+static __cold void io_ring_ctx_free(struct io_ring_ctx *ctx);
+static __cold int io_allocate_scq_urings(struct io_ring_ctx *ctx,
+					 struct io_ctx_config *config);
+#endif
 
 static __read_mostly DEFINE_STATIC_KEY_DEFERRED_FALSE(io_key_has_sqarray, HZ);
 
@@ -171,11 +181,13 @@ void io_poison_req(struct io_kiocb *req)
 	req->link = IO_URING_PTR_POISON;
 }
 
+#ifndef CONFIG_RUST_IO_URING_SUBMISSION_STATE
 static inline void req_fail_link_node(struct io_kiocb *req, int res)
 {
 	req_set_fail(req);
 	io_req_set_res(req, res, 0);
 }
+#endif
 
 static inline void io_req_add_to_cache(struct io_kiocb *req, struct io_ring_ctx *ctx)
 {
@@ -1697,7 +1709,10 @@ struct file *io_file_get_normal(struct io_kiocb *req, int fd)
 	return file;
 }
 
-static int io_req_sqe_copy(struct io_kiocb *req, unsigned int issue_flags)
+#ifndef CONFIG_RUST_IO_URING_SUBMISSION_STATE
+
+static noinline int io_req_sqe_copy(struct io_kiocb *req,
+				    unsigned int issue_flags)
 {
 	const struct io_cold_def *def = &io_cold_defs[req->opcode];
 
@@ -1712,7 +1727,8 @@ static int io_req_sqe_copy(struct io_kiocb *req, unsigned int issue_flags)
 	return 0;
 }
 
-static void io_queue_async(struct io_kiocb *req, unsigned int issue_flags, int ret)
+static noinline void io_queue_async(struct io_kiocb *req,
+				    unsigned int issue_flags, int ret)
 	__must_hold(&req->ctx->uring_lock)
 {
 	if (ret != -EAGAIN || (req->flags & REQ_F_NOWAIT)) {
@@ -1737,7 +1753,8 @@ fail:
 	}
 }
 
-static inline void io_queue_sqe(struct io_kiocb *req, unsigned int extra_flags)
+static noinline void io_queue_sqe(struct io_kiocb *req,
+				  unsigned int extra_flags)
 	__must_hold(&req->ctx->uring_lock)
 {
 	unsigned int issue_flags = IO_URING_F_NONBLOCK |
@@ -1754,7 +1771,7 @@ static inline void io_queue_sqe(struct io_kiocb *req, unsigned int extra_flags)
 		io_queue_async(req, issue_flags, ret);
 }
 
-static void io_queue_sqe_fallback(struct io_kiocb *req)
+static noinline void io_queue_sqe_fallback(struct io_kiocb *req)
 	__must_hold(&req->ctx->uring_lock)
 {
 	if (unlikely(req->flags & REQ_F_FAIL)) {
@@ -1780,9 +1797,9 @@ static void io_queue_sqe_fallback(struct io_kiocb *req)
  *
  * Returns 'true' if SQE is allowed, 'false' otherwise.
  */
-static inline bool io_check_restriction(struct io_ring_ctx *ctx,
-					struct io_kiocb *req,
-					unsigned int sqe_flags)
+static noinline bool io_check_restriction(struct io_ring_ctx *ctx,
+					  struct io_kiocb *req,
+					  unsigned int sqe_flags)
 {
 	if (!(ctx->int_flags & IO_RING_F_OP_RESTRICTED))
 		return true;
@@ -1800,7 +1817,7 @@ static inline bool io_check_restriction(struct io_ring_ctx *ctx,
 	return true;
 }
 
-static void io_init_drain(struct io_ring_ctx *ctx)
+static noinline void io_init_drain(struct io_ring_ctx *ctx)
 {
 	struct io_kiocb *head = ctx->submit_state.link.head;
 
@@ -1818,15 +1835,16 @@ static void io_init_drain(struct io_ring_ctx *ctx)
 	}
 }
 
-static __cold int io_init_fail_req(struct io_kiocb *req, int err)
+static __cold noinline int io_init_fail_req(struct io_kiocb *req, int err)
 {
 	/* ensure per-opcode data is cleared if we fail before prep */
 	memset(&req->cmd.data, 0, sizeof(req->cmd.data));
 	return err;
 }
 
-static int io_init_req(struct io_ring_ctx *ctx, struct io_kiocb *req,
-		       const struct io_uring_sqe *sqe, unsigned int *left)
+static noinline int io_init_req(struct io_ring_ctx *ctx, struct io_kiocb *req,
+				const struct io_uring_sqe *sqe,
+				unsigned int *left)
 	__must_hold(&ctx->uring_lock)
 {
 	const struct io_issue_def *def;
@@ -1950,8 +1968,8 @@ static int io_init_req(struct io_ring_ctx *ctx, struct io_kiocb *req,
 	return def->prep(req, sqe);
 }
 
-static __cold int io_submit_fail_init(const struct io_uring_sqe *sqe,
-				      struct io_kiocb *req, int ret)
+static __cold noinline int io_submit_fail_init(const struct io_uring_sqe *sqe,
+					       struct io_kiocb *req, int ret)
 {
 	struct io_ring_ctx *ctx = req->ctx;
 	struct io_submit_link *link = &ctx->submit_state.link;
@@ -1987,8 +2005,9 @@ static __cold int io_submit_fail_init(const struct io_uring_sqe *sqe,
 	return 0;
 }
 
-static inline int io_submit_sqe(struct io_ring_ctx *ctx, struct io_kiocb *req,
-			 const struct io_uring_sqe *sqe, unsigned int *left)
+static noinline int io_submit_sqe(struct io_ring_ctx *ctx, struct io_kiocb *req,
+				  const struct io_uring_sqe *sqe,
+				  unsigned int *left)
 	__must_hold(&ctx->uring_lock)
 {
 	struct io_submit_link *link = &ctx->submit_state.link;
@@ -2046,7 +2065,7 @@ fallback:
 /*
  * Batched submission is done, ensure local IO is flushed out.
  */
-static void io_submit_state_end(struct io_ring_ctx *ctx)
+static noinline void io_submit_state_end(struct io_ring_ctx *ctx)
 {
 	struct io_submit_state *state = &ctx->submit_state;
 
@@ -2061,8 +2080,8 @@ static void io_submit_state_end(struct io_ring_ctx *ctx)
 /*
  * Start submission side cache.
  */
-static void io_submit_state_start(struct io_submit_state *state,
-				  unsigned int max_ios)
+static noinline void io_submit_state_start(struct io_submit_state *state,
+					   unsigned int max_ios)
 {
 	state->plug_started = false;
 	state->need_plug = max_ios > 2;
@@ -2071,7 +2090,7 @@ static void io_submit_state_start(struct io_submit_state *state,
 	state->link.head = NULL;
 }
 
-static void io_commit_sqring(struct io_ring_ctx *ctx)
+static noinline void io_commit_sqring(struct io_ring_ctx *ctx)
 {
 	struct io_rings *rings = ctx->rings;
 
@@ -2095,7 +2114,8 @@ static void io_commit_sqring(struct io_ring_ctx *ctx)
  * used, it's important that those reads are done through READ_ONCE() to
  * prevent a re-load down the line.
  */
-static bool io_get_sqe(struct io_ring_ctx *ctx, const struct io_uring_sqe **sqe)
+static noinline bool io_get_sqe(struct io_ring_ctx *ctx,
+				const struct io_uring_sqe **sqe)
 {
 	unsigned mask = ctx->sq_entries - 1;
 	unsigned head = ctx->cached_sq_head++ & mask;
@@ -2182,6 +2202,735 @@ int io_submit_sqes(struct io_ring_ctx *ctx, unsigned int nr)
 	io_commit_sqring(ctx);
 	return ret;
 }
+
+#endif /* !CONFIG_RUST_IO_URING_SUBMISSION_STATE */
+
+#ifdef CONFIG_RUST_IO_URING_SUBMISSION_STATE
+
+u8 rust_helper_io_uring_submission_sqe_opcode(const struct io_uring_sqe *sqe)
+{
+	return READ_ONCE(sqe->opcode);
+}
+
+u8 rust_helper_io_uring_submission_sqe_flags(const struct io_uring_sqe *sqe)
+{
+	return READ_ONCE(sqe->flags);
+}
+
+u64 rust_helper_io_uring_submission_sqe_user_data(const struct io_uring_sqe *sqe)
+{
+	return READ_ONCE(sqe->user_data);
+}
+
+u16 rust_helper_io_uring_submission_sqe_buf_group(const struct io_uring_sqe *sqe)
+{
+	return READ_ONCE(sqe->buf_group);
+}
+
+u16 rust_helper_io_uring_submission_sqe_ioprio(const struct io_uring_sqe *sqe)
+{
+	return READ_ONCE(sqe->ioprio);
+}
+
+s32 rust_helper_io_uring_submission_sqe_fd(const struct io_uring_sqe *sqe)
+{
+	return READ_ONCE(sqe->fd);
+}
+
+u16 rust_helper_io_uring_submission_sqe_personality(
+	const struct io_uring_sqe *sqe)
+{
+	return READ_ONCE(sqe->personality);
+}
+
+void rust_helper_io_uring_submission_req_init(struct io_kiocb *req,
+					      struct io_ring_ctx *ctx,
+					      u8 opcode, u64 flags,
+					      u64 user_data,
+					      struct io_uring_task *tctx)
+{
+	req->ctx = ctx;
+	req->opcode = opcode;
+	req->flags = (__force io_req_flags_t)flags;
+	req->cqe.user_data = user_data;
+	req->file = NULL;
+	req->tctx = tctx;
+	req->cancel_seq_set = false;
+	req->async_data = NULL;
+}
+
+void rust_helper_io_uring_submission_req_set_opcode(struct io_kiocb *req,
+						    u8 opcode)
+{
+	req->opcode = opcode;
+}
+
+u8 rust_helper_io_uring_submission_req_opcode(const struct io_kiocb *req)
+{
+	return req->opcode;
+}
+
+u64 rust_helper_io_uring_submission_req_flags(const struct io_kiocb *req)
+{
+	return req->flags;
+}
+
+void rust_helper_io_uring_submission_req_set_flags(struct io_kiocb *req,
+						   u64 flags)
+{
+	req->flags = (__force io_req_flags_t)flags;
+}
+
+void rust_helper_io_uring_submission_req_set_buf_index(struct io_kiocb *req,
+						       u16 index)
+{
+	req->buf_index = index;
+}
+
+void rust_helper_io_uring_submission_req_set_cqe_fd(struct io_kiocb *req,
+						    s32 fd)
+{
+	req->cqe.fd = fd;
+}
+
+void rust_helper_io_uring_submission_req_set_result(struct io_kiocb *req,
+						    s32 result)
+{
+	req->cqe.res = result;
+	req->cqe.flags = 0;
+}
+
+s32 rust_helper_io_uring_submission_req_result(const struct io_kiocb *req)
+{
+	return req->cqe.res;
+}
+
+void rust_helper_io_uring_submission_req_set_creds(struct io_kiocb *req,
+						   const struct cred *creds)
+{
+	req->creds = creds;
+}
+
+void rust_helper_io_uring_submission_req_clear_cmd(struct io_kiocb *req)
+{
+	memset(&req->cmd.data, 0, sizeof(req->cmd.data));
+}
+
+void rust_helper_io_uring_submission_req_set_link(struct io_kiocb *req,
+						  struct io_kiocb *link)
+{
+	req->link = link;
+}
+
+struct io_ring_ctx *
+rust_helper_io_uring_submission_req_ctx(const struct io_kiocb *req)
+{
+	return req->ctx;
+}
+
+unsigned int
+rust_helper_io_uring_submission_ctx_flags(const struct io_ring_ctx *ctx)
+{
+	return ctx->flags;
+}
+
+unsigned int
+rust_helper_io_uring_submission_ctx_int_flags(const struct io_ring_ctx *ctx)
+{
+	return ctx->int_flags;
+}
+
+void rust_helper_io_uring_submission_ctx_or_int_flags(struct io_ring_ctx *ctx,
+						      unsigned int flags)
+{
+	ctx->int_flags |= flags;
+}
+
+void rust_helper_io_uring_submission_ctx_and_int_flags(struct io_ring_ctx *ctx,
+						       unsigned int flags)
+{
+	ctx->int_flags &= flags;
+}
+
+unsigned int
+rust_helper_io_uring_submission_ctx_sq_entries(const struct io_ring_ctx *ctx)
+{
+	return ctx->sq_entries;
+}
+
+unsigned int rust_helper_io_uring_submission_ctx_cached_sq_head(
+	const struct io_ring_ctx *ctx)
+{
+	return ctx->cached_sq_head;
+}
+
+void rust_helper_io_uring_submission_ctx_set_cached_sq_head(
+	struct io_ring_ctx *ctx, unsigned int head)
+{
+	ctx->cached_sq_head = head;
+}
+
+unsigned int
+rust_helper_io_uring_submission_ctx_sqe_relative(const struct io_ring_ctx *ctx,
+						 const struct io_uring_sqe *sqe)
+{
+	return (unsigned int)(sqe - ctx->sq_sqes);
+}
+
+const struct io_uring_sqe *
+rust_helper_io_uring_submission_ctx_sqe_at(const struct io_ring_ctx *ctx,
+					   unsigned int index)
+{
+	return &ctx->sq_sqes[index];
+}
+
+struct io_kiocb *
+rust_helper_io_uring_submission_ctx_link_head(const struct io_ring_ctx *ctx)
+{
+	return ctx->submit_state.link.head;
+}
+
+struct io_kiocb *
+rust_helper_io_uring_submission_ctx_link_last(const struct io_ring_ctx *ctx)
+{
+	return ctx->submit_state.link.last;
+}
+
+void rust_helper_io_uring_submission_ctx_set_link(struct io_ring_ctx *ctx,
+						  struct io_kiocb *head,
+						  struct io_kiocb *last)
+{
+	ctx->submit_state.link.head = head;
+	ctx->submit_state.link.last = last;
+}
+
+struct io_submit_state *
+rust_helper_io_uring_submission_ctx_state_mut(struct io_ring_ctx *ctx)
+{
+	return &ctx->submit_state;
+}
+
+bool rust_helper_io_uring_submission_state_plug_started(
+	const struct io_ring_ctx *ctx)
+{
+	return ctx->submit_state.plug_started;
+}
+
+bool rust_helper_io_uring_submission_state_need_plug(
+	const struct io_ring_ctx *ctx)
+{
+	return ctx->submit_state.need_plug;
+}
+
+void rust_helper_io_uring_submission_state_set_plug_started(
+	struct io_ring_ctx *ctx, bool started)
+{
+	ctx->submit_state.plug_started = started;
+}
+
+void rust_helper_io_uring_submission_state_set_need_plug(
+	struct io_ring_ctx *ctx, bool need)
+{
+	ctx->submit_state.need_plug = need;
+}
+
+void rust_helper_io_uring_submission_state_start(struct io_submit_state *state,
+						 bool need_plug,
+						 unsigned int nr)
+{
+	state->plug_started = false;
+	state->need_plug = need_plug;
+	state->submit_nr = nr;
+	state->link.head = NULL;
+}
+
+void rust_helper_io_uring_submission_start_plug(struct io_ring_ctx *ctx)
+{
+	blk_start_plug_nr_ios(&ctx->submit_state.plug,
+			      ctx->submit_state.submit_nr);
+}
+
+void rust_helper_io_uring_submission_finish_plug(struct io_ring_ctx *ctx)
+{
+	blk_finish_plug(&ctx->submit_state.plug);
+}
+
+void rust_helper_io_uring_submission_flush_completions(struct io_ring_ctx *ctx)
+{
+	io_submit_flush_completions(ctx);
+}
+
+bool rust_helper_io_uring_submission_alloc_req(struct io_ring_ctx *ctx,
+					       struct io_kiocb **req)
+{
+	return io_alloc_req(ctx, req);
+}
+
+bool rust_helper_io_uring_submission_req_cache_empty(
+	const struct io_ring_ctx *ctx)
+{
+	return io_req_cache_empty((struct io_ring_ctx *)ctx);
+}
+
+void rust_helper_io_uring_submission_add_req_to_cache(struct io_ring_ctx *ctx,
+						      struct io_kiocb *req)
+{
+	io_req_add_to_cache(req, ctx);
+}
+
+void rust_helper_io_uring_submission_get_task_refs(struct io_uring_task *tctx,
+						   int nr)
+{
+	tctx->cached_refs -= nr;
+	if (unlikely(tctx->cached_refs < 0))
+		io_task_refs_refill(tctx);
+}
+
+void rust_helper_io_uring_submission_task_cached_refs_add(
+	struct io_uring_task *tctx, int nr)
+{
+	tctx->cached_refs += nr;
+}
+
+struct io_uring_task *rust_helper_io_uring_submission_current_tctx(void)
+{
+	return current->io_uring;
+}
+
+unsigned int
+rust_helper_io_uring_submission_sqring_entries(struct io_ring_ctx *ctx)
+{
+	return __io_sqring_entries(ctx);
+}
+
+bool rust_helper_io_uring_submission_sqarray_active(
+	const struct io_ring_ctx *ctx)
+{
+	return static_branch_unlikely(&io_key_has_sqarray.key);
+}
+
+u32 rust_helper_io_uring_submission_sqarray_read(const struct io_ring_ctx *ctx,
+						 unsigned int index)
+{
+	return READ_ONCE(ctx->sq_array[index]);
+}
+
+void rust_helper_io_uring_submission_increment_sq_dropped(
+	struct io_ring_ctx *ctx)
+{
+	WRITE_ONCE(ctx->rings->sq_dropped,
+		   READ_ONCE(ctx->rings->sq_dropped) + 1);
+}
+
+void rust_helper_io_uring_submission_store_sq_head_release(
+	struct io_ring_ctx *ctx, unsigned int head)
+{
+	/*
+	 * Ensure all SQE loads complete before userspace observes the new head
+	 * and may overwrite those entries.
+	 */
+	smp_store_release(&ctx->rings->sq.head, head);
+}
+
+unsigned int rust_helper_io_uring_submission_nospec_opcode(unsigned int opcode)
+{
+	return array_index_nospec(opcode, IORING_OP_LAST);
+}
+
+bool rust_helper_io_uring_submission_restriction_op_allowed(
+	const struct io_ring_ctx *ctx, unsigned int opcode)
+{
+	return test_bit(opcode, ctx->restrictions.sqe_op);
+}
+
+u8 rust_helper_io_uring_submission_restriction_required_flags(
+	const struct io_ring_ctx *ctx)
+{
+	return ctx->restrictions.sqe_flags_required;
+}
+
+u8 rust_helper_io_uring_submission_restriction_allowed_flags(
+	const struct io_ring_ctx *ctx)
+{
+	return ctx->restrictions.sqe_flags_allowed;
+}
+
+u32 rust_helper_io_uring_submission_issue_info(unsigned int opcode)
+{
+	const struct io_issue_def *def = &io_issue_defs[opcode];
+	u32 info = 0;
+
+	if (def->is_128)
+		info |= BIT(0);
+	if (def->buffer_select)
+		info |= BIT(1);
+	if (def->ioprio)
+		info |= BIT(2);
+	if (def->iopoll)
+		info |= BIT(3);
+	if (def->needs_file)
+		info |= BIT(4);
+	if (def->plug)
+		info |= BIT(5);
+	return info;
+}
+
+int rust_helper_io_uring_submission_issue_prep(struct io_kiocb *req,
+					       const struct io_uring_sqe *sqe)
+{
+	return io_issue_defs[req->opcode].prep(req, sqe);
+}
+
+bool rust_helper_io_uring_submission_has_sqe_copy(const struct io_kiocb *req)
+{
+	return io_cold_defs[req->opcode].sqe_copy != NULL;
+}
+
+void rust_helper_io_uring_submission_sqe_copy(struct io_kiocb *req)
+{
+	io_cold_defs[req->opcode].sqe_copy(req);
+}
+
+void rust_helper_io_uring_submission_warn_sqe_copy(void)
+{
+	WARN_ON_ONCE(1);
+}
+
+const struct cred *
+rust_helper_io_uring_submission_personality_cred(const struct io_ring_ctx *ctx,
+						 unsigned int index)
+{
+	return xa_load(&((struct io_ring_ctx *)ctx)->personalities, index);
+}
+
+void rust_helper_io_uring_submission_cred_get(const struct cred *cred)
+{
+	get_cred(cred);
+}
+
+void rust_helper_io_uring_submission_cred_put(const struct cred *cred)
+{
+	put_cred(cred);
+}
+
+int rust_helper_io_uring_submission_security_override_creds(
+	const struct cred *cred)
+{
+	return security_uring_override_creds(cred);
+}
+
+int rust_helper_io_uring_submission_issue_sqe(struct io_kiocb *req,
+					      unsigned int issue_flags)
+{
+	return io_issue_sqe(req, issue_flags);
+}
+
+int rust_helper_io_uring_submission_arm_poll(struct io_kiocb *req,
+					     unsigned int issue_flags)
+{
+	return io_arm_poll_handler(req, issue_flags);
+}
+
+void rust_helper_io_uring_submission_queue_task(struct io_kiocb *req)
+{
+	io_req_task_queue(req);
+}
+
+void rust_helper_io_uring_submission_queue_iowq(struct io_kiocb *req)
+{
+	io_queue_iowq(req);
+}
+
+void rust_helper_io_uring_submission_defer_failed(struct io_kiocb *req,
+						  int result)
+{
+	io_req_defer_failed(req, result);
+}
+
+void rust_helper_io_uring_submission_drain_req(struct io_kiocb *req)
+{
+	io_drain_req(req);
+}
+
+bool rust_helper_io_uring_submission_has_bpf_filters(
+	const struct io_ring_ctx *ctx)
+{
+	return ctx->bpf_filters != NULL;
+}
+
+int rust_helper_io_uring_submission_run_bpf_filters(struct io_ring_ctx *ctx,
+						    struct io_kiocb *req)
+{
+	return io_uring_run_bpf_filters(ctx->bpf_filters, req);
+}
+
+void rust_helper_io_uring_submission_trace_req_failed(
+	const struct io_uring_sqe *sqe, struct io_kiocb *req, int result)
+{
+	trace_io_uring_req_failed(sqe, req, result);
+}
+
+void rust_helper_io_uring_submission_trace_submit_req(struct io_kiocb *req)
+{
+	trace_io_uring_submit_req(req);
+}
+
+void rust_helper_io_uring_submission_trace_link(struct io_kiocb *req,
+						struct io_kiocb *last)
+{
+	trace_io_uring_link(req, last);
+}
+
+#endif /* CONFIG_RUST_IO_URING_SUBMISSION_STATE */
+
+#ifdef CONFIG_IO_URING_SUBMISSION_STATE_KUNIT_TEST
+
+static void io_uring_submission_state_test_free_context(struct io_ring_ctx *ctx)
+{
+	io_req_caches_free(ctx);
+	percpu_ref_kill(&ctx->refs);
+	wait_for_completion(&ctx->ref_comp);
+	io_ring_ctx_free(ctx);
+}
+
+int io_uring_submission_state_test_create(
+	struct io_uring_submission_state_test_object *object,
+	unsigned int entries, unsigned int flags)
+{
+	struct io_ctx_config config = {};
+	struct io_uring_params *p = &config.p;
+	struct io_uring_task *tctx;
+	struct io_ring_ctx *ctx;
+	int ret;
+
+	memset(object, 0, sizeof(*object));
+	p->sq_entries = entries;
+	p->flags = flags;
+	ret = io_prepare_config(&config);
+	if (ret)
+		return ret;
+
+	ctx = io_ring_ctx_alloc(p);
+	if (!ctx)
+		return -ENOMEM;
+	ctx->clockid = CLOCK_MONOTONIC;
+	ctx->clock_offset = 0;
+	ctx->notify_method = TWA_SIGNAL;
+	if (!(ctx->flags & IORING_SETUP_NO_SQARRAY))
+		static_branch_deferred_inc(&io_key_has_sqarray);
+
+	ret = io_allocate_scq_urings(ctx, &config);
+	if (ret)
+		goto err_ctx;
+
+	tctx = kzalloc_obj(*tctx);
+	if (!tctx) {
+		ret = -ENOMEM;
+		goto err_ctx;
+	}
+	tctx->task = current;
+	tctx->cached_refs = IO_TCTX_REFS_CACHE_NR;
+	init_waitqueue_head(&tctx->wait);
+	atomic_set(&tctx->in_cancel, 0);
+	atomic_set(&tctx->inflight_tracked, 0);
+	mpscq_init(&tctx->task_list, &tctx->task_head);
+
+	object->ctx = ctx;
+	object->tctx = tctx;
+	return 0;
+
+err_ctx:
+	io_uring_submission_state_test_free_context(ctx);
+	return ret;
+}
+
+void io_uring_submission_state_test_destroy(
+	struct io_uring_submission_state_test_object *object)
+{
+	struct io_ring_ctx *ctx = object->ctx;
+
+	io_uring_submission_state_test_free_context(ctx);
+	kfree(object->tctx);
+	memset(object, 0, sizeof(*object));
+}
+
+static struct io_uring_task *io_uring_submission_state_test_enter_tctx(
+	struct io_uring_submission_state_test_object *object)
+{
+	struct io_uring_task *previous = current->io_uring;
+
+	current->io_uring = object->tctx;
+	return previous;
+}
+
+int io_uring_submission_state_test_submit(
+	struct io_uring_submission_state_test_object *object, unsigned int nr)
+{
+	struct io_uring_task *previous;
+	int ret;
+
+	previous = io_uring_submission_state_test_enter_tctx(object);
+	mutex_lock(&object->ctx->uring_lock);
+	ret = io_submit_sqes(object->ctx, nr);
+	mutex_unlock(&object->ctx->uring_lock);
+	current->io_uring = previous;
+	return ret;
+}
+
+struct io_kiocb *io_uring_submission_state_test_alloc_req(
+	struct io_uring_submission_state_test_object *object)
+{
+	struct io_kiocb *req = NULL;
+
+	mutex_lock(&object->ctx->uring_lock);
+	if (!io_alloc_req(object->ctx, &req))
+		req = NULL;
+	mutex_unlock(&object->ctx->uring_lock);
+	return req;
+}
+
+void io_uring_submission_state_test_recycle_req(
+	struct io_uring_submission_state_test_object *object,
+	struct io_kiocb *req)
+{
+	mutex_lock(&object->ctx->uring_lock);
+	io_req_add_to_cache(req, object->ctx);
+	mutex_unlock(&object->ctx->uring_lock);
+}
+
+void io_uring_submission_state_test_flush(
+	struct io_uring_submission_state_test_object *object)
+{
+	mutex_lock(&object->ctx->uring_lock);
+	io_submit_flush_completions(object->ctx);
+	mutex_unlock(&object->ctx->uring_lock);
+}
+
+int io_uring_submission_state_test_init_req(
+	struct io_uring_submission_state_test_object *object,
+	struct io_kiocb *req, const struct io_uring_sqe *sqe,
+	unsigned int *left)
+{
+	struct io_uring_task *previous;
+	int ret;
+
+	previous = io_uring_submission_state_test_enter_tctx(object);
+	mutex_lock(&object->ctx->uring_lock);
+	ret = io_init_req(object->ctx, req, sqe, left);
+	mutex_unlock(&object->ctx->uring_lock);
+	current->io_uring = previous;
+	return ret;
+}
+
+int io_uring_submission_state_test_fail_init(struct io_kiocb *req,
+					     const struct io_uring_sqe *sqe,
+					     int result)
+{
+	int ret;
+
+	mutex_lock(&req->ctx->uring_lock);
+	ret = io_submit_fail_init(sqe, req, result);
+	mutex_unlock(&req->ctx->uring_lock);
+	return ret;
+}
+
+int io_uring_submission_state_test_copy_sqe(struct io_kiocb *req,
+					    unsigned int issue_flags)
+{
+	int ret;
+
+	mutex_lock(&req->ctx->uring_lock);
+	ret = io_req_sqe_copy(req, issue_flags);
+	mutex_unlock(&req->ctx->uring_lock);
+	return ret;
+}
+
+void io_uring_submission_state_test_queue_sqe(struct io_kiocb *req,
+					      unsigned int extra_flags)
+{
+	mutex_lock(&req->ctx->uring_lock);
+	io_queue_sqe(req, extra_flags);
+	mutex_unlock(&req->ctx->uring_lock);
+}
+
+void io_uring_submission_state_test_queue_async(struct io_kiocb *req,
+						unsigned int issue_flags,
+						int result)
+{
+	mutex_lock(&req->ctx->uring_lock);
+	io_queue_async(req, issue_flags, result);
+	mutex_unlock(&req->ctx->uring_lock);
+}
+
+void io_uring_submission_state_test_queue_fallback(struct io_kiocb *req)
+{
+	mutex_lock(&req->ctx->uring_lock);
+	io_queue_sqe_fallback(req);
+	mutex_unlock(&req->ctx->uring_lock);
+}
+
+bool io_uring_submission_state_test_restriction(struct io_ring_ctx *ctx,
+						struct io_kiocb *req,
+						unsigned int sqe_flags)
+{
+	bool ret;
+
+	mutex_lock(&ctx->uring_lock);
+	ret = io_check_restriction(ctx, req, sqe_flags);
+	mutex_unlock(&ctx->uring_lock);
+	return ret;
+}
+
+void io_uring_submission_state_test_state_start(struct io_ring_ctx *ctx,
+						unsigned int max_ios)
+{
+	mutex_lock(&ctx->uring_lock);
+	io_submit_state_start(&ctx->submit_state, max_ios);
+	mutex_unlock(&ctx->uring_lock);
+}
+
+void io_uring_submission_state_test_state_end(struct io_ring_ctx *ctx)
+{
+	mutex_lock(&ctx->uring_lock);
+	io_submit_state_end(ctx);
+	mutex_unlock(&ctx->uring_lock);
+}
+
+bool io_uring_submission_state_test_get_sqe(struct io_ring_ctx *ctx,
+					    const struct io_uring_sqe **sqe)
+{
+	bool ret;
+
+	mutex_lock(&ctx->uring_lock);
+	ret = io_get_sqe(ctx, sqe);
+	mutex_unlock(&ctx->uring_lock);
+	return ret;
+}
+
+void io_uring_submission_state_test_commit(struct io_ring_ctx *ctx)
+{
+	mutex_lock(&ctx->uring_lock);
+	io_commit_sqring(ctx);
+	mutex_unlock(&ctx->uring_lock);
+}
+
+int io_uring_submission_state_test_submit_sqe(
+	struct io_uring_submission_state_test_object *object,
+	struct io_kiocb *req, const struct io_uring_sqe *sqe,
+	unsigned int *left)
+{
+	struct io_uring_task *previous;
+	int ret;
+
+	previous = io_uring_submission_state_test_enter_tctx(object);
+	mutex_lock(&object->ctx->uring_lock);
+	ret = io_submit_sqe(object->ctx, req, sqe, left);
+	mutex_unlock(&object->ctx->uring_lock);
+	current->io_uring = previous;
+	return ret;
+}
+
+#endif /* CONFIG_IO_URING_SUBMISSION_STATE_KUNIT_TEST */
 
 static void io_rings_free(struct io_ring_ctx *ctx)
 {

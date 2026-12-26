@@ -279,6 +279,7 @@
 #include <linux/zswap-pool-state-rust.h>
 #include <linux/userfaultfd-state-rust.h>
 #include <linux/io-uring-request-state-rust.h>
+#include <linux/io-uring-submission-state-rust.h>
 #include <linux/filemap-page-cache-rust.h>
 #include <linux/filemap-readahead-rust.h>
 #include <linux/folio-migration-rust.h>

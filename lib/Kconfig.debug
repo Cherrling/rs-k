@@ -2992,6 +2992,21 @@ config IO_URING_REQUEST_STATE_KUNIT_TEST
 
 	  If unsure, say N.
 
+config IO_URING_SUBMISSION_STATE_KUNIT_TEST
+	bool "KUnit test for native io_uring submission state" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y && IO_URING
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit tests for io_uring SQE selection, batch
+	  submission, restrictions, drain state, link cleanup, partial
+	  progress, failure rollback, recovery, and concurrent isolated
+	  rings.
+
+	  The common behavior cases run with either the native Rust package
+	  or the complete C implementation selected.
+
+	  If unsure, say N.
+
 config CLOCKSOURCE_WATCHDOG_STATE_KUNIT_TEST
 	bool "KUnit test for clocksource watchdog state" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y && CLOCKSOURCE_WATCHDOG

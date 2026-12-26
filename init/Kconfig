@@ -2409,6 +2409,32 @@ config RUST_IO_URING_REQUEST_STATE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_IO_URING_SUBMISSION_STATE
+	bool "Rust implementation of io_uring submission state"
+	depends on RUST && IO_URING
+	default y
+	help
+	  Use Rust to directly define io_uring SQE admission, request
+	  initialization, restriction and drain policy, link assembly,
+	  inline and asynchronous routing, batch cleanup, and SQ-head
+	  publication.
+
+	  Rust owns SQE bounds and dropped accounting, request validation
+	  and preparation order, restriction decisions, drain and plug
+	  transitions, credential acquisition and release, BPF callback
+	  rollback, linked failure propagation, SQE-copy ownership, retry
+	  routing, completion cleanup, and release publication.
+
+	  C retains ring, request, SQE, submission, opcode-table, task,
+	  credential, plug, and BPF-filter layouts; mapped user memory;
+	  opcode prepare, issue, and copy callbacks; request and task
+	  references; completion, poll, task-work, drain, and io-wq
+	  lifecycles; io_uring setup and teardown; exports; and the complete
+	  fallback.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_FOLIO_PAGE_CACHE_STATE
 	bool "Rust implementation of folio page-cache classification state"
 	depends on RUST && MMU

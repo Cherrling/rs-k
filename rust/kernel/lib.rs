@@ -145,6 +145,8 @@ mod zswap_pool_state;
 mod userfaultfd_state;
 #[cfg(CONFIG_RUST_IO_URING_REQUEST_STATE)]
 mod io_uring_request_state;
+#[cfg(CONFIG_RUST_IO_URING_SUBMISSION_STATE)]
+mod io_uring_submission_state;
 #[cfg(CONFIG_RUST_MEMBLOCK_RESERVATION_STATE)]
 mod memblock_reservation_state;
 #[cfg(CONFIG_RUST_COMPLETE_SIGNAL)]

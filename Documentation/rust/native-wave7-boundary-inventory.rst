@@ -6705,3 +6705,130 @@ the GPL-only class of ``nl_table`` and ``nl_table_lock``, retain complete
 Fallback, non-direct KASAN, and C-only implementations, and pass the focused,
 fallback, adjacent, failure, startup, strict-frame, disassembly,
 external-module, lint, documentation, and package gates.
+
+Native io_uring submission state
+--------------------------------
+
+:doc:`native-wave7-io-uring-submission-state` directly defines thirteen
+unexported io_uring SQE submission, request initialization, restriction,
+link, inline and asynchronous routing, batch, and SQ-head publication entries.
+Rust owns the admission, failure propagation, rollback, concurrency order,
+resource pairing, and final publication state machine. All thirteen entries
+are unexported before and after migration.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - Ring, submission, request, SQE, task, plug, BPF, restriction, and
+       credential layouts
+     - Shared C layouts in ``io_ring_ctx``, ``io_submit_state``,
+       ``io_rings``, ``io_uring_sqe``, ``io_kiocb``, ``io_uring_task``,
+       ``blk_plug``, ``io_bpf_filters``, and ``io_restriction``
+     - These structures cross translation units, contain embedded unions and
+       callback headers, and include user-mapped ring and SQE storage. Rust
+       needs stable field and container projection while C retains layout and
+       memory ownership.
+     - SQE selection, mixed 128-byte entries, request initialization, drain,
+       plug, link, failure recovery, KASAN Native, KCSAN, PREEMPT_RT lockdep,
+       and disassembly.
+       Risk: a projection can hide policy in C or drift from the shared ABI.
+       Exit when a Rust layout abstraction owns the same ABI and lifetime
+       without changing projection order or user-memory representation.
+   * - Mapped SQ/CQ and SQE memory, speculation masking, and publication
+       barriers
+     - C ``READ_ONCE()``, ``WRITE_ONCE()``, ``array_index_nospec()``, SQ-array
+       static-key reads, dropped-counter updates, and ``smp_store_release()``
+     - These are user/kernel publication boundaries and architecture memory
+       ordering points. Rust chooses which entry to consume, whether to reject
+       or drop it, and when to publish while C owns the load, mask, and store
+       contracts.
+     - SQ bounds and dropped accounting, release publication, SQ rewind,
+       four-worker concurrency, KCSAN, and disassembly.
+       Risk: a reordered store or wrong mask can expose stale or out-of-range
+       user memory. Exit when a Rust memory abstraction preserves the exact
+       user ABI and release and speculation semantics.
+   * - Request allocation, cache recycling, task references, and completion
+       roots
+     - C ``io_alloc_req()``, request cache refill and recycle, task-reference
+       refill and return, task context storage, and deferred completion roots
+     - Slab allocation, KASAN poisoning, per-task references, and completion
+       batching outlive one submission call. Rust reserves and returns every
+       reference and chooses cache recycle or completion transfer on each
+       rollback path.
+     - Allocation and batch failures, task-reference recovery, request recycle,
+       ordered completions, KASAN, KASAN Native, concurrency, and rollback.
+       Risk: a failure can leak, double free, poison incorrectly, or lose a
+       reference. Exit when Rust owns allocation and reference abstractions
+       with the same sanitizer, task, and completion contracts.
+   * - Opcode tables, SQE-copy, issue, BPF-filter, credential, security, and
+       trace callbacks
+     - C ``io_issue_defs[]``, ``io_cold_defs[]``, prepare, copy and issue
+       callbacks, BPF filters, credential acquisition and release,
+       ``security_uring_override_creds()``, and tracepoints
+     - Callback tables select independent opcode implementations; BPF filter
+       and security callbacks own RCU, program, and credential policy beyond
+       submission admission. Rust owns validation, callback selection, error
+       translation, and paired credential release.
+     - Invalid opcode and flags, SQE-copy failure and retry, restriction policy,
+       credential rollback, submission failure, and basis for later callbacks.
+       Risk: a callback can retain policy, leak a credential, or change error
+       semantics. Exit when each subsystem provides a Rust callback boundary
+       with the same ABI, RCU, security, and lifetime contract.
+   * - Locks, poll, task work, io-wq, drain, plug, completion, and scheduling
+       lifecycles
+     - C ``ctx->uring_lock``, ``io_arm_poll_handler()``,
+       ``io_req_task_queue()``, ``io_queue_iowq()``, ``io_req_defer_failed()``,
+       ``io_drain_req()``, ``blk_start_plug_nr_ios()``,
+       ``blk_finish_plug()``, and ``io_submit_flush_completions()``
+     - These paths own scheduler, workqueue, poll, drain, plug, completion, and
+       context-lock contracts beyond the submission state machine. Rust holds
+       the caller's ring lock, selects routing, and invokes finish, flush, and
+       queue operations in the required order.
+     - Inline and asynchronous routing, drain and plug rollback, link
+       completion, batch end, four-worker isolated-ring concurrency, KCSAN,
+       PREEMPT_RT lockdep, and startup.
+       Risk: routing or finish order can retain a lock, lose a completion, or
+       enqueue for the wrong owner. Exit when Rust owns the corresponding
+       subsystem state and lifecycle without narrowing its concurrency
+       contract.
+   * - Broader io_uring ownership, exports, and complete C fallback
+     - C ring setup, completion, timeout, cancellation, registration, SQPOLL,
+       mmap, teardown, module ownership, existing exports, thirteen complete C
+       bodies, 76 helpers, five Rust controls, and 18 KUnit C bridges
+     - These are independent io_uring state machines, user ABI, module lifetime,
+       and complete fallback and C-only implementations. The package entries
+       and every helper, control, and bridge remain unexported and introduce no
+       GPL-only, ordinary, or namespace contract.
+     - eight formal and four auxiliary builds, focused and fallback KUnit, four
+       adjacent suites, 16 startup checks, strict frames, object audits, export
+       checks, and 24 external-module probes.
+       Risk: private export, public tail-call adapter, policy movement into C,
+       or missing fallback body. Exit when each independent io_uring scope has
+       its own direct-entry proof, compatible complete fallback, and ordered
+       external-module ABI contract.
+
+Risk: A batch or SQE-selection defect can admit too many SQEs, reserve or
+return the wrong task references, consume an out-of-range index, misorder a
+128-byte entry, inflate dropped accounting, publish the SQ head too early, or
+return a false zero-progress success. A request, policy, credential, link, or
+copy defect can accept an invalid opcode or flag, fail to restore drain, plug,
+restriction, or linked state, leak a credential or request, or publish the
+wrong completion. An asynchronous or fallback defect can route poll, task
+work, io-wq, drain, or failure to the wrong owner, skip or repeat SQE copy,
+invert link or completion order, or retain a caller resource. A boundary or
+isolation defect can expose a private symbol, retain a C tail-call adapter,
+move owned policy into C, make direct Rust and C behavior inconsistent, or
+leave Fallback incomplete.
+
+Exit condition: Remove a row when Rust can own its layout projection,
+primitive, or policy without changing ordering or lifetime ownership. This
+package exits only when Native, KASAN Native, KCSAN, PREEMPT_RT, and
+Production directly define all thirteen entries, retain exactly 76 helpers,
+keep every entry, helper, control, bridge, and retained boundary unexported,
+retain complete Fallback, non-direct KASAN, and C-only implementations, and
+pass the focused, fallback, adjacent, failure, startup, strict-frame,
+disassembly, external-module, lint, documentation, and package gates.

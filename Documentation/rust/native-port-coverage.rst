@@ -16345,6 +16345,62 @@ Native netlink port state
   expose a private symbol, change an existing GPL-only export class, retain a
   C tail-call adapter, move owned policy into C, or leave Fallback incomplete.
 
+Native io_uring submission state
+--------------------------------
+
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-wave7-io-uring-submission-state`.
+
+  Rust directly defines thirteen unexported io_uring SQE submission,
+  initialization, restriction policy, link, queueing, batch, and publication
+  entries. Rust owns batch admission, SQ selection, request
+  initialization and policy, drain and plug rollback, credential lifetime,
+  link failure propagation, SQE-copy ownership, asynchronous routing,
+  completion fallback, batch end order, and SQ-head publication. C retains
+  shared ring, request, task, plug, credential, BPF, and restriction layouts;
+  SQE user memory and publication primitives; request and task allocators;
+  opcode and BPF callbacks; locks; poll, task-work, io-wq, drain, plug, and
+  completion lifecycles; broader io_uring ownership; and complete fallback
+  boundaries. This package adds 76 narrow helpers, five Rust KUnit controls,
+  and 18 unexported KUnit-only C bridges.
+
+  Native, KASAN Native, KCSAN, PREEMPT_RT, and Production Rust objects define
+  all thirteen entries. Their C objects define none of the entries and retain
+  exactly 76 helpers. Fallback, non-direct KASAN, and C-only retain all
+  thirteen complete implementations and no helper or Rust control. C-only has
+  no Rust migration object. All thirteen entries remain unexported. The 76
+  helpers, five controls, 18 KUnit bridges, and retained internal boundaries
+  remain unexported. Existing ``io_uring`` exports outside this package retain
+  their classes.
+
+  Test: Eight formal and four auxiliary final ``LLVM=1 W=1`` builds pass
+  without compiler diagnostics. Native, KASAN Native, KCSAN, and PREEMPT_RT
+  with lockdep pass ten cases at SMP4 and nine cases plus one expected skip at
+  SMP1. Auxiliary Fallback-test, C-only-test, and KASAN-test pass eight cases
+  at SMP4 and seven cases plus one expected skip at SMP1. The 14 focused runs
+  select 128 cases, pass 121, and skip the seven expected SMP1 concurrency
+  cases. Four adjacent suites pass 27 cases on SMP4. All 16 startup checks
+  reach only the expected missing-root panic. KASAN, KASAN Native, and
+  KASAN-test pass strict 2048-byte stack-frame checks for eight objects, and
+  rebuilt objects match default-frame objects byte for byte. The object audit
+  confirms 104 entry instances with 10063 instructions, 380 helper instances
+  with 4706 instructions, 20 Rust controls with 298 instructions, 72 KUnit
+  bridge instances with 2569 instructions, and four focused KUnit object
+  instances with 31764 instructions. Twenty-four external-module probes reject
+  both license classes for thirteen entries, 76 helpers, five controls, and 18
+  KUnit bridges. Clippy, Rustdoc, focused Sphinx, changed-hunk clang-format,
+  strict checkpatch, ``git diff --check``, commit-email checkpatch, and seven
+  negative package gates pass.
+
+  Risk: A batch, selection, initialization, policy, credential, link, copy,
+  queueing, or rollback defect can admit the wrong SQE count, reserve or return
+  task references incorrectly, publish a head too early, leak a credential or
+  request, change drain or plug state, queue outside inline issue, select the
+  wrong asynchronous owner, or leave Fallback incomplete. A boundary defect
+  can expose a private symbol, retain a C tail-call adapter, move owned policy
+  into C, or make direct Rust and C behavior inconsistent.
+
 Pending inventory
 -----------------
 
