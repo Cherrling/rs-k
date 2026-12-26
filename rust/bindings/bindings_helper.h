@@ -453,6 +453,7 @@
 #include <linux/usermode-helper-state-rust.h>
 #include <linux/key-lifecycle-state-rust.h>
 #include <linux/bpf-prog-ref-state-rust.h>
+#include <linux/bpf-map-lifecycle-rust.h>
 #include "../../mm/vma.h"
 #include <linux/vma-copy-rust.h>
 #include <linux/vma-merge-compat-rust.h>

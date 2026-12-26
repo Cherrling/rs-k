@@ -16177,6 +16177,61 @@ Native BPF program reference state
   export class, expose a private symbol, retain a C tail-call adapter, move
   owned policy into C, or leave Fallback incomplete.
 
+Native BPF map lifecycle state
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-wave7-bpf-map-lifecycle-state`.
+
+  Rust directly defines thirteen BPF map reference and final-release entries.
+  Rust owns map and user reference arithmetic, zero-to-one admission, fd
+  validation and temporary-handle release, IDR iteration and retry,
+  user-reference callback selection, final-put deferral, sleepable-reference
+  observation, RCU grace-period mode selection, work scheduling, release
+  callback order, security and accounting teardown order, and final map
+  cleanup. C retains shared map and callback layouts, map and ID allocation,
+  IDR and fd publication, the file-operations ABI, map-specific callbacks,
+  security, memcg, owner, BTF, exclusion-hash, atomic, lock, RCU, workqueue,
+  migration, allocator, diagnostics, export metadata, and complete fallback
+  boundaries. This package adds 44 narrow helpers, five Rust KUnit controls,
+  and one unexported KUnit-only C bridge.
+
+  Native, KASAN Native, KCSAN, PREEMPT_RT, and Production Rust objects define
+  all thirteen entries. Their C objects define none of the entries and retain
+  exactly 44 helpers. Fallback, non-direct KASAN, and C-only retain all
+  thirteen complete implementations and no helper or Rust control. C-only has
+  no Rust migration object. Four entries remain GPL-only exports,
+  ``bpf_map_get()`` remains an ordinary export with its ``BPF_INTERNAL``
+  namespace restriction, and eight entries remain unexported. All 44 helpers,
+  five controls, the KUnit bridge, and internal entries remain unexported.
+
+  Test: Eight formal and four auxiliary final ``LLVM=1 W=1`` builds pass
+  without compiler diagnostics. Native, KASAN Native, KCSAN, and PREEMPT_RT
+  with lockdep pass eight cases at SMP4 and seven cases plus one expected skip
+  at SMP1. Auxiliary Fallback-test, C-only-test, and KASAN-test pass six cases
+  at SMP4 and five cases plus one expected skip at SMP1. The 14 focused runs
+  select 100 cases, pass 93, and skip the seven expected SMP1 concurrency
+  cases. Four adjacent suites pass 28 cases on SMP4. All 16 startup checks
+  reach only the expected missing-root panic. KASAN, KASAN Native, and
+  KASAN-test pass strict 2048-byte stack-frame checks for eight objects, and
+  rebuilt objects match default-frame objects byte for byte. The object audit
+  confirms 104 entry instances with 3122 instructions, 220 helper instances
+  with 2124 instructions, 20 Rust controls with 266 instructions, and four
+  focused KUnit object instances with 17554 instructions. Thirty-six
+  external-module probes preserve the GPL-only and namespace export contracts
+  and reject both license classes for eight internal entries, 44 helpers, five
+  controls, and the KUnit bridge. Clippy, Rustdoc, focused Sphinx,
+  changed-hunk clang-format, strict checkpatch, ``git diff --check``,
+  commit-email checkpatch, and seven negative package gates pass.
+
+  Risk: A reference, fd, admission, IDR, final-put, grace-period, callback, or
+  cleanup defect can race zero-to-one acquisition, return a dead map, leak an
+  fd handle, retain the IDR lock, remove an ID early, select the wrong
+  grace-period mode, release security, memcg, owner, exclusion-hash,
+  map-specific, BTF-record, BTF, or allocation state too early, change an
+  export class, omit the ``BPF_INTERNAL`` namespace restriction, expose a
+  private symbol, retain a C tail-call adapter, move owned policy into C, or
+  leave Fallback incomplete.
+
 Pending inventory
 -----------------
 

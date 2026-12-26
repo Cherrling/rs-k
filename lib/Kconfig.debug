@@ -6047,6 +6047,21 @@ config BPF_PROG_REF_STATE_KUNIT_TEST
 
 	  If unsure, say N.
 
+config BPF_MAP_LIFECYCLE_STATE_KUNIT_TEST
+	bool "KUnit test for BPF map lifecycle state" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y && BPF_SYSCALL
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit tests for BPF map reference arithmetic,
+	  conditional acquisition, fd admission, IDR iteration, user-reference
+	  release, final put, deferred RCU and work release, map cleanup, failure
+	  injection, rollback recovery, and four-worker concurrency.
+
+	  The behavior cases run with either the C implementation or the native
+	  Rust implementation selected.
+
+	  If unsure, say N.
+
 config NETWORK_RX_DISPATCH_KUNIT_TEST
 	bool "KUnit test for network receive dispatch" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y && NET

@@ -24676,6 +24676,7 @@ F:	Documentation/rust/native-robust-list-exit-cleanup.rst
 F:	Documentation/rust/native-device.rst
 F:	Documentation/rust/native-driver.rst
 F:	Documentation/rust/native-eventpoll-ready-list.rst
+F:	Documentation/rust/native-wave7-bpf-map-lifecycle-state.rst
 F:	Documentation/rust/native-wave7-bpf-program-ref-state.rst
 F:	Documentation/rust/native-wave7-epoll-watch-state.rst
 F:	Documentation/rust/native-wave7-key-lifecycle-state.rst
@@ -24881,6 +24882,7 @@ F:	include/linux/bio-integrity-state-rust.h
 F:	include/linux/bio-request-state-rust.h
 F:	include/linux/bio-split-state-rust.h
 F:	include/linux/bio-vector-state-rust.h
+F:	include/linux/bpf-map-lifecycle-rust.h
 F:	include/linux/bpf-prog-ref-state-rust.h
 F:	include/linux/blk-merge-state-rust.h
 F:	include/linux/blk-mq-request-state-rust.h
@@ -25059,6 +25061,7 @@ F:	lib/tests/list_lru_kunit.c
 F:	lib/tests/llist_kunit.c
 F:	lib/tests/lockref_kunit.c
 F:	lib/tests/bitmap_ops_kunit.c
+F:	lib/tests/bpf_map_lifecycle_state_kunit.c
 F:	lib/tests/bpf_prog_ref_state_kunit.c
 F:	lib/tests/btree_traversal_kunit.c
 F:	lib/tests/btree_visitor_kunit.c
@@ -25230,6 +25233,7 @@ F:	rust/kernel/bio_integrity_state.rs
 F:	rust/kernel/bio_request_state.rs
 F:	rust/kernel/bio_split_state.rs
 F:	rust/kernel/bio_vector_state.rs
+F:	rust/kernel/bpf_map_lifecycle.rs
 F:	rust/kernel/bpf_prog_ref_state.rs
 F:	rust/kernel/blk_mq_request_state.rs
 F:	rust/kernel/blk_mq_scheduler_state.rs

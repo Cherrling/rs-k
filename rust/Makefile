@@ -5024,6 +5024,34 @@ rust_unexported_symbols += \
 	rust_bpf_prog_ref_state_test_fail_next \
 	rust_bpf_prog_ref_state_test_simulate_failure
 
+# Preserve the namespace metadata of the native BPF map fd lookup entry.
+rust_non_gpl_exports += \
+	bpf_map_get
+
+# Preserve the module-restricted GPL metadata of native BPF map lifecycle
+# entries.
+rust_c_gpl_exports += \
+	bpf_map_put \
+	bpf_map_inc \
+	bpf_map_inc_with_uref \
+	bpf_map_inc_not_zero
+
+# Keep internal native BPF map entries and test controls unexported.
+rust_unexported_symbols += \
+	bpf_map_put_with_uref \
+	bpf_map_release \
+	bpf_map_free_deferred \
+	bpf_map_free_rcu_gp \
+	bpf_map_free \
+	bpf_map_get_with_uref \
+	__bpf_map_inc_not_zero \
+	bpf_map_get_curr_or_next \
+	rust_bpf_map_lifecycle_test_reset \
+	rust_bpf_map_lifecycle_test_count \
+	rust_bpf_map_lifecycle_test_failure_count \
+	rust_bpf_map_lifecycle_test_fail_next \
+	rust_bpf_map_lifecycle_test_simulate_failure
+
 # Keep the final GC entry and test controls unexported.
 rust_unexported_symbols += \
 	key_gc_unused_keys \

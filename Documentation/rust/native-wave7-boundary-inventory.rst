@@ -6425,3 +6425,90 @@ and two retained GPL-only exports, keep twelve internal entries unexported,
 retain complete Fallback, non-direct KASAN, and C-only implementations, and
 pass the focused, fallback, adjacent, failure, startup, strict-frame,
 external-module, lint, documentation, and package gates.
+
+Native BPF map lifecycle state
+------------------------------
+
+:doc:`native-wave7-bpf-map-lifecycle-state` directly defines thirteen BPF map
+reference and final-release entries. Rust owns reference arithmetic,
+zero-to-one admission, fd validation, IDR iteration, user-reference release,
+final-put deferral, grace-period selection, callback ordering, and final map
+cleanup. Four entries remain GPL-only exports, ``bpf_map_get()`` remains an
+ordinary export with its ``BPF_INTERNAL`` namespace restriction, and eight
+entries remain unexported.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - Map, operation, file, IDR, work, RCU, and fd-wrapper layouts
+     - Shared C layouts and ``rust_helper_bpf_map_lifecycle_*`` field
+       projections
+     - These objects contain shared map, operation, file, user, and callback
+       state, embedded work and RCU heads, retained resource pointers, and
+       container ownership. Rust needs stable field projection and container
+       conversion to preserve reference and final-release ordering.
+     - reference, fd, IDR, final-put, release, concurrency, failure and
+       rollback cases, KASAN Native, KCSAN, PREEMPT_RT lockdep, startup, and
+       disassembly.
+   * - Map allocation, IDR and fd publication, syscall validation, and file
+       operations
+     - C allocation and creation paths, ``bpf_map_alloc_id()``,
+       ``bpf_map_free_id()``, ``bpf_map_new_fd()``,
+       ``bpf_map_get_fd_by_id()``, capability and syscall validation, and
+       ``bpf_map_fops``
+     - Allocation, attribute validation, capability checks, serial ID
+       publication, fd creation, and the file-operations vtable are retained
+       publication boundaries. Rust owns fd admission, iterator locking and
+       retry, ID retirement timing, reference acquisition, and final release.
+     - invalid fd, non-map file rejection, dead-ID retry, publication and
+       removal, final release, KASAN Native, KCSAN, and PREEMPT_RT lockdep.
+   * - Retained lifecycle primitives and map-specific teardown
+     - Retained C operations and 44 ``rust_helper_bpf_map_lifecycle_*``
+       helpers
+     - Helpers retain atomics, spinlocks, fd/file handles, IDR operations,
+       workqueue, RCU and tasks-trace-RCU scheduling, diagnostics,
+       migration-disable, allocation release, security, memcg, owner,
+       exclusion-hash, BTF-record, BTF, and map-specific callback invocation.
+       Rust owns mode selection, callback order, failure recovery, and cleanup
+       order.
+     - normal, RCU and tasks-trace final put, file and user release order, all
+       13 entry gates and four rollback gates, trace ordering, strict frames,
+       and all eight build classes.
+   * - Complete C fallback, C-only bodies, export metadata, controls, and
+       isolation
+     - Complete C bodies, four GPL-only exports, one namespace-restricted
+       ordinary export, eight internal entries, 44 helpers, five Rust
+       controls, and one KUnit C bridge
+     - C retains complete implementations and original export metadata. The
+       four GPL classes and ``BPF_INTERNAL`` namespace remain observable
+       externally. Internal entries, helpers, Rust controls, and the KUnit
+       bridge remain unexported. Fallback, non-direct KASAN, and C-only retain
+       complete behavior with no native helper or Rust control.
+     - eight formal builds, four auxiliary builds, focused and fallback KUnit,
+       four adjacent suites, 16 startup checks, strict frames, object audits,
+       export checks, and 36 external-module probes.
+
+Risk: A reference or admission defect can race zero-to-one acquisition, return
+a dead map, leak an fd handle, drop or add the wrong count, or release the
+wrong user callback. An IDR defect can retain ``map_idr_lock``, stop on a dead
+entry, return without a reference, or remove a live ID. A final-release defect
+can select the wrong grace-period mode, invert file release and reference
+consumption, queue or drain work incorrectly, or release security, memcg,
+owner, exclusion-hash, map-specific, BTF-record, BTF, or allocation state too
+early. A boundary defect can change an export class, omit the ``BPF_INTERNAL``
+namespace restriction, expose a private symbol, retain a C tail-call adapter,
+move owned policy into C, or leave Fallback incomplete.
+
+Exit condition: Remove a row when Rust can own its layout projection,
+primitive, or policy without changing ordering or lifetime ownership. This
+package exits only when Native, KASAN Native, KCSAN, PREEMPT_RT, and
+Production directly define all thirteen entries, retain exactly 44 helpers,
+preserve four GPL-only exports and one namespace-restricted ordinary export,
+keep eight internal entries unexported, retain complete Fallback, non-direct
+KASAN, and C-only implementations, and pass the focused, fallback, adjacent,
+failure, startup, strict-frame, external-module, lint, documentation, and
+package gates.

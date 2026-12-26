@@ -4171,6 +4171,27 @@ config RUST_BPF_PROG_REF_STATE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_BPF_MAP_LIFECYCLE_STATE
+	bool "Rust implementation of BPF map lifecycle state"
+	depends on RUST && BPF_SYSCALL
+	default y
+	help
+	  Use Rust to directly define BPF map and user reference arithmetic,
+	  conditional zero-to-one acquisition, fd admission, ID iteration,
+	  user-reference callbacks, final put, RCU and work callbacks, and final
+	  map cleanup.
+
+	  Rust owns reference increments and decrements, fd validation, IDR
+	  iteration retry, callback selection, grace-period mode choice, deferred
+	  work ordering, and final map cleanup order.
+
+	  C retains map and callback layouts, IDR and fd publication, security,
+	  memcg, BTF, map-operation callbacks, workqueue, RCU, allocator,
+	  diagnostics, and the complete fallback.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_IRQ_EVENT
 	bool "Rust implementation of IRQ event dispatch"
 	depends on RUST

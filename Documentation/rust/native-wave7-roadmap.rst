@@ -465,7 +465,10 @@ Its evidence is recorded in :doc:`native-wave7-key-lifecycle-state`.
 ``bpf-program-ref-state`` is complete.
 Its evidence is recorded in :doc:`native-wave7-bpf-program-ref-state`.
 
-The next optional package is ``bpf-map-lifecycle-state``.
+``bpf-map-lifecycle-state`` is complete.
+Its evidence is recorded in :doc:`native-wave7-bpf-map-lifecycle-state`.
+
+The next optional package is ``audit-rule-state``.
 
 1. ``epoll-watch-state``.
 2. ``usermode-helper-state``.

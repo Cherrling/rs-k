@@ -4,6 +4,7 @@
 #include <crypto/sha2.h>
 #include <linux/bpf.h>
 #include <linux/bpf-prog-ref-state-rust.h>
+#include <linux/bpf-map-lifecycle-rust.h>
 #include <linux/bpf-cgroup.h>
 #include <linux/bpf_trace.h>
 #include <linux/bpf_lirc.h>
@@ -883,6 +884,7 @@ void bpf_obj_free_fields(const struct btf_record *rec, void *obj)
 	}
 }
 
+#ifndef CONFIG_RUST_BPF_MAP_LIFECYCLE_STATE
 static void bpf_map_free(struct bpf_map *map)
 {
 	struct btf_record *rec = map->record;
@@ -923,7 +925,9 @@ static void bpf_map_free_deferred(struct work_struct *work)
 	bpf_map_owner_free(map);
 	bpf_map_free(map);
 }
+#endif /* !CONFIG_RUST_BPF_MAP_LIFECYCLE_STATE */
 
+#ifndef CONFIG_RUST_BPF_MAP_LIFECYCLE_STATE
 static void bpf_map_put_uref(struct bpf_map *map)
 {
 	if (atomic64_dec_and_test(&map->usercnt)) {
@@ -965,8 +969,10 @@ void bpf_map_put(struct bpf_map *map)
 			bpf_map_free_in_work(map);
 	}
 }
+#endif /* !CONFIG_RUST_BPF_MAP_LIFECYCLE_STATE */
 EXPORT_SYMBOL_GPL(bpf_map_put);
 
+#ifndef CONFIG_RUST_BPF_MAP_LIFECYCLE_STATE
 void bpf_map_put_with_uref(struct bpf_map *map)
 {
 	bpf_map_put_uref(map);
@@ -983,6 +989,7 @@ static int bpf_map_release(struct inode *inode, struct file *filp)
 	bpf_map_put_with_uref(map);
 	return 0;
 }
+#endif /* !CONFIG_RUST_BPF_MAP_LIFECYCLE_STATE */
 
 static fmode_t map_get_sys_perms(struct bpf_map *map, struct fd f)
 {
@@ -1694,19 +1701,24 @@ free_map:
 	return err;
 }
 
+#ifndef CONFIG_RUST_BPF_MAP_LIFECYCLE_STATE
 void bpf_map_inc(struct bpf_map *map)
 {
 	atomic64_inc(&map->refcnt);
 }
+#endif /* !CONFIG_RUST_BPF_MAP_LIFECYCLE_STATE */
 EXPORT_SYMBOL_GPL(bpf_map_inc);
 
+#ifndef CONFIG_RUST_BPF_MAP_LIFECYCLE_STATE
 void bpf_map_inc_with_uref(struct bpf_map *map)
 {
 	atomic64_inc(&map->refcnt);
 	atomic64_inc(&map->usercnt);
 }
+#endif /* !CONFIG_RUST_BPF_MAP_LIFECYCLE_STATE */
 EXPORT_SYMBOL_GPL(bpf_map_inc_with_uref);
 
+#ifndef CONFIG_RUST_BPF_MAP_LIFECYCLE_STATE
 struct bpf_map *bpf_map_get(u32 ufd)
 {
 	CLASS(fd, f)(ufd);
@@ -1717,8 +1729,10 @@ struct bpf_map *bpf_map_get(u32 ufd)
 
 	return map;
 }
+#endif /* !CONFIG_RUST_BPF_MAP_LIFECYCLE_STATE */
 EXPORT_SYMBOL_NS(bpf_map_get, "BPF_INTERNAL");
 
+#ifndef CONFIG_RUST_BPF_MAP_LIFECYCLE_STATE
 struct bpf_map *bpf_map_get_with_uref(u32 ufd)
 {
 	CLASS(fd, f)(ufd);
@@ -1729,7 +1743,9 @@ struct bpf_map *bpf_map_get_with_uref(u32 ufd)
 
 	return map;
 }
+#endif /* !CONFIG_RUST_BPF_MAP_LIFECYCLE_STATE */
 
+#ifndef CONFIG_RUST_BPF_MAP_LIFECYCLE_STATE
 /* map_idr_lock should have been held or the map should have been
  * protected by rcu read lock.
  */
@@ -1751,6 +1767,7 @@ struct bpf_map *bpf_map_inc_not_zero(struct bpf_map *map)
 	lockdep_assert(rcu_read_lock_held());
 	return __bpf_map_inc_not_zero(map, false);
 }
+#endif /* !CONFIG_RUST_BPF_MAP_LIFECYCLE_STATE */
 EXPORT_SYMBOL_GPL(bpf_map_inc_not_zero);
 
 int __weak bpf_stackmap_extract(struct bpf_map *map, void *key, void *value,
@@ -4867,6 +4884,7 @@ static int bpf_obj_get_next_id(const union bpf_attr *attr,
 	return err;
 }
 
+#ifndef CONFIG_RUST_BPF_MAP_LIFECYCLE_STATE
 struct bpf_map *bpf_map_get_curr_or_next(u32 *id)
 {
 	struct bpf_map *map;
@@ -4885,6 +4903,7 @@ again:
 
 	return map;
 }
+#endif /* !CONFIG_RUST_BPF_MAP_LIFECYCLE_STATE */
 
 #ifndef CONFIG_RUST_BPF_PROG_REF_STATE
 struct bpf_prog *bpf_prog_get_curr_or_next(u32 *id)
@@ -7182,3 +7201,262 @@ int bpf_prog_ref_state_test_publish_id(struct bpf_prog *prog)
 }
 
 #endif /* CONFIG_BPF_SYSCALL && CONFIG_BPF_PROG_REF_STATE_KUNIT_TEST */
+
+#ifdef CONFIG_RUST_BPF_MAP_LIFECYCLE_STATE
+
+int rust_helper_bpf_map_lifecycle_fd_get(u32 fd,
+					 struct rust_bpf_map_fd_handle *handle)
+{
+	struct fd f = fdget(fd);
+
+	handle->word = f.word;
+	return 0;
+}
+
+void rust_helper_bpf_map_lifecycle_fd_put(struct rust_bpf_map_fd_handle *handle)
+{
+	struct fd f = { .word = handle->word };
+
+	fdput(f);
+}
+
+bool rust_helper_bpf_map_lifecycle_fd_empty(
+	const struct rust_bpf_map_fd_handle *handle)
+{
+	struct fd f = { .word = handle->word };
+
+	return fd_empty(f);
+}
+
+bool rust_helper_bpf_map_lifecycle_file_is_map(
+	const struct rust_bpf_map_fd_handle *handle)
+{
+	struct fd f = { .word = handle->word };
+
+	return fd_file(f)->f_op == &bpf_map_fops;
+}
+
+struct bpf_map *rust_helper_bpf_map_lifecycle_file_private(
+	const struct rust_bpf_map_fd_handle *handle)
+{
+	struct fd f = { .word = handle->word };
+
+	return fd_file(f)->private_data;
+}
+
+struct bpf_map *rust_helper_bpf_map_lifecycle_from_error(long error)
+{
+	return ERR_PTR(error);
+}
+
+bool rust_helper_bpf_map_lifecycle_is_error(const struct bpf_map *map)
+{
+	return IS_ERR(map);
+}
+
+void rust_helper_bpf_map_lifecycle_lock_idr(void)
+{
+	spin_lock_bh(&map_idr_lock);
+}
+
+void rust_helper_bpf_map_lifecycle_unlock_idr(void)
+{
+	spin_unlock_bh(&map_idr_lock);
+}
+
+struct bpf_map *rust_helper_bpf_map_lifecycle_idr_get_next(u32 *id)
+{
+	return idr_get_next(&map_idr, id);
+}
+
+void rust_helper_bpf_map_lifecycle_remove_id(struct bpf_map *map)
+{
+	bpf_map_free_id(map);
+}
+
+void rust_helper_bpf_map_lifecycle_ref_inc(struct bpf_map *map)
+{
+	atomic64_inc(&map->refcnt);
+}
+
+void rust_helper_bpf_map_lifecycle_user_inc(struct bpf_map *map)
+{
+	atomic64_inc(&map->usercnt);
+}
+
+s64 rust_helper_bpf_map_lifecycle_ref_fetch_add_unless(struct bpf_map *map,
+						       s64 value, s64 unless)
+{
+	return atomic64_fetch_add_unless(&map->refcnt, value, unless);
+}
+
+bool rust_helper_bpf_map_lifecycle_ref_dec_and_test(struct bpf_map *map)
+{
+	return atomic64_dec_and_test(&map->refcnt);
+}
+
+bool rust_helper_bpf_map_lifecycle_user_dec_and_test(struct bpf_map *map)
+{
+	return atomic64_dec_and_test(&map->usercnt);
+}
+
+s64 rust_helper_bpf_map_lifecycle_sleepable_refcount(const struct bpf_map *map)
+{
+	return atomic64_read(&map->sleepable_refcnt);
+}
+
+void rust_helper_bpf_map_lifecycle_warn_once(bool condition)
+{
+	WARN_ON_ONCE(condition);
+}
+
+struct bpf_map *
+rust_helper_bpf_map_lifecycle_work_map(const struct work_struct *work)
+{
+	return container_of(work, struct bpf_map, work);
+}
+
+struct bpf_map *
+rust_helper_bpf_map_lifecycle_rcu_map(const struct rcu_head *rcu)
+{
+	return container_of(rcu, struct bpf_map, rcu);
+}
+
+struct work_struct *rust_helper_bpf_map_lifecycle_map_work(struct bpf_map *map)
+{
+	return &map->work;
+}
+
+bool rust_helper_bpf_map_lifecycle_free_after_mult_rcu_gp(
+	const struct bpf_map *map)
+{
+	return READ_ONCE(map->free_after_mult_rcu_gp);
+}
+
+bool rust_helper_bpf_map_lifecycle_free_after_rcu_gp(const struct bpf_map *map)
+{
+	return READ_ONCE(map->free_after_rcu_gp);
+}
+
+bool rust_helper_bpf_map_lifecycle_has_release(const struct bpf_map *map)
+{
+	return map->ops->map_release;
+}
+
+void rust_helper_bpf_map_lifecycle_release(struct bpf_map *map,
+					   struct file *file)
+{
+	map->ops->map_release(map, file);
+}
+
+bool rust_helper_bpf_map_lifecycle_has_release_uref(const struct bpf_map *map)
+{
+	return map->ops->map_release_uref;
+}
+
+void rust_helper_bpf_map_lifecycle_release_uref(struct bpf_map *map)
+{
+	map->ops->map_release_uref(map);
+}
+
+void rust_helper_bpf_map_lifecycle_assert_rcu_read_lock_held(void)
+{
+	lockdep_assert(rcu_read_lock_held());
+}
+
+void rust_helper_bpf_map_lifecycle_init_work(struct work_struct *work,
+					     work_func_t func)
+{
+	INIT_WORK(work, func);
+}
+
+bool rust_helper_bpf_map_lifecycle_queue_work_system_dfl(
+	struct work_struct *work)
+{
+	return queue_work(system_dfl_wq, work);
+}
+
+void rust_helper_bpf_map_lifecycle_call_rcu(struct bpf_map *map,
+					    rcu_callback_t func)
+{
+	call_rcu(&map->rcu, func);
+}
+
+void rust_helper_bpf_map_lifecycle_call_rcu_tasks_trace(struct bpf_map *map,
+							rcu_callback_t func)
+{
+	call_rcu_tasks_trace(&map->rcu, func);
+}
+
+void rust_helper_bpf_map_lifecycle_security_free(struct bpf_map *map)
+{
+	security_bpf_map_free(map);
+}
+
+void rust_helper_bpf_map_lifecycle_memcg_release(struct bpf_map *map)
+{
+	bpf_map_release_memcg(map);
+}
+
+void rust_helper_bpf_map_lifecycle_owner_free(struct bpf_map *map)
+{
+	bpf_map_owner_free(map);
+}
+
+struct btf_record *
+rust_helper_bpf_map_lifecycle_record(const struct bpf_map *map)
+{
+	return map->record;
+}
+
+struct btf *rust_helper_bpf_map_lifecycle_btf(const struct bpf_map *map)
+{
+	return map->btf;
+}
+
+char *rust_helper_bpf_map_lifecycle_excl_prog_sha(const struct bpf_map *map)
+{
+	return map->excl_prog_sha;
+}
+
+void rust_helper_bpf_map_lifecycle_free_excl_prog_sha(char *ptr)
+{
+	kfree(ptr);
+}
+
+void rust_helper_bpf_map_lifecycle_migrate_disable(void)
+{
+	migrate_disable();
+}
+
+void rust_helper_bpf_map_lifecycle_migrate_enable(void)
+{
+	migrate_enable();
+}
+
+void rust_helper_bpf_map_lifecycle_map_free_ops(struct bpf_map *map)
+{
+	map->ops->map_free(map);
+}
+
+void rust_helper_bpf_map_lifecycle_free_record(struct btf_record *record)
+{
+	btf_record_free(record);
+}
+
+void rust_helper_bpf_map_lifecycle_put_btf(struct btf *btf)
+{
+	btf_put(btf);
+}
+
+#endif /* CONFIG_RUST_BPF_MAP_LIFECYCLE_STATE */
+
+#if defined(CONFIG_BPF_SYSCALL) && \
+	defined(CONFIG_BPF_MAP_LIFECYCLE_STATE_KUNIT_TEST)
+
+int bpf_map_lifecycle_state_test_publish_id(struct bpf_map *map)
+{
+	return bpf_map_alloc_id(map);
+}
+
+#endif /* CONFIG_BPF_SYSCALL && CONFIG_BPF_MAP_LIFECYCLE_STATE_KUNIT_TEST */
