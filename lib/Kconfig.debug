@@ -5883,6 +5883,21 @@ config NETLINK_MESSAGE_STATE_KUNIT_TEST
 
 	  If unsure, say N.
 
+config NETLINK_PORT_STATE_KUNIT_TEST
+	bool "KUnit test for native netlink port state" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y && NET
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit tests for explicit and automatic netlink
+	  port binding, namespace lookup, connected-destination validation,
+	  removal and listener accounting, failure recovery, and concurrent
+	  workers.
+
+	  The behavior cases run with either the complete C implementation or
+	  the native Rust implementation selected.
+
+	  If unsure, say N.
+
 config XDP_ACTION_STATE_KUNIT_TEST
 	bool "KUnit test for generic XDP action state" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y && RUST_XDP_ACTION_STATE

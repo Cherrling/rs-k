@@ -6602,3 +6602,106 @@ all five entries unexported, retain complete Fallback, non-direct KASAN, and
 C-only implementations, and pass the focused, fallback, adjacent, failure,
 startup, strict-frame, disassembly, external-module, lint, documentation, and
 package gates.
+
+Native netlink port state
+-------------------------
+
+:doc:`native-wave7-netlink-port-state` directly defines five unexported netlink
+port insertion, namespace lookup, destination acquisition, automatic
+allocation, and retirement entries. Rust owns bound and duplicate admission,
+publication order, socket-reference acquisition and rollback, RCU lookup
+scope, connected-destination policy, negative rover selection and retry,
+removal order, and listener and generic destructing accounting. All five
+entries are unexported before and after migration.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - Netlink socket, table, rhashtable, listener, bind-node, compare-key,
+       and wait-queue layouts and roots
+     - Shared C layouts, ``nl_table``, ``nl_table_lock``,
+       ``nl_table_users``, ``nl_table_wait``, listener masks, multicast
+       membership, protocol callbacks, generic destructing state, and module
+       ownership
+     - These objects contain embedded rhashtable and bind nodes, RCU-visible
+       listener storage, wait queues, callback metadata, and global publication
+       roots shared across netlink subsystems. Rust needs stable field
+       projection while C retains layout, allocation, and root ownership.
+     - insertion, lookup, connected destination, subscription removal, generic
+       accounting, concurrency, failure and rollback, KASAN Native, KCSAN,
+       PREEMPT_RT lockdep, and disassembly.
+   * - rhashtable callbacks, hash-key identity, and table and socket locking
+     - C ``netlink_hash()``, ``netlink_compare()``,
+       ``netlink_rhashtable_params``, rhashtable lookup/insert/remove,
+       ``netlink_table_grab()``, ``netlink_table_ungrab()``, table reader and
+       writer waiters, and socket locks
+     - Rhashtable invokes the retained callback ABI and owns node mutation and
+       namespace-key comparison. Table and socket locking synchronize broader
+       netlink readers, writers, callbacks, and user operations. Rust owns the
+       admission, retry, publication, and unlock order around these primitives.
+     - duplicate and backend error translation, namespace lookup, automatic
+       collision retry, concurrent bind, insertion and removal ordering,
+       strict frames, and all eight build classes.
+   * - RCU, socket references, scheduler, randomness, barriers, and socket
+       acquisition
+     - C RCU read primitives, socket lock and reference operations,
+       ``cond_resched()``, ``get_random_u32_below()``, ``smp_wmb()``,
+       ``ERR_PTR()``, and socket-bind, lookup, and wait-queue primitives
+     - RCU and socket references outlive individual port-table operations;
+       scheduler, randomness, and barriers are architecture and low-level
+       primitives. Rust acquires each reference before publication or after
+       lookup and chooses the paired release, barrier, reschedule, and error
+       order on every rollback path.
+     - lookup hold and release, destination mismatch release, insertion
+       failure rollback, negative rover selection, four-worker concurrency,
+       KASAN Native, KCSAN, and PREEMPT_RT lockdep.
+   * - Broader netlink socket, multicast, generic, module, and export
+       lifecycles
+     - C socket creation, bind, connect, release, kernel socket registration,
+       listener refresh, multicast membership, ``netlink_getsockbyfd()``,
+       unicast, broadcast, dump, socket send and receive, and the existing
+       GPL-only ``nl_table`` and ``nl_table_lock`` exports
+     - These paths own user and kernel socket ABI, multicast groups, module
+       lifetime, dump callbacks, message delivery, and externally visible
+       publication roots beyond port membership. They remain complete C
+       boundaries rather than adapters to Rust.
+     - retained symbol checks in Native, Fallback, Production, and C-only;
+       subscription and generic accounting; adjacent netlink message and socket
+       receive suites; startup; and external-module GPL-class probes.
+   * - Complete C fallback, export metadata, controls, and isolation
+     - Five complete C entry bodies, no added exports, 29 helpers, five Rust
+       controls, and 16 KUnit C bridges
+     - C retains complete fallback and C-only implementations. The five entries
+       remain unexported. Helpers, controls, bridges, and retained C ports also
+       remain unexported, while existing GPL-only exports are preserved.
+       Fallback, non-direct KASAN, and C-only define no native helper or Rust
+       control.
+     - eight formal builds, four auxiliary builds, focused and fallback KUnit,
+       four adjacent suites, 16 startup checks, strict frames, object audits,
+       export checks, 24 private-symbol probes, and six GPL-class probes.
+
+Risk: An admission or insertion defect can publish an unbound or duplicate
+port, leak or double-release a socket reference, expose a hash entry before
+publication completion, retain socket locking, mistranslate a duplicate or
+backend error, or race an RCU lookup reader. A lookup, destination,
+automatic-binding, or removal defect can hold the wrong namespace or protocol,
+return an unreferenced socket, accept a rejected connected destination, bias or
+misorder the negative rover, loop after exhaustion, leak the hash reference,
+update listeners incorrectly, or release the table writer lock early. A
+boundary defect can expose a private symbol, change an existing GPL-only export
+class, retain a C tail-call adapter, move owned policy into C, or leave
+Fallback incomplete.
+
+Exit condition: Remove a row when Rust can own its layout projection,
+primitive, or policy without changing ordering or lifetime ownership. This
+package exits only when Native, KASAN Native, KCSAN, PREEMPT_RT, and
+Production directly define all five entries, retain exactly 29 helpers, keep
+all five entries and every helper, control, and bridge unexported, preserve
+the GPL-only class of ``nl_table`` and ``nl_table_lock``, retain complete
+Fallback, non-direct KASAN, and C-only implementations, and pass the focused,
+fallback, adjacent, failure, startup, strict-frame, disassembly,
+external-module, lint, documentation, and package gates.

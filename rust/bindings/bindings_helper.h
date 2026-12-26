@@ -455,6 +455,7 @@
 #include <linux/bpf-prog-ref-state-rust.h>
 #include <linux/bpf-map-lifecycle-rust.h>
 #include <linux/audit-rule-state-rust.h>
+#include <linux/netlink-port-state-rust.h>
 #include "../../kernel/audit.h"
 #include "../../mm/vma.h"
 #include <linux/vma-copy-rust.h>

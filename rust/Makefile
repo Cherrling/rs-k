@@ -1649,6 +1649,16 @@ rust_unexported_symbols := \
 	rust_audit_rule_state_test_failure_count \
 	rust_audit_rule_state_test_reset \
 	rust_audit_rule_state_test_simulate_failure \
+	netlink_lookup \
+	netlink_insert \
+	netlink_getsockbyportid \
+	netlink_autobind \
+	netlink_remove \
+	rust_netlink_port_state_test_count \
+	rust_netlink_port_state_test_fail_next \
+	rust_netlink_port_state_test_failure_count \
+	rust_netlink_port_state_test_reset \
+	rust_netlink_port_state_test_simulate_failure \
 	rust_iov_iter_state_test_count \
 	rust_iov_iter_state_test_fail_next \
 	rust_iov_iter_state_test_failure_count \

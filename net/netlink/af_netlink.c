@@ -69,6 +69,7 @@
 #include <net/sock.h>
 #include <net/scm.h>
 #include <net/netlink.h>
+#include <linux/netlink-port-state-rust.h>
 #define CREATE_TRACE_POINTS
 #include <trace/events/netlink.h>
 
@@ -510,7 +511,10 @@ static int __netlink_insert(struct netlink_table *table, struct sock *sk)
 					    netlink_rhashtable_params);
 }
 
-static struct sock *netlink_lookup(struct net *net, int protocol, u32 portid)
+#ifndef CONFIG_RUST_NETLINK_PORT_STATE
+
+static noinline struct sock *netlink_lookup(struct net *net, int protocol,
+					    u32 portid)
 {
 	struct netlink_table *table = &nl_table[protocol];
 	struct sock *sk;
@@ -523,6 +527,8 @@ static struct sock *netlink_lookup(struct net *net, int protocol, u32 portid)
 
 	return sk;
 }
+
+#endif /* !CONFIG_RUST_NETLINK_PORT_STATE */
 
 static const struct proto_ops netlink_ops;
 
@@ -550,7 +556,164 @@ netlink_update_listeners(struct sock *sk)
 	 * makes sure updates are visible before bind or setsockopt return. */
 }
 
-static int netlink_insert(struct sock *sk, u32 portid)
+#ifdef CONFIG_RUST_NETLINK_PORT_STATE
+
+struct sock *rust_helper_netlink_port_lookup(struct net *net, int protocol,
+					     u32 portid)
+{
+	return __netlink_lookup(&nl_table[protocol], portid, net);
+}
+
+struct sock *rust_helper_netlink_port_probe(struct sock *sk, u32 portid)
+{
+	return __netlink_lookup(&nl_table[sk->sk_protocol], portid,
+				sock_net(sk));
+}
+
+struct net *rust_helper_netlink_port_sock_net(struct sock *sk)
+{
+	return sock_net(sk);
+}
+
+int rust_helper_netlink_port_insert(struct sock *sk)
+{
+	return __netlink_insert(&nl_table[sk->sk_protocol], sk);
+}
+
+int rust_helper_netlink_port_remove_hash(struct sock *sk)
+{
+	return rhashtable_remove_fast(&nl_table[sk->sk_protocol].hash,
+				      &nlk_sk(sk)->node,
+				      netlink_rhashtable_params);
+}
+
+void rust_helper_netlink_port_lock_sock(struct sock *sk)
+{
+	lock_sock(sk);
+}
+
+void rust_helper_netlink_port_release_sock(struct sock *sk)
+{
+	release_sock(sk);
+}
+
+void rust_helper_netlink_port_sock_hold(struct sock *sk)
+{
+	sock_hold(sk);
+}
+
+void rust_helper_netlink_port_sock_put(struct sock *sk)
+{
+	sock_put(sk);
+}
+
+void rust_helper_netlink_port_sock_unref(struct sock *sk)
+{
+	__sock_put(sk);
+}
+
+u32 rust_helper_netlink_port_portid(const struct sock *sk)
+{
+	return READ_ONCE(nlk_sk((struct sock *)sk)->portid);
+}
+
+void rust_helper_netlink_port_set_portid(struct sock *sk, u32 portid)
+{
+	WRITE_ONCE(nlk_sk(sk)->portid, portid);
+}
+
+bool rust_helper_netlink_port_bound(const struct sock *sk)
+{
+	return READ_ONCE(nlk_sk((struct sock *)sk)->bound);
+}
+
+void rust_helper_netlink_port_set_bound(struct sock *sk, bool bound)
+{
+	WRITE_ONCE(nlk_sk(sk)->bound, bound);
+}
+
+u32 rust_helper_netlink_port_protocol(const struct sock *sk)
+{
+	return sk->sk_protocol;
+}
+
+u32 rust_helper_netlink_port_subscriptions(const struct sock *sk)
+{
+	return nlk_sk((struct sock *)sk)->subscriptions;
+}
+
+void rust_helper_netlink_port_rcu_read_lock(void)
+{
+	rcu_read_lock();
+}
+
+void rust_helper_netlink_port_rcu_read_unlock(void)
+{
+	rcu_read_unlock();
+}
+
+void rust_helper_netlink_port_table_grab(void)
+{
+	netlink_table_grab();
+}
+
+void rust_helper_netlink_port_table_ungrab(void)
+{
+	netlink_table_ungrab();
+}
+
+void rust_helper_netlink_port_remove_bind(struct sock *sk)
+{
+	__sk_del_bind_node(sk);
+	netlink_update_listeners(sk);
+}
+
+void rust_helper_netlink_port_generic_count_inc(void)
+{
+	atomic_inc(&genl_sk_destructing_cnt);
+}
+
+u32 rust_helper_netlink_port_current_portid(void)
+{
+	return (u32)task_tgid_vnr(current);
+}
+
+u32 rust_helper_netlink_port_random_below(u32 bound)
+{
+	return get_random_u32_below(bound);
+}
+
+void rust_helper_netlink_port_cond_resched(void)
+{
+	cond_resched();
+}
+
+void rust_helper_netlink_port_smp_wmb(void)
+{
+	/* Publish hash membership before Rust publishes the bound state. */
+	smp_wmb();
+}
+
+u8 rust_helper_netlink_port_sock_state(const struct sock *sk)
+{
+	return READ_ONCE(sk->sk_state);
+}
+
+u32 rust_helper_netlink_port_dst_portid(const struct sock *sk)
+{
+	return READ_ONCE(nlk_sk((struct sock *)sk)->dst_portid);
+}
+
+void *rust_helper_netlink_port_error_ptr(long error)
+{
+	return ERR_PTR(error);
+}
+
+#endif /* CONFIG_RUST_NETLINK_PORT_STATE */
+
+#ifndef CONFIG_RUST_NETLINK_PORT_STATE
+
+static noinline int netlink_insert(struct sock *sk, u32 portid)
 {
 	struct netlink_table *table = &nl_table[sk->sk_protocol];
 	int err;
@@ -591,7 +754,7 @@ err:
 	return err;
 }
 
-static void netlink_remove(struct sock *sk)
+static noinline void netlink_remove(struct sock *sk)
 {
 	struct netlink_table *table;
 
@@ -609,6 +772,8 @@ static void netlink_remove(struct sock *sk)
 		atomic_inc(&genl_sk_destructing_cnt);
 	netlink_table_ungrab();
 }
+
+#endif /* !CONFIG_RUST_NETLINK_PORT_STATE */
 
 static struct proto netlink_proto = {
 	.name	  = "NETLINK",
@@ -798,7 +963,9 @@ static int netlink_release(struct socket *sock)
 	return 0;
 }
 
-static int netlink_autobind(struct socket *sock)
+#ifndef CONFIG_RUST_NETLINK_PORT_STATE
+
+static noinline int netlink_autobind(struct socket *sock)
 {
 	struct sock *sk = sock->sk;
 	struct net *net = sock_net(sk);
@@ -834,6 +1001,8 @@ retry:
 
 	return err;
 }
+
+#endif /* !CONFIG_RUST_NETLINK_PORT_STATE */
 
 /**
  * __netlink_ns_capable - General netlink message capability test
@@ -1153,7 +1322,10 @@ static int netlink_ioctl(struct socket *sock, unsigned int cmd,
 	return -ENOIOCTLCMD;
 }
 
-static struct sock *netlink_getsockbyportid(struct sock *ssk, u32 portid)
+#ifndef CONFIG_RUST_NETLINK_PORT_STATE
+
+static noinline struct sock *netlink_getsockbyportid(struct sock *ssk,
+						     u32 portid)
 {
 	struct sock *sock;
 	struct netlink_sock *nlk;
@@ -1172,6 +1344,120 @@ static struct sock *netlink_getsockbyportid(struct sock *ssk, u32 portid)
 	}
 	return sock;
 }
+
+#endif /* !CONFIG_RUST_NETLINK_PORT_STATE */
+
+#ifdef CONFIG_NETLINK_PORT_STATE_KUNIT_TEST
+
+int netlink_port_state_test_insert(struct sock *sk, u32 portid)
+{
+	return netlink_insert(sk, portid);
+}
+
+struct sock *netlink_port_state_test_lookup(struct net *net, int protocol,
+					    u32 portid)
+{
+	return netlink_lookup(net, protocol, portid);
+}
+
+struct sock *netlink_port_state_test_getsock(struct sock *ssk, u32 portid)
+{
+	return netlink_getsockbyportid(ssk, portid);
+}
+
+int netlink_port_state_test_autobind(struct socket *sock)
+{
+	return netlink_autobind(sock);
+}
+
+void netlink_port_state_test_remove(struct sock *sk)
+{
+	netlink_remove(sk);
+}
+
+u32 netlink_port_state_test_portid(const struct sock *sk)
+{
+	return nlk_sk((struct sock *)sk)->portid;
+}
+
+bool netlink_port_state_test_bound(const struct sock *sk)
+{
+	return nlk_sk((struct sock *)sk)->bound;
+}
+
+u32 netlink_port_state_test_protocol(const struct sock *sk)
+{
+	return sk->sk_protocol;
+}
+
+int netlink_port_state_test_refcount(const struct sock *sk)
+{
+	return refcount_read(&sk->sk_refcnt);
+}
+
+u32 netlink_port_state_test_subscriptions(const struct sock *sk)
+{
+	return nlk_sk((struct sock *)sk)->subscriptions;
+}
+
+void netlink_port_state_test_set_protocol(struct sock *sk, int protocol)
+{
+	sk->sk_protocol = protocol;
+}
+
+void netlink_port_state_test_set_connected(struct sock *sk, u32 dst_portid)
+{
+	WRITE_ONCE(sk->sk_state, NETLINK_CONNECTED);
+	WRITE_ONCE(nlk_sk(sk)->dst_portid, dst_portid);
+}
+
+u32 netlink_port_state_test_listener_mask(u32 protocol, u32 index)
+{
+	struct netlink_table *table = &nl_table[protocol];
+	struct listeners *listeners;
+	u32 mask = 0;
+
+	netlink_table_grab();
+	listeners = nl_deref_protected(table->listeners);
+	if (listeners && index < NLGRPLONGS(table->groups))
+		mask = (u32)listeners->masks[index];
+	netlink_table_ungrab();
+	return mask;
+}
+
+bool netlink_port_state_test_enable_subscription(struct sock *sk,
+						 unsigned long mask)
+{
+	struct netlink_table *table = &nl_table[sk->sk_protocol];
+	struct netlink_sock *nlk = nlk_sk(sk);
+
+	if (!nlk->groups) {
+		nlk->groups = kzalloc_obj(*nlk->groups, GFP_KERNEL);
+		if (!nlk->groups)
+			return false;
+		nlk->ngroups = BITS_PER_TYPE(u32);
+	}
+	nlk->groups[0] = mask;
+
+	netlink_table_grab();
+	sk_add_bind_node(sk, &table->mc_list);
+	nlk->subscriptions = hweight32((u32)mask);
+	netlink_update_listeners(sk);
+	netlink_table_ungrab();
+	return true;
+}
+
+int netlink_port_state_test_generic_count(void)
+{
+	return atomic_read(&genl_sk_destructing_cnt);
+}
+
+void netlink_port_state_test_drain_rcu(void)
+{
+	rcu_barrier();
+}
+
+#endif /* CONFIG_NETLINK_PORT_STATE_KUNIT_TEST */
 
 struct sock *netlink_getsockbyfd(int fd)
 {

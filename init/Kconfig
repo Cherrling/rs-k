@@ -6267,6 +6267,27 @@ config RUST_NETLINK_MESSAGE_STATE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_NETLINK_PORT_STATE
+	bool "Rust implementation of netlink port state"
+	depends on RUST && NET
+	default y
+	help
+	  Use Rust to directly define netlink port insertion, namespace lookup,
+	  automatic port allocation, destination acquisition, and removal.
+
+	  Rust owns bound and duplicate admission, reference acquisition,
+	  publication and visibility ordering, error translation, RCU lookup
+	  scope, collision retry, listener and generic accounting order, and
+	  removal rollback.
+
+	  C retains port and socket layouts, protocol tables, rhashtable
+	  callbacks and operations, table locks and waiters, listener storage,
+	  socket, RCU, random, scheduler, diagnostic, export, and callback
+	  boundaries, plus the complete fallback.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_TRACEPOINT_STATE
 	bool "Rust implementation of tracepoint probe state"
 	depends on RUST && TRACEPOINTS

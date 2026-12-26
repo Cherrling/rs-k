@@ -16286,6 +16286,65 @@ Native audit rule state
   symbol, retain a C tail-call adapter, move owned policy into C, make direct
   Rust and C validation inconsistent, or leave Fallback incomplete.
 
+Native netlink port state
+-------------------------
+
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-wave7-netlink-port-state`.
+
+  Rust directly defines five unexported netlink port membership, namespace
+  lookup, destination acquisition, automatic allocation, and retirement
+  entries. Rust owns bound and duplicate admission, hash publication and
+  visibility order, socket-reference acquisition and rollback, RCU lookup
+  scope, connected-destination policy, negative rover selection and retry,
+  removal order, and listener and generic destructing accounting. C retains
+  shared socket and table layouts, rhashtable callbacks and operations, table
+  and socket locks, RCU and reference primitives, listener and multicast
+  storage, generic-netlink accounting, socket and module lifecycles, existing
+  export metadata, and complete fallback boundaries. This package adds 29
+  narrow helpers, five Rust KUnit controls, and 16 unexported KUnit-only C
+  bridges.
+
+  Native, KASAN Native, KCSAN, PREEMPT_RT, and Production Rust objects define
+  all five entries. Their C objects define none of the entries and retain
+  exactly 29 helpers. Fallback, non-direct KASAN, and C-only retain all five
+  complete implementations and no helper or Rust control. C-only has no Rust
+  migration object. All five entries remain unexported. The 29 helpers, five
+  controls, 16 KUnit bridges, and retained C ports remain unexported. Existing
+  ``nl_table`` and ``nl_table_lock`` exports retain their GPL-only class.
+
+  Test: Eight final ``LLVM=1 W=1`` builds pass without compiler diagnostics.
+  Native, KASAN Native, KCSAN, and PREEMPT_RT with lockdep pass eight cases at
+  SMP4 and seven cases plus one expected skip at SMP1. Auxiliary Fallback-test,
+  C-only-test, and KASAN-test pass six cases at SMP4 and five cases plus one
+  expected skip at SMP1. The 14 focused runs select 100 cases, pass 93, and
+  skip the seven expected SMP1 concurrency cases. Four adjacent suites pass
+  33 cases on SMP4. All 16 startup checks reach only the expected missing-root
+  panic. KASAN, KASAN Native, and KASAN-test pass strict 2048-byte stack-frame
+  checks for eight objects, and rebuilt objects match default-frame objects
+  byte for byte. The object audit confirms 40 entry instances with 4521
+  instructions, 145 helper instances with 4630 instructions, 20 Rust controls
+  with 262 instructions, 64 KUnit bridges with 1230 instructions, and four
+  focused KUnit object instances with 20173 instructions. Twenty-four
+  external-module probes reject both license classes for five internal
+  entries, 29 helpers, five controls, and 16 KUnit bridges; six additional
+  probes preserve ``nl_table`` and ``nl_table_lock`` as GPL-only exports.
+  Clippy, Rustdoc, focused Sphinx, changed-hunk clang-format, strict
+  checkpatch, ``git diff --check``, commit-email checkpatch, and seven negative
+  package gates pass.
+
+  Risk: An admission or insertion defect can publish an unbound or duplicate
+  port, leak or double-release a socket reference, expose a hash entry before
+  publication completion, retain socket locking, mistranslate a duplicate or
+  backend error, or race an RCU lookup reader. A lookup, destination,
+  automatic-binding, or removal defect can hold the wrong namespace or
+  protocol, accept a rejected connected destination, misorder the negative
+  rover, loop after exhaustion, leak the hash reference, update listeners
+  incorrectly, or release the table writer lock early. A boundary defect can
+  expose a private symbol, change an existing GPL-only export class, retain a
+  C tail-call adapter, move owned policy into C, or leave Fallback incomplete.
+
 Pending inventory
 -----------------
 
