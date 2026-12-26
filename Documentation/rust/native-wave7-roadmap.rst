@@ -468,7 +468,10 @@ Its evidence is recorded in :doc:`native-wave7-bpf-program-ref-state`.
 ``bpf-map-lifecycle-state`` is complete.
 Its evidence is recorded in :doc:`native-wave7-bpf-map-lifecycle-state`.
 
-The next optional package is ``audit-rule-state``.
+``audit-rule-state`` is complete.
+Its evidence is recorded in :doc:`native-wave7-audit-rule-state`.
+
+The next optional package is ``netlink-port-state``.
 
 1. ``epoll-watch-state``.
 2. ``usermode-helper-state``.

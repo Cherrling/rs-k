@@ -3665,6 +3665,28 @@ config RUST_AUDIT_SYSCALL_STATE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_AUDIT_RULE_STATE
+	bool "Rust implementation of audit rule state"
+	depends on RUST && AUDIT && AUDITSYSCALL
+	default y
+	help
+	  Use Rust to directly define audit rule mutation, deletion,
+	  duplication, LSM refresh, and deferred RCU release.
+
+	  Rust owns rule-data validation, field conversion, equality and lookup,
+	  list priority, duplicate rejection, watch/tree/executable publication,
+	  deletion synchronization, LSM replacement or retirement, rollback,
+	  rule and signal accounting, and final release ordering.
+
+	  Shared audit rule, field, watch, tree, executable-mark, RCU, and list
+	  layouts remain in C. C retains allocation, LSM callbacks, watch/tree
+	  ownership, synchronization primitives, user-space listing and netlink
+	  presentation, classifications, comparators, diagnostics, and the
+	  complete fallback.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_IOV_ITER_STATE
 	bool "Rust implementation of I/O iterator state"
 	depends on RUST

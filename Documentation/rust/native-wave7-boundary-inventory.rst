@@ -6512,3 +6512,93 @@ keep eight internal entries unexported, retain complete Fallback, non-direct
 KASAN, and C-only implementations, and pass the focused, fallback, adjacent,
 failure, startup, strict-frame, external-module, lint, documentation, and
 package gates.
+
+Native audit rule state
+-----------------------
+
+:doc:`native-wave7-audit-rule-state` directly defines five unexported audit
+rule mutation, deletion, duplication, LSM-refresh, and deferred-release
+entries. Rust owns validation, equality and lookup, list and priority
+ordering, publication, removal, replacement or retirement, rollback, signal
+accounting, and final release. All five entries are unexported before and
+after migration.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - Rule, field, entry, list, RCU, watch, tree, and executable layouts and
+       publication roots
+     - Shared C layouts, ``audit_filter_list``, ``audit_rules_list``,
+       ``audit_inode_hash``, ``audit_filter_mutex``, ``classes``, and
+       container and field helper projections
+     - Shared structures contain embedded list and RCU membership, union
+       fields, retained watch and tree pointers, opaque LSM storage, and
+       callback headers. Rust needs exact field projection and container
+       conversion while C owns allocation layout and global RCU-visible
+       publication roots.
+     - validation, add/delete, priority, watch/tree/executable ownership,
+       duplication, LSM update, concurrency, rollback, KASAN Native, KCSAN,
+       PREEMPT_RT lockdep, and disassembly.
+   * - Allocation, string, identity, synchronization, and list primitives
+     - C allocation and storage release, ``audit_unpack_string()``, string
+       duplication and comparison, UID and GID conversion, mutex acquisition,
+       grace-period synchronization, RCU scheduling, and list-link operations
+     - These are memory, identity, lock, RCU, and list primitives whose
+       contracts precede or outlive audit rule ownership. Rust owns when each
+       acquired resource is attached, replaced, retired, or released.
+     - short and bad payloads, UID and GID rejection, add and delete ordering,
+       deferred release, all 22 failure gates, rollback recovery, strict
+       frames, and all eight build classes.
+   * - LSM callbacks and watch, tree, and executable ownership
+     - C ``security_audit_rule_*`` callbacks, opaque LSM storage, audit watch
+       and tree operations, executable-mark allocation and removal, and
+       filesystem notification callbacks
+     - These subsystems own opaque policy state, inode and filesystem
+       references, marks, and notification lifetime. Rust owns selection,
+       attachment, replacement, removal order, and failure recovery while the
+       retained subsystem owners release their references.
+     - watch, tree, executable, and LSM rule construction, duplication,
+       forced LSM errors, real removal ordering, rollback, and concurrency.
+   * - Standalone rule listing, runtime filtering, and classification
+     - ``audit_list_rules_send()``, ``audit_register_class()``,
+       ``audit_match_class()``, ``audit_filter()``, rule serialization,
+       netlink reply construction, and existing list sender
+     - Listing is a query and user-space serialization boundary and does not
+       mutate rule lifecycle state. Runtime filtering and class registration
+       are independent query and classification owners. They remain complete C
+       rather than tail-call adapters.
+     - retained symbol checks in Native, Fallback, and C-only; audit syscall
+       adjacent tests; focused startup; and external-module isolation.
+   * - Complete C fallback, export metadata, controls, and isolation
+     - Five complete C entry bodies and private C rules, no added exports, 63
+       helpers, five Rust controls, and 17 KUnit C bridges
+     - C retains complete fallback and C-only implementations. The five entries
+       remain unexported. Helpers, controls, bridges, and retained query,
+       classification, and filter entries also remain unexported. Fallback,
+       non-direct KASAN, and C-only define no native helper or Rust control.
+     - eight formal builds, four auxiliary builds, focused and fallback KUnit,
+       four adjacent suites, 16 startup checks, strict frames, object audits,
+       export checks, and 24 external-module probes.
+
+Risk: A construction or validation defect can accept an invalid list, action,
+field, operator, or value, duplicate a key, or leak a temporary string, LSM
+rule, watch, tree, or executable mark. A lookup, publication, delete, update,
+or release defect can select the wrong inode hash, list order, priority, or
+rule identity, race an RCU reader, retain ``audit_filter_mutex``, move watch
+or tree membership incorrectly, miscount legacy signal classes, or release
+owned state too early. A boundary defect can expose a private symbol, retain
+a C tail-call adapter, move owned policy into C, make direct Rust and C
+validation disagree, or leave Fallback incomplete.
+
+Exit condition: Remove a row when Rust can own its layout projection,
+primitive, or policy without changing ordering or lifetime ownership. This
+package exits only when Native, KASAN Native, KCSAN, PREEMPT_RT, and
+Production directly define all five entries, retain exactly 63 helpers, keep
+all five entries unexported, retain complete Fallback, non-direct KASAN, and
+C-only implementations, and pass the focused, fallback, adjacent, failure,
+startup, strict-frame, disassembly, external-module, lint, documentation, and
+package gates.

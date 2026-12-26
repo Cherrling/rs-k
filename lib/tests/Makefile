@@ -261,6 +261,7 @@ obj-$(CONFIG_USERMODE_HELPER_STATE_KUNIT_TEST) += usermode_helper_state_kunit.o
 obj-$(CONFIG_KEY_LIFECYCLE_STATE_KUNIT_TEST) += key_lifecycle_state_kunit.o
 obj-$(CONFIG_BPF_PROG_REF_STATE_KUNIT_TEST) += bpf_prog_ref_state_kunit.o
 obj-$(CONFIG_BPF_MAP_LIFECYCLE_STATE_KUNIT_TEST) += bpf_map_lifecycle_state_kunit.o
+obj-$(CONFIG_AUDIT_RULE_STATE_KUNIT_TEST) += audit_rule_state_kunit.o
 obj-$(CONFIG_NETWORK_RX_DISPATCH_KUNIT_TEST) += network_rx_dispatch_kunit.o
 obj-$(CONFIG_NETWORK_TX_QDISC_KUNIT_TEST) += network_tx_qdisc_kunit.o
 obj-$(CONFIG_ROUTE_NEIGH_LIFECYCLE_KUNIT_TEST) += route_neigh_lifecycle_kunit.o

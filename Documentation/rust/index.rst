@@ -318,6 +318,7 @@ more details.
     native-wave7-key-lifecycle-state
     native-wave7-bpf-program-ref-state
     native-wave7-bpf-map-lifecycle-state
+    native-wave7-audit-rule-state
     native-wave7-ipv4-route-lookup-state
     native-wave7-ipv6-route-lookup-state
     native-wave7-gro-aggregate-state

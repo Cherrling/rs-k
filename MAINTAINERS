@@ -24676,6 +24676,7 @@ F:	Documentation/rust/native-robust-list-exit-cleanup.rst
 F:	Documentation/rust/native-device.rst
 F:	Documentation/rust/native-driver.rst
 F:	Documentation/rust/native-eventpoll-ready-list.rst
+F:	Documentation/rust/native-wave7-audit-rule-state.rst
 F:	Documentation/rust/native-wave7-bpf-map-lifecycle-state.rst
 F:	Documentation/rust/native-wave7-bpf-program-ref-state.rst
 F:	Documentation/rust/native-wave7-epoll-watch-state.rst
@@ -24877,6 +24878,7 @@ F:	Documentation/rust/semaphore.rst
 F:	Documentation/rust/signal-exit.rst
 F:	Documentation/rust/wait-bit.rst
 F:	Documentation/rust/waitqueue.rst
+F:	include/linux/audit-rule-state-rust.h
 F:	include/linux/audit-syscall-state-rust.h
 F:	include/linux/bio-integrity-state-rust.h
 F:	include/linux/bio-request-state-rust.h
@@ -25055,6 +25057,7 @@ F:	lib/lockref.c
 F:	lib/percpu-refcount.c
 F:	lib/refcount.c
 F:	lib/rcuwait.c
+F:	lib/tests/audit_rule_state_kunit.c
 F:	lib/tests/kobject_kunit.c
 F:	lib/tests/kref_kunit.c
 F:	lib/tests/list_lru_kunit.c
@@ -25228,6 +25231,7 @@ F:	rust/helpers/socket_transport_owner_state.c
 F:	rust/helpers/tcp_option_congestion_state.c
 F:	rust/helpers/task_fork.c
 F:	rust/kernel/address_space_state.rs
+F:	rust/kernel/audit_rule_state.rs
 F:	rust/kernel/audit_syscall_state.rs
 F:	rust/kernel/bio_integrity_state.rs
 F:	rust/kernel/bio_request_state.rs

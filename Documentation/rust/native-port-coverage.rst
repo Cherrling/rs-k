@@ -16232,6 +16232,60 @@ Native BPF map lifecycle state
   private symbol, retain a C tail-call adapter, move owned policy into C, or
   leave Fallback incomplete.
 
+Native audit rule state
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-wave7-audit-rule-state`.
+
+  Rust directly defines five unexported audit rule mutation, deletion,
+  duplication, LSM-refresh, and RCU-release entries. Rust owns rule-data
+  validation, field conversion admission, equality and lookup policy, list
+  and priority ordering, duplicate rejection, watch, tree, and executable
+  publication, deletion synchronization, duplication rollback, LSM
+  replacement or retirement, rule and legacy signal accounting, and final
+  release order. C retains shared audit layouts, allocation and storage
+  release, mutex and RCU primitives, string unpacking, UID and GID conversion,
+  LSM callbacks, watch and tree ownership, executable marks, classification
+  tables, diagnostics, standalone rule-list query and netlink presentation,
+  runtime filtering, and complete fallback boundaries. This package adds 63
+  narrow helpers, five Rust KUnit controls, and 17 unexported KUnit-only C
+  bridges.
+
+  Native, KASAN Native, KCSAN, PREEMPT_RT, and Production Rust objects define
+  all five entries. Their C objects define none of the entries and retain
+  exactly 63 helpers. Fallback, non-direct KASAN, and C-only retain all five
+  complete implementations and no helper or Rust control. C-only has no Rust
+  migration object. All five entries remain unexported. All 63 helpers, five
+  controls, 17 KUnit bridges, and retained query, classification, and filter
+  entries remain unexported.
+
+  Test: Eight formal and four auxiliary final ``LLVM=1 W=1`` builds pass
+  without compiler diagnostics. Native, KASAN Native, KCSAN, and PREEMPT_RT
+  with lockdep pass eight cases at SMP4 and seven cases plus one expected skip
+  at SMP1. Auxiliary Fallback-test, C-only-test, and KASAN-test pass six cases
+  at SMP4 and five cases plus one expected skip at SMP1. The 14 focused runs
+  select 100 cases, pass 93, and skip the seven expected SMP1 concurrency
+  cases. Four adjacent suites pass 28 cases on SMP4. All 16 startup checks
+  reach only the expected missing-root panic. KASAN, KASAN Native, and
+  KASAN-test pass strict 2048-byte stack-frame checks for eight objects, and
+  rebuilt objects match default-frame objects byte for byte. The object audit
+  confirms 40 entry instances with 6209 instructions, 315 helper instances
+  with 4004 instructions, 20 Rust controls with 286 instructions, 68 KUnit
+  bridge instances with 1354 instructions, and four focused KUnit object
+  instances with 41947 instructions. Twenty-four external-module probes reject
+  both license classes for five entries, 63 helpers, five controls, and 17
+  KUnit bridges. Clippy, Rustdoc, focused Sphinx, changed-hunk clang-format,
+  strict checkpatch, ``git diff --check``, commit-email checkpatch, and seven
+  negative package gates pass.
+
+  Risk: A construction, lookup, ordering, deletion, update, or release defect
+  can accept an invalid field, duplicate a key, publish the wrong priority or
+  list order, race an RCU reader, retain ``audit_filter_mutex``, detach watch,
+  tree, or executable ownership incorrectly, miscount legacy signal classes,
+  leak temporary state, release owned state too early, expose a private
+  symbol, retain a C tail-call adapter, move owned policy into C, make direct
+  Rust and C validation inconsistent, or leave Fallback incomplete.
+
 Pending inventory
 -----------------
 

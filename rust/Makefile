@@ -1639,6 +1639,16 @@ rust_unexported_symbols := \
 	rust_audit_syscall_state_test_failure_count \
 	rust_audit_syscall_state_test_reset \
 	rust_audit_syscall_state_test_simulate_failure \
+	audit_rule_change \
+	audit_del_rule \
+	audit_dupe_rule \
+	audit_free_rule_rcu \
+	audit_update_lsm_rules \
+	rust_audit_rule_state_test_count \
+	rust_audit_rule_state_test_fail_next \
+	rust_audit_rule_state_test_failure_count \
+	rust_audit_rule_state_test_reset \
+	rust_audit_rule_state_test_simulate_failure \
 	rust_iov_iter_state_test_count \
 	rust_iov_iter_state_test_fail_next \
 	rust_iov_iter_state_test_failure_count \

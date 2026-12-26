@@ -18,6 +18,7 @@
 #include <linux/sched.h>
 #include <linux/slab.h>
 #include <linux/security.h>
+#include <linux/audit-rule-state-rust.h>
 #include <net/net_namespace.h>
 #include <net/sock.h>
 #include "audit.h"
@@ -62,6 +63,30 @@ static struct list_head audit_rules_list[AUDIT_NR_FILTERS] = {
 
 DEFINE_MUTEX(audit_filter_mutex);
 
+#ifdef CONFIG_AUDIT_RULE_STATE_KUNIT_TEST
+static int audit_rule_test_lsm_known_override = -1;
+static int audit_rule_test_lsm_init_override = INT_MAX;
+#endif
+
+static bool audit_rule_lsm_known(const struct audit_krule *rule)
+{
+#ifdef CONFIG_AUDIT_RULE_STATE_KUNIT_TEST
+	if (audit_rule_test_lsm_known_override >= 0)
+		return audit_rule_test_lsm_known_override;
+#endif
+	return security_audit_rule_known((struct audit_krule *)rule);
+}
+
+static int audit_rule_lsm_init(struct audit_field *field, const char *str)
+{
+#ifdef CONFIG_AUDIT_RULE_STATE_KUNIT_TEST
+	if (audit_rule_test_lsm_init_override != INT_MAX)
+		return audit_rule_test_lsm_init_override;
+#endif
+	return security_audit_rule_init(field->type, field->op, (char *)str,
+					&field->lsm_rule, GFP_KERNEL);
+}
+
 static void audit_free_lsm_field(struct audit_field *f)
 {
 	switch (f->type) {
@@ -79,6 +104,8 @@ static void audit_free_lsm_field(struct audit_field *f)
 		security_audit_rule_free(f->lsm_rule);
 	}
 }
+
+#ifndef CONFIG_RUST_AUDIT_RULE_STATE
 
 static inline void audit_free_rule(struct audit_entry *e)
 {
@@ -101,6 +128,8 @@ void audit_free_rule_rcu(struct rcu_head *head)
 	struct audit_entry *e = container_of(head, struct audit_entry, rcu);
 	audit_free_rule(e);
 }
+
+#endif /* !CONFIG_RUST_AUDIT_RULE_STATE */
 
 /* Initialize an audit filterlist entry. */
 static inline struct audit_entry *audit_init_entry(u32 field_count)
@@ -150,6 +179,8 @@ char *audit_unpack_string(void **bufp, size_t *remain, size_t len)
 }
 
 /* Translate an inode field to kernel representation. */
+#ifndef CONFIG_RUST_AUDIT_RULE_STATE
+
 static inline int audit_to_inode(struct audit_krule *krule,
 				 struct audit_field *f)
 {
@@ -162,6 +193,8 @@ static inline int audit_to_inode(struct audit_krule *krule,
 	krule->inode_f = f;
 	return 0;
 }
+
+#endif /* !CONFIG_RUST_AUDIT_RULE_STATE */
 
 static __u32 *classes[AUDIT_SYSCALL_CLASSES];
 
@@ -196,6 +229,8 @@ int audit_match_class(int class, unsigned int syscall)
 }
 
 #ifdef CONFIG_AUDITSYSCALL
+#ifndef CONFIG_RUST_AUDIT_RULE_STATE
+
 static inline int audit_match_class_bits(int class, u32 *mask)
 {
 	int i;
@@ -232,9 +267,13 @@ static int audit_match_signal(struct audit_entry *entry)
 		return 1;
 	}
 }
+
+#endif /* !CONFIG_RUST_AUDIT_RULE_STATE */
 #endif
 
 /* Common user-space to kernel rule translation. */
+#ifndef CONFIG_RUST_AUDIT_RULE_STATE
+
 static inline struct audit_entry *audit_to_entry_common(struct audit_rule_data *rule)
 {
 	unsigned int listnr;
@@ -303,6 +342,8 @@ exit_err:
 	return ERR_PTR(err);
 }
 
+#endif /* !CONFIG_RUST_AUDIT_RULE_STATE */
+
 static u32 audit_ops[] = {
 	[Audit_equal] = AUDIT_EQUAL,
 	[Audit_not_equal] = AUDIT_NOT_EQUAL,
@@ -314,6 +355,8 @@ static u32 audit_ops[] = {
 	[Audit_ge] = AUDIT_GREATER_THAN_OR_EQUAL,
 };
 
+#ifndef CONFIG_RUST_AUDIT_RULE_STATE
+
 static u32 audit_to_op(u32 op)
 {
 	u32 n;
@@ -323,7 +366,8 @@ static u32 audit_to_op(u32 op)
 }
 
 /* check if an audit field is valid */
-static int audit_field_valid(struct audit_entry *entry, struct audit_field *f)
+static int audit_field_valid(struct audit_entry *entry, struct audit_field *f,
+			     u32 val)
 {
 	switch (f->type) {
 	case AUDIT_MSGTYPE:
@@ -418,23 +462,23 @@ static int audit_field_valid(struct audit_entry *entry, struct audit_field *f)
 	/* Check for select valid field values */
 	switch (f->type) {
 	case AUDIT_LOGINUID_SET:
-		if ((f->val != 0) && (f->val != 1))
+		if (val > 1)
 			return -EINVAL;
 		break;
 	case AUDIT_PERM:
-		if (f->val & ~15)
+		if (val & ~15)
 			return -EINVAL;
 		break;
 	case AUDIT_FILETYPE:
-		if (f->val & ~S_IFMT)
+		if (val & ~S_IFMT)
 			return -EINVAL;
 		break;
 	case AUDIT_FIELD_COMPARE:
-		if (f->val > AUDIT_MAX_FIELD_COMPARE)
+		if (val > AUDIT_MAX_FIELD_COMPARE)
 			return -EINVAL;
 		break;
 	case AUDIT_SADDR_FAM:
-		if (f->val >= AF_MAX)
+		if (val >= AF_MAX)
 			return -EINVAL;
 		break;
 	default:
@@ -481,7 +525,7 @@ static struct audit_entry *audit_data_to_entry(struct audit_rule_data *data,
 			entry->rule.pflags |= AUDIT_LOGINUID_LEGACY;
 		}
 
-		err = audit_field_valid(entry, f);
+		err = audit_field_valid(entry, f, f_val);
 		if (err)
 			goto exit_free;
 
@@ -527,9 +571,7 @@ static struct audit_entry *audit_data_to_entry(struct audit_rule_data *data,
 			}
 			entry->rule.buflen += f_val;
 			f->lsm_str = str;
-			err = security_audit_rule_init(f->type, f->op, str,
-						       (void **)&f->lsm_rule,
-						       GFP_KERNEL);
+			err = audit_rule_lsm_init(f, str);
 			/* Keep currently invalid fields around in case they
 			 * become valid after a policy reload. */
 			if (err == -EINVAL) {
@@ -619,6 +661,8 @@ exit_free:
 	return ERR_PTR(err);
 }
 
+#endif /* !CONFIG_RUST_AUDIT_RULE_STATE */
+
 /* Pack a filter field's string representation into data block. */
 static inline size_t audit_pack_string(void **bufp, const char *str)
 {
@@ -701,6 +745,8 @@ static struct audit_rule_data *audit_krule_to_data(struct audit_krule *krule)
 
 /* Compare two rules in kernel format.  Considered success if rules
  * don't match. */
+#ifndef CONFIG_RUST_AUDIT_RULE_STATE
+
 static int audit_compare_rule(struct audit_krule *a, struct audit_krule *b)
 {
 	int i;
@@ -797,8 +843,7 @@ static inline int audit_dupe_lsm_field(struct audit_field *df,
 	df->lsm_str = lsm_str;
 
 	/* our own (refreshed) copy of lsm_rule */
-	ret = security_audit_rule_init(df->type, df->op, df->lsm_str,
-				       (void **)&df->lsm_rule, GFP_KERNEL);
+	ret = audit_rule_lsm_init(df, df->lsm_str);
 	/* Keep currently invalid fields around in case they
 	 * become valid after a policy reload. */
 	if (ret == -EINVAL) {
@@ -1019,7 +1064,11 @@ static inline int audit_add_rule(struct audit_entry *entry)
 	return err;
 }
 
+#endif /* !CONFIG_RUST_AUDIT_RULE_STATE */
+
 /* Remove an existing rule from filterlist. */
+#ifndef CONFIG_RUST_AUDIT_RULE_STATE
+
 int audit_del_rule(struct audit_entry *entry)
 {
 	struct audit_entry  *e;
@@ -1072,6 +1121,8 @@ out:
 
 	return ret;
 }
+
+#endif /* !CONFIG_RUST_AUDIT_RULE_STATE */
 
 /* List rules using struct audit_rule_data. */
 static void audit_list_rules(int seq, struct sk_buff_head *q)
@@ -1128,6 +1179,8 @@ static void audit_log_rule_change(char *action, struct audit_krule *rule, int re
  * @data: payload data
  * @datasz: size of payload data
  */
+#ifndef CONFIG_RUST_AUDIT_RULE_STATE
+
 int audit_rule_change(int type, int seq, void *data, size_t datasz)
 {
 	int err = 0;
@@ -1163,6 +1216,8 @@ int audit_rule_change(int type, int seq, void *data, size_t datasz)
 
 	return err;
 }
+
+#endif /* !CONFIG_RUST_AUDIT_RULE_STATE */
 
 /**
  * audit_list_rules_send - list the audit rules
@@ -1406,13 +1461,15 @@ unlock_and_return:
 	return ret;
 }
 
+#ifndef CONFIG_RUST_AUDIT_RULE_STATE
+
 static int update_lsm_rule(struct audit_krule *r)
 {
 	struct audit_entry *entry = container_of(r, struct audit_entry, rule);
 	struct audit_entry *nentry;
 	int err = 0;
 
-	if (!security_audit_rule_known(r))
+	if (!audit_rule_lsm_known(r))
 		return 0;
 
 	nentry = audit_dupe_rule(r, NULL);
@@ -1438,6 +1495,10 @@ static int update_lsm_rule(struct audit_krule *r)
 	return err;
 }
 
+#endif /* !CONFIG_RUST_AUDIT_RULE_STATE */
+
+#ifndef CONFIG_RUST_AUDIT_RULE_STATE
+
 /* This function will re-initialize the lsm_rule field of all applicable rules.
  * It will traverse the filter lists searching for rules that contain LSM
  * specific filter fields.  When such a rule is found, it is copied, the
@@ -1462,3 +1523,537 @@ int audit_update_lsm_rules(void)
 
 	return err;
 }
+
+#endif /* !CONFIG_RUST_AUDIT_RULE_STATE */
+
+#ifdef CONFIG_RUST_AUDIT_RULE_STATE
+
+struct audit_entry *rust_helper_audit_rule_entry_alloc(u32 field_count)
+{
+	return audit_init_entry(field_count);
+}
+
+void rust_helper_audit_rule_entry_storage_free(struct audit_entry *entry)
+{
+	kfree(entry->rule.fields);
+	kfree(entry->rule.filterkey);
+	kfree(entry);
+}
+
+void rust_helper_audit_rule_field_lsm_free(struct audit_field *field)
+{
+	audit_free_lsm_field(field);
+}
+
+int rust_helper_audit_rule_lsm_init(struct audit_field *field, const char *str)
+{
+	return audit_rule_lsm_init(field, str);
+}
+
+char *rust_helper_audit_rule_string_dup(const char *str)
+{
+	return kstrdup(str, GFP_KERNEL);
+}
+
+void rust_helper_audit_rule_string_free(char *str)
+{
+	kfree(str);
+}
+
+char *rust_helper_audit_rule_string_unpack(void **bufp, size_t *remain,
+					   size_t len)
+{
+	return audit_unpack_string(bufp, remain, len);
+}
+
+bool rust_helper_audit_rule_uid_from_user(u32 value, kuid_t *uid)
+{
+	*uid = make_kuid(current_user_ns(), value);
+	return uid_valid(*uid);
+}
+
+bool rust_helper_audit_rule_gid_from_user(u32 value, kgid_t *gid)
+{
+	*gid = make_kgid(current_user_ns(), value);
+	return gid_valid(*gid);
+}
+
+bool rust_helper_audit_rule_lsm_known(const struct audit_krule *rule)
+{
+	return audit_rule_lsm_known(rule);
+}
+
+void rust_helper_audit_rule_warn_invalid_lsm(const char *str)
+{
+	pr_warn("audit rule for LSM \'%s\' is invalid\n", str);
+}
+
+void rust_helper_audit_rule_warn_deprecated(const char *message)
+{
+	pr_err("%s\n", message);
+}
+
+void rust_helper_audit_rule_warn_bad_type(void)
+{
+	WARN_ON(1);
+}
+
+void rust_helper_audit_rule_panic_update(void)
+{
+	audit_panic("error updating LSM filters");
+}
+
+bool rust_helper_audit_rule_is_error(const void *ptr)
+{
+	return IS_ERR(ptr);
+}
+
+long rust_helper_audit_rule_ptr_err(const void *ptr)
+{
+	return PTR_ERR(ptr);
+}
+
+void *rust_helper_audit_rule_error_ptr(long error)
+{
+	return ERR_PTR(error);
+}
+
+int rust_helper_audit_rule_to_watch(struct audit_krule *rule, char *path,
+				    int len, u32 op)
+{
+	return audit_to_watch(rule, path, len, op);
+}
+
+int rust_helper_audit_rule_make_tree(struct audit_krule *rule, char *pathname,
+				     u32 op)
+{
+	return audit_make_tree(rule, pathname, op);
+}
+
+struct audit_fsnotify_mark *
+rust_helper_audit_rule_alloc_mark(struct audit_krule *rule, char *pathname,
+				  int len, struct audit_watch_ctx *ctx)
+{
+	return audit_alloc_mark(rule, pathname, len, ctx);
+}
+
+int rust_helper_audit_rule_add_watch(struct audit_krule *rule,
+				     struct list_head **list)
+{
+	return audit_add_watch(rule, list);
+}
+
+int rust_helper_audit_rule_add_tree_rule(struct audit_krule *rule)
+{
+	return audit_add_tree_rule(rule);
+}
+
+void rust_helper_audit_rule_remove_watch_rule(struct audit_krule *rule)
+{
+	audit_remove_watch_rule(rule);
+}
+
+void rust_helper_audit_rule_remove_tree_rule(struct audit_krule *rule)
+{
+	audit_remove_tree_rule(rule);
+}
+
+void rust_helper_audit_rule_remove_mark_rule(struct audit_krule *rule)
+{
+	audit_remove_mark_rule(rule);
+}
+
+void rust_helper_audit_rule_remove_mark(struct audit_fsnotify_mark *mark)
+{
+	audit_remove_mark(mark);
+}
+
+void rust_helper_audit_rule_put_tree(struct audit_tree *tree)
+{
+	audit_put_tree(tree);
+}
+
+void rust_helper_audit_rule_put_watch(struct audit_watch *watch)
+{
+	audit_put_watch(watch);
+}
+
+void rust_helper_audit_rule_get_watch(struct audit_watch *watch)
+{
+	audit_get_watch(watch);
+}
+
+int rust_helper_audit_rule_dupe_exe(struct audit_krule *new_rule,
+				    struct audit_krule *old_rule,
+				    struct audit_watch_ctx *ctx)
+{
+	return audit_dupe_exe(new_rule, old_rule, ctx);
+}
+
+char *rust_helper_audit_rule_watch_path(struct audit_krule *rule)
+{
+	return audit_watch_path(rule->watch);
+}
+
+char *rust_helper_audit_rule_tree_path(struct audit_krule *rule)
+{
+	return (char *)audit_tree_path(rule->tree);
+}
+
+char *rust_helper_audit_rule_mark_path(struct audit_krule *rule)
+{
+	return audit_mark_path(rule->exe);
+}
+
+bool rust_helper_audit_rule_string_equal(const char *left, const char *right)
+{
+	if (!left || !right)
+		return !left && !right;
+	return !strcmp(left, right);
+}
+
+void rust_helper_audit_rule_lock(void)
+{
+	mutex_lock(&audit_filter_mutex);
+}
+
+void rust_helper_audit_rule_unlock(void)
+{
+	mutex_unlock(&audit_filter_mutex);
+}
+
+void rust_helper_audit_rule_synchronize_rcu(void)
+{
+	synchronize_rcu();
+}
+
+void rust_helper_audit_rule_call_rcu(struct audit_entry *entry)
+{
+	call_rcu(&entry->rcu, audit_free_rule_rcu);
+}
+
+struct list_head *rust_helper_audit_rule_filter_head(unsigned int listnr)
+{
+	return &audit_filter_list[listnr];
+}
+
+struct list_head *rust_helper_audit_rule_rules_head(unsigned int listnr)
+{
+	return &audit_rules_list[listnr];
+}
+
+struct list_head *rust_helper_audit_rule_inode_head(u64 ino)
+{
+	return &audit_inode_hash[audit_hash_ino(ino)];
+}
+
+struct list_head *rust_helper_audit_rule_inode_bucket(unsigned int bucket)
+{
+	return &audit_inode_hash[bucket];
+}
+
+struct audit_entry *
+rust_helper_audit_rule_entry_from_list(const struct list_head *node)
+{
+	return container_of(node, struct audit_entry, list);
+}
+
+struct audit_krule *
+rust_helper_audit_rule_rule_from_list(const struct list_head *node)
+{
+	return container_of(node, struct audit_krule, list);
+}
+
+struct audit_entry *
+rust_helper_audit_rule_entry_from_rcu(const struct rcu_head *head)
+{
+	return container_of(head, struct audit_entry, rcu);
+}
+
+struct audit_entry *
+rust_helper_audit_rule_entry_from_rule(const struct audit_krule *rule)
+{
+	return container_of(rule, struct audit_entry, rule);
+}
+
+void rust_helper_audit_rule_list_add(struct list_head *node,
+				     struct list_head *head)
+{
+	list_add(node, head);
+}
+
+void rust_helper_audit_rule_list_add_tail(struct list_head *node,
+					  struct list_head *head)
+{
+	list_add_tail(node, head);
+}
+
+void rust_helper_audit_rule_list_add_rcu(struct list_head *node,
+					 struct list_head *head)
+{
+	list_add_rcu(node, head);
+}
+
+void rust_helper_audit_rule_list_add_tail_rcu(struct list_head *node,
+					      struct list_head *head)
+{
+	list_add_tail_rcu(node, head);
+}
+
+void rust_helper_audit_rule_list_del(struct list_head *node)
+{
+	list_del(node);
+}
+
+void rust_helper_audit_rule_list_del_rcu(struct list_head *node)
+{
+	list_del_rcu(node);
+}
+
+void rust_helper_audit_rule_list_replace(struct list_head *old,
+					 struct list_head *new)
+{
+	list_replace(old, new);
+}
+
+void rust_helper_audit_rule_list_replace_rcu(struct list_head *old,
+					     struct list_head *new)
+{
+	list_replace_rcu(old, new);
+}
+
+void rust_helper_audit_rule_list_replace_init(struct list_head *old,
+					      struct list_head *new)
+{
+	list_replace_init(old, new);
+}
+
+void rust_helper_audit_rule_merge_class(unsigned int class, u32 *mask)
+{
+	u32 *class_mask = NULL;
+	int i;
+
+	if (class < AUDIT_SYSCALL_CLASSES)
+		class_mask = classes[class];
+	if (!class_mask)
+		return;
+	for (i = 0; i < AUDIT_BITMASK_SIZE; i++)
+		mask[i] |= class_mask[i];
+}
+
+int rust_helper_audit_rule_class_bits(unsigned int class, const u32 *mask)
+{
+	u32 *class_mask;
+	int i;
+
+	class_mask = class < AUDIT_SYSCALL_CLASSES ? classes[class] : NULL;
+	for (i = 0; class_mask && i < AUDIT_BITMASK_SIZE; i++) {
+		if (mask[i] & class_mask[i])
+			return 0;
+	}
+	return 1;
+}
+
+int rust_helper_audit_rule_classify_arch(int arch)
+{
+	return audit_classify_arch(arch);
+}
+
+void rust_helper_audit_rule_count_inc(void)
+{
+	audit_n_rules++;
+}
+
+void rust_helper_audit_rule_count_dec(void)
+{
+	audit_n_rules--;
+}
+
+void rust_helper_audit_rule_signal_count_inc(void)
+{
+	audit_signals++;
+}
+
+void rust_helper_audit_rule_signal_count_dec(void)
+{
+	audit_signals--;
+}
+
+void rust_helper_audit_rule_log_change(const char *action,
+				       const struct audit_krule *rule, int res)
+{
+	audit_log_rule_change((char *)action, (struct audit_krule *)rule, res);
+}
+
+#endif /* CONFIG_RUST_AUDIT_RULE_STATE */
+
+#if defined(CONFIG_AUDIT) && defined(CONFIG_AUDIT_RULE_STATE_KUNIT_TEST)
+
+static bool audit_rule_state_test_has_field(const struct audit_krule *rule,
+					    u32 type)
+{
+	int i;
+
+	for (i = 0; i < rule->field_count; i++)
+		if (rule->fields[i].type == type)
+			return true;
+	return false;
+}
+
+int audit_rule_state_test_entry_count(void)
+{
+	return audit_n_rules;
+}
+
+int audit_rule_state_test_signal_count(void)
+{
+	return audit_signals;
+}
+
+bool audit_rule_state_test_lists_empty(unsigned int listnr)
+{
+	if (listnr >= AUDIT_NR_FILTERS)
+		return false;
+	return list_empty(&audit_filter_list[listnr]) &&
+	       list_empty(&audit_rules_list[listnr]);
+}
+
+struct audit_krule *audit_rule_state_test_find(unsigned int listnr,
+					       u32 field_type)
+{
+	struct audit_krule *rule;
+
+	if (listnr >= AUDIT_NR_FILTERS)
+		return NULL;
+	list_for_each_entry(rule, &audit_rules_list[listnr], list) {
+		if (!field_type ||
+		    audit_rule_state_test_has_field(rule, field_type))
+			return rule;
+	}
+	return NULL;
+}
+
+struct audit_krule *audit_rule_state_test_find_key(unsigned int listnr,
+						   const char *key)
+{
+	struct audit_krule *rule;
+
+	if (!key || listnr >= AUDIT_NR_FILTERS)
+		return NULL;
+	list_for_each_entry(rule, &audit_rules_list[listnr], list) {
+		if (rule->filterkey && !strcmp(rule->filterkey, key))
+			return rule;
+	}
+	return NULL;
+}
+
+struct audit_krule *audit_rule_state_test_top(unsigned int listnr)
+{
+	if (listnr >= AUDIT_NR_FILTERS || list_empty(&audit_rules_list[listnr]))
+		return NULL;
+	return list_first_entry(&audit_rules_list[listnr], struct audit_krule,
+				list);
+}
+
+struct audit_krule *audit_rule_state_test_previous(struct audit_krule *rule)
+{
+	if (!rule || list_empty(&audit_rules_list[rule->listnr]) ||
+	    rule->list.prev == &audit_rules_list[rule->listnr])
+		return NULL;
+	return list_prev_entry(rule, list);
+}
+
+void audit_rule_state_test_reset_state(void)
+{
+	audit_rule_test_lsm_known_override = -1;
+	audit_rule_test_lsm_init_override = INT_MAX;
+}
+
+void audit_rule_state_test_force_lsm_known(bool known)
+{
+	audit_rule_test_lsm_known_override = known;
+}
+
+void audit_rule_state_test_force_lsm_error(int error)
+{
+	audit_rule_test_lsm_init_override = error;
+}
+
+void audit_rule_state_test_free_rule(struct audit_krule *rule)
+{
+	struct audit_entry *entry;
+
+	entry = container_of(rule, struct audit_entry, rule);
+	audit_free_rule_rcu(&entry->rcu);
+}
+
+static struct audit_entry *
+audit_rule_state_test_direct_dupe(const struct audit_krule *rule)
+{
+	if (!rule)
+		return ERR_PTR(-EINVAL);
+	return audit_dupe_rule((struct audit_krule *)rule, NULL);
+}
+
+int audit_rule_state_test_direct_dupe_cycle(const struct audit_krule *rule)
+{
+	struct audit_entry *entry;
+
+	entry = audit_rule_state_test_direct_dupe(rule);
+	if (IS_ERR(entry))
+		return PTR_ERR(entry);
+	if (entry->rule.exe)
+		audit_remove_mark(entry->rule.exe);
+	audit_free_rule_rcu(&entry->rcu);
+	return 0;
+}
+
+int audit_rule_state_test_direct_delete(const struct audit_krule *rule)
+{
+	struct audit_entry *entry;
+	int ret;
+
+	entry = audit_rule_state_test_direct_dupe(rule);
+	if (IS_ERR(entry))
+		return PTR_ERR(entry);
+	ret = audit_del_rule(entry);
+	if (entry->rule.tree)
+		audit_put_tree(entry->rule.tree);
+	if (entry->rule.exe)
+		audit_remove_mark(entry->rule.exe);
+	audit_free_rule_rcu(&entry->rcu);
+	return ret;
+}
+
+#ifdef CONFIG_RUST_AUDIT_RULE_STATE
+int audit_rule_state_test_direct_free_twice(const struct audit_krule *rule)
+{
+	struct audit_entry *entry;
+
+	entry = audit_rule_state_test_direct_dupe(rule);
+	if (IS_ERR(entry))
+		return PTR_ERR(entry);
+	if (entry->rule.exe)
+		audit_remove_mark(entry->rule.exe);
+	audit_free_rule_rcu(&entry->rcu);
+	audit_free_rule_rcu(&entry->rcu);
+	return 0;
+}
+#endif
+
+u64 audit_rule_state_test_rule_prio(const struct audit_krule *rule)
+{
+	return rule ? rule->prio : 0;
+}
+
+const char *audit_rule_state_test_rule_key(const struct audit_krule *rule)
+{
+	return rule ? rule->filterkey : NULL;
+}
+
+void audit_rule_state_test_drain_rcu(void)
+{
+	rcu_barrier();
+}
+
+#endif /* CONFIG_AUDIT && CONFIG_AUDIT_RULE_STATE_KUNIT_TEST */
