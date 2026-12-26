@@ -24683,6 +24683,7 @@ F:	Documentation/rust/native-wave7-epoll-watch-state.rst
 F:	Documentation/rust/native-wave7-io-uring-submission-state.rst
 F:	Documentation/rust/native-wave7-key-lifecycle-state.rst
 F:	Documentation/rust/native-wave7-netlink-port-state.rst
+F:	Documentation/rust/native-wave7-perf-context-state.rst
 F:	Documentation/rust/native-wave7-usermode-helper-state.rst
 F:	Documentation/rust/native-execve-transition.rst
 F:	Documentation/rust/native-fair-dequeue-state.rst
@@ -24890,6 +24891,7 @@ F:	include/linux/bpf-map-lifecycle-rust.h
 F:	include/linux/bpf-prog-ref-state-rust.h
 F:	include/linux/io-uring-submission-state-rust.h
 F:	include/linux/netlink-port-state-rust.h
+F:	include/linux/perf-context-state-rust.h
 F:	include/linux/blk-merge-state-rust.h
 F:	include/linux/blk-mq-request-state-rust.h
 F:	include/linux/blk-mq-scheduler-state-rust.h
@@ -25088,6 +25090,7 @@ F:	lib/tests/test_block_throttle_state.c
 F:	lib/tests/test_elevator_switch_state.c
 F:	lib/tests/test_gendisk_lifecycle_state.c
 F:	lib/tests/test_io_uring_submission_state.c
+F:	lib/tests/test_perf_context_state.c
 F:	lib/tests/test_request_timeout_state.c
 F:	lib/tests/netfilter_conntrack_state_kunit.c
 F:	lib/tests/netfilter_verdict_state_kunit.c
@@ -25240,6 +25243,7 @@ F:	rust/kernel/address_space_state.rs
 F:	rust/kernel/audit_rule_state.rs
 F:	rust/kernel/io_uring_submission_state.rs
 F:	rust/kernel/netlink_port_state.rs
+F:	rust/kernel/perf_context_state.rs
 F:	rust/kernel/audit_syscall_state.rs
 F:	rust/kernel/bio_integrity_state.rs
 F:	rust/kernel/bio_request_state.rs

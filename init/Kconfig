@@ -6357,6 +6357,30 @@ config RUST_PERF_EVENT_STATE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_PERF_CONTEXT_STATE
+	bool "Rust implementation of performance-event context state"
+	depends on RUST && PERF_EVENTS
+	default y
+	help
+	  Use Rust to directly define performance-event context allocation,
+	  reference ownership, locking, pinning, clone relations, PMU context
+	  lifetime, task initialization, inheritance, and task teardown.
+
+	  Rust owns context references, RCU final release, lock retry and
+	  revalidation, task and PMU context state, inheritance rollback, task
+	  relationship destruction, and exit ordering.
+
+	  C retains context, task, event, and PMU layouts, atomic, lock, RCU,
+	  allocator, and task-reference primitives, event inheritance and exit
+	  callbacks, event installation and migration, and the complete
+	  fallback.
+
+	  The complete C implementation remains available when this option is
+	  disabled.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_IPV6_TRANSPORT_STATE
 	bool "Rust implementation of IPv6 transport dispatcher state"
 	depends on RUST && IPV6

@@ -562,6 +562,8 @@ mod network_tx_qdisc;
 mod xdp_action_state;
 #[cfg(CONFIG_RUST_PERF_EVENT_STATE)]
 mod perf_event_state;
+#[cfg(CONFIG_RUST_PERF_CONTEXT_STATE)]
+mod perf_context_state;
 #[cfg(CONFIG_RUST_TRACEPOINT_STATE)]
 mod tracepoint_state;
 #[cfg(CONFIG_RUST_NSPROXY_LIFECYCLE)]

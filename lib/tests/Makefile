@@ -254,6 +254,7 @@ obj-$(CONFIG_NETLINK_PORT_STATE_KUNIT_TEST) += netlink_port_state_kunit.o
 obj-$(CONFIG_XDP_ACTION_STATE_KUNIT_TEST) += test_xdp_action_state.o
 obj-$(CONFIG_TRACEPOINT_STATE_KUNIT_TEST) += test_tracepoint_state.o
 obj-$(CONFIG_PERF_EVENT_STATE_KUNIT_TEST) += test_perf_event_state.o
+obj-$(CONFIG_PERF_CONTEXT_STATE_KUNIT_TEST) += test_perf_context_state.o
 obj-$(CONFIG_NETDEV_LIFECYCLE_KUNIT_TEST) += netdev_lifecycle_kunit.o
 obj-$(CONFIG_NAPI_LIFECYCLE_KUNIT_TEST) += napi_lifecycle_kunit.o
 obj-$(CONFIG_TASKLET_LIFECYCLE_KUNIT_TEST) += tasklet_lifecycle_kunit.o

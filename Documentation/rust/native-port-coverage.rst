@@ -16401,6 +16401,67 @@ Native io_uring submission state
   can expose a private symbol, retain a C tail-call adapter, move owned policy
   into C, or make direct Rust and C behavior inconsistent.
 
+Native performance-event context state
+--------------------------------------
+
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-wave7-perf-context-state`.
+
+  Rust directly defines 23 unexported performance-event context and task
+  lifecycle entries plus three internal RCU final-release callbacks. Rust owns
+  context references, lock retry and revalidation, task pinning, clone
+  publication, PMU-context retirement, task initialization, inheritance
+  rollback, relation destruction, exit ordering, and final release. C retains
+  shared event, context, PMU, CPU, task, and group layouts; allocation, atomic,
+  lock, RCU, barrier, wait, and task-reference primitives; event inheritance,
+  scheduling, exit, and CPU-detach callbacks; event installation and
+  migration; broader perf ownership; and complete fallback boundaries. This
+  package adds 110 narrow helpers, four Rust KUnit controls, and 50 unexported
+  KUnit-only C bridges.
+
+  Native, KASAN Native, KCSAN, PREEMPT_RT, and Production Rust objects define
+  all 26 callbacks and entries. Their C objects define none of those entries
+  and retain exactly 110 helpers. Fallback, non-direct KASAN, and C-only retain
+  all 23 complete C production bodies and complete C-native RCU release
+  behavior, with no Rust callback, helper, or Rust control. C-only has no Rust
+  migration object. The 23 production definitions remain unexported in every
+  build, and the three Rust callbacks remain unexported in every direct build.
+  The helpers, controls, bridges, and retained internal
+  boundaries remain unexported. Existing exports retain their classes,
+  including nine GPL-only entries in ``kernel/events/core.c``.
+
+  Eight formal and four auxiliary final ``LLVM=1 W=1`` builds pass without
+  compiler diagnostics. Native, KASAN Native, KCSAN, and PREEMPT_RT with
+  lockdep pass eight cases at SMP4 and seven plus one expected skip at SMP1.
+  Auxiliary Fallback-test, C-only-test, and KASAN-test pass six cases at SMP4
+  and five plus one expected skip at SMP1. The exact failure selector passes on
+  SMP1 and SMP4, the adjacent frozen Wave 6 suite passes nine cases at SMP4
+  and eight plus one expected skip at SMP1, and all 16 startup checks reach
+  only the expected missing-root panic. All 34 runtime logs are free of
+  warnings and sanitizer or lockdep diagnostics.
+
+  KASAN, KASAN Native, and KASAN-test pass strict 2048-byte frame checks for
+  eight objects and byte-identical default restoration. The object audit
+  confirms 199 entry/callback instances with 10702 instructions, 550 helper
+  instances with 5718 instructions, 16 Rust controls with 193 instructions,
+  200 KUnit bridges with 1591 instructions, and four KUnit objects with 20383
+  instructions. Thirty external-module probes confirm no private export for
+  both license classes and preserve all nine GPL-only exports. Clippy, Rustdoc,
+  focused Sphinx, changed-hunk clang-format, strict checkpatch,
+  ``git diff --check``, commit-email checkpatch, and seven negative package
+  gates pass.
+
+  Risk: A context or PMU reference defect can double-release, retire too early,
+  leak a task reference, or free an embedded per-CPU context from the wrong
+  allocation. A lock or inheritance defect can release in the wrong order,
+  suppress parent rotation after a failed fork, publish a clone prematurely,
+  or keep or drop a parent reference incorrectly. A task lifecycle defect can
+  detach owner events too late, release a task before tombstoning, skip
+  rollback waiting, or order exit callbacks incorrectly. A boundary defect can
+  expose a private symbol, retain a C tail-call adapter, move owned policy into
+  C, or leave Fallback incomplete.
+
 Pending inventory
 -----------------
 

@@ -1344,6 +1344,36 @@ rust_unexported_symbols := \
 	rust_perf_event_state_read_value_locked \
 	rust_perf_event_state_test_reset \
 	rust_perf_event_state_test_count \
+	__perf_event_init_context \
+	alloc_perf_context \
+	get_ctx \
+	put_ctx \
+	perf_event_ctx_lock_nested \
+	perf_event_ctx_lock \
+	perf_event_ctx_unlock \
+	unclone_ctx \
+	perf_lock_task_context \
+	perf_pin_task_context \
+	perf_unpin_context \
+	__perf_init_event_pmu_context \
+	find_get_pmu_context \
+	get_pmu_ctx \
+	put_pmu_ctx \
+	find_get_context \
+	inherit_task_group \
+	perf_event_init_context \
+	perf_event_init_task \
+	perf_event_exit_task_context \
+	perf_event_exit_task \
+	perf_event_free_task \
+	perf_event_delayed_put \
+	rust_perf_context_free_ctx_rcu \
+	rust_perf_context_free_epc_rcu \
+	rust_perf_context_free_cpc_rcu \
+	rust_perf_context_state_test_reset \
+	rust_perf_context_state_test_count \
+	rust_perf_context_state_test_failure_count \
+	rust_perf_context_state_test_fail_next \
 	rust_netlink_message_test_reset \
 	rust_netlink_message_test_count \
 	rust_netlink_message_test_failure_count \

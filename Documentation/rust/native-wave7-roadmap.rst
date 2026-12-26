@@ -477,7 +477,10 @@ Its evidence is recorded in :doc:`native-wave7-netlink-port-state`.
 ``io-uring-submission-state`` is complete.
 Its evidence is recorded in :doc:`native-wave7-io-uring-submission-state`.
 
-The next optional package is ``perf-context-state``.
+``perf-context-state`` is complete.
+Its evidence is recorded in :doc:`native-wave7-perf-context-state`.
+
+The next optional package is ``crypto-transform-state``.
 
 1. ``epoll-watch-state``.
 2. ``usermode-helper-state``.

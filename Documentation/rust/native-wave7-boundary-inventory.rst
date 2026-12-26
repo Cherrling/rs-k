@@ -6832,3 +6832,127 @@ keep every entry, helper, control, bridge, and retained boundary unexported,
 retain complete Fallback, non-direct KASAN, and C-only implementations, and
 pass the focused, fallback, adjacent, failure, startup, strict-frame,
 disassembly, external-module, lint, documentation, and package gates.
+
+Native performance-event context state
+--------------------------------------
+
+:doc:`native-wave7-perf-context-state` directly defines 23 unexported
+performance-event context and task lifecycle entries plus three internal RCU
+final-release callbacks. Rust owns context and PMU references, locking and
+revalidation, task pinning, clone relations, inheritance rollback, relation
+destruction, exit order, and final release. All 26 definitions remain
+unexported before and after migration.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - Event, context, PMU-context, per-CPU, group, and task layouts
+     - Shared C layouts in ``perf_event``, ``perf_event_context``,
+       ``perf_event_pmu_context``, ``perf_cpu_pmu_context``,
+       ``perf_cpu_context``, and ``task_struct``
+     - These structures cross translation units, contain embedded lock, list,
+       tree, reference, mutex, and RCU objects, and are observed by retained
+       event, scheduler, and PMU callbacks. Rust needs stable field and
+       container projection while C retains the exact ABI.
+     - Context initialization, reference ownership, clone generation, PMU
+       ordering, task inheritance, exit/fork rollback, KASAN Native, KCSAN,
+       PREEMPT_RT lockdep, and disassembly.
+       Risk: a projection can hide policy in C or drift from a layout used by
+       retained callbacks. Exit when a Rust layout abstraction owns the same
+       ABI and lifetime without changing field, container, or lock semantics.
+   * - Allocation, atomics, locks, RCU, IRQ save/restore, barriers, wait, and
+       task references
+     - C ``kzalloc_obj()``, ``kfree()``, ``call_rcu()``, ``rcu_barrier()``,
+       reference atomics, raw spinlocks, mutexes, per-CPU lookup,
+       ``local_irq_save()``, RCU read locks, ``smp_mb_after_atomic()``,
+       wait-variable wakeup, and task get/put primitives
+     - These are allocator, sanitizer, scheduler, interrupt, RCU, and
+       architecture ordering boundaries. Rust chooses when a reference is
+       acquired or retired, when a lookup retries, when a lock or IRQ scope
+       ends, when a task tombstone is published, and when final RCU release is
+       scheduled.
+     - Allocation and lock failures, reference/acquisition retries, task and
+       PMU retirement, RCU barriers, four-worker concurrency, KASAN, KCSAN,
+       PREEMPT_RT lockdep, strict frames, and disassembly.
+       Risk: a failure can leak, double-put, retire at zero too early, unlock
+       under RCU, restore IRQs in the wrong order, or schedule final release
+       before relation destruction. Exit when Rust owns allocation and
+       reference abstractions with the same sanitizer, interrupt, scheduler,
+       and RCU contracts.
+   * - Event inheritance, task schedule/exit, CPU detach, and PMU callbacks
+     - C ``inherit_event()``, ``inherit_group()``, ``task_ctx_sched_out()``,
+       ``perf_event_task()``, ``perf_event_exit_event()``,
+       ``detach_task_ctx_data()``, PMU-context allocation/free, and wakeup
+       callbacks
+     - These functions allocate complete events, attach PMU contexts, link
+       groups, schedule events, report task events, walk event exit state, and
+       detach task PMU data. Their ownership extends into event execution,
+       sampling, cgroups, and PMU callback state retained by Wave 6 and other
+       packages. Rust owns eligibility, traversal, and call order.
+     - Pinned and flexible inheritance failures, clone publication failure,
+       task exit/free, event owner release, adjacent ``perf-event-state``,
+       KASAN Native, KCSAN, and PREEMPT_RT lockdep.
+       Risk: a callback can select the wrong event owner, retain policy in C,
+       leak an event or PMU context, omit exit notification, or change exit
+       ordering. Exit when each subsystem provides a Rust callback boundary
+       with the same ABI, RCU, scheduler, and lifetime contract.
+   * - Event installation, PMU migration, CPU hotplug, and exported clients
+     - C ``perf_event_create_kernel_counter()``,
+       ``perf_event_release_kernel()``, ``perf_pmu_migrate_context()``,
+       installation and migration paths, and unchanged Wave 6 runtime state
+     - These are separate event, PMU-transaction, CPU-hotplug, and
+       multi-context lifecycle machines. Their complete operations extend
+       beyond context state ownership. The three clients remain GPL-only
+       exports with the same signatures, and Wave 6 retains its six GPL entries
+       and 75 helpers.
+     - Native, Fallback, and Production external-module probes; GPL and
+       proprietary license classes; CPU and task context creation; adjacent
+       ``perf-event-state``; and startup.
+       Risk: an export class or signature change can break an external module,
+       while moving migration or installation into this package can mix two
+       lifecycle machines. Exit when each client has its own direct-entry
+       boundary and compatible export ABI.
+   * - Broader perf ownership and complete C fallback
+     - C event allocation and execution, sampling, cgroups, address filters,
+       PMU registration and callbacks, context/CPU lifecycle, 110 helpers,
+       four Rust controls, 50 KUnit C bridges, 23 complete C production bodies,
+       and complete C-native RCU release bodies
+     - These are independent perf state machines, module ABI, and complete
+       fallback and C-only implementations. The helper, control, bridge, and
+       package entry boundaries remain unexported and introduce no new GPL,
+       ordinary, or namespace contract.
+     - Eight formal and four auxiliary builds, focused and fallback KUnit,
+       failure recovery, adjacent ``perf-event-state``, 16 startup checks,
+       strict frames, object audits, export checks, 30 external-module probes,
+       and negative package gates.
+       Risk: private export, public C tail-call adapter, policy movement into
+       C, incomplete fallback, or asymmetric rotation restoration on a failed
+       fork. Exit when each independent perf scope has its own direct-entry
+       proof, compatible complete fallback, and ordered external-module ABI
+       contract.
+
+Risk: A reference defect can double-put a context, release a task too early,
+retire a PMU context while it is live, or free an embedded per-CPU allocation
+from its wrong owner. A lock or inheritance defect can unlock in the wrong
+order, retain IRQ or RCU scope, suppress parent rotation after a failed fork,
+publish a clone before complete inheritance, or misbalance a parent reference.
+A task lifecycle defect can detach owner events too late, release a task
+before tombstoning, skip rollback waiting, or order callbacks incorrectly. A
+boundary or isolation defect can expose a private symbol, retain a C tail-call
+adapter, move owned policy into C, make direct Rust and C behavior inconsistent,
+or leave Fallback incomplete.
+
+Exit condition: Remove a row when Rust can own its layout projection,
+primitive, or callback contract without changing ordering or lifetime
+ownership. This package exits only when Native, KASAN Native, KCSAN,
+PREEMPT_RT, and Production directly define all 23 production entries and three
+callbacks, retain exactly 110 helpers, keep every entry, callback, helper,
+control, bridge, and retained boundary unexported, retain complete Fallback,
+non-direct KASAN, and C-only implementations plus C-native RCU release, and
+pass the focused, failure,
+fallback, adjacent, startup, strict-frame, disassembly, external-module, lint,
+documentation, and package gates.

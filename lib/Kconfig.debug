@@ -5955,6 +5955,21 @@ config PERF_EVENT_STATE_KUNIT_TEST
 
 	  If unsure, say N.
 
+config PERF_CONTEXT_STATE_KUNIT_TEST
+	bool "KUnit test for performance-event context state" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y && PERF_EVENTS
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit tests for performance-event context
+	  initialization, reference ownership, locking, pinning, clone
+	  relations, PMU context lifetime, task inheritance, rollback,
+	  task teardown, failure recovery, and concurrent isolated workers.
+
+	  The common behavior cases run with either the complete C
+	  implementation or the native Rust implementation selected.
+
+	  If unsure, say N.
+
 config NETDEV_LIFECYCLE_KUNIT_TEST
 	bool "KUnit test for network-device lifecycle" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y && NET

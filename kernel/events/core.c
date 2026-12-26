@@ -37,6 +37,7 @@
 #include <linux/cgroup.h>
 #include <linux/perf_event.h>
 #include <linux/perf-event-state-rust.h>
+#include <linux/perf-context-state-rust.h>
 #include <linux/trace_events.h>
 #include <linux/hw_breakpoint.h>
 #include <linux/mm_types.h>
@@ -1371,7 +1372,8 @@ static inline void perf_pmu_read(struct perf_event *event)
 		event->pmu->read(event);
 }
 
-static void get_ctx(struct perf_event_context *ctx)
+#ifndef CONFIG_RUST_PERF_CONTEXT_STATE
+static noinline void get_ctx(struct perf_event_context *ctx)
 {
 	refcount_inc(&ctx->refcount);
 }
@@ -1398,6 +1400,7 @@ static void put_ctx(struct perf_event_context *ctx)
 			wake_up_var(&ctx->refcount);
 	}
 }
+#endif /* !CONFIG_RUST_PERF_CONTEXT_STATE */
 
 /*
  * Because of perf_event::ctx migration in sys_perf_event_open::move_group and
@@ -1466,7 +1469,8 @@ static void put_ctx(struct perf_event_context *ctx)
  *      pmus_lock
  *	  cpuctx->mutex / perf_event_context::mutex
  */
-static struct perf_event_context *
+#ifndef CONFIG_RUST_PERF_CONTEXT_STATE
+static noinline struct perf_event_context *
 perf_event_ctx_lock_nested(struct perf_event *event, int nesting)
 {
 	struct perf_event_context *ctx;
@@ -1490,25 +1494,27 @@ again:
 	return ctx;
 }
 
-static inline struct perf_event_context *
+static noinline struct perf_event_context *
 perf_event_ctx_lock(struct perf_event *event)
 {
 	return perf_event_ctx_lock_nested(event, 0);
 }
 
-static void perf_event_ctx_unlock(struct perf_event *event,
-				  struct perf_event_context *ctx)
+static noinline void perf_event_ctx_unlock(struct perf_event *event,
+					   struct perf_event_context *ctx)
 {
 	mutex_unlock(&ctx->mutex);
 	put_ctx(ctx);
 }
+#endif /* !CONFIG_RUST_PERF_CONTEXT_STATE */
 
 /*
  * This must be done under the ctx->lock, such as to serialize against
  * context_equiv(), therefore we cannot call put_ctx() since that might end up
  * calling scheduler related locks and ctx->lock nests inside those.
  */
-static __must_check struct perf_event_context *
+#ifndef CONFIG_RUST_PERF_CONTEXT_STATE
+static noinline __must_check struct perf_event_context *
 unclone_ctx(struct perf_event_context *ctx)
 {
 	struct perf_event_context *parent_ctx = ctx->parent_ctx;
@@ -1521,6 +1527,7 @@ unclone_ctx(struct perf_event_context *ctx)
 
 	return parent_ctx;
 }
+#endif /* !CONFIG_RUST_PERF_CONTEXT_STATE */
 
 static u32 perf_event_pid_type(struct perf_event *event, struct task_struct *p,
 				enum pid_type type)
@@ -1569,6 +1576,7 @@ static u64 primary_event_id(struct perf_event *event)
  * This has to cope with the fact that until it is locked,
  * the context could get moved to another task.
  */
+#ifndef CONFIG_RUST_PERF_CONTEXT_STATE
 static struct perf_event_context *
 perf_lock_task_context(struct task_struct *task, unsigned long *flags)
 {
@@ -1647,6 +1655,7 @@ static void perf_unpin_context(struct perf_event_context *ctx)
 	--ctx->pin_count;
 	raw_spin_unlock_irqrestore(&ctx->lock, flags);
 }
+#endif /* !CONFIG_RUST_PERF_CONTEXT_STATE */
 
 /*
  * Update the record of the current time in a context.
@@ -5088,7 +5097,8 @@ again:
 /*
  * Initialize the perf_event context in a task_struct:
  */
-static void __perf_event_init_context(struct perf_event_context *ctx)
+#ifndef CONFIG_RUST_PERF_CONTEXT_STATE
+static noinline void __perf_event_init_context(struct perf_event_context *ctx)
 {
 	raw_spin_lock_init(&ctx->lock);
 	mutex_init(&ctx->mutex);
@@ -5098,9 +5108,12 @@ static void __perf_event_init_context(struct perf_event_context *ctx)
 	INIT_LIST_HEAD(&ctx->event_list);
 	refcount_set(&ctx->refcount, 1);
 }
+#endif /* !CONFIG_RUST_PERF_CONTEXT_STATE */
 
-static void
-__perf_init_event_pmu_context(struct perf_event_pmu_context *epc, struct pmu *pmu)
+#ifndef CONFIG_RUST_PERF_CONTEXT_STATE
+static noinline void
+__perf_init_event_pmu_context(struct perf_event_pmu_context *epc,
+			      struct pmu *pmu)
 {
 	epc->pmu = pmu;
 	INIT_LIST_HEAD(&epc->pmu_ctx_entry);
@@ -5108,8 +5121,10 @@ __perf_init_event_pmu_context(struct perf_event_pmu_context *epc, struct pmu *pm
 	INIT_LIST_HEAD(&epc->flexible_active);
 	atomic_set(&epc->refcount, 1);
 }
+#endif /* !CONFIG_RUST_PERF_CONTEXT_STATE */
 
-static struct perf_event_context *
+#ifndef CONFIG_RUST_PERF_CONTEXT_STATE
+static noinline struct perf_event_context *
 alloc_perf_context(struct task_struct *task)
 {
 	struct perf_event_context *ctx;
@@ -5124,6 +5139,7 @@ alloc_perf_context(struct task_struct *task)
 
 	return ctx;
 }
+#endif /* !CONFIG_RUST_PERF_CONTEXT_STATE */
 
 static struct task_struct *
 find_lively_task_by_vpid(pid_t vpid)
@@ -5148,6 +5164,7 @@ find_lively_task_by_vpid(pid_t vpid)
 /*
  * Returns a matching context with refcount and pincount.
  */
+#ifndef CONFIG_RUST_PERF_CONTEXT_STATE
 static struct perf_event_context *
 find_get_context(struct task_struct *task, struct perf_event *event)
 {
@@ -5220,7 +5237,9 @@ retry:
 errout:
 	return ERR_PTR(err);
 }
+#endif /* !CONFIG_RUST_PERF_CONTEXT_STATE */
 
+#ifndef CONFIG_RUST_PERF_CONTEXT_STATE
 static struct perf_event_pmu_context *
 find_get_pmu_context(struct pmu *pmu, struct perf_event_context *ctx,
 		     struct perf_event *event)
@@ -5297,7 +5316,9 @@ found_epc:
 
 	return epc;
 }
+#endif /* !CONFIG_RUST_PERF_CONTEXT_STATE */
 
+#ifndef CONFIG_RUST_PERF_CONTEXT_STATE
 static void get_pmu_ctx(struct perf_event_pmu_context *epc)
 {
 	WARN_ON_ONCE(!atomic_inc_not_zero(&epc->refcount));
@@ -5351,6 +5372,7 @@ static void put_pmu_ctx(struct perf_event_pmu_context *epc)
 
 	call_rcu(&epc->rcu_head, free_epc_rcu);
 }
+#endif /* !CONFIG_RUST_PERF_CONTEXT_STATE */
 
 static void perf_event_free_filter(struct perf_event *event);
 
@@ -14639,6 +14661,7 @@ perf_event_exit_event(struct perf_event *event,
 	perf_event_wakeup(event);
 }
 
+#ifndef CONFIG_RUST_PERF_CONTEXT_STATE
 static void perf_event_exit_task_context(struct task_struct *task, bool exit)
 {
 	struct perf_event_context *ctx, *clone_ctx = NULL;
@@ -14762,6 +14785,7 @@ void perf_event_exit_task(struct task_struct *task)
 	 */
 	detach_task_ctx_data(task);
 }
+#endif /* !CONFIG_RUST_PERF_CONTEXT_STATE */
 
 /*
  * Free a context as created by inheritance by perf_event_init_task() below,
@@ -14770,6 +14794,7 @@ void perf_event_exit_task(struct task_struct *task)
  * Even though the task has never lived, the context and events have been
  * exposed through the child_list, so we must take care tearing it all down.
  */
+#ifndef CONFIG_RUST_PERF_CONTEXT_STATE
 void perf_event_free_task(struct task_struct *task)
 {
 	perf_event_exit_task_context(task, false);
@@ -14779,6 +14804,7 @@ void perf_event_delayed_put(struct task_struct *task)
 {
 	WARN_ON_ONCE(task->perf_event_ctxp);
 }
+#endif /* !CONFIG_RUST_PERF_CONTEXT_STATE */
 
 struct file *perf_event_get(unsigned int fd)
 {
@@ -15009,6 +15035,7 @@ static int inherit_group(struct perf_event *parent_event,
  *  - 0 on success
  *  - <0 on error
  */
+#ifndef CONFIG_RUST_PERF_CONTEXT_STATE
 static int
 inherit_task_group(struct perf_event *event, struct task_struct *parent,
 		   struct perf_event_context *parent_ctx,
@@ -15047,11 +15074,14 @@ inherit_task_group(struct perf_event *event, struct task_struct *parent,
 
 	return ret;
 }
+#endif /* !CONFIG_RUST_PERF_CONTEXT_STATE */
 
 /*
  * Initialize the perf_event context in task_struct
  */
-static int perf_event_init_context(struct task_struct *child, u64 clone_flags)
+#ifndef CONFIG_RUST_PERF_CONTEXT_STATE
+static noinline int perf_event_init_context(struct task_struct *child,
+					    u64 clone_flags)
 {
 	struct perf_event_context *child_ctx, *parent_ctx;
 	struct perf_event_context *cloned_ctx;
@@ -15108,8 +15138,12 @@ static int perf_event_init_context(struct task_struct *child, u64 clone_flags)
 	perf_event_groups_for_each(event, &parent_ctx->flexible_groups) {
 		ret = inherit_task_group(event, parent, parent_ctx,
 					 child, clone_flags, &inherited_all);
-		if (ret)
+		if (ret) {
+			raw_spin_lock_irqsave(&parent_ctx->lock, flags);
+			parent_ctx->rotate_disable = 0;
+			raw_spin_unlock_irqrestore(&parent_ctx->lock, flags);
 			goto out_unlock;
+		}
 	}
 
 	raw_spin_lock_irqsave(&parent_ctx->lock, flags);
@@ -15167,6 +15201,7 @@ int perf_event_init_task(struct task_struct *child, u64 clone_flags)
 
 	return 0;
 }
+#endif /* !CONFIG_RUST_PERF_CONTEXT_STATE */
 
 static void __init perf_event_init_all_cpus(void)
 {
@@ -15912,6 +15947,984 @@ void rust_perf_event_state_test_group_sibling(struct perf_event *leader,
 	mutex_unlock(&ctx->mutex);
 }
 #endif /* CONFIG_PERF_EVENT_STATE_KUNIT_TEST */
+
+#ifdef CONFIG_RUST_PERF_CONTEXT_STATE
+
+void *rust_helper_perf_context_alloc_ctx(void)
+{
+	return kzalloc_obj(struct perf_event_context);
+}
+
+void rust_helper_perf_context_free_ctx(struct perf_event_context *ctx)
+{
+	kfree(ctx);
+}
+
+void *rust_helper_perf_context_alloc_epc(void)
+{
+	return kzalloc_obj(struct perf_event_pmu_context);
+}
+
+void rust_helper_perf_context_free_epc(struct perf_event_pmu_context *epc)
+{
+	kfree(epc);
+}
+
+void rust_helper_perf_context_free_cpc(struct perf_cpu_pmu_context *cpc)
+{
+	kfree(cpc);
+}
+
+struct perf_event_context *
+rust_helper_perf_context_ctx_from_rcu(struct rcu_head *head)
+{
+	return container_of(head, struct perf_event_context, rcu_head);
+}
+
+struct perf_event_pmu_context *
+rust_helper_perf_context_epc_from_rcu(struct rcu_head *head)
+{
+	return container_of(head, struct perf_event_pmu_context, rcu_head);
+}
+
+struct perf_cpu_pmu_context *
+rust_helper_perf_context_cpc_from_rcu(struct rcu_head *head)
+{
+	return container_of(head, struct perf_cpu_pmu_context, epc.rcu_head);
+}
+
+struct task_struct *rust_helper_perf_context_task_tombstone(void)
+{
+	return TASK_TOMBSTONE;
+}
+
+struct task_struct *rust_helper_perf_context_current_task(void)
+{
+	return current;
+}
+
+struct perf_cpu_context *rust_helper_perf_context_per_cpu_context(int cpu)
+{
+	return per_cpu_ptr(&perf_cpu_context, cpu);
+}
+
+struct perf_event_pmu_context *
+rust_helper_perf_context_pmu_cpu_context(struct pmu *pmu, int cpu)
+{
+	return &(*per_cpu_ptr(pmu->cpu_pmu_context, cpu))->epc;
+}
+
+struct perf_event_context *
+rust_helper_perf_context_cpuctx_ctx(struct perf_cpu_context *cpuctx)
+{
+	return &cpuctx->ctx;
+}
+
+void *rust_helper_perf_context_error_ptr(int error)
+{
+	return ERR_PTR(error);
+}
+
+void rust_helper_perf_context_task_get(struct task_struct *task)
+{
+	get_task_struct(task);
+}
+
+void rust_helper_perf_context_task_put(struct task_struct *task)
+{
+	put_task_struct(task);
+}
+
+void rust_helper_perf_context_task_clear_perf_recursion(struct task_struct *task)
+{
+	memset(task->perf_recursion, 0, sizeof(task->perf_recursion));
+}
+
+void rust_helper_perf_context_task_set_ctx_null(struct task_struct *task)
+{
+	RCU_INIT_POINTER(task->perf_event_ctxp, NULL);
+}
+
+void rust_helper_perf_context_task_init_perf_mutex(struct task_struct *task)
+{
+	mutex_init(&task->perf_event_mutex);
+}
+
+void rust_helper_perf_context_task_init_owner_list(struct task_struct *task)
+{
+	INIT_LIST_HEAD(&task->perf_event_list);
+}
+
+void rust_helper_perf_context_task_set_ctx_data_null(struct task_struct *task)
+{
+	WRITE_ONCE(task->perf_ctx_data, NULL);
+}
+
+bool rust_helper_perf_context_task_is_exiting(struct task_struct *task)
+{
+	return task->flags & PF_EXITING;
+}
+
+struct perf_event_context *
+rust_helper_perf_context_task_ctx_deref(struct task_struct *task)
+{
+	return rcu_dereference(task->perf_event_ctxp);
+}
+
+struct perf_event_context *
+rust_helper_perf_context_task_ctx_read(struct task_struct *task)
+{
+	return READ_ONCE(task->perf_event_ctxp);
+}
+
+void rust_helper_perf_context_task_ctx_assign_rcu(
+	struct task_struct *task, struct perf_event_context *ctx)
+{
+	rcu_assign_pointer(task->perf_event_ctxp, ctx);
+}
+
+void rust_helper_perf_context_task_ctx_store(struct task_struct *task,
+					     struct perf_event_context *ctx)
+{
+	task->perf_event_ctxp = ctx;
+}
+
+void rust_helper_perf_context_task_perf_mutex_lock(struct task_struct *task)
+{
+	mutex_lock(&task->perf_event_mutex);
+}
+
+void rust_helper_perf_context_task_perf_mutex_unlock(struct task_struct *task)
+{
+	mutex_unlock(&task->perf_event_mutex);
+}
+
+struct perf_event *
+rust_helper_perf_context_task_owner_first(struct task_struct *task)
+{
+	return list_first_entry_or_null(&task->perf_event_list,
+					struct perf_event, owner_entry);
+}
+
+struct perf_event *
+rust_helper_perf_context_task_owner_next(struct task_struct *task,
+					 struct perf_event *event)
+{
+	if (event->owner_entry.next == &task->perf_event_list)
+		return NULL;
+
+	return list_entry(event->owner_entry.next, struct perf_event,
+			  owner_entry);
+}
+
+void rust_helper_perf_context_ref_set(struct perf_event_context *ctx, int value)
+{
+	refcount_set(&ctx->refcount, value);
+}
+
+void rust_helper_perf_context_ref_inc(struct perf_event_context *ctx)
+{
+	refcount_inc(&ctx->refcount);
+}
+
+bool rust_helper_perf_context_ref_dec_and_test(struct perf_event_context *ctx)
+{
+	return refcount_dec_and_test(&ctx->refcount);
+}
+
+bool rust_helper_perf_context_ref_inc_not_zero(struct perf_event_context *ctx)
+{
+	return refcount_inc_not_zero(&ctx->refcount);
+}
+
+void rust_helper_perf_context_ctx_lock_init(struct perf_event_context *ctx)
+{
+	raw_spin_lock_init(&ctx->lock);
+}
+
+void rust_helper_perf_context_ctx_mutex_init(struct perf_event_context *ctx)
+{
+	mutex_init(&ctx->mutex);
+}
+
+void rust_helper_perf_context_ctx_pmu_list_init(struct perf_event_context *ctx)
+{
+	INIT_LIST_HEAD(&ctx->pmu_ctx_list);
+}
+
+void rust_helper_perf_context_ctx_pinned_groups_init(
+	struct perf_event_context *ctx)
+{
+	perf_event_groups_init(&ctx->pinned_groups);
+}
+
+void rust_helper_perf_context_ctx_flexible_groups_init(
+	struct perf_event_context *ctx)
+{
+	perf_event_groups_init(&ctx->flexible_groups);
+}
+
+void rust_helper_perf_context_ctx_event_list_init(struct perf_event_context *ctx)
+{
+	INIT_LIST_HEAD(&ctx->event_list);
+}
+
+struct task_struct *
+rust_helper_perf_context_ctx_task(const struct perf_event_context *ctx)
+{
+	return READ_ONCE(ctx->task);
+}
+
+void rust_helper_perf_context_ctx_set_task(struct perf_event_context *ctx,
+					   struct task_struct *task)
+{
+	WRITE_ONCE(ctx->task, task);
+}
+
+struct perf_event_context *
+rust_helper_perf_context_ctx_parent(const struct perf_event_context *ctx)
+{
+	return READ_ONCE(ctx->parent_ctx);
+}
+
+void rust_helper_perf_context_ctx_set_parent(struct perf_event_context *ctx,
+					     struct perf_event_context *parent)
+{
+	WRITE_ONCE(ctx->parent_ctx, parent);
+}
+
+u64 rust_helper_perf_context_ctx_parent_gen(const struct perf_event_context *ctx)
+{
+	return READ_ONCE(ctx->parent_gen);
+}
+
+void rust_helper_perf_context_ctx_set_parent_gen(struct perf_event_context *ctx,
+						 u64 generation)
+{
+	WRITE_ONCE(ctx->parent_gen, generation);
+}
+
+u64 rust_helper_perf_context_ctx_generation(const struct perf_event_context *ctx)
+{
+	return READ_ONCE(ctx->generation);
+}
+
+void rust_helper_perf_context_ctx_set_generation(struct perf_event_context *ctx,
+						 u64 generation)
+{
+	WRITE_ONCE(ctx->generation, generation);
+}
+
+int rust_helper_perf_context_ctx_pin_count(const struct perf_event_context *ctx)
+{
+	return READ_ONCE(ctx->pin_count);
+}
+
+void rust_helper_perf_context_ctx_set_pin_count(struct perf_event_context *ctx,
+						int count)
+{
+	WRITE_ONCE(ctx->pin_count, count);
+}
+
+void rust_helper_perf_context_ctx_set_rotate_disable(
+	struct perf_event_context *ctx, int value)
+{
+	WRITE_ONCE(ctx->rotate_disable, value);
+}
+
+void rust_helper_perf_context_mutex_lock(struct perf_event_context *ctx)
+{
+	mutex_lock(&ctx->mutex);
+}
+
+void rust_helper_perf_context_mutex_lock_nested(struct perf_event_context *ctx,
+						int nesting)
+{
+	mutex_lock_nested(&ctx->mutex, nesting);
+}
+
+void rust_helper_perf_context_mutex_unlock(struct perf_event_context *ctx)
+{
+	mutex_unlock(&ctx->mutex);
+}
+
+void rust_helper_perf_context_spin_lock(struct perf_event_context *ctx)
+{
+	raw_spin_lock(&ctx->lock);
+}
+
+void rust_helper_perf_context_spin_unlock(struct perf_event_context *ctx)
+{
+	raw_spin_unlock(&ctx->lock);
+}
+
+void rust_helper_perf_context_spin_lock_irq(struct perf_event_context *ctx)
+{
+	raw_spin_lock_irq(&ctx->lock);
+}
+
+void rust_helper_perf_context_spin_unlock_irq(struct perf_event_context *ctx)
+{
+	raw_spin_unlock_irq(&ctx->lock);
+}
+
+unsigned long
+rust_helper_perf_context_spin_lock_irqsave(struct perf_event_context *ctx)
+{
+	unsigned long flags;
+
+	raw_spin_lock_irqsave(&ctx->lock, flags);
+	return flags;
+}
+
+void rust_helper_perf_context_spin_unlock_irqrestore(
+	struct perf_event_context *ctx, unsigned long flags)
+{
+	raw_spin_unlock_irqrestore(&ctx->lock, flags);
+}
+
+unsigned long rust_helper_perf_context_local_irq_save(void)
+{
+	unsigned long flags;
+
+	local_irq_save(flags);
+	return flags;
+}
+
+void rust_helper_perf_context_local_irq_restore(unsigned long flags)
+{
+	local_irq_restore(flags);
+}
+
+void rust_helper_perf_context_rcu_read_lock(void)
+{
+	rcu_read_lock();
+}
+
+void rust_helper_perf_context_rcu_read_unlock(void)
+{
+	rcu_read_unlock();
+}
+
+void rust_helper_perf_context_smp_mb_after_atomic(void)
+{
+	/* Pair the refcount decrement with subsequent context observation. */
+	smp_mb__after_atomic();
+}
+
+void rust_helper_perf_context_wake_refcount(struct perf_event_context *ctx)
+{
+	wake_up_var(&ctx->refcount);
+}
+
+void rust_helper_perf_context_wait_refcount_one(struct perf_event_context *ctx)
+{
+	wait_var_event(&ctx->refcount, refcount_read(&ctx->refcount) == 1);
+}
+
+void rust_helper_perf_context_ctx_call_rcu(struct perf_event_context *ctx)
+{
+	call_rcu(&ctx->rcu_head, rust_perf_context_free_ctx_rcu);
+}
+
+void rust_helper_perf_context_epc_call_rcu_epc(
+	struct perf_event_pmu_context *epc)
+{
+	call_rcu(&epc->rcu_head, rust_perf_context_free_epc_rcu);
+}
+
+void rust_helper_perf_context_epc_call_rcu_cpc(
+	struct perf_event_pmu_context *epc)
+{
+	call_rcu(&epc->rcu_head, rust_perf_context_free_cpc_rcu);
+}
+
+struct perf_event *
+rust_helper_perf_context_ctx_group_first(struct perf_event_context *ctx,
+					 bool pinned)
+{
+	struct rb_node *node;
+
+	if (pinned)
+		node = rb_first(&ctx->pinned_groups.tree);
+	else
+		node = rb_first(&ctx->flexible_groups.tree);
+
+	return rb_entry_safe(node, struct perf_event, group_node);
+}
+
+struct perf_event *rust_helper_perf_context_group_next(struct perf_event *event)
+{
+	return rb_entry_safe(rb_next(&event->group_node), struct perf_event,
+			     group_node);
+}
+
+struct perf_event *
+rust_helper_perf_context_ctx_event_first(struct perf_event_context *ctx)
+{
+	return list_first_entry_or_null(&ctx->event_list, struct perf_event,
+					event_entry);
+}
+
+struct perf_event *
+rust_helper_perf_context_ctx_event_next(struct perf_event_context *ctx,
+					struct perf_event *event)
+{
+	if (event->event_entry.next == &ctx->event_list)
+		return NULL;
+
+	return list_entry(event->event_entry.next, struct perf_event,
+			  event_entry);
+}
+
+bool rust_helper_perf_context_event_inherit(struct perf_event *event)
+{
+	return event->attr.inherit;
+}
+
+bool rust_helper_perf_context_event_inherit_thread(struct perf_event *event)
+{
+	return event->attr.inherit_thread;
+}
+
+bool rust_helper_perf_context_event_sigtrap(struct perf_event *event)
+{
+	return event->attr.sigtrap;
+}
+
+int rust_helper_perf_context_inherit_group(
+	struct perf_event *parent_event, struct task_struct *parent,
+	struct perf_event_context *parent_ctx, struct task_struct *child,
+	struct perf_event_context *child_ctx)
+{
+	return inherit_group(parent_event, parent, parent_ctx, child,
+			     child_ctx);
+}
+
+void rust_helper_perf_context_task_ctx_sched_out(struct perf_event_context *ctx)
+{
+	task_ctx_sched_out(ctx, NULL, EVENT_ALL);
+}
+
+void rust_helper_perf_context_task_event(struct task_struct *task,
+					 struct perf_event_context *ctx)
+{
+	perf_event_task(task, ctx, 0);
+}
+
+void rust_helper_perf_context_event_exit(struct perf_event *event,
+					 struct perf_event_context *ctx,
+					 struct task_struct *task)
+{
+	perf_event_exit_event(event, ctx, task, 0);
+}
+
+void rust_helper_perf_context_detach_task_ctx_data(struct task_struct *task)
+{
+	detach_task_ctx_data(task);
+}
+
+void rust_helper_perf_context_event_owner_del_init(struct perf_event *event)
+{
+	list_del_init(&event->owner_entry);
+}
+
+void rust_helper_perf_context_event_owner_store_release_null(
+	struct perf_event *event)
+{
+	/* Publish owner unlink before perf_release observes the cleared owner. */
+	smp_store_release(&event->owner, NULL);
+}
+
+void rust_helper_perf_context_warn_once(bool condition)
+{
+	WARN_ON_ONCE(condition);
+}
+
+int rust_helper_perf_context_event_cpu(const struct perf_event *event)
+{
+	return event->cpu;
+}
+
+struct perf_event_context *
+rust_helper_perf_context_event_ctx_read(const struct perf_event *event)
+{
+	return READ_ONCE(event->ctx);
+}
+
+int rust_helper_perf_context_perf_allow_cpu(void)
+{
+	return perf_allow_cpu();
+}
+
+unsigned int rust_helper_perf_context_pmu_type(const struct pmu *pmu)
+{
+	return pmu->type;
+}
+
+void rust_helper_perf_context_pmu_ctx_set_pmu(
+	struct perf_event_pmu_context *epc, struct pmu *pmu)
+{
+	epc->pmu = pmu;
+}
+
+void rust_helper_perf_context_pmu_ctx_entry_init(
+	struct perf_event_pmu_context *epc)
+{
+	INIT_LIST_HEAD(&epc->pmu_ctx_entry);
+}
+
+void rust_helper_perf_context_pmu_ctx_pinned_init(
+	struct perf_event_pmu_context *epc)
+{
+	INIT_LIST_HEAD(&epc->pinned_active);
+}
+
+void rust_helper_perf_context_pmu_ctx_flexible_init(
+	struct perf_event_pmu_context *epc)
+{
+	INIT_LIST_HEAD(&epc->flexible_active);
+}
+
+struct pmu *
+rust_helper_perf_context_pmu_ctx_pmu(const struct perf_event_pmu_context *epc)
+{
+	return epc->pmu;
+}
+
+struct perf_event_context *
+rust_helper_perf_context_pmu_ctx_ctx(const struct perf_event_pmu_context *epc)
+{
+	return epc->ctx;
+}
+
+void rust_helper_perf_context_pmu_ctx_set_ctx(
+	struct perf_event_pmu_context *epc, struct perf_event_context *ctx)
+{
+	epc->ctx = ctx;
+}
+
+bool rust_helper_perf_context_pmu_ctx_embedded(
+	const struct perf_event_pmu_context *epc)
+{
+	return epc->embedded;
+}
+
+void rust_helper_perf_context_pmu_ctx_set_embedded(
+	struct perf_event_pmu_context *epc, bool embedded)
+{
+	epc->embedded = embedded;
+}
+
+void rust_helper_perf_context_pmu_ctx_ref_set(
+	struct perf_event_pmu_context *epc, int value)
+{
+	atomic_set(&epc->refcount, value);
+}
+
+void rust_helper_perf_context_pmu_ctx_ref_inc(struct perf_event_pmu_context *epc)
+{
+	atomic_inc(&epc->refcount);
+}
+
+bool rust_helper_perf_context_pmu_ctx_ref_inc_not_zero(
+	struct perf_event_pmu_context *epc)
+{
+	return atomic_inc_not_zero(&epc->refcount);
+}
+
+bool rust_helper_perf_context_pmu_ctx_dec_and_lock_irqsave(
+	struct perf_event_pmu_context *epc, struct perf_event_context *ctx,
+	unsigned long *flags)
+{
+	return atomic_dec_and_raw_lock_irqsave(&epc->refcount, &ctx->lock,
+					       *flags);
+}
+
+bool rust_helper_perf_context_pmu_ctx_entry_empty(
+	const struct perf_event_pmu_context *epc)
+{
+	return list_empty(&epc->pmu_ctx_entry);
+}
+
+bool rust_helper_perf_context_pmu_ctx_pinned_empty(
+	const struct perf_event_pmu_context *epc)
+{
+	return list_empty(&epc->pinned_active);
+}
+
+bool rust_helper_perf_context_pmu_ctx_flexible_empty(
+	const struct perf_event_pmu_context *epc)
+{
+	return list_empty(&epc->flexible_active);
+}
+
+struct perf_event_pmu_context *
+rust_helper_perf_context_ctx_pmu_first(struct perf_event_context *ctx)
+{
+	return list_first_entry_or_null(&ctx->pmu_ctx_list,
+					struct perf_event_pmu_context,
+					pmu_ctx_entry);
+}
+
+struct perf_event_pmu_context *
+rust_helper_perf_context_ctx_pmu_next(struct perf_event_context *ctx,
+				      struct perf_event_pmu_context *epc)
+{
+	if (epc->pmu_ctx_entry.next == &ctx->pmu_ctx_list)
+		return NULL;
+
+	return list_entry(epc->pmu_ctx_entry.next,
+			  struct perf_event_pmu_context, pmu_ctx_entry);
+}
+
+void rust_helper_perf_context_ctx_pmu_add_tail(
+	struct perf_event_context *ctx, struct perf_event_pmu_context *epc)
+{
+	list_add_tail(&epc->pmu_ctx_entry, &ctx->pmu_ctx_list);
+}
+
+void rust_helper_perf_context_ctx_pmu_add_before(
+	struct perf_event_pmu_context *position,
+	struct perf_event_pmu_context *epc)
+{
+	list_add(&epc->pmu_ctx_entry, position->pmu_ctx_entry.prev);
+}
+
+void rust_helper_perf_context_pmu_ctx_del_init(
+	struct perf_event_pmu_context *epc)
+{
+	list_del_init(&epc->pmu_ctx_entry);
+}
+
+#endif /* CONFIG_RUST_PERF_CONTEXT_STATE */
+
+#ifdef CONFIG_PERF_CONTEXT_STATE_KUNIT_TEST
+
+struct task_struct *perf_context_state_test_task_create(void)
+{
+	struct task_struct *task = kzalloc_obj(*task);
+
+	if (!task)
+		return NULL;
+
+	/*
+	 * Keep a sentinel reference so task contexts can exercise their
+	 * get_task_struct()/put_task_struct() pairs without entering the full
+	 * task_struct release path on this test-only allocation.
+	 */
+	refcount_set(&task->usage, PERF_CONTEXT_STATE_TEST_TASK_SENTINEL_REFS);
+	return task;
+}
+
+void perf_context_state_test_task_destroy(struct task_struct *task)
+{
+	WARN_ON_ONCE(refcount_read(&task->usage) !=
+		     PERF_CONTEXT_STATE_TEST_TASK_SENTINEL_REFS);
+	kfree(task);
+}
+
+struct perf_event_context *
+perf_context_state_test_context_alloc(struct task_struct *task)
+{
+	return alloc_perf_context(task);
+}
+
+void perf_context_state_test_context_free(struct perf_event_context *ctx)
+{
+	WARN_ON_ONCE(refcount_read(&ctx->refcount) != 1);
+	kfree(ctx);
+}
+
+void perf_context_state_test_context_init(struct perf_event_context *ctx)
+{
+	__perf_event_init_context(ctx);
+}
+
+void perf_context_state_test_get_context(struct perf_event_context *ctx)
+{
+	get_ctx(ctx);
+}
+
+void perf_context_state_test_attach_task_context(struct task_struct *task,
+						 struct perf_event_context *ctx)
+{
+	task->perf_event_ctxp = ctx;
+}
+
+void perf_context_state_test_attach_parent_context(
+	struct perf_event_context *child, struct perf_event_context *parent,
+	u64 generation)
+{
+	child->parent_ctx = parent;
+	child->parent_gen = generation;
+	get_ctx(parent);
+}
+
+struct task_struct *perf_context_state_test_task_tombstone(void)
+{
+	return TASK_TOMBSTONE;
+}
+
+unsigned int
+perf_context_state_test_refcount(const struct perf_event_context *ctx)
+{
+	return refcount_read(&ctx->refcount);
+}
+
+unsigned int
+perf_context_state_test_pin_count(const struct perf_event_context *ctx)
+{
+	return ctx->pin_count;
+}
+
+int perf_context_state_test_rotate_disable(const struct perf_event_context *ctx)
+{
+	return ctx->rotate_disable;
+}
+
+void perf_context_state_test_set_rotate_disable(struct perf_event_context *ctx,
+						int value)
+{
+	ctx->rotate_disable = value;
+}
+
+struct perf_event_context *
+perf_context_state_test_context_parent(const struct perf_event_context *ctx)
+{
+	return ctx->parent_ctx;
+}
+
+u64 perf_context_state_test_generation(const struct perf_event_context *ctx)
+{
+	return ctx->generation;
+}
+
+struct task_struct *
+perf_context_state_test_context_task(const struct perf_event_context *ctx)
+{
+	return ctx->task;
+}
+
+unsigned int
+perf_context_state_test_task_refcount(const struct task_struct *task)
+{
+	return refcount_read(&task->usage);
+}
+
+bool perf_context_state_test_task_ctx_is_null(const struct task_struct *task)
+{
+	return !READ_ONCE(task->perf_event_ctxp);
+}
+
+bool perf_context_state_test_context_lists_initialized(
+	const struct perf_event_context *ctx)
+{
+	return list_empty(&ctx->pmu_ctx_list) &&
+	       RB_EMPTY_ROOT(&ctx->pinned_groups.tree) &&
+	       RB_EMPTY_ROOT(&ctx->flexible_groups.tree) &&
+	       list_empty(&ctx->event_list);
+}
+
+struct perf_event_context *
+perf_context_state_test_ctx_lock_nested(struct perf_event *event, int nesting)
+{
+	return perf_event_ctx_lock_nested(event, nesting);
+}
+
+void perf_context_state_test_ctx_unlock(struct perf_event *event,
+					struct perf_event_context *ctx)
+{
+	perf_event_ctx_unlock(event, ctx);
+}
+
+struct perf_event_context *
+perf_context_state_test_pin_task_context(struct task_struct *task)
+{
+	return perf_pin_task_context(task);
+}
+
+void perf_context_state_test_unpin_context(struct perf_event_context *ctx)
+{
+	perf_unpin_context(ctx);
+}
+
+struct perf_event_context *
+perf_context_state_test_unclone_context(struct perf_event_context *ctx)
+{
+	return unclone_ctx(ctx);
+}
+
+struct perf_event_context *
+perf_context_state_test_find_get_context(struct task_struct *task,
+					 struct perf_event *event)
+{
+	return find_get_context(task, event);
+}
+
+int perf_context_state_test_find_get_context_cpu(
+	struct perf_event *event, struct perf_event_context **ctx)
+{
+	struct perf_event_context *found = find_get_context(NULL, event);
+
+	if (IS_ERR(found))
+		return PTR_ERR(found);
+
+	*ctx = found;
+	return 0;
+}
+
+void perf_context_state_test_put_context(struct perf_event_context *ctx)
+{
+	put_ctx(ctx);
+}
+
+struct perf_event_pmu_context *
+perf_context_state_test_find_get_pmu_context(struct pmu *pmu,
+					     struct perf_event_context *ctx,
+					     struct perf_event *event)
+{
+	return find_get_pmu_context(pmu, ctx, event);
+}
+
+struct perf_event_pmu_context *
+perf_context_state_test_find_get_pmu_context_cpu(struct pmu *pmu,
+						 struct perf_event_context *ctx,
+						 struct perf_event *event)
+{
+	return find_get_pmu_context(pmu, ctx, event);
+}
+
+void perf_context_state_test_put_pmu_context(struct perf_event_pmu_context *epc)
+{
+	put_pmu_ctx(epc);
+}
+
+u64 perf_context_state_test_pmu_ctx_refcount(
+	const struct perf_event_pmu_context *epc)
+{
+	return atomic_read(&epc->refcount);
+}
+
+bool perf_context_state_test_pmu_ctx_has_context(
+	const struct perf_event_pmu_context *epc)
+{
+	return epc->ctx != NULL;
+}
+
+bool perf_context_state_test_pmu_ctx_in_list(
+	const struct perf_event_pmu_context *epc)
+{
+	return !list_empty(&epc->pmu_ctx_entry);
+}
+
+bool perf_context_state_test_pmu_ctx_embedded(
+	const struct perf_event_pmu_context *epc)
+{
+	return epc->embedded;
+}
+
+void perf_context_state_test_set_event_context(struct perf_event *event,
+					       struct perf_event_context *ctx)
+{
+	WRITE_ONCE(event->ctx, ctx);
+}
+
+void perf_context_state_test_set_event_cpu(struct perf_event *event, int cpu)
+{
+	event->cpu = cpu;
+}
+
+int perf_context_state_test_init_context(struct task_struct *parent,
+					 struct task_struct *child,
+					 u64 clone_flags)
+{
+	if (WARN_ON_ONCE(parent != current))
+		return -EINVAL;
+
+	return perf_event_init_context(child, clone_flags);
+}
+
+int perf_context_state_test_init_task(struct task_struct *child,
+				      u64 clone_flags)
+{
+	return perf_event_init_task(child, clone_flags);
+}
+
+int perf_context_state_test_inherit_task_group(
+	struct perf_event *event, struct task_struct *parent,
+	struct perf_event_context *parent_ctx, struct task_struct *child,
+	u64 clone_flags, int *inherited_all)
+{
+	return inherit_task_group(event, parent, parent_ctx, child, clone_flags,
+				  inherited_all);
+}
+
+void perf_context_state_test_exit_task_context(struct task_struct *task)
+{
+	perf_event_exit_task_context(task, true);
+}
+
+void perf_context_state_test_free_task(struct task_struct *task)
+{
+	perf_event_free_task(task);
+}
+
+void perf_context_state_test_delayed_put(struct task_struct *task)
+{
+	perf_event_delayed_put(task);
+}
+
+int perf_context_state_test_run_exit_task(void *data)
+{
+	perf_event_exit_task(current);
+	return 0;
+}
+
+int perf_context_state_test_wait_exit_task(void *data)
+{
+	return 0;
+}
+
+void perf_context_state_test_rcu_barrier(void)
+{
+	rcu_barrier();
+}
+
+void perf_context_state_test_warn_task_not_current(struct task_struct *task)
+{
+	WARN_ON_ONCE(task != current);
+}
+
+struct perf_event *
+perf_context_state_test_event_alloc(struct perf_event_context *ctx, int cpu)
+{
+	struct perf_event *event = kzalloc_obj(*event);
+
+	if (!event)
+		return NULL;
+
+	event->ctx = ctx;
+	event->cpu = cpu;
+	return event;
+}
+
+void perf_context_state_test_event_free(struct perf_event *event)
+{
+	kfree(event);
+}
+
+struct task_struct *perf_context_state_test_current_task(void)
+{
+	return current;
+}
+
+unsigned int perf_context_state_test_stage_count(void)
+{
+	return PERF_CONTEXT_STATE_TEST_STAGE_COUNT;
+}
+
+#endif /* CONFIG_PERF_CONTEXT_STATE_KUNIT_TEST */
 
 #ifdef CONFIG_CGROUP_PERF
 static struct cgroup_subsys_state *
