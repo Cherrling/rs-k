@@ -6338,3 +6338,90 @@ preserve eleven ordinary and one GPL-only public classes, keep the GC entry
 unexported, retain complete Fallback, non-direct KASAN, and C-only
 implementations, and pass the focused, fallback, adjacent, failure, startup,
 strict-frame, external-module, lint, documentation, and package gates.
+
+Native BPF program reference state
+----------------------------------
+
+:doc:`native-wave7-bpf-program-ref-state` directly defines nineteen BPF
+program reference and release entries. Rust owns reference arithmetic,
+zero-to-one acquisition, fd and type admission, stable ID lookup, final-put
+deferral, RCU mode selection, unload ordering, exported free scheduling, final
+auxiliary and JIT cleanup, and allocation release. Seven entries remain
+GPL-only exports, twelve entries remain unexported, one retained entry remains
+an ordinary export, and two retained entries remain GPL-only exports.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - Program, auxiliary, file, work, RCU, and fd-wrapper layouts
+     - Shared C layouts and ``rust_helper_bpf_prog_*`` field projections
+     - These objects contain shared program and auxiliary allocations, file
+       handles, embedded work and RCU heads, referenced map/BTF/module and JIT
+       state, and callback ownership. Rust needs stable field projection and
+       container conversion to order final release.
+     - reference, fd, IDR, final-put, release, concurrency, failure and
+       rollback cases, KASAN Native, KCSAN, PREEMPT_RT lockdep, startup, and
+       disassembly.
+   * - Program allocation, IDR and fd publication, and file operations
+     - C ``bpf_prog_alloc()``, ``bpf_prog_alloc_id()``,
+       ``bpf_prog_free_id()``, ``bpf_prog_new_fd()``,
+       ``bpf_prog_get_fd_by_id()``, ``bpf_prog_fops``, and
+       ``bpf_prog_get_type_path()``
+     - Allocation, serial allocation and retirement, fd creation, inode path
+       lookup, and the vtable ABI are publication boundaries outside the
+       selected reference state machines. Rust calls their narrow operations
+       but owns reference acquisition, fd admission, lookup locking, iterator
+       retry, and final unreference.
+     - invalid fd, wrong program type, offload rejection, dead-ID retry,
+       publication and removal, final release, KASAN Native, KCSAN, and
+       PREEMPT_RT lockdep.
+   * - Runtime selection, JIT, and external resource teardown
+     - Retained C operations, 75 ``rust_helper_bpf_prog_*`` helpers, and
+       ``bpf_prog_select_runtime()``
+     - Helpers retain atomics, spinlocks, fd/file handles, IDR operations,
+       workqueue, RCU and tasks-RCU scheduling, diagnostic observation, and
+       destruction of kallsyms, line-info, kfunc, context, map, BTF, module,
+       security, user, perf, cgroup, struct-ops, device, stream, callchain,
+       trampoline, multi-function JIT, auxiliary, per-CPU, and allocation
+       state. Rust owns the order, selection, and rollback decisions.
+     - normal and IRQ-disabled final put, sleepable and trampoline RCU
+       selection, child and free-only release, all 19 entry gates and four
+       rollback gates, trace ordering, strict frames, and all eight build
+       classes.
+   * - Complete C fallback, C-only bodies, export metadata, controls, and
+       isolation
+     - Complete C bodies, seven GPL-only exports, two retained GPL-only
+       exports, one retained ordinary export, twelve internal entries, 75
+       helpers, five Rust controls, and one KUnit C bridge
+     - C retains complete implementations and original export declarations.
+       The internal entries, every helper, every Rust control, and the KUnit
+       bridge remain unexported. Fallback, non-direct KASAN, and C-only retain
+       complete behavior with no native helper or control.
+     - eight formal builds, four auxiliary builds, focused and fallback KUnit,
+       four adjacent suites, 16 startup checks, strict frames, object audits,
+       export checks, and 36 external-module probes.
+
+Risk: A reference or admission defect can race zero-to-one acquisition,
+return a dead program, leak an fd handle, bypass type or offload admission, or
+drop a live reference. A lookup defect can retain the IDR lock, stop on a dead
+entry, or return without a reference. A final-put or free defect can lose
+hardirq deferral, select the wrong grace-period mode, release protected
+metadata before protected readers finish, invert unload observation and ID
+retirement, release destination, token, map, BTF, trampoline, JIT, auxiliary,
+or per-CPU state too early, or free a live program. A boundary defect can
+change an export class, expose a private symbol, retain a C tail-call adapter,
+move owned policy into C, or leave Fallback incomplete.
+
+Exit condition: Remove a row when Rust can own its layout projection,
+primitive, or policy without changing ordering or lifetime ownership. This
+package exits only when Native, KASAN Native, KCSAN, PREEMPT_RT, and
+Production directly define all nineteen entries, retain exactly 75 helpers,
+preserve the seven GPL-only lifecycle exports, one retained ordinary export,
+and two retained GPL-only exports, keep twelve internal entries unexported,
+retain complete Fallback, non-direct KASAN, and C-only implementations, and
+pass the focused, fallback, adjacent, failure, startup, strict-frame,
+external-module, lint, documentation, and package gates.

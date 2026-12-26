@@ -4993,6 +4993,37 @@ rust_non_gpl_exports += \
 rust_c_gpl_exports += \
 	key_set_timeout
 
+# Preserve the module-restricted GPL metadata of native BPF program
+# reference entries.
+rust_c_gpl_exports += \
+	bpf_prog_add \
+	bpf_prog_sub \
+	bpf_prog_inc \
+	bpf_prog_inc_not_zero \
+	bpf_prog_get_type_dev \
+	bpf_prog_put \
+	bpf_prog_free
+
+# Keep internal native BPF program entries and test controls unexported.
+rust_unexported_symbols += \
+	bpf_prog_get \
+	bpf_prog_get_ok \
+	bpf_prog_get_curr_or_next \
+	bpf_prog_by_id \
+	bpf_prog_release \
+	__bpf_prog_put \
+	__bpf_prog_put_noref \
+	__bpf_prog_put_rcu \
+	__bpf_prog_put_rcu_tasks \
+	bpf_prog_put_deferred \
+	bpf_prog_free_deferred \
+	__bpf_prog_free \
+	rust_bpf_prog_ref_state_test_reset \
+	rust_bpf_prog_ref_state_test_count \
+	rust_bpf_prog_ref_state_test_failure_count \
+	rust_bpf_prog_ref_state_test_fail_next \
+	rust_bpf_prog_ref_state_test_simulate_failure
+
 # Keep the final GC entry and test controls unexported.
 rust_unexported_symbols += \
 	key_gc_unused_keys \

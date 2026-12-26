@@ -397,6 +397,8 @@ mod epoll_watch;
 mod usermode_helper_state;
 #[cfg(CONFIG_RUST_KEY_LIFECYCLE_STATE)]
 mod key_lifecycle_state;
+#[cfg(CONFIG_RUST_BPF_PROG_REF_STATE)]
+mod bpf_prog_ref_state;
 #[cfg(CONFIG_RUST_ITIMER)]
 mod itimer_core;
 #[cfg(CONFIG_RUST_TIMERFD_STATE)]

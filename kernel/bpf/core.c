@@ -25,6 +25,7 @@
 #include <linux/vmalloc.h>
 #include <linux/prandom.h>
 #include <linux/bpf.h>
+#include <linux/bpf-prog-ref-state-rust.h>
 #include <linux/btf.h>
 #include <linux/hex.h>
 #include <linux/objtool.h>
@@ -286,6 +287,7 @@ struct bpf_prog *bpf_prog_realloc(struct bpf_prog *fp_old, unsigned int size,
 	return fp;
 }
 
+#ifndef CONFIG_RUST_BPF_PROG_REF_STATE
 void __bpf_prog_free(struct bpf_prog *fp)
 {
 	if (fp->aux) {
@@ -299,6 +301,7 @@ void __bpf_prog_free(struct bpf_prog *fp)
 	free_percpu(fp->active);
 	vfree(fp);
 }
+#endif /* !CONFIG_RUST_BPF_PROG_REF_STATE */
 
 int bpf_prog_calc_tag(struct bpf_prog *fp)
 {
@@ -3073,6 +3076,7 @@ static void bpf_free_used_btfs(struct bpf_prog_aux *aux)
 	kfree(aux->used_btfs);
 }
 
+#ifndef CONFIG_RUST_BPF_PROG_REF_STATE
 static void bpf_prog_free_deferred(struct work_struct *work)
 {
 	struct bpf_prog_aux *aux;
@@ -3113,7 +3117,9 @@ static void bpf_prog_free_deferred(struct work_struct *work)
 		bpf_jit_free(aux->prog);
 	}
 }
+#endif /* !CONFIG_RUST_BPF_PROG_REF_STATE */
 
+#ifndef CONFIG_RUST_BPF_PROG_REF_STATE
 void bpf_prog_free(struct bpf_prog *fp)
 {
 	struct bpf_prog_aux *aux = fp->aux;
@@ -3124,6 +3130,7 @@ void bpf_prog_free(struct bpf_prog *fp)
 	INIT_WORK(&aux->work, bpf_prog_free_deferred);
 	schedule_work(&aux->work);
 }
+#endif /* !CONFIG_RUST_BPF_PROG_REF_STATE */
 EXPORT_SYMBOL_GPL(bpf_prog_free);
 
 /* RNG for unprivileged user space with separated state from prandom_u32(). */
@@ -3602,3 +3609,17 @@ struct bpf_prog *bpf_prog_find_from_stack(void)
 }
 
 #endif
+
+#ifdef CONFIG_RUST_BPF_PROG_REF_STATE
+
+void rust_helper_bpf_prog_free_used_maps(struct bpf_prog_aux *aux)
+{
+	bpf_free_used_maps(aux);
+}
+
+void rust_helper_bpf_prog_free_used_btfs(struct bpf_prog_aux *aux)
+{
+	bpf_free_used_btfs(aux);
+}
+
+#endif /* CONFIG_RUST_BPF_PROG_REF_STATE */

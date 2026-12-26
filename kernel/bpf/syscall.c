@@ -3,6 +3,7 @@
  */
 #include <crypto/sha2.h>
 #include <linux/bpf.h>
+#include <linux/bpf-prog-ref-state-rust.h>
 #include <linux/bpf-cgroup.h>
 #include <linux/bpf_trace.h>
 #include <linux/bpf_lirc.h>
@@ -2437,6 +2438,7 @@ void bpf_prog_free_id(struct bpf_prog *prog)
 	spin_unlock_irqrestore(&prog_idr_lock, flags);
 }
 
+#ifndef CONFIG_RUST_BPF_PROG_REF_STATE
 static void __bpf_prog_put_rcu(struct rcu_head *rcu)
 {
 	struct bpf_prog_aux *aux = container_of(rcu, struct bpf_prog_aux, rcu);
@@ -2500,7 +2502,7 @@ static void bpf_prog_put_deferred(struct work_struct *work)
 	__bpf_prog_put_noref(prog, true);
 }
 
-static void __bpf_prog_put(struct bpf_prog *prog)
+static noinline void __bpf_prog_put(struct bpf_prog *prog)
 {
 	struct bpf_prog_aux *aux = prog->aux;
 
@@ -2518,8 +2520,10 @@ void bpf_prog_put(struct bpf_prog *prog)
 {
 	__bpf_prog_put(prog);
 }
+#endif /* !CONFIG_RUST_BPF_PROG_REF_STATE */
 EXPORT_SYMBOL_GPL(bpf_prog_put);
 
+#ifndef CONFIG_RUST_BPF_PROG_REF_STATE
 static int bpf_prog_release(struct inode *inode, struct file *filp)
 {
 	struct bpf_prog *prog = filp->private_data;
@@ -2527,6 +2531,7 @@ static int bpf_prog_release(struct inode *inode, struct file *filp)
 	bpf_prog_put(prog);
 	return 0;
 }
+#endif /* !CONFIG_RUST_BPF_PROG_REF_STATE */
 
 struct bpf_prog_kstats {
 	u64 nsecs;
@@ -2627,12 +2632,15 @@ int bpf_prog_new_fd(struct bpf_prog *prog)
 				O_RDWR | O_CLOEXEC);
 }
 
+#ifndef CONFIG_RUST_BPF_PROG_REF_STATE
 void bpf_prog_add(struct bpf_prog *prog, int i)
 {
 	atomic64_add(i, &prog->aux->refcnt);
 }
+#endif /* !CONFIG_RUST_BPF_PROG_REF_STATE */
 EXPORT_SYMBOL_GPL(bpf_prog_add);
 
+#ifndef CONFIG_RUST_BPF_PROG_REF_STATE
 void bpf_prog_sub(struct bpf_prog *prog, int i)
 {
 	/* Only to be used for undoing previous bpf_prog_add() in some
@@ -2642,14 +2650,18 @@ void bpf_prog_sub(struct bpf_prog *prog, int i)
 	 */
 	WARN_ON(atomic64_sub_return(i, &prog->aux->refcnt) == 0);
 }
+#endif /* !CONFIG_RUST_BPF_PROG_REF_STATE */
 EXPORT_SYMBOL_GPL(bpf_prog_sub);
 
+#ifndef CONFIG_RUST_BPF_PROG_REF_STATE
 void bpf_prog_inc(struct bpf_prog *prog)
 {
 	atomic64_inc(&prog->aux->refcnt);
 }
+#endif /* !CONFIG_RUST_BPF_PROG_REF_STATE */
 EXPORT_SYMBOL_GPL(bpf_prog_inc);
 
+#ifndef CONFIG_RUST_BPF_PROG_REF_STATE
 /* prog_idr_lock should have been held */
 struct bpf_prog *bpf_prog_inc_not_zero(struct bpf_prog *prog)
 {
@@ -2662,8 +2674,10 @@ struct bpf_prog *bpf_prog_inc_not_zero(struct bpf_prog *prog)
 
 	return prog;
 }
+#endif /* !CONFIG_RUST_BPF_PROG_REF_STATE */
 EXPORT_SYMBOL_GPL(bpf_prog_inc_not_zero);
 
+#ifndef CONFIG_RUST_BPF_PROG_REF_STATE
 bool bpf_prog_get_ok(struct bpf_prog *prog,
 			    enum bpf_prog_type *attach_type, bool attach_drv)
 {
@@ -2708,6 +2722,7 @@ struct bpf_prog *bpf_prog_get_type_dev(u32 ufd, enum bpf_prog_type type,
 {
 	return __bpf_prog_get(ufd, &type, attach_drv);
 }
+#endif /* !CONFIG_RUST_BPF_PROG_REF_STATE */
 EXPORT_SYMBOL_GPL(bpf_prog_get_type_dev);
 
 /* Initially all BPF programs could be loaded w/o specifying
@@ -4871,6 +4886,7 @@ again:
 	return map;
 }
 
+#ifndef CONFIG_RUST_BPF_PROG_REF_STATE
 struct bpf_prog *bpf_prog_get_curr_or_next(u32 *id)
 {
 	struct bpf_prog *prog;
@@ -4889,9 +4905,11 @@ again:
 
 	return prog;
 }
+#endif /* !CONFIG_RUST_BPF_PROG_REF_STATE */
 
 #define BPF_PROG_GET_FD_BY_ID_LAST_FIELD prog_id
 
+#ifndef CONFIG_RUST_BPF_PROG_REF_STATE
 struct bpf_prog *bpf_prog_by_id(u32 id)
 {
 	struct bpf_prog *prog;
@@ -4908,6 +4926,7 @@ struct bpf_prog *bpf_prog_by_id(u32 id)
 	spin_unlock_bh(&prog_idr_lock);
 	return prog;
 }
+#endif /* !CONFIG_RUST_BPF_PROG_REF_STATE */
 
 static int bpf_prog_get_fd_by_id(const union bpf_attr *attr)
 {
@@ -6758,3 +6777,408 @@ static int __init bpf_syscall_sysctl_init(void)
 }
 late_initcall(bpf_syscall_sysctl_init);
 #endif /* CONFIG_SYSCTL */
+
+#ifdef CONFIG_RUST_BPF_PROG_REF_STATE
+
+int rust_helper_bpf_prog_fd_get(u32 fd, struct rust_bpf_prog_fd_handle *handle)
+{
+	struct fd f = fdget(fd);
+
+	handle->word = f.word;
+	return 0;
+}
+
+void rust_helper_bpf_prog_fd_put(struct rust_bpf_prog_fd_handle *handle)
+{
+	struct fd f = { .word = handle->word };
+
+	fdput(f);
+}
+
+bool rust_helper_bpf_prog_fd_empty(const struct rust_bpf_prog_fd_handle *handle)
+{
+	struct fd f = { .word = handle->word };
+
+	return fd_empty(f);
+}
+
+bool rust_helper_bpf_prog_file_is_prog(
+	const struct rust_bpf_prog_fd_handle *handle)
+{
+	struct fd f = { .word = handle->word };
+
+	return fd_file(f)->f_op == &bpf_prog_fops;
+}
+
+struct bpf_prog *
+rust_helper_bpf_prog_file_private(const struct rust_bpf_prog_fd_handle *handle)
+{
+	struct fd f = { .word = handle->word };
+
+	return fd_file(f)->private_data;
+}
+
+struct bpf_prog *rust_helper_bpf_prog_from_error(long error)
+{
+	return ERR_PTR(error);
+}
+
+bool rust_helper_bpf_prog_is_error(const struct bpf_prog *prog)
+{
+	return IS_ERR(prog);
+}
+
+void rust_helper_bpf_prog_lock_idr(void)
+{
+	spin_lock_bh(&prog_idr_lock);
+}
+
+void rust_helper_bpf_prog_unlock_idr(void)
+{
+	spin_unlock_bh(&prog_idr_lock);
+}
+
+struct bpf_prog *rust_helper_bpf_prog_idr_get_next(u32 *id)
+{
+	return idr_get_next(&prog_idr, id);
+}
+
+struct bpf_prog *rust_helper_bpf_prog_idr_find(u32 id)
+{
+	return idr_find(&prog_idr, id);
+}
+
+void rust_helper_bpf_prog_ref_add(struct bpf_prog *prog, s64 value)
+{
+	atomic64_add(value, &prog->aux->refcnt);
+}
+
+s64 rust_helper_bpf_prog_ref_sub_return(struct bpf_prog *prog, s64 value)
+{
+	return atomic64_sub_return(value, &prog->aux->refcnt);
+}
+
+void rust_helper_bpf_prog_ref_inc(struct bpf_prog *prog)
+{
+	atomic64_inc(&prog->aux->refcnt);
+}
+
+s64 rust_helper_bpf_prog_ref_fetch_add_unless(struct bpf_prog *prog, s64 value,
+					      s64 unless)
+{
+	return atomic64_fetch_add_unless(&prog->aux->refcnt, value, unless);
+}
+
+bool rust_helper_bpf_prog_ref_dec_and_test(struct bpf_prog *prog)
+{
+	return atomic64_dec_and_test(&prog->aux->refcnt);
+}
+
+struct bpf_prog_aux *rust_helper_bpf_prog_aux(const struct bpf_prog *prog)
+{
+	return prog->aux;
+}
+
+struct bpf_prog *rust_helper_bpf_prog_aux_prog(const struct bpf_prog_aux *aux)
+{
+	return aux->prog;
+}
+
+struct bpf_prog_aux *
+rust_helper_bpf_prog_work_aux(const struct work_struct *work)
+{
+	return container_of(work, struct bpf_prog_aux, work);
+}
+
+struct bpf_prog_aux *rust_helper_bpf_prog_rcu_aux(const struct rcu_head *rcu)
+{
+	return container_of(rcu, struct bpf_prog_aux, rcu);
+}
+
+struct work_struct *rust_helper_bpf_prog_aux_work(struct bpf_prog_aux *aux)
+{
+	return &aux->work;
+}
+
+enum bpf_prog_type rust_helper_bpf_prog_type(const struct bpf_prog *prog)
+{
+	return prog->type;
+}
+
+bool rust_helper_bpf_prog_is_offloaded(const struct bpf_prog_aux *aux)
+{
+	return bpf_prog_is_offloaded(aux);
+}
+
+bool rust_helper_bpf_prog_sleepable(const struct bpf_prog *prog)
+{
+	return prog->sleepable;
+}
+
+bool rust_helper_bpf_prog_tramp_linked(const struct bpf_prog_aux *aux)
+{
+	return aux->tramp_linked;
+}
+
+struct bpf_prog *rust_helper_bpf_prog_dst(const struct bpf_prog_aux *aux)
+{
+	return aux->dst_prog;
+}
+
+bool rust_helper_bpf_prog_in_hardirq(void)
+{
+	return in_hardirq() || irqs_disabled();
+}
+
+void rust_helper_bpf_prog_warn(bool condition)
+{
+	WARN_ON(condition);
+}
+
+void rust_helper_bpf_prog_init_work(struct work_struct *work, work_func_t func)
+{
+	INIT_WORK(work, func);
+}
+
+bool rust_helper_bpf_prog_schedule_work(struct work_struct *work)
+{
+	return schedule_work(work);
+}
+
+void rust_helper_bpf_prog_call_rcu(struct bpf_prog_aux *aux,
+				   rcu_callback_t func)
+{
+	call_rcu(&aux->rcu, func);
+}
+
+void rust_helper_bpf_prog_call_rcu_tasks(struct bpf_prog_aux *aux,
+					 rcu_callback_t func)
+{
+	call_rcu_tasks(&aux->rcu, func);
+}
+
+void rust_helper_bpf_prog_call_rcu_tasks_trace(struct bpf_prog_aux *aux,
+					       rcu_callback_t func)
+{
+	call_rcu_tasks_trace(&aux->rcu, func);
+}
+
+void rust_helper_bpf_prog_unload_perf(struct bpf_prog *prog)
+{
+#ifdef CONFIG_PERF_EVENTS
+	perf_event_bpf_event(prog, PERF_BPF_EVENT_PROG_UNLOAD, 0);
+#endif
+}
+
+void rust_helper_bpf_prog_audit_unload(struct bpf_prog *prog)
+{
+	bpf_audit_prog(prog, BPF_AUDIT_UNLOAD);
+}
+
+void rust_helper_bpf_prog_remove_id(struct bpf_prog *prog)
+{
+	bpf_prog_free_id(prog);
+}
+
+void rust_helper_bpf_prog_kallsyms_del_all(struct bpf_prog *prog)
+{
+	bpf_prog_kallsyms_del_all(prog);
+}
+
+void rust_helper_bpf_prog_btf_put(struct bpf_prog_aux *aux)
+{
+	btf_put(aux->btf);
+}
+
+void rust_helper_bpf_prog_module_put(struct bpf_prog_aux *aux)
+{
+	module_put(aux->mod);
+}
+
+void rust_helper_bpf_prog_free_jited_linfo(struct bpf_prog_aux *aux)
+{
+	kvfree(aux->jited_linfo);
+}
+
+void rust_helper_bpf_prog_free_linfo(struct bpf_prog_aux *aux)
+{
+	kvfree(aux->linfo);
+}
+
+void rust_helper_bpf_prog_free_kfunc_tab(struct bpf_prog_aux *aux)
+{
+	kfree(aux->kfunc_tab);
+}
+
+void rust_helper_bpf_prog_free_ctx_arg(struct bpf_prog_aux *aux)
+{
+	kfree(aux->ctx_arg_info);
+}
+
+void rust_helper_bpf_prog_attach_btf_put(struct bpf_prog_aux *aux)
+{
+	if (aux->attach_btf)
+		btf_put(aux->attach_btf);
+}
+
+void rust_helper_bpf_prog_free_func_info(struct bpf_prog_aux *aux)
+{
+	kvfree(aux->func_info);
+}
+
+void rust_helper_bpf_prog_free_func_info_aux(struct bpf_prog_aux *aux)
+{
+	kfree(aux->func_info_aux);
+}
+
+void rust_helper_bpf_prog_free_user(struct bpf_prog_aux *aux)
+{
+	free_uid(aux->user);
+}
+
+void rust_helper_bpf_prog_security_free(struct bpf_prog *prog)
+{
+	security_bpf_prog_free(prog);
+}
+
+void rust_helper_bpf_prog_token_put(struct bpf_prog_aux *aux)
+{
+	bpf_token_put(aux->token);
+}
+
+void rust_helper_bpf_prog_free_kfunc_btf_tab(struct bpf_prog_aux *aux)
+{
+	bpf_free_kfunc_btf_tab(aux->kfunc_btf_tab);
+}
+
+void rust_helper_bpf_prog_stream_free(struct bpf_prog *prog)
+{
+	bpf_prog_stream_free(prog);
+}
+
+int rust_helper_bpf_prog_cgroup_atype(const struct bpf_prog_aux *aux)
+{
+	return aux->cgroup_atype;
+}
+
+void rust_helper_bpf_prog_cgroup_atype_put(int type)
+{
+	bpf_cgroup_atype_put(type);
+}
+
+void rust_helper_bpf_prog_disassoc_struct_ops(struct bpf_prog *prog)
+{
+	bpf_prog_disassoc_struct_ops(prog);
+}
+
+bool rust_helper_bpf_prog_is_dev_bound(const struct bpf_prog_aux *aux)
+{
+	return bpf_prog_is_dev_bound(aux);
+}
+
+void rust_helper_bpf_prog_dev_bound_destroy(struct bpf_prog *prog)
+{
+	bpf_prog_dev_bound_destroy(prog);
+}
+
+bool rust_helper_bpf_prog_has_callchain(const struct bpf_prog *prog)
+{
+	return prog->has_callchain_buf;
+}
+
+void rust_helper_bpf_prog_put_callchain(void)
+{
+#ifdef CONFIG_PERF_EVENTS
+	put_callchain_buffers();
+#endif
+}
+
+struct bpf_trampoline *
+rust_helper_bpf_prog_dst_trampoline(const struct bpf_prog_aux *aux)
+{
+	return aux->dst_trampoline;
+}
+
+void rust_helper_bpf_prog_trampoline_put(struct bpf_trampoline *tramp)
+{
+	bpf_trampoline_put(tramp);
+}
+
+u32 rust_helper_bpf_prog_real_func_cnt(const struct bpf_prog_aux *aux)
+{
+	return aux->real_func_cnt;
+}
+
+struct bpf_prog *rust_helper_bpf_prog_func_at(const struct bpf_prog_aux *aux,
+					      u32 index)
+{
+	return aux->func[index];
+}
+
+void rust_helper_bpf_prog_clear_poke_tab(struct bpf_prog *prog)
+{
+	prog->aux->poke_tab = NULL;
+}
+
+void rust_helper_bpf_prog_jit_free(struct bpf_prog *prog)
+{
+	bpf_jit_free(prog);
+}
+
+void rust_helper_bpf_prog_free_func_array(struct bpf_prog_aux *aux)
+{
+	kfree(aux->func);
+}
+
+void rust_helper_bpf_prog_unlock_free(struct bpf_prog *prog)
+{
+	bpf_prog_unlock_free(prog);
+}
+
+bool rust_helper_bpf_prog_has_aux(const struct bpf_prog *prog)
+{
+	return prog->aux;
+}
+
+void rust_helper_bpf_prog_destroy_aux_mutexes(struct bpf_prog_aux *aux)
+{
+	mutex_destroy(&aux->used_maps_mutex);
+	mutex_destroy(&aux->dst_mutex);
+	mutex_destroy(&aux->st_ops_assoc_mutex);
+}
+
+void rust_helper_bpf_prog_free_poke_tab(struct bpf_prog_aux *aux)
+{
+	kfree(aux->poke_tab);
+}
+
+void rust_helper_bpf_prog_free_aux(struct bpf_prog_aux *aux)
+{
+	kfree(aux);
+}
+
+void rust_helper_bpf_prog_free_stats(struct bpf_prog *prog)
+{
+	free_percpu(prog->stats);
+}
+
+void rust_helper_bpf_prog_free_active(struct bpf_prog *prog)
+{
+	free_percpu(prog->active);
+}
+
+void rust_helper_bpf_prog_vfree(struct bpf_prog *prog)
+{
+	vfree(prog);
+}
+
+#endif /* CONFIG_RUST_BPF_PROG_REF_STATE */
+
+#if defined(CONFIG_BPF_SYSCALL) && defined(CONFIG_BPF_PROG_REF_STATE_KUNIT_TEST)
+
+int bpf_prog_ref_state_test_publish_id(struct bpf_prog *prog)
+{
+	return bpf_prog_alloc_id(prog);
+}
+
+#endif /* CONFIG_BPF_SYSCALL && CONFIG_BPF_PROG_REF_STATE_KUNIT_TEST */

@@ -4150,6 +4150,27 @@ config RUST_KEY_LIFECYCLE_STATE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_BPF_PROG_REF_STATE
+	bool "Rust implementation of BPF program reference state"
+	depends on RUST && BPF_SYSCALL
+	default y
+	help
+	  Use Rust to directly define BPF program reference arithmetic,
+	  conditional reference acquisition, fd and type admission, ID lookup,
+	  final put, RCU and work callbacks, exported program free, and final
+	  allocation release.
+
+	  Rust owns zero-to-one admission, final decrement, hardirq deferral,
+	  RCU grace-period selection, fd and attachment policy, iterator retry,
+	  deferred-work order, and final cleanup order.
+
+	  C retains program, auxiliary, and callback layouts, allocation, IDR
+	  and fd publication, JIT, map, BTF, module, security, workqueue, RCU,
+	  diagnostics, and the complete fallback.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_IRQ_EVENT
 	bool "Rust implementation of IRQ event dispatch"
 	depends on RUST
