@@ -24679,6 +24679,7 @@ F:	Documentation/rust/native-eventpoll-ready-list.rst
 F:	Documentation/rust/native-wave7-audit-rule-state.rst
 F:	Documentation/rust/native-wave7-bpf-map-lifecycle-state.rst
 F:	Documentation/rust/native-wave7-bpf-program-ref-state.rst
+F:	Documentation/rust/native-wave7-crypto-transform-state.rst
 F:	Documentation/rust/native-wave7-epoll-watch-state.rst
 F:	Documentation/rust/native-wave7-io-uring-submission-state.rst
 F:	Documentation/rust/native-wave7-key-lifecycle-state.rst
@@ -24889,6 +24890,7 @@ F:	include/linux/bio-split-state-rust.h
 F:	include/linux/bio-vector-state-rust.h
 F:	include/linux/bpf-map-lifecycle-rust.h
 F:	include/linux/bpf-prog-ref-state-rust.h
+F:	include/linux/crypto-transform-state-rust.h
 F:	include/linux/io-uring-submission-state-rust.h
 F:	include/linux/netlink-port-state-rust.h
 F:	include/linux/perf-context-state-rust.h

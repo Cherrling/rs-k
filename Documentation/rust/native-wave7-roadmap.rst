@@ -480,7 +480,10 @@ Its evidence is recorded in :doc:`native-wave7-io-uring-submission-state`.
 ``perf-context-state`` is complete.
 Its evidence is recorded in :doc:`native-wave7-perf-context-state`.
 
-The next optional package is ``crypto-transform-state``.
+``crypto-transform-state`` is complete.
+Its evidence is recorded in :doc:`native-wave7-crypto-transform-state`.
+
+All ten optional packages are complete.
 
 1. ``epoll-watch-state``.
 2. ``usermode-helper-state``.
@@ -509,4 +512,5 @@ present on both ``master`` and ``rs``.
 
 The Wave 7 mandatory objective is complete.
 The final report is recorded in :doc:`native-wave7-final-report`.
-The optional package sequence may start with ``epoll-watch-state``.
+The optional package sequence completed all ten packages ending with
+``crypto-transform-state``.

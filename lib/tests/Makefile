@@ -318,6 +318,8 @@ obj-$(CONFIG_GENRADIX_KUNIT_TEST) += genradix_kunit.o
 obj-$(CONFIG_GLOB_KUNIT_TEST) += glob_kunit.o
 obj-$(CONFIG_HASHTABLE_KUNIT_TEST) += hashtable_test.o
 obj-$(CONFIG_HASH_KUNIT_TEST) += test_hash.o
+obj-$(CONFIG_CRYPTO_TRANSFORM_STATE_KUNIT_TEST) += \
+	test_crypto_transform_state.o
 obj-$(CONFIG_XARRAY_LOAD_KUNIT_TEST) += xarray_rust_kunit.o
 obj-$(CONFIG_XARRAY_NOMEM_KUNIT_TEST) += xarray_nomem_kunit.o
 obj-$(CONFIG_XARRAY_FIND_KUNIT_TEST) += xarray_find_kunit.o

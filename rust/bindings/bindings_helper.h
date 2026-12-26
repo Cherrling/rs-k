@@ -34,6 +34,9 @@
 #ifdef CONFIG_RUST_CGROUP_TASK_MIGRATION_STATE
 #include "../../kernel/cgroup/cgroup-internal.h"
 #endif
+#ifdef CONFIG_RUST_CRYPTO_TRANSFORM_STATE
+#include "../../crypto/internal.h"
+#endif
 
 #include <linux/acpi.h>
 #include <linux/address-space-state-rust.h>
@@ -158,6 +161,7 @@
 #include <linux/cma-area-state-rust.h>
 #include <linux/closure-rust.h>
 #include <linux/completion.h>
+#include <linux/crypto-transform-state-rust.h>
 #include <linux/completion-rust.h>
 #include <linux/complete-signal-rust.h>
 #include <linux/configfs.h>

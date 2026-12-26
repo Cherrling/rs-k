@@ -16462,6 +16462,66 @@ Native performance-event context state
   expose a private symbol, retain a C tail-call adapter, move owned policy into
   C, or leave Fallback incomplete.
 
+Native crypto transform state
+-----------------------------
+
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-wave7-crypto-transform-state`.
+
+  Rust directly defines seven GPL-only crypto transform production entries.
+  Rust owns transform sizing and allocation, embedded transform placement,
+  frontend and optional algorithm initialization selection, failure exit
+  ordering, named lookup retry and fatal-signal handling, spawn reference
+  acquisition and flag validation, dying-algorithm publication, algorithm and
+  module reference transfer, and final sensitive release. C retains shared
+  algorithm, frontend, transform, and spawn layouts; error-pointer,
+  fatal-signal, allocator, and sensitive-release primitives; context and exit
+  sizing; read-locked spawn lookup; algorithm registry, lookup, module loading,
+  registration, per-type frontends, and complete fallback implementations.
+  This package adds 11 narrow helpers and four Rust KUnit controls.
+
+  Native, KASAN Native, KCSAN, PREEMPT_RT, and Production Rust objects define
+  all seven production entries. Their C objects define none of those entries
+  and retain exactly 11 helpers. Fallback, non-direct KASAN, and C-only retain
+  all seven complete C production bodies with no helper, Rust control, or
+  package Rust definition. C-only has no Rust migration object. The
+  production definitions retain their GPL-only classes, while the helpers and
+  controls remain unexported. Existing algorithm lookup, registration, module
+  reference, spawn, and destruction exports retain their exact signatures and
+  classes.
+
+  Eight formal and four auxiliary final ``LLVM=1 W=1`` builds pass without
+  compiler diagnostics. Native, KASAN Native, KCSAN, and PREEMPT_RT with
+  lockdep pass seven cases at SMP4 and six plus one expected skip at SMP1.
+  Auxiliary Fallback-test, C-only-test, and KASAN-test pass five cases at SMP4
+  and four plus one expected skip at SMP1. The exact failure selector passes on
+  SMP1 and SMP4, the adjacent frozen ``hash`` suite passes two cases at both
+  CPU counts, and all 16 startup checks reach only the expected missing-root
+  panic. All 34 runtime logs are free of warnings and sanitizer or lockdep
+  diagnostics.
+
+  KASAN, KASAN Native, and KASAN-test pass strict 2048-byte frame checks for 11
+  object instances and byte-identical default restoration. The object audit
+  confirms 56 entry instances with 4115 instructions, 55 helper instances with
+  719 instructions, 16 Rust controls with 181 instructions, and four focused
+  KUnit objects with 17990 instructions. Twenty-four external-module probes
+  reject both licenses for 11 helpers and four controls and preserve all seven
+  GPL-only entries plus ten retained GPL-only exports. The helper/adapter
+  audit confirms zero public C tail-call adapters and the expected ``+980/-0``
+  C-side change. Clippy, Rustdoc, focused Sphinx, changed-hunk clang-format,
+  strict checkpatch, ``git diff --check``, commit-email checkpatch, and seven
+  negative package gates pass.
+
+  Risk: An algorithm or module reference defect can leak, double-release, or
+  publish a dead spawn reference. A callback-order defect can invoke the wrong
+  frontend or algorithm exit, skip rollback, mark a retryable result dying, or
+  return a misencoded error pointer. A layout or allocation defect can
+  misplace or under-size the embedded transform, use the wrong NUMA node,
+  retain sensitive data, or make direct Rust and C fallback behavior
+  inconsistent. A boundary defect can expose a private symbol, retain a public
+  C tail-call adapter, or move owned lifecycle policy into C.
+
 Pending inventory
 -----------------
 

@@ -21,6 +21,7 @@
 #include <linux/slab.h>
 #include <linux/string.h>
 #include <linux/completion.h>
+#include <linux/crypto-transform-state-rust.h>
 #include "internal.h"
 
 LIST_HEAD(crypto_alg_list);
@@ -368,6 +369,7 @@ struct crypto_alg *crypto_alg_mod_lookup(const char *name, u32 type, u32 mask)
 }
 EXPORT_SYMBOL_GPL(crypto_alg_mod_lookup);
 
+#ifndef CONFIG_RUST_CRYPTO_TRANSFORM_STATE
 static void crypto_exit_ops(struct crypto_tfm *tfm)
 {
 	const struct crypto_type *type = tfm->__crt_alg->cra_type;
@@ -396,6 +398,79 @@ static unsigned int crypto_ctxsize(struct crypto_alg *alg, u32 type, u32 mask)
 
 	return len;
 }
+#endif /* !CONFIG_RUST_CRYPTO_TRANSFORM_STATE */
+
+#ifdef CONFIG_RUST_CRYPTO_TRANSFORM_STATE
+noinline void *rust_helper_crypto_error_ptr(int error)
+{
+	return ERR_PTR(error);
+}
+
+noinline bool rust_helper_crypto_is_error(const void *ptr)
+{
+	return IS_ERR(ptr);
+}
+
+noinline int rust_helper_crypto_error_value(const void *ptr)
+{
+	return PTR_ERR(ptr);
+}
+
+noinline bool rust_helper_crypto_fatal_signal_pending(void)
+{
+	return fatal_signal_pending(current);
+}
+
+noinline void *rust_helper_crypto_alloc(size_t size)
+{
+	return kzalloc(size, GFP_KERNEL);
+}
+
+noinline void *rust_helper_crypto_alloc_node(size_t size, int node)
+{
+	return kzalloc_node(size, GFP_KERNEL, node);
+}
+
+noinline void rust_helper_crypto_free(void *mem)
+{
+	kfree(mem);
+}
+
+noinline void rust_helper_crypto_free_sensitive(void *mem)
+{
+	kfree_sensitive(mem);
+}
+
+noinline void rust_helper_crypto_exit_ops(struct crypto_tfm *tfm)
+{
+	const struct crypto_type *type = tfm->__crt_alg->cra_type;
+
+	if (type && tfm->exit)
+		tfm->exit(tfm);
+}
+
+noinline unsigned int rust_helper_crypto_ctxsize(struct crypto_alg *alg,
+						 u32 type, u32 mask)
+{
+	const struct crypto_type *type_obj = alg->cra_type;
+	unsigned int len;
+
+	len = alg->cra_alignmask & ~(crypto_tfm_ctx_alignment() - 1);
+	if (type_obj)
+		return len + type_obj->ctxsize(alg, type, mask);
+
+	switch (alg->cra_flags & CRYPTO_ALG_TYPE_MASK) {
+	default:
+		BUG();
+
+	case CRYPTO_ALG_TYPE_CIPHER:
+		len += crypto_cipher_ctxsize(alg);
+		break;
+	}
+
+	return len;
+}
+#endif /* CONFIG_RUST_CRYPTO_TRANSFORM_STATE */
 
 void crypto_shoot_alg(struct crypto_alg *alg)
 {
@@ -405,6 +480,7 @@ void crypto_shoot_alg(struct crypto_alg *alg)
 }
 EXPORT_SYMBOL_GPL(crypto_shoot_alg);
 
+#ifndef CONFIG_RUST_CRYPTO_TRANSFORM_STATE
 struct crypto_tfm *__crypto_alloc_tfm(struct crypto_alg *alg, u32 type,
 				      u32 mask)
 {
@@ -434,6 +510,7 @@ out_err:
 out:
 	return tfm;
 }
+#endif /* !CONFIG_RUST_CRYPTO_TRANSFORM_STATE */
 EXPORT_SYMBOL_GPL(__crypto_alloc_tfm);
 
 /*
@@ -458,6 +535,7 @@ EXPORT_SYMBOL_GPL(__crypto_alloc_tfm);
  *
  *	In case of error the return value is an error pointer.
  */
+#ifndef CONFIG_RUST_CRYPTO_TRANSFORM_STATE
 struct crypto_tfm *crypto_alloc_base(const char *alg_name, u32 type, u32 mask)
 {
 	struct crypto_tfm *tfm;
@@ -490,8 +568,10 @@ err:
 
 	return ERR_PTR(err);
 }
+#endif /* !CONFIG_RUST_CRYPTO_TRANSFORM_STATE */
 EXPORT_SYMBOL_GPL(crypto_alloc_base);
 
+#ifndef CONFIG_RUST_CRYPTO_TRANSFORM_STATE
 void *crypto_create_tfm_node(struct crypto_alg *alg,
 			     const struct crypto_type *frontend,
 			     int node)
@@ -530,6 +610,7 @@ out_free_tfm:
 out:
 	return mem;
 }
+#endif /* !CONFIG_RUST_CRYPTO_TRANSFORM_STATE */
 EXPORT_SYMBOL_GPL(crypto_create_tfm_node);
 
 struct crypto_alg *crypto_find_alg(const char *alg_name,
@@ -570,6 +651,7 @@ EXPORT_SYMBOL_GPL(crypto_find_alg);
  *	In case of error the return value is an error pointer.
  */
 
+#ifndef CONFIG_RUST_CRYPTO_TRANSFORM_STATE
 void *crypto_alloc_tfm_node(const char *alg_name,
 		       const struct crypto_type *frontend, u32 type, u32 mask,
 		       int node)
@@ -604,6 +686,7 @@ err:
 
 	return ERR_PTR(err);
 }
+#endif /* !CONFIG_RUST_CRYPTO_TRANSFORM_STATE */
 EXPORT_SYMBOL_GPL(crypto_alloc_tfm_node);
 
 /*
@@ -614,6 +697,7 @@ EXPORT_SYMBOL_GPL(crypto_alloc_tfm_node);
  *	This function frees up the transform and any associated resources,
  *	then drops the refcount on the associated algorithm.
  */
+#ifndef CONFIG_RUST_CRYPTO_TRANSFORM_STATE
 void crypto_destroy_tfm(void *mem, struct crypto_tfm *tfm)
 {
 	struct crypto_alg *alg;
@@ -629,6 +713,7 @@ void crypto_destroy_tfm(void *mem, struct crypto_tfm *tfm)
 	crypto_mod_put(alg);
 	kfree_sensitive(mem);
 }
+#endif /* !CONFIG_RUST_CRYPTO_TRANSFORM_STATE */
 EXPORT_SYMBOL_GPL(crypto_destroy_tfm);
 
 int crypto_has_alg(const char *name, u32 type, u32 mask)

@@ -322,6 +322,7 @@ more details.
     native-wave7-netlink-port-state
     native-wave7-io-uring-submission-state
     native-wave7-perf-context-state
+    native-wave7-crypto-transform-state
     native-wave7-ipv4-route-lookup-state
     native-wave7-ipv6-route-lookup-state
     native-wave7-gro-aggregate-state

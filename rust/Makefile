@@ -5072,6 +5072,24 @@ rust_c_gpl_exports += \
 	bpf_prog_put \
 	bpf_prog_free
 
+# Preserve the module-restricted GPL metadata of native crypto transform
+# entries.
+rust_c_gpl_exports += \
+	__crypto_alloc_tfm \
+	crypto_alloc_base \
+	crypto_create_tfm_node \
+	crypto_alloc_tfm_node \
+	crypto_destroy_tfm \
+	crypto_spawn_tfm \
+	crypto_spawn_tfm2
+
+# Keep native crypto transform test controls unexported.
+rust_unexported_symbols += \
+	rust_crypto_transform_state_test_reset \
+	rust_crypto_transform_state_test_count \
+	rust_crypto_transform_state_test_failure_count \
+	rust_crypto_transform_state_test_fail_next
+
 # Keep internal native BPF program entries and test controls unexported.
 rust_unexported_symbols += \
 	bpf_prog_get \

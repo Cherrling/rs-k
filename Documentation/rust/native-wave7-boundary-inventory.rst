@@ -6956,3 +6956,103 @@ non-direct KASAN, and C-only implementations plus C-native RCU release, and
 pass the focused, failure,
 fallback, adjacent, startup, strict-frame, disassembly, external-module, lint,
 documentation, and package gates.
+
+Native crypto transform state
+-----------------------------
+
+:doc:`native-wave7-crypto-transform-state` directly defines seven GPL-only
+crypto transform entries. Rust owns transform allocation and sizing, embedded
+frontend placement, callback initialization and exit ordering, lookup retry
+and fatal-signal handling, spawn reference acquisition and flag validation,
+dying-algorithm publication, reference transfer, and final sensitive release.
+All seven definitions retain their original signatures and GPL-only classes.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - Algorithm, frontend, transform, and spawn layouts
+     - Shared C layouts in ``crypto/algapi.h``, ``include/linux/crypto.h``,
+       and ``crypto/internal.h``
+     - These structures cross translation units, contain embedded transform
+       prefixes, flexible aligned context storage, callback-visible flags, and
+       external-module ABI. Rust needs exact field and offset projection while
+       C retains the layout.
+     - Base and frontend lifecycle, direct entries, adjacent ``hash``, KASAN
+       Native, KCSAN, PREEMPT_RT lockdep, disassembly, and external-module
+       probes. Risk: an offset, flag, callback, or alignment drift can corrupt
+       a transform. Exit when a Rust layout abstraction owns the same ABI
+       without changing placement or context sizing.
+   * - Error-pointer, fatal-signal, allocator, and sensitive-release
+       primitives
+     - C ``ERR_PTR()``, ``IS_ERR()``, ``PTR_ERR()``,
+       ``fatal_signal_pending()``, ``kzalloc()``, ``kzalloc_node()``,
+       ``kfree()``, and ``kfree_sensitive()``
+     - These are kernel encoding, signal, allocator, NUMA, sanitizer,
+       clear-on-free, and final-release boundaries. Rust chooses every error,
+       retry, node, and release decision.
+     - Four injected allocation and initialization failures, error-pointer
+       return checks, recovery, KASAN, PREEMPT_RT lockdep, strict frames, and
+       disassembly. Risk: a wrong sign can create a positive pseudo-pointer,
+       apply the wrong node, leak storage, or retain sensitive context. Exit
+       when Rust exposes equivalent non-inline primitives and sanitizer
+       contracts.
+   * - Context sizing and frontend exit dispatch
+     - C ``rust_helper_crypto_ctxsize()`` and
+       ``rust_helper_crypto_exit_ops()`` in ``crypto/api.c``
+     - These operations dispatch retained frontend callbacks and cipher
+       context policy. They remain separate from Rust's allocation order,
+       embedded placement, and callback selection.
+     - Base and frontend lifecycle, exit-order recovery, ``-EAGAIN`` dying
+       publication, KASAN Native, KCSAN, and disassembly. Risk: an undersized
+       context or wrong exit owner can corrupt storage or double-release it.
+       Exit when every frontend exposes a Rust callback boundary with the same
+       sizing and exit contract.
+   * - Read-locked spawn lookup and dying publication
+     - C ``rust_helper_crypto_spawn_alg()`` in ``crypto/algapi.c``
+     - The helper holds ``crypto_alg_sem``, acquires a module and algorithm
+       reference, and shoots a moribund target outside the lock. Rust owns
+       flags validation, creation, rollback, and ownership transfer.
+     - Spawn lifecycle, dead-spawn rejection, failure rollback, SMP4 workers,
+       KCSAN, PREEMPT_RT lockdep, disassembly, and external-module probes.
+       Risk: wrong lock order, missed reference acquisition, or missed shoot.
+       Exit when spawn lookup state has its own direct-entry proof.
+   * - Algorithm registry, lookup, module loading, per-type frontends, and
+       complete C fallback
+     - C algorithm registration and destruction, ``crypto_alg_mod_lookup()``,
+       ``crypto_find_alg()``, module-reference helpers, per-type allocation
+       frontends, ten API helpers, one spawn helper, four Rust controls, and
+       seven complete C production bodies
+     - These are separate name-resolution, registry, frontend, module-ABI, and
+       complete fallback and C-only implementations. The four Rust controls
+       remain unexported. The seven production entries retain their GPL-only
+       exports.
+     - Native, Fallback, and Production external-module probes for GPL and
+       proprietary modules; fallback isolation; adjacent ``hash``; 16 startup
+       checks; strict frames; object audits; and negative package gates.
+       Risk: private export, public C tail-call adapter, policy movement into
+       C, helper-prefix drift, or incomplete fallback. Exit when each distinct
+       algorithm, lookup, module, frontend, and spawn scope has its own
+       direct-entry proof and compatible ABI contract.
+
+Risk: A reference defect can leak or double-release an algorithm or module
+reference, or publish an unsafe spawn. A callback-order defect can invoke the
+wrong frontend or algorithm exit, skip failure rollback, mark a retryable
+``-EAGAIN`` dying, or return a positive value instead of an encoded error
+pointer. A layout or allocation defect can misplace or under-size the embedded
+transform, allocate on the wrong node, retain sensitive storage, or make
+direct Rust and C behavior inconsistent. A boundary or isolation defect can
+expose a private symbol, retain a public C tail-call adapter, or leave
+Fallback incomplete.
+
+Exit condition: Remove a row when Rust can own its layout projection,
+primitive, or callback contract without changing ordering or lifetime
+ownership. This package exits only when Native, KASAN Native, KCSAN,
+PREEMPT_RT, and Production directly define all seven production entries,
+retain exactly 11 helpers, keep all four Rust controls unexported, retain
+complete Fallback, non-direct KASAN, and C-only implementations, and pass the
+focused, failure, fallback, adjacent, startup, strict-frame, disassembly,
+external-module, lint, documentation, and package gates.

@@ -564,6 +564,8 @@ mod xdp_action_state;
 mod perf_event_state;
 #[cfg(CONFIG_RUST_PERF_CONTEXT_STATE)]
 mod perf_context_state;
+#[cfg(CONFIG_RUST_CRYPTO_TRANSFORM_STATE)]
+mod crypto_transform_state;
 #[cfg(CONFIG_RUST_TRACEPOINT_STATE)]
 mod tracepoint_state;
 #[cfg(CONFIG_RUST_NSPROXY_LIFECYCLE)]

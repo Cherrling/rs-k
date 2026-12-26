@@ -5970,6 +5970,20 @@ config PERF_CONTEXT_STATE_KUNIT_TEST
 
 	  If unsure, say N.
 
+config CRYPTO_TRANSFORM_STATE_KUNIT_TEST
+	bool "KUnit test for crypto transform state" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y && CRYPTO=y && CRYPTO_ALGAPI=y
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit tests for crypto transform allocation,
+	  frontend and algorithm callback ordering, spawn ownership, retry and
+	  error rollback, final sensitive release, and concurrent workers.
+
+	  The common behavior cases run with either the complete C
+	  implementation or the native Rust implementation selected.
+
+	  If unsure, say N.
+
 config NETDEV_LIFECYCLE_KUNIT_TEST
 	bool "KUnit test for network-device lifecycle" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y && NET

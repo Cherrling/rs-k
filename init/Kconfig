@@ -6381,6 +6381,29 @@ config RUST_PERF_CONTEXT_STATE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_CRYPTO_TRANSFORM_STATE
+	bool "Rust implementation of crypto transform state"
+	depends on RUST && CRYPTO=y && CRYPTO_ALGAPI=y
+	default y
+	help
+	  Use Rust to directly define crypto transform allocation, frontend
+	  initialization, algorithm callback ordering, retry loops, spawn
+	  transform creation, failure rollback, and final sensitive release.
+
+	  Rust owns transform ownership, algorithm-reference transfer, frontend
+	  and algorithm exit dispatch order, and final allocation release.
+
+	  C retains crypto algorithm, type, transform, and spawn layouts,
+	  algorithm lookup and registry locking, module references, frontend
+	  callbacks, allocators, error-pointer and signal primitives, and the
+	  complete fallback.
+
+	  The complete C implementation remains available when this option is
+	  disabled.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_IPV6_TRANSPORT_STATE
 	bool "Rust implementation of IPv6 transport dispatcher state"
 	depends on RUST && IPV6

@@ -17,6 +17,7 @@
 #include <linux/slab.h>
 #include <linux/string.h>
 #include <linux/workqueue.h>
+#include <linux/crypto-transform-state-rust.h>
 
 #include "internal.h"
 
@@ -769,6 +770,7 @@ void crypto_drop_spawn(struct crypto_spawn *spawn)
 }
 EXPORT_SYMBOL_GPL(crypto_drop_spawn);
 
+#ifndef CONFIG_RUST_CRYPTO_TRANSFORM_STATE
 static struct crypto_alg *crypto_spawn_alg(struct crypto_spawn *spawn)
 {
 	struct crypto_alg *alg = ERR_PTR(-EAGAIN);
@@ -793,7 +795,37 @@ static struct crypto_alg *crypto_spawn_alg(struct crypto_spawn *spawn)
 
 	return alg;
 }
+#endif /* !CONFIG_RUST_CRYPTO_TRANSFORM_STATE */
 
+#ifdef CONFIG_RUST_CRYPTO_TRANSFORM_STATE
+noinline struct crypto_alg *
+rust_helper_crypto_spawn_alg(struct crypto_spawn *spawn)
+{
+	struct crypto_alg *alg = ERR_PTR(-EAGAIN);
+	struct crypto_alg *target;
+	bool shoot = false;
+
+	down_read(&crypto_alg_sem);
+	if (!spawn->dead) {
+		alg = spawn->alg;
+		if (!crypto_mod_get(alg)) {
+			target = crypto_alg_get(alg);
+			shoot = true;
+			alg = ERR_PTR(-EAGAIN);
+		}
+	}
+	up_read(&crypto_alg_sem);
+
+	if (shoot) {
+		crypto_shoot_alg(target);
+		crypto_alg_put(target);
+	}
+
+	return alg;
+}
+#endif /* CONFIG_RUST_CRYPTO_TRANSFORM_STATE */
+
+#ifndef CONFIG_RUST_CRYPTO_TRANSFORM_STATE
 struct crypto_tfm *crypto_spawn_tfm(struct crypto_spawn *spawn, u32 type,
 				    u32 mask)
 {
@@ -818,8 +850,10 @@ out_put_alg:
 	crypto_mod_put(alg);
 	return tfm;
 }
+#endif /* !CONFIG_RUST_CRYPTO_TRANSFORM_STATE */
 EXPORT_SYMBOL_GPL(crypto_spawn_tfm);
 
+#ifndef CONFIG_RUST_CRYPTO_TRANSFORM_STATE
 void *crypto_spawn_tfm2(struct crypto_spawn *spawn)
 {
 	struct crypto_alg *alg;
@@ -839,6 +873,7 @@ out_put_alg:
 	crypto_mod_put(alg);
 	return tfm;
 }
+#endif /* !CONFIG_RUST_CRYPTO_TRANSFORM_STATE */
 EXPORT_SYMBOL_GPL(crypto_spawn_tfm2);
 
 int crypto_register_notifier(struct notifier_block *nb)
