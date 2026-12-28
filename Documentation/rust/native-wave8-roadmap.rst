@@ -111,6 +111,8 @@ objects, ancestry validation, global-list publication and lookup,
 device-managed lifetime, rollback, and final provider release while retaining
 those independent PHY state machines in C.
 
+The integrated Stage A gate is recorded in :doc:`native-wave8-stage-a`.
+
 Stage B: locks, waits, and wakeups
 ----------------------------------
 
@@ -452,5 +454,7 @@ objective. Completion requires the full Wave 8 report to run without
 All package, stage, and final-report commits must be ancestors of both
 ``master`` and ``rs``.
 
-The mandatory Wave 8 objective is pending. The optional sequence is pending.
+The mandatory Wave 8 objective is pending. Stage A and its integrated gate are
+complete; Stage B is next with ``raw-spinlock-entry-state``. The optional
+sequence is pending.
 The first accepted package is ``dmabuf-buffer-lifecycle-state``.
