@@ -75,9 +75,9 @@ Stage A: driver resource frameworks
    * - ``regulator-handle-state``
      - Regulator consumer-handle acquisition, rollback, managed lifetime, and release
      - Complete
-   * - ``phy-provider-state``
-     - Generic-PHY creation, lookup, power, init, and teardown state
-     - Pending
+   * - ``phy-provider-registry-state``
+     - Generic-PHY provider publication, lookup, managed lifetime, and release
+     - Complete
 
 The Stage A1 direct-entry and retained-boundary audit accepted the DMA-buf
 buffer lifecycle boundary. The Stage A2 audit rejected the composite
@@ -102,9 +102,14 @@ replacement ``regulator-handle-state`` boundary, which owns lookup-to-handle
 construction, provider references, consumer-list and exclusive publication,
 bulk rollback, managed publication, and final release while retaining those
 independent provider, hardware, lookup, and operational state machines in C.
-``phy-provider-state`` remains the fixed Stage A6 audit queue candidate; an
-audit may replace it only when a written direct-entry rejection explains why
-the candidate cannot start.
+The Stage A6 audit rejected the composite ``phy-provider-state`` candidate
+because PHY device creation, hardware callbacks, runtime PM, regulators,
+consumer references, software lookup, provider registration, and OF
+translation do not form one closed ownership domain. It accepted the
+replacement ``phy-provider-registry-state`` boundary, which owns provider
+objects, ancestry validation, global-list publication and lookup,
+device-managed lifetime, rollback, and final provider release while retaining
+those independent PHY state machines in C.
 
 Stage B: locks, waits, and wakeups
 ----------------------------------

@@ -16816,6 +16816,68 @@ Native regulator handle state
   ownership, external-module ABI, lint, documentation, and package gates
   pass.
 
+Native PHY provider registry state
+----------------------------------
+
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-wave8-phy-provider-registry-state`.
+
+  Rust directly defines all five production entries:
+  ``__of_phy_provider_register()``,
+  ``__devm_of_phy_provider_register()``,
+  ``of_phy_provider_unregister()``,
+  ``devm_of_phy_provider_unregister()``, and the internal
+  ``of_phy_provider_lookup()`` entry. Rust owns provider allocation and
+  initialization, child-node ancestry validation, provider-list publication,
+  lookup traversal, device-managed record publication, rollback, OF child
+  references, and final provider release. C retains public layouts, the global
+  mutex and list primitives, OF node primitives, allocation, devres callback
+  ABI, error and warning machinery, export metadata, the remaining 35 PHY
+  operations, and complete fallback implementations. This package adds 25
+  narrow helpers and four Rust KUnit controls.
+
+  The Stage A6 audit rejected the composite ``phy-provider-state`` candidate
+  because PHY device class and hardware state, runtime PM, regulator handles,
+  consumer references, software lookup, provider registration, and OF
+  translation do not share one closed ownership domain. It accepted only the
+  provider object and global-registry lifecycle.
+
+  ``CONFIG_RUST_PHY_PROVIDER_REGISTRY_STATE`` defaults to enabled when ``RUST``
+  and ``GENERIC_PHY`` are enabled. Native, KASAN Native, KCSAN, PREEMPT_RT with
+  lockdep, and Production Rust objects define all five entries. Their C objects
+  define none of those entries and retain exactly 25 helpers. Fallback,
+  non-direct KASAN, and C-only retain all five complete C bodies with no
+  package helper, Rust control, or package Rust definition. C-only has no Rust
+  migration object. The four public entries retain their GPL-only classes
+  without a namespace; the internal lookup, helpers, and controls remain
+  unexported.
+
+  The focused, failure-only, Fallback-test, C-only-test, KASAN-test, adjacent,
+  startup, strict-frame, object, symbol, helper/adapter, and external-module
+  matrices exercise provider registration order, invalid ancestry, exact and
+  direct-child lookup, managed and automatic teardown, missing-record warning,
+  allocation and publication rollback, four-worker concurrency, export class,
+  header ABI, and complete C fallback behavior.
+
+  Risk: A publication defect can expose an incomplete provider, lose list
+  membership, or free an object while retained C lookup still borrows it. An
+  ancestry or node-reference defect can accept the wrong node or leak a child
+  reference. A managed-lifetime defect can leave a failed registration visible
+  or release a record that does not match the exact provider pointer. A
+  boundary defect can change ``struct phy_provider`` ABI, retain a C public
+  adapter, lose GPL-only export metadata, expose a helper or internal entry,
+  or make Native and complete C behavior diverge.
+
+  Exit condition: Remove a retained boundary row only when Rust can own its
+  named contract without changing the public ABI, provider mutex order, OF
+  node reference lifetime, devres callback ABI, or final-release timing. This
+  package exits only when all five direct entries, 25 justified helpers,
+  complete C fallback, eight formal and four auxiliary builds, focused and
+  failure matrices, adjacent regression, startup checks, strict frames, object
+  and disassembly ownership, external-module ABI, lint, documentation, and
+  package gates pass.
+
 Pending inventory
 -----------------
 

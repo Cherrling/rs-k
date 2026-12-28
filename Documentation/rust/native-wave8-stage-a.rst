@@ -39,8 +39,8 @@ Package record
      - ``regulator-handle-state``
      - Pending stage integration
    * - A6
-     - ``phy-provider-state``
-     - Pending audit
+     - ``phy-provider-registry-state``
+     - Pending stage integration
 
 Package integration
 -------------------
@@ -59,9 +59,11 @@ the composite ``regulator-lifecycle-state`` candidate and accepted
 ``regulator-handle-state`` as the closed consumer-handle ownership domain.
 That package has completed its direct-entry audit and package implementation;
 its integrated stage evidence and stage membership remain pending.
-``phy-provider-state`` remains the fixed audit queue candidate; a candidate
-may be replaced only after a written direct-entry rejection records why it
-cannot start.
+The A6 audit rejected the composite ``phy-provider-state`` candidate and
+accepted ``phy-provider-registry-state`` as the closed provider object and
+global-registry ownership domain. That package has completed its direct-entry
+audit and package implementation; its integrated stage evidence and stage
+membership remain pending.
 
 Gate decision
 -------------

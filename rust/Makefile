@@ -5162,6 +5162,13 @@ rust_c_gpl_exports += \
 	devm_regulator_bulk_get_const \
 	devm_regulator_bulk_put
 
+# Preserve the GPL-only metadata of native PHY provider-registry entries.
+rust_c_gpl_exports += \
+	__of_phy_provider_register \
+	__devm_of_phy_provider_register \
+	of_phy_provider_unregister \
+	devm_of_phy_provider_unregister
+
 # Keep internal native DMA-buf lifecycle entries and test controls
 # unexported.
 rust_unexported_symbols += \
@@ -5225,6 +5232,14 @@ rust_unexported_symbols += \
 	rust_regulator_handle_test_count \
 	rust_regulator_handle_test_failure_count \
 	rust_regulator_handle_test_fail_next
+
+# Keep the internal native PHY provider entry and test controls unexported.
+rust_unexported_symbols += \
+	of_phy_provider_lookup \
+	rust_phy_provider_registry_test_reset \
+	rust_phy_provider_registry_test_count \
+	rust_phy_provider_registry_test_failure_count \
+	rust_phy_provider_registry_test_fail_next
 
 # Keep native crypto transform test controls unexported.
 rust_unexported_symbols += \

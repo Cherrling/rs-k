@@ -338,6 +338,7 @@
 #include <linux/pci.h>
 #include <linux/personality.h>
 #include <linux/phy.h>
+#include <linux/phy-provider-registry-state-rust.h>
 #include <linux/pid.h>
 #include <linux/pid-allocation-rust.h>
 #include <linux/pid-association-rust.h>

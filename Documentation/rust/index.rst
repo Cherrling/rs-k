@@ -240,6 +240,7 @@ more details.
     native-wave8-reset-control-state
     native-wave8-gpio-descriptor-state
     native-wave8-regulator-handle-state
+    native-wave8-phy-provider-registry-state
     native-wave8-stage-a
     native-wave7-boundary-inventory
     native-wave7-brk-entry-state

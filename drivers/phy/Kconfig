@@ -37,6 +37,20 @@ config GENERIC_PHY
 	  phy users can obtain reference to the PHY. All the users of this
 	  framework should select this config.
 
+config PHY_PROVIDER_REGISTRY_STATE_KUNIT_TEST
+	bool "KUnit tests for generic PHY provider registry state" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y && GENERIC_PHY
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit tests for generic PHY provider
+	  registration, child-node ancestry and lookup, device-managed
+	  lifetime, fault injection, rollback, and four-worker concurrency.
+
+	  The common behavior cases run with either the complete C
+	  implementation or the native Rust implementation selected.
+
+	  If unsure, say N.
+
 config GENERIC_PHY_MIPI_DPHY
 	bool
 	select GENERIC_PHY

@@ -16,6 +16,7 @@
 #include <linux/slab.h>
 #include <linux/of.h>
 #include <linux/phy/phy.h>
+#include <linux/phy-provider-registry-state-rust.h>
 #include <linux/idr.h>
 #include <linux/pm_runtime.h>
 #include <linux/regulator/consumer.h>
@@ -59,6 +60,165 @@ static int devm_phy_match(struct device *dev, void *res, void *match_data)
 
 	return *phy == match_data;
 }
+
+#ifdef CONFIG_RUST_PHY_PROVIDER_REGISTRY_STATE
+
+noinline void rust_helper_phy_provider_registry_lock(void)
+{
+	mutex_lock(&phy_provider_mutex);
+}
+
+noinline void rust_helper_phy_provider_registry_unlock(void)
+{
+	mutex_unlock(&phy_provider_mutex);
+}
+
+noinline void rust_helper_phy_provider_registry_assert_lock_held(void)
+{
+	lockdep_assert_held(&phy_provider_mutex);
+}
+
+noinline struct phy_provider *rust_helper_phy_provider_registry_list_first(void)
+{
+	return list_first_entry_or_null(&phy_provider_list, struct phy_provider,
+					list);
+}
+
+noinline struct phy_provider *
+rust_helper_phy_provider_registry_list_next(struct phy_provider *provider)
+{
+	if (list_is_last(&provider->list, &phy_provider_list))
+		return NULL;
+
+	return list_next_entry(provider, list);
+}
+
+noinline void
+rust_helper_phy_provider_registry_list_add_tail(struct phy_provider *provider)
+{
+	list_add_tail(&provider->list, &phy_provider_list);
+}
+
+noinline void
+rust_helper_phy_provider_registry_list_del(struct phy_provider *provider)
+{
+	list_del(&provider->list);
+}
+
+noinline void *rust_helper_phy_provider_registry_alloc(size_t size)
+{
+	return kzalloc(size, GFP_KERNEL);
+}
+
+noinline void rust_helper_phy_provider_registry_free(void *ptr)
+{
+	kfree(ptr);
+}
+
+noinline struct device_node *
+rust_helper_phy_provider_registry_node_get(struct device_node *node)
+{
+	return of_node_get(node);
+}
+
+noinline struct device_node *
+rust_helper_phy_provider_registry_node_parent(struct device_node *node)
+{
+	return of_get_parent(node);
+}
+
+noinline void
+rust_helper_phy_provider_registry_node_put(struct device_node *node)
+{
+	of_node_put(node);
+}
+
+noinline struct device_node *
+rust_helper_phy_provider_registry_node_child_next(struct device_node *parent,
+						  struct device_node *prev)
+{
+	return of_get_next_child(parent, prev);
+}
+
+noinline struct device_node *
+rust_helper_phy_provider_registry_device_node(struct device *dev)
+{
+	return dev->of_node;
+}
+
+noinline struct device_node *
+rust_helper_phy_provider_registry_provider_children(
+	struct phy_provider *provider)
+{
+	return provider->children;
+}
+
+noinline bool
+rust_helper_phy_provider_registry_device_matches(struct phy_provider *provider,
+						 struct device_node *node)
+{
+	return provider->dev->of_node == node;
+}
+
+noinline bool
+rust_helper_phy_provider_registry_ptr_is_err(struct phy_provider *provider)
+{
+	return IS_ERR(provider);
+}
+
+noinline struct phy_provider *
+rust_helper_phy_provider_registry_err_ptr(int error)
+{
+	return ERR_PTR(error);
+}
+
+noinline bool
+rust_helper_phy_provider_registry_warn_missing_device(struct device *dev)
+{
+	return WARN_ON(!dev);
+}
+
+noinline void *rust_helper_phy_provider_registry_devres_alloc(void)
+{
+	return devres_alloc(devm_phy_provider_release,
+			    sizeof(struct phy_provider *), GFP_KERNEL);
+}
+
+noinline void
+rust_helper_phy_provider_registry_devres_set(void *res,
+					     struct phy_provider *provider)
+{
+	*(struct phy_provider **)res = provider;
+}
+
+noinline void rust_helper_phy_provider_registry_devres_add(struct device *dev,
+							   void *res)
+{
+	devres_add(dev, res);
+}
+
+noinline void rust_helper_phy_provider_registry_devres_free(void *res)
+{
+	devres_free(res);
+}
+
+noinline int
+rust_helper_phy_provider_registry_devres_release(struct device *dev,
+						 struct phy_provider *provider)
+{
+	return devres_release(dev, devm_phy_provider_release, devm_phy_match,
+			      provider);
+}
+
+noinline void
+rust_helper_phy_provider_registry_warn_missing_devres(struct device *dev,
+						      int result)
+{
+	dev_WARN_ONCE(dev, result,
+		      "couldn't find PHY provider device resource\n");
+}
+
+#endif /* CONFIG_RUST_PHY_PROVIDER_REGISTRY_STATE */
 
 /**
  * phy_create_lookup() - allocate and register PHY/device association
@@ -135,7 +295,8 @@ static struct phy *phy_find(struct device *dev, const char *con_id)
 	return pl ? pl->phy : ERR_PTR(-ENODEV);
 }
 
-static struct phy_provider *of_phy_provider_lookup(struct device_node *node)
+#ifndef CONFIG_RUST_PHY_PROVIDER_REGISTRY_STATE
+noinline struct phy_provider *of_phy_provider_lookup(struct device_node *node)
 {
 	struct phy_provider *phy_provider;
 
@@ -150,6 +311,20 @@ static struct phy_provider *of_phy_provider_lookup(struct device_node *node)
 
 	return ERR_PTR(-EPROBE_DEFER);
 }
+#endif /* !CONFIG_RUST_PHY_PROVIDER_REGISTRY_STATE */
+
+#ifdef CONFIG_PHY_PROVIDER_REGISTRY_STATE_KUNIT_TEST
+struct phy_provider *phy_provider_registry_test_lookup(struct device_node *node)
+{
+	struct phy_provider *provider;
+
+	mutex_lock(&phy_provider_mutex);
+	provider = of_phy_provider_lookup(node);
+	mutex_unlock(&phy_provider_mutex);
+
+	return provider;
+}
+#endif /* CONFIG_PHY_PROVIDER_REGISTRY_STATE_KUNIT_TEST */
 
 int phy_pm_runtime_get(struct phy *phy)
 {
@@ -1157,12 +1332,16 @@ EXPORT_SYMBOL_GPL(devm_phy_destroy);
  * descendant) of dev->of_node. Otherwise an ERR_PTR()-encoded -EINVAL
  * error code is returned.
  */
+#ifndef CONFIG_RUST_PHY_PROVIDER_REGISTRY_STATE
 struct phy_provider *__of_phy_provider_register(struct device *dev,
 	struct device_node *children, struct module *owner,
 	struct phy * (*of_xlate)(struct device *dev,
 				 const struct of_phandle_args *args))
 {
 	struct phy_provider *phy_provider;
+
+	if (WARN_ON(!dev))
+		return ERR_PTR(-EINVAL);
 
 	/*
 	 * If specified, the device node containing the children must itself
@@ -1204,6 +1383,7 @@ struct phy_provider *__of_phy_provider_register(struct device *dev,
 
 	return phy_provider;
 }
+#endif /* !CONFIG_RUST_PHY_PROVIDER_REGISTRY_STATE */
 EXPORT_SYMBOL_GPL(__of_phy_provider_register);
 
 /**
@@ -1220,6 +1400,7 @@ EXPORT_SYMBOL_GPL(__of_phy_provider_register);
  * phy provider using devres. On driver detach, release function is invoked
  * on the devres data, then, devres data is freed.
  */
+#ifndef CONFIG_RUST_PHY_PROVIDER_REGISTRY_STATE
 struct phy_provider *__devm_of_phy_provider_register(struct device *dev,
 	struct device_node *children, struct module *owner,
 	struct phy * (*of_xlate)(struct device *dev,
@@ -1242,6 +1423,7 @@ struct phy_provider *__devm_of_phy_provider_register(struct device *dev,
 
 	return phy_provider;
 }
+#endif /* !CONFIG_RUST_PHY_PROVIDER_REGISTRY_STATE */
 EXPORT_SYMBOL_GPL(__devm_of_phy_provider_register);
 
 /**
@@ -1250,6 +1432,7 @@ EXPORT_SYMBOL_GPL(__devm_of_phy_provider_register);
  *
  * Removes the phy_provider created using of_phy_provider_register().
  */
+#ifndef CONFIG_RUST_PHY_PROVIDER_REGISTRY_STATE
 void of_phy_provider_unregister(struct phy_provider *phy_provider)
 {
 	if (IS_ERR(phy_provider))
@@ -1261,6 +1444,7 @@ void of_phy_provider_unregister(struct phy_provider *phy_provider)
 	kfree(phy_provider);
 	mutex_unlock(&phy_provider_mutex);
 }
+#endif /* !CONFIG_RUST_PHY_PROVIDER_REGISTRY_STATE */
 EXPORT_SYMBOL_GPL(of_phy_provider_unregister);
 
 /**
@@ -1271,6 +1455,7 @@ EXPORT_SYMBOL_GPL(of_phy_provider_unregister);
  * destroys the devres associated with this phy provider and invokes
  * of_phy_provider_unregister to unregister the phy provider.
  */
+#ifndef CONFIG_RUST_PHY_PROVIDER_REGISTRY_STATE
 void devm_of_phy_provider_unregister(struct device *dev,
 				     struct phy_provider *phy_provider)
 {
@@ -1280,6 +1465,7 @@ void devm_of_phy_provider_unregister(struct device *dev,
 			   phy_provider);
 	dev_WARN_ONCE(dev, r, "couldn't find PHY provider device resource\n");
 }
+#endif /* !CONFIG_RUST_PHY_PROVIDER_REGISTRY_STATE */
 EXPORT_SYMBOL_GPL(devm_of_phy_provider_unregister);
 
 /**

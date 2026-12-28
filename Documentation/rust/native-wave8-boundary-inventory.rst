@@ -630,3 +630,114 @@ Fallback, non-direct KASAN, and C-only retain all 23 complete C bodies; and
 the eight formal and four auxiliary builds, focused and failure matrices,
 adjacent regression, startup, object, disassembly, strict-frame,
 external-module, lint, documentation, and negative gates pass.
+
+Native PHY provider registry state
+----------------------------------
+
+:doc:`native-wave8-phy-provider-registry-state` defines five generic PHY
+provider-registry state entries directly in Rust. Rust owns provider
+allocation and field initialization, child-node ancestry validation,
+global-list publication and lookup, device-managed record publication,
+rollback, OF child references, and final provider release.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - ``struct phy_provider``, ``struct phy``, device, OF-node, callback, and
+       module layouts
+     - C ``include/linux/phy/phy.h`` public ABI declarations and Linux
+       device/OF headers
+     - Provider objects cross global lookup, retained callback dispatch,
+       driver teardown, and external module callers. Rust projects the
+       authoritative layout without defining a parallel ABI or changing
+       callback types.
+     - focused field and lifecycle cases; compile-time provider and PHY
+       offset/size checks; strict frames; object audits; and disassembly.
+   * - Provider mutex, global list anchor, intrusive list nodes, and held-lock
+       assertions
+     - C storage and lock/list primitives in ``drivers/phy/phy-core.c``
+     - Retained consumer lookup pins the provider module and invokes the
+       translation callback while holding the same mutex. Rust owns list
+       membership and lookup match decisions; C retains the synchronization
+       primitive and lock order.
+     - registration order, four-worker SMP4, KCSAN, lookup removal, final
+       cleanup, PREEMPT_RT lockdep, and disassembly.
+   * - OF node get, parent, child-next, and put primitives
+     - C OF reference and traversal ABI used through
+       ``drivers/phy/phy-core.c`` helpers
+     - Ancestry and direct-child lookup cross refcounted firmware nodes.
+       Rust owns validation traversal, early-return cleanup, matching, and
+       final child-reference timing while C retains node lifetime primitives.
+     - invalid ancestry, root, sibling, and direct-child lookup; managed
+       teardown; KASAN Native; and external-module probes.
+   * - Zeroed provider allocation and final memory free
+     - C allocator helpers in ``drivers/phy/phy-core.c``
+     - Provider storage crosses public callers and list observers. The exact
+       zeroed allocation and sanitizer-aware free remain C; Rust owns request
+       size, initialization, publication, and one final free.
+     - injected registration allocation failure, failed managed publication,
+       KASAN Native, strict frames, and disassembly.
+   * - Device-resource allocation, payload assignment, add, exact release,
+       free, match, and release callback
+     - C devres primitives and retained callbacks in ``drivers/phy/phy-core.c``
+     - Managed records outlive registration until explicit put or device
+       teardown. Rust owns when a complete provider becomes managed, rollback,
+       and exact-release selection; C retains record and callback ABI.
+     - managed lifetime, automatic teardown, injected devres allocation and
+       publication failures, missing-record warning, and adjacent
+       ``devres_resource_state``.
+   * - Error-pointer construction and recognition, missing-device and
+       missing-record warnings
+     - C ``ERR_PTR()``, ``IS_ERR()``, ``WARN_ON()``, and ``dev_WARN_ONCE()``
+       helpers in ``drivers/phy/phy-core.c``
+     - Error encodings and warning sites are external ABI and diagnostic
+       contracts. Rust owns which validation or warning condition runs without
+       masking the encoded error or warning result.
+     - null-device warning, error-pointer unregister, missing managed record,
+       failure recovery, KASAN, and KCSAN.
+   * - Remaining 35 generic-PHY exports
+     - C ``drivers/phy/phy-core.c`` provider translation, legacy software
+       lookup, PHY device creation and class teardown, hardware callbacks,
+       runtime PM, regulator ownership, consumer references, and device links
+     - These operations own independent hardware, regulator, runtime-PM, class,
+       and consumer-handle state with different lifetimes from one provider
+       registry object. Moving wrappers alone would not move those state
+       machines and would combine unrelated ownership domains.
+     - adjacent ``phy-common-props``, retained PHY startup, external-module
+       retained-export probes, and unchanged C-only behavior.
+   * - GPL-only exports, complete fallback, C-only bodies, and retained call
+       graph
+     - C export metadata and all five inverse-configuration bodies in
+       ``drivers/phy/phy-core.c``
+     - Four public entries retain exact GPL-only metadata and empty
+       namespaces. Fallback and C-only define all five bodies directly;
+       retained lookup calls the internal Rust lookup entry without a public
+       tail-call adapter or duplicate Native definition.
+     - Native, Fallback, C-only, KASAN, KASAN Native, KCSAN, PREEMPT_RT, and
+       Production builds; helper/adapter and object audits; export checks;
+       license probes; and seven negative package gates.
+
+Risk: A layout or lookup defect can publish an incomplete provider, accept an
+unrelated node, return an object after list removal, or corrupt the public
+``struct phy_provider`` ABI. A lock or node-reference defect can free a
+provider while retained lookup borrows it or leak a child-node reference. A
+managed-lifetime defect can leave a listed provider after publication failure,
+attach an incomplete devres record, warn without exact matching, or free
+twice. A boundary defect can retain a C public tail-call adapter, lose
+GPL-only metadata, expose an internal entry or helper, or make Native and
+complete C fallback diverge.
+
+Exit condition: Remove a retained row only when Rust can own its named
+layout, primitive, callback, or policy without changing the public ABI,
+provider mutex order, OF node reference lifetime, devres callback ABI, or
+final-release timing. The package exits only when Native, KASAN Native, KCSAN,
+PREEMPT_RT with lockdep, and Production Rust objects directly define all five
+entries; their C objects retain exactly 25 justified helpers; Fallback,
+non-direct KASAN, and C-only retain all five complete C bodies; and the eight
+formal and four auxiliary builds, focused and failure matrices, adjacent
+regression, startup, object, disassembly, strict-frame, external-module, lint,
+documentation, and negative gates pass.

@@ -6524,6 +6524,26 @@ config RUST_REGULATOR_HANDLE_STATE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_PHY_PROVIDER_REGISTRY_STATE
+	bool "Rust implementation of generic PHY provider registry state"
+	depends on RUST && GENERIC_PHY
+	default y
+	help
+	  Use Rust to directly define generic PHY provider registration,
+	  device-managed registration, lookup, and unregistration.
+
+	  Rust owns provider allocation, field initialization, child-node
+	  ancestry validation, list publication and removal, provider lookup,
+	  devres publication and rollback, OF node references, and final
+	  provider release.
+
+	  C retains the public layouts, mutex and list primitives, OF node
+	  reference primitives, allocation, devres callback ABI, diagnostics,
+	  export metadata, and the complete fallback.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_IPV6_TRANSPORT_STATE
 	bool "Rust implementation of IPv6 transport dispatcher state"
 	depends on RUST && IPV6
