@@ -110,6 +110,20 @@ config GPIO_KUNIT
 	  Say Y here to build the module containing Kunit test cases verifying
 	  the functionality of the GPIO subsystem.
 
+config GPIO_DESCRIPTOR_STATE_KUNIT_TEST
+	bool "KUnit tests for GPIO descriptor state" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y && GPIOLIB
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit tests for GPIO descriptor request,
+	  configuration, array rollback, hog ownership, device-managed
+	  lifetime, injected failure recovery, and four-worker concurrency.
+
+	  The common behavior cases run with either the complete C
+	  implementation or the native Rust implementation selected.
+
+	  If unsure, say N.
+
 config GPIO_GENERIC
 	depends on HAS_IOMEM # Only for IOMEM drivers
 	tristate

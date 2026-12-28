@@ -16685,6 +16685,67 @@ Native reset-control state
   regression, startup checks, strict frames, object and disassembly ownership,
   external-module ABI, lint, documentation, and package gates pass.
 
+Native GPIO descriptor state
+----------------------------
+
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-wave8-gpio-descriptor-state`.
+
+  Rust directly defines all 28 production entries:
+  ``fwnode_gpiod_get_index()``, ``gpiod_get()``,
+  ``gpiod_get_optional()``, ``gpiod_get_index()``,
+  ``gpiod_get_index_optional()``, ``gpiod_get_array()``,
+  ``gpiod_get_array_optional()``, ``gpiod_put()``,
+  ``gpiod_put_array()``, ``gpiochip_request_own_desc()``,
+  ``gpiochip_free_own_desc()``, all nine ``devm_gpiod_*`` entries and
+  ``devm_fwnode_gpiod_get_index()`` acquisition, release, and unhinge
+  entries, ``gpiod_find_and_request()``, ``gpiod_request_commit()``,
+  ``gpiod_request()``, ``gpiod_free_commit()``, ``gpiod_free()``,
+  ``gpiod_configure_flags()``, and ``gpiod_hog()``. Rust owns request and
+  label publication, module and device reference acquisition, lookup and
+  configuration rollback, fixed-array growth and prefix cleanup, provider
+  ownership, hog state, device-managed publication, and final release. C
+  retains provider registration, firmware and platform lookup policy, shared
+  proxy state, post-acquisition direction and value operations, IRQ,
+  character-device, sysfs and pinctrl policy, private layouts, SRCU and RCU,
+  locks, provider callbacks, allocators, bitmaps, devres callback ABIs,
+  diagnostics, export metadata, and complete fallback implementations. This
+  package adds 74 narrow helpers and four Rust KUnit controls.
+
+  Native, KASAN Native, KCSAN, PREEMPT_RT with lockdep, and Production Rust
+  objects define all 28 production entries. Their C objects define none of
+  those entries and retain exactly 74 helpers. Fallback, non-direct KASAN, and
+  C-only retain all 28 complete C bodies with no helper, Rust control, or
+  package Rust definition. C-only has no Rust migration object. The 21 public
+  entries retain their GPL-only classes without a namespace; the seven
+  internal state entries, helpers, and controls remain unexported.
+
+  The focused, fallback, C-only, KASAN-test, adjacent, failure-only, startup,
+  strict-frame, object, symbol, and external-module matrices test lookup and
+  request ordering, label replacement, configuration rollback, complete
+  fixed-array rollback, provider and hog ownership, device-managed teardown,
+  provider detachment, injected failures and recovery, SMP4 contention,
+  export class, public-header ABI, and complete C fallback behavior.
+
+  Risk: A publication or reference defect can expose requested state before
+  provider ownership is ready, double-drop provider ownership, retire a live
+  label, or clear state while a concurrent provider operation observes it. A
+  configuration, array, managed, or hog defect can omit a rollback callback,
+  leak the member whose fast-path growth failed, retain wrong bitmap masks,
+  attach an incomplete devres action, or resurrect a failed hog bit. A
+  boundary defect can lose a GPL-only export, expose a helper or control,
+  retain a C public tail-call adapter, duplicate a layout, or make Native and
+  complete C behavior diverge.
+
+  Exit condition: Remove a retained boundary row only when Rust can own its
+  named contract without changing the C ABI, SRCU/RCU guarantees, reference
+  ownership, or final-release timing. This package exits only when all 28
+  direct entries, 74 justified helpers, complete C fallback, eight formal and
+  four auxiliary builds, focused and failure matrices, adjacent regression,
+  startup checks, strict frames, object and disassembly ownership,
+  external-module ABI, lint, documentation, and package gates pass.
+
 Pending inventory
 -----------------
 

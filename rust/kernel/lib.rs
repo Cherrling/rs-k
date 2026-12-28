@@ -572,6 +572,8 @@ mod dmabuf_buffer_lifecycle;
 mod clock_notifier;
 #[cfg(CONFIG_RUST_RESET_CONTROL_STATE)]
 mod reset_control;
+#[cfg(CONFIG_RUST_GPIO_DESCRIPTOR_STATE)]
+mod gpio_descriptor;
 #[cfg(CONFIG_RUST_TRACEPOINT_STATE)]
 mod tracepoint_state;
 #[cfg(CONFIG_RUST_NSPROXY_LIFECYCLE)]

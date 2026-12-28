@@ -71,7 +71,7 @@ Stage A: driver resource frameworks
      - Complete
    * - ``gpio-descriptor-state``
      - GPIO descriptor lookup, request, use, and release lifecycle
-     - Pending
+     - Complete
    * - ``regulator-lifecycle-state``
      - Regulator registration, acquisition, enable, voltage, and release state
      - Pending
@@ -92,7 +92,11 @@ array rollback, and device-managed release, while retaining provider
 registration, firmware lookup, discovery, and auxiliary reset-GPIO lifetime in
 C. The remaining three names are the fixed audit queue; an audit may replace a
 name only when a written direct-entry rejection explains why the candidate
-cannot start.
+cannot start. The Stage A4 audit accepted the consumer GPIO descriptor
+acquisition, configuration, array, hog, device-managed, and final-release
+boundary. It retains provider registration, firmware and platform lookup,
+post-acquisition operations, user interfaces, callbacks, SRCU/RCU, allocation,
+and complete fallback/C-only behavior in C.
 
 Stage B: locks, waits, and wakeups
 ----------------------------------

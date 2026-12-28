@@ -350,3 +350,158 @@ non-direct KASAN, and C-only retain all 22 complete C bodies; and the eight
 formal and four auxiliary builds, focused and failure matrices, adjacent
 regression, startup, object, disassembly, strict-frame, external-module, lint,
 documentation, and negative gates pass.
+
+Native GPIO descriptor state
+----------------------------
+
+:doc:`native-wave8-gpio-descriptor-state` defines 28 GPIO consumer-descriptor
+state entries directly in Rust. Rust owns request and label publication,
+module and device references, lookup-to-request rollback, configuration
+ordering, fixed-array growth and rollback, provider-owned and hog acquisition,
+device-managed publication, and final release.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - GPIO device, descriptor, label, array, chip-guard, and flag layouts
+     - C ``include/linux/gpio/consumer.h``, ``include/linux/gpio/driver.h``,
+       ``include/linux/gpio/machine.h``, ``drivers/gpio/gpiolib.h``, and
+       ``include/linux/gpio-descriptor-state-rust.h``
+     - These layouts cross provider callbacks, public descriptors, devres,
+       RCU, SRCU, and fast-path bitmap code. Rust projects the exact layouts
+       and flag values through the header and generated bindings instead of
+       defining a parallel representation.
+     - focused lifecycle, array, label, and detach cases; compile-time ABI
+       checks; strict frames; object audits; and disassembly.
+   * - Provider registration, device allocation, and provider removal
+     - C ``drivers/gpio/gpiolib.c`` registration and device lifetime entries
+     - Provider devices, chip registration, character devices, notifications,
+       and removal synchronize imported policy and persistent device state.
+       Rust owns only consumer descriptor state over an already registered
+       provider and does not reimplement provider lifetime.
+     - adjacent lookup, probe-order, unbind-with-consumers, and hog suites;
+       provider-detach focused case; startup; and external-module probes.
+   * - Firmware, software-node, ACPI, platform, and shared-proxy lookup policy
+     - C ``drivers/gpio/gpiolib.c``, ``gpiolib-of.c``,
+       ``gpiolib-acpi-core.c``, ``gpiolib-swnode.c``, and
+       ``gpiolib-shared.c``
+     - Firmware reference iteration, provider selection, lookup-table mutex
+       and cache state, shared-proxy registration, and platform policy have
+       independent lifetime owners. Rust consumes completed lookup results and
+       owns request, configuration, and rollback for the selected descriptor.
+     - focused lookup and direct-entry cases, all four adjacent GPIO suites,
+       pointer and error paths, KASAN, and KCSAN.
+   * - Per-device SRCU, global device SRCU, descriptor-label RCU, and callbacks
+     - C SRCU, RCU, and notifier primitives in ``drivers/gpio/gpiolib.c``
+     - Provider callbacks require chip-pointer protection, global lookup
+       requires device-list protection, and labels are retained until RCU
+       readers finish. Rust owns the ordered critical sections, replacement,
+       retirement selection, and final clearing.
+     - injectable allocation failures, label replacement and final release,
+       provider detach with live descriptors, KCSAN, PREEMPT_RT lockdep, and
+       four-worker SMP4.
+   * - Provider request/free/direction/configuration callbacks and raw
+       notification
+     - C ``struct gpio_chip`` operation ABI, line-state notification helpers,
+       and provider callback wrappers
+     - Driver-defined callbacks, hardware direction semantics, warnings, and
+       raw-notifier locking belong to provider or user-interface contracts.
+       Rust selects callbacks and owns every state transition and rollback
+       around them while C retains callback selection helpers.
+     - request/configuration free callback failures, direction observation,
+       open-drain configuration, hog failure, diagnostics, and object
+       isolation.
+   * - Module references, GPIO-device references, flags, and atomic bitmap
+       primitives
+     - C ``try_module_get()``, ``module_put()``, GPIO-device reference, bit,
+       bitmap, and atomic publication helpers
+     - Referenced objects and signed/atomic bit operations must use existing
+       kernel primitives. Rust owns request-bit publication, reference timing,
+       mask membership, fast-path selection, and every inverse operation.
+     - reference conservation, array masks, failed request rollback, provider
+       detach, final release, concurrency, and external-module probes.
+   * - Lookup, shared-proxy, lookup-count, and device-to-fwnode helpers
+     - C retained lookup functions in ``drivers/gpio/gpiolib.c``
+     - These are the policy handoff from firmware/platform selection into
+       descriptor acquisition. Rust does not duplicate their provider caches,
+       lookup locks, software-node translation, or shared registry.
+     - firmware and platform lookup, shared conversion, optional-not-found
+       behavior, setup rollback, adjacent swnode suites, and error paths.
+   * - Zeroed allocation, fast-path reallocation, final free, and bitmap storage
+     - C sanitizer-aware allocator and bitmap helpers in
+       ``drivers/gpio/gpiolib.c``
+     - Flex allocations cross devres, array masks, RCU, and public
+       ``gpio_descs``
+       ABI. Rust owns allocation geometry, growth timing, element publication,
+       acquired-prefix rollback, and one final free; C retains allocator and
+       bitmap primitives.
+     - injected module/label/array/grow failures, current-member rollback,
+       recovery, KASAN Native, strict frames, and disassembly.
+   * - Devres action records, callbacks, lookup, add, remove, and release ABI
+     - C ``drivers/gpio/gpiolib-devres.c`` callbacks and device-resource
+       primitives
+     - Single descriptors and arrays cross device teardown callbacks. Rust
+       publishes an action only after acquisition succeeds, releases a failed
+       publication, and selects unhinge behavior; C retains callback and
+       resource-record ABI.
+     - device-managed focused cases, explicit put and unhinge, injected add
+       failure and recovery, provider detach, and object audits.
+   * - Post-acquisition direction/value operations, IRQ, cdev, sysfs, and
+       pinctrl policy
+     - C public operations after descriptor acquisition
+     - Value, direction, debounce, active-low, IRQ mapping, character-device,
+       sysfs, and pinctrl paths observe an owned descriptor but maintain
+       distinct hardware, event, user, and pin-controller state machines. Rust
+       stops at acquisition and final release rather than copying their policy.
+     - startup, adjacent consumer unbind, callbacks used during acquisition,
+       focused value-free withdrawals, ABI probes, and object isolation.
+   * - Diagnostics, error pointers, warnings, and warning-return primitives
+     - C err-pointer, warning, logging helpers in ``drivers/gpio/gpiolib.c``
+       and ``drivers/gpio/gpiolib-devres.c``
+     - Pointer encoding, kernel warning semantics, and message formatting are
+       ABI or observability primitives. Rust owns when each error, rollback,
+       or warning is emitted and preserves the original error result.
+     - injected failures, invalid inputs, explicit unhinge warning, focused
+       diagnostics, KASAN, and KCSAN.
+   * - GPL-only exports, complete fallback, C-only bodies, and retained call
+       graph
+     - C export metadata and all 28 inverse-configuration bodies in
+       ``drivers/gpio/gpiolib.c`` and ``drivers/gpio/gpiolib-devres.c``
+     - The 21 public entries retain their GPL-only class and exact
+       prototypes. Fallback and C-only implement all 28 same-named state
+       entries directly; retained code calls the seven internal entries
+       without a public C tail-call adapter or duplicate definition.
+     - Native, Fallback, C-only, KASAN, KASAN Native, KCSAN, PREEMPT_RT, and
+       Production builds; helper/adapter audits; object and symbol
+       checks; license probes; and seven negative package gates.
+
+Risk: A layout or flag defect can corrupt a descriptor, public array,
+provider callback, or devres layout. A publication or reference defect can
+expose requested state before provider ownership is ready, double-drop a
+module or device reference, retire a live label, or clear state while a
+concurrent provider operation observes it.
+
+A configuration defect can publish partial pull, bias, drain, or direction
+state, skip a rollback callback, or reverse setup ordering. An array defect can
+leak the member whose fast-path growth failed, free a reallocated pointer
+twice, retain wrong mask bits, or release members outside fixed order. A
+managed or hog defect can publish an incomplete action, drop an owned
+descriptor too early, resurrect a failed hog bit, or make Native and complete
+C behavior diverge. A boundary defect can retain a public tail-call adapter,
+duplicate a layout, lose a GPL-only export, expose a helper or control, or
+reuse provider or software-node state with the wrong owner.
+
+Exit condition: Remove a retained boundary row only when Rust can own its
+named layout, primitive, callback, or policy without changing the C ABI,
+SRCU and RCU guarantees, reference ownership, or final-release timing. The
+package exits only when Native, KASAN Native, KCSAN, PREEMPT_RT with lockdep,
+and Production Rust objects directly define all 28 entries; their C objects
+retain exactly 74 justified helpers; Fallback, non-direct KASAN, and C-only
+retain all 28 complete C bodies; and the eight formal and four auxiliary
+builds, focused and failure matrices, adjacent regression, startup, object,
+disassembly, strict-frame, external-module, lint, documentation, and negative
+gates pass.

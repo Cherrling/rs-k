@@ -6476,6 +6476,32 @@ config RUST_RESET_CONTROL_STATE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_GPIO_DESCRIPTOR_STATE
+	bool "Rust implementation of GPIO descriptor state"
+	depends on RUST && GPIOLIB
+	default y
+	help
+	  Use Rust to directly define GPIO descriptor acquisition,
+	  configuration, array construction, hog ownership, device-managed
+	  lifetime, and final release.
+
+	  Rust owns request publication, reference conservation, label
+	  publication and retirement, lookup-to-request rollback, descriptor
+	  configuration ordering, array metadata and rollback, device-managed
+	  publication, and final cleanup.
+
+	  C retains provider registration and firmware lookup policy, shared
+	  layouts, SRCU and RCU primitives, provider callbacks, allocators,
+	  bitmap primitives, devres callback ABIs, post-acquisition direction
+	  and value operations, user interfaces, export metadata, and the
+	  complete fallback.
+
+	  The complete C implementation remains available when this option is
+	  disabled.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_IPV6_TRANSPORT_STATE
 	bool "Rust implementation of IPv6 transport dispatcher state"
 	depends on RUST && IPV6

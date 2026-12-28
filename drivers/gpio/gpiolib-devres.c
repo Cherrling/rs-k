@@ -44,12 +44,14 @@ static void devm_gpiod_release_array(void *descs)
  * dev, %-ENOENT if no GPIO has been assigned to the requested function, or
  * another IS_ERR() code if an error occurred while trying to acquire the GPIO.
  */
+#ifndef CONFIG_RUST_GPIO_DESCRIPTOR_STATE
 struct gpio_desc *__must_check devm_gpiod_get(struct device *dev,
 					      const char *con_id,
 					      enum gpiod_flags flags)
 {
 	return devm_gpiod_get_index(dev, con_id, 0, flags);
 }
+#endif /* !CONFIG_RUST_GPIO_DESCRIPTOR_STATE */
 EXPORT_SYMBOL_GPL(devm_gpiod_get);
 
 /**
@@ -67,12 +69,14 @@ EXPORT_SYMBOL_GPL(devm_gpiod_get);
  * dev, NULL if no GPIO has been assigned to the requested function, or
  * another IS_ERR() code if an error occurred while trying to acquire the GPIO.
  */
+#ifndef CONFIG_RUST_GPIO_DESCRIPTOR_STATE
 struct gpio_desc *__must_check devm_gpiod_get_optional(struct device *dev,
 						       const char *con_id,
 						       enum gpiod_flags flags)
 {
 	return devm_gpiod_get_index_optional(dev, con_id, 0, flags);
 }
+#endif /* !CONFIG_RUST_GPIO_DESCRIPTOR_STATE */
 EXPORT_SYMBOL_GPL(devm_gpiod_get_optional);
 
 /**
@@ -91,6 +95,7 @@ EXPORT_SYMBOL_GPL(devm_gpiod_get_optional);
  * dev, %-ENOENT if no GPIO has been assigned to the requested function, or
  * another IS_ERR() code if an error occurred while trying to acquire the GPIO.
  */
+#ifndef CONFIG_RUST_GPIO_DESCRIPTOR_STATE
 struct gpio_desc *__must_check devm_gpiod_get_index(struct device *dev,
 						    const char *con_id,
 						    unsigned int idx,
@@ -121,6 +126,7 @@ struct gpio_desc *__must_check devm_gpiod_get_index(struct device *dev,
 
 	return desc;
 }
+#endif /* !CONFIG_RUST_GPIO_DESCRIPTOR_STATE */
 EXPORT_SYMBOL_GPL(devm_gpiod_get_index);
 
 /**
@@ -140,6 +146,7 @@ EXPORT_SYMBOL_GPL(devm_gpiod_get_index);
  * dev, %-ENOENT if no GPIO has been assigned to the requested function, or
  * another IS_ERR() code if an error occurred while trying to acquire the GPIO.
  */
+#ifndef CONFIG_RUST_GPIO_DESCRIPTOR_STATE
 struct gpio_desc *devm_fwnode_gpiod_get_index(struct device *dev,
 					      struct fwnode_handle *fwnode,
 					      const char *con_id, int index,
@@ -159,6 +166,7 @@ struct gpio_desc *devm_fwnode_gpiod_get_index(struct device *dev,
 
 	return desc;
 }
+#endif /* !CONFIG_RUST_GPIO_DESCRIPTOR_STATE */
 EXPORT_SYMBOL_GPL(devm_fwnode_gpiod_get_index);
 
 /**
@@ -178,6 +186,7 @@ EXPORT_SYMBOL_GPL(devm_fwnode_gpiod_get_index);
  * dev, %NULL if no GPIO has been assigned to the requested function, or
  * another IS_ERR() code if an error occurred while trying to acquire the GPIO.
  */
+#ifndef CONFIG_RUST_GPIO_DESCRIPTOR_STATE
 struct gpio_desc *__must_check devm_gpiod_get_index_optional(struct device *dev,
 							     const char *con_id,
 							     unsigned int index,
@@ -191,6 +200,7 @@ struct gpio_desc *__must_check devm_gpiod_get_index_optional(struct device *dev,
 
 	return desc;
 }
+#endif /* !CONFIG_RUST_GPIO_DESCRIPTOR_STATE */
 EXPORT_SYMBOL_GPL(devm_gpiod_get_index_optional);
 
 /**
@@ -209,6 +219,7 @@ EXPORT_SYMBOL_GPL(devm_gpiod_get_index_optional);
  * or another IS_ERR() code if an error occurred while trying to acquire
  * the GPIOs.
  */
+#ifndef CONFIG_RUST_GPIO_DESCRIPTOR_STATE
 struct gpio_descs *__must_check devm_gpiod_get_array(struct device *dev,
 						     const char *con_id,
 						     enum gpiod_flags flags)
@@ -226,6 +237,7 @@ struct gpio_descs *__must_check devm_gpiod_get_array(struct device *dev,
 
 	return descs;
 }
+#endif /* !CONFIG_RUST_GPIO_DESCRIPTOR_STATE */
 EXPORT_SYMBOL_GPL(devm_gpiod_get_array);
 
 /**
@@ -245,6 +257,7 @@ EXPORT_SYMBOL_GPL(devm_gpiod_get_array);
  * or another IS_ERR() code if an error occurred while trying to acquire
  * the GPIOs.
  */
+#ifndef CONFIG_RUST_GPIO_DESCRIPTOR_STATE
 struct gpio_descs *__must_check
 devm_gpiod_get_array_optional(struct device *dev, const char *con_id,
 			      enum gpiod_flags flags)
@@ -257,6 +270,7 @@ devm_gpiod_get_array_optional(struct device *dev, const char *con_id,
 
 	return descs;
 }
+#endif /* !CONFIG_RUST_GPIO_DESCRIPTOR_STATE */
 EXPORT_SYMBOL_GPL(devm_gpiod_get_array_optional);
 
 /**
@@ -268,10 +282,12 @@ EXPORT_SYMBOL_GPL(devm_gpiod_get_array_optional);
  * devm_gpiod_get_index(). Normally this function will not be called as the GPIO
  * will be disposed of by the resource management code.
  */
+#ifndef CONFIG_RUST_GPIO_DESCRIPTOR_STATE
 void devm_gpiod_put(struct device *dev, struct gpio_desc *desc)
 {
 	devm_release_action(dev, devm_gpiod_release, desc);
 }
+#endif /* !CONFIG_RUST_GPIO_DESCRIPTOR_STATE */
 EXPORT_SYMBOL_GPL(devm_gpiod_put);
 
 /**
@@ -288,6 +304,7 @@ EXPORT_SYMBOL_GPL(devm_gpiod_put);
  * you want to hand over lifecycle management of a descriptor to another
  * mechanism.
  */
+#ifndef CONFIG_RUST_GPIO_DESCRIPTOR_STATE
 void devm_gpiod_unhinge(struct device *dev, struct gpio_desc *desc)
 {
 	int ret;
@@ -306,6 +323,7 @@ void devm_gpiod_unhinge(struct device *dev, struct gpio_desc *desc)
 	/* Anything else we should warn about */
 	WARN_ON(ret);
 }
+#endif /* !CONFIG_RUST_GPIO_DESCRIPTOR_STATE */
 EXPORT_SYMBOL_GPL(devm_gpiod_unhinge);
 
 /**
@@ -317,10 +335,12 @@ EXPORT_SYMBOL_GPL(devm_gpiod_unhinge);
  * Normally this function will not be called as the GPIOs will be disposed of
  * by the resource management code.
  */
+#ifndef CONFIG_RUST_GPIO_DESCRIPTOR_STATE
 void devm_gpiod_put_array(struct device *dev, struct gpio_descs *descs)
 {
 	devm_release_action(dev, devm_gpiod_release_array, descs);
 }
+#endif /* !CONFIG_RUST_GPIO_DESCRIPTOR_STATE */
 EXPORT_SYMBOL_GPL(devm_gpiod_put_array);
 
 static void devm_gpio_chip_release(void *data)
@@ -367,3 +387,55 @@ int devm_gpiochip_add_data_with_key(struct device *dev, struct gpio_chip *gc, vo
 	return devm_add_action_or_reset(dev, devm_gpio_chip_release, gc);
 }
 EXPORT_SYMBOL_GPL(devm_gpiochip_add_data_with_key);
+
+#ifdef CONFIG_RUST_GPIO_DESCRIPTOR_STATE
+
+noinline int rust_helper_gpio_descriptor_devm_add_single(struct device *dev,
+							 struct gpio_desc *desc)
+{
+	return __devm_add_action(dev, devm_gpiod_release, desc,
+				 "devm_gpiod_release");
+}
+
+noinline int
+rust_helper_gpio_descriptor_devm_add_array(struct device *dev,
+					   struct gpio_descs *descs)
+{
+	return __devm_add_action(dev, devm_gpiod_release_array, descs,
+				 "devm_gpiod_release_array");
+}
+
+noinline bool
+rust_helper_gpio_descriptor_devm_is_single_added(struct device *dev,
+						 struct gpio_desc *desc)
+{
+	return devm_is_action_added(dev, devm_gpiod_release, desc);
+}
+
+noinline void
+rust_helper_gpio_descriptor_devm_release_single(struct device *dev,
+						struct gpio_desc *desc)
+{
+	devm_release_action(dev, devm_gpiod_release, desc);
+}
+
+noinline void
+rust_helper_gpio_descriptor_devm_release_array(struct device *dev,
+					       struct gpio_descs *descs)
+{
+	devm_release_action(dev, devm_gpiod_release_array, descs);
+}
+
+noinline int
+rust_helper_gpio_descriptor_devm_remove_single(struct device *dev,
+					       struct gpio_desc *desc)
+{
+	return devm_remove_action_nowarn(dev, devm_gpiod_release, desc);
+}
+
+noinline bool rust_helper_gpio_descriptor_warn_on(bool condition)
+{
+	return WARN_ON(condition);
+}
+
+#endif /* CONFIG_RUST_GPIO_DESCRIPTOR_STATE */

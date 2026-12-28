@@ -24877,6 +24877,7 @@ F:	Documentation/rust/native-wave7-superblock-sync-state.rst
 F:	Documentation/rust/native-wave8-boundary-inventory.rst
 F:	Documentation/rust/native-wave8-clock-notifier-state.rst
 F:	Documentation/rust/native-wave8-dmabuf-buffer-lifecycle-state.rst
+F:	Documentation/rust/native-wave8-gpio-descriptor-state.rst
 F:	Documentation/rust/native-wave8-reset-control-state.rst
 F:	Documentation/rust/native-wave8-roadmap.rst
 F:	Documentation/rust/native-wave8-stage-a.rst
@@ -24899,6 +24900,7 @@ F:	include/linux/bpf-prog-ref-state-rust.h
 F:	include/linux/clock-notifier-state-rust.h
 F:	include/linux/crypto-transform-state-rust.h
 F:	include/linux/dmabuf-buffer-lifecycle-rust.h
+F:	include/linux/gpio-descriptor-state-rust.h
 F:	include/linux/io-uring-submission-state-rust.h
 F:	include/linux/netlink-port-state-rust.h
 F:	include/linux/perf-context-state-rust.h

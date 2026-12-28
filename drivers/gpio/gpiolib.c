@@ -2592,6 +2592,7 @@ EXPORT_SYMBOL_GPL(gpiochip_remove_pin_ranges);
  * on each other, and help provide better diagnostics in debugfs.
  * They're called even less than the "set direction" calls.
  */
+#ifndef CONFIG_RUST_GPIO_DESCRIPTOR_STATE
 int gpiod_request_commit(struct gpio_desc *desc, const char *label)
 {
 	unsigned int offset;
@@ -2638,7 +2639,9 @@ out_clear_bit:
 	clear_bit(GPIOD_FLAG_REQUESTED, &desc->flags);
 	return ret;
 }
+#endif /* !CONFIG_RUST_GPIO_DESCRIPTOR_STATE */
 
+#ifndef CONFIG_RUST_GPIO_DESCRIPTOR_STATE
 int gpiod_request(struct gpio_desc *desc, const char *label)
 {
 	int ret = -EPROBE_DEFER;
@@ -2658,7 +2661,9 @@ int gpiod_request(struct gpio_desc *desc, const char *label)
 
 	return ret;
 }
+#endif /* !CONFIG_RUST_GPIO_DESCRIPTOR_STATE */
 
+#ifndef CONFIG_RUST_GPIO_DESCRIPTOR_STATE
 void gpiod_free_commit(struct gpio_desc *desc)
 {
 	unsigned long flags;
@@ -2694,7 +2699,9 @@ void gpiod_free_commit(struct gpio_desc *desc)
 		gpiod_line_state_notify(desc, GPIO_V2_LINE_CHANGED_RELEASED);
 	}
 }
+#endif /* !CONFIG_RUST_GPIO_DESCRIPTOR_STATE */
 
+#ifndef CONFIG_RUST_GPIO_DESCRIPTOR_STATE
 void gpiod_free(struct gpio_desc *desc)
 {
 	VALIDATE_DESC_VOID(desc);
@@ -2703,6 +2710,7 @@ void gpiod_free(struct gpio_desc *desc)
 	module_put(desc->gdev->owner);
 	gpio_device_put(desc->gdev);
 }
+#endif /* !CONFIG_RUST_GPIO_DESCRIPTOR_STATE */
 
 /**
  * gpiochip_dup_line_label - Get a copy of the consumer label.
@@ -2769,6 +2777,7 @@ static inline const char *function_name_or_default(const char *con_id)
  * A pointer to the GPIO descriptor, or an ERR_PTR()-encoded negative error
  * code on failure.
  */
+#ifndef CONFIG_RUST_GPIO_DESCRIPTOR_STATE
 struct gpio_desc *gpiochip_request_own_desc(struct gpio_chip *gc,
 					    unsigned int hwnum,
 					    const char *label,
@@ -2799,6 +2808,7 @@ struct gpio_desc *gpiochip_request_own_desc(struct gpio_chip *gc,
 
 	return desc;
 }
+#endif /* !CONFIG_RUST_GPIO_DESCRIPTOR_STATE */
 EXPORT_SYMBOL_GPL(gpiochip_request_own_desc);
 
 /**
@@ -2808,11 +2818,13 @@ EXPORT_SYMBOL_GPL(gpiochip_request_own_desc);
  * Function frees the given GPIO requested previously with
  * gpiochip_request_own_desc().
  */
+#ifndef CONFIG_RUST_GPIO_DESCRIPTOR_STATE
 void gpiochip_free_own_desc(struct gpio_desc *desc)
 {
 	if (desc)
 		gpiod_free_commit(desc);
 }
+#endif /* !CONFIG_RUST_GPIO_DESCRIPTOR_STATE */
 EXPORT_SYMBOL_GPL(gpiochip_free_own_desc);
 
 /*
@@ -4792,6 +4804,7 @@ static struct gpio_desc *gpiod_fwnode_lookup(struct fwnode_handle *fwnode,
 	return desc;
 }
 
+#ifndef CONFIG_RUST_GPIO_DESCRIPTOR_STATE
 struct gpio_desc *gpiod_find_and_request(struct device *consumer,
 					 struct fwnode_handle *fwnode,
 					 const char *con_id,
@@ -4885,6 +4898,7 @@ struct gpio_desc *gpiod_find_and_request(struct device *consumer,
 
 	return desc;
 }
+#endif /* !CONFIG_RUST_GPIO_DESCRIPTOR_STATE */
 
 /**
  * fwnode_gpiod_get_index - obtain a GPIO from firmware node
@@ -4907,6 +4921,7 @@ struct gpio_desc *gpiod_find_and_request(struct device *consumer,
  *
  * In case of error an ERR_PTR() is returned.
  */
+#ifndef CONFIG_RUST_GPIO_DESCRIPTOR_STATE
 struct gpio_desc *fwnode_gpiod_get_index(struct fwnode_handle *fwnode,
 					 const char *con_id,
 					 int index,
@@ -4915,6 +4930,7 @@ struct gpio_desc *fwnode_gpiod_get_index(struct fwnode_handle *fwnode,
 {
 	return gpiod_find_and_request(NULL, fwnode, con_id, index, flags, label, false);
 }
+#endif /* !CONFIG_RUST_GPIO_DESCRIPTOR_STATE */
 EXPORT_SYMBOL_GPL(fwnode_gpiod_get_index);
 
 /**
@@ -4956,11 +4972,13 @@ EXPORT_SYMBOL_GPL(gpiod_count);
  * dev, -ENOENT if no GPIO has been assigned to the requested function, or
  * another IS_ERR() code if an error occurred while trying to acquire the GPIO.
  */
+#ifndef CONFIG_RUST_GPIO_DESCRIPTOR_STATE
 struct gpio_desc *__must_check gpiod_get(struct device *dev, const char *con_id,
 					 enum gpiod_flags flags)
 {
 	return gpiod_get_index(dev, con_id, 0, flags);
 }
+#endif /* !CONFIG_RUST_GPIO_DESCRIPTOR_STATE */
 EXPORT_SYMBOL_GPL(gpiod_get);
 
 /**
@@ -4978,12 +4996,14 @@ EXPORT_SYMBOL_GPL(gpiod_get);
  * dev, NULL if no GPIO has been assigned to the requested function, or
  * another IS_ERR() code if an error occurred while trying to acquire the GPIO.
  */
+#ifndef CONFIG_RUST_GPIO_DESCRIPTOR_STATE
 struct gpio_desc *__must_check gpiod_get_optional(struct device *dev,
 						  const char *con_id,
 						  enum gpiod_flags flags)
 {
 	return gpiod_get_index_optional(dev, con_id, 0, flags);
 }
+#endif /* !CONFIG_RUST_GPIO_DESCRIPTOR_STATE */
 EXPORT_SYMBOL_GPL(gpiod_get_optional);
 
 
@@ -5000,6 +5020,7 @@ EXPORT_SYMBOL_GPL(gpiod_get_optional);
  * requested function and/or index, or another IS_ERR() code if an error
  * occurred while trying to acquire the GPIO.
  */
+#ifndef CONFIG_RUST_GPIO_DESCRIPTOR_STATE
 int gpiod_configure_flags(struct gpio_desc *desc, const char *con_id,
 		unsigned long lflags, enum gpiod_flags dflags)
 {
@@ -5060,6 +5081,7 @@ int gpiod_configure_flags(struct gpio_desc *desc, const char *con_id,
 
 	return ret;
 }
+#endif /* !CONFIG_RUST_GPIO_DESCRIPTOR_STATE */
 
 /**
  * gpiod_get_index - obtain a GPIO from a multi-index GPIO function
@@ -5076,6 +5098,7 @@ int gpiod_configure_flags(struct gpio_desc *desc, const char *con_id,
  * requested function and/or index, or another IS_ERR() code if an error
  * occurred while trying to acquire the GPIO.
  */
+#ifndef CONFIG_RUST_GPIO_DESCRIPTOR_STATE
 struct gpio_desc *__must_check gpiod_get_index(struct device *dev,
 					       const char *con_id,
 					       unsigned int idx,
@@ -5087,6 +5110,7 @@ struct gpio_desc *__must_check gpiod_get_index(struct device *dev,
 
 	return gpiod_find_and_request(dev, fwnode, con_id, idx, flags, label, true);
 }
+#endif /* !CONFIG_RUST_GPIO_DESCRIPTOR_STATE */
 EXPORT_SYMBOL_GPL(gpiod_get_index);
 
 /**
@@ -5106,6 +5130,7 @@ EXPORT_SYMBOL_GPL(gpiod_get_index);
  * requested function and/or index, or another IS_ERR() code if an error
  * occurred while trying to acquire the GPIO.
  */
+#ifndef CONFIG_RUST_GPIO_DESCRIPTOR_STATE
 struct gpio_desc *__must_check gpiod_get_index_optional(struct device *dev,
 							const char *con_id,
 							unsigned int index,
@@ -5119,6 +5144,7 @@ struct gpio_desc *__must_check gpiod_get_index_optional(struct device *dev,
 
 	return desc;
 }
+#endif /* !CONFIG_RUST_GPIO_DESCRIPTOR_STATE */
 EXPORT_SYMBOL_GPL(gpiod_get_index_optional);
 
 /**
@@ -5132,6 +5158,7 @@ EXPORT_SYMBOL_GPL(gpiod_get_index_optional);
  * Returns:
  * 0 on success, or negative errno on failure.
  */
+#ifndef CONFIG_RUST_GPIO_DESCRIPTOR_STATE
 int gpiod_hog(struct gpio_desc *desc, const char *name,
 	      unsigned long lflags, enum gpiod_flags dflags)
 {
@@ -5166,6 +5193,7 @@ int gpiod_hog(struct gpio_desc *desc, const char *name,
 
 	return 0;
 }
+#endif /* !CONFIG_RUST_GPIO_DESCRIPTOR_STATE */
 
 /**
  * gpiochip_free_hogs - Scan gpio-controller chip and release GPIO hog
@@ -5193,6 +5221,7 @@ static void gpiochip_free_hogs(struct gpio_chip *gc)
  * or another IS_ERR() code if an error occurred while trying to acquire
  * the GPIOs.
  */
+#ifndef CONFIG_RUST_GPIO_DESCRIPTOR_STATE
 struct gpio_descs *__must_check gpiod_get_array(struct device *dev,
 						const char *con_id,
 						enum gpiod_flags flags)
@@ -5238,6 +5267,12 @@ struct gpio_descs *__must_check gpiod_get_array(struct device *dev,
 					 struct_size(array_info, invert_mask, 3 * bitmap_size),
 					 GFP_KERNEL | __GFP_ZERO);
 			if (!array) {
+				/*
+				 * The current member was already acquired and stored.
+				 * Include it in the rollback that gpiod_put_array()
+				 * performs before freeing the allocation.
+				 */
+				descs->ndescs++;
 				gpiod_put_array(descs);
 				return ERR_PTR(-ENOMEM);
 			}
@@ -5308,6 +5343,7 @@ struct gpio_descs *__must_check gpiod_get_array(struct device *dev,
 			*array_info->invert_mask);
 	return descs;
 }
+#endif /* !CONFIG_RUST_GPIO_DESCRIPTOR_STATE */
 EXPORT_SYMBOL_GPL(gpiod_get_array);
 
 /**
@@ -5326,6 +5362,7 @@ EXPORT_SYMBOL_GPL(gpiod_get_array);
  * or another IS_ERR() code if an error occurred while trying to acquire
  * the GPIOs.
  */
+#ifndef CONFIG_RUST_GPIO_DESCRIPTOR_STATE
 struct gpio_descs *__must_check gpiod_get_array_optional(struct device *dev,
 							const char *con_id,
 							enum gpiod_flags flags)
@@ -5338,6 +5375,7 @@ struct gpio_descs *__must_check gpiod_get_array_optional(struct device *dev,
 
 	return descs;
 }
+#endif /* !CONFIG_RUST_GPIO_DESCRIPTOR_STATE */
 EXPORT_SYMBOL_GPL(gpiod_get_array_optional);
 
 /**
@@ -5346,16 +5384,19 @@ EXPORT_SYMBOL_GPL(gpiod_get_array_optional);
  *
  * No descriptor can be used after gpiod_put() has been called on it.
  */
+#ifndef CONFIG_RUST_GPIO_DESCRIPTOR_STATE
 void gpiod_put(struct gpio_desc *desc)
 {
 	gpiod_free(desc);
 }
+#endif /* !CONFIG_RUST_GPIO_DESCRIPTOR_STATE */
 EXPORT_SYMBOL_GPL(gpiod_put);
 
 /**
  * gpiod_put_array - dispose of multiple GPIO descriptors
  * @descs:	struct gpio_descs containing an array of descriptors
  */
+#ifndef CONFIG_RUST_GPIO_DESCRIPTOR_STATE
 void gpiod_put_array(struct gpio_descs *descs)
 {
 	unsigned int i;
@@ -5365,6 +5406,7 @@ void gpiod_put_array(struct gpio_descs *descs)
 
 	kfree(descs);
 }
+#endif /* !CONFIG_RUST_GPIO_DESCRIPTOR_STATE */
 EXPORT_SYMBOL_GPL(gpiod_put_array);
 
 /*
@@ -5566,3 +5608,457 @@ static int __init gpiolib_debugfs_init(void)
 subsys_initcall(gpiolib_debugfs_init);
 
 #endif	/* DEBUG_FS */
+
+#ifdef CONFIG_RUST_GPIO_DESCRIPTOR_STATE
+
+noinline bool rust_helper_gpio_descriptor_ptr_is_err(const void *ptr)
+{
+	return IS_ERR(ptr);
+}
+
+noinline bool rust_helper_gpio_descriptor_ptr_is_err_or_null(const void *ptr)
+{
+	return IS_ERR_OR_NULL(ptr);
+}
+
+noinline long rust_helper_gpio_descriptor_ptr_err(const void *ptr)
+{
+	return PTR_ERR(ptr);
+}
+
+noinline void *rust_helper_gpio_descriptor_err_ptr(int error)
+{
+	return ERR_PTR(error);
+}
+
+noinline int
+rust_helper_gpio_descriptor_validate_desc(const struct gpio_desc *desc,
+					  const char *func)
+{
+	return validate_desc(desc, func);
+}
+
+noinline void rust_helper_gpio_descriptor_might_sleep(void)
+{
+	might_sleep();
+}
+
+noinline bool
+rust_helper_gpio_descriptor_try_module_get(struct gpio_device *gdev)
+{
+	return try_module_get(gdev->owner);
+}
+
+noinline void rust_helper_gpio_descriptor_module_put(struct gpio_device *gdev)
+{
+	module_put(gdev->owner);
+}
+
+noinline void
+rust_helper_gpio_descriptor_gpio_device_get(struct gpio_device *gdev)
+{
+	gpio_device_get(gdev);
+}
+
+noinline void
+rust_helper_gpio_descriptor_gpio_device_put(struct gpio_device *gdev)
+{
+	gpio_device_put(gdev);
+}
+
+noinline int rust_helper_gpio_descriptor_devices_srcu_lock(void)
+{
+	return srcu_read_lock(&gpio_devices_srcu);
+}
+
+noinline void rust_helper_gpio_descriptor_devices_srcu_unlock(int index)
+{
+	srcu_read_unlock(&gpio_devices_srcu, index);
+}
+
+noinline int
+rust_helper_gpio_descriptor_device_srcu_lock(struct gpio_device *gdev)
+{
+	return srcu_read_lock(&gdev->srcu);
+}
+
+noinline void
+rust_helper_gpio_descriptor_device_srcu_unlock(struct gpio_device *gdev,
+					       int index)
+{
+	srcu_read_unlock(&gdev->srcu, index);
+}
+
+noinline struct gpio_chip *
+rust_helper_gpio_descriptor_device_chip(struct gpio_device *gdev)
+{
+	return srcu_dereference(gdev->chip, &gdev->srcu);
+}
+
+noinline unsigned long
+rust_helper_gpio_descriptor_flags_read(const struct gpio_desc *desc)
+{
+	return READ_ONCE(desc->flags);
+}
+
+noinline void rust_helper_gpio_descriptor_flags_write(struct gpio_desc *desc,
+						      unsigned long flags)
+{
+	WRITE_ONCE(desc->flags, flags);
+}
+
+noinline void rust_helper_gpio_descriptor_flags_set(struct gpio_desc *desc,
+						    unsigned long bit)
+{
+	set_bit(bit, &desc->flags);
+}
+
+noinline void rust_helper_gpio_descriptor_flags_clear(struct gpio_desc *desc,
+						      unsigned long bit)
+{
+	clear_bit(bit, &desc->flags);
+}
+
+noinline bool
+rust_helper_gpio_descriptor_flags_test_and_set(struct gpio_desc *desc,
+					       unsigned long bit)
+{
+	return test_and_set_bit(bit, &desc->flags);
+}
+
+noinline struct gpio_desc_label *
+rust_helper_gpio_descriptor_label_alloc(const char *label)
+{
+	struct gpio_desc_label *new;
+	size_t len;
+
+	if (!label)
+		return NULL;
+
+	len = strlen(label);
+	new = kzalloc_flex(*new, str, len + 1);
+	if (!new)
+		return NULL;
+	memcpy(new->str, label, len);
+
+	return new;
+}
+
+noinline struct gpio_desc_label *
+rust_helper_gpio_descriptor_label_publish(struct gpio_desc *desc,
+					  struct gpio_desc_label *label)
+{
+	return rcu_replace_pointer(desc->label, label, 1);
+}
+
+noinline void
+rust_helper_gpio_descriptor_label_retire(struct gpio_desc *desc,
+					 struct gpio_desc_label *label)
+{
+	if (label)
+		call_srcu(&desc->gdev->desc_srcu, &label->rh, desc_free_label);
+}
+
+noinline void rust_helper_gpio_descriptor_debounce_clear(struct gpio_desc *desc)
+{
+#ifdef CONFIG_GPIO_CDEV
+	WRITE_ONCE(desc->debounce_period_us, 0);
+#else
+	(void)desc;
+#endif
+}
+
+noinline void rust_helper_gpio_descriptor_hog_clear(struct gpio_desc *desc)
+{
+#ifdef CONFIG_OF_DYNAMIC
+	WRITE_ONCE(desc->hog, NULL);
+#else
+	(void)desc;
+#endif
+}
+
+noinline bool
+rust_helper_gpio_descriptor_chip_has_request(const struct gpio_chip *gc)
+{
+	return gc->request;
+}
+
+noinline int rust_helper_gpio_descriptor_chip_request(struct gpio_chip *gc,
+						      unsigned int offset)
+{
+	return gc->request(gc, offset);
+}
+
+noinline bool
+rust_helper_gpio_descriptor_chip_has_free(const struct gpio_chip *gc)
+{
+	return gc->free;
+}
+
+noinline void rust_helper_gpio_descriptor_chip_free(struct gpio_chip *gc,
+						    unsigned int offset)
+{
+	gc->free(gc, offset);
+}
+
+noinline bool
+rust_helper_gpio_descriptor_chip_has_get_direction(const struct gpio_chip *gc)
+{
+	return gc->get_direction;
+}
+
+noinline int
+rust_helper_gpio_descriptor_desc_get_direction(struct gpio_desc *desc)
+{
+	return gpiod_get_direction(desc);
+}
+
+noinline bool
+rust_helper_gpio_descriptor_chip_line_is_valid(const struct gpio_chip *gc,
+					       unsigned int offset)
+{
+	return gpiochip_line_is_valid(gc, offset);
+}
+
+noinline int
+rust_helper_gpio_descriptor_desc_hwgpio(const struct gpio_desc *desc)
+{
+	return gpiod_hwgpio(desc);
+}
+
+noinline struct gpio_desc *
+rust_helper_gpio_descriptor_chip_get_desc(struct gpio_chip *gc,
+					  unsigned int hwnum)
+{
+	return gpiochip_get_desc(gc, hwnum);
+}
+
+noinline struct gpio_device *
+rust_helper_gpio_descriptor_desc_gpio_device(struct gpio_desc *desc)
+{
+	return gpiod_to_gpio_device(desc);
+}
+
+noinline bool
+rust_helper_gpio_descriptor_desc_is_active_low(const struct gpio_desc *desc)
+{
+	return gpiod_is_active_low(desc);
+}
+
+noinline int
+rust_helper_gpio_descriptor_desc_set_transitory(struct gpio_desc *desc,
+						bool transitory)
+{
+	return gpiod_set_transitory(desc, transitory);
+}
+
+noinline int rust_helper_gpio_descriptor_desc_direction_input_nonotify(
+	struct gpio_desc *desc)
+{
+	return gpiod_direction_input_nonotify(desc);
+}
+
+noinline int rust_helper_gpio_descriptor_desc_direction_output_nonotify(
+	struct gpio_desc *desc, int value)
+{
+	return gpiod_direction_output_nonotify(desc, value);
+}
+
+noinline void rust_helper_gpio_descriptor_line_notify(struct gpio_desc *desc,
+						      unsigned long action)
+{
+	gpiod_line_state_notify(desc, action);
+}
+
+noinline void
+rust_helper_gpio_descriptor_debug_request_status(struct gpio_desc *desc,
+						 int result)
+{
+	gpiod_dbg(desc, "%s: status %d\n", "gpiod_request", result);
+}
+
+noinline void
+rust_helper_gpio_descriptor_warn_enforced_open_drain(struct gpio_desc *desc)
+{
+	gpiod_warn(
+		desc,
+		"enforced open drain please flag it properly in DT/ACPI DSDT/board file\n");
+}
+
+noinline void
+rust_helper_gpio_descriptor_error_multiple_pull(struct gpio_desc *desc)
+{
+	gpiod_err(
+		desc,
+		"multiple pull-up, pull-down or pull-disable enabled, invalid configuration\n");
+}
+
+noinline void rust_helper_gpio_descriptor_debug_no_flags(struct gpio_desc *desc,
+							 const char *name)
+{
+	gpiod_dbg(desc, "no flags found for GPIO %s\n", name);
+}
+
+noinline void rust_helper_gpio_descriptor_debug_hogged(struct gpio_desc *desc,
+						       const char *name,
+						       unsigned int dflags)
+{
+	gpiod_dbg(desc, "hogged as %s/%s\n",
+		  (dflags & GPIOD_FLAGS_BIT_DIR_OUT) ? "output" : "input",
+		  (dflags & GPIOD_FLAGS_BIT_DIR_OUT) ?
+			  str_high_low(dflags & GPIOD_FLAGS_BIT_DIR_VAL) :
+			  "?");
+}
+
+noinline void
+rust_helper_gpio_descriptor_debug_lookup_platform(struct device *consumer)
+{
+	dev_dbg(consumer, "using lookup tables for GPIO lookup\n");
+}
+
+noinline void
+rust_helper_gpio_descriptor_debug_no_consumer(struct device *consumer,
+					      const char *name)
+{
+	dev_dbg(consumer, "No GPIO consumer %s found\n", name);
+}
+
+noinline void rust_helper_gpio_descriptor_error_setup(struct device *consumer,
+						      const char *name,
+						      int result)
+{
+	dev_err(consumer, "setup of GPIO %s failed: %d\n", name, result);
+}
+
+noinline void
+rust_helper_gpio_descriptor_debug_non_exclusive(struct device *consumer,
+						const char *name)
+{
+	dev_info(
+		consumer,
+		"nonexclusive access to GPIO for %s, consider updating your code to using gpio-shared-proxy\n",
+		name);
+}
+
+noinline void
+rust_helper_gpio_descriptor_error_own_desc_get(struct gpio_chip *gc,
+					       const char *name)
+{
+	gpiochip_err(gc, "failed to get GPIO %s descriptor\n", name);
+}
+
+noinline void
+rust_helper_gpio_descriptor_error_own_desc_setup(struct gpio_chip *gc,
+						 const char *name)
+{
+	gpiochip_err(gc, "setup of own GPIO %s failed\n", name);
+}
+
+noinline void rust_helper_gpio_descriptor_error_hog(struct gpio_desc *desc,
+						    const char *name,
+						    unsigned int hwnum,
+						    int result)
+{
+	pr_err("requesting hog GPIO %s (chip %s, offset %d) failed, %d\n", name,
+	       desc->gdev->label, hwnum, result);
+}
+
+noinline void
+rust_helper_gpio_descriptor_debug_array(struct device *dev,
+					struct gpio_array *array_info)
+{
+	dev_dbg(dev,
+		"GPIO array info: chip=%s, size=%d, get_mask=%lx, set_mask=%lx, invert_mask=%lx\n",
+		array_info->gdev->label, array_info->size,
+		*array_info->get_mask, *array_info->set_mask,
+		*array_info->invert_mask);
+}
+
+noinline int rust_helper_gpio_descriptor_count(struct device *dev,
+					       const char *con_id)
+{
+	return gpiod_count(dev, con_id);
+}
+
+noinline struct fwnode_handle *
+rust_helper_gpio_descriptor_dev_fwnode(struct device *dev)
+{
+	return dev_fwnode(dev);
+}
+
+noinline const char *rust_helper_gpio_descriptor_dev_name(struct device *dev)
+{
+	return dev_name(dev);
+}
+
+noinline struct gpio_desc *rust_helper_gpio_descriptor_lookup_fwnode(
+	struct fwnode_handle *fwnode, struct device *consumer,
+	const char *con_id, unsigned int idx, enum gpiod_flags *flags,
+	unsigned long *lookupflags)
+{
+	return gpiod_fwnode_lookup(fwnode, consumer, con_id, idx, flags,
+				   lookupflags);
+}
+
+noinline struct gpio_desc *rust_helper_gpio_descriptor_lookup_platform(
+	struct device *consumer, const char *con_id, unsigned int idx,
+	unsigned long *lookupflags)
+{
+	return gpiod_find(consumer, con_id, idx, lookupflags);
+}
+
+noinline int rust_helper_gpio_descriptor_shared_add_proxy_lookup(
+	struct device *consumer, struct fwnode_handle *fwnode,
+	const char *con_id, unsigned long lookupflags)
+{
+	return gpio_shared_add_proxy_lookup(consumer, fwnode, con_id,
+					    lookupflags);
+}
+
+noinline void *rust_helper_gpio_descriptor_alloc(size_t size)
+{
+	return kzalloc(size, GFP_KERNEL);
+}
+
+noinline void *rust_helper_gpio_descriptor_realloc_zero(void *ptr, size_t size)
+{
+	return krealloc(ptr, size, GFP_KERNEL | __GFP_ZERO);
+}
+
+noinline void rust_helper_gpio_descriptor_free(void *ptr)
+{
+	kfree(ptr);
+}
+
+noinline unsigned long
+rust_helper_gpio_descriptor_bits_to_longs(unsigned int bits)
+{
+	return BITS_TO_LONGS(bits);
+}
+
+noinline void rust_helper_gpio_descriptor_bitmap_set(unsigned long *mask,
+						     unsigned long start,
+						     unsigned long nbits)
+{
+	bitmap_set(mask, start, nbits);
+}
+
+noinline void rust_helper_gpio_descriptor_bit_set(unsigned long *mask,
+						  unsigned long nr)
+{
+	__set_bit(nr, mask);
+}
+
+noinline void rust_helper_gpio_descriptor_bit_clear(unsigned long *mask,
+						    unsigned long nr)
+{
+	__clear_bit(nr, mask);
+}
+
+noinline bool rust_helper_gpio_descriptor_bitmap_full(const unsigned long *mask,
+						      unsigned long nbits)
+{
+	return bitmap_full(mask, nbits);
+}
+
+#endif /* CONFIG_RUST_GPIO_DESCRIPTOR_STATE */

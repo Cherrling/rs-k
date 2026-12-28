@@ -5121,6 +5121,30 @@ rust_c_gpl_exports += \
 	fwnode_reset_control_array_get \
 	devm_reset_control_array_get
 
+# Preserve the GPL-only metadata of native GPIO descriptor-state entries.
+rust_c_gpl_exports += \
+	fwnode_gpiod_get_index \
+	gpiod_get \
+	gpiod_get_optional \
+	gpiod_get_index \
+	gpiod_get_index_optional \
+	gpiod_get_array \
+	gpiod_get_array_optional \
+	gpiod_put \
+	gpiod_put_array \
+	gpiochip_request_own_desc \
+	gpiochip_free_own_desc \
+	devm_gpiod_get \
+	devm_gpiod_get_optional \
+	devm_gpiod_get_index \
+	devm_fwnode_gpiod_get_index \
+	devm_gpiod_get_index_optional \
+	devm_gpiod_get_array \
+	devm_gpiod_get_array_optional \
+	devm_gpiod_put \
+	devm_gpiod_unhinge \
+	devm_gpiod_put_array
+
 # Keep internal native DMA-buf lifecycle entries and test controls
 # unexported.
 rust_unexported_symbols += \
@@ -5154,6 +5178,20 @@ rust_unexported_symbols += \
 	rust_reset_control_test_failure_count \
 	rust_reset_control_test_fail_next \
 	rust_reset_control_test_refcount
+
+# Keep internal native GPIO descriptor entries and test controls unexported.
+rust_unexported_symbols += \
+	gpiod_find_and_request \
+	gpiod_request_commit \
+	gpiod_request \
+	gpiod_free_commit \
+	gpiod_free \
+	gpiod_configure_flags \
+	gpiod_hog \
+	rust_gpio_descriptor_test_reset \
+	rust_gpio_descriptor_test_count \
+	rust_gpio_descriptor_test_failure_count \
+	rust_gpio_descriptor_test_fail_next
 
 # Keep native crypto transform test controls unexported.
 rust_unexported_symbols += \

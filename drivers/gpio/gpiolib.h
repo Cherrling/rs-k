@@ -21,78 +21,11 @@
 #include <linux/srcu.h>
 #include <linux/workqueue.h>
 
+#include <linux/gpio-descriptor-state-rust.h>
+
 #define GPIOCHIP_NAME	"gpiochip"
 
 struct fwnode_handle;
-
-/**
- * struct gpio_device - internal state container for GPIO devices
- * @dev: the GPIO device struct
- * @chrdev: character device for the GPIO device
- * @id: numerical ID number for the GPIO chip
- * @owner: helps prevent removal of modules exporting active GPIOs
- * @chip: pointer to the corresponding gpiochip, holding static
- * data for this device
- * @descs: array of ngpio descriptors.
- * @valid_mask: If not %NULL, holds bitmask of GPIOs which are valid to be
- * used from the chip.
- * @desc_srcu: ensures consistent state of GPIO descriptors exposed to users
- * @ngpio: the number of GPIO lines on this GPIO device, equal to the size
- * of the @descs array.
- * @can_sleep: indicate whether the GPIO chip driver's callbacks can sleep
- * implying that they cannot be used from atomic context
- * @base: GPIO base in the DEPRECATED global Linux GPIO numberspace, assigned
- * at device creation time.
- * @label: a descriptive name for the GPIO device, such as the part number
- * or name of the IP component in a System on Chip.
- * @data: per-instance data assigned by the driver
- * @list: links gpio_device:s together for traversal
- * @line_state_notifier: used to notify subscribers about lines being
- *                       requested, released or reconfigured
- * @line_state_lock: RW-spinlock protecting the line state notifier
- * @line_state_wq: used to emit line state events from a separate thread in
- *                 process context
- * @device_notifier: used to notify character device wait queues about the GPIO
- *                   device being unregistered
- * @srcu: protects the pointer to the underlying GPIO chip
- * @pin_ranges: range of pins served by the GPIO driver
- *
- * This state container holds most of the runtime variable data
- * for a GPIO device and can hold references and live on after the
- * GPIO chip has been removed, if it is still being used from
- * userspace.
- */
-struct gpio_device {
-	struct device		dev;
-	struct cdev		chrdev;
-	int			id;
-	struct module		*owner;
-	struct gpio_chip __rcu	*chip;
-	struct gpio_desc	*descs;
-	unsigned long		*valid_mask;
-	struct srcu_struct	desc_srcu;
-	unsigned int		base;
-	u16			ngpio;
-	bool			can_sleep;
-	const char		*label;
-	void			*data;
-	struct list_head        list;
-	struct raw_notifier_head line_state_notifier;
-	rwlock_t		line_state_lock;
-	struct workqueue_struct	*line_state_wq;
-	struct blocking_notifier_head device_notifier;
-	struct srcu_struct	srcu;
-
-#ifdef CONFIG_PINCTRL
-	/*
-	 * If CONFIG_PINCTRL is enabled, then gpio controllers can optionally
-	 * describe the actual pin range which they serve in an SoC. This
-	 * information would be used by pinctrl subsystem to configure
-	 * corresponding pins for gpio usage.
-	 */
-	struct list_head pin_ranges;
-#endif
-};
 
 static inline struct gpio_device *to_gpio_device(struct device *dev)
 {
@@ -114,29 +47,6 @@ extern const char *const gpio_suffixes[];
 		1;									\
 	     });									\
 	     __suffixes++)
-
-/**
- * struct gpio_array - Opaque descriptor for a structure of GPIO array attributes
- *
- * @desc:		Array of pointers to the GPIO descriptors
- * @size:		Number of elements in desc
- * @gdev:		Parent GPIO device
- * @get_mask:		Get mask used in fastpath
- * @set_mask:		Set mask used in fastpath
- * @invert_mask:	Invert mask used in fastpath
- *
- * This structure is attached to struct gpiod_descs obtained from
- * gpiod_get_array() and can be passed back to get/set array functions in order
- * to activate fast processing path if applicable.
- */
-struct gpio_array {
-	struct gpio_desc	**desc;
-	unsigned int		size;
-	struct gpio_device	*gdev;
-	unsigned long		*get_mask;
-	unsigned long		*set_mask;
-	unsigned long		invert_mask[];
-};
 
 #define for_each_gpio_desc(gc, desc)					\
 	for (unsigned int __i = 0;					\
@@ -164,72 +74,7 @@ void gpiod_line_state_notify(struct gpio_desc *desc, unsigned long action);
 int gpiod_direction_output_nonotify(struct gpio_desc *desc, int value);
 int gpiod_direction_input_nonotify(struct gpio_desc *desc);
 
-struct gpio_desc_label {
-	struct rcu_head rh;
-	char str[];
-};
-
-/**
- * struct gpio_desc - Opaque descriptor for a GPIO
- *
- * @gdev:		Pointer to the parent GPIO device
- * @flags:		Binary descriptor flags
- * @label:		Name of the consumer
- * @name:		Line name
- * @hog:		Pointer to the device node that hogs this line (if any)
- * @debounce_period_us:	Debounce period in microseconds
- *
- * These are obtained using gpiod_get() and are preferable to the old
- * integer-based handles.
- *
- * Contrary to integers, a pointer to a &struct gpio_desc is guaranteed to be
- * valid until the GPIO is released.
- */
-struct gpio_desc {
-	struct gpio_device	*gdev;
-	unsigned long		flags;
-/* flag symbols are bit numbers */
-#define GPIOD_FLAG_REQUESTED		0  /* GPIO is in use */
-#define GPIOD_FLAG_IS_OUT		1  /* GPIO is in output mode */
-#define GPIOD_FLAG_EXPORT		2  /* GPIO is exported to user-space */
-#define GPIOD_FLAG_SYSFS		3  /* GPIO is exported via /sys/class/gpio */
-#define GPIOD_FLAG_ACTIVE_LOW		6  /* GPIO is active-low */
-#define GPIOD_FLAG_OPEN_DRAIN		7  /* GPIO is open drain type */
-#define GPIOD_FLAG_OPEN_SOURCE		8  /* GPIO is open source type */
-#define GPIOD_FLAG_USED_AS_IRQ		9  /* GPIO is connected to an IRQ */
-#define GPIOD_FLAG_IRQ_IS_ENABLED	10 /* GPIO is connected to an enabled IRQ */
-#define GPIOD_FLAG_IS_HOGGED		11 /* GPIO is hogged */
-#define GPIOD_FLAG_TRANSITORY		12 /* GPIO may lose value in sleep or reset */
-#define GPIOD_FLAG_PULL_UP		13 /* GPIO has pull up enabled */
-#define GPIOD_FLAG_PULL_DOWN		14 /* GPIO has pull down enabled */
-#define GPIOD_FLAG_BIAS_DISABLE		15 /* GPIO has pull disabled */
-#define GPIOD_FLAG_EDGE_RISING		16 /* GPIO CDEV detects rising edge events */
-#define GPIOD_FLAG_EDGE_FALLING		17 /* GPIO CDEV detects falling edge events */
-#define GPIOD_FLAG_EVENT_CLOCK_REALTIME	18 /* GPIO CDEV reports REALTIME timestamps in events */
-#define GPIOD_FLAG_EVENT_CLOCK_HTE	19 /* GPIO CDEV reports hardware timestamps in events */
-#define GPIOD_FLAG_SHARED		20 /* GPIO is shared by multiple consumers */
-#define GPIOD_FLAG_SHARED_PROXY		21 /* GPIO is a virtual proxy to a physically shared pin. */
-
-	/* Connection label */
-	struct gpio_desc_label __rcu *label;
-	/* Name of the GPIO */
-	const char		*name;
-#ifdef CONFIG_OF_DYNAMIC
-	struct device_node	*hog;
-#endif
-#ifdef CONFIG_GPIO_CDEV
-	/* debounce period in microseconds */
-	unsigned int		debounce_period_us;
-#endif
-};
-
 #define gpiod_not_found(desc)		(IS_ERR(desc) && PTR_ERR(desc) == -ENOENT)
-
-struct gpio_chip_guard {
-	struct gpio_device *gdev;
-	struct gpio_chip *gc;
-	int idx;
-};
 
 DEFINE_CLASS(gpio_chip_guard,
 	     struct gpio_chip_guard,
