@@ -574,6 +574,8 @@ mod clock_notifier;
 mod reset_control;
 #[cfg(CONFIG_RUST_GPIO_DESCRIPTOR_STATE)]
 mod gpio_descriptor;
+#[cfg(CONFIG_RUST_REGULATOR_HANDLE_STATE)]
+mod regulator_handle;
 #[cfg(CONFIG_RUST_TRACEPOINT_STATE)]
 mod tracepoint_state;
 #[cfg(CONFIG_RUST_NSPROXY_LIFECYCLE)]

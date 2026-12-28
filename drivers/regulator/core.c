@@ -111,11 +111,13 @@ static int _regulator_do_set_voltage(struct regulator_dev *rdev,
 				     int min_uV, int max_uV);
 static int regulator_balance_voltage(struct regulator_dev *rdev,
 				     suspend_state_t state);
+#ifndef CONFIG_RUST_REGULATOR_HANDLE_STATE
 static struct regulator *create_regulator(struct regulator_dev *rdev,
 					  struct device *dev,
 					  const char *supply_name);
 static void destroy_regulator(struct regulator *regulator);
 static void _regulator_put(struct regulator *regulator);
+#endif
 
 const char *rdev_get_name(struct regulator_dev *rdev)
 {
@@ -2021,6 +2023,7 @@ static void link_and_create_debugfs(struct regulator *regulator, struct regulato
 	}
 }
 
+#ifndef CONFIG_RUST_REGULATOR_HANDLE_STATE
 static struct regulator *create_regulator(struct regulator_dev *rdev,
 					  struct device *dev,
 					  const char *supply_name)
@@ -2061,6 +2064,7 @@ static struct regulator *create_regulator(struct regulator_dev *rdev,
 
 	return regulator;
 }
+#endif /* !CONFIG_RUST_REGULATOR_HANDLE_STATE */
 
 static int _regulator_get_enable_time(struct regulator_dev *rdev)
 {
@@ -2393,6 +2397,7 @@ unset_supply:
 	return ret;
 }
 
+#ifndef CONFIG_RUST_REGULATOR_HANDLE_STATE
 /* common pre-checks for regulator requests */
 int _regulator_get_common_check(struct device *dev, const char *id,
 				enum regulator_get_type get_type)
@@ -2428,6 +2433,7 @@ struct regulator *_regulator_get_common(struct regulator_dev *rdev, struct devic
 {
 	struct regulator *regulator;
 	struct device_link *link;
+	bool exclusive_enabled = false;
 	int ret;
 
 	if (IS_ERR(rdev)) {
@@ -2470,14 +2476,16 @@ struct regulator *_regulator_get_common(struct regulator_dev *rdev, struct devic
 		}
 	}
 
-	if (rdev->exclusive) {
-		regulator = ERR_PTR(-EPERM);
-		put_device(&rdev->dev);
-		return regulator;
-	}
-
-	if (get_type == EXCLUSIVE_GET && rdev->open_count) {
-		regulator = ERR_PTR(-EBUSY);
+	regulator_lock(rdev);
+	if (rdev->exclusive)
+		ret = -EPERM;
+	else if (get_type == EXCLUSIVE_GET && rdev->open_count)
+		ret = -EBUSY;
+	else
+		ret = 0;
+	regulator_unlock(rdev);
+	if (ret) {
+		regulator = ERR_PTR(ret);
 		put_device(&rdev->dev);
 		return regulator;
 	}
@@ -2506,7 +2514,36 @@ struct regulator *_regulator_get_common(struct regulator_dev *rdev, struct devic
 	}
 
 	regulator_lock(rdev);
+	if (rdev->exclusive)
+		ret = -EPERM;
+	else if (get_type == EXCLUSIVE_GET && rdev->open_count)
+		ret = -EBUSY;
+	else
+		ret = 0;
+	if (ret) {
+		regulator_unlock(rdev);
+		module_put(rdev->owner);
+		put_device(&rdev->dev);
+		return ERR_PTR(ret);
+	}
+
 	regulator = create_regulator(rdev, dev, id);
+	if (regulator) {
+		rdev->open_count++;
+		if (get_type == EXCLUSIVE_GET) {
+			rdev->exclusive = 1;
+
+			ret = _regulator_is_enabled(rdev);
+			if (ret > 0) {
+				rdev->use_count = 1;
+				regulator->enable_count = 1;
+				exclusive_enabled = true;
+			} else {
+				rdev->use_count = 0;
+				regulator->enable_count = 0;
+			}
+		}
+	}
 	regulator_unlock(rdev);
 	if (regulator == NULL) {
 		regulator = ERR_PTR(-ENOMEM);
@@ -2517,28 +2554,19 @@ struct regulator *_regulator_get_common(struct regulator_dev *rdev, struct devic
 
 	link_and_create_debugfs(regulator, rdev, dev);
 
-	rdev->open_count++;
-	if (get_type == EXCLUSIVE_GET) {
-		rdev->exclusive = 1;
-
-		ret = _regulator_is_enabled(rdev);
-		if (ret > 0) {
-			rdev->use_count = 1;
-			regulator->enable_count = 1;
-
-			/* Propagate the regulator state to its supply */
-			if (rdev->supply) {
-				ret = regulator_enable(rdev->supply);
-				if (ret < 0) {
-					destroy_regulator(regulator);
-					module_put(rdev->owner);
-					put_device(&rdev->dev);
-					return ERR_PTR(ret);
-				}
+	if (exclusive_enabled) {
+		/* Propagate the regulator state to its supply */
+		if (rdev->supply) {
+			ret = regulator_enable(rdev->supply);
+			if (ret < 0) {
+				regulator_lock(rdev);
+				rdev->use_count = 0;
+				regulator_unlock(rdev);
+				destroy_regulator(regulator);
+				module_put(rdev->owner);
+				put_device(&rdev->dev);
+				return ERR_PTR(ret);
 			}
-		} else {
-			rdev->use_count = 0;
-			regulator->enable_count = 0;
 		}
 	}
 
@@ -2563,6 +2591,7 @@ struct regulator *_regulator_get(struct device *dev, const char *id,
 	rdev = regulator_dev_lookup(dev, id);
 	return _regulator_get_common(rdev, dev, id, get_type);
 }
+#endif /* !CONFIG_RUST_REGULATOR_HANDLE_STATE */
 
 /**
  * regulator_get - lookup and obtain a reference to a regulator.
@@ -2577,10 +2606,12 @@ struct regulator *_regulator_get(struct device *dev, const char *id,
  * Return: Pointer to a &struct regulator corresponding to the regulator
  *	   producer, or an ERR_PTR() encoded negative error number.
  */
+#ifndef CONFIG_RUST_REGULATOR_HANDLE_STATE
 struct regulator *regulator_get(struct device *dev, const char *id)
 {
 	return _regulator_get(dev, id, NORMAL_GET);
 }
+#endif /* !CONFIG_RUST_REGULATOR_HANDLE_STATE */
 EXPORT_SYMBOL_GPL(regulator_get);
 
 /**
@@ -2605,10 +2636,12 @@ EXPORT_SYMBOL_GPL(regulator_get);
  * Return: Pointer to a &struct regulator corresponding to the regulator
  *	   producer, or an ERR_PTR() encoded negative error number.
  */
+#ifndef CONFIG_RUST_REGULATOR_HANDLE_STATE
 struct regulator *regulator_get_exclusive(struct device *dev, const char *id)
 {
 	return _regulator_get(dev, id, EXCLUSIVE_GET);
 }
+#endif /* !CONFIG_RUST_REGULATOR_HANDLE_STATE */
 EXPORT_SYMBOL_GPL(regulator_get_exclusive);
 
 /**
@@ -2631,12 +2664,15 @@ EXPORT_SYMBOL_GPL(regulator_get_exclusive);
  * Return: Pointer to a &struct regulator corresponding to the regulator
  *	   producer, or an ERR_PTR() encoded negative error number.
  */
+#ifndef CONFIG_RUST_REGULATOR_HANDLE_STATE
 struct regulator *regulator_get_optional(struct device *dev, const char *id)
 {
 	return _regulator_get(dev, id, OPTIONAL_GET);
 }
+#endif /* !CONFIG_RUST_REGULATOR_HANDLE_STATE */
 EXPORT_SYMBOL_GPL(regulator_get_optional);
 
+#ifndef CONFIG_RUST_REGULATOR_HANDLE_STATE
 static void destroy_regulator(struct regulator *regulator)
 {
 	struct regulator_dev *rdev = regulator->rdev;
@@ -2682,6 +2718,7 @@ static void _regulator_put(struct regulator *regulator)
 	module_put(rdev->owner);
 	put_device(&rdev->dev);
 }
+#endif /* !CONFIG_RUST_REGULATOR_HANDLE_STATE */
 
 /**
  * regulator_put - "free" the regulator source
@@ -2691,12 +2728,14 @@ static void _regulator_put(struct regulator *regulator)
  * regulator source are balanced by regulator_disable calls prior to calling
  * this function.
  */
+#ifndef CONFIG_RUST_REGULATOR_HANDLE_STATE
 void regulator_put(struct regulator *regulator)
 {
 	mutex_lock(&regulator_list_mutex);
 	_regulator_put(regulator);
 	mutex_unlock(&regulator_list_mutex);
 }
+#endif /* !CONFIG_RUST_REGULATOR_HANDLE_STATE */
 EXPORT_SYMBOL_GPL(regulator_put);
 
 /**
@@ -5327,6 +5366,7 @@ static int _notifier_call_chain(struct regulator_dev *rdev,
 	return ret;
 }
 
+#ifndef CONFIG_RUST_REGULATOR_HANDLE_STATE
 int _regulator_bulk_get(struct device *dev, int num_consumers,
 			struct regulator_bulk_data *consumers, enum regulator_get_type get_type)
 {
@@ -5385,6 +5425,7 @@ int regulator_bulk_get(struct device *dev, int num_consumers,
 {
 	return _regulator_bulk_get(dev, num_consumers, consumers, NORMAL_GET);
 }
+#endif /* !CONFIG_RUST_REGULATOR_HANDLE_STATE */
 EXPORT_SYMBOL_GPL(regulator_bulk_get);
 
 static void regulator_bulk_enable_async(void *data, async_cookie_t cookie)
@@ -5527,6 +5568,7 @@ EXPORT_SYMBOL_GPL(regulator_bulk_force_disable);
  * This convenience API allows consumers to free multiple regulator
  * clients in a single API call.
  */
+#ifndef CONFIG_RUST_REGULATOR_HANDLE_STATE
 void regulator_bulk_free(int num_consumers,
 			 struct regulator_bulk_data *consumers)
 {
@@ -5537,6 +5579,7 @@ void regulator_bulk_free(int num_consumers,
 		consumers[i].consumer = NULL;
 	}
 }
+#endif /* !CONFIG_RUST_REGULATOR_HANDLE_STATE */
 EXPORT_SYMBOL_GPL(regulator_bulk_free);
 
 /**
@@ -6911,3 +6954,246 @@ static int __init regulator_init_complete(void)
 	return 0;
 }
 late_initcall_sync(regulator_init_complete);
+
+#ifdef CONFIG_RUST_REGULATOR_HANDLE_STATE
+
+void *rust_helper_regulator_handle_err_ptr(int error)
+{
+	return ERR_PTR(error);
+}
+
+bool rust_helper_regulator_handle_ptr_is_err(const void *ptr)
+{
+	return IS_ERR(ptr);
+}
+
+bool rust_helper_regulator_handle_ptr_is_err_or_null(const void *ptr)
+{
+	return IS_ERR_OR_NULL(ptr);
+}
+
+long rust_helper_regulator_handle_ptr_err(const void *ptr)
+{
+	return PTR_ERR(ptr);
+}
+
+bool rust_helper_regulator_handle_warn_on(bool condition)
+{
+	return WARN_ON(condition);
+}
+
+bool rust_helper_regulator_handle_have_full_constraints(void)
+{
+	return have_full_constraints();
+}
+
+struct regulator_dev *rust_helper_regulator_handle_dummy_rdev(void)
+{
+	return dummy_regulator_rdev;
+}
+
+struct regulator_dev *
+rust_helper_regulator_handle_dev_lookup(struct device *dev, const char *supply)
+{
+	return regulator_dev_lookup(dev, supply);
+}
+
+int rust_helper_regulator_handle_resolve_supply(struct regulator_dev *rdev)
+{
+	return regulator_resolve_supply(rdev);
+}
+
+void rust_helper_regulator_handle_list_lock(void)
+{
+	mutex_lock(&regulator_list_mutex);
+}
+
+void rust_helper_regulator_handle_list_unlock(void)
+{
+	mutex_unlock(&regulator_list_mutex);
+}
+
+void rust_helper_regulator_handle_rdev_lock(struct regulator_dev *rdev)
+{
+	regulator_lock(rdev);
+}
+
+void rust_helper_regulator_handle_rdev_unlock(struct regulator_dev *rdev)
+{
+	regulator_unlock(rdev);
+}
+
+void rust_helper_regulator_handle_assert_list_locked(void)
+{
+	lockdep_assert_held_once(&regulator_list_mutex);
+}
+
+void rust_helper_regulator_handle_assert_rdev_locked(struct regulator_dev *rdev)
+{
+	lockdep_assert_held_once(&rdev->mutex.base);
+}
+
+void rust_helper_regulator_handle_list_add(struct regulator *regulator)
+{
+	list_add(&regulator->list, &regulator->rdev->consumer_list);
+}
+
+void rust_helper_regulator_handle_list_del(struct regulator *regulator)
+{
+	list_del(&regulator->list);
+}
+
+void rust_helper_regulator_handle_mark_always_on(struct regulator *regulator)
+{
+	regulator->always_on = true;
+}
+
+bool rust_helper_regulator_handle_device_link(const struct regulator *regulator)
+{
+	return regulator->device_link;
+}
+
+void rust_helper_regulator_handle_set_device_link(struct regulator *regulator)
+{
+	regulator->device_link = true;
+}
+
+const char *rust_helper_regulator_handle_alloc_name(struct device *dev,
+						    const char *id)
+{
+	if (dev)
+		return kasprintf(GFP_KERNEL, "%s-%s", dev->kobj.name, id);
+
+	return kstrdup_const(id, GFP_KERNEL);
+}
+
+struct regulator *rust_helper_regulator_handle_alloc(void)
+{
+	struct regulator *regulator;
+
+	regulator = kzalloc_obj(*regulator);
+	return regulator;
+}
+
+void rust_helper_regulator_handle_free_name(const char *name)
+{
+	kfree_const(name);
+}
+
+void rust_helper_regulator_handle_free(struct regulator *regulator)
+{
+	kfree(regulator);
+}
+
+bool rust_helper_regulator_handle_module_get(struct module *owner)
+{
+	return try_module_get(owner);
+}
+
+void rust_helper_regulator_handle_module_put(struct module *owner)
+{
+	module_put(owner);
+}
+
+void rust_helper_regulator_handle_device_get(struct device *dev)
+{
+	get_device(dev);
+}
+
+void rust_helper_regulator_handle_device_put(struct device *dev)
+{
+	put_device(dev);
+}
+
+void rust_helper_regulator_handle_link_and_create_debugfs(
+	struct regulator *regulator, struct regulator_dev *rdev,
+	struct device *dev)
+{
+	link_and_create_debugfs(regulator, rdev, dev);
+}
+
+int rust_helper_regulator_handle_rdev_is_enabled(struct regulator_dev *rdev)
+{
+	return _regulator_is_enabled(rdev);
+}
+
+bool rust_helper_regulator_handle_ops_status_valid(struct regulator_dev *rdev)
+{
+	return regulator_ops_is_valid(rdev, REGULATOR_CHANGE_STATUS);
+}
+
+void rust_helper_regulator_handle_debugfs_remove(struct regulator *regulator)
+{
+	debugfs_remove_recursive(regulator->debugfs);
+}
+
+bool rust_helper_regulator_handle_device_link_add(struct device *dev,
+						  struct regulator_dev *rdev)
+{
+	struct device_link *link;
+
+	link = device_link_add(dev, &rdev->dev, DL_FLAG_STATELESS);
+	return !IS_ERR_OR_NULL(link);
+}
+
+void rust_helper_regulator_handle_device_link_remove(struct regulator *regulator)
+{
+	device_link_remove(regulator->dev, &regulator->rdev->dev);
+}
+
+void rust_helper_regulator_handle_sysfs_remove(struct regulator *regulator)
+{
+	sysfs_remove_link(&regulator->rdev->dev.kobj, regulator->supply_name);
+}
+
+void rust_helper_regulator_handle_log_invalid_type(struct device *dev,
+						   int get_type)
+{
+	dev_err(dev, "invalid type %d in _regulator_get_common_check\n",
+		get_type);
+}
+
+void rust_helper_regulator_handle_log_invalid_id(struct device *dev)
+{
+	dev_err(dev, "regulator request with no identifier\n");
+}
+
+void rust_helper_regulator_handle_log_incomplete_constraints(struct device *dev,
+							     const char *id)
+{
+	dev_warn(dev,
+		 "incomplete constraints, dummy supplies not allowed (id=%s)\n",
+		 id);
+}
+
+void rust_helper_regulator_handle_log_dummy(struct device *dev, const char *id)
+{
+	dev_warn(dev, "supply %s not found, using dummy regulator\n", id);
+}
+
+void rust_helper_regulator_handle_log_dummy_exclusive(struct device *dev,
+						      const char *id)
+{
+	dev_warn(dev,
+		 "dummy supplies not allowed for exclusive requests (id=%s)\n",
+		 id);
+}
+
+int rust_helper_regulator_handle_dev_err_probe(struct device *dev, int ret,
+					       const char *supply)
+{
+	return dev_err_probe(dev, ret, "Failed to get supply '%s'\n", supply);
+}
+
+int rust_helper_regulator_handle_set_load(struct regulator *regulator,
+					  int load_uA)
+{
+	return regulator_set_load(regulator, load_uA);
+}
+
+int rust_helper_regulator_handle_enable_supply(struct regulator *supply)
+{
+	return regulator_enable(supply);
+}
+
+#endif /* CONFIG_RUST_REGULATOR_HANDLE_STATE */

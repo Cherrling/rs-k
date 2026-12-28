@@ -5145,6 +5145,23 @@ rust_c_gpl_exports += \
 	devm_gpiod_unhinge \
 	devm_gpiod_put_array
 
+# Preserve the GPL-only metadata of native regulator handle entries.
+rust_c_gpl_exports += \
+	regulator_get \
+	regulator_get_exclusive \
+	regulator_get_optional \
+	regulator_put \
+	regulator_bulk_get \
+	regulator_bulk_free \
+	devm_regulator_get \
+	devm_regulator_get_exclusive \
+	devm_regulator_get_optional \
+	devm_regulator_put \
+	devm_regulator_bulk_get \
+	devm_regulator_bulk_get_exclusive \
+	devm_regulator_bulk_get_const \
+	devm_regulator_bulk_put
+
 # Keep internal native DMA-buf lifecycle entries and test controls
 # unexported.
 rust_unexported_symbols += \
@@ -5192,6 +5209,22 @@ rust_unexported_symbols += \
 	rust_gpio_descriptor_test_count \
 	rust_gpio_descriptor_test_failure_count \
 	rust_gpio_descriptor_test_fail_next
+
+# Keep internal native regulator handle entries and test controls unexported.
+rust_unexported_symbols += \
+	_regulator_get_common_check \
+	_regulator_get_common \
+	_regulator_get \
+	create_regulator \
+	destroy_regulator \
+	_regulator_put \
+	_regulator_bulk_get \
+	_devm_regulator_get \
+	_devm_regulator_bulk_get \
+	rust_regulator_handle_test_reset \
+	rust_regulator_handle_test_count \
+	rust_regulator_handle_test_failure_count \
+	rust_regulator_handle_test_fail_next
 
 # Keep native crypto transform test controls unexported.
 rust_unexported_symbols += \

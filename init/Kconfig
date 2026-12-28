@@ -6502,6 +6502,28 @@ config RUST_GPIO_DESCRIPTOR_STATE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_REGULATOR_HANDLE_STATE
+	bool "Rust implementation of regulator consumer-handle state"
+	depends on RUST && REGULATOR
+	default y
+	help
+	  Use Rust to directly define regulator consumer-handle acquisition,
+	  exclusive and bulk rollback, device-managed publication, and final
+	  release.
+
+	  Rust owns handle allocation naming, provider references, consumer
+	  list publication, exclusive initialization, fixed bulk ordering,
+	  device-resource publication, and final cleanup. C retains provider
+	  registration and lookup policy, hardware and enable/voltage state,
+	  layouts, locks, allocator and reference primitives, callback ABIs,
+	  export metadata, and the complete fallback.
+
+	  The complete C implementation remains available when this option is
+	  disabled.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_IPV6_TRANSPORT_STATE
 	bool "Rust implementation of IPv6 transport dispatcher state"
 	depends on RUST && IPV6

@@ -25,6 +25,20 @@ menuconfig REGULATOR
 
 if REGULATOR
 
+config REGULATOR_HANDLE_STATE_KUNIT_TEST
+	bool "KUnit tests for regulator consumer-handle state" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit tests for regulator consumer-handle
+	  acquisition, exclusive initialization, bulk rollback, device-managed
+	  lifetime, injected failure recovery, and four-worker concurrency.
+
+	  The common behavior cases run with either the complete C
+	  implementation or the native Rust implementation selected.
+
+	  If unsure, say N.
+
 config REGULATOR_DEBUG
 	bool "Regulator debug support"
 	help

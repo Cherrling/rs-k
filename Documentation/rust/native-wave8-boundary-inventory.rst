@@ -505,3 +505,128 @@ retain all 28 complete C bodies; and the eight formal and four auxiliary
 builds, focused and failure matrices, adjacent regression, startup, object,
 disassembly, strict-frame, external-module, lint, documentation, and negative
 gates pass.
+
+Native regulator handle state
+-----------------------------
+
+:doc:`native-wave8-regulator-handle-state` defines 23 regulator
+consumer-handle state entries directly in Rust. Rust owns lookup-result
+transfer, provider references, locked conflict rechecking and publication,
+list membership, ``open_count`` and exclusive ownership, initial status and
+supply propagation, bulk rollback, device-managed publication, and final
+release.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - Consumer handle, bulk devres, get type, provider, device, and public
+       bulk-data layouts
+     - C ``include/linux/regulator/consumer.h``,
+       ``include/linux/regulator/driver.h``,
+       ``include/linux/regulator/machine.h``, and
+       ``include/linux/regulator-handle-state-rust.h``
+     - Consumer handles cross provider lists, devres teardown, sysfs, debugfs,
+       and public callers; provider records cross hardware callbacks,
+       constraints, coupling, and notifiers. Rust projects the authoritative
+       layouts instead of defining parallel representations.
+     - focused lifecycle and managed cases; compile-time bulk-data,
+       mode, and error-flag ABI checks; strict frames; object audits; and
+       disassembly.
+   * - Provider registration, unregistration, supply lookup, aliases, dummy
+       policy, coupling, and supply resolution
+     - C ``drivers/regulator/core.c``, ``drivers/regulator/of_regulator.c``,
+       and provider drivers
+     - These paths own persistent provider objects, global maps, lookup
+       mutexes, firmware and platform policy, coupling, and provider teardown.
+       Rust accepts only a referenced provider or encoded error from a named
+       lookup helper and owns the subsequent consumer-handle transaction.
+     - focused normal/optional/exclusive/dummy variants; provider teardown;
+       adjacent ``software-node-links``; startup; and external-module probes.
+   * - Provider operations, enable/disable state, voltage and current control,
+       modes, power budgets, user interfaces, and notifier dispatch
+     - C public regulator state machines, ``struct regulator_ops`` callbacks,
+       and provider drivers
+     - Operational calls mutate shared provider state and hardware policy that
+       outlives one consumer handle. Rust selects only initial status,
+       initial-load, and supply-enable helpers required by acquisition and
+       owns every rollback decision around those calls.
+     - exclusive supply chain, recursive enable failure, bulk initial-load
+       failure, invalidation and recovery, PREEMPT_RT lockdep, KCSAN, and
+       external-module probes.
+   * - Regulator-list mutex, provider lock, list nodes, open and exclusive
+       publication, module references, and device references
+     - C lock, list, reference, and error primitives in
+       ``drivers/regulator/core.c``
+     - Concurrent acquisitions must serialize conflict rechecking and handle
+       count publication with destruction, while global lookup and final put
+       retain their existing lock order. Rust owns which state changes inside
+       those locks and every reference timing; C retains the primitives.
+     - four-worker SMP4, shared/exclusive conflict races, injected module and
+       allocation failures, provider teardown, KCSAN, and final release.
+   * - Consumer-name and handle allocation, zeroed storage, and final free
+     - C allocator helpers in ``drivers/regulator/core.c``
+     - Names and handles cross sysfs, debugfs, list membership, and callers.
+       Allocation and sanitizer-aware free remain C; Rust owns allocation
+       timing, initialization, complete publication, and one final free.
+     - injected name and handle allocation failures, managed publication
+       failure, KASAN Native, strict frames, and disassembly.
+   * - Sysfs links, debugfs files, and stateless device links
+     - C aux framework, device-link, sysfs, and debugfs helpers in
+       ``drivers/regulator/core.c``
+     - Auxiliary objects have independent lifetime and best-effort semantics.
+       Rust owns publication timing and unconditional retirement before list
+       removal and free; C retains the ABI and framework primitives.
+     - lifecycle auxiliary observation, failed public restrictions, automatic
+       teardown, provider removal, and adjacent ``devres_resource_state``.
+   * - Device-resource allocation, add, match, release, copy, and callback ABI
+     - C callbacks and devres primitives in ``drivers/regulator/devres.c``
+     - Single, bulk, and const-copy records cross device teardown callbacks.
+       Rust owns early allocation, complete publication, exact explicit put,
+       and failed-publication recovery; C retains the record and callback ABI.
+     - managed single and bulk cases, automatic teardown, injected publication
+       and copy failures, recovery, and object isolation.
+   * - Error pointers, locking assertions, warnings, and diagnostic formatting
+     - C ``ERR_PTR()``, ``PTR_ERR()``, ``WARN_ON()``, lock assertions, and
+       message helpers in ``drivers/regulator/core.c``
+     - Pointer encoding, lock checking, warning semantics, and exact messages
+       are retained observability and ABI primitives. Rust selects when each
+       runs and preserves the original returned error.
+     - invalid type and id, missing constraints, dummy and exclusive messages,
+       probe-error returning, unbalanced enable warning, KASAN, and KCSAN.
+   * - GPL-only exports, complete fallback, C-only bodies, and retained call
+       graph
+     - C export metadata and all 23 inverse-configuration bodies in
+       ``drivers/regulator/core.c`` and ``drivers/regulator/devres.c``
+     - The 14 public entries retain their GPL-only class and exact prototypes.
+       Fallback and C-only define all 23 selected entries directly; retained
+       lookup, provider, and enable policy reaches only internal Rust entries
+       without a public tail-call adapter or duplicate definition.
+     - Native, Fallback, C-only, KASAN, KASAN Native, KCSAN, PREEMPT_RT, and
+       Production builds; helper/adapter and object audits; export checks;
+       license probes; and seven negative package gates.
+
+Risk: A layout defect can corrupt the private consumer handle, bulk devres
+record, or public bulk-data ABI. A lock-order or publication defect can
+expose an incomplete handle, lose an ``open_count`` update, clear an active
+exclusive owner, double-drop provider ownership, or free handle data while a
+concurrent provider user observes it. An initialization or rollback defect
+can leave a failed exclusive acquisition enabled, reverse bulk traversal,
+omit a load or supply rollback, attach an incomplete managed record, or
+return a stale handle. A boundary defect can retain a C public tail-call
+adapter, lose GPL-only metadata, expose an internal entry or helper, or make
+Native and complete C fallback diverge.
+
+Exit condition: Remove a retained row only when Rust can own its named
+layout, primitive, callback, or policy without changing the public ABI,
+provider lock order, reference ownership, auxiliary retirement, or
+final-release timing. The package exits only when Native, KASAN Native,
+KCSAN, PREEMPT_RT with lockdep, and Production Rust objects directly define
+all 23 entries; their C objects retain exactly 51 justified helpers;
+Fallback, non-direct KASAN, and C-only retain all 23 complete C bodies; and
+the eight formal and four auxiliary builds, focused and failure matrices,
+adjacent regression, startup, object, disassembly, strict-frame,
+external-module, lint, documentation, and negative gates pass.

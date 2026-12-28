@@ -36,8 +36,8 @@ Package record
      - ``gpio-descriptor-state``
      - Pending stage integration
    * - A5
-     - ``regulator-lifecycle-state``
-     - Pending audit
+     - ``regulator-handle-state``
+     - Pending stage integration
    * - A6
      - ``phy-provider-state``
      - Pending audit
@@ -54,10 +54,14 @@ stage membership remain pending. The A2 audit rejected the composite
 implementation; its final commit, integrated stage evidence, and stage
 membership remain pending. ``gpio-descriptor-state`` has completed its
 direct-entry audit and package implementation; its final commit, integrated
-stage evidence, and stage membership remain pending. The other two names are
-the fixed audit queue; a
-candidate may be replaced only after a written direct-entry rejection records
-why it cannot start.
+stage evidence, and stage membership remain pending. The A5 audit rejected
+the composite ``regulator-lifecycle-state`` candidate and accepted
+``regulator-handle-state`` as the closed consumer-handle ownership domain.
+That package has completed its direct-entry audit and package implementation;
+its integrated stage evidence and stage membership remain pending.
+``phy-provider-state`` remains the fixed audit queue candidate; a candidate
+may be replaced only after a written direct-entry rejection records why it
+cannot start.
 
 Gate decision
 -------------

@@ -16746,6 +16746,76 @@ Native GPIO descriptor state
   startup checks, strict frames, object and disassembly ownership,
   external-module ABI, lint, documentation, and package gates pass.
 
+Native regulator handle state
+-----------------------------
+
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-wave8-regulator-handle-state`.
+
+  Rust directly defines all 23 production entries:
+  ``regulator_get()``, ``regulator_get_exclusive()``,
+  ``regulator_get_optional()``, ``regulator_put()``,
+  ``regulator_bulk_get()``, ``regulator_bulk_free()``,
+  ``devm_regulator_get()``, ``devm_regulator_get_exclusive()``,
+  ``devm_regulator_get_optional()``, ``devm_regulator_put()``,
+  ``devm_regulator_bulk_get()``,
+  ``devm_regulator_bulk_get_exclusive()``,
+  ``devm_regulator_bulk_get_const()``,
+  ``devm_regulator_bulk_put()``, and the internal
+  ``_regulator_get_common_check()``, ``_regulator_get()``,
+  ``_regulator_get_common()``, ``create_regulator()``,
+  ``destroy_regulator()``, ``_regulator_put()``,
+  ``_regulator_bulk_get()``, ``_devm_regulator_get()``, and
+  ``_devm_regulator_bulk_get()`` entries. Rust owns lookup-result transfer,
+  handle allocation and publication, provider references, ``open_count`` and
+  exclusive state under the provider lock, initial status and supply
+  propagation, every rollback, fixed bulk ordering, device-managed
+  publication, and final release. C retains provider registration and lookup
+  policy, provider handle state, operational enable and voltage state,
+  hardware callbacks, layouts, locks, allocators, references, auxiliary
+  interfaces, devres callbacks, diagnostics, export metadata, and complete
+  fallback implementations. This package adds 51 narrow helpers and four Rust
+  KUnit controls.
+
+  The Stage A5 audit rejected the composite regulator lifecycle candidate
+  because provider registration and hardware state do not share one closed
+  ownership domain with a consumer handle. It accepted only consumer-handle
+  construction, publication, and release.
+
+  Native, KASAN Native, KCSAN, PREEMPT_RT with lockdep, and Production Rust
+  objects define all 23 production entries. Their C objects define none of
+  those entries and retain exactly 51 helpers. Fallback, non-direct KASAN, and
+  C-only retain all 23 complete C bodies with no helper, Rust control, or
+  package Rust definition. C-only has no Rust migration object. The 14 public
+  entries retain their GPL-only classes without a namespace; the nine
+  internal entries, helpers, and controls remain unexported.
+
+  The focused, failure-only, Fallback-test, C-only-test, KASAN-test,
+  adjacent, startup, strict-frame, object, symbol, helper/adapter, and
+  external-module matrices exercise provider-locked publication,
+  exclusive/shared conflicts, enabled supply propagation and rollback, fixed
+  bulk rollback and release, managed and automatic teardown, concurrent
+  acquisition, failure recovery, export class, header ABI, and complete C
+  fallback behavior.
+
+  Risk: A lock-order or publication defect can expose an incomplete handle,
+  lose an ``open_count`` update, clear an active exclusive owner, double-drop
+  provider ownership, leave a failed exclusive acquisition enabled, or attach
+  an incomplete devres record. A supplied failure can retain ``use_count``,
+  roll back the wrong bulk prefix, omit a callback, or make Native and
+  complete C behavior diverge. A boundary defect can expose a helper or
+  internal entry or remove GPL-only export metadata.
+
+  Exit condition: Remove a retained boundary row only when Rust can own its
+  named contract without changing the public ABI, provider lock order,
+  reference ownership, or final-release timing. This package exits only when
+  all 23 direct entries, 51 justified helpers, complete C fallback, eight
+  formal and four auxiliary builds, focused and failure matrices, adjacent
+  regression, startup checks, strict frames, object and disassembly
+  ownership, external-module ABI, lint, documentation, and package gates
+  pass.
+
 Pending inventory
 -----------------
 

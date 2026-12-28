@@ -19,8 +19,10 @@ static void devm_regulator_release(struct device *dev, void *res)
 	regulator_put(*(struct regulator **)res);
 }
 
-static struct regulator *_devm_regulator_get(struct device *dev, const char *id,
-					     enum regulator_get_type get_type)
+#ifndef CONFIG_RUST_REGULATOR_HANDLE_STATE
+static noinline struct regulator *
+_devm_regulator_get(struct device *dev, const char *id,
+		    enum regulator_get_type get_type)
 {
 	struct regulator **ptr, *regulator;
 
@@ -38,6 +40,7 @@ static struct regulator *_devm_regulator_get(struct device *dev, const char *id,
 
 	return regulator;
 }
+#endif /* !CONFIG_RUST_REGULATOR_HANDLE_STATE */
 
 /**
  * devm_regulator_get - Resource managed regulator_get()
@@ -48,10 +51,12 @@ static struct regulator *_devm_regulator_get(struct device *dev, const char *id,
  * automatically regulator_put() on driver detach. See regulator_get() for more
  * information.
  */
+#ifndef CONFIG_RUST_REGULATOR_HANDLE_STATE
 struct regulator *devm_regulator_get(struct device *dev, const char *id)
 {
 	return _devm_regulator_get(dev, id, NORMAL_GET);
 }
+#endif /* !CONFIG_RUST_REGULATOR_HANDLE_STATE */
 EXPORT_SYMBOL_GPL(devm_regulator_get);
 
 /**
@@ -63,11 +68,13 @@ EXPORT_SYMBOL_GPL(devm_regulator_get);
  * are automatically regulator_put() on driver detach. See regulator_get() for
  * more information.
  */
+#ifndef CONFIG_RUST_REGULATOR_HANDLE_STATE
 struct regulator *devm_regulator_get_exclusive(struct device *dev,
 					       const char *id)
 {
 	return _devm_regulator_get(dev, id, EXCLUSIVE_GET);
 }
+#endif /* !CONFIG_RUST_REGULATOR_HANDLE_STATE */
 EXPORT_SYMBOL_GPL(devm_regulator_get_exclusive);
 
 static void regulator_action_disable(void *d)
@@ -138,11 +145,13 @@ EXPORT_SYMBOL_GPL(devm_regulator_get_enable);
  * function are automatically regulator_put() on driver detach. See
  * regulator_get_optional() for more information.
  */
+#ifndef CONFIG_RUST_REGULATOR_HANDLE_STATE
 struct regulator *devm_regulator_get_optional(struct device *dev,
 					      const char *id)
 {
 	return _devm_regulator_get(dev, id, OPTIONAL_GET);
 }
+#endif /* !CONFIG_RUST_REGULATOR_HANDLE_STATE */
 EXPORT_SYMBOL_GPL(devm_regulator_get_optional);
 
 /**
@@ -222,6 +231,7 @@ static int devm_regulator_match(struct device *dev, void *res, void *data)
  * this function will not need to be called and the resource management
  * code will ensure that the resource is freed.
  */
+#ifndef CONFIG_RUST_REGULATOR_HANDLE_STATE
 void devm_regulator_put(struct regulator *regulator)
 {
 	int rc;
@@ -231,12 +241,8 @@ void devm_regulator_put(struct regulator *regulator)
 	if (rc != 0)
 		WARN_ON(rc);
 }
+#endif /* !CONFIG_RUST_REGULATOR_HANDLE_STATE */
 EXPORT_SYMBOL_GPL(devm_regulator_put);
-
-struct regulator_bulk_devres {
-	struct regulator_bulk_data *consumers;
-	int num_consumers;
-};
 
 static void devm_regulator_bulk_release(struct device *dev, void *res)
 {
@@ -245,9 +251,11 @@ static void devm_regulator_bulk_release(struct device *dev, void *res)
 	regulator_bulk_free(devres->num_consumers, devres->consumers);
 }
 
-static int _devm_regulator_bulk_get(struct device *dev, int num_consumers,
-				    struct regulator_bulk_data *consumers,
-				    enum regulator_get_type get_type)
+#ifndef CONFIG_RUST_REGULATOR_HANDLE_STATE
+static noinline int
+_devm_regulator_bulk_get(struct device *dev, int num_consumers,
+			 struct regulator_bulk_data *consumers,
+			 enum regulator_get_type get_type)
 {
 	struct regulator_bulk_devres *devres;
 	int ret;
@@ -268,6 +276,7 @@ static int _devm_regulator_bulk_get(struct device *dev, int num_consumers,
 
 	return ret;
 }
+#endif /* !CONFIG_RUST_REGULATOR_HANDLE_STATE */
 
 /**
  * devm_regulator_bulk_get - managed get multiple regulator consumers
@@ -284,11 +293,13 @@ static int _devm_regulator_bulk_get(struct device *dev, int num_consumers,
  * regulators cannot be acquired then any regulators that were
  * allocated will be freed before returning to the caller.
  */
+#ifndef CONFIG_RUST_REGULATOR_HANDLE_STATE
 int devm_regulator_bulk_get(struct device *dev, int num_consumers,
 			    struct regulator_bulk_data *consumers)
 {
 	return _devm_regulator_bulk_get(dev, num_consumers, consumers, NORMAL_GET);
 }
+#endif /* !CONFIG_RUST_REGULATOR_HANDLE_STATE */
 EXPORT_SYMBOL_GPL(devm_regulator_bulk_get);
 
 /**
@@ -307,11 +318,13 @@ EXPORT_SYMBOL_GPL(devm_regulator_bulk_get);
  * the regulators cannot be acquired then any regulators that were
  * allocated will be freed before returning to the caller.
  */
+#ifndef CONFIG_RUST_REGULATOR_HANDLE_STATE
 int devm_regulator_bulk_get_exclusive(struct device *dev, int num_consumers,
 				      struct regulator_bulk_data *consumers)
 {
 	return _devm_regulator_bulk_get(dev, num_consumers, consumers, EXCLUSIVE_GET);
 }
+#endif /* !CONFIG_RUST_REGULATOR_HANDLE_STATE */
 EXPORT_SYMBOL_GPL(devm_regulator_bulk_get_exclusive);
 
 /**
@@ -328,6 +341,7 @@ EXPORT_SYMBOL_GPL(devm_regulator_bulk_get_exclusive);
  *
  * Return: 0 on success, a negative error number on failure.
  */
+#ifndef CONFIG_RUST_REGULATOR_HANDLE_STATE
 int devm_regulator_bulk_get_const(struct device *dev, int num_consumers,
 				  const struct regulator_bulk_data *in_consumers,
 				  struct regulator_bulk_data **out_consumers)
@@ -339,6 +353,7 @@ int devm_regulator_bulk_get_const(struct device *dev, int num_consumers,
 
 	return devm_regulator_bulk_get(dev, num_consumers, *out_consumers);
 }
+#endif /* !CONFIG_RUST_REGULATOR_HANDLE_STATE */
 EXPORT_SYMBOL_GPL(devm_regulator_bulk_get_const);
 
 static int devm_regulator_bulk_match(struct device *dev, void *res,
@@ -364,6 +379,7 @@ static int devm_regulator_bulk_match(struct device *dev, void *res,
  * this function will not need to be called and the resource management
  * code will ensure that the resource is freed.
  */
+#ifndef CONFIG_RUST_REGULATOR_HANDLE_STATE
 void devm_regulator_bulk_put(struct regulator_bulk_data *consumers)
 {
 	int rc;
@@ -374,7 +390,64 @@ void devm_regulator_bulk_put(struct regulator_bulk_data *consumers)
 	if (rc != 0)
 		WARN_ON(rc);
 }
+#endif /* !CONFIG_RUST_REGULATOR_HANDLE_STATE */
 EXPORT_SYMBOL_GPL(devm_regulator_bulk_put);
+
+#ifdef CONFIG_RUST_REGULATOR_HANDLE_STATE
+struct regulator **rust_helper_regulator_handle_devres_alloc_single(void)
+{
+	return devres_alloc(devm_regulator_release, sizeof(struct regulator *),
+			    GFP_KERNEL);
+}
+
+void rust_helper_regulator_handle_devres_add_single(struct device *dev,
+						    struct regulator **res)
+{
+	devres_add(dev, res);
+}
+
+struct regulator_bulk_devres *
+rust_helper_regulator_handle_devres_alloc_bulk(void)
+{
+	return devres_alloc(devm_regulator_bulk_release,
+			    sizeof(struct regulator_bulk_devres), GFP_KERNEL);
+}
+
+void rust_helper_regulator_handle_devres_add_bulk(
+	struct device *dev, struct regulator_bulk_devres *res)
+{
+	devres_add(dev, res);
+}
+
+void rust_helper_regulator_handle_devres_free(void *res)
+{
+	devres_free(res);
+}
+
+int rust_helper_regulator_handle_devres_release_single(
+	struct device *dev, struct regulator *regulator)
+{
+	return devres_release(dev, devm_regulator_release, devm_regulator_match,
+			      regulator);
+}
+
+int rust_helper_regulator_handle_devres_release_bulk(
+	struct regulator_bulk_data *consumers)
+{
+	struct regulator *regulator = consumers[0].consumer;
+
+	return devres_release(regulator->dev, devm_regulator_bulk_release,
+			      devm_regulator_bulk_match, consumers);
+}
+
+struct regulator_bulk_data *rust_helper_regulator_handle_devres_copy_bulk(
+	struct device *dev, int num_consumers,
+	const struct regulator_bulk_data *consumers)
+{
+	return devm_kmemdup_array(dev, consumers, num_consumers,
+				  sizeof(*consumers), GFP_KERNEL);
+}
+#endif /* CONFIG_RUST_REGULATOR_HANDLE_STATE */
 
 static void devm_regulator_bulk_disable(void *res)
 {

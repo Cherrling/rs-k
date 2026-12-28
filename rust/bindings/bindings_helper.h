@@ -193,6 +193,7 @@
 #include <linux/clock-notifier-state-rust.h>
 #include <linux/reset-control-state-rust.h>
 #include <linux/gpio-descriptor-state-rust.h>
+#include <linux/regulator-handle-state-rust.h>
 #include <linux/dmabuf-buffer-lifecycle-rust.h>
 #include <linux/dmapool-rust.h>
 #include <linux/dup-mmap-rust.h>
