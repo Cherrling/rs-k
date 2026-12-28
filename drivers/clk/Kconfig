@@ -589,4 +589,19 @@ config CLK_DIVIDER_KUNIT_TEST
 	help
 	  Kunit test for the clk-divider type.
 
+config CLOCK_NOTIFIER_STATE_KUNIT_TEST
+	bool "KUnit tests for common-clock notifier state" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y && COMMON_CLK
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit tests for common-clock notifier
+	  registration, unregistration, device-managed lifetime, SRCU
+	  publication and removal, failure rollback, rate-change dispatch,
+	  and four-worker concurrency.
+
+	  The common behavior cases run with either the complete C
+	  implementation or the native Rust implementation selected.
+
+	  If unsure, say N.
+
 endif

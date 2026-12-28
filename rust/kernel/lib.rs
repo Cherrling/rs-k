@@ -568,6 +568,8 @@ mod perf_context_state;
 mod crypto_transform_state;
 #[cfg(CONFIG_RUST_DMABUF_BUFFER_LIFECYCLE_STATE)]
 mod dmabuf_buffer_lifecycle;
+#[cfg(CONFIG_RUST_CLOCK_NOTIFIER_STATE)]
+mod clock_notifier;
 #[cfg(CONFIG_RUST_TRACEPOINT_STATE)]
 mod tracepoint_state;
 #[cfg(CONFIG_RUST_NSPROXY_LIFECYCLE)]

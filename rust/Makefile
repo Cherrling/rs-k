@@ -5092,6 +5092,12 @@ rust_c_gpl_exports += \
 	dma_buf_get \
 	dma_buf_put
 
+# Preserve the GPL-only metadata of native common-clock notifier entries.
+rust_c_gpl_exports += \
+	clk_notifier_register \
+	clk_notifier_unregister \
+	devm_clk_notifier_register
+
 # Keep internal native DMA-buf lifecycle entries and test controls
 # unexported.
 rust_unexported_symbols += \
@@ -5105,6 +5111,16 @@ rust_unexported_symbols += \
 	rust_dmabuf_buffer_lifecycle_test_count \
 	rust_dmabuf_buffer_lifecycle_test_failure_count \
 	rust_dmabuf_buffer_lifecycle_test_fail_next
+
+# Keep the internal native common-clock notifier entry and test controls
+# unexported.
+rust_unexported_symbols += \
+	__clk_notify \
+	rust_clock_notifier_test_reset \
+	rust_clock_notifier_test_count \
+	rust_clock_notifier_test_failure_count \
+	rust_clock_notifier_test_fail_next \
+	rust_clock_notifier_test_notifier_count
 
 # Keep native crypto transform test controls unexported.
 rust_unexported_symbols += \

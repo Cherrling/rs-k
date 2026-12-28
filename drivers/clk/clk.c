@@ -10,6 +10,7 @@
 #include <linux/clkdev.h>
 #include <linux/clk.h>
 #include <linux/clk-provider.h>
+#include <linux/clock-notifier-state-rust.h>
 #include <linux/device.h>
 #include <linux/err.h>
 #include <linux/hashtable.h>
@@ -1891,8 +1892,9 @@ EXPORT_SYMBOL_GPL(clk_round_rate);
  * called if all went well, or NOTIFY_STOP or NOTIFY_BAD immediately if
  * a driver returns that.
  */
-static int __clk_notify(struct clk_core *core, unsigned long msg,
-		unsigned long old_rate, unsigned long new_rate)
+#ifndef CONFIG_RUST_CLOCK_NOTIFIER_STATE
+static noinline int __clk_notify(struct clk_core *core, unsigned long msg,
+				 unsigned long old_rate, unsigned long new_rate)
 {
 	struct clk_notifier *cn;
 	struct clk_notifier_data cnd;
@@ -1913,6 +1915,7 @@ static int __clk_notify(struct clk_core *core, unsigned long msg,
 
 	return ret;
 }
+#endif /* !CONFIG_RUST_CLOCK_NOTIFIER_STATE */
 
 /**
  * __clk_recalc_accuracies - recalculate all accuracies in the clk subtree
@@ -4861,6 +4864,149 @@ void __clk_put(struct clk *clk)
 
 /***        clk rate change notifiers        ***/
 
+struct clk_notifier_devres {
+	struct clk *clk;
+	struct notifier_block *nb;
+};
+
+static void devm_clk_notifier_release(struct device *dev, void *res);
+
+#ifdef CONFIG_RUST_CLOCK_NOTIFIER_STATE
+
+noinline void rust_helper_clock_notifier_lock(void)
+{
+	clk_prepare_lock();
+}
+
+noinline void rust_helper_clock_notifier_unlock(void)
+{
+	clk_prepare_unlock();
+}
+
+noinline struct clk_notifier *rust_helper_clock_notifier_list_first(void)
+{
+	return list_first_entry_or_null(&clk_notifier_list, struct clk_notifier,
+					node);
+}
+
+noinline struct clk_notifier *
+rust_helper_clock_notifier_list_next(struct clk_notifier *notifier)
+{
+	if (list_is_last(&notifier->node, &clk_notifier_list))
+		return NULL;
+
+	return list_next_entry(notifier, node);
+}
+
+noinline void rust_helper_clock_notifier_list_add(struct clk_notifier *notifier)
+{
+	list_add(&notifier->node, &clk_notifier_list);
+}
+
+noinline void rust_helper_clock_notifier_list_del(struct clk_notifier *notifier)
+{
+	list_del(&notifier->node);
+}
+
+noinline void *rust_helper_clock_notifier_alloc(size_t size)
+{
+	return kzalloc(size, GFP_KERNEL);
+}
+
+noinline void rust_helper_clock_notifier_free(void *ptr)
+{
+	kfree(ptr);
+}
+
+noinline void
+rust_helper_clock_notifier_init_head(struct clk_notifier *notifier)
+{
+	srcu_init_notifier_head(&notifier->notifier_head);
+}
+
+noinline int
+rust_helper_clock_notifier_register_chain(struct clk_notifier *notifier,
+					  struct notifier_block *nb)
+{
+	return srcu_notifier_chain_register(&notifier->notifier_head, nb);
+}
+
+noinline int
+rust_helper_clock_notifier_unregister_chain(struct clk_notifier *notifier,
+					    struct notifier_block *nb)
+{
+	return srcu_notifier_chain_unregister(&notifier->notifier_head, nb);
+}
+
+noinline int
+rust_helper_clock_notifier_call_chain(struct clk_notifier *notifier,
+				      unsigned long msg, void *data)
+{
+	return srcu_notifier_call_chain(&notifier->notifier_head, msg, data);
+}
+
+noinline bool
+rust_helper_clock_notifier_head_empty(struct clk_notifier *notifier)
+{
+	return !notifier->notifier_head.head;
+}
+
+noinline void
+rust_helper_clock_notifier_cleanup_head(struct clk_notifier *notifier)
+{
+	srcu_cleanup_notifier_head(&notifier->notifier_head);
+}
+
+noinline bool
+rust_helper_clock_notifier_core_matches(struct clk_notifier *notifier,
+					struct clk_core *core)
+{
+	return notifier->clk->core == core;
+}
+
+noinline unsigned int rust_helper_clock_notifier_count(struct clk *clk)
+{
+	return clk->core->notifier_count;
+}
+
+noinline void rust_helper_clock_notifier_count_inc(struct clk *clk)
+{
+	clk->core->notifier_count++;
+}
+
+noinline void rust_helper_clock_notifier_count_dec(struct clk *clk)
+{
+	clk->core->notifier_count--;
+}
+
+noinline void *rust_helper_clock_notifier_devres_alloc(void)
+{
+	return devres_alloc(devm_clk_notifier_release,
+			    sizeof(struct clk_notifier_devres), GFP_KERNEL);
+}
+
+noinline void rust_helper_clock_notifier_devres_set(void *res, struct clk *clk,
+						    struct notifier_block *nb)
+{
+	struct clk_notifier_devres *devres = res;
+
+	devres->clk = clk;
+	devres->nb = nb;
+}
+
+noinline void rust_helper_clock_notifier_devres_add(struct device *dev,
+						    void *res)
+{
+	devres_add(dev, res);
+}
+
+noinline void rust_helper_clock_notifier_devres_free(void *res)
+{
+	devres_free(res);
+}
+
+#endif /* CONFIG_RUST_CLOCK_NOTIFIER_STATE */
+
 /**
  * clk_notifier_register - add a clk rate change notifier
  * @clk: struct clk * to watch
@@ -4881,9 +5027,11 @@ void __clk_put(struct clk *clk)
  * allocation failure; otherwise, passes along the return value of
  * srcu_notifier_chain_register().
  */
+#ifndef CONFIG_RUST_CLOCK_NOTIFIER_STATE
 int clk_notifier_register(struct clk *clk, struct notifier_block *nb)
 {
 	struct clk_notifier *cn;
+	bool created = false;
 	int ret = -ENOMEM;
 
 	if (!clk || !nb)
@@ -4905,9 +5053,18 @@ int clk_notifier_register(struct clk *clk, struct notifier_block *nb)
 	srcu_init_notifier_head(&cn->notifier_head);
 
 	list_add(&cn->node, &clk_notifier_list);
+	created = true;
 
 found:
 	ret = srcu_notifier_chain_register(&cn->notifier_head, nb);
+	if (ret) {
+		if (created) {
+			srcu_cleanup_notifier_head(&cn->notifier_head);
+			list_del(&cn->node);
+			kfree(cn);
+		}
+		goto out;
+	}
 
 	clk->core->notifier_count++;
 
@@ -4916,6 +5073,7 @@ out:
 
 	return ret;
 }
+#endif /* !CONFIG_RUST_CLOCK_NOTIFIER_STATE */
 EXPORT_SYMBOL_GPL(clk_notifier_register);
 
 /**
@@ -4929,6 +5087,7 @@ EXPORT_SYMBOL_GPL(clk_notifier_register);
  * Returns -EINVAL if called with null arguments; otherwise, passes
  * along the return value of srcu_notifier_chain_unregister().
  */
+#ifndef CONFIG_RUST_CLOCK_NOTIFIER_STATE
 int clk_notifier_unregister(struct clk *clk, struct notifier_block *nb)
 {
 	struct clk_notifier *cn;
@@ -4942,6 +5101,9 @@ int clk_notifier_unregister(struct clk *clk, struct notifier_block *nb)
 	list_for_each_entry(cn, &clk_notifier_list, node) {
 		if (cn->clk == clk) {
 			ret = srcu_notifier_chain_unregister(&cn->notifier_head, nb);
+
+			if (ret)
+				break;
 
 			clk->core->notifier_count--;
 
@@ -4959,12 +5121,8 @@ int clk_notifier_unregister(struct clk *clk, struct notifier_block *nb)
 
 	return ret;
 }
+#endif /* !CONFIG_RUST_CLOCK_NOTIFIER_STATE */
 EXPORT_SYMBOL_GPL(clk_notifier_unregister);
-
-struct clk_notifier_devres {
-	struct clk *clk;
-	struct notifier_block *nb;
-};
 
 static void devm_clk_notifier_release(struct device *dev, void *res)
 {
@@ -4973,6 +5131,7 @@ static void devm_clk_notifier_release(struct device *dev, void *res)
 	clk_notifier_unregister(devres->clk, devres->nb);
 }
 
+#ifndef CONFIG_RUST_CLOCK_NOTIFIER_STATE
 int devm_clk_notifier_register(struct device *dev, struct clk *clk,
 			       struct notifier_block *nb)
 {
@@ -4996,6 +5155,7 @@ int devm_clk_notifier_register(struct device *dev, struct clk *clk,
 
 	return ret;
 }
+#endif /* !CONFIG_RUST_CLOCK_NOTIFIER_STATE */
 EXPORT_SYMBOL_GPL(devm_clk_notifier_register);
 
 #ifdef CONFIG_OF

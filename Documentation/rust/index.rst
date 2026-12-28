@@ -236,6 +236,7 @@ more details.
     native-wave8-roadmap
     native-wave8-boundary-inventory
     native-wave8-dmabuf-buffer-lifecycle-state
+    native-wave8-clock-notifier-state
     native-wave8-stage-a
     native-wave7-boundary-inventory
     native-wave7-brk-entry-state

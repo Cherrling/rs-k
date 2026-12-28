@@ -6429,6 +6429,28 @@ config RUST_DMABUF_BUFFER_LIFECYCLE_STATE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_CLOCK_NOTIFIER_STATE
+	bool "Rust implementation of common-clock notifier state"
+	depends on RUST && COMMON_CLK
+	default y
+	help
+	  Use Rust to directly define common-clock notifier registration,
+	  unregistration, device-managed lifetime, and rate-change dispatch.
+
+	  Rust owns notifier-object reuse, SRCU publication and removal,
+	  notifier-count accounting, rollback, devres publication, dispatch
+	  ordering, and final release.
+
+	  C retains the private clock-core layout, prepare lock/unlock,
+	  notifier list and SRCU primitives, allocation, the devres callback
+	  ABI, notifier callbacks, export metadata, and the complete fallback.
+
+	  The complete C implementation remains available when this option is
+	  disabled.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_IPV6_TRANSPORT_STATE
 	bool "Rust implementation of IPv6 transport dispatcher state"
 	depends on RUST && IPV6

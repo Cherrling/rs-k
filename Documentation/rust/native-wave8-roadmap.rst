@@ -63,9 +63,9 @@ Stage A: driver resource frameworks
    * - ``dmabuf-buffer-lifecycle-state``
      - Direct DMA-buf creation, publication, reference, iteration, and release
      - Complete
-   * - ``clock-provider-state``
-     - Common-clock provider registration, acquisition, enable, and release
-     - Pending
+   * - ``clock-notifier-state``
+     - Common-clock rate-change notifier registration, dispatch, and release
+     - Complete
    * - ``reset-control-state``
      - Reset-controller acquisition, assertion, deassertion, and release
      - Pending
@@ -80,9 +80,15 @@ Stage A: driver resource frameworks
      - Pending
 
 The Stage A1 direct-entry and retained-boundary audit accepted the DMA-buf
-buffer lifecycle boundary. The remaining five names are the fixed audit queue;
-an audit may replace a name only when a written direct-entry rejection explains
-why the candidate cannot start.
+buffer lifecycle boundary. The Stage A2 audit rejected the composite
+``clock-provider-state`` candidate because it combines the private common-clock
+core, parent tree, runtime PM, OF lookup, and recursive prepare/enable state
+without a closed Rust ownership domain. It accepted the replacement
+``clock-notifier-state`` boundary, which owns notifier association, SRCU
+publication, dispatch, device-managed lifetime, accounting, rollback, and
+final release. The remaining four names are the fixed audit queue; an audit
+may replace a name only when a written direct-entry rejection explains why the
+candidate cannot start.
 
 Stage B: locks, waits, and wakeups
 ----------------------------------

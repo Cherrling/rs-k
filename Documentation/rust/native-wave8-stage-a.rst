@@ -27,8 +27,8 @@ Package record
      - ``dmabuf-buffer-lifecycle-state``
      - Pending stage integration
    * - A2
-     - ``clock-provider-state``
-     - Pending audit
+     - ``clock-notifier-state``
+     - Pending stage integration
    * - A3
      - ``reset-control-state``
      - Pending audit
@@ -47,9 +47,11 @@ Package integration
 
 ``dmabuf-buffer-lifecycle-state`` has completed its direct-entry audit and
 package implementation. Its final commit, integrated stage evidence, and
-stage membership remain pending. The other five names are the fixed audit
-queue; a candidate may be replaced only after a written direct-entry rejection
-records why it cannot start.
+stage membership remain pending. The A2 audit rejected the composite
+``clock-provider-state`` candidate and accepted
+``clock-notifier-state`` as a closed notifier-lifecycle boundary. The other
+four names are the fixed audit queue; a candidate may be replaced only after a
+written direct-entry rejection records why it cannot start.
 
 Gate decision
 -------------

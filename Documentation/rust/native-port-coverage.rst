@@ -16575,6 +16575,54 @@ Native DMA-buf buffer lifecycle state
   strict frames, object and disassembly ownership, external-module ABI, lint,
   documentation, and package gates pass.
 
+Native common-clock notifier state
+----------------------------------
+
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-wave8-clock-notifier-state`.
+
+  Rust directly defines common-clock notifier registration, unregistration,
+  device-managed registration, and internal rate-change dispatch. Rust owns
+  one-association-per-clock reuse, notifier-count accounting after successful
+  chain operations, SRCU publication and rollback, final list and object
+  cleanup, device-resource publication, dispatch payload construction, stop
+  ordering, and final release. C retains the private clock-core layout and
+  counter accessors, reentrant prepare lock, global notifier list, SRCU
+  primitives, allocator, devres record and release callback, notifier callback
+  ABI, export metadata, and complete fallback implementations. This package
+  adds 22 narrow helpers and five Rust KUnit controls.
+
+  Native, KASAN Native, KCSAN, PREEMPT_RT with lockdep, and Production Rust
+  objects define all four production entries. Their C objects define none of
+  those entries and retain exactly 22 helpers. Fallback, non-direct KASAN, and
+  C-only retain all four complete C bodies with no helper, Rust control, or
+  package Rust definition. C-only has no Rust migration object. The three
+  public entries retain their GPL-only classes without a namespace, while
+  ``__clk_notify()``, helpers, and controls remain unexported.
+
+  The focused, fallback, C-only, KASAN-test, adjacent, failure-only, startup,
+  strict-frame, object, symbol, and external-module matrices test association
+  reuse, duplicate and missing handlers, PRE/POST/ABORT dispatch, stop-mask
+  ordering, device teardown, injected chain and allocation failures, recovery,
+  SMP4 concurrency, and complete C fallback behavior.
+
+  Risk: A prepare-lock order defect can deadlock or violate reentrant common
+  clock ownership. A publication defect can expose or leak a notifier
+  association, corrupt notifier counts, free an active chain, or drop a
+  device-managed registration. A dispatch defect can pass the wrong clock
+  payload or fail to stop immediately. A boundary defect can relax a GPL-only
+  class, export a helper or control, retain a C tail-call adapter, or diverge
+  from the corrected fallback rollback.
+
+  Exit condition: Remove a retained boundary row only when Rust can own it
+  without changing the C ABI, lock order, SRCU guarantees, or lifetime
+  ownership. This package exits only when the four direct entries, 22 helpers,
+  complete C fallback, eight formal and four auxiliary builds, focused and
+  failure matrices, adjacent regression, startup checks, strict frames, object
+  and disassembly ownership, external-module ABI, lint, documentation, and
+  package gates pass.
+
 Pending inventory
 -----------------
 

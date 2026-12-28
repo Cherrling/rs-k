@@ -105,3 +105,111 @@ non-direct KASAN, and C-only retain all eleven complete C bodies; and the eight
 formal and four auxiliary builds, focused and failure matrices, adjacent
 regression, startup, object, disassembly, strict-frame, module-ABI, lint,
 documentation, and negative gates pass.
+
+Native common-clock notifier state
+----------------------------------
+
+:doc:`native-wave8-clock-notifier-state` defines four common-clock notifier
+lifecycle entries directly in Rust. Rust owns notifier association reuse,
+counter accounting, SRCU publication, rollback, unregistration and final
+cleanup, device-managed publication, dispatch stop ordering, and every final
+release.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - Private ``struct clk_core`` and ``notifier_count`` layout and accessors
+     - C ``drivers/clk/clk.c`` and
+       ``include/linux/clock-notifier-state-rust.h``
+     - The common-clock core remains private to the clock framework and is
+       shared by rate, parent, enable, PM, and tree state. Rust owns when the
+       counter changes, while narrow helpers read core identity and update
+       only the retained field.
+     - register, duplicate, unregister, failure rollback, direct-entry counts,
+       object isolation, disassembly, and strict frames.
+   * - Reentrant common-clock prepare lock/unlock
+     - C ``drivers/clk/clk.c``
+     - Notifier registration, listener removal, dispatch, and clock operations
+       share the existing reentrant prepare lock. A second Rust lock would
+       change lock order and reentrancy behavior.
+     - concurrent registration and rate changes, PREEMPT_RT lockdep, KCSAN,
+       failure recovery, and four-worker SMP4 cases.
+   * - Global ``clk_notifier_list`` head, traversal, link, and removal
+     - C ``drivers/clk/clk.c`` and list primitives
+     - The retained global association list is published under the prepare
+       lock and observed by both C rate paths and Rust dispatch. Rust owns the
+       one-association-per-clock policy, insertion ordering, and final removal.
+     - lifecycle reuse, missing-object cases, final cleanup, direct-entry
+       counts, KASAN Native, KCSAN, and four-worker concurrency.
+   * - SRCU notifier-head initialization, chain operations, cleanup, and
+       dispatch
+     - C ``include/linux/notifier.h`` and ``kernel/notifier.c`` primitives
+     - SRCU register, unregister, call, synchronization, and cleanup are
+       retained notifier primitives shared with other kernel subsystems. Rust
+       owns when to initialize, link, publish, call, remove, and destroy.
+     - PRE/POST/ABORT dispatch, stop-mask tests, duplicate and missing blocks,
+       injected chain failures, KCSAN, PREEMPT_RT, and SMP4 concurrency.
+   * - Kernel allocation and free primitives
+     - C ``drivers/clk/clk.c`` helpers over ``kzalloc()`` and ``kfree()``
+     - Allocator semantics, sanitizer instrumentation, and zero initialization
+       remain retained. Rust owns allocation timing, partial-object rollback,
+       and the single final release.
+     - injected register allocation failure, retry, final cleanup, KASAN,
+       KCSAN, strict frames, and disassembly.
+   * - Device-resource layout, release callback ABI, allocation, add, and free
+     - C ``drivers/clk/clk.c`` and device-resource primitives
+     - The private device-managed record and its release callback must preserve
+       the device-resource ordering used by all clock drivers. Rust owns
+       allocation, registration, publication, failed-publication rollback, and
+       final device ownership.
+     - normal and injected devres allocation, device unregister, stale
+       unregister rejection, object audit, and external-module ABI probes.
+   * - Notifier callback ABI and ``struct clk_notifier_data`` layout
+     - C ``include/linux/notifier.h`` and ``include/linux/clk.h``
+     - Handler prototypes and the stable payload layout cross external module
+       and clock-driver ABIs. Rust constructs the payload, selects each call,
+       and owns stop propagation.
+     - lifecycle callbacks, rate-change payload assertions, stop/abort,
+       concurrent workers, export metadata, and external-module probes.
+   * - Existing GPL-only export metadata and complete fallback/C-only bodies
+     - C ``EXPORT_SYMBOL_GPL()`` metadata and original notifier implementations
+       in ``drivers/clk/clk.c``
+     - The three public symbols retain their GPL-only ABI. Complete Fallback and
+       C-only bodies remain available under the inverse configuration and use
+       the same rollback correction as Rust.
+     - eight formal and four auxiliary builds, helper/adapter audit, focused
+       fallback/C-only/KASAN-test suites, module probes, and seven negative
+       gates.
+   * - Existing clock-core dispatch call sites and retained lock order
+     - C ``__clk_recalc_rates()``, ``__clk_speculate_rates()``,
+       ``clk_propagate_rate_change()``, and ``clk_change_rate()``
+     - Rate calculation, subtree traversal, enable/prepare state, and PM
+       remain separate C clock-core policy. Those callers retain the prepare
+       lock and invoke the direct Rust ``__clk_notify()`` entry.
+     - actual PRE/POST/ABORT rate changes, concurrent workers, KCSAN, RT
+       lockdep, direct-entry stage counts, and object ownership audits.
+
+Risk: A lock-order defect can deadlock or violate the common-clock prepare
+lock's reentrant ownership. A publication defect can expose an association
+before its SRCU head is initialized, leak an object after chain registration
+fails, decrement accounting without unregistering a block, or free a notifier
+association while another callback is active. A dispatch defect can pass a
+stale payload, fail to stop on ``NOTIFY_STOP_MASK``, or invoke the wrong
+clock's chain. A devres defect can publish an incomplete record or leave a
+registered callback after device teardown. A boundary defect can change the
+GPL-only ABI, export a private symbol, retain a C public tail-call adapter, or
+let Fallback and Rust diverge.
+
+Exit condition: Remove a retained row only when Rust can own its named layout,
+primitive, callback, or lock contract without changing its C ABI, ordering, or
+concurrency contract. This package exits only when Native, KASAN Native,
+KCSAN, PREEMPT_RT with lockdep, and Production Rust objects directly define all
+four entries; their C objects retain exactly 22 justified helpers; Fallback,
+non-direct KASAN, and C-only retain all four complete C bodies; and the eight
+formal and four auxiliary builds, focused and failure matrices, adjacent
+regression, startup, object, disassembly, strict-frame, module-ABI, lint,
+documentation, and negative gates pass.
