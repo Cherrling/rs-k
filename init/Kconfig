@@ -6451,6 +6451,31 @@ config RUST_CLOCK_NOTIFIER_STATE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_RESET_CONTROL_STATE
+	bool "Rust implementation of reset-control state"
+	depends on RUST && RESET_CONTROLLER
+	default y
+	help
+	  Use Rust to directly define reset-control handle ownership,
+	  exclusive and shared access, hardware action ordering, bulk and
+	  array rollback, device-managed lifetime, and final release.
+
+	  Rust owns handle reuse and construction, SRCU publication,
+	  provider detachment, reference conservation, action state
+	  transitions, failure recovery, devres publication, and final
+	  cleanup.
+
+	  C retains provider registration and firmware discovery, shared
+	  layouts, locks and SRCU, list and reference primitives, allocators,
+	  reset-GPIO auxiliary-device state, hardware callbacks, devres
+	  callback ABIs, export metadata, and the complete fallback.
+
+	  The complete C implementation remains available when this option is
+	  disabled.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_IPV6_TRANSPORT_STATE
 	bool "Rust implementation of IPv6 transport dispatcher state"
 	depends on RUST && IPV6

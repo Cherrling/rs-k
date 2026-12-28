@@ -24,6 +24,7 @@
 #include <linux/property.h>
 #include <linux/reset.h>
 #include <linux/reset-controller.h>
+#include <linux/reset-control-state-rust.h>
 #include <linux/slab.h>
 #include <linux/srcu.h>
 
@@ -34,50 +35,6 @@ static LIST_HEAD(reset_controller_list);
 static DEFINE_MUTEX(reset_gpio_lookup_mutex);
 static LIST_HEAD(reset_gpio_lookup_list);
 static DEFINE_IDA(reset_gpio_ida);
-
-/**
- * struct reset_control - a reset control
- * @rcdev: a pointer to the reset controller device
- *         this reset control belongs to
- * @srcu: protects the rcdev pointer from removal during consumer access
- * @list: list entry for the rcdev's reset controller list
- * @id: ID of the reset controller in the reset
- *      controller device
- * @refcnt: Number of gets of this reset_control
- * @acquired: Only one reset_control may be acquired for a given rcdev and id.
- * @shared: Is this a shared (1), or an exclusive (0) reset_control?
- * @array: Is this an array of reset controls (1)?
- * @deassert_count: Number of times this reset line has been deasserted
- * @triggered_count: Number of times this reset line has been reset. Currently
- *                   only used for shared resets, which means that the value
- *                   will be either 0 or 1.
- * @lock: serializes the internals of reset_control_acquire()
- */
-struct reset_control {
-	struct reset_controller_dev __rcu *rcdev;
-	struct srcu_struct srcu;
-	struct list_head list;
-	unsigned int id;
-	struct kref refcnt;
-	bool acquired;
-	bool shared;
-	bool array;
-	atomic_t deassert_count;
-	atomic_t triggered_count;
-	struct mutex lock;
-};
-
-/**
- * struct reset_control_array - an array of reset controls
- * @base: reset control for compatibility with reset control API functions
- * @num_rstcs: number of reset controls
- * @rstc: array of reset controls
- */
-struct reset_control_array {
-	struct reset_control base;
-	unsigned int num_rstcs;
-	struct reset_control *rstc[] __counted_by(num_rstcs);
-};
 
 /**
  * struct reset_gpio_lookup - lookup key for ad-hoc created reset-gpio devices
@@ -160,6 +117,7 @@ int reset_controller_register(struct reset_controller_dev *rcdev)
 }
 EXPORT_SYMBOL_GPL(reset_controller_register);
 
+#ifndef CONFIG_RUST_RESET_CONTROL_STATE
 static void reset_controller_remove(struct reset_controller_dev *rcdev,
 				    struct reset_control *rstc)
 {
@@ -170,28 +128,34 @@ static void reset_controller_remove(struct reset_controller_dev *rcdev,
 	put_device(rcdev->dev);
 }
 
+noinline void
+reset_control_state_detach_controller(struct reset_controller_dev *rcdev)
+{
+	struct reset_control *rstc, *pos;
+
+	/*
+	 * Numb but don't free the remaining reset control handles that are
+	 * still held by consumers.
+	 */
+	list_for_each_entry_safe(rstc, pos, &rcdev->reset_control_head, list) {
+		rcu_assign_pointer(rstc->rcdev, NULL);
+		synchronize_srcu(&rstc->srcu);
+		reset_controller_remove(rcdev, rstc);
+	}
+}
+#endif
+
 /**
  * reset_controller_unregister - unregister a reset controller device
  * @rcdev: a pointer to the reset controller device
  */
 void reset_controller_unregister(struct reset_controller_dev *rcdev)
 {
-	struct reset_control *rstc, *pos;
-
 	scoped_guard(mutex, &reset_list_mutex)
 		list_del(&rcdev->list);
 
-	scoped_guard(mutex, &rcdev->lock) {
-		/*
-		 * Numb but don't free the remaining reset control handles that are
-		 * still held by consumers.
-		 */
-		list_for_each_entry_safe(rstc, pos, &rcdev->reset_control_head, list) {
-			rcu_assign_pointer(rstc->rcdev, NULL);
-			synchronize_srcu(&rstc->srcu);
-			reset_controller_remove(rcdev, rstc);
-		}
-	}
+	scoped_guard(mutex, &rcdev->lock)
+		reset_control_state_detach_controller(rcdev);
 
 	mutex_destroy(&rcdev->lock);
 }
@@ -234,6 +198,8 @@ int devm_reset_controller_register(struct device *dev,
 	return ret;
 }
 EXPORT_SYMBOL_GPL(devm_reset_controller_register);
+
+#ifndef CONFIG_RUST_RESET_CONTROL_STATE
 
 static inline struct reset_control_array *
 rstc_to_array(struct reset_control *rstc) {
@@ -408,7 +374,10 @@ int reset_control_reset(struct reset_control *rstc)
 
 	return ret;
 }
+#endif /* !CONFIG_RUST_RESET_CONTROL_STATE */
 EXPORT_SYMBOL_GPL(reset_control_reset);
+
+#ifndef CONFIG_RUST_RESET_CONTROL_STATE
 
 /**
  * reset_control_bulk_reset - reset the controlled devices in order
@@ -432,7 +401,10 @@ int reset_control_bulk_reset(int num_rstcs,
 
 	return 0;
 }
+#endif /* !CONFIG_RUST_RESET_CONTROL_STATE */
 EXPORT_SYMBOL_GPL(reset_control_bulk_reset);
+
+#ifndef CONFIG_RUST_RESET_CONTROL_STATE
 
 /**
  * reset_control_rearm - allow shared reset line to be re-triggered
@@ -472,7 +444,10 @@ int reset_control_rearm(struct reset_control *rstc)
 
 	return 0;
 }
+#endif /* !CONFIG_RUST_RESET_CONTROL_STATE */
 EXPORT_SYMBOL_GPL(reset_control_rearm);
+
+#ifndef CONFIG_RUST_RESET_CONTROL_STATE
 
 /**
  * reset_control_assert - asserts the reset line
@@ -543,7 +518,10 @@ int reset_control_assert(struct reset_control *rstc)
 
 	return rcdev->ops->assert(rcdev, rstc->id);
 }
+#endif /* !CONFIG_RUST_RESET_CONTROL_STATE */
 EXPORT_SYMBOL_GPL(reset_control_assert);
+
+#ifndef CONFIG_RUST_RESET_CONTROL_STATE
 
 /**
  * reset_control_bulk_assert - asserts the reset lines in order
@@ -573,7 +551,10 @@ err:
 		reset_control_deassert(rstcs[i].rstc);
 	return ret;
 }
+#endif /* !CONFIG_RUST_RESET_CONTROL_STATE */
 EXPORT_SYMBOL_GPL(reset_control_bulk_assert);
+
+#ifndef CONFIG_RUST_RESET_CONTROL_STATE
 
 /**
  * reset_control_deassert - deasserts the reset line
@@ -631,7 +612,10 @@ int reset_control_deassert(struct reset_control *rstc)
 
 	return rcdev->ops->deassert(rcdev, rstc->id);
 }
+#endif /* !CONFIG_RUST_RESET_CONTROL_STATE */
 EXPORT_SYMBOL_GPL(reset_control_deassert);
+
+#ifndef CONFIG_RUST_RESET_CONTROL_STATE
 
 /**
  * reset_control_bulk_deassert - deasserts the reset lines in reverse order
@@ -661,7 +645,10 @@ err:
 		reset_control_assert(rstcs[i++].rstc);
 	return ret;
 }
+#endif /* !CONFIG_RUST_RESET_CONTROL_STATE */
 EXPORT_SYMBOL_GPL(reset_control_bulk_deassert);
+
+#ifndef CONFIG_RUST_RESET_CONTROL_STATE
 
 /**
  * reset_control_status - returns a negative errno if not supported, a
@@ -690,7 +677,10 @@ int reset_control_status(struct reset_control *rstc)
 
 	return -ENOTSUPP;
 }
+#endif /* !CONFIG_RUST_RESET_CONTROL_STATE */
 EXPORT_SYMBOL_GPL(reset_control_status);
+
+#ifndef CONFIG_RUST_RESET_CONTROL_STATE
 
 /**
  * reset_control_acquire() - acquires a reset control for exclusive use
@@ -750,7 +740,10 @@ int reset_control_acquire(struct reset_control *rstc)
 
 	return 0;
 }
+#endif /* !CONFIG_RUST_RESET_CONTROL_STATE */
 EXPORT_SYMBOL_GPL(reset_control_acquire);
+
+#ifndef CONFIG_RUST_RESET_CONTROL_STATE
 
 /**
  * reset_control_bulk_acquire - acquires reset controls for exclusive use
@@ -780,7 +773,10 @@ err:
 		reset_control_release(rstcs[i].rstc);
 	return ret;
 }
+#endif /* !CONFIG_RUST_RESET_CONTROL_STATE */
 EXPORT_SYMBOL_GPL(reset_control_bulk_acquire);
+
+#ifndef CONFIG_RUST_RESET_CONTROL_STATE
 
 /**
  * reset_control_release() - releases exclusive access to a reset control
@@ -802,7 +798,10 @@ void reset_control_release(struct reset_control *rstc)
 	else
 		rstc->acquired = false;
 }
+#endif /* !CONFIG_RUST_RESET_CONTROL_STATE */
 EXPORT_SYMBOL_GPL(reset_control_release);
+
+#ifndef CONFIG_RUST_RESET_CONTROL_STATE
 
 /**
  * reset_control_bulk_release() - releases exclusive access to reset controls
@@ -822,11 +821,15 @@ void reset_control_bulk_release(int num_rstcs,
 	for (i = 0; i < num_rstcs; i++)
 		reset_control_release(rstcs[i].rstc);
 }
+#endif /* !CONFIG_RUST_RESET_CONTROL_STATE */
 EXPORT_SYMBOL_GPL(reset_control_bulk_release);
 
-static struct reset_control *
-__reset_control_get_internal(struct reset_controller_dev *rcdev,
-			     unsigned int index, enum reset_control_flags flags)
+#ifndef CONFIG_RUST_RESET_CONTROL_STATE
+
+noinline struct reset_control *
+reset_control_state_get_internal(struct reset_controller_dev *rcdev,
+				 unsigned int index,
+				 enum reset_control_flags flags)
 {
 	bool shared = flags & RESET_CONTROL_FLAGS_BIT_SHARED;
 	bool acquired = flags & RESET_CONTROL_FLAGS_BIT_ACQUIRED;
@@ -927,6 +930,8 @@ static void reset_control_put_internal(struct reset_control *rstc)
 		kfree(rstc);
 	}
 }
+
+#endif /* !CONFIG_RUST_RESET_CONTROL_STATE */
 
 static void reset_gpio_aux_device_release(struct device *dev)
 {
@@ -1222,7 +1227,7 @@ __fwnode_reset_control_get(struct fwnode_handle *fwnode, const char *id, int ind
 	flags &= ~RESET_CONTROL_FLAGS_BIT_OPTIONAL;
 
 	scoped_guard(mutex, &rcdev->lock)
-		rstc = __reset_control_get_internal(rcdev, rstc_id, flags);
+		rstc = reset_control_state_get_internal(rcdev, rstc_id, flags);
 
 out_put:
 	fwnode_handle_put(args.fwnode);
@@ -1249,6 +1254,8 @@ struct reset_control *__reset_control_get(struct device *dev, const char *id,
 }
 EXPORT_SYMBOL_GPL(__reset_control_get);
 
+#ifndef CONFIG_RUST_RESET_CONTROL_STATE
+
 int __reset_control_bulk_get(struct device *dev, int num_rstcs,
 			     struct reset_control_bulk_data *rstcs,
 			     enum reset_control_flags flags)
@@ -1271,7 +1278,10 @@ err:
 
 	return ret;
 }
+#endif /* !CONFIG_RUST_RESET_CONTROL_STATE */
 EXPORT_SYMBOL_GPL(__reset_control_bulk_get);
+
+#ifndef CONFIG_RUST_RESET_CONTROL_STATE
 
 static void reset_control_array_put(struct reset_control_array *resets)
 {
@@ -1298,7 +1308,10 @@ void reset_control_put(struct reset_control *rstc)
 
 	reset_control_put_internal(rstc);
 }
+#endif /* !CONFIG_RUST_RESET_CONTROL_STATE */
 EXPORT_SYMBOL_GPL(reset_control_put);
+
+#ifndef CONFIG_RUST_RESET_CONTROL_STATE
 
 /**
  * reset_control_bulk_put - free the reset controllers
@@ -1310,6 +1323,7 @@ void reset_control_bulk_put(int num_rstcs, struct reset_control_bulk_data *rstcs
 	while (num_rstcs--)
 		reset_control_put_internal(rstcs[num_rstcs].rstc);
 }
+#endif /* !CONFIG_RUST_RESET_CONTROL_STATE */
 EXPORT_SYMBOL_GPL(reset_control_bulk_put);
 
 static void devm_reset_control_release(struct device *dev, void *res)
@@ -1324,6 +1338,8 @@ static void devm_reset_control_release_deasserted(struct device *dev, void *res)
 	reset_control_assert(rstc);
 	reset_control_put(rstc);
 }
+
+#ifndef CONFIG_RUST_RESET_CONTROL_STATE
 
 struct reset_control *
 __devm_reset_control_get(struct device *dev, const char *id, int index,
@@ -1362,6 +1378,7 @@ __devm_reset_control_get(struct device *dev, const char *id, int index,
 
 	return rstc;
 }
+#endif /* !CONFIG_RUST_RESET_CONTROL_STATE */
 EXPORT_SYMBOL_GPL(__devm_reset_control_get);
 
 struct reset_control_bulk_devres {
@@ -1383,6 +1400,8 @@ static void devm_reset_control_bulk_release_deasserted(struct device *dev, void 
 	reset_control_bulk_assert(devres->num_rstcs, devres->rstcs);
 	reset_control_bulk_put(devres->num_rstcs, devres->rstcs);
 }
+
+#ifndef CONFIG_RUST_RESET_CONTROL_STATE
 
 int __devm_reset_control_bulk_get(struct device *dev, int num_rstcs,
 				  struct reset_control_bulk_data *rstcs,
@@ -1421,6 +1440,7 @@ int __devm_reset_control_bulk_get(struct device *dev, int num_rstcs,
 
 	return 0;
 }
+#endif /* !CONFIG_RUST_RESET_CONTROL_STATE */
 EXPORT_SYMBOL_GPL(__devm_reset_control_bulk_get);
 
 /**
@@ -1433,6 +1453,8 @@ EXPORT_SYMBOL_GPL(__devm_reset_control_bulk_get);
  * This is useful for the common case of devices with single, dedicated reset
  * lines. _RST firmware method will be called for devices with ACPI.
  */
+#ifndef CONFIG_RUST_RESET_CONTROL_STATE
+
 int __device_reset(struct device *dev, bool optional)
 {
 	enum reset_control_flags flags;
@@ -1462,6 +1484,7 @@ int __device_reset(struct device *dev, bool optional)
 
 	return ret;
 }
+#endif /* !CONFIG_RUST_RESET_CONTROL_STATE */
 EXPORT_SYMBOL_GPL(__device_reset);
 
 /*
@@ -1503,6 +1526,8 @@ static int fwnode_reset_control_get_count(struct fwnode_handle *fwnode)
 
 	return count;
 }
+
+#ifndef CONFIG_RUST_RESET_CONTROL_STATE
 
 /**
  * fwnode_reset_control_array_get - Get a list of reset controls using
@@ -1549,7 +1574,10 @@ err_rst:
 
 	return rstc;
 }
+#endif /* !CONFIG_RUST_RESET_CONTROL_STATE */
 EXPORT_SYMBOL_GPL(fwnode_reset_control_array_get);
+
+#ifndef CONFIG_RUST_RESET_CONTROL_STATE
 
 /**
  * devm_reset_control_array_get - Resource managed reset control array get
@@ -1584,6 +1612,7 @@ devm_reset_control_array_get(struct device *dev, enum reset_control_flags flags)
 
 	return rstc;
 }
+#endif /* !CONFIG_RUST_RESET_CONTROL_STATE */
 EXPORT_SYMBOL_GPL(devm_reset_control_array_get);
 
 /**
@@ -1604,3 +1633,380 @@ int reset_control_get_count(struct device *dev)
 	return -ENOENT;
 }
 EXPORT_SYMBOL_GPL(reset_control_get_count);
+
+#ifdef CONFIG_RUST_RESET_CONTROL_STATE
+
+noinline void
+rust_helper_reset_control_controller_lock(struct reset_controller_dev *rcdev)
+{
+	mutex_lock(&rcdev->lock);
+}
+
+noinline void
+rust_helper_reset_control_controller_unlock(struct reset_controller_dev *rcdev)
+{
+	mutex_unlock(&rcdev->lock);
+}
+
+noinline void rust_helper_reset_control_handle_lock(struct reset_control *rstc)
+{
+	mutex_lock(&rstc->lock);
+}
+
+noinline void
+rust_helper_reset_control_handle_unlock(struct reset_control *rstc)
+{
+	mutex_unlock(&rstc->lock);
+}
+
+noinline int rust_helper_reset_control_srcu_init(struct reset_control *rstc)
+{
+	return init_srcu_struct(&rstc->srcu);
+}
+
+noinline void rust_helper_reset_control_srcu_cleanup(struct reset_control *rstc)
+{
+	cleanup_srcu_struct(&rstc->srcu);
+}
+
+noinline int rust_helper_reset_control_srcu_lock(struct reset_control *rstc)
+{
+	return srcu_read_lock(&rstc->srcu);
+}
+
+noinline void rust_helper_reset_control_srcu_unlock(struct reset_control *rstc,
+						    int index)
+{
+	srcu_read_unlock(&rstc->srcu, index);
+}
+
+noinline void
+rust_helper_reset_control_srcu_synchronize(struct reset_control *rstc)
+{
+	synchronize_srcu(&rstc->srcu);
+}
+
+noinline struct reset_controller_dev *
+rust_helper_reset_control_srcu_dereference(struct reset_control *rstc)
+{
+	return srcu_dereference(rstc->rcdev, &rstc->srcu);
+}
+
+noinline void
+rust_helper_reset_control_srcu_assign(struct reset_control *rstc,
+				      struct reset_controller_dev *rcdev)
+{
+	rcu_assign_pointer(rstc->rcdev, rcdev);
+}
+
+noinline void
+rust_helper_reset_control_srcu_assign_null(struct reset_control *rstc)
+{
+	rcu_assign_pointer(rstc->rcdev, NULL);
+}
+
+noinline struct reset_controller_dev *
+rust_helper_reset_control_srcu_replace_null(struct reset_control *rstc)
+{
+	return rcu_replace_pointer(rstc->rcdev, NULL, true);
+}
+
+noinline struct reset_control *
+rust_helper_reset_control_list_first(struct reset_controller_dev *rcdev)
+{
+	return list_first_entry_or_null(&rcdev->reset_control_head,
+					struct reset_control, list);
+}
+
+noinline struct reset_control *
+rust_helper_reset_control_list_next(struct reset_control *rstc,
+				    struct reset_controller_dev *rcdev)
+{
+	if (list_is_last(&rstc->list, &rcdev->reset_control_head))
+		return NULL;
+
+	return list_next_entry(rstc, list);
+}
+
+noinline void
+rust_helper_reset_control_list_add(struct reset_control *rstc,
+				   struct reset_controller_dev *rcdev)
+{
+	list_add(&rstc->list, &rcdev->reset_control_head);
+}
+
+noinline void rust_helper_reset_control_list_del(struct reset_control *rstc)
+{
+	list_del(&rstc->list);
+}
+
+noinline void *rust_helper_reset_control_alloc(size_t size)
+{
+	return kzalloc(size, GFP_KERNEL);
+}
+
+noinline void *rust_helper_reset_control_array_alloc(unsigned int count)
+{
+	struct reset_control_array *array;
+
+	array = kzalloc_flex(*array, rstc, count);
+	return array;
+}
+
+noinline void rust_helper_reset_control_free(void *ptr)
+{
+	kfree(ptr);
+}
+
+noinline void
+rust_helper_reset_control_array_set_count(struct reset_control_array *array,
+					  unsigned int count)
+{
+	array->num_rstcs = count;
+}
+
+noinline unsigned int
+rust_helper_reset_control_array_count(struct reset_control_array *array)
+{
+	return array->num_rstcs;
+}
+
+noinline struct reset_control *
+rust_helper_reset_control_array_get(struct reset_control_array *array,
+				    unsigned int index)
+{
+	return array->rstc[index];
+}
+
+noinline void
+rust_helper_reset_control_array_set(struct reset_control_array *array,
+				    unsigned int index,
+				    struct reset_control *rstc)
+{
+	array->rstc[index] = rstc;
+}
+
+noinline void
+rust_helper_reset_control_array_mark(struct reset_control_array *array)
+{
+	array->base.array = true;
+}
+
+noinline void rust_helper_reset_control_kref_init(struct reset_control *rstc)
+{
+	kref_init(&rstc->refcnt);
+}
+
+noinline void rust_helper_reset_control_kref_get(struct reset_control *rstc)
+{
+	kref_get(&rstc->refcnt);
+}
+
+noinline bool
+rust_helper_reset_control_kref_dec_and_test(struct reset_control *rstc)
+{
+	return refcount_dec_and_test(&rstc->refcnt.refcount);
+}
+
+noinline unsigned int
+rust_helper_reset_control_kref_read(struct reset_control *rstc)
+{
+	return refcount_read(&rstc->refcnt.refcount);
+}
+
+noinline void rust_helper_reset_control_mutex_init(struct reset_control *rstc)
+{
+	mutex_init(&rstc->lock);
+}
+
+noinline void
+rust_helper_reset_control_mutex_destroy(struct reset_control *rstc)
+{
+	mutex_destroy(&rstc->lock);
+}
+
+noinline bool
+rust_helper_reset_control_try_module_get(struct reset_controller_dev *rcdev)
+{
+	return try_module_get(rcdev->owner);
+}
+
+noinline void
+rust_helper_reset_control_module_put(struct reset_controller_dev *rcdev)
+{
+	module_put(rcdev->owner);
+}
+
+noinline void
+rust_helper_reset_control_get_device(struct reset_controller_dev *rcdev)
+{
+	get_device(rcdev->dev);
+}
+
+noinline void
+rust_helper_reset_control_put_device(struct reset_controller_dev *rcdev)
+{
+	put_device(rcdev->dev);
+}
+
+noinline int rust_helper_reset_control_deassert_read(struct reset_control *rstc)
+{
+	return atomic_read(&rstc->deassert_count);
+}
+
+noinline int
+rust_helper_reset_control_deassert_inc_return(struct reset_control *rstc)
+{
+	return atomic_inc_return(&rstc->deassert_count);
+}
+
+noinline int
+rust_helper_reset_control_deassert_dec_return(struct reset_control *rstc)
+{
+	return atomic_dec_return(&rstc->deassert_count);
+}
+
+noinline int
+rust_helper_reset_control_triggered_read(struct reset_control *rstc)
+{
+	return atomic_read(&rstc->triggered_count);
+}
+
+noinline int
+rust_helper_reset_control_triggered_inc_return(struct reset_control *rstc)
+{
+	return atomic_inc_return(&rstc->triggered_count);
+}
+
+noinline int
+rust_helper_reset_control_triggered_dec_return(struct reset_control *rstc)
+{
+	return atomic_dec_return(&rstc->triggered_count);
+}
+
+noinline void *rust_helper_reset_control_devres_single_alloc(bool deasserted)
+{
+	return devres_alloc(deasserted ? devm_reset_control_release_deasserted :
+					 devm_reset_control_release,
+			    sizeof(struct reset_control *), GFP_KERNEL);
+}
+
+noinline void
+rust_helper_reset_control_devres_single_set(void *res,
+					    struct reset_control *rstc)
+{
+	*(struct reset_control **)res = rstc;
+}
+
+noinline void *rust_helper_reset_control_devres_bulk_alloc(bool deasserted)
+{
+	return devres_alloc(deasserted ?
+				    devm_reset_control_bulk_release_deasserted :
+				    devm_reset_control_bulk_release,
+			    sizeof(struct reset_control_bulk_devres),
+			    GFP_KERNEL);
+}
+
+noinline void
+rust_helper_reset_control_devres_bulk_set(void *res, int count,
+					  struct reset_control_bulk_data *rstcs)
+{
+	struct reset_control_bulk_devres *devres = res;
+
+	devres->num_rstcs = count;
+	devres->rstcs = rstcs;
+}
+
+noinline void rust_helper_reset_control_devres_add(struct device *dev,
+						   void *res)
+{
+	devres_add(dev, res);
+}
+
+noinline void rust_helper_reset_control_devres_free(void *res)
+{
+	devres_free(res);
+}
+
+noinline bool rust_helper_reset_control_ptr_is_err_or_null(const void *ptr)
+{
+	return IS_ERR_OR_NULL(ptr);
+}
+
+noinline bool rust_helper_reset_control_ptr_is_err(const void *ptr)
+{
+	return IS_ERR(ptr);
+}
+
+noinline struct reset_control *rust_helper_reset_control_err_ptr(int error)
+{
+	return ERR_PTR(error);
+}
+
+noinline long rust_helper_reset_control_ptr_err(const void *ptr)
+{
+	return PTR_ERR(ptr);
+}
+
+noinline bool rust_helper_reset_control_warn_on(bool condition)
+{
+	return WARN_ON(condition);
+}
+
+noinline void
+rust_helper_reset_control_warn_unacquired(struct reset_controller_dev *rcdev,
+					  unsigned int id)
+{
+	WARN(1, "reset %s (ID: %u) is not acquired\n", rcdev_name(rcdev), id);
+}
+
+noinline bool rust_helper_reset_control_acpi_try(struct device *dev,
+						 bool optional, int *result)
+{
+#ifdef CONFIG_ACPI
+	acpi_handle handle = ACPI_HANDLE(dev);
+
+	if (handle) {
+		if (!acpi_has_method(handle, "_RST")) {
+			*result = optional ? 0 : -ENOENT;
+			return true;
+		}
+		if (ACPI_FAILURE(
+			    acpi_evaluate_object(handle, "_RST", NULL, NULL))) {
+			*result = -EIO;
+			return true;
+		}
+	}
+#endif
+
+	return false;
+}
+
+noinline int
+rust_helper_reset_control_fwnode_count(struct fwnode_handle *fwnode)
+{
+	return fwnode_reset_control_get_count(fwnode);
+}
+
+noinline struct fwnode_handle *
+rust_helper_reset_control_dev_fwnode(struct device *dev)
+{
+	return dev_fwnode(dev);
+}
+
+#endif /* CONFIG_RUST_RESET_CONTROL_STATE */
+
+#ifdef CONFIG_RESET_CONTROL_STATE_KUNIT_TEST
+
+struct reset_control *
+reset_control_test_get_handle(struct reset_controller_dev *rcdev,
+			      unsigned int index,
+			      enum reset_control_flags flags)
+{
+	guard(mutex)
+		(&rcdev->lock);
+
+	return reset_control_state_get_internal(rcdev, index, flags);
+}
+
+#endif /* CONFIG_RESET_CONTROL_STATE_KUNIT_TEST */

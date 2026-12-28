@@ -31,7 +31,7 @@ Package record
      - Pending stage integration
    * - A3
      - ``reset-control-state``
-     - Pending audit
+     - Pending stage integration
    * - A4
      - ``gpio-descriptor-state``
      - Pending audit
@@ -49,9 +49,12 @@ Package integration
 package implementation. Its final commit, integrated stage evidence, and
 stage membership remain pending. The A2 audit rejected the composite
 ``clock-provider-state`` candidate and accepted
-``clock-notifier-state`` as a closed notifier-lifecycle boundary. The other
-four names are the fixed audit queue; a candidate may be replaced only after a
-written direct-entry rejection records why it cannot start.
+``clock-notifier-state`` as a closed notifier-lifecycle boundary.
+``reset-control-state`` has completed its direct-entry audit and package
+implementation; its final commit, integrated stage evidence, and stage
+membership remain pending. The other three names are the fixed audit queue; a
+candidate may be replaced only after a written direct-entry rejection records
+why it cannot start.
 
 Gate decision
 -------------

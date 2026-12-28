@@ -16623,6 +16623,68 @@ Native common-clock notifier state
   and disassembly ownership, external-module ABI, lint, documentation, and
   package gates pass.
 
+Native reset-control state
+--------------------------
+
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-wave8-reset-control-state`.
+
+  Rust directly defines all 22 production entries:
+  ``reset_control_reset()``, ``reset_control_bulk_reset()``,
+  ``reset_control_rearm()``, ``reset_control_assert()``,
+  ``reset_control_bulk_assert()``, ``reset_control_deassert()``,
+  ``reset_control_bulk_deassert()``, ``reset_control_status()``,
+  ``reset_control_acquire()``, ``reset_control_bulk_acquire()``,
+  ``reset_control_release()``, ``reset_control_bulk_release()``,
+  ``reset_control_put()``, ``reset_control_bulk_put()``,
+  ``__reset_control_bulk_get()``, ``__devm_reset_control_get()``,
+  ``__devm_reset_control_bulk_get()``, ``__device_reset()``,
+  ``fwnode_reset_control_array_get()``,
+  ``devm_reset_control_array_get()``,
+  ``reset_control_state_get_internal()``, and
+  ``reset_control_state_detach_controller()``. Rust owns handle reuse,
+  exclusive and shared mode checks, reference and action-counter accounting,
+  acquisition and provider detachment publication, fixed bulk and array
+  traversal, rollback, device-managed release, and final object cleanup. C
+  retains the reset-control layouts, provider registry and firmware lookup,
+  provider and handle locks, SRCU, list and reference primitives, allocation,
+  device-resource callbacks, reset-GPIO and software-node lifetime, callback
+  and diagnostic ABI, export metadata, and complete fallback implementations.
+  This package adds 56 narrow helpers and five Rust KUnit controls.
+
+  Native, KASAN Native, KCSAN, PREEMPT_RT with lockdep, and Production Rust
+  objects define all 22 production entries. Their C objects define none of
+  those entries and retain exactly 56 helpers. Fallback, non-direct KASAN, and
+  C-only retain all 22 complete C bodies with no helper, Rust control, or
+  package Rust definition. C-only has no Rust migration object. The 20 public
+  entries retain their GPL-only classes without a namespace; the two internal
+  state entries, helpers, controls, and six retained provider entries retain
+  their original exported or unexported status.
+
+  The focused, fallback, C-only, KASAN-test, adjacent, failure-only, startup,
+  strict-frame, object, symbol, and external-module matrices test handle reuse,
+  fixed traversal and rollback, shared counters, provider detachment, injected
+  allocation and action failures, recovery, SMP4 concurrency, device-managed
+  teardown, export class, public-header ABI, and complete C fallback behavior.
+
+  Risk: A lock-order or publication defect can disclose an incomplete handle,
+  lose provider or device ownership, deadlock registration and removal, or
+  free state still observed through SRCU. An action, bulk, or array defect can
+  corrupt shared counters, reverse fixed traversal, roll back the wrong
+  prefix, release an acquired handle, or hide a provider error. A boundary
+  defect can lose a GPL-only export, expose a helper or control, retain a C
+  public tail-call adapter, reuse a freed software node, or make Native and
+  complete C behavior diverge.
+
+  Exit condition: Remove a retained boundary row only when Rust can own its
+  named contract without changing the C ABI, lock order, SRCU guarantees,
+  device ownership, or final-release timing. This package exits only when all
+  22 direct entries, 56 justified helpers, complete C fallback, eight formal
+  and four auxiliary builds, focused and failure matrices, adjacent
+  regression, startup checks, strict frames, object and disassembly ownership,
+  external-module ABI, lint, documentation, and package gates pass.
+
 Pending inventory
 -----------------
 

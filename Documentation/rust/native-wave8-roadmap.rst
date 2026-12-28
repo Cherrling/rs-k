@@ -68,7 +68,7 @@ Stage A: driver resource frameworks
      - Complete
    * - ``reset-control-state``
      - Reset-controller acquisition, assertion, deassertion, and release
-     - Pending
+     - Complete
    * - ``gpio-descriptor-state``
      - GPIO descriptor lookup, request, use, and release lifecycle
      - Pending
@@ -86,9 +86,13 @@ core, parent tree, runtime PM, OF lookup, and recursive prepare/enable state
 without a closed Rust ownership domain. It accepted the replacement
 ``clock-notifier-state`` boundary, which owns notifier association, SRCU
 publication, dispatch, device-managed lifetime, accounting, rollback, and
-final release. The remaining four names are the fixed audit queue; an audit
-may replace a name only when a written direct-entry rejection explains why the
-candidate cannot start.
+final release. The Stage A3 audit accepted the consumer reset-control handle
+domain, including shared/exclusive acquisition, provider detachment, bulk and
+array rollback, and device-managed release, while retaining provider
+registration, firmware lookup, discovery, and auxiliary reset-GPIO lifetime in
+C. The remaining three names are the fixed audit queue; an audit may replace a
+name only when a written direct-entry rejection explains why the candidate
+cannot start.
 
 Stage B: locks, waits, and wakeups
 ----------------------------------

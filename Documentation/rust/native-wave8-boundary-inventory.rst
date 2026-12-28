@@ -213,3 +213,140 @@ non-direct KASAN, and C-only retain all four complete C bodies; and the eight
 formal and four auxiliary builds, focused and failure matrices, adjacent
 regression, startup, object, disassembly, strict-frame, module-ABI, lint,
 documentation, and negative gates pass.
+
+Native reset-control state
+--------------------------
+
+:doc:`native-wave8-reset-control-state` defines 22 reset-control consumer
+entries directly in Rust. Rust owns shared and exclusive reuse, reference and
+action-counter accounting, acquisition, reset and assertion state transitions,
+fixed bulk and array traversal, rollback, device-managed publication,
+provider detachment, and final release.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - Reset-control, array, controller, bulk-data, and flag layouts
+     - C ``include/linux/reset.h``, ``include/linux/reset-controller.h``,
+       ``drivers/reset/core.c``, and
+       ``include/linux/reset-control-state-rust.h``
+     - The private handle layouts cross consumer, provider, device-resource,
+       and public ABI code. Rust projects the unchanged layouts through the
+       projection header while C remains their layout owner.
+     - focused state and array cases, public-header prototype checks,
+       external-module probes, strict frames, object audits, and disassembly.
+   * - Provider registry, firmware lookup, and six retained provider entries
+     - C ``drivers/reset/core.c``
+     - Provider registration, fwnode and OF translation, ACPI selection,
+       reset-GPIO discovery, firmware counting, device-managed provider
+       registration, and unregistration own persistent provider policy. Rust
+       accepts only the internal acquisition and detachment handoff.
+     - lookup, count, device-reset, provider-unregister, provider-device
+       unregister, adjacent software-node, failure, and ABI cases.
+   * - Provider-list mutex, provider lock, and per-handle acquisition lock
+     - C ``drivers/reset/core.c``
+     - Lookup, compatibility checks, list removal, and provider unregistration
+       share existing lock order and lifetime. Rust owns which handle and
+       conflict state changes under those locks but does not replace them.
+     - exclusive/shared conflicts, concurrent acquisition and removal,
+       provider teardown, PREEMPT_RT lockdep, KCSAN, and four-worker SMP4.
+   * - Embedded SRCU head, pointer publication, dereference, and synchronization
+     - C ``include/linux/srcu.h`` and ``drivers/reset/core.c`` helper surface
+     - Provider pointers and action callbacks are observed under SRCU.
+       Rust owns when handles publish, withdraw, synchronize, pin the provider
+       device, revalidate attachment under the provider lock, and clean the
+       head without nesting controller locks within a read-side section.
+     - injected initialization failure, provider detachment with live
+       handles, failed shared actions, concurrent teardown, KASAN, and KCSAN.
+   * - Provider and consumer list links, references, and atomic counters
+     - C list, kref, refcount, mutex, and atomic helpers in
+       ``drivers/reset/core.c``
+     - Membership, object references, and shared triggered/deassert counts
+       are shared retained primitives. Rust owns reuse thresholds, counter
+       changes, failed-action corrections, list insertion order, and final
+       removal.
+     - reuse and reference conservation, shared counter failures, bulk and
+       array rollback, missing-provider cases, final release, and SMP4.
+   * - Zeroed allocation, flex-array allocation, element access, and final free
+     - C allocator helpers in ``drivers/reset/core.c``
+     - Allocation, sanitizer instrumentation, flex-array sizing, and final
+       free remain retained. Rust owns allocation timing, element publication,
+       partial-array rollback, and the one final release.
+     - injected handle, devres, and array allocation failures, recovery,
+       KASAN Native, strict frames, and object disassembly.
+   * - Provider-module and provider-device references
+     - C ``try_module_get()``, ``module_put()``, ``get_device()``, and
+       ``put_device()`` helpers
+     - Provider ownership must survive while reachable handles exist and be
+       released in the retained order. Rust owns when either reference is
+       acquired, published, withheld on reuse, and released on detachment or
+       final cleanup.
+     - injected module and device-reference failures, provider unregistration,
+       stale-handle actions, final release, and external-module ABI probes.
+   * - Device-resource records and release callback ABI
+     - C private devres records and callbacks in ``drivers/reset/core.c``
+     - Single, bulk, and array devres records cross device teardown callbacks.
+       Rust owns early allocation, automatic-deassert cancellation, complete
+       publication, and failed-publication recovery.
+     - single, bulk, and array devres cases, automatic deassertion, teardown,
+       injected failures, recovery, and object-audit isolation.
+   * - Reset-GPIO auxiliary devices, software nodes, device links, and firmware
+       references
+     - C firmware, fwnode, software-node, auxiliary-device, device-link, and
+       reset-GPIO helpers
+     - These objects have independent registration, reference, and teardown
+       owners. Rust accepts or rejects complete firmware specifications and
+       never invents or retires those nodes; C retains discovery and link
+       lifetime.
+     - firmware and by-name lookup, software-node attachment and removal,
+       adjacent ``software-node-links`` and ``devres_resource_state`` suites,
+       and failure recovery.
+   * - Provider action callbacks, ACPI reset, error pointers, warnings, and
+       diagnostics
+     - C reset callback table, ``acpi_reset()`` behavior, err-pointer helpers,
+       and warning helpers in ``drivers/reset/core.c``
+     - Hardware callbacks and diagnostic ABI are retained contracts. Rust
+       selects the callback, owns every call ordering and error propagation,
+       and preserves warning and absent-callback semantics.
+     - reset/assert/deassert/status callback failures, ACPI behavior,
+       null/error inputs, warning assertions, rearm underflow, KASAN, and RT.
+   * - GPL-only exports, complete fallback, C-only bodies, and retained call
+       graph
+     - C export metadata and all 22 inverse-configuration bodies in
+       ``drivers/reset/core.c``
+     - The 20 public entries retain their GPL-only status and original
+       prototypes. Fallback and C-only implement the same 22 state entries
+       directly, and retained provider functions call the same-named internal
+       acquisition and detachment entries without a public tail-call adapter.
+     - eight formal and four auxiliary builds, 56-helper ownership audit,
+       object and symbol checks, GPL/proprietary probes, C-only builds, and
+       seven negative package gates.
+
+Risk: A layout defect can corrupt the handle, flex-array count, or retained
+bulk-data ABI. A lock-order or publication defect can disclose an incomplete
+handle, deadlock provider registration and removal, fail to revalidate a
+detached handle after leaving SRCU, or free state still reachable through a
+provider reader.
+A reference, counter, or callback defect can over-release provider ownership,
+misclassify exclusive and shared state, fail to correct a shared reset, hide a
+provider error, or invoke a callback in the wrong acquisition mode. A bulk,
+array, or devres defect can reverse fixed traversal, roll back the wrong
+prefix, resurrect failed automatic deassertion, omit a release callback, or
+double-release a software-node fixture. A boundary defect can lose a GPL-only
+export, expose a helper or control, retain a public C tail-call adapter, reuse
+a freed firmware node, or let Native and complete C behavior diverge.
+
+Exit condition: Remove a retained boundary row only when Rust can own its
+named layout, primitive, callback, or policy without changing the C ABI, lock
+order, SRCU guarantee, firmware-node lifetime, device ownership, or
+final-release timing. The package exits only when Native, KASAN Native, KCSAN,
+PREEMPT_RT with lockdep, and Production Rust objects directly define all 22
+entries; their C objects retain exactly 56 justified helpers; Fallback,
+non-direct KASAN, and C-only retain all 22 complete C bodies; and the eight
+formal and four auxiliary builds, focused and failure matrices, adjacent
+regression, startup, object, disassembly, strict-frame, external-module, lint,
+documentation, and negative gates pass.

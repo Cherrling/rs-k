@@ -5098,6 +5098,29 @@ rust_c_gpl_exports += \
 	clk_notifier_unregister \
 	devm_clk_notifier_register
 
+# Preserve the GPL-only metadata of native reset-control entries.
+rust_c_gpl_exports += \
+	reset_control_reset \
+	reset_control_bulk_reset \
+	reset_control_rearm \
+	reset_control_assert \
+	reset_control_bulk_assert \
+	reset_control_deassert \
+	reset_control_bulk_deassert \
+	reset_control_status \
+	reset_control_acquire \
+	reset_control_bulk_acquire \
+	reset_control_release \
+	reset_control_bulk_release \
+	reset_control_put \
+	reset_control_bulk_put \
+	__reset_control_bulk_get \
+	__devm_reset_control_get \
+	__devm_reset_control_bulk_get \
+	__device_reset \
+	fwnode_reset_control_array_get \
+	devm_reset_control_array_get
+
 # Keep internal native DMA-buf lifecycle entries and test controls
 # unexported.
 rust_unexported_symbols += \
@@ -5121,6 +5144,16 @@ rust_unexported_symbols += \
 	rust_clock_notifier_test_failure_count \
 	rust_clock_notifier_test_fail_next \
 	rust_clock_notifier_test_notifier_count
+
+# Keep internal native reset-control entries and test controls unexported.
+rust_unexported_symbols += \
+	reset_control_state_get_internal \
+	reset_control_state_detach_controller \
+	rust_reset_control_test_reset \
+	rust_reset_control_test_count \
+	rust_reset_control_test_failure_count \
+	rust_reset_control_test_fail_next \
+	rust_reset_control_test_refcount
 
 # Keep native crypto transform test controls unexported.
 rust_unexported_symbols += \

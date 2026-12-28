@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-2.0
 obj-y += core.o
+obj-$(CONFIG_RESET_CONTROL_STATE_KUNIT_TEST) += test_reset_control_state.o
 obj-y += amlogic/
 obj-y += hisilicon/
 obj-y += spacemit/

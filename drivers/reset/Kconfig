@@ -440,6 +440,21 @@ config RESET_ZYNQMP
 	help
 	  This enables the reset controller driver for Xilinx ZynqMP SoCs.
 
+config RESET_CONTROL_STATE_KUNIT_TEST
+	bool "KUnit tests for reset-control state" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y && RESET_CONTROLLER
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit tests for reset-control handle reuse,
+	  sharing, actions, bulk and array rollback, provider detachment,
+	  device-managed lifetime, failure recovery, and four-worker
+	  concurrency.
+
+	  The common behavior cases run with either the complete C
+	  implementation or the native Rust implementation selected.
+
+	  If unsure, say N.
+
 source "drivers/reset/amlogic/Kconfig"
 source "drivers/reset/hisilicon/Kconfig"
 source "drivers/reset/spacemit/Kconfig"
