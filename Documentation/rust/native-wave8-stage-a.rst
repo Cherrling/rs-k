@@ -1,0 +1,57 @@
+.. SPDX-License-Identifier: GPL-2.0
+
+Wave 8 stage A gate
+===================
+
+Scope
+-----
+
+Stage A closes direct native Rust state in common driver resource
+frameworks: DMA-buf buffer ownership, clock providers, reset controls, GPIO
+descriptors, regulators, and generic PHY providers.
+
+The stage contains six mandatory production packages. Each package must
+directly define its selected production entries in Rust and retain a complete
+C fallback and C-only implementation.
+
+Package record
+--------------
+
+.. list-table::
+   :header-rows: 1
+
+   * - Order
+     - Package
+     - Commit
+   * - A1
+     - ``dmabuf-buffer-lifecycle-state``
+     - Pending stage integration
+   * - A2
+     - ``clock-provider-state``
+     - Pending audit
+   * - A3
+     - ``reset-control-state``
+     - Pending audit
+   * - A4
+     - ``gpio-descriptor-state``
+     - Pending audit
+   * - A5
+     - ``regulator-lifecycle-state``
+     - Pending audit
+   * - A6
+     - ``phy-provider-state``
+     - Pending audit
+
+Package integration
+-------------------
+
+``dmabuf-buffer-lifecycle-state`` has completed its direct-entry audit and
+package implementation. Its final commit, integrated stage evidence, and
+stage membership remain pending. The other five names are the fixed audit
+queue; a candidate may be replaced only after a written direct-entry rejection
+records why it cannot start.
+
+Gate decision
+-------------
+
+Stage A is pending. No Stage A gate pass is recorded.

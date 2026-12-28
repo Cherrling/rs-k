@@ -14,6 +14,7 @@
 #include <linux/fs.h>
 #include <linux/slab.h>
 #include <linux/dma-buf.h>
+#include <linux/dmabuf-buffer-lifecycle-rust.h>
 #include <linux/dma-fence.h>
 #include <linux/dma-fence-unwrap.h>
 #include <linux/anon_inodes.h>
@@ -64,14 +65,17 @@ static inline int is_dma_buf_file(struct file *);
 static DEFINE_MUTEX(dmabuf_list_mutex);
 static LIST_HEAD(dmabuf_list);
 
-static void __dma_buf_list_add(struct dma_buf *dmabuf)
+#ifndef CONFIG_RUST_DMABUF_BUFFER_LIFECYCLE_STATE
+static noinline void __dma_buf_list_add(struct dma_buf *dmabuf)
 {
 	mutex_lock(&dmabuf_list_mutex);
 	list_add(&dmabuf->list_node, &dmabuf_list);
 	mutex_unlock(&dmabuf_list_mutex);
 }
+#endif /* !CONFIG_RUST_DMABUF_BUFFER_LIFECYCLE_STATE */
 
-static void __dma_buf_list_del(struct dma_buf *dmabuf)
+#ifndef CONFIG_RUST_DMABUF_BUFFER_LIFECYCLE_STATE
+static noinline void __dma_buf_list_del(struct dma_buf *dmabuf)
 {
 	if (!dmabuf)
 		return;
@@ -80,7 +84,9 @@ static void __dma_buf_list_del(struct dma_buf *dmabuf)
 	list_del(&dmabuf->list_node);
 	mutex_unlock(&dmabuf_list_mutex);
 }
+#endif /* !CONFIG_RUST_DMABUF_BUFFER_LIFECYCLE_STATE */
 
+#ifndef CONFIG_RUST_DMABUF_BUFFER_LIFECYCLE_STATE
 /**
  * dma_buf_iter_begin - begin iteration through global list of all DMA buffers
  *
@@ -146,6 +152,7 @@ struct dma_buf *dma_buf_iter_next(struct dma_buf *dmabuf)
 	mutex_unlock(&dmabuf_list_mutex);
 	return ret;
 }
+#endif /* !CONFIG_RUST_DMABUF_BUFFER_LIFECYCLE_STATE */
 
 static char *dmabuffs_dname(struct dentry *dentry, char *buffer, int buflen)
 {
@@ -163,6 +170,7 @@ static char *dmabuffs_dname(struct dentry *dentry, char *buffer, int buflen)
 			     dentry->d_name.name, ret > 0 ? name : "");
 }
 
+#ifndef CONFIG_RUST_DMABUF_BUFFER_LIFECYCLE_STATE
 static void dma_buf_release(struct dentry *dentry)
 {
 	struct dma_buf *dmabuf;
@@ -190,7 +198,9 @@ static void dma_buf_release(struct dentry *dentry)
 	kfree(dmabuf->name);
 	kfree(dmabuf);
 }
+#endif /* !CONFIG_RUST_DMABUF_BUFFER_LIFECYCLE_STATE */
 
+#ifndef CONFIG_RUST_DMABUF_BUFFER_LIFECYCLE_STATE
 static int dma_buf_file_release(struct inode *inode, struct file *file)
 {
 	if (!is_dma_buf_file(file))
@@ -200,6 +210,7 @@ static int dma_buf_file_release(struct inode *inode, struct file *file)
 
 	return 0;
 }
+#endif /* !CONFIG_RUST_DMABUF_BUFFER_LIFECYCLE_STATE */
 
 static const struct dentry_operations dma_buf_dentry_ops = {
 	.d_dname = dmabuffs_dname,
@@ -656,6 +667,191 @@ err_alloc_file:
 	return file;
 }
 
+#ifdef CONFIG_RUST_DMABUF_BUFFER_LIFECYCLE_STATE
+
+noinline void *rust_helper_dmabuf_buffer_error_ptr(int error)
+{
+	return ERR_PTR(error);
+}
+
+noinline bool rust_helper_dmabuf_buffer_is_error(const void *ptr)
+{
+	return IS_ERR(ptr);
+}
+
+noinline int rust_helper_dmabuf_buffer_error_value(const void *ptr)
+{
+	return PTR_ERR(ptr);
+}
+
+noinline void rust_helper_dmabuf_buffer_warn(bool condition)
+{
+	WARN_ON(condition);
+}
+
+noinline void rust_helper_dmabuf_buffer_bug(bool condition)
+{
+	BUG_ON(condition);
+}
+
+noinline bool rust_helper_dmabuf_buffer_try_module_get(struct module *owner)
+{
+	return try_module_get(owner);
+}
+
+noinline void rust_helper_dmabuf_buffer_module_put(struct module *owner)
+{
+	module_put(owner);
+}
+
+noinline struct file *rust_helper_dmabuf_buffer_create_file(size_t size,
+							    int flags)
+{
+	return dma_buf_getfile(size, flags);
+}
+
+noinline void *rust_helper_dmabuf_buffer_alloc(size_t size)
+{
+	return kzalloc(size, GFP_KERNEL);
+}
+
+noinline void rust_helper_dmabuf_buffer_free(void *ptr)
+{
+	kfree(ptr);
+}
+
+noinline void rust_helper_dmabuf_buffer_free_file(struct file *file)
+{
+	fput(file);
+}
+
+noinline void rust_helper_dmabuf_buffer_init_state(struct dma_buf *dmabuf)
+{
+	spin_lock_init(&dmabuf->name_lock);
+	init_waitqueue_head(&dmabuf->poll);
+	dmabuf->cb_in.poll = &dmabuf->poll;
+	dmabuf->cb_out.poll = &dmabuf->poll;
+	dmabuf->cb_in.active = 0;
+	dmabuf->cb_out.active = 0;
+	INIT_LIST_HEAD(&dmabuf->attachments);
+}
+
+noinline void rust_helper_dmabuf_buffer_bind_file(struct dma_buf *dmabuf,
+						  struct file *file)
+{
+	file->private_data = dmabuf;
+	file->f_path.dentry->d_fsdata = dmabuf;
+	dmabuf->file = file;
+}
+
+noinline void rust_helper_dmabuf_buffer_resv_init(struct dma_resv *resv)
+{
+	dma_resv_init(resv);
+}
+
+noinline void rust_helper_dmabuf_buffer_resv_fini(struct dma_resv *resv)
+{
+	dma_resv_fini(resv);
+}
+
+noinline void rust_helper_dmabuf_buffer_list_lock(void)
+{
+	mutex_lock(&dmabuf_list_mutex);
+}
+
+noinline void rust_helper_dmabuf_buffer_list_unlock(void)
+{
+	mutex_unlock(&dmabuf_list_mutex);
+}
+
+noinline void rust_helper_dmabuf_buffer_list_add(struct dma_buf *dmabuf)
+{
+	list_add(&dmabuf->list_node, &dmabuf_list);
+}
+
+noinline void rust_helper_dmabuf_buffer_list_del(struct dma_buf *dmabuf)
+{
+	list_del(&dmabuf->list_node);
+}
+
+noinline bool rust_helper_dmabuf_buffer_list_empty(const struct list_head *head)
+{
+	return list_empty(head);
+}
+
+noinline struct dma_buf *rust_helper_dmabuf_buffer_list_first(void)
+{
+	return list_first_entry_or_null(&dmabuf_list, struct dma_buf,
+					list_node);
+}
+
+noinline struct dma_buf *
+rust_helper_dmabuf_buffer_list_next(struct dma_buf *dmabuf)
+{
+	if (list_is_last(&dmabuf->list_node, &dmabuf_list))
+		return NULL;
+
+	return list_next_entry(dmabuf, list_node);
+}
+
+noinline bool rust_helper_dmabuf_buffer_file_ref_get(struct file *file)
+{
+	return file_ref_get(&file->f_ref);
+}
+
+noinline struct file *rust_helper_dmabuf_buffer_fget(int fd)
+{
+	return fget(fd);
+}
+
+noinline void rust_helper_dmabuf_buffer_fput(struct file *file)
+{
+	fput(file);
+}
+
+noinline int rust_helper_dmabuf_buffer_fd_reserve(int flags)
+{
+	return get_unused_fd_flags(flags);
+}
+
+noinline void rust_helper_dmabuf_buffer_fd_install(int fd, struct file *file)
+{
+	fd_install(fd, file);
+}
+
+noinline bool rust_helper_dmabuf_buffer_is_file(const struct file *file)
+{
+	return file->f_op == &dma_buf_fops;
+}
+
+noinline void rust_helper_dmabuf_buffer_ops_release(struct dma_buf *dmabuf)
+{
+	dmabuf->ops->release(dmabuf);
+}
+
+noinline void rust_helper_dmabuf_buffer_trace_export(struct dma_buf *dmabuf)
+{
+	DMA_BUF_TRACE(trace_dma_buf_export, dmabuf);
+}
+
+noinline void rust_helper_dmabuf_buffer_trace_fd(struct dma_buf *dmabuf, int fd)
+{
+	DMA_BUF_TRACE(trace_dma_buf_fd, dmabuf, fd);
+}
+
+noinline void rust_helper_dmabuf_buffer_trace_get(struct dma_buf *dmabuf,
+						  int fd)
+{
+	DMA_BUF_TRACE(trace_dma_buf_get, dmabuf, fd);
+}
+
+noinline void rust_helper_dmabuf_buffer_trace_put(struct dma_buf *dmabuf)
+{
+	DMA_BUF_TRACE(trace_dma_buf_put, dmabuf);
+}
+
+#endif /* CONFIG_RUST_DMABUF_BUFFER_LIFECYCLE_STATE */
+
 /**
  * DOC: dma buf device access
  *
@@ -705,6 +901,7 @@ err_alloc_file:
  * For most cases the easiest way to create @exp_info is through the
  * %DEFINE_DMA_BUF_EXPORT_INFO macro.
  */
+#ifndef CONFIG_RUST_DMABUF_BUFFER_LIFECYCLE_STATE
 struct dma_buf *dma_buf_export(const struct dma_buf_export_info *exp_info)
 {
 	struct dma_buf *dmabuf;
@@ -776,6 +973,7 @@ err_module:
 	module_put(exp_info->owner);
 	return ERR_PTR(ret);
 }
+#endif /* !CONFIG_RUST_DMABUF_BUFFER_LIFECYCLE_STATE */
 EXPORT_SYMBOL_NS_GPL(dma_buf_export, "DMA_BUF");
 
 /**
@@ -785,6 +983,7 @@ EXPORT_SYMBOL_NS_GPL(dma_buf_export, "DMA_BUF");
  *
  * On success, returns an associated 'fd'. Else, returns error.
  */
+#ifndef CONFIG_RUST_DMABUF_BUFFER_LIFECYCLE_STATE
 int dma_buf_fd(struct dma_buf *dmabuf, int flags)
 {
 	int fd;
@@ -801,6 +1000,7 @@ int dma_buf_fd(struct dma_buf *dmabuf, int flags)
 	fd_install(fd, dmabuf->file);
 	return fd;
 }
+#endif /* !CONFIG_RUST_DMABUF_BUFFER_LIFECYCLE_STATE */
 EXPORT_SYMBOL_NS_GPL(dma_buf_fd, "DMA_BUF");
 
 /**
@@ -816,11 +1016,13 @@ EXPORT_SYMBOL_NS_GPL(dma_buf_fd, "DMA_BUF");
  * (via dma_buf_fd() or get_unused_fd_flags() + this function)
  * before calling this.
  */
+#ifndef CONFIG_RUST_DMABUF_BUFFER_LIFECYCLE_STATE
 void dma_buf_fd_install(struct dma_buf *dmabuf, int fd)
 {
 	DMA_BUF_TRACE(trace_dma_buf_fd, dmabuf, fd);
 	fd_install(fd, dmabuf->file);
 }
+#endif /* !CONFIG_RUST_DMABUF_BUFFER_LIFECYCLE_STATE */
 EXPORT_SYMBOL_NS_GPL(dma_buf_fd_install, "DMA_BUF");
 
 /**
@@ -831,6 +1033,7 @@ EXPORT_SYMBOL_NS_GPL(dma_buf_fd_install, "DMA_BUF");
  * file's refcounting done by fget to increase refcount. returns ERR_PTR
  * otherwise.
  */
+#ifndef CONFIG_RUST_DMABUF_BUFFER_LIFECYCLE_STATE
 struct dma_buf *dma_buf_get(int fd)
 {
 	struct file *file;
@@ -852,6 +1055,7 @@ struct dma_buf *dma_buf_get(int fd)
 
 	return dmabuf;
 }
+#endif /* !CONFIG_RUST_DMABUF_BUFFER_LIFECYCLE_STATE */
 EXPORT_SYMBOL_NS_GPL(dma_buf_get, "DMA_BUF");
 
 /**
@@ -864,6 +1068,7 @@ EXPORT_SYMBOL_NS_GPL(dma_buf_get, "DMA_BUF");
  * operation related to this fd is called. It calls &dma_buf_ops.release vfunc
  * in turn, and frees the memory allocated for dmabuf when exported.
  */
+#ifndef CONFIG_RUST_DMABUF_BUFFER_LIFECYCLE_STATE
 void dma_buf_put(struct dma_buf *dmabuf)
 {
 	if (WARN_ON(!dmabuf || !dmabuf->file))
@@ -872,6 +1077,7 @@ void dma_buf_put(struct dma_buf *dmabuf)
 	DMA_BUF_TRACE(trace_dma_buf_put, dmabuf);
 	fput(dmabuf->file);
 }
+#endif /* !CONFIG_RUST_DMABUF_BUFFER_LIFECYCLE_STATE */
 EXPORT_SYMBOL_NS_GPL(dma_buf_put, "DMA_BUF");
 
 static int dma_buf_wrap_sg_table(struct sg_table **sg_table)

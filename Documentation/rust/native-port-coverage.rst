@@ -16522,6 +16522,59 @@ Native crypto transform state
   inconsistent. A boundary defect can expose a private symbol, retain a public
   C tail-call adapter, or move owned lifecycle policy into C.
 
+Native DMA-buf buffer lifecycle state
+-------------------------------------
+
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-wave8-dmabuf-buffer-lifecycle-state`.
+
+  Rust directly defines eleven DMA-buf buffer lifecycle production entries.
+  Rust owns export validation, exporter-module acquisition, anonymous-file and
+  fd ordering, reservation placement, zeroed buffer allocation and
+  initialization, field and file publication, global-list publication,
+  live-object iteration and reference handoff, list removal, every
+  pre-publication rollback, and final exporter, reservation, module, name, and
+  buffer release. C retains shared DMA-buf, export-info, operations, file,
+  inode, dentry, reservation, and list layouts; VFS and fd-table primitives;
+  module references; allocator and final-free contracts; the global list mutex;
+  exporter callback ABI; tracepoints; export metadata; and complete fallback
+  implementations. This package adds 33 narrow helpers and four Rust KUnit
+  controls.
+
+  Native, KASAN Native, KCSAN, PREEMPT_RT with lockdep, and Production Rust
+  objects define all eleven production entries. Their C objects define none of
+  those entries and retain exactly 33 helpers. Fallback, non-direct KASAN, and
+  C-only retain all eleven complete C production bodies with no helper, Rust
+  control, or package Rust definition. C-only has no Rust migration object.
+  The five public entries retain their GPL-only ``DMA_BUF`` namespace classes,
+  while the six remaining entries, helpers, and controls remain unexported.
+  Existing attachment, mapping, sync-file, import/export, and ioctl exports
+  retain their exact signatures and classes.
+
+  The focused, fallback, C-only, KASAN-test, adjacent, failure-only, startup,
+  strict-frame, object, symbol, and external-module validation matrices test
+  creation, repeated reference transfer, invalid callback validation, injected
+  failures, rollback recovery, live iteration, concurrent removal, final
+  release, export class, namespace ABI, and complete C fallback behavior.
+
+  Risk: A reference-order defect can double-release an exporter module or
+  finalize a caller-owned reservation, while a failed unwind can leak a file,
+  module reference, or buffer allocation. A publication defect can expose a
+  buffer before its fields, reservation, or file linkage is complete, hold the
+  wrong traversal reference, or remove list membership after final release. A
+  layout defect can misidentify the embedded reservation or corrupt ABI state.
+  A boundary defect can relax the constrained GPL export, expose a private
+  symbol, retain a public C tail-call adapter, or move lifecycle policy into C.
+
+  Exit condition: Remove a retained boundary row only when Rust can own its
+  named layout, primitive, or callback contract without changing the C ABI,
+  concurrency, or lifetime ownership. This package exits only when the direct
+  entries, 33 helpers, complete C fallback, eight formal and four auxiliary
+  builds, focused and failure matrices, adjacent regression, startup checks,
+  strict frames, object and disassembly ownership, external-module ABI, lint,
+  documentation, and package gates pass.
+
 Pending inventory
 -----------------
 

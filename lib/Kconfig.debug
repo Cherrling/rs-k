@@ -5984,6 +5984,22 @@ config CRYPTO_TRANSFORM_STATE_KUNIT_TEST
 
 	  If unsure, say N.
 
+config DMABUF_BUFFER_LIFECYCLE_STATE_KUNIT_TEST
+	bool "KUnit test for DMA-buf buffer lifecycle state" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y
+	select DMA_SHARED_BUFFER
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit tests for DMA-buf export creation,
+	  global publication, fd and reference transfer, live-object
+	  iteration, removal, failure rollback, final exporter and reservation
+	  release, and concurrent state workers.
+
+	  The common behavior cases run with either the complete C
+	  implementation or the native Rust implementation selected.
+
+	  If unsure, say N.
+
 config NETDEV_LIFECYCLE_KUNIT_TEST
 	bool "KUnit test for network-device lifecycle" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y && NET

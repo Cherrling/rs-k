@@ -190,6 +190,7 @@
 #include <linux/dma-mapping.h>
 #include <linux/dma-mapping-sync-state-rust.h>
 #include <linux/dma-resv.h>
+#include <linux/dmabuf-buffer-lifecycle-rust.h>
 #include <linux/dmapool-rust.h>
 #include <linux/dup-mmap-rust.h>
 #include <linux/dup-task-struct-rust.h>

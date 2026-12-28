@@ -233,6 +233,10 @@ more details.
     native-wave6-pidfd-operation-state
     native-wave6-process-vm-access-state
     native-wave6-rseq-transition-state
+    native-wave8-roadmap
+    native-wave8-boundary-inventory
+    native-wave8-dmabuf-buffer-lifecycle-state
+    native-wave8-stage-a
     native-wave7-boundary-inventory
     native-wave7-brk-entry-state
     native-wave7-mmap-entry-state

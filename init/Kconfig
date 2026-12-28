@@ -6404,6 +6404,31 @@ config RUST_CRYPTO_TRANSFORM_STATE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_DMABUF_BUFFER_LIFECYCLE_STATE
+	bool "Rust implementation of DMA-buf buffer lifecycle state"
+	depends on RUST
+	select DMA_SHARED_BUFFER
+	default y
+	help
+	  Use Rust to directly define DMA-buf export creation, global
+	  publication, fd and reference transfer, live-object iteration,
+	  removal, and final exporter, reservation, module, name, and buffer
+	  release.
+
+	  Rust owns validation, allocation and initialization order, rollback,
+	  list publication and removal, file-reference acquisition and
+	  handoff, release callback order, and final cleanup.
+
+	  C retains shared layouts, VFS and fd-table primitives, module and
+	  reservation primitives, list locking, tracing, allocation and free
+	  operations, callbacks, export metadata, and the complete fallback.
+
+	  The complete C implementation remains available when this option is
+	  disabled.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_IPV6_TRANSPORT_STATE
 	bool "Rust implementation of IPv6 transport dispatcher state"
 	depends on RUST && IPV6

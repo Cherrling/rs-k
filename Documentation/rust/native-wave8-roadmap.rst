@@ -1,0 +1,429 @@
+.. SPDX-License-Identifier: GPL-2.0
+
+Native Rust Wave 8 resource and core expansion
+==============================================
+
+Scope
+-----
+
+Wave 8 continues the direct native Rust transition into resource-framework,
+locking, timer, interrupt, scheduler, memory, process, filesystem, networking,
+block, and peripheral state that remains outside the completed Wave 1--7
+closures. The completed Wave 1--7 packages and stage gates remain frozen.
+
+The program contains 12 stages, 72 mandatory packages, 12 integrated stage
+gates, and ten optional packages. Each stage has six mandatory packages and a
+planned budget of about 20 hours. The full program has a planning ceiling of
+about 240 hours; elapsed time does not replace any completion condition.
+
+Execution contract
+------------------
+
+Before code changes, every candidate receives a production-entry,
+call-relationship, symbol-ownership, retained-boundary, fallback, build,
+test-selector, and external-module ABI audit. The package name becomes final
+only when that audit proves a qualified direct Rust production boundary. A
+candidate without such a boundary is replaced with recorded evidence while
+preserving the six-package stage count.
+
+Rust directly defines every selected production entry and owns its state
+machine, lifecycle, error recovery, concurrency and publication ordering, and
+final release. C retains only named layouts, architecture primitives, locks
+and RCU, allocators, page-table or TLB operations, user-copy operations,
+callback ABIs, hardware boundaries, low-level primitives, and complete
+fallback implementations.
+
+Each package retains a complete C fallback and an independently buildable
+C-only implementation. A public C entry may not tail-call Rust as a substitute
+for direct ownership. Focused KUnit covers normal lifecycle, injected
+failures, rollback recovery, SMP1, four-worker SMP4 concurrency, symbol
+ownership, and adjacent regression behavior.
+
+Each package passes Native, Fallback, C-only, KASAN, KASAN Native, KCSAN,
+PREEMPT_RT with lockdep, and Production ``LLVM=1 W=1`` builds. Each uses an
+independent ``rs-core/wave8-PACKAGE`` branch and one signed-off commit, then
+atomically publishes the package branch, ``master``, and ``rs`` without a
+force push.
+
+Package documents, the coverage ledger, this roadmap, the retained-boundary
+inventory, the Sphinx index, and MAINTAINERS are updated in the package
+commit. A stage gate uses a separate signed-off commit after all six packages
+in the stage pass their build, focused, adjacent, symbol, ABI, frame,
+disassembly, and lint gates.
+
+Stage A: driver resource frameworks
+-----------------------------------
+
+.. list-table::
+   :header-rows: 1
+
+   * - Package
+     - Primary production state
+     - Status
+   * - ``dmabuf-buffer-lifecycle-state``
+     - Direct DMA-buf creation, publication, reference, iteration, and release
+     - Complete
+   * - ``clock-provider-state``
+     - Common-clock provider registration, acquisition, enable, and release
+     - Pending
+   * - ``reset-control-state``
+     - Reset-controller acquisition, assertion, deassertion, and release
+     - Pending
+   * - ``gpio-descriptor-state``
+     - GPIO descriptor lookup, request, use, and release lifecycle
+     - Pending
+   * - ``regulator-lifecycle-state``
+     - Regulator registration, acquisition, enable, voltage, and release state
+     - Pending
+   * - ``phy-provider-state``
+     - Generic-PHY creation, lookup, power, init, and teardown state
+     - Pending
+
+The Stage A1 direct-entry and retained-boundary audit accepted the DMA-buf
+buffer lifecycle boundary. The remaining five names are the fixed audit queue;
+an audit may replace a name only when a written direct-entry rejection explains
+why the candidate cannot start.
+
+Stage B: locks, waits, and wakeups
+----------------------------------
+
+.. list-table::
+   :header-rows: 1
+
+   * - Package
+     - Primary production state
+     - Status
+   * - ``raw-spinlock-entry-state``
+     - Raw spinlock acquisition, context variants, and release entries
+     - Pending
+   * - ``osq-wait-queue-state``
+     - Optimistic-spin queue insertion, cancellation, handoff, and unlock
+     - Pending
+   * - ``rtmutex-proxy-state``
+     - RT-mutex proxy-lock acquisition, wakeup, cleanup, and release state
+     - Pending
+   * - ``mutex-slowpath-state``
+     - Mutex contention, optimistic wait, wakeup, and handoff state
+     - Pending
+   * - ``rwsem-wake-state``
+     - Reader-writer semaphore contention, wake policy, and handoff state
+     - Pending
+   * - ``wake-affinity-state``
+     - Explicit wakeup selection, affinity, state validation, and publication
+     - Pending
+
+Stage C: time, timers, and clocks
+---------------------------------
+
+.. list-table::
+   :header-rows: 1
+
+   * - Package
+     - Primary production state
+     - Status
+   * - ``timer-wheel-enqueue-state``
+     - Timer wheel enqueue, migration, expiration, and release state
+     - Pending
+   * - ``hrtimer-schedule-state``
+     - High-resolution timer scheduling, cancellation, expiry, and callback state
+     - Pending
+   * - ``tick-device-state``
+     - Tick-device programming, periodic and one-shot transition, and shutdown
+     - Pending
+   * - ``ntp-frequency-state``
+     - NTP frequency, phase, leap, and offset adjustment application state
+     - Pending
+   * - ``time-namespace-state``
+     - Time-namespace lifetime and monotonic offset visibility state
+     - Pending
+   * - ``posix-clock-state``
+     - POSIX dynamic-clock registration, lookup, destruction, and ABI state
+     - Pending
+
+Stage D: IRQ, softirq, and deferred execution
+---------------------------------------------
+
+.. list-table::
+   :header-rows: 1
+
+   * - Package
+     - Primary production state
+     - Status
+   * - ``softirq-action-state``
+     - Softirq registration, raise, action selection, and completion state
+     - Pending
+   * - ``irq-descriptor-state``
+     - IRQ-descriptor allocation, lookup, teardown, and release state
+     - Pending
+   * - ``irq-chip-driver-state``
+     - IRQ-chip insertion, startup, shutdown, and removal state
+     - Pending
+   * - ``irq-manage-state``
+     - IRQ request, setup, enable, disable, affinity, and teardown sequencing
+     - Pending
+   * - ``irq-pending-state``
+     - IRQ pending-state accounting, replay, and completion migration
+     - Pending
+   * - ``delayed-work-state``
+     - Delayed-work scheduling, timer transfer, queueing, and release state
+     - Pending
+
+Stage E: remaining scheduler state
+----------------------------------
+
+.. list-table::
+   :header-rows: 1
+
+   * - Package
+     - Primary production state
+     - Status
+   * - ``sched-autogroup-state``
+     - Scheduler autogroup creation, lookup, ownership, and destruction
+     - Pending
+   * - ``sched-priority-state``
+     - Task priority, nice, policy, and scheduling-class transition state
+     - Pending
+   * - ``sched-affinity-state``
+     - Task CPU-mask installation, migration, and rollback state
+     - Pending
+   * - ``sched-migration-state``
+     - Cross-CPU task migration, stop handoff, and completion state
+     - Pending
+   * - ``sched-statistics-state``
+     - Scheduler statistics publication, collection, and reset state
+     - Pending
+   * - ``sched-sysctl-state``
+     - Scheduler sysctl table registration, updates, and teardown state
+     - Pending
+
+Stage F: memory mappings, pages, and caches
+-------------------------------------------
+
+.. list-table::
+   :header-rows: 1
+
+   * - Package
+     - Primary production state
+     - Status
+   * - ``anon-vma-state``
+     - Anonymous-VMA construction, linking, cloning, and destruction state
+     - Pending
+   * - ``rmap-state``
+     - Reverse-map insertion, removal, traversal, and release state
+     - Pending
+   * - ``migrate-page-state``
+     - Page migration preparation, copying, publication, and rollback state
+     - Pending
+   * - ``shmem-lifecycle-state``
+     - Shared-memory-file creation, lookup, truncation, and destruction state
+     - Pending
+   * - ``mmap-lock-state``
+     - Multi-range mmap-lock tracking, release, and diagnostic state
+     - Pending
+   * - ``swap-cluster-state``
+     - Swap-cluster allocation, lookup, draining, and release state
+     - Pending
+
+Stage G: processes, signals, and tasks
+--------------------------------------
+
+.. list-table::
+   :header-rows: 1
+
+   * - Package
+     - Primary production state
+     - Status
+   * - ``ptrace-access-state``
+     - Ptrace attachment, access checking, request dispatch, and release state
+     - Pending
+   * - ``exit-reaping-state``
+     - Task exit, child notification, reparenting, reaping, and release state
+     - Pending
+   * - ``process-group-state``
+     - Process-group creation, membership, lookup, and teardown state
+     - Pending
+   * - ``session-state``
+     - Session creation, terminal association, lookup, and teardown state
+     - Pending
+   * - ``cred-reference-state``
+     - Credential preparation, commit, reference transfer, and release state
+     - Pending
+   * - ``signal-altstack-state``
+     - Alternate-signal-stack selection, validation, consumption, and release
+     - Pending
+
+Stage H: VFS and filesystems
+----------------------------
+
+.. list-table::
+   :header-rows: 1
+
+   * - Package
+     - Primary production state
+     - Status
+   * - ``exportfs-state``
+     - Filesystem export-handle encoding, decoding, lookup, and release state
+     - Pending
+   * - ``mount-namespace-state``
+     - Mount-namespace propagation, cloning, lookup, and teardown state
+     - Pending
+   * - ``superblock-lifecycle-state``
+     - Superblock allocation, setup, activation, freezing, and destruction state
+     - Pending
+   * - ``aio-request-state``
+     - Asynchronous-I/O request creation, completion, cancellation, and release state
+     - Pending
+   * - ``buffer-cache-state``
+     - Buffer-head lookup, get, release, read, and invalidation state
+     - Pending
+   * - ``quota-account-state``
+     - Quota lookup, enforcement, accounting, rollback, and release state
+     - Pending
+
+Stage I: sockets and network devices
+------------------------------------
+
+.. list-table::
+   :header-rows: 1
+
+   * - Package
+     - Primary production state
+     - Status
+   * - ``socket-accept-state``
+     - Listening-socket accept queue, allocation, completion, and release state
+     - Pending
+   * - ``socket-bind-state``
+     - Socket-address validation, binding, publication, and rollback state
+     - Pending
+   * - ``socket-listen-state``
+     - Socket-listen transition, backlog admission, and rejection state
+     - Pending
+   * - ``socket-sendmsg-state``
+     - Socket send-message validation, iovec preparation, dispatch, and rollback
+     - Pending
+   * - ``socket-recvmsg-state``
+     - Socket receive-message validation, wait, copy, completion, and cleanup
+     - Pending
+   * - ``netdev-registration-state``
+     - Network-device registration, namespace publication, unregistration, and release
+     - Pending
+
+Stage J: routing, packet flow, and netfilter
+--------------------------------------------
+
+.. list-table::
+   :header-rows: 1
+
+   * - Package
+     - Primary production state
+     - Status
+   * - ``fib-rule-state``
+     - Routing-rule insertion, lookup, replacement, and deletion state
+     - Pending
+   * - ``xfrm-policy-state``
+     - IPsec-policy allocation, lookup, template resolution, and release state
+     - Pending
+   * - ``xfrm-state-lifecycle``
+     - IPsec-state allocation, insertion, lookup, destruction, and release state
+     - Pending
+   * - ``nf-tables-state``
+     - nftables table, chain, rule, set, and transaction publication state
+     - Pending
+   * - ``netfilter-queue-state``
+     - Netfilter queue enqueue, verdict transfer, flush, and release state
+     - Pending
+   * - ``qdisc-lifecycle-state``
+     - Traffic-control qdisc creation, replacement, grafting, and destruction
+     - Pending
+
+Stage K: block layer
+--------------------
+
+.. list-table::
+   :header-rows: 1
+
+   * - Package
+     - Primary production state
+     - Status
+   * - ``bio-allocation-state``
+     - BIO allocation, vector reservation, cloning, chaining, and release state
+     - Pending
+   * - ``bio-map-state``
+     - BIO mapping, bounce, direction, completion, and unmap state
+     - Pending
+   * - ``block-partition-state``
+     - Partition parsing, registration, cleanup, and device association state
+     - Pending
+   * - ``block-plug-state``
+     - Block-request plugging, flushing, list transfer, and release state
+     - Pending
+   * - ``blk-cgroup-state``
+     - Block-cgroup policy, association, accounting, and teardown state
+     - Pending
+   * - ``io-poll-state``
+     - Block I/O polling registration, matching, completion, and release state
+     - Pending
+
+Stage L: driver peripheral resources
+------------------------------------
+
+.. list-table::
+   :header-rows: 1
+
+   * - Package
+     - Primary production state
+     - Status
+   * - ``i2c-adapter-state``
+     - I2C-adapter registration, lookup, transfer dispatch, and release state
+     - Pending
+   * - ``spi-controller-state``
+     - SPI-controller registration, device lookup, transfer, and teardown state
+     - Pending
+   * - ``usb-interface-state``
+     - USB-interface matching, binding, unbinding, and release state
+     - Pending
+   * - ``pci-device-state``
+     - PCI-device enabling, state transition, reset, and release state
+     - Pending
+   * - ``dma-engine-state``
+     - DMA-engine-channel registration, lookup, preparation, and release state
+     - Pending
+   * - ``iommu-domain-state``
+     - IOMMU-domain allocation, attachment, detachment, and release state
+     - Pending
+
+Optional packages
+-----------------
+
+Optional packages start after all 72 mandatory packages and all 12 stage gates
+complete. They use the same audit, implementation, validation, branch,
+commit, documentation, and atomic-push rules.
+The next optional package is ``seq-file-state``.
+
+1. ``seq-file-state``.
+2. ``eventfd-state``.
+3. ``signalfd-state``.
+4. ``pstore-record-state``.
+5. ``relay-channel-state``.
+6. ``memfd-file-state``.
+7. ``inotify-watch-state``.
+8. ``fscrypt-key-state``.
+9. ``fsverity-state``.
+10. ``membarrier-state``.
+
+Checkpoint and gate rules
+-------------------------
+
+A checkpoint is written at least every six hours with completed packages,
+current build and boot evidence, failed checks, unresolved evidence gaps,
+remaining risks, and the next action.
+
+Only the 72 mandatory packages and 12 stage gates can complete the mandatory
+objective. Completion requires the full Wave 8 report to run without
+``--mandatory-only`` and return ``status=pass`` and ``failures=[]`` with
+72/72 mandatory packages, 12/12 stage gates, and 10/10 optional packages.
+All package, stage, and final-report commits must be ancestors of both
+``master`` and ``rs``.
+
+The mandatory Wave 8 objective is pending. The optional sequence is pending.
+The first accepted package is ``dmabuf-buffer-lifecycle-state``.

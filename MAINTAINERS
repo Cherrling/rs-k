@@ -24874,6 +24874,10 @@ F:	Documentation/rust/native-wave7-stage-i.rst
 F:	Documentation/rust/native-wave7-stage-j.rst
 F:	Documentation/rust/native-wave7-stage-k.rst
 F:	Documentation/rust/native-wave7-superblock-sync-state.rst
+F:	Documentation/rust/native-wave8-boundary-inventory.rst
+F:	Documentation/rust/native-wave8-dmabuf-buffer-lifecycle-state.rst
+F:	Documentation/rust/native-wave8-roadmap.rst
+F:	Documentation/rust/native-wave8-stage-a.rst
 F:	Documentation/rust/native-workqueue-pool-lifecycle.rst
 F:	Documentation/rust/native-workqueue-work-lifecycle.rst
 F:	Documentation/rust/rwlock.rst
@@ -24891,6 +24895,7 @@ F:	include/linux/bio-vector-state-rust.h
 F:	include/linux/bpf-map-lifecycle-rust.h
 F:	include/linux/bpf-prog-ref-state-rust.h
 F:	include/linux/crypto-transform-state-rust.h
+F:	include/linux/dmabuf-buffer-lifecycle-rust.h
 F:	include/linux/io-uring-submission-state-rust.h
 F:	include/linux/netlink-port-state-rust.h
 F:	include/linux/perf-context-state-rust.h

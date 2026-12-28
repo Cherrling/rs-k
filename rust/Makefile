@@ -5083,6 +5083,29 @@ rust_c_gpl_exports += \
 	crypto_spawn_tfm \
 	crypto_spawn_tfm2
 
+# Preserve the GPL-only DMA_BUF namespace metadata of native DMA-buf buffer
+# lifecycle entries.
+rust_c_gpl_exports += \
+	dma_buf_export \
+	dma_buf_fd \
+	dma_buf_fd_install \
+	dma_buf_get \
+	dma_buf_put
+
+# Keep internal native DMA-buf lifecycle entries and test controls
+# unexported.
+rust_unexported_symbols += \
+	__dma_buf_list_add \
+	__dma_buf_list_del \
+	dma_buf_iter_begin \
+	dma_buf_iter_next \
+	dma_buf_file_release \
+	dma_buf_release \
+	rust_dmabuf_buffer_lifecycle_test_reset \
+	rust_dmabuf_buffer_lifecycle_test_count \
+	rust_dmabuf_buffer_lifecycle_test_failure_count \
+	rust_dmabuf_buffer_lifecycle_test_fail_next
+
 # Keep native crypto transform test controls unexported.
 rust_unexported_symbols += \
 	rust_crypto_transform_state_test_reset \
