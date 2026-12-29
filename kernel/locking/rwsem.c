@@ -27,6 +27,7 @@
 #include <linux/export.h>
 #include <linux/rwsem.h>
 #include <linux/rwsem-rust.h>
+#include <linux/rwsem-wake-rust.h>
 #include <linux/atomic.h>
 #include <linux/hung_task.h>
 #include <trace/events/lock.h>
@@ -558,6 +559,8 @@ enum rwsem_wake_type {
  * however unlikely.
  */
 #define MAX_READERS_WAKEUP	0x100
+
+#ifndef CONFIG_RUST_RWSEM_WAKE_STATE
 
 static inline
 bool __rwsem_del_waiter(struct rw_semaphore *sem, struct rwsem_waiter *waiter)
@@ -1210,13 +1213,6 @@ rwsem_spin_on_owner(struct rw_semaphore *sem)
 }
 #endif
 
-#ifdef CONFIG_RUST_RWSEM
-void rust_rwsem_clear_nonspinnable(struct rw_semaphore *sem)
-{
-	clear_nonspinnable(sem);
-}
-#endif
-
 /*
  * Prepare to wake up waiter(s) in the wait queue by putting them into the
  * given wake_q if the rwsem lock owner isn't a writer. If rwsem is likely
@@ -1774,6 +1770,386 @@ static inline void __downgrade_write(struct rw_semaphore *sem)
 #endif
 	preempt_enable();
 }
+
+#endif /* !CONFIG_RUST_RWSEM_WAKE_STATE */
+
+#ifdef CONFIG_RUST_RWSEM
+void rust_rwsem_clear_nonspinnable(struct rw_semaphore *sem)
+{
+	if (atomic_long_read(&sem->owner) & RWSEM_NONSPINNABLE)
+		atomic_long_andnot(RWSEM_NONSPINNABLE, &sem->owner);
+}
+#endif
+
+#ifdef CONFIG_RUST_RWSEM_WAKE_STATE
+
+bool rust_helper_rwsem_wake_owner_on_cpu(struct task_struct *owner)
+{
+	return owner_on_cpu(owner);
+}
+
+bool rust_helper_rwsem_wake_need_resched(void)
+{
+	return need_resched();
+}
+
+bool rust_helper_rwsem_wake_rt_or_dl_task(struct task_struct *task)
+{
+	return rt_or_dl_task(task);
+}
+
+bool rust_helper_rwsem_wake_signal_pending(unsigned int state,
+					   struct task_struct *task)
+{
+	return signal_pending_state(state, task);
+}
+
+void rust_helper_rwsem_wake_schedule_preempt_disabled(void)
+{
+	schedule_preempt_disabled();
+}
+
+void rust_helper_rwsem_wake_set_current_state(unsigned int state)
+{
+	set_current_state(state);
+}
+
+void rust_helper_rwsem_wake_set_current_running(void)
+{
+	__set_current_state(TASK_RUNNING);
+}
+
+void rust_helper_rwsem_wake_hung_set(struct rw_semaphore *sem, bool writer)
+{
+	hung_task_set_blocker(sem, writer ? BLOCKER_TYPE_RWSEM_WRITER :
+					    BLOCKER_TYPE_RWSEM_READER);
+}
+
+void rust_helper_rwsem_wake_hung_clear(void)
+{
+	hung_task_clear_blocker();
+}
+
+void rust_helper_rwsem_wake_barrier(void)
+{
+	barrier();
+}
+
+void rust_helper_rwsem_wake_cpu_relax(void)
+{
+	cpu_relax();
+}
+
+void rust_helper_rwsem_wake_smp_acquire_after_ctrl_dep(void)
+{
+	smp_acquire__after_ctrl_dep();
+}
+
+u64 rust_helper_rwsem_wake_sched_clock(void)
+{
+	return sched_clock();
+}
+
+unsigned long rust_helper_rwsem_wake_waiter_deadline(void)
+{
+	return jiffies + RWSEM_WAIT_TIMEOUT;
+}
+
+bool rust_helper_rwsem_wake_time_expired(unsigned long timeout)
+{
+	return time_after(jiffies, timeout);
+}
+
+void rust_helper_rwsem_wake_lock_wait_irq(struct rw_semaphore *sem)
+{
+	raw_spin_lock_irq(&sem->wait_lock);
+}
+
+void rust_helper_rwsem_wake_lock_wait_irqsave(struct rw_semaphore *sem,
+					      unsigned long *flags)
+{
+	raw_spin_lock_irqsave(&sem->wait_lock, *flags);
+}
+
+void rust_helper_rwsem_wake_unlock_wait_irq(struct rw_semaphore *sem)
+{
+	raw_spin_unlock_irq(&sem->wait_lock);
+}
+
+void rust_helper_rwsem_wake_unlock_wait_irqrestore(struct rw_semaphore *sem,
+						   unsigned long flags)
+{
+	raw_spin_unlock_irqrestore(&sem->wait_lock, flags);
+}
+
+void rust_helper_rwsem_wake_assert_wait_lock_held(const struct rw_semaphore *sem)
+{
+	lockdep_assert_held(&sem->wait_lock);
+}
+
+long rust_helper_rwsem_wake_count_fetch_add(struct rw_semaphore *sem,
+					    long value)
+{
+	return atomic_long_fetch_add(value, &sem->count);
+}
+
+long rust_helper_rwsem_wake_count_add_return(struct rw_semaphore *sem,
+					     long value)
+{
+	return atomic_long_add_return(value, &sem->count);
+}
+
+void rust_helper_rwsem_wake_count_add(struct rw_semaphore *sem, long value)
+{
+	atomic_long_add(value, &sem->count);
+}
+
+void rust_helper_rwsem_wake_count_or(struct rw_semaphore *sem, long value)
+{
+	atomic_long_or(value, &sem->count);
+}
+
+void rust_helper_rwsem_wake_count_andnot(struct rw_semaphore *sem, long value)
+{
+	atomic_long_andnot(value, &sem->count);
+}
+
+void rust_helper_rwsem_wake_waiter_init(struct rwsem_waiter *waiter,
+					struct task_struct *task,
+					bool is_writer, unsigned long timeout)
+{
+	INIT_LIST_HEAD(&waiter->list);
+	waiter->task = task;
+	waiter->type = is_writer ? RWSEM_WAITING_FOR_WRITE :
+				   RWSEM_WAITING_FOR_READ;
+	waiter->timeout = timeout;
+	waiter->handoff_set = false;
+}
+
+/* clang-format off */
+void
+rust_helper_rwsem_wake_waiter_task_store_release(struct rwsem_waiter *waiter,
+						 struct task_struct *task)
+/* clang-format on */
+{
+	/* Publish the initialized waiter fields before its task pointer. */
+	smp_store_release(&waiter->task, task);
+}
+
+struct task_struct *
+rust_helper_rwsem_wake_waiter_task_load_acquire(struct rwsem_waiter *waiter)
+{
+	/* Acquire the waiter task after observing its published lifetime. */
+	return smp_load_acquire(&waiter->task);
+}
+
+struct task_struct *
+rust_helper_rwsem_wake_waiter_task(struct rwsem_waiter *waiter)
+{
+	return READ_ONCE(waiter->task);
+}
+
+bool rust_helper_rwsem_wake_waiter_is_writer(struct rwsem_waiter *waiter)
+{
+	return waiter->type == RWSEM_WAITING_FOR_WRITE;
+}
+
+unsigned long rust_helper_rwsem_wake_waiter_timeout(struct rwsem_waiter *waiter)
+{
+	return waiter->timeout;
+}
+
+bool rust_helper_rwsem_wake_waiter_handoff(struct rwsem_waiter *waiter)
+{
+	return waiter->handoff_set;
+}
+
+void rust_helper_rwsem_wake_waiter_set_handoff(struct rwsem_waiter *waiter,
+					       bool handoff)
+{
+	waiter->handoff_set = handoff;
+}
+
+void rust_helper_rwsem_wake_list_init(struct list_head *head)
+{
+	INIT_LIST_HEAD(head);
+}
+
+void rust_helper_rwsem_wake_waiter_add_tail(struct rwsem_waiter *waiter,
+					    struct rwsem_waiter *first)
+{
+	list_add_tail(&waiter->list, &first->list);
+}
+
+bool rust_helper_rwsem_wake_waiter_list_empty(const struct rwsem_waiter *waiter)
+{
+	return list_empty(&waiter->list);
+}
+
+struct rwsem_waiter *
+rust_helper_rwsem_wake_waiter_list_first(struct rwsem_waiter *waiter)
+{
+	return list_first_entry(&waiter->list, struct rwsem_waiter, list);
+}
+
+void rust_helper_rwsem_wake_waiter_del(struct rwsem_waiter *waiter)
+{
+	list_del(&waiter->list);
+}
+
+bool rust_helper_rwsem_wake_list_empty(const struct list_head *head)
+{
+	return list_empty(head);
+}
+
+void rust_helper_rwsem_wake_list_move_tail(struct rwsem_waiter *waiter,
+					   struct list_head *head)
+{
+	list_move_tail(&waiter->list, head);
+}
+
+struct rwsem_waiter *rust_helper_rwsem_wake_list_take(struct list_head *head)
+{
+	struct rwsem_waiter *waiter;
+
+	if (list_empty(head))
+		return NULL;
+
+	waiter = list_first_entry(head, struct rwsem_waiter, list);
+	list_del(&waiter->list);
+	return waiter;
+}
+
+struct rwsem_waiter *
+rust_helper_rwsem_wake_first_waiter(struct rw_semaphore *sem)
+{
+	return READ_ONCE(sem->first_waiter);
+}
+
+void rust_helper_rwsem_wake_set_first_waiter(struct rw_semaphore *sem,
+					     struct rwsem_waiter *waiter)
+{
+	WRITE_ONCE(sem->first_waiter, waiter);
+}
+
+struct task_struct *rust_helper_rwsem_wake_task_get(struct task_struct *task)
+{
+	return get_task_struct(task);
+}
+
+void rust_helper_rwsem_wake_wake_q_init(struct wake_q_head *wake_q)
+{
+	wake_q_init(wake_q);
+}
+
+bool rust_helper_rwsem_wake_wake_q_empty(struct wake_q_head *wake_q)
+{
+	return wake_q_empty(wake_q);
+}
+
+void rust_helper_rwsem_wake_wake_q_add(struct wake_q_head *wake_q,
+				       struct task_struct *task)
+{
+	wake_q_add(wake_q, task);
+}
+
+void rust_helper_rwsem_wake_wake_q_add_safe(struct wake_q_head *wake_q,
+					    struct task_struct *task)
+{
+	wake_q_add_safe(wake_q, task);
+}
+
+void rust_helper_rwsem_wake_up_q(struct wake_q_head *wake_q)
+{
+	wake_up_q(wake_q);
+}
+
+void rust_helper_rwsem_wake_assert_preempt_disabled(void)
+{
+	lockdep_assert_preemption_disabled();
+}
+
+void rust_helper_rwsem_wake_contention_begin_read(struct rw_semaphore *sem)
+{
+	trace_contention_begin(sem, LCB_F_READ);
+}
+
+void rust_helper_rwsem_wake_contention_begin_write(struct rw_semaphore *sem)
+{
+	trace_contention_begin(sem, LCB_F_WRITE);
+}
+
+void rust_helper_rwsem_wake_contention_end(struct rw_semaphore *sem, int ret)
+{
+	trace_contention_end(sem, ret);
+}
+
+void rust_helper_rwsem_wake_event(unsigned int event, unsigned long value)
+{
+	switch (event) {
+	case RUST_RWSEM_WAKE_STATE_EVENT_SLEEP_READER:
+		lockevent_inc(rwsem_sleep_reader);
+		break;
+	case RUST_RWSEM_WAKE_STATE_EVENT_SLEEP_WRITER:
+		lockevent_inc(rwsem_sleep_writer);
+		break;
+	case RUST_RWSEM_WAKE_STATE_EVENT_WAKE_READER:
+		lockevent_cond_inc(rwsem_wake_reader, value);
+		break;
+	case RUST_RWSEM_WAKE_STATE_EVENT_WAKE_WRITER:
+		lockevent_inc(rwsem_wake_writer);
+		break;
+	case RUST_RWSEM_WAKE_STATE_EVENT_OPT_LOCK:
+		lockevent_cond_inc(rwsem_opt_lock, value);
+		break;
+	case RUST_RWSEM_WAKE_STATE_EVENT_OPT_FAIL:
+		lockevent_cond_inc(rwsem_opt_fail, value);
+		break;
+	case RUST_RWSEM_WAKE_STATE_EVENT_OPT_NOSPIN:
+		lockevent_inc(rwsem_opt_nospin);
+		break;
+	case RUST_RWSEM_WAKE_STATE_EVENT_RLOCK:
+		lockevent_inc(rwsem_rlock);
+		break;
+	case RUST_RWSEM_WAKE_STATE_EVENT_RLOCK_STEAL:
+		lockevent_inc(rwsem_rlock_steal);
+		break;
+	case RUST_RWSEM_WAKE_STATE_EVENT_RLOCK_FAST:
+		lockevent_inc(rwsem_rlock_fast);
+		break;
+	case RUST_RWSEM_WAKE_STATE_EVENT_RLOCK_FAIL:
+		lockevent_inc(rwsem_rlock_fail);
+		break;
+	case RUST_RWSEM_WAKE_STATE_EVENT_RLOCK_HANDOFF:
+		lockevent_inc(rwsem_rlock_handoff);
+		break;
+	case RUST_RWSEM_WAKE_STATE_EVENT_WLOCK:
+		lockevent_inc(rwsem_wlock);
+		break;
+	case RUST_RWSEM_WAKE_STATE_EVENT_WLOCK_FAIL:
+		lockevent_inc(rwsem_wlock_fail);
+		break;
+	case RUST_RWSEM_WAKE_STATE_EVENT_WLOCK_HANDOFF:
+		lockevent_inc(rwsem_wlock_handoff);
+		break;
+	default:
+		WARN_ON_ONCE(1);
+		break;
+	}
+}
+
+void rust_helper_rwsem_wake_debug_warn_reader(struct rw_semaphore *sem,
+					      bool bad)
+{
+#ifdef CONFIG_DEBUG_RWSEMS
+	DEBUG_RWSEMS_WARN_ON(bad, sem);
+#else
+	(void)bad;
+	(void)sem;
+#endif
+}
+
+#endif /* CONFIG_RUST_RWSEM_WAKE_STATE */
 
 #else /* !CONFIG_PREEMPT_RT */
 

@@ -2546,6 +2546,23 @@ config RWSEM_KUNIT_TEST
 
 	  If unsure, say N.
 
+config RWSEM_WAKE_STATE_KUNIT_TEST
+	bool "KUnit test for rwsem wait and wake state" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y && !PREEMPT_RT
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit tests for reader waiter batching, writer
+	  handoff, timeout and RT handoff, signal cancellation, published-waiter
+	  rollback, optimistic owner-state transitions, repeated reuse, and
+	  four-worker reader/writer exclusion.
+
+	  The same observable cases run against the native Rust wait and wake
+	  state machine and the complete C fallback or C-only implementation.
+	  Native Rust builds additionally exercise unexported stage counters
+	  and one-shot failure recovery.
+
+	  If unsure, say N.
+
 config RWLOCK_KUNIT_TEST
 	bool "KUnit test for queued read-write spinlocks" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y && QUEUED_RWLOCKS && !PREEMPT_RT

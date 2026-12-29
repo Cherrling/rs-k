@@ -1200,6 +1200,24 @@ config RUST_MUTEX_SLOWPATH_STATE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_RWSEM_WAKE_STATE
+	bool "Rust implementation of non-RT rwsem wait and wake state"
+	depends on RUST && RUST_RWSEM && !PREEMPT_RT
+	default y
+	help
+	  Use Rust to directly define the internal non-RT read-write semaphore
+	  slow acquisition and wake transitions. Rust owns waiter publication
+	  and removal, reader batching, writer handoff, optimistic owner waiting,
+	  signal cancellation, wake-queue ordering, task references, and final
+	  state restoration.
+
+	  Shared rwsem and waiter layouts, raw wait locks, atomics, intrusive
+	  lists, scheduler effects, wake queues, diagnostics, tracing, OSQ
+	  primitives, and the complete C fallback remain in C.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_SCHED_RQ_LOCK_PREEMPTION_STATE
 	bool "Rust implementation of scheduler runqueue and preemption state"
 	depends on RUST

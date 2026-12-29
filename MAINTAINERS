@@ -24886,6 +24886,7 @@ F:	Documentation/rust/native-wave8-regulator-handle-state.rst
 F:	Documentation/rust/native-wave8-reset-control-state.rst
 F:	Documentation/rust/native-wave8-roadmap.rst
 F:	Documentation/rust/native-wave8-rtmutex-pi-chain-state.rst
+F:	Documentation/rust/native-wave8-rwsem-wake-state.rst
 F:	Documentation/rust/native-wave8-stage-a.rst
 F:	Documentation/rust/native-workqueue-pool-lifecycle.rst
 F:	Documentation/rust/native-workqueue-work-lifecycle.rst
@@ -25027,6 +25028,7 @@ F:	include/linux/route-neighbour-state-rust.h
 F:	include/linux/rtmutex-pi-chain-rust.h
 F:	include/linux/rwlock-rust.h
 F:	include/linux/rwsem-rust.h
+F:	include/linux/rwsem-wake-rust.h
 F:	include/linux/sched-rust.h
 F:	include/linux/semaphore-rust.h
 F:	include/linux/send-signal-rust.h
@@ -25216,6 +25218,7 @@ F:	lib/tests/test_route_neighbour_state.c
 F:	lib/tests/test_rtmutex_pi_chain_state.c
 F:	lib/tests/test_rwlock.c
 F:	lib/tests/test_rwsem.c
+F:	lib/tests/test_rwsem_wake_state.c
 F:	lib/tests/test_sched_dl.c
 F:	lib/tests/test_sched_fair_dequeue.c
 F:	lib/tests/test_sched_fair_enqueue.c
@@ -25376,6 +25379,7 @@ F:	rust/kernel/route_neighbour_state.rs
 F:	rust/kernel/rtmutex_pi_chain_state.rs
 F:	rust/kernel/rwlock_core.rs
 F:	rust/kernel/rwsem_core.rs
+F:	rust/kernel/rwsem_wake_state.rs
 F:	rust/kernel/sched_core.rs
 F:	rust/kernel/socket_transport_owner_state.rs
 F:	rust/kernel/tcp_option_congestion_state.rs

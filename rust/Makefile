@@ -5361,6 +5361,17 @@ rust_unexported_symbols += \
 	rust_mutex_slowpath_state_test_failure_count \
 	rust_mutex_slowpath_state_test_fail_next
 
+# Keep the native rwsem wake transitions and KUnit controls internal.
+rust_unexported_symbols += \
+	rust_rwsem_down_read_slowpath \
+	rust_rwsem_down_write_slowpath \
+	rust_rwsem_wake \
+	rust_rwsem_downgrade_wake \
+	rust_rwsem_wake_state_test_reset \
+	rust_rwsem_wake_state_test_count \
+	rust_rwsem_wake_state_test_failure_count \
+	rust_rwsem_wake_state_test_fail_next
+
 rust_exports = $(NM) -p --defined-only $(1) | awk '$$2~/(T|R|D|B)/ && $$3!~/__(pfx|cfi|odr_asan)/ { printf $(2),$$3 }'
 rust_auto_export_skip := $(rust_non_gpl_exports) $(rust_c_gpl_exports) \
 	$(rust_unexported_symbols)

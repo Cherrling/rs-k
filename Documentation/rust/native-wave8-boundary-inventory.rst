@@ -1215,3 +1215,132 @@ the package and KUnit object; and all formal and auxiliary builds, focused and
 failure matrices, adjacent and RT regression, startup, object, disassembly,
 strict-frame, external-module, reporter-test, lint, documentation, and seven
 negative package gates pass.
+
+Native rwsem wake state
+-----------------------
+
+:doc:`native-wave8-rwsem-wake-state` directly defines the four internal
+non-RT rwsem transitions ``rust_rwsem_down_read_slowpath()``,
+``rust_rwsem_down_write_slowpath()``, ``rust_rwsem_wake()``, and
+``rust_rwsem_downgrade_wake()`` in Rust. Rust owns reader stealing, waiter
+publication and removal, optimistic writer spinning, reader batching, writer
+handoff, timeout and RT policy, signal cancellation, task references, wake
+ordering, rollback, and final state restoration.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - Rwsem, waiter, task, owner, and wake-queue layouts
+     - C ``include/linux/rwsem.h``, ``include/linux/rwsem-rust.h``,
+       scheduler headers, and ``include/linux/rwsem-wake-rust.h``
+     - These layouts cross public rwsem callers, fast and slow paths, OSQ,
+       task references, wake queues, debug and sanitizer builds, and external
+       modules. Rust projects the retained representation and preserves every
+       offset, size, owner encoding, and callback contract.
+     - focused reader, writer, rollback, reuse, and concurrency cases;
+       compile-time layout probes; KASAN Native; KCSAN; strict frames; object
+       audits; and linked disassembly.
+   * - Raw wait locks, exact IRQ state, and held-lock assertions
+     - C helpers over ``rw_semaphore::wait_lock`` in ``kernel/locking/rwsem.c``
+     - Raw-spin IRQ discipline and lockdep assertions are architecture and lock
+       inventory contracts. Rust owns every acquire, release, save, restore,
+       and trace position.
+     - queue, batch wake, timeout handoff, signal rollback, injected failure,
+       four-worker SMP4, KCSAN, adjacent rwsem, and disassembly.
+   * - Count atomics and owner publication
+     - C helpers over ``rw_semaphore::count`` and ``owner`` plus frozen Wave
+       7 owner and count transitions
+     - Count phase bits, reader bias, owner flags, and writer owner values cross
+       fast paths, spinners, and wake classifiers. Rust owns every delta,
+       publication, rollback, and spin decision; C retains indivisible atomics
+       and the frozen Wave 7 encodings.
+     - reader batch, optimistic owner change, writer handoff, timeout, failure
+       rollback, repeated reuse, four-worker exclusion, and object audits.
+   * - Waiter fields, intrusive lists, temporary wake lists, and first-waiter
+       publication
+     - C helpers over ``rwsem_waiter`` and ``rw_semaphore::first_waiter``
+     - List poison, link layout, insertion, movement, extraction, removal, and
+       first-entry behavior cross debug and sanitizer builds. Rust owns which
+       waiter is published, moved, removed, woken, or retained.
+     - queue publication, reader batching, writer ownership, cancellation,
+       injected failure, repeated reuse, and linked layout audits.
+   * - Task-state, signal, scheduling, need-resched, RT/deadline, owner-on-CPU,
+       barriers, and CPU relax
+     - C retained scheduler and task-state headers and helpers
+     - These operations change scheduler visibility, migration, signals, and
+       preemption context. Rust owns state selection, optimistic stop,
+       retry, handoff, schedule, cancellation, and final running-state order.
+     - optimistic owner change, handoff timeout, signal rollback, failure
+       recovery, SMP4 concurrency, KCSAN, strict frames, and disassembly.
+   * - Task references, waiter-pointer release/acquire publication, and
+       wake-queue operations
+     - C ``get_task_struct()``, waiter pointer publication helpers,
+       ``wake_q_*()``, and ``wake_up_q()`` in ``kernel/locking/rwsem.c``
+     - Reader wake transfers owned references into the wake queue before
+       clearing a live task pointer; writers remain on the list until their
+       own acknowledgment. C retains reference and scheduler queue mechanics;
+       Rust owns selection, transfer, and final delivery.
+     - reader batch, writer handoff, cancellation, injected failure, repeated
+       reuse, KASAN Native, KCSAN, and external-module symbol rejection.
+   * - Timeout/jiffies, contention and lock-event tracing, hung-task blockers,
+       reader diagnostics, and preemption assertions
+     - C deadline, clock, trace, lock-event, hung-task, debug, and lockdep
+       helpers in ``kernel/locking/rwsem.c`` and retained headers
+     - These calls encode timeout wraparound, observability, blocker state,
+       debug ownership, and contention ordering. Rust owns each call position,
+       count, and rollback while preserving original trace and diagnostic
+       order.
+     - all focused and failure cases; adjacent rwsem; lockdep, KASAN Native,
+       and KCSAN; strict frames; disassembly; and Production control absence.
+   * - Complete C body, C-only public path, C adapter presence, and KUnit-only
+       controls
+     - C conditional state in ``kernel/locking/rwsem.c`` plus
+       ``RWSEM_WAKE_STATE_KUNIT_TEST``-guarded controls
+     - Disabling the package restores the original C body byte-for-byte;
+       C-only executes the original public C entries directly. Controls
+       observe stages or inject one safe failure after waiter publication and
+       never define production policy or exist in Production/C-only. Fallback
+       C still supplies all four internal adapters.
+     - focused rollback and exact selectors; Fallback, C-only, and KASAN-test
+       suites; baseline object comparison; 48 module probes; and seven
+       negative package gates.
+   * - Unexported visibility, ordinary rwsem export classes, PREEMPT_RT
+       disablement, and record accuracy
+     - C Kconfig declarations, ``rust/Makefile`` unexported list, original
+       export metadata, and ``scripts/rust_migration_gate.py``
+     - The selected entries, helpers, and controls are internal; public rwsem
+       entries retain their frozen empty-namespace exports. Both B5 options
+       disable under PREEMPT_RT. C-only does not require internal adapter
+       definitions because its original public C path owns the state.
+     - Native, Fallback, C-only, KASAN, KASAN Native, KCSAN, PREEMPT_RT, and
+       Production builds; linked symbol metadata; 48 GPL/Proprietary probes;
+       and strict package/negative gates.
+
+Risk: A shared-layout or owner defect can corrupt waiter links, first-waiter
+state, count phase bits, reader ownership, or optimistic-spin observation. A
+raw-lock or publication defect can expose an incomplete waiter, block a
+waker while a handoff decision runs, sleep with the wait lock held, miss a
+signal, or deadlock against wake-queue order. A reader-batch defect can move
+or release a task pointer without a live reference, decrement a grant too
+early, or leave a reader queued. A writer defect can lose first-waiter
+ordering, remove the wrong waiter, acquire without owner publication, or fail
+injected rollback. An inverse or configuration defect can retain a C adapter,
+let a helper choose policy, expose an entry, helper, or control, change export
+metadata, lose complete C behavior, or compile B5 symbols in RT.
+
+Exit condition: Remove a retained row only when Rust can own its named layout,
+atomic, raw-lock, scheduler, list, reference, wake, trace, debug, or diagnostic
+contract without changing the public ABI, lock and publication order,
+task-reference lifetime, export class, or RT representation. The package
+exits only when Native, KASAN Native, KCSAN, and Production Rust objects
+directly define all four entries; their C objects retain exactly 55 helpers
+and neither state body; Fallback and non-direct KASAN retain all four
+adapters and the complete original body; C-only retains the complete original
+public API; PREEMPT_RT contains no B5 symbol; and all builds, focused and
+failure matrices, adjacent and RT regression, startup, object, disassembly,
+strict-frame, external-module, lint, documentation, and seven negative gates
+pass.

@@ -17190,6 +17190,90 @@ Native mutex slow-path state
   and disassembly ownership, external-module ABI, seven negative gates, lint,
   documentation, and package gates pass.
 
+Native rwsem wake state
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-wave8-rwsem-wake-state`.
+
+  Rust directly defines ``rust_rwsem_down_read_slowpath()``,
+  ``rust_rwsem_down_write_slowpath()``, ``rust_rwsem_wake()``, and
+  ``rust_rwsem_downgrade_wake()`` in
+  ``rust/kernel/rwsem_wake_state.rs``. Rust owns the complete non-RT
+  contention and wake policy: reader stealing and queuing, optimistic writer
+  spinning, owner-state observation, timeout and RT handoff, signal
+  cancellation, reader batching, waiter removal, task-reference transfer,
+  wake-queue ordering, injected-failure rollback, and final task-state and
+  lock-state restoration. C retains rwsem, waiter, task, owner, and wake-queue
+  layouts; raw wait locks and IRQ discipline; atomic and owner primitives;
+  intrusive lists; scheduler and task-state effects; hung-task, trace,
+  debug, and lock-event contracts; frozen Wave 7 and Wave 8 primitives; and
+  complete fallback and C-only paths. This package adds 55 narrow helpers and
+  four Native-only KUnit controls.
+
+  The Stage B5 audit accepted the fixed ``rwsem-wake-state`` candidate. The
+  four selected internal entries already form the live call edge after the
+  frozen Wave 7 public rwsem fast paths. Moving them into Rust transfers the
+  complete reader/writer queue, optimistic-spin, wake-classification, task
+  reference, and cancellation state without reopening the frozen public
+  rwsem entries or ``rwsem_core.rs``.
+
+  ``CONFIG_RUST_RWSEM_WAKE_STATE`` depends on ``RUST``, ``RUST_RWSEM``, and
+  ``!PREEMPT_RT`` and defaults to enabled. Native, KASAN Native, KCSAN, and
+  Production Rust objects directly define all four entries; their C objects
+  define none and retain exactly 55 helpers. Fallback and non-direct KASAN
+  keep the frozen public Rust layer and compile the four complete C adapters
+  plus the original slow, wait, wake, and spin state with no B5 helper or
+  Rust definition. C-only compiles the original public C entries and complete
+  C state directly, so the four internal Rust glue entries are absent and
+  recorded as not required in C-only. PREEMPT_RT accurately disables the
+  package and KUnit option and contains no B5 symbol. The entries, helpers,
+  and controls remain unexported.
+
+  The original C state is preserved. Moving
+  ``rust_rwsem_clear_nonspinnable()`` outside the package conditional keeps
+  the frozen Wave 7 helper available without changing its predicated atomic
+  ``RWSEM_NONSPINNABLE`` clear. The remaining 1209-line C body is byte-equal
+  to B4 when the package is disabled. Normalized disassembly finds no other
+  changed, missing, or extra function in Fallback or KASAN, no changed
+  function in C-only, and a byte-identical RT object.
+
+  Focused evidence records 14 boots and 112 passing cases with no skips or
+  failures, plus eight exact single-case selector boots passing 8/8. Eight
+  adjacent mutex/rwsem/semaphore/waitqueue boots cover 94 passing cases.
+  Eight PREEMPT_RT adjacent boots select 78 cases: 70 pass and eight
+  qspinlock cases skip with their established hypervisor expectation. A
+  preliminary run repeated the known frozen B3 rtmutex failure-injection
+  diagnostic without changing its object; the low-concurrency rerun passes.
+  All 16 formal startup boots reach only the expected missing-root panic.
+
+  Fourteen unchanged-source ``LLVM=1 W=1`` builds pass with zero diagnostics.
+  Object, helper/adapter, linked-layout, disassembly, and export audits cover
+  every applicable tree and prove direct Rust ownership, exact fallback and
+  C-only bodies, ``.text`` placement, and symbol isolation. Strict frames
+  restore 42 target objects byte-identically across 14 trees. Native and
+  Production Clippy restore their ordinary objects byte-identically. All 48
+  GPL/Proprietary external-module probes produce the required rejection,
+  ordinary API success, and GPL-only control result. Seven negative package
+  gates reject export, helper, fallback, direct-definition, leaked-definition,
+  and malformed-record mutations.
+
+  Risk: A layout, count, or owner defect can corrupt waiter membership,
+  ownership flags, or optimistic-spin observation. A lock or ordering defect
+  can expose an incomplete waiter, hold a raw lock across scheduling or
+  wake decisions, miss a signal, or deadlock. A reference or batching defect
+  can wake a task without a live reference, clear the pointer too early, or
+  leave a count flag behind. A boundary or inverse defect can retain a C
+  adapter, let a helper choose policy, expose a symbol, change an export
+  class, compile B5 code under RT, or lose complete C behavior.
+
+  Exit condition: Remove a retained boundary only when Rust can own its named
+  layout, atomic, raw-lock, scheduler, list, reference, wake, or diagnostic
+  contract without changing the public ABI, publication order, task lifetime,
+  export class, or RT representation. The package exits only after all four
+  direct entries, 55 helpers, complete fallback and C-only paths, focused and
+  adjacent matrices, startup, strict frames, linked disassembly, external
+  ABI, seven negative gates, lint, documentation, and package gates pass.
+
 Pending inventory
 -----------------
 

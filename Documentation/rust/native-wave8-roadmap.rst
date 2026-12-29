@@ -153,6 +153,19 @@ tracing, diagnostics, and the complete fallback remain in C. Both the
 production Kconfig symbol and its KUnit symbol disable under PREEMPT_RT, so
 the RT build retains the established real-time mutex implementation.
 
+The Stage B5 audit accepted ``rwsem-wake-state`` as the closed non-RT
+read-write-semaphore contention, waiting, and wake protocol formed by
+``rust_rwsem_down_read_slowpath()``, ``rust_rwsem_down_write_slowpath()``,
+``rust_rwsem_wake()``, and ``rust_rwsem_downgrade_wake()``. Rust owns reader
+stealing, waiter publication and removal, optimistic writer spinning, reader
+batching, writer handoff, timeout and RT policy, signal cancellation,
+task-reference transfer, wake delivery, failure rollback, and final state
+restoration. Shared rwsem, waiter, owner, task, and wake-queue layouts;
+raw-lock and atomic primitives; scheduler and diagnostic effects; frozen
+Wave 7 rwsem transitions; frozen Wave 8 OSQ entries; and the complete C
+fallback remain in C. Both production and KUnit options disable under
+PREEMPT_RT, preserving the independent rwbase/rtmutex representation.
+
 Stage B: locks, waits, and wakeups
 ----------------------------------
 
@@ -176,7 +189,7 @@ Stage B: locks, waits, and wakeups
      - Complete
    * - ``rwsem-wake-state``
      - Reader-writer semaphore contention, wake policy, and handoff state
-     - Pending
+     - Complete
    * - ``wake-affinity-state``
      - Explicit wakeup selection, affinity, state validation, and publication
      - Pending
@@ -495,7 +508,7 @@ All package, stage, and final-report commits must be ancestors of both
 ``master`` and ``rs``.
 
 The mandatory Wave 8 objective is pending. Stage A and its integrated gate are
-complete. Stage B1 and B2 are complete; Stage B3 is next with
-``rtmutex-proxy-state``.
+complete. Stages B1 through B5 are complete; Stage B6 is next with
+``wake-affinity-state``.
 The optional sequence is pending.
 The first accepted package is ``dmabuf-buffer-lifecycle-state``.

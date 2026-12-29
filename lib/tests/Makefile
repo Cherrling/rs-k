@@ -15,6 +15,7 @@ obj-$(CONFIG_CMDLINE_KUNIT_TEST) += cmdline_kunit.o
 obj-$(CONFIG_COMPLETION_KUNIT_TEST) += test_completion.o
 obj-$(CONFIG_MUTEX_KUNIT_TEST) += test_mutex.o
 obj-$(CONFIG_RWSEM_KUNIT_TEST) += test_rwsem.o
+obj-$(CONFIG_RWSEM_WAKE_STATE_KUNIT_TEST) += test_rwsem_wake_state.o
 obj-$(CONFIG_RWLOCK_KUNIT_TEST) += test_rwlock.o
 obj-$(CONFIG_QSPINLOCK_SLOWPATH_STATE_KUNIT_TEST) += test_qspinlock_state.o
 obj-$(CONFIG_OSQ_WAIT_QUEUE_STATE_KUNIT_TEST) += test_osq_wait_queue_state.o
