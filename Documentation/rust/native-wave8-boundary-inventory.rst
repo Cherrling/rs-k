@@ -351,6 +351,120 @@ formal and four auxiliary builds, focused and failure matrices, adjacent
 regression, startup, object, disassembly, strict-frame, external-module, lint,
 documentation, and negative gates pass.
 
+Native qspinlock slow-path state
+--------------------------------
+
+:doc:`native-wave8-qspinlock-slowpath-state` directly defines the production
+``queued_spin_lock_slowpath()`` entry. Rust owns pending ownership and
+rollback, per-CPU nested-node selection, MCS initialization, queue-tail
+publication, predecessor linking, local waiter observation, final acquisition,
+successor handoff, node-exhaustion recovery, tracing order, and exact node-count
+release.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - ``struct qspinlock``, byte and 16-bit projections, tail bitfield, and
+       ``raw_spinlock_t`` public wrapper
+     - C architecture and generic qspinlock layout headers
+     - The fast path, architecture atomics, modules, KASAN, KCSAN, and debug
+       diagnostics share one exact 32-bit lock word and raw wrapper. Rust
+       projects the layout without changing sizes, offsets, or calling
+       convention.
+     - compile-time layout probes; fast/trylock cases; strict frames; object
+       audits; and disassembly.
+   * - Lock-word reads, pending selection and rollback, owner waits, tail
+       exchange, final compare-exchange, and locked-bit transition
+     - C qspinlock helpers in ``kernel/locking/qspinlock.c``
+     - Architecture mixed-width atomics and acquire, release, and relaxed
+       ordering are primitive contracts. Rust owns the state transition chosen
+       at each point; C retains the instruction and memory-order guarantee.
+     - pending and queued handoff, four-worker SMP4, KCSAN, PREEMPT_RT lockdep,
+       failure recovery, and disassembly.
+   * - Per-CPU aligned ``qnodes[4]``, nested count, current CPU, node
+       addressing, tail encoding and decoding, and ``virt_spin_lock()`` policy
+     - C per-CPU storage and architecture policy in
+       ``kernel/locking/qspinlock.c``
+     - Node storage and CPU addressing cross nested interrupt contexts and
+       architecture paravirtual policy. Rust owns depth selection, queue
+       ordering, recovery, and exact release; C retains private storage and
+       address projection.
+     - SMP1/SMP4 focused boots, controlled hypervisor-feature clear, injected
+       exhaustion, KCSAN, and PREEMPT_RT.
+   * - ``struct qnode`` and ``struct mcs_spinlock`` layout, initialization,
+       predecessor link, local and successor waits, handoff, and prefetch
+     - C MCS helpers in ``kernel/locking/qspinlock.c``
+     - Queue nodes cross CPUs with one successor pointer and local lock bit.
+       Rust owns when each field is published or observed and when ownership is
+       transferred; C retains the layout and ordered field primitive.
+     - queue-chain cases, four-worker exclusion, KASAN Native, KCSAN, strict
+       frames, and disassembly.
+   * - Increment/init barrier, tail-publication barrier, relaxation, and
+       combined prefetch
+     - C architecture ordering helpers in ``kernel/locking/qspinlock.c``
+     - A partial node, tail-before-initialization, or premature successor
+       observation can deadlock or corrupt ownership. Rust owns their relative
+       order; C retains each architecture primitive.
+     - repeated handoff, node exhaustion, four workers, KCSAN, and
+       disassembly.
+   * - Contention begin/end tracing and pending, slow-path, no-node, and
+       node-use event points
+     - C tracepoint and lock-event helpers in
+       ``kernel/locking/qspinlock.c``
+     - Tracepoint and lock-stat delivery are shared observability ABI. Rust
+       owns the exact event and begin/end positions without changing the trace
+       callback path.
+     - successful focused and failure runs, PREEMPT_RT lockdep, KCSAN, and
+       object/disassembly inspection.
+   * - Paravirtual qspinlocks, lock-event statistics, conditional
+       ``queued_spin_release_traced()``, and all raw-spinlock context/debug
+       implementations
+     - C ``kernel/locking/qspinlock.c``, ``spinlock.c``,
+       ``spinlock_debug.c``, and paravirtual headers
+     - Paravirtual targets and callbacks form another static-call and
+       hypervisor lifecycle; release tracing belongs to unlock; raw-spinlock
+       wrappers span inline, debug, lockdep, IRQ, preemption, and BH context.
+       Their independent state cannot be wrapped as part of this slow path.
+     - paravirtual exclusion and fallback builds, hypervisor-skip behavior,
+       raw-spinlock startup, adjacent rwlock/mutex/lockref suites, and C-only
+       isolation.
+   * - Ordinary export metadata, native entry section, complete fallback,
+       C-only body, helpers, and test controls
+     - C ``EXPORT_SYMBOL()`` metadata, inverse-configuration body, and
+       ``.spinlock.text`` linker boundaries in ``kernel/locking/qspinlock.c``
+     - The public entry has one ordinary empty-namespace export and an exact
+       ``void (*)(struct qspinlock *, u32)`` prototype. Rust directly defines
+       it in ``.spinlock.text``; C keeps metadata and the complete inverse body
+       while helpers and controls remain unexported.
+     - all eight formal and auxiliary builds, symbol/section/disassembly
+       audits, module license probes, fallback Rust-injection gate, and seven
+       negative package gates.
+
+Risk: A pending-rollback defect can clear another waiter's ownership or leave
+the queue path without PENDING. A queue-publication defect can expose an
+uninitialized node or link it before its tail is visible. A local-wait or
+handoff defect can lose a successor or admit two owners. A count defect can
+reuse a live node or leave nested acquisition permanently exhausted. A
+boundary defect can weaken ordering, ignore architecture virtual-spin policy,
+move the direct function outside ``.spinlock.text``, retain a public C adapter,
+change the export category, expose a helper, or make Native and complete C
+fallback diverge.
+
+Exit condition: Remove a retained row only when Rust can own its named
+atomic, per-CPU, MCS, architecture, tracing, or paravirtual contract without
+changing the public layout, ``.spinlock.text`` placement, external calling
+convention, ordinary export metadata, or acquisition order. The package exits
+only when Native, KASAN Native, KCSAN, PREEMPT_RT with lockdep, and Production
+Rust objects directly define the slow path; their C objects retain exactly 33
+justified helpers; Fallback, non-direct KASAN, and C-only retain the complete
+C body; and all formal and auxiliary build, focused, failure, adjacent,
+startup, strict-frame, object, disassembly, external-module, negative-gate,
+lint, documentation, and signed-commit checks pass.
+
 Native GPIO descriptor state
 ----------------------------
 

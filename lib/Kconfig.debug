@@ -2544,6 +2544,23 @@ config RWLOCK_KUNIT_TEST
 
 	  If unsure, say N.
 
+config QSPINLOCK_SLOWPATH_STATE_KUNIT_TEST
+	bool "KUnit test for queued spinlock slow-path state" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y && QUEUED_SPINLOCKS
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit tests for queued spinlock slow-path
+	  pending ownership, MCS node handoff, node-exhaustion recovery, and
+	  concurrent exclusion.
+
+	  The same behavior cases run against the native Rust slow path and
+	  the complete C fallback. Native Rust builds additionally exercise
+	  the unexported stage controls and one-shot node-exhaustion failure
+	  injection. This test must be built-in because it inspects queued
+	  lock and node state.
+
+	  If unsure, say N.
+
 config CPUPRI_KUNIT_TEST
 	bool "KUnit test for CPU-priority scheduling state" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y && SMP

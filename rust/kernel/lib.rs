@@ -684,6 +684,8 @@ mod gro_aggregate_state;
 mod gso_segment_state;
 #[cfg(CONFIG_RUST_RWLOCK)]
 mod rwlock_core;
+#[cfg(CONFIG_RUST_QSPINLOCK_SLOWPATH_STATE)]
+mod qspinlock_state;
 #[cfg(CONFIG_RUST_RWSEM)]
 mod rwsem_core;
 #[cfg(CONFIG_RUST_PERCPU_RWSEM_STATE)]

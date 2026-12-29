@@ -16878,6 +16878,69 @@ Native PHY provider registry state
   and disassembly ownership, external-module ABI, lint, documentation, and
   package gates pass.
 
+Native queued spinlock slow-path state
+--------------------------------------
+
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-wave8-qspinlock-slowpath-state`.
+
+  Rust directly defines the production ``queued_spin_lock_slowpath()`` entry.
+  Rust owns pending ownership and rollback, per-CPU nested-node selection,
+  MCS node initialization, queue-tail publication, predecessor linking, local
+  waiter observation, final acquisition, successor handoff, node-exhaustion
+  recovery, tracing order, and final node-count release. C retains qspinlock
+  atomics and ordering, per-CPU node storage and addressing, MCS field access,
+  barriers and relaxation, the architecture virtual-spin override, contention
+  and lock-stat observability, paravirtual spinlocks, and ordinary export
+  metadata. This package adds 33 narrow helpers and four Rust KUnit controls.
+
+  The Stage B1 audit rejected the composite ``raw-spinlock-entry-state``
+  candidate because the ``_raw_spin_*`` entry set and its inline, debug,
+  lockdep, interrupt, and architecture implementations do not form one closed
+  ownership domain. It accepted only the native non-paravirtual qspinlock
+  slow-path state machine.
+
+  ``CONFIG_RUST_QSPINLOCK_SLOWPATH_STATE`` depends on ``RUST``, ``SMP``,
+  ``QUEUED_SPINLOCKS``, and ``!PARAVIRT_SPINLOCKS`` and defaults to enabled.
+  Native, KASAN Native, KCSAN, PREEMPT_RT with lockdep, and Production Rust
+  objects directly define the slow path. Their C objects define no selected
+  slow-path body and retain exactly 33 helpers. Fallback, non-direct KASAN, and
+  C-only retain the complete C body with no package helper, Rust control, or
+  package Rust definition. C-only has no Rust migration object. The entry
+  retains its ordinary export class and empty namespace; helpers and controls
+  remain unexported. The Native definition remains inside ``.spinlock.text``.
+
+  The focused, failure-only, Fallback-test, C-only-test, KASAN-test, adjacent,
+  startup, strict-frame, object, symbol, helper/adapter, and external-module
+  matrices exercise pending acquisition and rollback, queued handoff, injected
+  node exhaustion, direct-spin recovery, four-worker concurrency, export class,
+  public layout ABI, section placement, and complete C fallback behavior.
+  The final evidence records 14 focused boots with 84 selected cases (53
+  eligible passes, 31 expected skips, no failures), 46 adjacent cases with 44
+  passes and two expected skips, 16 expected missing-root startup boots,
+  byte-identical strict-frame restoration across 12 trees and 30 objects, 24
+  external-module ABI probes, and seven rejected negative mutations. Linked
+  definitions occur once in each of the five direct configurations and remain
+  between ``__lock_text_start`` and ``__lock_text_end``.
+
+  Risk: A pending or queue-order defect can strand a waiter or expose a partial
+  MCS node. A handoff or nested-count defect can expose two owners or reuse a
+  live node. A boundary defect can weaken ordering, bypass architecture
+  virtual-spin policy, leave the entry outside ``.spinlock.text``, retain a
+  public adapter, lose ordinary export metadata, expose a helper, or make
+  Native and complete C fallback diverge.
+
+  Exit condition: Remove a retained boundary row only when Rust can own its
+  named atomic, per-CPU, MCS, architecture, tracing, or paravirtual contract
+  without changing ``struct qspinlock`` or ``struct mcs_spinlock`` ABI,
+  ``.spinlock.text`` membership, export class, or acquisition ordering. This
+  package exits only when the direct entry, 33 justified helpers, complete C
+  fallback, eight formal and four auxiliary builds, focused and failure
+  matrices, adjacent regression, startup checks, strict frames, object and
+  disassembly ownership, external-module ABI, lint, documentation, and package
+  gates pass.
+
 Pending inventory
 -----------------
 

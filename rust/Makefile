@@ -918,6 +918,7 @@ rust_non_gpl_exports := \
 	queued_write_unlock \
 	queued_read_lock_slowpath \
 	queued_write_lock_slowpath \
+	queued_spin_lock_slowpath \
 	kobject_init \
 	kobject_get \
 	kobject_get_unless_zero \
@@ -5321,6 +5322,13 @@ rust_unexported_symbols += \
 	rust_usermode_helper_state_test_count \
 	rust_usermode_helper_state_test_failure_count \
 	rust_usermode_helper_state_test_fail_next
+
+# Keep native qspinlock slow-path test controls unexported.
+rust_unexported_symbols += \
+	rust_qspinlock_slowpath_test_reset \
+	rust_qspinlock_slowpath_test_count \
+	rust_qspinlock_slowpath_test_failure_count \
+	rust_qspinlock_slowpath_test_fail_next
 
 rust_exports = $(NM) -p --defined-only $(1) | awk '$$2~/(T|R|D|B)/ && $$3!~/__(pfx|cfi|odr_asan)/ { printf $(2),$$3 }'
 rust_auto_export_skip := $(rust_non_gpl_exports) $(rust_c_gpl_exports) \

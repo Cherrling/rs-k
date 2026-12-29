@@ -113,6 +113,15 @@ those independent PHY state machines in C.
 
 The integrated Stage A gate is recorded in :doc:`native-wave8-stage-a`.
 
+The Stage B1 audit rejected the fixed ``raw-spinlock-entry-state`` candidate.
+The ``_raw_spin_*`` entry set changes between out-of-line, inline, and debug
+configurations, while the authoritative lock words, ownership diagnostics,
+lockdep context, and paravirtual lock algorithms remain architecture-specific
+C state. The audit accepted the replacement ``qspinlock-slowpath-state``
+boundary, which owns pending ownership, MCS node selection, queue publication
+and handoff, node-exhaustion recovery, and cleanup while retaining atomic,
+per-CPU, architecture, tracing, and paravirtual boundaries in C.
+
 Stage B: locks, waits, and wakeups
 ----------------------------------
 
@@ -122,9 +131,9 @@ Stage B: locks, waits, and wakeups
    * - Package
      - Primary production state
      - Status
-   * - ``raw-spinlock-entry-state``
-     - Raw spinlock acquisition, context variants, and release entries
-     - Pending
+   * - ``qspinlock-slowpath-state``
+     - Native queued spinlock pending ownership, MCS queueing, handoff, and recovery
+     - Complete
    * - ``osq-wait-queue-state``
      - Optimistic-spin queue insertion, cancellation, handoff, and unlock
      - Pending
@@ -455,6 +464,6 @@ All package, stage, and final-report commits must be ancestors of both
 ``master`` and ``rs``.
 
 The mandatory Wave 8 objective is pending. Stage A and its integrated gate are
-complete; Stage B is next with ``raw-spinlock-entry-state``. The optional
-sequence is pending.
+complete. Stage B1 is complete; Stage B2 is next with ``osq-wait-queue-state``.
+The optional sequence is pending.
 The first accepted package is ``dmabuf-buffer-lifecycle-state``.

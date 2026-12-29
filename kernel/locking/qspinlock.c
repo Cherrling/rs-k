@@ -22,6 +22,7 @@
 #include <linux/prefetch.h>
 #include <asm/byteorder.h>
 #include <asm/qspinlock.h>
+#include <linux/qspinlock-rust.h>
 #include <trace/events/lock.h>
 
 /*
@@ -127,6 +128,197 @@ EXPORT_SYMBOL(queued_spin_release_traced);
 #endif
 
 #endif /* _GEN_PV_LOCK_SLOWPATH */
+
+#ifdef CONFIG_RUST_QSPINLOCK_SLOWPATH_STATE
+
+bool rust_helper_qspinlock_virt_spin(struct qspinlock *lock)
+{
+	return virt_spin_lock(lock);
+}
+
+u32 rust_helper_qspinlock_wait_pending_relaxed(struct qspinlock *lock,
+					       int *count)
+{
+	return atomic_cond_read_relaxed(&lock->val, (VAL != _Q_PENDING_VAL) ||
+							    ((*count)-- == 0));
+}
+
+u32 rust_helper_qspinlock_fetch_set_pending_acquire(struct qspinlock *lock)
+{
+	return queued_fetch_set_pending_acquire(lock);
+}
+
+void rust_helper_qspinlock_clear_pending(struct qspinlock *lock)
+{
+	clear_pending(lock);
+}
+
+void rust_helper_qspinlock_wait_locked_release_acquire(struct qspinlock *lock)
+{
+	smp_cond_load_acquire(&lock->locked, !VAL);
+}
+
+void rust_helper_qspinlock_clear_pending_set_locked(struct qspinlock *lock)
+{
+	clear_pending_set_locked(lock);
+}
+
+void rust_helper_qspinlock_set_locked(struct qspinlock *lock)
+{
+	set_locked(lock);
+}
+
+u32 rust_helper_qspinlock_read_val(struct qspinlock *lock)
+{
+	return atomic_read(&lock->val);
+}
+
+bool rust_helper_qspinlock_try_cmpxchg_acquire(struct qspinlock *lock, u32 *old,
+					       u32 new)
+{
+	return atomic_try_cmpxchg_acquire(&lock->val, old, new);
+}
+
+u32 rust_helper_qspinlock_wait_locked_pending_acquire(struct qspinlock *lock)
+{
+	return atomic_cond_read_acquire(&lock->val,
+					!(VAL & _Q_LOCKED_PENDING_MASK));
+}
+
+bool rust_helper_qspinlock_try_cmpxchg_relaxed(struct qspinlock *lock, u32 *old,
+					       u32 new)
+{
+	return atomic_try_cmpxchg_relaxed(&lock->val, old, new);
+}
+
+u32 rust_helper_qspinlock_xchg_tail(struct qspinlock *lock, u32 tail)
+{
+	return xchg_tail(lock, tail);
+}
+
+struct mcs_spinlock *rust_helper_qspinlock_node_begin(int *index)
+{
+	struct mcs_spinlock *node = this_cpu_ptr(&qnodes[0].mcs);
+
+	*index = node->count++;
+	return node;
+}
+
+void rust_helper_qspinlock_node_end(void)
+{
+	__this_cpu_dec(qnodes[0].mcs.count);
+}
+
+struct mcs_spinlock *rust_helper_qspinlock_grab_node(struct mcs_spinlock *base,
+						     int index)
+{
+	return grab_mcs_node(base, index);
+}
+
+u32 rust_helper_qspinlock_encode_tail(int index)
+{
+	return encode_tail(smp_processor_id(), index);
+}
+
+struct mcs_spinlock *rust_helper_qspinlock_decode_tail(u32 tail)
+{
+	return decode_tail(tail, qnodes);
+}
+
+void rust_helper_qspinlock_barrier(void)
+{
+	barrier();
+}
+
+void rust_helper_qspinlock_init_mcs(struct mcs_spinlock *node)
+{
+	node->locked = 0;
+	node->next = NULL;
+}
+
+void rust_helper_qspinlock_write_memory_barrier(void)
+{
+	/*
+	 * Publish the initialized MCS node before making it reachable through
+	 * the queue tail or a predecessor's successor pointer.
+	 */
+	smp_wmb();
+}
+
+void rust_helper_qspinlock_link_next(struct mcs_spinlock *prev,
+				     struct mcs_spinlock *node)
+{
+	WRITE_ONCE(prev->next, node);
+}
+
+struct mcs_spinlock *rust_helper_qspinlock_read_next(struct mcs_spinlock *node)
+{
+	return READ_ONCE(node->next);
+}
+
+void rust_helper_qspinlock_wait_mcs_locked(struct mcs_spinlock *node)
+{
+	arch_mcs_spin_lock_contended(&node->locked);
+}
+
+void rust_helper_qspinlock_prefetch(const struct mcs_spinlock *node)
+{
+	prefetchw(node);
+}
+
+struct mcs_spinlock *
+rust_helper_qspinlock_wait_next_relaxed(struct mcs_spinlock *node)
+{
+	return smp_cond_load_relaxed(&node->next, VAL);
+}
+
+void rust_helper_qspinlock_release_next(struct mcs_spinlock *next)
+{
+	arch_mcs_spin_unlock_contended(&next->locked);
+}
+
+void rust_helper_qspinlock_relax(void)
+{
+	cpu_relax();
+}
+
+void rust_helper_qspinlock_event_pending(void)
+{
+	lockevent_inc(lock_pending);
+}
+
+void rust_helper_qspinlock_event_slowpath(void)
+{
+	lockevent_inc(lock_slowpath);
+}
+
+void rust_helper_qspinlock_event_no_node(void)
+{
+	lockevent_inc(lock_no_node);
+}
+
+void rust_helper_qspinlock_event_use_node(int index)
+{
+	lockevent_cond_inc(lock_use_node2 + index - 1, index);
+}
+
+void rust_helper_qspinlock_trace_begin(struct qspinlock *lock)
+{
+	trace_contention_begin(lock, LCB_F_SPIN);
+}
+
+void rust_helper_qspinlock_trace_end(struct qspinlock *lock)
+{
+	trace_contention_end(lock, 0);
+}
+
+/*
+ * Rust defines queued_spin_lock_slowpath(). Preserve the ordinary export
+ * class here.
+ */
+EXPORT_SYMBOL(queued_spin_lock_slowpath);
+
+#else /* CONFIG_RUST_QSPINLOCK_SLOWPATH_STATE */
 
 /**
  * queued_spin_lock_slowpath - acquire the queued spinlock
@@ -401,6 +593,8 @@ release:
 	__this_cpu_dec(qnodes[0].mcs.count);
 }
 EXPORT_SYMBOL(queued_spin_lock_slowpath);
+
+#endif /* !CONFIG_RUST_QSPINLOCK_SLOWPATH_STATE */
 
 /*
  * Generate the paravirt code for queued_spin_unlock_slowpath().

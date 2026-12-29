@@ -24879,6 +24879,7 @@ F:	Documentation/rust/native-wave8-clock-notifier-state.rst
 F:	Documentation/rust/native-wave8-dmabuf-buffer-lifecycle-state.rst
 F:	Documentation/rust/native-wave8-gpio-descriptor-state.rst
 F:	Documentation/rust/native-wave8-phy-provider-registry-state.rst
+F:	Documentation/rust/native-wave8-qspinlock-slowpath-state.rst
 F:	Documentation/rust/native-wave8-regulator-handle-state.rst
 F:	Documentation/rust/native-wave8-reset-control-state.rst
 F:	Documentation/rust/native-wave8-roadmap.rst
@@ -24906,6 +24907,7 @@ F:	include/linux/gpio-descriptor-state-rust.h
 F:	include/linux/io-uring-submission-state-rust.h
 F:	include/linux/netlink-port-state-rust.h
 F:	include/linux/perf-context-state-rust.h
+F:	include/linux/qspinlock-rust.h
 F:	include/linux/regulator-handle-state-rust.h
 F:	include/linux/reset-control-state-rust.h
 F:	include/linux/blk-merge-state-rust.h
@@ -25064,6 +25066,7 @@ F:	include/linux/zone-watermark-state-rust.h
 F:	include/trace/events/rust_sample.h
 F:	kernel/locking/mutex-debug.c
 F:	kernel/locking/mutex.c
+F:	kernel/locking/qspinlock.c
 F:	kernel/locking/qrwlock.c
 F:	kernel/locking/rwsem.c
 F:	kernel/locking/semaphore.c
@@ -25195,6 +25198,7 @@ F:	lib/tests/test_pid_number.c
 F:	lib/tests/test_pid_lifecycle.c
 F:	lib/tests/test_prepare_signal.c
 F:	lib/tests/test_ptrace_stop_continue.c
+F:	lib/tests/test_qspinlock_state.c
 F:	lib/tests/test_rcu_callback_lifecycle.c
 F:	lib/tests/test_refcount.c
 F:	lib/tests/test_route_neighbour_state.c
@@ -25350,6 +25354,7 @@ F:	rust/kernel/vmalloc_space_state.rs
 F:	rust/kernel/writeback_io_state.rs
 F:	rust/kernel/percpu_refcount.rs
 F:	rust/kernel/ptrace_stop_continue.rs
+F:	rust/kernel/qspinlock_state.rs
 F:	rust/kernel/rcu_callback_lifecycle.rs
 F:	rust/kernel/rcuwait.rs
 F:	rust/kernel/refcount_core.rs
