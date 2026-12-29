@@ -178,6 +178,8 @@ thread flags, full-NOHZ IRQ work, architecture IPI delivery, tracepoints, and
 the complete C fallback remain in C. Unlike B4 and B5, the package applies to
 PREEMPT_RT and is verified with lockdep.
 
+The integrated Stage B gate is recorded in :doc:`native-wave8-stage-b`.
+
 Stage B: locks, waits, and wakeups
 ----------------------------------
 
@@ -519,8 +521,7 @@ objective. Completion requires the full Wave 8 report to run without
 All package, stage, and final-report commits must be ancestors of both
 ``master`` and ``rs``.
 
-The mandatory Wave 8 objective is pending. Stage A and its integrated gate are
-complete. Stage B1 through B6 are complete; the independent Stage B gate is
-the next mandatory commit.
+The mandatory Wave 8 objective is pending. Stages A and B and their integrated
+gates are complete; Stage C is next with ``timer-wheel-enqueue-state``.
 The optional sequence is pending.
 The first accepted package is ``dmabuf-buffer-lifecycle-state``.

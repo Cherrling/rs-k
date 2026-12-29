@@ -24888,6 +24888,7 @@ F:	Documentation/rust/native-wave8-roadmap.rst
 F:	Documentation/rust/native-wave8-rtmutex-pi-chain-state.rst
 F:	Documentation/rust/native-wave8-rwsem-wake-state.rst
 F:	Documentation/rust/native-wave8-stage-a.rst
+F:	Documentation/rust/native-wave8-stage-b.rst
 F:	Documentation/rust/native-wave8-wake-nohz-cpu-state.rst
 F:	Documentation/rust/native-workqueue-pool-lifecycle.rst
 F:	Documentation/rust/native-workqueue-work-lifecycle.rst
