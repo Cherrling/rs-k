@@ -122,6 +122,15 @@ boundary, which owns pending ownership, MCS node selection, queue publication
 and handoff, node-exhaustion recovery, and cleanup while retaining atomic,
 per-CPU, architecture, tracing, and paravirtual boundaries in C.
 
+The Stage B2 audit accepted ``osq-wait-queue-state`` as the closed
+optimistic-spin queue protocol formed by ``osq_lock()`` and ``osq_unlock()``.
+The package owns private node initialization, tail exchange and publication,
+predecessor linking, local wait outcomes, cancellation and tail recovery,
+successor stabilization, final handoff, and release. Queue and node layouts,
+shared per-CPU storage, mixed-architecture atomics and ordering, scheduler
+and virtual-CPU predicates, inline helpers, mutex/rwsem ownership policies,
+unexported visibility, and complete fallback remain in C.
+
 Stage B: locks, waits, and wakeups
 ----------------------------------
 
@@ -136,7 +145,7 @@ Stage B: locks, waits, and wakeups
      - Complete
    * - ``osq-wait-queue-state``
      - Optimistic-spin queue insertion, cancellation, handoff, and unlock
-     - Pending
+     - Complete
    * - ``rtmutex-proxy-state``
      - RT-mutex proxy-lock acquisition, wakeup, cleanup, and release state
      - Pending
@@ -464,6 +473,7 @@ All package, stage, and final-report commits must be ancestors of both
 ``master`` and ``rs``.
 
 The mandatory Wave 8 objective is pending. Stage A and its integrated gate are
-complete. Stage B1 is complete; Stage B2 is next with ``osq-wait-queue-state``.
+complete. Stage B1 and B2 are complete; Stage B3 is next with
+``rtmutex-proxy-state``.
 The optional sequence is pending.
 The first accepted package is ``dmabuf-buffer-lifecycle-state``.

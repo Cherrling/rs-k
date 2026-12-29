@@ -243,6 +243,7 @@ more details.
     native-wave8-phy-provider-registry-state
     native-wave8-stage-a
     native-wave8-qspinlock-slowpath-state
+    native-wave8-osq-wait-queue-state
     native-wave7-boundary-inventory
     native-wave7-brk-entry-state
     native-wave7-mmap-entry-state

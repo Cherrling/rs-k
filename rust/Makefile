@@ -433,7 +433,12 @@ rusttest-macros: $(src)/macros/lib.rs \
 	+$(call if_changed,rustdoc_test)
 
 ifdef CONFIG_CC_IS_CLANG
-bindgen_c_flags = $(c_flags)
+# libclang 21 expands the object-like `current` macro as a function-like
+# expression and diagnoses the macro definition as a missing-prototype
+# declaration. Keep strict-prototypes enforced for C compilation, but do not
+# let that bindgen-only false positive stop binding generation.
+bindgen_c_flags = $(filter-out -Werror=strict-prototypes, $(c_flags)) \
+	-Wno-strict-prototypes
 else
 # bindgen relies on libclang to parse C. Ideally, bindgen would support a GCC
 # plugin backend and/or the Clang driver would be perfectly compatible with GCC.
@@ -5329,6 +5334,15 @@ rust_unexported_symbols += \
 	rust_qspinlock_slowpath_test_count \
 	rust_qspinlock_slowpath_test_failure_count \
 	rust_qspinlock_slowpath_test_fail_next
+
+# Keep native OSQ queue entries and KUnit controls unexported.
+rust_unexported_symbols += \
+	osq_lock \
+	osq_unlock \
+	rust_osq_wait_queue_test_reset \
+	rust_osq_wait_queue_test_count \
+	rust_osq_wait_queue_test_failure_count \
+	rust_osq_wait_queue_test_fail_next
 
 rust_exports = $(NM) -p --defined-only $(1) | awk '$$2~/(T|R|D|B)/ && $$3!~/__(pfx|cfi|odr_asan)/ { printf $(2),$$3 }'
 rust_auto_export_skip := $(rust_non_gpl_exports) $(rust_c_gpl_exports) \

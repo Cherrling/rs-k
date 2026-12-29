@@ -1143,6 +1143,26 @@ config RUST_QSPINLOCK_SLOWPATH_STATE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_OSQ_WAIT_QUEUE_STATE
+	bool "Rust implementation of optimistic-spin wait queue state"
+	depends on RUST && SMP && LOCK_SPIN_ON_OWNER
+	default y
+	help
+	  Use Rust to directly define osq_lock() and osq_unlock() and own the
+	  optimistic-spin wait queue state machine. Rust handles node
+	  initialization, tail publication, predecessor linking, local wait
+	  outcomes, cancellation, successor stabilization, handoff, and final
+	  release.
+
+	  Shared queue and private node layouts, per-CPU node storage and CPU
+	  decoding, atomics and memory ordering, architecture relaxation, the
+	  scheduler and virtual-CPU wait predicate, mutex/rwsem owner-state
+	  policies, and unexported symbol visibility remain in C. The complete
+	  C implementation remains available when this option is disabled.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_SCHED_RQ_LOCK_PREEMPTION_STATE
 	bool "Rust implementation of scheduler runqueue and preemption state"
 	depends on RUST

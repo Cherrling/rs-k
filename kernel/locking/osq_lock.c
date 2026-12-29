@@ -2,6 +2,7 @@
 #include <linux/percpu.h>
 #include <linux/sched.h>
 #include <linux/osq_lock.h>
+#include <linux/osq-lock-rust.h>
 
 /*
  * An MCS like lock especially tailored for optimistic spinning for sleeping
@@ -40,6 +41,151 @@ static inline struct optimistic_spin_node *decode_cpu(int encoded_cpu_val)
 
 	return per_cpu_ptr(&osq_node, cpu_nr);
 }
+
+#ifdef CONFIG_RUST_OSQ_WAIT_QUEUE_STATE
+
+int rust_helper_osq_current_encoded_cpu(void)
+{
+	return encode_cpu(smp_processor_id());
+}
+
+struct optimistic_spin_node *rust_helper_osq_current_node(void)
+{
+	return this_cpu_ptr(&osq_node);
+}
+
+struct optimistic_spin_node *rust_helper_osq_decode_cpu(int encoded_cpu_val)
+{
+	return decode_cpu(encoded_cpu_val);
+}
+
+void rust_helper_osq_init_node(struct optimistic_spin_node *node,
+			       int encoded_cpu_val)
+{
+	node->locked = 0;
+	node->next = NULL;
+	node->cpu = encoded_cpu_val;
+}
+
+int rust_helper_osq_exchange_tail(struct optimistic_spin_queue *lock,
+				  int encoded_cpu)
+{
+	return atomic_xchg(&lock->tail, encoded_cpu);
+}
+
+void rust_helper_osq_set_prev(struct optimistic_spin_node *node,
+			      struct optimistic_spin_node *prev)
+{
+	node->prev = prev;
+}
+
+void rust_helper_osq_write_memory_barrier(void)
+{
+	/*
+	 * Publish `node` and its predecessor before linking the node into the
+	 * per-CPU successor chain.
+	 */
+	smp_wmb();
+}
+
+void rust_helper_osq_link_next(struct optimistic_spin_node *prev,
+			       struct optimistic_spin_node *node)
+{
+	WRITE_ONCE(prev->next, node);
+}
+
+static inline bool osq_wait_cancelled(struct optimistic_spin_node *node,
+				      bool cancel)
+{
+	return cancel || need_resched() ||
+	       vcpu_is_preempted(node_cpu(node->prev));
+}
+
+bool rust_helper_osq_wait_locked(struct optimistic_spin_node *node, bool cancel)
+{
+	return smp_cond_load_relaxed(&node->locked,
+				     VAL || osq_wait_cancelled(node, cancel));
+}
+
+bool rust_helper_osq_prev_next_is(struct optimistic_spin_node *prev,
+				  struct optimistic_spin_node *node)
+{
+	/*
+	 * The successor link is intentionally read without locking before the
+	 * matching compare-exchange below attempts to remove this node.
+	 */
+	return data_race(prev->next) == node;
+}
+
+bool rust_helper_osq_try_unlink_prev_next(struct optimistic_spin_node *prev,
+					  struct optimistic_spin_node *node)
+{
+	return cmpxchg(&prev->next, node, NULL) == node;
+}
+
+bool rust_helper_osq_load_locked_acquire(struct optimistic_spin_node *node)
+{
+	/*
+	 * This acquire load pairs with the predecessor's release handoff.
+	 */
+	return smp_load_acquire(&node->locked);
+}
+
+struct optimistic_spin_node *
+rust_helper_osq_read_prev(struct optimistic_spin_node *node)
+{
+	return READ_ONCE(node->prev);
+}
+
+int rust_helper_osq_read_node_cpu(struct optimistic_spin_node *node)
+{
+	return node->cpu;
+}
+
+int rust_helper_osq_read_tail(struct optimistic_spin_queue *lock)
+{
+	return atomic_read(&lock->tail);
+}
+
+bool rust_helper_osq_try_claim_tail(struct optimistic_spin_queue *lock,
+				    int encoded_cpu, int old_cpu)
+{
+	return atomic_cmpxchg_acquire(&lock->tail, encoded_cpu, old_cpu) ==
+	       encoded_cpu;
+}
+
+struct optimistic_spin_node *
+rust_helper_osq_take_next(struct optimistic_spin_node *node)
+{
+	if (node->next)
+		return xchg(&node->next, NULL);
+	return NULL;
+}
+
+void rust_helper_osq_relax(void)
+{
+	cpu_relax();
+}
+
+void rust_helper_osq_write_next_prev(struct optimistic_spin_node *next,
+				     struct optimistic_spin_node *prev)
+{
+	WRITE_ONCE(next->prev, prev);
+}
+
+bool rust_helper_osq_try_unlock_tail(struct optimistic_spin_queue *lock,
+				     int encoded_cpu)
+{
+	return atomic_try_cmpxchg_release(&lock->tail, &encoded_cpu,
+					  OSQ_UNLOCKED_VAL);
+}
+
+void rust_helper_osq_mark_next_locked(struct optimistic_spin_node *next)
+{
+	WRITE_ONCE(next->locked, 1);
+}
+
+#else /* CONFIG_RUST_OSQ_WAIT_QUEUE_STATE */
 
 /*
  * Get a stable @node->next pointer, either for unlock() or unqueue() purposes.
@@ -232,3 +378,5 @@ void osq_unlock(struct optimistic_spin_queue *lock)
 	if (next)
 		WRITE_ONCE(next->locked, 1);
 }
+
+#endif /* CONFIG_RUST_OSQ_WAIT_QUEUE_STATE */

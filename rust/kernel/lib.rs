@@ -686,6 +686,8 @@ mod gso_segment_state;
 mod rwlock_core;
 #[cfg(CONFIG_RUST_QSPINLOCK_SLOWPATH_STATE)]
 mod qspinlock_state;
+#[cfg(CONFIG_RUST_OSQ_WAIT_QUEUE_STATE)]
+mod osq_lock_state;
 #[cfg(CONFIG_RUST_RWSEM)]
 mod rwsem_core;
 #[cfg(CONFIG_RUST_PERCPU_RWSEM_STATE)]

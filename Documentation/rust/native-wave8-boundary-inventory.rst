@@ -465,6 +465,110 @@ C body; and all formal and auxiliary build, focused, failure, adjacent,
 startup, strict-frame, object, disassembly, external-module, negative-gate,
 lint, documentation, and signed-commit checks pass.
 
+Native optimistic-spin queue state
+----------------------------------
+
+:doc:`native-wave8-osq-wait-queue-state` directly defines the production
+``osq_lock()`` and ``osq_unlock()`` entries. Rust owns per-CPU node
+initialization, tail publication, predecessor linking, local waiter
+observation, cancellation Steps A/B/C, successor stabilization, unlock
+fast/second/final paths, exact ownership handoff, and final release.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - ``struct optimistic_spin_queue``, private
+       ``struct optimistic_spin_node``, and shared ``atomic_t`` tail
+     - C ``include/linux/osq_lock.h``, ``kernel/locking/osq_lock.c``, and
+       atomic layout headers
+     - Inline callers, shared-aligned per-CPU storage, architecture atomics,
+       KASAN, KCSAN, and debug builds share one tail and node layout. Rust
+       projects the exact representation without defining a parallel queue or
+       node contract.
+     - compile-time public ABI probes; focused reuse and handoff; KASAN; KCSAN;
+       strict frames; object audits; and disassembly.
+   * - Shared-aligned per-CPU ``osq_node``, current-CPU access, CPU-number
+       encoding, and CPU-to-node decoding
+     - C per-CPU storage and address projection in
+       ``kernel/locking/osq_lock.c``
+     - One node per CPU is valid only while preemption is disabled. Node
+       addresses and encoded CPU IDs remain architecture and per-CPU primitives;
+       Rust owns initialization, linking, wait, recovery, and exact release.
+     - SMP1/SMP4 focused boots; migration-disabled test ownership; C-only
+       isolation; KASAN Native; KCSAN; and PREEMPT_RT.
+   * - Tail read, exchange, acquire compare-exchange, release-clear
+       compare-exchange, and local ``locked`` transitions
+     - C atomic helpers in ``kernel/locking/osq_lock.c``
+     - Tail publication needs exchange acquire/release semantics, cancellation
+       tail recovery needs acquire compare-exchange, and handoff needs paired
+       release and acquire operations. Rust chooses each transition while C
+       retains the architecture ordering contract.
+     - uncontended and repeated fast paths; queued handoff; real and injected
+       cancellation; four-worker SMP4; KCSAN; and PREEMPT_RT lockdep.
+   * - Predecessor publication, link observation, link removal, successor
+       exchange, predecessor rewrite, and successor splice
+     - C node-link and ordering helpers in ``kernel/locking/osq_lock.c``
+     - Cancellation must stabilize the predecessor before Step B and the
+       successor before Step C. Rust owns the ordering and recovery decisions;
+       C retains one ordered load, store, compare-exchange, barrier, or
+       relaxation primitive.
+     - two-CPU handoff; cancellation tail-moved and successor-spliced paths;
+       injected failure recovery; KCSAN; strict frames; and disassembly.
+   * - ``need_resched()`` and ``vcpu_is_preempted()`` combined wait predicate
+     - C scheduler and virtualization wait helper in
+       ``kernel/locking/osq_lock.c``
+     - Scheduler rescheduling and paravirtual CPU-preemption probing are
+       independent policy contracts. The typed helper re-evaluates that policy
+       and returns only the local ``locked`` result; it does not select or
+       perform queue recovery.
+     - real ``TASK_NEED_RESCHED`` cancellation; injected cancellation and
+       retry rollback; PREEMPT_RT lockdep; and SMP4 concurrency.
+   * - Inline ``osq_lock_init()`` and ``osq_is_locked()``, complete mutex and
+       rwsem callers, and sleeping-lock owner policies
+     - C ``include/linux/osq_lock.h``, ``kernel/locking/mutex.c``, and
+       ``kernel/locking/rwsem.c``
+     - Initializing or observing the tail does not own a complete queue
+       lifetime. Mutex and rwsem decide when optimistic spinning is useful and
+       own their sleeping-lock owner, wakeup, and unlock state. They consume
+       the direct OSQ entries without becoming package entries.
+     - adjacent mutex/rwsem suites at SMP1 and SMP4; public inline-API ABI
+       probes; startup; and C-only builds.
+   * - Ordinary global but unexported entries, inverse-configuration complete
+       fallback, C-only bodies, 21 helpers, and four test controls
+     - C ``kernel/locking/osq_lock.c`` and ``rust/Makefile`` unexported symbol
+       lists
+     - Both baseline entries have no ``EXPORT_SYMBOL`` metadata and external
+       GPL or Proprietary modules cannot link them. Native defines no public C
+       adapter; inverse configurations preserve both original bodies; helpers
+       and controls stay unexported.
+     - all formal and auxiliary builds; object, helper/adapter, link, and
+       symbol audits; 24 module ABI probes; and seven negative package gates.
+
+Risk: Publishing the tail before node initialization can expose a partially
+initialized per-CPU node. Cancelling with an unstable predecessor, moving an
+unstable successor, or splicing an unstable chain can strand a waiter or
+corrupt a future link. Choosing the wrong unlock path can admit two owners or
+leave a tail behind. A boundary defect can weaken atomic ordering, change a
+shared layout, reuse an OSQ node concurrently, retain a public C tail-call
+adapter, expose a helper or control, add export metadata, or make Native and
+complete C fallback diverge.
+
+Exit condition: Remove a retained row only when Rust can own its named
+layout, per-CPU, atomic, link-ordering, scheduler, or virtualization contract
+without changing the encoded-CPU tail sentinel, shared-aligned node storage,
+preemption-disabled ownership interval, inline helper behavior, unexported
+visibility, or acquisition and release order. The package exits only when
+Native, KASAN Native, KCSAN, PREEMPT_RT with lockdep, and Production Rust
+objects directly define both entries; their C objects retain exactly 21
+justified helpers; Fallback, non-direct KASAN, and C-only retain both complete
+C bodies; and all formal and auxiliary builds, focused and failure matrices,
+adjacent suites, startup, strict-frame, object, disassembly, external-module,
+negative-gate, lint, documentation, and signed-commit checks pass.
+
 Native GPIO descriptor state
 ----------------------------
 

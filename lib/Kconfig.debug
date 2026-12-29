@@ -2561,6 +2561,23 @@ config QSPINLOCK_SLOWPATH_STATE_KUNIT_TEST
 
 	  If unsure, say N.
 
+config OSQ_WAIT_QUEUE_STATE_KUNIT_TEST
+	bool "KUnit test for optimistic-spin wait queue state" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y && LOCK_SPIN_ON_OWNER
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit tests for optimistic-spin queue insertion,
+	  queued handoff, cancellation and rollback, retry, and concurrent
+	  exclusion.
+
+	  The same behavior cases run against the native Rust state machine
+	  and the complete C fallback. Native Rust builds additionally exercise
+	  the unexported stage controls and one-shot cancellation failure
+	  injection. This test must be built-in because it inspects OSQ lock
+	  and per-CPU node state.
+
+	  If unsure, say N.
+
 config CPUPRI_KUNIT_TEST
 	bool "KUnit test for CPU-priority scheduling state" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y && SMP

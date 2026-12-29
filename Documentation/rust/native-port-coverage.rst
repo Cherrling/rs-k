@@ -16941,6 +16941,77 @@ Native queued spinlock slow-path state
   disassembly ownership, external-module ABI, lint, documentation, and package
   gates pass.
 
+Native optimistic-spin queue state
+----------------------------------
+
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-wave8-osq-wait-queue-state`.
+
+  Rust directly defines the production ``osq_lock()`` and ``osq_unlock()``
+  entries. Rust owns private node initialization, tail publication,
+  predecessor linking, local wait outcomes, cancellation Steps A/B/C,
+  successor stabilization, unlock fast/second/final paths, exact ownership
+  handoff, and release. C retains queue and node layouts, shared-aligned
+  per-CPU storage, tail encoding and CPU decoding, mixed-architecture atomics
+  and ordering, scheduler and virtual-CPU wait predicates, inline
+  initialization and lock checks, mutex/rwsem ownership policies, ordinary
+  unexported visibility, and complete fallback metadata and bodies. This
+  package adds 21 narrow helpers and four Rust KUnit controls.
+
+  The Stage B2 audit accepted the closed optimistic-spin queue protocol formed
+  by the pair of entries. It rejected the header inline initialization and
+  lock-check helpers, mutex/rwsem callers, and individual atomic operations as
+  independent package entries because they do not own the complete queue
+  lifecycle.
+
+  ``CONFIG_RUST_OSQ_WAIT_QUEUE_STATE`` depends on ``RUST``, ``SMP``, and
+  ``LOCK_SPIN_ON_OWNER`` and defaults to enabled. Native, KASAN Native, KCSAN,
+  PREEMPT_RT with lockdep, and Production Rust objects directly define both
+  entries. Their C objects define neither entry and retain exactly 21 helpers.
+  Fallback, non-direct KASAN, and C-only retain both complete C bodies with no
+  package helper, Rust control, or package Rust definition. C-only has no Rust
+  migration object. Both entries remain unexported; helpers and controls do
+  not appear in a module export table.
+
+  The native helper block performs only named layout, per-CPU
+  address-projection, atomic, ordering, relaxation, monitor-wait, and
+  ownership-link operations. Rust selects insertion, tail exchange, local wait
+  outcome, cancellation stability, tail recovery, successor splicing, unlock
+  selection, and handoff. No public-name C tail-call adapter or duplicate
+  Native body exists.
+
+  The integration evidence records 14 focused boots with 84 selected cases
+  (53 eligible passes, 31 expected CPU-count or Native-only skips, no
+  failures), 42 adjacent mutex/rwsem cases with all 42 passing, 16 expected
+  missing-root startup boots, and byte-identical strict-frame restoration over
+  12 trees and 31 objects. Eight formal and four auxiliary unchanged-source
+  ``LLVM=1 W=1`` builds pass with zero diagnostics. Object, link,
+  disassembly, helper/adapter, and symbol audits establish direct Rust
+  ownership and unexported status. All 24 external-module GPL/Proprietary
+  probes produce the required rejection or public inline-ABI result, and all
+  seven negative package gates reject their targeted mutations.
+
+  Risk: A publication-order defect can expose an uninitialized per-CPU node or
+  link it before the tail is visible. A cancellation defect can remove a link
+  with an unstable predecessor, leave a stale successor predecessor, or lose
+  the tail. A handoff defect can strand a successor or admit two owners. A
+  boundary defect can weaken atomic ordering, change queue or node layout,
+  retain a public C adapter, expose a helper or control, add export metadata,
+  reuse a per-CPU node concurrently, or let Native and complete C fallback
+  diverge.
+
+  Exit condition: Remove a retained boundary row only when Rust can own its
+  named layout, atomic, ordering, per-CPU, scheduler, or virtualization
+  contract without changing the encoded-CPU tail sentinel, shared-aligned node
+  lifetime, preemption-disabled ownership interval, unexported visibility, or
+  acquisition and release ordering. This package exits only when both direct
+  entries, 21 justified helpers, complete C fallback and C-only bodies, eight
+  formal and four auxiliary builds, focused and failure matrices, adjacent
+  consumers, startup checks, strict frames, object and disassembly ownership,
+  external-module ABI, negative gates, lint, documentation, and package gates
+  pass.
+
 Pending inventory
 -----------------
 
