@@ -17274,6 +17274,87 @@ Native rwsem wake state
   adjacent matrices, startup, strict frames, linked disassembly, external
   ABI, seven negative gates, lint, documentation, and package gates pass.
 
+Native scheduler NOHZ CPU wake state
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-wave8-wake-nohz-cpu-state`.
+
+  Rust directly defines ``wake_up_nohz_cpu()`` in
+  ``rust/kernel/sched_wake_nohz_cpu_state.rs``. Rust owns offline suppression,
+  the full-NOHZ continuation, the local stopped-tick decision, remote
+  full-NOHZ selection, current-CPU suppression, ordinary idle-task
+  publication, the single atomic reschedule-and-polling result, IPI versus
+  no-IPI trace selection, injected-failure abort and retry, and terminal
+  return ordering. C retains CPU, full-NOHZ, current-CPU, and stopped-tick
+  queries; runqueue idle-task and thread-info layouts; the exact thread-flag
+  atomic primitive; full-NOHZ IRQ-work queueing; architecture IPI delivery;
+  tracepoint contracts; and complete fallback and C-only paths. The package
+  adds nine narrow helpers and five Native-only KUnit controls.
+
+  The Stage B6 audit rejected the fixed ``wake-affinity-state`` candidate
+  because its wake, affinity, placement, completion, and wait-queue entries
+  are already frozen Wave 7 Rust direct definitions. It accepted the closed
+  ``wake_up_nohz_cpu()`` timer-publication boundary instead. The entry has one
+  live in-tree call edge and owns classification, publication, and action
+  order without reopening accepted work.
+
+  ``CONFIG_RUST_SCHED_WAKE_NOHZ_CPU_STATE`` depends on ``RUST`` and
+  ``NO_HZ_COMMON`` and defaults to enabled. Native, KASAN Native, KCSAN,
+  PREEMPT_RT with lockdep, and Production Rust objects directly define the
+  entry; their C objects define no public entry and retain exactly nine
+  helpers. Fallback and non-direct KASAN compile the complete original C
+  entry with no B6 helper or Rust definition. C-only compiles that same
+  complete C entry directly without Rust. The entry, helpers, and controls
+  remain unexported.
+
+  The original 75-line C wake block is preserved byte-for-byte under the
+  fallback guard. Exact-config normalized disassembly finds zero changed,
+  missing, or extra functions in Fallback, KASAN, and C-only; Production
+  differs only by removing ``wake_up_nohz_cpu()`` from C and adding nine
+  helpers. All 119 pre-existing scheduler helpers are preserved, and the 11
+  selected frozen Wave 7 scheduler, wait-queue, completion, and publication
+  Rust functions remain code-identical.
+
+  Focused evidence records 16 boots and 112 passing cases with no skips or
+  failures, plus ten exact single-case selector boots passing 10/10. Native
+  and PREEMPT_RT adjacent matrices each contain eight boots selecting 140
+  cases: 133 pass and seven SMP1 cases skip because they require two online
+  CPUs. ``timer_wheel`` crosses the sole production caller edge;
+  ``sched_wake``, ``timerqueue``, and ``tick_broadcast_state`` cover scheduler
+  wake, linked timer ordering, and per-CPU tick transitions. A frozen
+  ``hrtimer_core`` RT failure and warning reproduce with B6 enabled and
+  disabled and are recorded separately rather than attributed to B6. All 16
+  formal startup boots reach only the expected missing-root panic.
+
+  Fourteen cold ``LLVM=1 W=1`` builds exit zero and reproduce 11 unique
+  kernel-doc diagnostics in eight untouched baseline files. Every diagnostic
+  is classified against unchanged paths, with no B6 source diagnostic; the
+  final 14-tree incremental matrix builds with zero diagnostic lines. Strict
+  frames restore 44 objects across 14 trees byte-identically. Native and
+  Production Clippy restore their objects byte-identically. The 48
+  GPL/Proprietary external-module probes reject the private entry, helpers,
+  and controls for both license classes, resolve inline and ordinary APIs,
+  and reject proprietary GPL-only use. Seven negative package gates reject
+  export-class, helper, fallback, direct-definition, leaked-definition, and
+  malformed-record mutations.
+
+  Risk: A CPU, runqueue, task, or thread-info projection defect can query the
+  wrong target, dereference a non-live idle task, or alter the atomic
+  publication. A branch-order defect can wake an offline CPU, query local
+  tick state for a remote target, miss a stopped-tick kick, return before
+  full-NOHZ continuation, or choose an IPI and trace from different polling
+  observations. An inverse or visibility defect can retain a C tail-call
+  adapter, let a helper decide policy, expose the entry, helper, or control,
+  or lose the complete C fallback or C-only entry.
+
+  Exit condition: Remove a retained boundary only when Rust can own its CPU,
+  layout, atomic, IRQ-work, IPI, or trace contract without changing the
+  original publication order, racing fetch-or result, caller's offline race,
+  export class, or PREEMPT_RT behavior. The package exits only after the
+  direct entry, nine helpers, complete C inverse paths, all focused and
+  adjacent matrices, startup, strict frames, linked disassembly, external
+  ABI, seven negative gates, lint, documentation, and package gate pass.
+
 Pending inventory
 -----------------
 

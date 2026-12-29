@@ -42,6 +42,7 @@
 #include <linux/sched/rseq_api.h>
 #include <linux/sched/rt.h>
 #include <linux/sched-task-migration-rust.h>
+#include <linux/sched-wake-nohz-cpu-state-rust.h>
 
 #include <linux/context_tracking.h>
 #include <linux/cpuset.h>
@@ -1627,6 +1628,7 @@ int get_nohz_timer_target(void)
 	return default_cpu;
 }
 
+#ifndef CONFIG_RUST_SCHED_WAKE_NOHZ_CPU_STATE
 /*
  * When add_timer_on() enqueues a timer into the timer wheel of an
  * idle CPU then this timer might expire before the next timer event
@@ -1702,6 +1704,54 @@ void wake_up_nohz_cpu(int cpu)
 	if (!wake_up_full_nohz_cpu(cpu))
 		wake_up_idle_cpu(cpu);
 }
+#endif /* !CONFIG_RUST_SCHED_WAKE_NOHZ_CPU_STATE */
+
+#ifdef CONFIG_RUST_SCHED_WAKE_NOHZ_CPU_STATE
+bool rust_helper_sched_wake_nohz_cpu_is_offline(int cpu)
+{
+	return cpu_is_offline(cpu);
+}
+
+int rust_helper_sched_wake_nohz_cpu_current_cpu(void)
+{
+	return smp_processor_id();
+}
+
+bool rust_helper_sched_wake_nohz_cpu_is_full_nohz(int cpu)
+{
+	return tick_nohz_full_cpu(cpu);
+}
+
+bool rust_helper_sched_wake_nohz_cpu_tick_stopped(void)
+{
+	return tick_nohz_tick_stopped();
+}
+
+struct task_struct *rust_helper_sched_wake_nohz_cpu_idle_task(int cpu)
+{
+	return cpu_rq(cpu)->idle;
+}
+
+bool rust_helper_sched_wake_nohz_cpu_set_remote(struct task_struct *task)
+{
+	return set_nr_and_not_polling(task_thread_info(task), TIF_NEED_RESCHED);
+}
+
+void rust_helper_sched_wake_nohz_cpu_full_kick(int cpu)
+{
+	tick_nohz_full_kick_cpu(cpu);
+}
+
+void rust_helper_sched_wake_nohz_cpu_send_ipi(int cpu)
+{
+	smp_send_reschedule(cpu);
+}
+
+void rust_helper_sched_wake_nohz_cpu_trace_without_ipi(int cpu)
+{
+	trace_sched_wake_idle_without_ipi(cpu);
+}
+#endif /* CONFIG_RUST_SCHED_WAKE_NOHZ_CPU_STATE */
 
 static void nohz_csd_func(void *info)
 {

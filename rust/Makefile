@@ -5372,6 +5372,15 @@ rust_unexported_symbols += \
 	rust_rwsem_wake_state_test_failure_count \
 	rust_rwsem_wake_state_test_fail_next
 
+# Keep the native scheduler NOHZ CPU wake entry and KUnit controls internal.
+rust_unexported_symbols += \
+	wake_up_nohz_cpu \
+	rust_sched_wake_nohz_cpu_test_reset \
+	rust_sched_wake_nohz_cpu_test_count \
+	rust_sched_wake_nohz_cpu_test_failure_count \
+	rust_sched_wake_nohz_cpu_test_fail_next \
+	rust_sched_wake_nohz_cpu_test_run
+
 rust_exports = $(NM) -p --defined-only $(1) | awk '$$2~/(T|R|D|B)/ && $$3!~/__(pfx|cfi|odr_asan)/ { printf $(2),$$3 }'
 rust_auto_export_skip := $(rust_non_gpl_exports) $(rust_c_gpl_exports) \
 	$(rust_unexported_symbols)

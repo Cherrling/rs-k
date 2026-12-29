@@ -1344,3 +1344,83 @@ public API; PREEMPT_RT contains no B5 symbol; and all builds, focused and
 failure matrices, adjacent and RT regression, startup, object, disassembly,
 strict-frame, external-module, lint, documentation, and seven negative gates
 pass.
+
+Native scheduler NOHZ CPU wake state
+------------------------------------
+
+:doc:`native-wave8-wake-nohz-cpu-state` directly defines the production
+``wake_up_nohz_cpu()`` entry in Rust. Rust owns offline suppression,
+full-NOHZ local and remote selection, stopped-tick continuation, current-CPU
+suppression, idle-task publication, the single atomic reschedule-and-polling
+result, IPI versus trace selection, failure injection and retry, and terminal
+ordering.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - CPU-online, full-NOHZ, current-CPU, and stopped-tick observation
+     - C helpers over CPU masks, context-tracking/static-key, per-CPU identity,
+       and ``tick_sched`` in ``kernel/sched/core.c``
+     - These predicates cross CPU hotplug, NOHZ policy, architecture identity,
+       and tick state. Rust owns their order and short-circuiting; C retains
+       synchronized observation and the caller's offline race.
+     - offline, full-local stopped/running, remote-full, current-CPU, KCSAN,
+       RT lockdep, strict frames, and disassembly.
+   * - Runqueue idle-task and thread-info layout plus atomic reschedule poll
+     - C helpers over ``cpu_rq(cpu)->idle`` and
+       ``set_nr_and_not_polling(task_thread_info(idle), TIF_NEED_RESCHED)``
+     - Idle-task lifetime, thread flags, and the racing fetch-or result cross
+       scheduler layouts, idle-loop polling, architecture wakeups, and
+       sanitizers. Rust owns when the pointer is acquired and how the one
+       result selects the action.
+     - idle IPI/polling trace, current-CPU no-op, injected publish failure,
+       four-worker SMP4, KASAN Native, and helper/object audits.
+   * - Full-NOHZ asynchronous IRQ-work publication
+     - C ``tick_nohz_full_kick_cpu()`` helper
+     - A full-NOHZ kick requires the tick scheduler's own membership recheck,
+       per-CPU IRQ-work state, and asynchronous hardware delivery. Rust owns
+       only the remote/local-stopped selection and call position.
+     - local stopped, local running, remote full, failure before kick,
+       PREEMPT_RT, adjacent timer queues, and linked disassembly.
+   * - Architecture reschedule IPI and no-IPI tracepoint
+     - C ``smp_send_reschedule()`` and
+       ``trace_sched_wake_idle_without_ipi()`` helpers
+     - IPI delivery and both scheduler tracepoint formats are architecture
+       and observability ABIs. Rust owns the mutually exclusive action
+       selected from the retained atomic result and its terminal return.
+     - IPI and polling cases, exact selectors, KCSAN, RT lockdep, external
+       symbol rejection, and object ownership.
+   * - Complete C inverse, C-only public entry, KUnit controls, and visibility
+     - C conditional state in ``kernel/sched/core.c`` plus
+       ``SCHED_WAKE_NOHZ_CPU_STATE_KUNIT_TEST``-guarded controls
+     - Disabling the package restores the original 75-line C body
+       byte-for-byte; C-only executes that public entry directly. Controls
+       observe stages or inject a one-shot abort and never decide production
+       policy. The selected entry, nine helpers, and five controls remain
+       unexported.
+     - Fallback, C-only, and KASAN-test suites; exact-config baseline
+       comparison; 14 builds; 48 module probes; and seven negative gates.
+
+Risk: A CPU, runqueue, task, or thread-info projection defect can query or
+modify the wrong target or break the exact fetch-or/polling observation. A
+branch-order defect can wake an offline CPU, consult local tick state for a
+remote full-NOHZ CPU, miss a local stopped-tick kick, choose IPI and trace
+from different observations, or return before full-NOHZ continuation. An
+inverse or visibility defect can retain a C tail-call adapter, let a helper
+decide policy, expose an entry, helper, or control, or lose the complete C
+fallback or C-only reference implementation.
+
+Exit condition: Remove a retained row only when Rust can own its named CPU,
+layout, atomic, IRQ-work, IPI, or trace contract without changing the public
+signature, racing fetch-or result, publication and return order, export
+class, or PREEMPT_RT representation. The package exits only when Native,
+KASAN Native, KCSAN, PREEMPT_RT, and Production Rust objects directly define
+``wake_up_nohz_cpu()``; C retains exactly nine helpers and no tail-call
+adapter; complete Fallback and C-only entries remain; and all builds, focused
+and failure matrices, adjacent and RT regression, startup, object,
+disassembly, strict-frame, external-module, lint, documentation, and seven
+negative gates pass.

@@ -166,6 +166,18 @@ Wave 7 rwsem transitions; frozen Wave 8 OSQ entries; and the complete C
 fallback remain in C. Both production and KUnit options disable under
 PREEMPT_RT, preserving the independent rwbase/rtmutex representation.
 
+The Stage B6 audit rejected the fixed ``wake-affinity-state`` candidate
+because its subject entries are already direct Rust definitions frozen by
+Wave 7. It accepted the replacement ``wake-nohz-cpu-state`` boundary, whose
+single production entry is ``wake_up_nohz_cpu()`` on the live timer-wheel
+idle-publication edge. Rust owns offline suppression, full-NOHZ local and
+remote selection, stopped-tick continuation, ordinary idle-task publication,
+the single atomic reschedule-and-polling result, IPI versus no-IPI trace
+selection, and terminal ordering. CPU masks, runqueue and task layouts,
+thread flags, full-NOHZ IRQ work, architecture IPI delivery, tracepoints, and
+the complete C fallback remain in C. Unlike B4 and B5, the package applies to
+PREEMPT_RT and is verified with lockdep.
+
 Stage B: locks, waits, and wakeups
 ----------------------------------
 
@@ -190,9 +202,9 @@ Stage B: locks, waits, and wakeups
    * - ``rwsem-wake-state``
      - Reader-writer semaphore contention, wake policy, and handoff state
      - Complete
-   * - ``wake-affinity-state``
-     - Explicit wakeup selection, affinity, state validation, and publication
-     - Pending
+   * - ``wake-nohz-cpu-state``
+     - Offline suppression, full-NOHZ selection, idle publication, and wake action
+     - Complete
 
 Stage C: time, timers, and clocks
 ---------------------------------
@@ -508,7 +520,7 @@ All package, stage, and final-report commits must be ancestors of both
 ``master`` and ``rs``.
 
 The mandatory Wave 8 objective is pending. Stage A and its integrated gate are
-complete. Stages B1 through B5 are complete; Stage B6 is next with
-``wake-affinity-state``.
+complete. Stage B1 through B6 are complete; the independent Stage B gate is
+the next mandatory commit.
 The optional sequence is pending.
 The first accepted package is ``dmabuf-buffer-lifecycle-state``.

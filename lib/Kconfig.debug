@@ -2563,6 +2563,23 @@ config RWSEM_WAKE_STATE_KUNIT_TEST
 
 	  If unsure, say N.
 
+config SCHED_WAKE_NOHZ_CPU_STATE_KUNIT_TEST
+	bool "KUnit test for scheduler NOHZ CPU wake state" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y && NO_HZ_COMMON
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit tests for offline suppression, full-NOHZ
+	  local and remote decisions, ordinary idle-task publication, IPI and
+	  no-IPI trace selection, injected failure recovery, and four-worker
+	  concurrency.
+
+	  The production roundtrip and concurrent entry cases run with either
+	  the complete C implementation or the native Rust implementation.
+	  Native Rust builds add decision plans, stage counters, and failure
+	  controls through the same generic Rust state engine.
+
+	  If unsure, say N.
+
 config RWLOCK_KUNIT_TEST
 	bool "KUnit test for queued read-write spinlocks" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y && QUEUED_RWLOCKS && !PREEMPT_RT

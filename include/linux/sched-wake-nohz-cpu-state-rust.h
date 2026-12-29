@@ -1,0 +1,72 @@
+/* SPDX-License-Identifier: GPL-2.0 */
+#ifndef _LINUX_SCHED_WAKE_NOHZ_CPU_STATE_RUST_H
+#define _LINUX_SCHED_WAKE_NOHZ_CPU_STATE_RUST_H
+
+#include <linux/types.h>
+
+struct task_struct;
+
+#ifdef CONFIG_RUST_SCHED_WAKE_NOHZ_CPU_STATE
+
+#define RUST_SCHED_WAKE_NOHZ_CPU_STATE_STAGE_ENTRY 0U
+#define RUST_SCHED_WAKE_NOHZ_CPU_STATE_STAGE_OFFLINE_CHECK 1U
+#define RUST_SCHED_WAKE_NOHZ_CPU_STATE_STAGE_OFFLINE_RETURN 2U
+#define RUST_SCHED_WAKE_NOHZ_CPU_STATE_STAGE_FULL_CHECK 3U
+#define RUST_SCHED_WAKE_NOHZ_CPU_STATE_STAGE_FULL_LOCAL_CHECK 4U
+#define RUST_SCHED_WAKE_NOHZ_CPU_STATE_STAGE_FULL_STOPPED_CHECK 5U
+#define RUST_SCHED_WAKE_NOHZ_CPU_STATE_STAGE_FULL_KICK_SELECTED 6U
+#define RUST_SCHED_WAKE_NOHZ_CPU_STATE_STAGE_FULL_KICK_DELIVERED 7U
+#define RUST_SCHED_WAKE_NOHZ_CPU_STATE_STAGE_FULL_NO_KICK 8U
+#define RUST_SCHED_WAKE_NOHZ_CPU_STATE_STAGE_FULL_RETURN 9U
+#define RUST_SCHED_WAKE_NOHZ_CPU_STATE_STAGE_IDLE_CURRENT_CHECK 10U
+#define RUST_SCHED_WAKE_NOHZ_CPU_STATE_STAGE_IDLE_CURRENT_RETURN 11U
+#define RUST_SCHED_WAKE_NOHZ_CPU_STATE_STAGE_IDLE_TASK_SELECTED 12U
+#define RUST_SCHED_WAKE_NOHZ_CPU_STATE_STAGE_RESCHED_PUBLISHED 13U
+#define RUST_SCHED_WAKE_NOHZ_CPU_STATE_STAGE_IPI_SEND_SELECTED 14U
+#define RUST_SCHED_WAKE_NOHZ_CPU_STATE_STAGE_IPI_SENT 15U
+#define RUST_SCHED_WAKE_NOHZ_CPU_STATE_STAGE_TRACE_EMIT_SELECTED 16U
+#define RUST_SCHED_WAKE_NOHZ_CPU_STATE_STAGE_TRACE_EMITTED 17U
+#define RUST_SCHED_WAKE_NOHZ_CPU_STATE_STAGE_FAILURE_FULL_KICK 18U
+#define RUST_SCHED_WAKE_NOHZ_CPU_STATE_STAGE_FAILURE_IDLE_PUBLISH 19U
+
+#define RUST_SCHED_WAKE_NOHZ_CPU_STATE_FAILURE_BEFORE_FULL_KICK 0U
+#define RUST_SCHED_WAKE_NOHZ_CPU_STATE_FAILURE_BEFORE_IDLE_PUBLISH 1U
+
+#define RUST_SCHED_WAKE_NOHZ_CPU_STATE_OUTCOME_OFFLINE_RETURNED 0U
+#define RUST_SCHED_WAKE_NOHZ_CPU_STATE_OUTCOME_FULL_KICKED 1U
+#define RUST_SCHED_WAKE_NOHZ_CPU_STATE_OUTCOME_FULL_NO_KICK 2U
+#define RUST_SCHED_WAKE_NOHZ_CPU_STATE_OUTCOME_IDLE_CURRENT_RETURNED 3U
+#define RUST_SCHED_WAKE_NOHZ_CPU_STATE_OUTCOME_IDLE_IPI_SENT 4U
+#define RUST_SCHED_WAKE_NOHZ_CPU_STATE_OUTCOME_IDLE_TRACE_EMITTED 5U
+#define RUST_SCHED_WAKE_NOHZ_CPU_STATE_OUTCOME_INJECTED_FAILURE 6U
+
+#define RUST_SCHED_WAKE_NOHZ_CPU_STATE_TEST_SCENARIO_OFFLINE 0x01U
+#define RUST_SCHED_WAKE_NOHZ_CPU_STATE_TEST_SCENARIO_FULL_NOHZ 0x02U
+#define RUST_SCHED_WAKE_NOHZ_CPU_STATE_TEST_SCENARIO_TICK_STOPPED 0x04U
+#define RUST_SCHED_WAKE_NOHZ_CPU_STATE_TEST_SCENARIO_SET_REMOTE 0x08U
+
+bool rust_helper_sched_wake_nohz_cpu_is_offline(int cpu);
+int rust_helper_sched_wake_nohz_cpu_current_cpu(void);
+bool rust_helper_sched_wake_nohz_cpu_is_full_nohz(int cpu);
+bool rust_helper_sched_wake_nohz_cpu_tick_stopped(void);
+struct task_struct *rust_helper_sched_wake_nohz_cpu_idle_task(int cpu);
+bool rust_helper_sched_wake_nohz_cpu_set_remote(struct task_struct *task);
+void rust_helper_sched_wake_nohz_cpu_full_kick(int cpu);
+void rust_helper_sched_wake_nohz_cpu_send_ipi(int cpu);
+void rust_helper_sched_wake_nohz_cpu_trace_without_ipi(int cpu);
+
+#endif /* CONFIG_RUST_SCHED_WAKE_NOHZ_CPU_STATE */
+
+#if defined(CONFIG_RUST_SCHED_WAKE_NOHZ_CPU_STATE) && \
+	defined(CONFIG_SCHED_WAKE_NOHZ_CPU_STATE_KUNIT_TEST)
+
+void rust_sched_wake_nohz_cpu_test_reset(void);
+unsigned int rust_sched_wake_nohz_cpu_test_count(unsigned int stage);
+unsigned int rust_sched_wake_nohz_cpu_test_failure_count(void);
+void rust_sched_wake_nohz_cpu_test_fail_next(unsigned int failure);
+unsigned int rust_sched_wake_nohz_cpu_test_run(int cpu, int current_cpu,
+					       unsigned int scenario);
+
+#endif
+
+#endif /* _LINUX_SCHED_WAKE_NOHZ_CPU_STATE_RUST_H */

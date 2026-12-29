@@ -696,6 +696,8 @@ mod rtmutex_pi_chain_state;
 mod rwsem_core;
 #[cfg(CONFIG_RUST_RWSEM_WAKE_STATE)]
 mod rwsem_wake_state;
+#[cfg(CONFIG_RUST_SCHED_WAKE_NOHZ_CPU_STATE)]
+mod sched_wake_nohz_cpu_state;
 #[cfg(CONFIG_RUST_PERCPU_RWSEM_STATE)]
 mod percpu_rwsem_state;
 #[cfg(CONFIG_RUST_STOP_MACHINE_STATE)]
