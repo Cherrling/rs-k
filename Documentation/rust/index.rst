@@ -249,6 +249,7 @@ more details.
     native-wave8-rwsem-wake-state
     native-wave8-wake-nohz-cpu-state
     native-wave8-stage-b
+    native-wave8-posix-clock-state
     native-wave7-boundary-inventory
     native-wave7-brk-entry-state
     native-wave7-mmap-entry-state

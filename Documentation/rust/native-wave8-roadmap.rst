@@ -217,9 +217,9 @@ Stage C: time, timers, and clocks
    * - Package
      - Primary production state
      - Status
-   * - ``timer-wheel-enqueue-state``
-     - Timer wheel enqueue, migration, expiration, and release state
-     - Pending
+   * - ``posix-clock-state``
+     - POSIX dynamic-clock registration, lookup, destruction, and ABI state
+     - Complete
    * - ``hrtimer-schedule-state``
      - High-resolution timer scheduling, cancellation, expiry, and callback state
      - Pending
@@ -232,9 +232,23 @@ Stage C: time, timers, and clocks
    * - ``time-namespace-state``
      - Time-namespace lifetime and monotonic offset visibility state
      - Pending
-   * - ``posix-clock-state``
-     - POSIX dynamic-clock registration, lookup, destruction, and ABI state
-     - Pending
+   * - ``timer-wheel-enqueue-state``
+     - Frozen Wave 7 timer-wheel state; replacement slot remains open
+     - Rejected
+
+The Stage C1 pre-change audit rejected the fixed
+``timer-wheel-enqueue-state`` candidate because frozen Wave 7
+``rust/kernel/timer_wheel.rs`` already directly defines 19 production entries
+covering enqueue, update, cancellation, migration, expiration, pending
+observation, stack lifetime, and rounding. Wave 5 completed that accepted
+boundary, so a new package could only duplicate or reopen frozen work. The
+audit accepted ``posix-clock-state`` as the qualified replacement. It owns the
+closed registration, zombie, open-context, device-reference, file-operation,
+descriptor, access-validation, rollback, and release state in
+``kernel/time/posix-clock.c``. The rejected candidate's later table slot is
+retained as an explicit open replacement space so Stage C still describes six
+mandatory positions; that slot must be filled by a separately audited package
+before the Stage C gate.
 
 Stage D: IRQ, softirq, and deferred execution
 ---------------------------------------------
@@ -522,6 +536,7 @@ All package, stage, and final-report commits must be ancestors of both
 ``master`` and ``rs``.
 
 The mandatory Wave 8 objective is pending. Stages A and B and their integrated
-gates are complete; Stage C is next with ``timer-wheel-enqueue-state``.
-The optional sequence is pending.
+gates are complete; Stage C is in progress with ``posix-clock-state``
+complete and ``hrtimer-schedule-state`` next. The optional sequence is
+pending.
 The first accepted package is ``dmabuf-buffer-lifecycle-state``.

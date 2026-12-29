@@ -5381,6 +5381,27 @@ rust_unexported_symbols += \
 	rust_sched_wake_nohz_cpu_test_fail_next \
 	rust_sched_wake_nohz_cpu_test_run
 
+# Public dynamic POSIX clock lifecycle exports retain their C GPL metadata.
+rust_c_gpl_exports += \
+	posix_clock_register \
+	posix_clock_unregister
+
+# Keep dynamic POSIX clock callbacks and KUnit controls internal.
+rust_unexported_symbols += \
+	posix_clock_read \
+	posix_clock_poll \
+	posix_clock_ioctl \
+	posix_clock_open \
+	posix_clock_release \
+	pc_clock_adjtime \
+	pc_clock_gettime \
+	pc_clock_getres \
+	pc_clock_settime \
+	rust_posix_clock_state_test_reset \
+	rust_posix_clock_state_test_count \
+	rust_posix_clock_state_test_failure_count \
+	rust_posix_clock_state_test_fail_next
+
 rust_exports = $(NM) -p --defined-only $(1) | awk '$$2~/(T|R|D|B)/ && $$3!~/__(pfx|cfi|odr_asan)/ { printf $(2),$$3 }'
 rust_auto_export_skip := $(rust_non_gpl_exports) $(rust_c_gpl_exports) \
 	$(rust_unexported_symbols)

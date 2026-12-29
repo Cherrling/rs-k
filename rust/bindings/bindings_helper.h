@@ -95,6 +95,7 @@
 #include <linux/percpu-rwsem-state-rust.h>
 #include <linux/sched-wake-nohz-cpu-state-rust.h>
 #include <linux/posix-timer-clock-state-rust.h>
+#include <linux/posix-clock-state-rust.h>
 #include <linux/stop-machine-state-rust.h>
 #include <linux/workqueue-rescuer-state-rust.h>
 #include <linux/netdev-lifecycle-rust.h>

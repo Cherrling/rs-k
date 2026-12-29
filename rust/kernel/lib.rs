@@ -423,6 +423,8 @@ mod timekeeping_read_state;
 mod timekeeping_write_state;
 #[cfg(CONFIG_RUST_POSIX_TIMER_CLOCK_STATE)]
 mod posix_timer_clock_state;
+#[cfg(CONFIG_RUST_POSIX_CLOCK_STATE)]
+mod posix_clock_state;
 #[cfg(CONFIG_RUST_POSIX_CPU_TIMER_STATE)]
 mod posix_cpu_timer_state;
 pub mod jump_label;

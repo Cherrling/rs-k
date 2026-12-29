@@ -3198,6 +3198,21 @@ config POSIX_TIMER_CLOCK_STATE_KUNIT_TEST
 
 	  If unsure, say N.
 
+config POSIX_CLOCK_STATE_KUNIT_TEST
+	bool "KUnit test for dynamic POSIX clock state" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y && POSIX_TIMERS
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit tests for dynamic POSIX clock
+	  registration, unregistration, zombie transitions, open contexts,
+	  device references, character-device callbacks, file-backed clock
+	  ABI dispatch, failure injection, rollback, and concurrency.
+
+	  The tests run with either the complete C implementation or the native
+	  Rust implementation selected.
+
+	  If unsure, say N.
+
 config HRTIMER_KUNIT_TEST
 	bool "KUnit test for hrtimer queue state" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y

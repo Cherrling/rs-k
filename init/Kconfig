@@ -7670,6 +7670,25 @@ config RUST_POSIX_TIMER_CLOCK_STATE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_POSIX_CLOCK_STATE
+	bool "Rust implementation of dynamic POSIX clock state"
+	depends on RUST && POSIX_TIMERS
+	default y
+	help
+	  Use Rust to directly define dynamic POSIX clock registration,
+	  unregistration, character-device file operations, and file-backed
+	  clock ABI callbacks.
+
+	  Rust owns registration publication, zombie transitions, open context
+	  and device references, file-operation dispatch, descriptor lookup,
+	  access validation order, failure rollback, and final release. C
+	  retains shared layouts, read-write semaphores, cdev and device
+	  primitives, allocation, file lookup, time validation, callback ABI,
+	  and the complete implementation when this option is disabled.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_POSIX_ITIMER_STATE
 	bool "Rust implementation of POSIX interval timer state"
 	depends on RUST_ITIMER

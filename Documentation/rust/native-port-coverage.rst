@@ -17355,6 +17355,89 @@ Native scheduler NOHZ CPU wake state
   adjacent matrices, startup, strict frames, linked disassembly, external
   ABI, seven negative gates, lint, documentation, and package gate pass.
 
+Native dynamic POSIX clock state
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-wave8-posix-clock-state`.
+
+  Rust directly defines ``posix_clock_register()``,
+  ``posix_clock_unregister()``, ``posix_clock_read()``,
+  ``posix_clock_poll()``, ``posix_clock_ioctl()``,
+  ``posix_clock_open()``, ``posix_clock_release()``,
+  ``pc_clock_adjtime()``, ``pc_clock_gettime()``,
+  ``pc_clock_getres()``, and ``pc_clock_settime()`` in
+  ``rust/kernel/posix_clock_state.rs``. Rust owns registration publication
+  and failure rollback, zombie transitions, open context and device-reference
+  lifetime, file-operation guard and callback dispatch, descriptor lookup,
+  write-mode and strict timespec validation order, callback failure recovery,
+  and final release. C retains the shared layouts, read-write-semaphore
+  operations, character-device and device primitives, allocator, device and
+  file references, inode and file layout projections, time validation, nine
+  optional driver callback ABI invocations, callback tables, diagnostics,
+  GPL export metadata, and complete fallback and C-only implementations. This
+  package adds 27 narrow helpers, five C KUnit table accessors, and four
+  Native-only Rust KUnit controls.
+
+  The Stage C1 audit rejected the fixed ``timer-wheel-enqueue-state``
+  candidate because frozen Wave 7 ``rust/kernel/timer_wheel.rs`` already
+  directly defines 19 timer-wheel entries and Wave 5 completed its pending,
+  stack-lifetime, and rounding work. It accepted ``posix-clock-state`` as the
+  closed dynamic clock lifecycle and ABI boundary in
+  ``kernel/time/posix-clock.c`` without reopening timer-wheel ownership.
+
+  ``CONFIG_RUST_POSIX_CLOCK_STATE`` depends on ``RUST`` and ``POSIX_TIMERS``
+  and defaults to enabled. Native, KASAN Native, KCSAN, PREEMPT_RT with
+  lockdep, and Production Rust objects directly define all eleven entries;
+  their C objects define none and retain exactly 27 helpers. Fallback and
+  non-direct KASAN keep the complete original C implementation with no
+  package helper, Rust entry, or control. C-only constructs the same complete
+  C implementation directly with Rust disabled. The two registration entries
+  retain their GPL-only public export class through C-owned metadata; the
+  five file callbacks, four dynamic clock ABI entries, helpers, and controls
+  remain unexported.
+
+  The original fallback region is preserved byte-for-byte after relocating
+  only the two configuration-independent GPL export records. The two
+  C-owned callback tables retain no entry body in Native builds and point
+  directly at Rust definitions. Post-open failure injection pairs a
+  successful driver open with its driver release callback before dropping
+  an acquired device reference or freeing the unpublished context.
+
+  Focused tests cover registration failure, lifecycle and zombie rejection,
+  open callback failure, read/poll/ioctl dispatch, the four file-backed clock
+  ABI entries and validation precedence, descriptor teardown, all six Native
+  failure points with recovery, and four-worker concurrent dispatch. Adjacent
+  tests exercise ``posix_timer_clock_state``, ``posix_cpu_timer_state``,
+  ``timerfd_state``, and ``alarmtimer_state`` across Native and PREEMPT_RT
+  configurations. Every focused case enters the selected implementation
+  through the published file-operation or dynamic-clock table. The final
+  matrices passed 13 builds, 14 focused starts with 106 selected cases and no
+  failure, eight exact selectors, 16 adjacent starts with 92 selected cases
+  per configuration, 16 startup boots, 41 strict-frame objects, 48
+  external-module probes, and seven negative gates. The package document
+  records the evidence details.
+
+  Risk: A layout or identity defect can select the wrong clock or accept a
+  non-clock file. A lock, publication, lifetime, or rollback defect can expose
+  a device or zombie state out of order, miss a paired driver release, free a
+  context while a callback uses it, or release a device or file reference
+  twice. A dispatch defect can reverse permission and timespec validation,
+  change a missing-callback error, release a guard early, or truncate a
+  callback result. An inverse or export defect can retain a C adapter, change
+  the GPL classes, expose an internal symbol, or lose complete fallback or
+  C-only behavior.
+
+  Exit condition: Remove a retained boundary only when Rust can own its named
+  layout exchange, semaphore, device, reference, allocator, validation, or
+  callback primitive without changing the public structure ABI, lock and
+  publication order, reference lifetime, callback result contract, or export
+  class. The package exits only after all eleven direct entries, 27 helpers,
+  five test-only table accessors, complete C fallback and C-only
+  implementations, all build and test
+  matrices, startup, strict frames, object and disassembly ownership,
+  external-module ABI, seven negative gates, lint, documentation, and package
+  gates pass.
+
 Pending inventory
 -----------------
 

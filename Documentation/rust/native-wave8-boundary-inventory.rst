@@ -1424,3 +1424,134 @@ adapter; complete Fallback and C-only entries remain; and all builds, focused
 and failure matrices, adjacent and RT regression, startup, object,
 disassembly, strict-frame, external-module, lint, documentation, and seven
 negative gates pass.
+
+Native dynamic POSIX clock state
+--------------------------------
+
+:doc:`native-wave8-posix-clock-state` directly defines all eleven dynamic
+POSIX clock lifecycle, file-operation, and file-backed ABI entries in Rust.
+Rust owns the complete registration, zombie, context, device-reference,
+descriptor-guard, callback-ordering, rollback, and final-release state
+machine. C retains only layouts, indivisible locks and references,
+allocation, device and file primitives, validation, callback ABI dispatch,
+diagnostics, export metadata, and complete fallback and C-only bodies.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - POSIX clock, context, operations, device, cdev, file, inode, timex,
+       and timespec layouts
+     - C public headers and compile-time layout contracts in
+       ``include/linux/posix-clock.h``, ``include/linux/posix-timers.h``,
+       and ``include/linux/posix-clock-state-rust.h``
+     - These layouts cross public dynamic clock drivers, cdev and sysfs,
+       VFS files, POSIX clockid handling, callback signatures, sanitizer and
+       lockdep configurations, and external modules. Rust projects the
+       retained representation without creating parallel layouts.
+     - dynamic ABI, lifecycle, callback dispatch, KASAN Native, KCSAN, strict
+       frames, ABI layout probes, and linked disassembly.
+   * - Read-write-semaphore initialization and read/write guard operations
+     - C helpers over ``posix_clock::rwsem`` in
+       ``kernel/time/posix-clock.c``
+     - Lock implementation, architecture behavior, and lockdep annotation
+       remain C-owned. Rust owns which guard is acquired and released for
+       registration, unregistration, every file operation, and every
+       descriptor callback.
+     - zombie rejection, open rollback, four-worker SMP4 unregistration,
+       PREEMPT_RT with lockdep, KCSAN, and guard-stage audits.
+   * - Character-device initialization, cdev/device add and delete, module
+       owner publication, and registration diagnostic
+     - C helpers over the embedded cdev and external device in
+       ``kernel/time/posix-clock.c``
+     - Device-model publication, dev_t mapping, sysfs lifetime, owner
+       assignment, and printf formatting are C framework contracts. Rust owns
+       initialization order, add failure propagation, success-field
+       publication, unregister removal order, and the registration reference
+       release.
+     - registration success and natural add failure, injected add failure,
+       lifecycle, object ownership, Fallback and C-only comparison, and
+       export audit.
+   * - Context allocation/free plus device and file reference get/put
+     - C allocator and reference helpers in
+       ``kernel/time/posix-clock.c``
+     - Object allocation, device lifetime, and file lifetime primitives must
+       preserve exact reference counts and sanitizer behavior. Rust owns
+       which context or descriptor owns each reference, rollback after
+       allocation or callback publication, and final release.
+     - open allocation and post-open failures, descriptor lookup failure,
+       lifecycle close, descriptor zombie, KASAN, KCSAN, four-worker race,
+       and helper/adapter net-change audit.
+   * - Inode-to-clock lookup, dynamic clockid-to-file lookup, exact file-open
+       identity, and private-data observation
+     - C layout projections in ``kernel/time/posix-clock.c``
+     - ``container_of()``, ``fget()``, and the original ``f_op->open``
+       identity predicate cross mutable shared layouts and the exact file ABI.
+       Rust owns lookup order, identity rejection, zombie handling, and all
+       reference cleanup.
+     - non-clock descriptor rejection, invalid clockid, zombie descriptor,
+       four dynamic ABI cases, SMP4 concurrency, disassembly, and external
+       module callback rejection.
+   * - Strict timespec validation and write-mode publication checks
+     - C validation helper and frozen file-mode ABI bit
+     - ``timespec64_valid_strict()`` and the file mode bit are retained public
+       validation and layout contracts. Rust owns the relative order between
+       validation, descriptor lookup, callback injection, permission checks,
+       optional callback selection, and result propagation.
+     - timespec boundary and write-permission precedence, read-only and
+       writable descriptors, missing callbacks, rollback, and exact selector
+       runs.
+   * - Nine optional driver callback invocations and unchanged return
+       conversion
+     - C callback helpers with the original
+       ``struct posix_clock_operations`` signatures
+     - Function-pointer ABI, optional-callback presence, driver-private
+       context, and original C return conversions are shared external
+       contracts. Rust owns callback selection, guard lifetime, arguments,
+       result conversion, and paired release on post-open rollback.
+     - open, release, read, poll, ioctl, four dynamic ABI callbacks, missing
+       callback paths, injected callback failure, four-worker dispatch, and
+       KCSAN data-race checks.
+   * - Callback tables, C-owned GPL metadata, KUnit table accessors, Native-only
+       Rust controls, and complete original fallback/C-only implementations
+     - C emission in ``kernel/time/posix-clock.c`` and
+       ``rust/Makefile``; complete inverse bodies in the same C file
+     - The file-operation and ``k_clock`` tables point directly at Rust
+       functions. The two registration exports remain GPL-only in C metadata;
+       internal entries, 27 helpers, five test-only table accessors, and four
+       Rust controls stay unexported. The table accessors exist only with the
+       KUnit option and do not define production entries. Disabling the
+       package restores the exact original C closure, and C-only constructs
+       the same closure with Rust disabled.
+     - Native, Fallback, C-only, KASAN, KASAN Native, KCSAN, PREEMPT_RT, and
+       Production builds; object/link/disassembly audits; 48 external-module
+       probes; strict frames; and seven negative gates.
+
+Risk: A layout or reference defect can corrupt a dynamic clock, its cdev,
+its registered device pointer, or a file context; can accept a non-clock
+file; or can release a device or file reference too early or twice. A
+semaphore or publication defect can expose a zombie clock as live, remove
+the device before established readers finish, or publish a device without
+its owner. An allocation or callback defect can leak a context, omit the
+driver release paired with a succeeded open, release a guard before callback
+completion, reverse strict timespec and permission precedence, or change
+callback error results. An inverse or visibility defect can retain a public C
+adapter, let a helper choose policy, lose complete fallback or C-only
+behavior, expose an internal entry, helper, or control, or change the two
+GPL-only registration export classes.
+
+Exit condition: Remove a retained row only when Rust can own its named layout
+exchange, semaphore, device-model, reference, allocation, validation,
+callback, diagnostic, or export primitive without changing the public
+structure ABI, lock and publication order, device and file lifetimes,
+callback result contract, or export class. The package exits only when all
+eleven entries are direct Rust definitions in the applicable roles; C retains
+exactly 27 helpers, five test-only table accessors, and no selected entry
+body; complete original Fallback and C-only implementations remain; and all
+builds, focused and failure matrices,
+adjacent and PREEMPT_RT regression, startup, object and disassembly ownership,
+strict-frame, external-module ABI, seven negative gates, lint,
+documentation, and package gates pass.

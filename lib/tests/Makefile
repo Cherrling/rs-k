@@ -36,6 +36,7 @@ obj-$(CONFIG_WRITEBACK_FLUSHER_KUNIT_TEST) += writeback_flusher_kunit.o
 obj-$(CONFIG_WRITEBACK_IO_STATE_KUNIT_TEST) += test_writeback_io_state.o
 obj-$(CONFIG_ITIMER_KUNIT_TEST) += test_itimer.o
 obj-$(CONFIG_TIMERFD_STATE_KUNIT_TEST) += test_timerfd_state.o
+obj-$(CONFIG_POSIX_CLOCK_STATE_KUNIT_TEST) += test_posix_clock_state.o
 obj-$(CONFIG_ALARMTIMER_STATE_KUNIT_TEST) += test_alarmtimer_state.o
 obj-$(CONFIG_POSIX_CPU_TIMER_STATE_KUNIT_TEST) += test_posix_cpu_timer_state.o
 obj-$(CONFIG_DRIVER_PROBE_STATE_KUNIT_TEST) += test_driver_probe_state.o
