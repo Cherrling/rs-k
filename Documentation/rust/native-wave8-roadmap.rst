@@ -141,6 +141,18 @@ publication, deadlock detection, task-reference transfer, and terminal
 rollback. Shared layouts, raw locks, intrusive rb-tree operations, scheduler
 wake delivery, diagnostics, and complete fallback remain in C.
 
+The Stage B4 audit accepted ``mutex-slowpath-state`` as the closed non-RT
+mutex contention and slow-unlock protocol formed by
+``rust_mutex_lock_slow()`` and ``rust_mutex_unlock_slow()``. Rust owns
+optimistic owner waiting, wait-list publication and removal, blocked-on and
+task-state ordering, signal and wound/wait cancellation, retry, proxy donor,
+direct handoff, wake delivery, and final task-reference release. Shared
+mutex, waiter, owner, waiter-list, and wake-queue layouts, raw locks and IRQ
+state, scheduler and blocked-on primitives, wound/wait insertion policy,
+tracing, diagnostics, and the complete fallback remain in C. Both the
+production Kconfig symbol and its KUnit symbol disable under PREEMPT_RT, so
+the RT build retains the established real-time mutex implementation.
+
 Stage B: locks, waits, and wakeups
 ----------------------------------
 
@@ -161,7 +173,7 @@ Stage B: locks, waits, and wakeups
      - Complete
    * - ``mutex-slowpath-state``
      - Mutex contention, optimistic wait, wakeup, and handoff state
-     - Pending
+     - Complete
    * - ``rwsem-wake-state``
      - Reader-writer semaphore contention, wake policy, and handoff state
      - Pending

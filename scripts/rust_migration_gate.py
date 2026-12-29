@@ -1378,8 +1378,12 @@ def validate_record(path: Path, record: Dict[str, Any]) -> None:
             if isinstance(raw_entry, str):
                 raw_symbol = raw_entry
                 export = "unexported"
+                c_only_required = True
             elif isinstance(raw_entry, dict):
-                unknown_entry = sorted(set(raw_entry) - {"symbol", "export"})
+                unknown_entry = sorted(
+                    set(raw_entry)
+                    - {"symbol", "export", "c_only_required"}
+                )
                 if unknown_entry:
                     _record_failure(
                         path,
@@ -1388,6 +1392,9 @@ def validate_record(path: Path, record: Dict[str, Any]) -> None:
                     )
                 raw_symbol = raw_entry.get("symbol")
                 export = raw_entry.get("export", "unexported")
+                c_only_required = raw_entry.get(
+                    "c_only_required", True
+                )
             else:
                 _record_failure(
                     path,
@@ -1405,10 +1412,18 @@ def validate_record(path: Path, record: Dict[str, Any]) -> None:
                 _record_failure(
                     path, f"entries[{number}].export must be a string"
                 )
+            if not isinstance(c_only_required, bool):
+                _record_failure(
+                    path,
+                    f"entries[{number}].c_only_required must be a boolean",
+                )
             if raw_symbol in seen_entries:
                 _record_failure(path, f"duplicate entry symbol {raw_symbol}")
             seen_entries.add(raw_symbol)
-            entries.append({"symbol": raw_symbol, "export": export})
+            entry = {"symbol": raw_symbol, "export": export}
+            if not c_only_required:
+                entry["c_only_required"] = False
+            entries.append(entry)
         record["entries"] = entries
 
     if "helpers" in record:
@@ -1924,11 +1939,18 @@ def audit_configuration_coverage(
 
     expectations = standard_config_expectations(build_configs, kunit_config)
     if record:
+        overridable = set(build_configs)
+        if kunit_config:
+            overridable.add(kunit_config)
         incompatible: List[str] = []
         for build, values in record.get("config_expectations", {}).items():
             current = expectations.setdefault(build, {})
             for name, value in values.items():
-                if name in current and current[name] != value:
+                if (
+                    name in current
+                    and current[name] != value
+                    and name not in overridable
+                ):
                     incompatible.append(
                         f"{build}: CONFIG_{name}={value} conflicts with "
                         f"required {current[name]}"
@@ -2247,6 +2269,7 @@ def audit_symbol_class(
         )
         symbol = entry["symbol"]
         expected_export = str(entry.get("export", "unexported"))
+        c_only_required = bool(entry.get("c_only_required", True))
         entry_ok = True
 
         direct_location = exported_rust.get(symbol)
@@ -2316,15 +2339,30 @@ def audit_symbol_class(
                     runner, object_path, symbol_cache
                 )
                 rust_defs.extend(defined_text_symbols(symbols, symbol))
-            report.check(
-                f"{build}_c:{symbol}",
-                bool(c_defs),
-                (
-                    f"{symbol} is defined in {build} C objects"
-                    if c_defs
-                    else f"{symbol} is missing from {build} C objects"
-                ),
-            )
+            if build == "conly" and not c_only_required:
+                report.check(
+                    f"{build}_c_absent:{symbol}",
+                    not c_defs,
+                    (
+                        f"{symbol} is absent from C-only objects because "
+                        "the original public C layer owns the transition"
+                        if not c_defs
+                        else f"{symbol} unexpectedly remains in {build} "
+                        "C objects"
+                    ),
+                )
+                c_ok = not c_defs
+            else:
+                report.check(
+                    f"{build}_c:{symbol}",
+                    bool(c_defs),
+                    (
+                        f"{symbol} is defined in {build} C objects"
+                        if c_defs
+                        else f"{symbol} is missing from {build} C objects"
+                    ),
+                )
+                c_ok = bool(c_defs)
             report.check(
                 f"{build}_rust_absent:{symbol}",
                 not rust_defs,
@@ -2334,7 +2372,7 @@ def audit_symbol_class(
                     else f"{symbol} is still defined by {build} Rust objects"
                 ),
             )
-            entry_ok = entry_ok and bool(c_defs) and not rust_defs
+            entry_ok = entry_ok and c_ok and not rust_defs
 
         production = object_sets.get("production")
         if production is not None:
@@ -2425,6 +2463,7 @@ def audit_symbol_class(
             {
                 "symbol": symbol,
                 "export": expected_export,
+                "c_only_required": c_only_required,
                 "rust_source": direct_location,
                 "exports": export_results,
                 "instructions": instructions,
@@ -2592,11 +2631,21 @@ def audit_symbol_class(
 
     kunit_object = record.get("kunit_object")
     if kunit_object:
+        kunit_config = record.get("kunit_config")
         for build, build_path in sorted(build_paths.items()):
             if build not in BUILD_CLASSES:
                 continue
             object_path = build_path / kunit_object
             expected = build in KUNIT_BUILDS
+            recorded = (
+                record.get("config_expectations", {})
+                .get(build, {})
+                .get(kunit_config)
+                if kunit_config
+                else None
+            )
+            if recorded in ("y", "n"):
+                expected = recorded == "y"
             matches = object_path.is_file() == expected
             report.check(
                 f"kunit_object:{build}",

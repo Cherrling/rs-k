@@ -332,6 +332,7 @@
 #undef tlb_flush
 #endif
 #include <linux/mutex-rust.h>
+#include <linux/mutex-slowpath-rust.h>
 #include <linux/nsproxy-rust.h>
 #include <linux/objpool-rust.h>
 #include <linux/of_device.h>

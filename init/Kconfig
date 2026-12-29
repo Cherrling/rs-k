@@ -1181,6 +1181,25 @@ config RUST_RTMUTEX_PI_CHAIN_STATE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_MUTEX_SLOWPATH_STATE
+	bool "Rust implementation of non-RT mutex slow-path state"
+	depends on RUST && RUST_MUTEX && !PREEMPT_RT
+	default y
+	help
+	  Use Rust to directly define the internal contended mutex acquisition
+	  and slow unlock transitions. Rust owns optimistic owner waiting,
+	  wait-list publication and removal, blocked-on and task-state ordering,
+	  signal and wound/wait cancellation, direct handoff selection, wake
+	  delivery, and final task-reference release.
+
+	  Shared mutex, waiter, task, and wake-queue layouts, raw locks, atomic
+	  primitives, scheduler state, intrusive-list operations, wound/wait
+	  ordering policy, diagnostics, tracing, and the complete C fallback
+	  remain in C.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_SCHED_RQ_LOCK_PREEMPTION_STATE
 	bool "Rust implementation of scheduler runqueue and preemption state"
 	depends on RUST

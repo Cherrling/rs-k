@@ -31,6 +31,7 @@
 #include <linux/dec-and-lock-rust.h>
 #include <linux/osq_lock.h>
 #include <linux/hung_task.h>
+#include <linux/mutex-slowpath-rust.h>
 
 #define CREATE_TRACE_POINTS
 #include <trace/events/lock.h>
@@ -216,6 +217,259 @@ bool rust_mutex_force_handoff(void)
 }
 #endif /* CONFIG_RUST_MUTEX */
 
+#ifdef CONFIG_RUST_MUTEX_SLOWPATH_STATE
+
+bool rust_helper_mutex_slowpath_need_resched(void)
+{
+	return need_resched();
+}
+
+bool rust_helper_mutex_slowpath_owner_on_cpu(struct task_struct *owner)
+{
+	return owner_on_cpu(owner);
+}
+
+bool rust_helper_mutex_slowpath_signal_pending(unsigned int state)
+{
+	return signal_pending_state(state, current);
+}
+
+bool rust_helper_mutex_slowpath_sched_proxy_exec(void)
+{
+	return sched_proxy_exec();
+}
+
+void rust_helper_mutex_slowpath_schedule_preempt_disabled(void)
+{
+	schedule_preempt_disabled();
+}
+
+void rust_helper_mutex_slowpath_set_current_state(unsigned int state)
+{
+	set_current_state(state);
+}
+
+void rust_helper_mutex_slowpath_set_current_state_running(void)
+{
+	__set_current_state(TASK_RUNNING);
+}
+
+void rust_helper_mutex_slowpath_barrier(void)
+{
+	barrier();
+}
+
+void rust_helper_mutex_slowpath_wake_process(struct task_struct *task)
+{
+	wake_up_process(task);
+}
+
+struct task_struct *
+rust_helper_mutex_slowpath_get_task(struct task_struct *task)
+{
+	return get_task_struct(task);
+}
+
+void rust_helper_mutex_slowpath_put_task(struct task_struct *task)
+{
+	put_task_struct(task);
+}
+
+void rust_helper_mutex_slowpath_lock_wait_irqsave(struct mutex *lock,
+						  unsigned long *flags)
+{
+	raw_spin_lock_irqsave(&lock->wait_lock, *flags);
+}
+
+void rust_helper_mutex_slowpath_unlock_wait_irqrestore(struct mutex *lock,
+						       unsigned long flags)
+{
+	raw_spin_unlock_irqrestore(&lock->wait_lock, flags);
+}
+
+void rust_helper_mutex_slowpath_unlock_wait_wake(struct mutex *lock,
+						 unsigned long flags,
+						 struct wake_q_head *wake_q)
+{
+	raw_spin_unlock_irqrestore_wake(&lock->wait_lock, flags, wake_q);
+}
+
+void rust_helper_mutex_slowpath_lock_blocked(struct task_struct *task)
+{
+	raw_spin_lock(&task->blocked_lock);
+}
+
+void rust_helper_mutex_slowpath_lock_blocked_nested(struct task_struct *task)
+{
+	raw_spin_lock_nested(&task->blocked_lock, SINGLE_DEPTH_NESTING);
+}
+
+void rust_helper_mutex_slowpath_unlock_blocked(struct task_struct *task)
+{
+	raw_spin_unlock(&task->blocked_lock);
+}
+
+void rust_helper_mutex_slowpath_set_blocker(struct task_struct *task,
+					    struct mutex *lock)
+{
+	__set_task_blocked_on(task, lock);
+}
+
+struct mutex *rust_helper_mutex_slowpath_get_blocker(struct task_struct *task)
+{
+	return __get_task_blocked_on(task);
+}
+
+void rust_helper_mutex_slowpath_clear_blocker(struct task_struct *task,
+					      struct mutex *lock)
+{
+	__clear_task_blocked_on(task, lock);
+}
+
+void rust_helper_mutex_slowpath_clear_task_blocker(struct task_struct *task,
+						   struct mutex *lock)
+{
+	clear_task_blocked_on(task, lock);
+}
+
+void rust_helper_mutex_slowpath_warn_if_blocker(struct task_struct *task)
+{
+	WARN_ON(get_task_blocked_on(task));
+}
+
+void rust_helper_mutex_slowpath_waiter_list_init(struct mutex_waiter *waiter)
+{
+	INIT_LIST_HEAD(&waiter->list);
+}
+
+void rust_helper_mutex_slowpath_waiter_add_tail(struct mutex_waiter *waiter,
+						struct mutex_waiter *pos)
+{
+	list_add_tail(&waiter->list, &pos->list);
+}
+
+void rust_helper_mutex_slowpath_waiter_list_del(struct mutex_waiter *waiter)
+{
+	list_del(&waiter->list);
+}
+
+bool rust_helper_mutex_slowpath_waiter_list_empty(struct mutex_waiter *waiter)
+{
+	return list_empty(&waiter->list);
+}
+
+struct mutex_waiter *
+rust_helper_mutex_slowpath_waiter_list_next(struct mutex_waiter *waiter)
+{
+	return list_next_entry(waiter, list);
+}
+
+struct mutex_waiter *
+rust_helper_mutex_slowpath_read_first_waiter(struct mutex *lock)
+{
+	/*
+	 * Optimistic and schedule-retry paths read this without wait_lock.
+	 * The data-race annotation documents that intentional speculative read.
+	 */
+	return data_race(lock->first_waiter);
+}
+
+struct ww_acquire_ctx *
+rust_helper_mutex_slowpath_read_ww_ctx(struct ww_mutex *ww)
+{
+	return READ_ONCE(ww->ctx);
+}
+
+void rust_helper_mutex_slowpath_set_owner_waiters(struct mutex *lock)
+{
+	atomic_long_or(MUTEX_FLAG_WAITERS, &lock->owner);
+}
+
+void rust_helper_mutex_slowpath_clear_owner_flags(struct mutex *lock)
+{
+	atomic_long_andnot(MUTEX_FLAGS, &lock->owner);
+}
+
+void rust_helper_mutex_slowpath_lock_contended(struct mutex *lock,
+					       unsigned long ip)
+{
+	lock_contended(&lock->dep_map, ip);
+}
+
+void rust_helper_mutex_slowpath_mutex_release(struct mutex *lock,
+					      unsigned long ip)
+{
+	mutex_release(&lock->dep_map, ip);
+}
+
+void rust_helper_mutex_slowpath_contention_begin(struct mutex *lock)
+{
+	trace_contention_begin(lock, LCB_F_MUTEX);
+}
+
+bool rust_helper_mutex_slowpath_contended_release_enabled(void)
+{
+	return trace_contended_release_enabled();
+}
+
+void rust_helper_mutex_slowpath_contended_release(struct mutex *lock)
+{
+	trace_call__contended_release(lock);
+}
+
+void rust_helper_mutex_slowpath_debug_lock_common(struct mutex *lock,
+						  struct mutex_waiter *waiter)
+{
+	debug_mutex_lock_common(lock, waiter);
+}
+
+void rust_helper_mutex_slowpath_debug_add_waiter(struct mutex *lock,
+						 struct mutex_waiter *waiter,
+						 struct task_struct *task)
+{
+	debug_mutex_add_waiter(lock, waiter, task);
+}
+
+void rust_helper_mutex_slowpath_debug_remove_waiter(struct mutex *lock,
+						    struct mutex_waiter *waiter,
+						    struct task_struct *task)
+{
+	debug_mutex_remove_waiter(lock, waiter, task);
+}
+
+void rust_helper_mutex_slowpath_debug_free_waiter(struct mutex_waiter *waiter)
+{
+	debug_mutex_free_waiter(waiter);
+}
+
+void rust_helper_mutex_slowpath_debug_wake_waiter(struct mutex *lock,
+						  struct mutex_waiter *waiter)
+{
+	debug_mutex_wake_waiter(lock, waiter);
+}
+
+void rust_helper_mutex_slowpath_debug_unlock(struct mutex *lock)
+{
+	debug_mutex_unlock(lock);
+}
+
+void rust_helper_mutex_slowpath_hung_task_set(struct mutex *lock)
+{
+	hung_task_set_blocker(lock, BLOCKER_TYPE_MUTEX);
+}
+
+void rust_helper_mutex_slowpath_hung_task_clear(void)
+{
+	hung_task_clear_blocker();
+}
+
+void rust_helper_mutex_slowpath_wake_q_init(struct wake_q_head *wake_q)
+{
+	wake_q_init(wake_q);
+}
+
+#endif /* CONFIG_RUST_MUTEX_SLOWPATH_STATE */
+
 /*
  * Returns: __mutex_owner(lock) on failure or NULL on success.
  */
@@ -351,6 +605,8 @@ static inline void __mutex_clear_flag(struct mutex *lock, unsigned long flag)
 	atomic_long_andnot(flag, &lock->owner);
 }
 
+#ifndef CONFIG_RUST_MUTEX_SLOWPATH_STATE
+
 /*
  * Add @waiter to the @lock wait_list and set the FLAG_WAITERS flag if it's
  * the first waiter.
@@ -407,6 +663,8 @@ __mutex_remove_waiter(struct mutex *lock, struct mutex_waiter *waiter)
 	debug_mutex_remove_waiter(lock, waiter, current);
 	hung_task_clear_blocker();
 }
+
+#endif /* !CONFIG_RUST_MUTEX_SLOWPATH_STATE */
 
 /*
  * Give up ownership to a specific task, when @task = NULL, this is equivalent
@@ -483,6 +741,80 @@ EXPORT_SYMBOL(mutex_lock);
 
 #include "ww_mutex.h"
 
+#ifdef CONFIG_RUST_MUTEX_SLOWPATH_STATE
+
+int rust_helper_mutex_slowpath_ww_find_position(struct mutex_waiter *waiter,
+						struct mutex *lock,
+						struct ww_acquire_ctx *ww_ctx,
+						struct wake_q_head *wake_q,
+						struct mutex_waiter **pos)
+{
+	struct mutex_waiter *cur;
+	bool is_wait_die;
+
+	*pos = NULL;
+	if (!ww_ctx)
+		return 0;
+
+	is_wait_die = ww_ctx->is_wait_die;
+	for (cur = __ww_waiter_last(lock); cur;
+	     cur = __ww_waiter_prev(lock, cur)) {
+		if (!cur->ww_ctx)
+			continue;
+
+		if (__ww_ctx_less(ww_ctx, cur->ww_ctx)) {
+			if (is_wait_die) {
+				int ret = __ww_mutex_kill(lock, ww_ctx);
+
+				if (ret)
+					return ret;
+			}
+			break;
+		}
+
+		*pos = cur;
+		__ww_mutex_die(lock, cur, ww_ctx, wake_q);
+	}
+
+	return 0;
+}
+
+void rust_helper_mutex_slowpath_ww_wound(struct mutex *lock,
+					 struct ww_acquire_ctx *ww_ctx,
+					 struct wake_q_head *wake_q)
+{
+	struct ww_mutex *ww = container_of(lock, struct ww_mutex, base);
+
+	/*
+	 * Order waiter and WAITERS-flag publication against the fastpath's
+	 * ww->ctx load so either this wound or the fastpath observes the race.
+	 */
+	smp_mb();
+	__ww_mutex_wound(lock, ww_ctx, ww->ctx, wake_q);
+}
+
+int rust_helper_mutex_slowpath_ww_check_kill(struct mutex *lock,
+					     struct mutex_waiter *waiter,
+					     struct ww_acquire_ctx *ww_ctx)
+{
+	return __ww_mutex_check_kill(lock, waiter, ww_ctx);
+}
+
+void rust_helper_mutex_slowpath_ww_check_waiters(struct mutex *lock,
+						 struct ww_acquire_ctx *ww_ctx,
+						 struct wake_q_head *wake_q)
+{
+	__ww_mutex_check_waiters(lock, ww_ctx, wake_q);
+}
+
+void rust_helper_mutex_slowpath_ww_lock_acquired(struct ww_mutex *ww,
+						 struct ww_acquire_ctx *ww_ctx)
+{
+	ww_mutex_lock_acquired(ww, ww_ctx);
+}
+
+#endif /* CONFIG_RUST_MUTEX_SLOWPATH_STATE */
+
 #ifdef CONFIG_RUST_MUTEX
 void rust_ww_mutex_set_context_fastpath(struct ww_mutex *lock,
 					struct ww_acquire_ctx *ctx)
@@ -496,6 +828,7 @@ void rust_ww_mutex_unlock_context(struct ww_mutex *lock)
 }
 #endif
 
+#ifndef CONFIG_RUST_MUTEX_SLOWPATH_STATE
 #ifdef CONFIG_MUTEX_SPIN_ON_OWNER
 
 /*
@@ -727,8 +1060,12 @@ mutex_optimistic_spin(struct mutex *lock, struct ww_acquire_ctx *ww_ctx,
 }
 #endif
 
+#endif /* !CONFIG_RUST_MUTEX_SLOWPATH_STATE */
+
+#ifndef CONFIG_RUST_MUTEX_SLOWPATH_STATE
 static noinline void __sched __mutex_unlock_slowpath(struct mutex *lock, unsigned long ip)
 	__releases(lock);
+#endif
 
 /**
  * mutex_unlock - release the mutex
@@ -778,6 +1115,8 @@ void __sched ww_mutex_unlock(struct ww_mutex *lock)
 }
 #endif
 EXPORT_SYMBOL(ww_mutex_unlock);
+
+#ifndef CONFIG_RUST_MUTEX_SLOWPATH_STATE
 
 /*
  * Lock a mutex (possibly interruptible), slowpath:
@@ -1027,6 +1366,8 @@ int __sched rust_mutex_lock_slow(struct mutex *lock, unsigned int state,
 }
 #endif
 
+#endif /* !CONFIG_RUST_MUTEX_SLOWPATH_STATE */
+
 /**
  * ww_mutex_trylock - tries to acquire the w/w mutex with optional acquire context
  * @ww: mutex to lock
@@ -1197,6 +1538,8 @@ EXPORT_SYMBOL_GPL(ww_mutex_lock_interruptible);
 
 #endif
 
+#ifndef CONFIG_RUST_MUTEX_SLOWPATH_STATE
+
 /*
  * Release the lock, slowpath:
  */
@@ -1316,6 +1659,8 @@ void __sched rust_mutex_unlock_slow(struct mutex *lock)
 	__mutex_unlock_slowpath(lock, _RET_IP_);
 }
 #endif
+
+#endif /* !CONFIG_RUST_MUTEX_SLOWPATH_STATE */
 
 #ifndef CONFIG_DEBUG_LOCK_ALLOC
 /*

@@ -2513,6 +2513,23 @@ config MUTEX_KUNIT_TEST
 
 	  If unsure, say N.
 
+config MUTEX_SLOWPATH_STATE_KUNIT_TEST
+	bool "KUnit test for mutex slow-path state" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y && !PREEMPT_RT
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit tests for mutex contention, optimistic
+	  waiting, wait-list publication and rollback, signal cancellation,
+	  wound/wait kill handling, direct handoff, wakeup, and task-reference
+	  cleanup.
+
+	  The same behavior cases run against the native Rust slow-path state
+	  machine and the complete C fallback or C-only implementation. Native
+	  Rust builds additionally exercise unexported stage counters and
+	  one-shot failure recovery.
+
+	  If unsure, say N.
+
 config RWSEM_KUNIT_TEST
 	bool "KUnit test for read-write semaphores" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y && !PREEMPT_RT

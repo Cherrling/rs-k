@@ -538,6 +538,8 @@ mod mremap_resize;
 mod mremap_to;
 #[cfg(CONFIG_RUST_MUTEX)]
 mod mutex_core;
+#[cfg(CONFIG_RUST_MUTEX_SLOWPATH_STATE)]
+mod mutex_slowpath_state;
 #[cfg(CONFIG_RUST_NAPI_LIFECYCLE)]
 mod napi_lifecycle;
 #[cfg(CONFIG_NET)]

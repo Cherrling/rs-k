@@ -76,12 +76,16 @@ __ww_waiter_last(struct mutex *lock)
 	return w;
 }
 
+#ifndef CONFIG_RUST_MUTEX_SLOWPATH_STATE
+
 static inline void
 __ww_waiter_add(struct mutex *lock, struct mutex_waiter *waiter, struct mutex_waiter *pos)
 	__must_hold(&lock->wait_lock)
 {
 	__mutex_add_waiter(lock, waiter, pos);
 }
+
+#endif /* !CONFIG_RUST_MUTEX_SLOWPATH_STATE */
 
 static inline struct task_struct *
 __ww_mutex_owner(struct mutex *lock)
@@ -549,6 +553,8 @@ __ww_mutex_check_kill(struct MUTEX *lock, struct MUTEX_WAITER *waiter,
  * older contexts already waiting) to avoid unnecessary waiting and for
  * Wound-Wait ensure we wound the owning context when it is younger.
  */
+#ifndef CONFIG_RUST_MUTEX_SLOWPATH_STATE
+
 static inline int
 __ww_mutex_add_waiter(struct MUTEX_WAITER *waiter,
 		      struct MUTEX *lock,
@@ -621,6 +627,8 @@ __ww_mutex_add_waiter(struct MUTEX_WAITER *waiter,
 
 	return 0;
 }
+
+#endif /* !CONFIG_RUST_MUTEX_SLOWPATH_STATE */
 
 static inline void __ww_mutex_unlock(struct ww_mutex *lock)
 {

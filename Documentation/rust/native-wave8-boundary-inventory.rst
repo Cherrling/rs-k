@@ -1064,3 +1064,154 @@ non-direct KASAN, and C-only retain all five complete C bodies; and the eight
 formal and four auxiliary builds, focused and failure matrices, adjacent
 regression, startup, object, disassembly, strict-frame, external-module, lint,
 documentation, and negative gates pass.
+
+Native mutex slow-path state
+----------------------------
+
+:doc:`native-wave8-mutex-slowpath-state` defines the two internal non-RT
+mutex slow transitions ``rust_mutex_lock_slow()`` and
+``rust_mutex_unlock_slow()`` directly in Rust. Rust owns optimistic owner
+waiting, waiter publication and removal, blocked-on and task-state ordering,
+signal and wound/wait cancellation, retry and schedule choices, proxy-donor
+selection, direct handoff, wake publication, and final task-reference release.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - Mutex, waiter, task, owner, wake-queue, and wound/wait transaction
+       layouts
+     - C ``include/linux/mutex.h``, ``include/linux/mutex-rust.h``,
+       ``include/linux/ww_mutex.h``, scheduler headers, and
+       ``include/linux/mutex-slowpath-rust.h``
+     - These layouts cross ordinary mutexes, wound/wait transactions,
+       scheduler blocked-on and proxy execution, wake queues, debug and
+       sanitizer builds, and external-module declarations. Rust projects the
+       retained C representation and preserves every offset, size, and
+       callback contract.
+     - focused list, task-state, donor, and handoff cases; compile-time layout
+       probes; KASAN Native; KCSAN; strict frames; object audits; and
+       disassembly.
+   * - Raw wait and blocked locks, IRQ state, task-state stores and barriers,
+       rescheduling, signal, owner-on-CPU, proxy, scheduling, and wake
+       operations
+     - C primitives in ``kernel/locking/mutex.c`` and retained scheduler
+       headers
+     - Raw-lock IRQ and lockdep discipline, task-state ordering, scheduler
+       wake effects, and signal predicates are shared scheduler and
+       architecture contracts. Rust owns which state is published and every
+       retry, schedule, cancellation, and wake decision.
+     - optimistic spin and retry; signal rollback; injected failure
+       recovery; four-worker SMP4; KCSAN; PREEMPT_RT lockdep for adjacent
+       lock consumers; strict frames; and disassembly.
+   * - Blocked-on set/get/clear, donor observation, waiter-list intrusive
+       operations, first-waiter reads, and owner bit updates
+     - C helpers over ``task_struct::blocked_on``, ``mutex_waiter::list``,
+       ``mutex_waiters``, and owner flags in ``kernel/locking/mutex.c``
+     - Blocked-on and waiter membership cross scheduler selection, proxy
+       execution, FIFO ordering, and the wait-lock/blocked-lock order. Rust
+       selects publication, comparison, removal, clearing, rollback, and
+       handoff timing; C retains each indivisible layout primitive.
+     - FIFO publication; wound/wait ordering; cancellation and removal;
+       proxy-donor cleanup; repeated reuse; four-worker concurrency; and
+       object audits.
+   * - Optimistic spin, OSQ, owner trylock, owner preparation, handoff, and
+       owner observation
+     - Frozen Wave 7 and Wave 8 direct entries and retained C protocol
+       primitives
+     - Those operations own independently migrated optimistic and owner state.
+       This package consumes their result and decides when to enter, retry,
+       stop, or hand off; duplicating them would reopen completed work.
+     - optimistic acquisition and handoff; proxy-donor handoff; four-worker
+       exclusion; adjacent mutex suite; helper/adapter audit; and symbol
+       isolation.
+   * - Wound/wait position search, wounding, kill and waiter checks, and
+       acquired-transaction update
+     - Retained C wound/wait policy helpers in ``kernel/locking/mutex.c`` and
+       ``kernel/locking/ww_mutex.h``
+     - Wound/wait stamp priority, owner wounding, transactional death, and
+       wake ordering form a separate sleepable-lock protocol. Rust selects
+       when ordinary mutex acquisition consults that policy and owns rollback
+       after its result.
+     - wound/wait kill rollback; FIFO and waiter publication; injected failure
+       recovery; RT-mutex/mutex adjacent coverage; KCSAN; and strict frames.
+   * - Task references, wake-queue initialization, wake-aware raw unlock, and
+       final process-wake delivery
+     - C ``get_task_struct()``, ``put_task_struct()``,
+       ``wake_q_init()``, ``raw_spin_unlock_irqrestore_wake()``, and
+       ``wake_up_process()`` helpers
+     - Task-reference ownership and scheduler wake-queue delivery retain
+       atomic, preemption, and scheduler contracts. Rust acquires exactly one
+       reference for a selected handoff and releases it only after wake
+       publication.
+     - handoff; signal rollback; injected failure; proxy donor; repeated reuse;
+       four-worker SMP4; KASAN Native; KCSAN; and external-module symbol
+       absence.
+   * - Lockdep, contention and contended-release tracing, debug mutex and
+       waiter checks, hung-task blocker state, and diagnostics
+     - C lockdep, tracepoint, mutex-debug, hung-task, and warning primitives
+       in ``kernel/locking/mutex.c`` and retained headers
+     - These calls are observability, validation, debug poison, and hung-task
+       ABI contracts with configuration-dependent behavior. Rust owns every
+       call position and rollback while preserving original annotation and
+       trace order.
+     - all focused and failure cases; lockdep and KASAN Native boots; debug
+       builds; strict frames; disassembly; and production absence of test
+       controls.
+   * - KUnit-only stage counters, selected-mutex failure injection, Native
+       direct visibility, complete fallback, and C-only bodies
+     - C and Rust symbols guarded by
+       ``MUTEX_SLOWPATH_STATE_KUNIT_TEST`` plus inverse-configuration bodies
+       in ``kernel/locking/mutex.c``
+     - Controls observe stages or inject one safe failure after publication.
+       They never replace production transitions or exist in Production or
+       formal inverse builds. Fallback and C-only retain complete original C
+       public and slow state.
+     - focused failure recovery and exact selectors; Native direct ownership;
+       fallback and C-only symbol isolation; 48 module probes; and seven
+       negative package gates.
+   * - PREEMPT_RT-disabled package and KUnit configuration, unexported
+       visibility, existing export categories, and reporter applicability
+     - C Kconfig declarations, ``rust/Makefile`` unexported lists, existing
+       mutex export metadata, and ``scripts/rust_migration_gate.py``
+     - Both package options explicitly depend on ``!PREEMPT_RT``. The RT
+       object therefore belongs to the established real-time mutex
+       implementation and must be checked with feature and KUnit disabled.
+       The reporter preserves required Rust class checks, honors accurate
+       recorded feature/KUnit expectations, and follows recorded KUnit-object
+       presence. The record marks the internal slow glue as not required in
+       C-only, where original public C entries own the state; the gate still
+       requires both complete C transitions in Fallback and checks that the
+       internal glue does not leak into C-only.
+     - Native, Fallback, C-only, KASAN, KASAN Native, KCSAN, PREEMPT_RT, and
+       Production builds; reporter regression tests; 48 external-module
+       probes; and seven negative package gates.
+
+Risk: A shared-layout or owner-decoding defect can corrupt a waiter,
+first-waiter pointer, owner cookie, task blocked-on state, or public mutex.
+A raw-lock or publication defect can sleep with a lock held, expose an
+incomplete waiter or blocked-on relation, wound before visibility, miss a
+wake, or deadlock against ordinary lock order. A cancellation or retry defect
+can leave stale task state, remove the wrong waiter, or fail rollback after
+injected publication. A handoff or reference defect can publish ownership
+without a live task, wake without transfer, leak or double-release the
+reference, or release before the target can run. A configuration or record
+defect can misdescribe the non-RT-only Kconfig, expect a nonexistent RT KUnit
+object, retain a public C adapter, let a helper choose policy, expose a helper
+or control, change an export category, or omit a complete inverse body.
+
+Exit condition: Remove a retained row only when Rust can own its named layout,
+raw-lock, scheduler, list, reference, wake, trace, debug, diagnostic, or
+wound/wait contract without changing the shared ABI, ordinary lock order,
+publication order, task-reference lifetime, export class, or RT
+representation. The package exits only when Native, KASAN Native, KCSAN, and
+Production Rust objects directly define both slow transitions; their C
+objects retain exactly 50 justified helpers; Fallback, non-direct KASAN, and
+C-only retain both complete original C bodies; PREEMPT_RT accurately disables
+the package and KUnit object; and all formal and auxiliary builds, focused and
+failure matrices, adjacent and RT regression, startup, object, disassembly,
+strict-frame, external-module, reporter-test, lint, documentation, and seven
+negative package gates pass.

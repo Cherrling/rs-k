@@ -17085,6 +17085,111 @@ Native RT-mutex priority-inheritance chain state
   strict frames, object and linked-disassembly ownership, external-module
   ABI, seven negative gates, lint, documentation, and package gates pass.
 
+Native mutex slow-path state
+----------------------------
+
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-wave8-mutex-slowpath-state`.
+
+  Rust directly defines ``rust_mutex_lock_slow()`` and
+  ``rust_mutex_unlock_slow()`` in
+  ``rust/kernel/mutex_slowpath_state.rs``. Rust owns the complete non-RT
+  contended acquisition and slow-unlock policy: optimistic owner waiting,
+  waiter and list publication, blocked-on and task-state ordering, signal and
+  wound/wait cancellation, schedule and retry ordering, proxy-donor selection,
+  direct handoff, wake publication, and final task-reference release. C
+  retains mutex, waiter, task, owner, and wake-queue layouts; raw locks and
+  IRQ discipline; scheduler, task-state, blocked-on, reference, and wake
+  primitives; intrusive waiter-list operations; wound/wait independent policy;
+  debug, lockdep, trace, and diagnostic contracts; and complete fallback and
+  C-only bodies. This package adds 50 narrow helpers and four Rust KUnit
+  controls.
+
+  The Stage B4 audit accepted the fixed ``mutex-slowpath-state`` candidate.
+  The two slow transitions already form the live internal call edge from the
+  frozen Wave 7 direct Rust public wrappers. Rust owns the full decision state
+  after that prelude, including every retry, cancellation, handoff, wake, and
+  final-release path. The public mutex and wound/wait entries remain frozen
+  Wave 7 Rust definitions and are not reopened.
+
+  ``CONFIG_RUST_MUTEX_SLOWPATH_STATE`` depends on ``RUST``, ``RUST_MUTEX``,
+  and ``!PREEMPT_RT`` and defaults to enabled. Native, KASAN Native, KCSAN,
+  and Production Rust objects directly define both transitions. Their C
+  objects define neither transition and retain exactly 50 helpers. Fallback,
+  non-direct KASAN, and C-only retain both complete original C bodies with no
+  package helper, Rust control, or Rust slow definition. C-only has no Rust
+  migration object. The record marks both internal entries as not required
+  in C-only because C uses the original public entries directly; Fallback C
+  still defines both slow transitions, while C-only symbol absence is checked.
+  PREEMPT_RT with lockdep records the package and KUnit
+  configuration disabled and keeps the established real-time mutex
+  implementation. Both selected transitions remain unexported; helpers and
+  controls do not appear in a module export table.
+
+  The helper block performs only individually named layout reads, raw-lock
+  and IRQ operations, scheduler and task-state effects, task-reference
+  primitives, blocked-on operations, intrusive list operations, owner and
+  tracing annotations, debug checks, wake-queue initialization, and separate
+  wound/wait policy operations. Rust selects every optimistic, retry,
+  cancellation, handoff, wake, and reference-release decision. No public C
+  entry or C tail-call adapter supplies either transition, and the frozen Wave
+  7 contention-end helper is reused rather than duplicated.
+
+  The integration evidence records 14 focused boots and 112 selected cases,
+  all passing with no skips or failures; eight exact single-case selector
+  boots; eight adjacent mutex/rwsem/semaphore/waitqueue boots covering 94
+  cases, all passing; six formal RT adjacent boots covering 66 cases, all
+  passing; two auxiliary qspinlock RT boots with 2 passes and 4 explicitly
+  justified virtualization skips per boot; and 16 expected missing-root
+  startup boots. One preliminary run of the frozen B3
+  ``rtmutex_pi_chain_state_failure_recovery`` case repeated a previously
+  recorded run-to-run ``failure_count=0`` observation; the full rerun passed
+  7/7 at SMP1 and SMP4, and B3/B4 RT mutex and test objects remain
+  byte-identical.
+
+  Eight formal and six auxiliary unchanged-source ``LLVM=1 W=1`` builds pass
+  with zero diagnostics. Object, linked-layout, disassembly, helper/adapter,
+  and symbol audits establish direct Rust ownership, exact complete inverse
+  bodies, baseline function-instruction equality for non-direct and RT
+  objects, ``.sched.text`` placement, and unexported status. Strict-frame
+  restoration over 14 trees and 41 objects is byte-identical. All 48
+  external-module GPL/Proprietary probes produce the required rejection or
+  ordinary/GPL-only API result, and all seven negative package gates reject
+  their targeted mutations.
+
+  The generic Wave 8 package reporter previously assumed every non-direct,
+  non-Fallback build enables a package's discovered feature and KUnit config.
+  The B4 Kconfig explicitly disables both under PREEMPT_RT. The minimal
+  support correction keeps required ``RUST`` class expectations, treats
+  recorded discovered feature and KUnit expectations as authoritative when
+  checked against the actual ``.config``, and makes KUnit-object presence
+  follow that recorded value. Regression tests cover accepted RT disablement,
+  registered KUnit absence, and continued rejection of a missing Native
+  object.
+
+  Risk: A lock or publication defect can expose an incomplete waiter or
+  blocked-on relation, run wounding before visibility, sleep with a raw lock
+  held, or deadlock against ordinary lock order. A cancellation or retry
+  defect can leave stale task state, remove the wrong waiter, or fail to roll
+  back injected failure. A handoff defect can wake without publishing
+  ownership, leak or double-release a task reference, or release a target
+  before it can run. A boundary or record defect can retain a public C
+  adapter, let a helper choose policy, expose an entry, helper, or control,
+  omit a complete inverse body, misdescribe the RT-disabled configuration, or
+  let Native and complete C behavior diverge.
+
+  Exit condition: Remove a retained boundary row only when Rust can own its
+  named layout, primitive, scheduler effect, list operation, debug contract,
+  or wound/wait policy without changing the shared ABI, lock order,
+  publication order, task-reference lifetime, or RT representation. This
+  package exits only when both direct transitions, 50 justified helpers,
+  complete C fallback and C-only bodies, the explicit disabled RT
+  configuration, eight formal and six auxiliary builds, focused and failure
+  matrices, adjacent and RT regression, startup checks, strict frames, object
+  and disassembly ownership, external-module ABI, seven negative gates, lint,
+  documentation, and package gates pass.
+
 Pending inventory
 -----------------
 

@@ -24878,6 +24878,7 @@ F:	Documentation/rust/native-wave8-boundary-inventory.rst
 F:	Documentation/rust/native-wave8-clock-notifier-state.rst
 F:	Documentation/rust/native-wave8-dmabuf-buffer-lifecycle-state.rst
 F:	Documentation/rust/native-wave8-gpio-descriptor-state.rst
+F:	Documentation/rust/native-wave8-mutex-slowpath-state.rst
 F:	Documentation/rust/native-wave8-osq-wait-queue-state.rst
 F:	Documentation/rust/native-wave8-phy-provider-registry-state.rst
 F:	Documentation/rust/native-wave8-qspinlock-slowpath-state.rst
@@ -25000,6 +25001,7 @@ F:	include/linux/lockref-rust.h
 F:	include/linux/memcg-lru-state-rust.h
 F:	include/linux/memcg-obj-charge-state-rust.h
 F:	include/linux/memory-hotplug-section-state-rust.h
+F:	include/linux/mutex-slowpath-rust.h
 F:	include/linux/netfilter-conntrack-state-rust.h
 F:	include/linux/netfilter-verdict-state-rust.h
 F:	include/linux/mutex-rust.h
@@ -25190,6 +25192,7 @@ F:	lib/tests/test_memory_hotplug_section_state.c
 F:	lib/tests/test_mm_lifetime.c
 F:	lib/tests/test_mm_lifetime_state.c
 F:	lib/tests/test_completion.c
+F:	lib/tests/test_mutex_slowpath_state.c
 F:	lib/tests/test_mutex.c
 F:	lib/tests/test_osq_wait_queue_state.c
 F:	lib/tests/test_pageblock_migratetype_state.c
@@ -25313,6 +25316,7 @@ F:	rust/kernel/driver_core.rs
 F:	rust/kernel/eventpoll_ready_list.rs
 F:	rust/kernel/execve_loader_state.rs
 F:	rust/kernel/execve_transition.rs
+F:	rust/kernel/mutex_slowpath_state.rs
 F:	rust/kernel/gro_aggregate_state.rs
 F:	rust/kernel/gso_segment_state.rs
 F:	rust/kernel/iov_iter_state.rs

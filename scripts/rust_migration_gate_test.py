@@ -589,7 +589,11 @@ class TestRecords(unittest.TestCase):
             },
             "entries": [
                 "first_entry",
-                {"symbol": "second_entry", "export": "ordinary"},
+                {
+                    "symbol": "second_entry",
+                    "export": "ordinary",
+                    "c_only_required": False,
+                },
             ],
             "helpers": {
                 "prefix": HELPER_PREFIX,
@@ -609,7 +613,11 @@ class TestRecords(unittest.TestCase):
                 loaded["entries"],
                 [
                     {"symbol": "first_entry", "export": "unexported"},
-                    {"symbol": "second_entry", "export": "ordinary"},
+                    {
+                        "symbol": "second_entry",
+                        "export": "ordinary",
+                        "c_only_required": False,
+                    },
                 ],
             )
 
@@ -648,6 +656,16 @@ class TestRecords(unittest.TestCase):
                 "schema": gate.RECORD_SCHEMA,
                 "package": PACKAGE,
                 "entries": ["first_entry()"],
+            },
+            "bad c-only boolean": {
+                "schema": gate.RECORD_SCHEMA,
+                "package": PACKAGE,
+                "entries": [
+                    {
+                        "symbol": "first_entry",
+                        "c_only_required": "no",
+                    },
+                ],
             },
             "bad helper count": {
                 "schema": gate.RECORD_SCHEMA,
@@ -751,6 +769,50 @@ class TestConfiguration(unittest.TestCase):
             self.assertIn("record_config_expectations", names)
             self.assertNotIn("config:native", names)
 
+    def test_record_can_disable_feature_and_kunit_config_for_rt(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp) / "root"
+            root.mkdir()
+            builds = {
+                name: Path(temp) / "builds" / name
+                for name in gate.BUILD_CLASSES
+            }
+            logs = {
+                name: Path(temp) / "logs" / f"{name}.log"
+                for name in gate.BUILD_CLASSES
+            }
+            expectations = gate.standard_config_expectations(
+                [CONFIG], KUNIT_CONFIG
+            )
+            expectations["rt"][CONFIG] = "n"
+            expectations["rt"][KUNIT_CONFIG] = "n"
+            for name, build in builds.items():
+                build.mkdir(parents=True)
+                write_config(build / ".config", expectations[name])
+                logs[name].parent.mkdir(parents=True, exist_ok=True)
+                logs[name].write_text("", encoding="utf-8")
+
+            record = {
+                "configs": [CONFIG],
+                "kunit_config": KUNIT_CONFIG,
+                "config_expectations": {
+                    "rt": {
+                        CONFIG: "n",
+                        KUNIT_CONFIG: "n",
+                    },
+                },
+            }
+            report, failures = gate.audit_configuration_coverage(
+                PACKAGE,
+                [],
+                record,
+                builds,
+                logs,
+                True,
+            )
+            self.assertEqual(failures, [])
+            self.assertEqual(report["status"], "pass")
+
     def test_require_builds_requires_configs_and_logs(self):
         with tempfile.TemporaryDirectory() as temp:
             build = Path(temp) / "native"
@@ -841,6 +903,58 @@ class TestSymbolOwnership(unittest.TestCase):
                 {TEST_PREFIX: 1},
             )
 
+    def test_record_controls_rt_kunit_object_expectation(self):
+        with tempfile.TemporaryDirectory() as temp:
+            fixture = self.make_audit(temp)
+            record = fixture["record"]
+            record["config_expectations"] = {
+                "rt": {KUNIT_CONFIG: "n"},
+            }
+            (fixture["builds"]["rt"] / record["kunit_object"]).unlink()
+            runner = gate.CommandRunner(
+                fixture["root"],
+                git=str(fixture["git"]),
+                nm=str(fixture["nm"]),
+                objdump=str(fixture["objdump"]),
+            )
+            report, failures = gate.audit_symbol_class(
+                fixture["root"],
+                "wave6",
+                PACKAGE,
+                fixture["builds"],
+                record,
+                ["rust/kernel/example_state.rs"],
+                runner,
+                True,
+            )
+            names = {item["name"] for item in failures}
+            self.assertNotIn("kunit_object:rt", names)
+            self.assertEqual(report["status"], "pass")
+
+    def test_missing_native_kunit_object_still_fails(self):
+        with tempfile.TemporaryDirectory() as temp:
+            fixture = self.make_audit(temp)
+            record = fixture["record"]
+            (fixture["builds"]["native"] / record["kunit_object"]).unlink()
+            runner = gate.CommandRunner(
+                fixture["root"],
+                git=str(fixture["git"]),
+                nm=str(fixture["nm"]),
+                objdump=str(fixture["objdump"]),
+            )
+            _, failures = gate.audit_symbol_class(
+                fixture["root"],
+                "wave6",
+                PACKAGE,
+                fixture["builds"],
+                record,
+                ["rust/kernel/example_state.rs"],
+                runner,
+                True,
+            )
+            names = {item["name"] for item in failures}
+            self.assertIn("kunit_object:native", names)
+
     def test_export_class_mismatch_fails(self):
         with tempfile.TemporaryDirectory() as temp:
             fixture = self.make_audit(temp)
@@ -866,6 +980,66 @@ class TestSymbolOwnership(unittest.TestCase):
             names = {item["name"] for item in failures}
             self.assertIn("export:native:first_entry", names)
             self.assertEqual(report["status"], "fail")
+
+    def test_c_only_optional_entry_must_be_absent(self):
+        with tempfile.TemporaryDirectory() as temp:
+            fixture = self.make_audit(temp)
+            record = fixture["record"]
+            record["entries"][1]["c_only_required"] = False
+            runner = gate.CommandRunner(
+                fixture["root"],
+                git=str(fixture["git"]),
+                nm=str(fixture["nm"]),
+                objdump=str(fixture["objdump"]),
+            )
+            _, failures = gate.audit_symbol_class(
+                fixture["root"],
+                "wave6",
+                PACKAGE,
+                fixture["builds"],
+                record,
+                ["rust/kernel/example_state.rs"],
+                runner,
+                True,
+            )
+            names = {item["name"] for item in failures}
+            self.assertIn("conly_c_absent:second_entry", names)
+
+    def test_c_only_optional_entry_can_be_owned_by_original_c_layer(self):
+        with tempfile.TemporaryDirectory() as temp:
+            fixture = self.make_audit(temp)
+            record = fixture["record"]
+            record["entries"][1]["c_only_required"] = False
+            nm = fixture["nm"]
+            text = nm.read_text(encoding="utf-8")
+            old = (
+                'elif path.endswith("/conly/state.o"):\n'
+                '    names = ["first_entry", "second_entry"]'
+            )
+            new = (
+                'elif path.endswith("/conly/state.o"):\n'
+                '    names = ["first_entry"]'
+            )
+            self.assertIn(old, text)
+            nm.write_text(text.replace(old, new), encoding="utf-8")
+            runner = gate.CommandRunner(
+                fixture["root"],
+                git=str(fixture["git"]),
+                nm=str(nm),
+                objdump=str(fixture["objdump"]),
+            )
+            report, failures = gate.audit_symbol_class(
+                fixture["root"],
+                "wave6",
+                PACKAGE,
+                fixture["builds"],
+                record,
+                ["rust/kernel/example_state.rs"],
+                runner,
+                True,
+            )
+            self.assertEqual(failures, [])
+            self.assertEqual(report["status"], "pass")
 
     def test_helper_count_mismatch_fails(self):
         with tempfile.TemporaryDirectory() as temp:
