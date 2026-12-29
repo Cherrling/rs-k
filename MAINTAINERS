@@ -24884,6 +24884,7 @@ F:	Documentation/rust/native-wave8-qspinlock-slowpath-state.rst
 F:	Documentation/rust/native-wave8-regulator-handle-state.rst
 F:	Documentation/rust/native-wave8-reset-control-state.rst
 F:	Documentation/rust/native-wave8-roadmap.rst
+F:	Documentation/rust/native-wave8-rtmutex-pi-chain-state.rst
 F:	Documentation/rust/native-wave8-stage-a.rst
 F:	Documentation/rust/native-workqueue-pool-lifecycle.rst
 F:	Documentation/rust/native-workqueue-work-lifecycle.rst
@@ -25021,6 +25022,7 @@ F:	include/linux/rcu-callback-rust.h
 F:	include/linux/rcuwait-rust.h
 F:	include/linux/refcount-rust.h
 F:	include/linux/route-neighbour-state-rust.h
+F:	include/linux/rtmutex-pi-chain-rust.h
 F:	include/linux/rwlock-rust.h
 F:	include/linux/rwsem-rust.h
 F:	include/linux/sched-rust.h
@@ -25071,6 +25073,8 @@ F:	kernel/locking/mutex.c
 F:	kernel/locking/osq_lock.c
 F:	kernel/locking/qspinlock.c
 F:	kernel/locking/qrwlock.c
+F:	kernel/locking/rtmutex.c
+F:	kernel/locking/rtmutex_api.c
 F:	kernel/locking/rwsem.c
 F:	kernel/locking/semaphore.c
 F:	kernel/sched/wait.c
@@ -25206,6 +25210,7 @@ F:	lib/tests/test_qspinlock_state.c
 F:	lib/tests/test_rcu_callback_lifecycle.c
 F:	lib/tests/test_refcount.c
 F:	lib/tests/test_route_neighbour_state.c
+F:	lib/tests/test_rtmutex_pi_chain_state.c
 F:	lib/tests/test_rwlock.c
 F:	lib/tests/test_rwsem.c
 F:	lib/tests/test_sched_dl.c
@@ -25364,6 +25369,7 @@ F:	rust/kernel/rcu_callback_lifecycle.rs
 F:	rust/kernel/rcuwait.rs
 F:	rust/kernel/refcount_core.rs
 F:	rust/kernel/route_neighbour_state.rs
+F:	rust/kernel/rtmutex_pi_chain_state.rs
 F:	rust/kernel/rwlock_core.rs
 F:	rust/kernel/rwsem_core.rs
 F:	rust/kernel/sched_core.rs

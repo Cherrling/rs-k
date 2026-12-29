@@ -688,6 +688,8 @@ mod rwlock_core;
 mod qspinlock_state;
 #[cfg(CONFIG_RUST_OSQ_WAIT_QUEUE_STATE)]
 mod osq_lock_state;
+#[cfg(CONFIG_RUST_RTMUTEX_PI_CHAIN_STATE)]
+mod rtmutex_pi_chain_state;
 #[cfg(CONFIG_RUST_RWSEM)]
 mod rwsem_core;
 #[cfg(CONFIG_RUST_PERCPU_RWSEM_STATE)]

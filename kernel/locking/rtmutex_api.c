@@ -8,6 +8,243 @@
 #define RT_MUTEX_BUILD_MUTEX
 #include "rtmutex.c"
 
+#ifdef CONFIG_RUST_RTMUTEX_PI_CHAIN_STATE
+
+static __always_inline bool
+rtmutex_pi_chain_waiter_less(struct rb_node *a, const struct rb_node *b)
+{
+	struct rt_mutex_waiter *aw =
+		rb_entry(a, struct rt_mutex_waiter, tree.entry);
+	struct rt_mutex_waiter *bw =
+		rb_entry(b, struct rt_mutex_waiter, tree.entry);
+
+	if (rt_waiter_node_less(&aw->tree, &bw->tree))
+		return true;
+
+	if (rt_waiter_node_less(&bw->tree, &aw->tree))
+		return false;
+
+	/*
+	 * RT ww-mutexes use their context stamp to order otherwise equal
+	 * waiters. Non-ww waiters have a NULL context, which makes this path
+	 * equivalent to the ordinary mutex-tree ordering.
+	 */
+	if (aw->ww_ctx) {
+		if (!bw->ww_ctx)
+			return true;
+
+		return (signed long)(aw->ww_ctx->stamp - bw->ww_ctx->stamp) < 0;
+	}
+
+	return false;
+}
+
+void rust_helper_rtmutex_pi_chain_task_pi_lock(struct task_struct *task)
+{
+	raw_spin_lock_irq(&task->pi_lock);
+}
+
+void rust_helper_rtmutex_pi_chain_task_pi_unlock(struct task_struct *task)
+{
+	raw_spin_unlock(&task->pi_lock);
+}
+
+void rust_helper_rtmutex_pi_chain_task_pi_unlock_irq(struct task_struct *task)
+{
+	raw_spin_unlock_irq(&task->pi_lock);
+}
+
+bool rust_helper_rtmutex_pi_chain_wait_lock_trylock(struct rt_mutex_base *lock)
+{
+	return raw_spin_trylock(&lock->wait_lock);
+}
+
+void rust_helper_rtmutex_pi_chain_wait_lock_unlock(struct rt_mutex_base *lock)
+{
+	raw_spin_unlock(&lock->wait_lock);
+}
+
+void rust_helper_rtmutex_pi_chain_wait_unlock_irq(struct rt_mutex_base *lock)
+{
+	raw_spin_unlock_irq(&lock->wait_lock);
+}
+
+struct rt_mutex_waiter *
+rust_helper_rtmutex_pi_chain_task_blocked_waiter(struct task_struct *task)
+{
+	return task->pi_blocked_on;
+}
+
+struct rt_mutex_base *
+rust_helper_rtmutex_pi_chain_waiter_lock(struct rt_mutex_waiter *waiter)
+{
+	return waiter->lock;
+}
+
+bool rust_helper_rtmutex_pi_chain_waiter_ww_ctx(struct rt_mutex_waiter *waiter)
+{
+	return waiter->ww_ctx;
+}
+
+struct rt_mutex_waiter *
+rust_helper_rtmutex_pi_chain_top_pi_waiter(struct task_struct *task)
+{
+	if (!task_has_pi_waiters(task))
+		return NULL;
+
+	return task_top_pi_waiter(task);
+}
+
+int rust_helper_rtmutex_pi_chain_waiter_prio(struct rt_mutex_waiter *waiter)
+{
+	return waiter->tree.prio;
+}
+
+u64 rust_helper_rtmutex_pi_chain_waiter_deadline(struct rt_mutex_waiter *waiter)
+{
+	return waiter->tree.deadline;
+}
+
+int rust_helper_rtmutex_pi_chain_task_prio(struct task_struct *task)
+{
+	return task->prio;
+}
+
+u64 rust_helper_rtmutex_pi_chain_task_deadline(struct task_struct *task)
+{
+	return task->dl.deadline;
+}
+
+void rust_helper_rtmutex_pi_chain_waiter_deq(struct rt_mutex_base *lock,
+					     struct rt_mutex_waiter *waiter)
+{
+	rt_mutex_dequeue(lock, waiter);
+}
+
+void rust_helper_rtmutex_pi_chain_waiter_update(struct rt_mutex_waiter *waiter,
+						struct task_struct *task)
+{
+	waiter_update_prio(waiter, task);
+}
+
+void rust_helper_rtmutex_pi_chain_waiter_enqueue(struct rt_mutex_base *lock,
+						 struct rt_mutex_waiter *waiter,
+						 bool use_ww)
+{
+	if (use_ww)
+		rb_add_cached(&waiter->tree.entry, &lock->waiters,
+			      rtmutex_pi_chain_waiter_less);
+	else
+		rt_mutex_enqueue(lock, waiter);
+}
+
+void rust_helper_rtmutex_pi_chain_pi_deq(struct task_struct *task,
+					 struct rt_mutex_waiter *waiter)
+{
+	rt_mutex_dequeue_pi(task, waiter);
+}
+
+void rust_helper_rtmutex_pi_chain_waiter_clone(struct rt_mutex_waiter *waiter,
+					       struct task_struct *task)
+{
+	waiter_clone_prio(waiter, task);
+}
+
+void rust_helper_rtmutex_pi_chain_pi_enq(struct task_struct *task,
+					 struct rt_mutex_waiter *waiter)
+{
+	rt_mutex_enqueue_pi(task, waiter);
+}
+
+void rust_helper_rtmutex_pi_chain_adjust_owner_prio(struct rt_mutex_base *lock,
+						    struct task_struct *task)
+{
+	rt_mutex_adjust_prio(lock, task);
+}
+
+struct task_struct *
+rust_helper_rtmutex_pi_chain_get_task(struct task_struct *task)
+{
+	return get_task_struct(task);
+}
+
+void rust_helper_rtmutex_pi_chain_put_task(struct task_struct *task)
+{
+	put_task_struct(task);
+}
+
+struct task_struct *
+rust_helper_rtmutex_pi_chain_waiter_task(struct rt_mutex_waiter *waiter)
+{
+	return waiter->task;
+}
+
+unsigned int
+rust_helper_rtmutex_pi_chain_waiter_wake_state(struct rt_mutex_waiter *waiter)
+{
+	return waiter->wake_state;
+}
+
+void rust_helper_rtmutex_pi_chain_wake_up_state(struct task_struct *task,
+						unsigned int state)
+{
+	wake_up_state(task, state);
+}
+
+void rust_helper_rtmutex_pi_chain_relax(void)
+{
+	cpu_relax();
+}
+
+int rust_helper_rtmutex_pi_chain_max_depth(void)
+{
+	return max_lock_depth;
+}
+
+void rust_helper_rtmutex_pi_chain_report_depth_limit(struct task_struct *task)
+{
+	static int prev_max;
+
+	if (prev_max != max_lock_depth) {
+		prev_max = max_lock_depth;
+		pr_warn("Maximum lock depth %d reached task: %s (%d)\n",
+			max_lock_depth, task->comm, task_pid_nr(task));
+	}
+}
+
+struct task_struct *
+rust_helper_rtmutex_pi_chain_owner(struct rt_mutex_base *lock)
+{
+	return rt_mutex_owner(lock);
+}
+
+struct rt_mutex_waiter *
+rust_helper_rtmutex_pi_chain_top_waiter(struct rt_mutex_base *lock)
+{
+	return rt_mutex_top_waiter(lock);
+}
+
+#endif /* CONFIG_RUST_RTMUTEX_PI_CHAIN_STATE */
+
+#ifdef CONFIG_RTMUTEX_PI_CHAIN_STATE_KUNIT_TEST
+int rtmutex_pi_chain_test_run(struct task_struct *task, unsigned int chwalk,
+			      struct rt_mutex_base *orig_lock,
+			      struct rt_mutex_base *next_lock,
+			      struct rt_mutex_waiter *orig_waiter,
+			      struct task_struct *top_task)
+{
+#ifdef CONFIG_RUST_RTMUTEX_PI_CHAIN_STATE
+	return rt_mutex_adjust_prio_chain(task, chwalk, orig_lock, next_lock,
+					  orig_waiter, top_task, false);
+#else
+	return rt_mutex_adjust_prio_chain(task, (enum rtmutex_chainwalk)chwalk,
+					  orig_lock, next_lock, orig_waiter,
+					  top_task);
+#endif
+}
+
+#endif /* CONFIG_RTMUTEX_PI_CHAIN_STATE_KUNIT_TEST */
+
 #ifdef CONFIG_RUST_RTMUTEX_PI_TRANSITION
 
 void rust_helper_rtmutex_mark_waiters(struct rt_mutex_base *lock)
@@ -616,8 +853,13 @@ void __sched rt_mutex_adjust_pi(struct task_struct *task)
 	/* gets dropped in rt_mutex_adjust_prio_chain()! */
 	get_task_struct(task);
 
+#ifdef CONFIG_RUST_RTMUTEX_PI_CHAIN_STATE
+	rt_mutex_adjust_prio_chain(task, RT_MUTEX_MIN_CHAINWALK, NULL,
+				   next_lock, NULL, task, build_ww_mutex());
+#else
 	rt_mutex_adjust_prio_chain(task, RT_MUTEX_MIN_CHAINWALK, NULL,
 				   next_lock, NULL, task);
+#endif
 }
 
 /*

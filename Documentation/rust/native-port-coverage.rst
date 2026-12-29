@@ -17012,6 +17012,79 @@ Native optimistic-spin queue state
   external-module ABI, negative gates, lint, documentation, and package gates
   pass.
 
+Native RT-mutex priority-inheritance chain state
+------------------------------------------------
+
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-wave8-rtmutex-pi-chain-state`.
+
+  Rust directly defines the internal production transition
+  ``rt_mutex_adjust_prio_chain()``. Rust owns depth accounting, reverse-order
+  wait-lock acquisition and retry, chain-stability checks, requeue selection,
+  scheduling-key refresh, owner PI publication, priority adjustment,
+  deadlock detection, ownerless wake selection, task-reference transfer, and
+  every terminal rollback path. C retains the shared RT-mutex, waiter, and
+  task layouts; raw locks and IRQ state; intrusive waiter-tree and PI-tree
+  operations; task-reference primitives; scheduler priority and wake
+  delivery; diagnostics, ordinary internal linkage, and complete fallback
+  bodies. This package adds 31 narrow helpers and four Rust KUnit controls.
+
+  The Stage B3 audit rejected the fixed ``rtmutex-proxy-state`` candidate
+  because its six operations delegate enqueue, PI chain propagation, blocking,
+  dequeueing, deboost, and rollback decisions to complete shared C state
+  machines. It accepted the replacement chain transition because Rust owns
+  the entire loop and all publication, retry, ownership, and final-release
+  decisions.
+
+  ``CONFIG_RUST_RTMUTEX_PI_CHAIN_STATE`` depends on ``RUST`` and
+  ``RT_MUTEXES`` and defaults to enabled. Native, KASAN Native, KCSAN,
+  PREEMPT_RT with lockdep, and Production Rust objects directly define the
+  transition. Applicable C objects define no copy and retain exactly 31
+  helpers. Fallback, non-direct KASAN, and C-only retain the exact baseline C
+  body with no package helper, Rust control, or Rust definition. C-only has no
+  Rust migration object. The transition remains unexported; helpers and
+  controls do not appear in a module export table.
+
+  The helper block performs only named layout reads, raw-lock and IRQ
+  primitives, indivisible waiter/PI tree operations, task-reference
+  primitives, scheduler effects, relaxation, and diagnostics. Rust selects
+  retry, exit, deadlock, requeue, priority publication, owner, wake, and
+  final-release policy. No production C body or tail-call adapter defines the
+  transition.
+
+  The integration evidence records 14 focused boots with 98 selected cases,
+  all passing, nine adjacent boots with 102 selected cases, all passing, 16
+  expected missing-root startup boots, and byte-identical strict-frame
+  restoration over 12 trees and 37 objects. Four adjacent suites run at SMP1
+  and SMP4; the frozen direct-consumer ``rtmutex_pi_transition`` suite passes
+  8/8 at SMP4 and is not rewritten for its unchanged SMP1 block/wake harness
+  limitation. Eight formal and four auxiliary unchanged-source
+  ``LLVM=1 W=1`` builds pass with zero diagnostics. Object, linked-layout,
+  disassembly, helper/adapter, and symbol audits establish direct Rust
+  ownership, the complete inverse-configuration C body, and unexported status.
+  All 48 external-module GPL/Proprietary probes produce the required rejection
+  or public API result, and all seven negative package gates reject their
+  targeted mutations.
+
+  Risk: A lock-order defect can sleep while holding ``pi_lock`` or leave IRQs
+  disabled. A requeue or publication defect can corrupt either waiter tree,
+  publish priority before the owner PI tree is stable, miss a top-waiter
+  change, or wake a stale waiter. A lifetime defect can free a task while the
+  chain still owns or borrows it. A boundary defect can retain a C production
+  adapter, let a helper choose policy, expose the entry or controls, duplicate
+  the body in an RT context, or let Native and C-only behavior diverge.
+
+  Exit condition: Remove a retained boundary row only when Rust can own its
+  named layout, primitive, lock, tree operation, scheduler effect, or
+  diagnostic without changing the ABI, reverse lock order, task-reference
+  lifetime, publication order, or unexported class. This package exits only
+  when the direct transition, 31 helpers, exact complete C fallback and
+  C-only bodies, all applicable RT contexts, eight formal and four auxiliary
+  builds, focused and failure matrices, adjacent regression, startup checks,
+  strict frames, object and linked-disassembly ownership, external-module
+  ABI, seven negative gates, lint, documentation, and package gates pass.
+
 Pending inventory
 -----------------
 

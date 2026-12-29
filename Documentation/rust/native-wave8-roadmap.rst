@@ -131,6 +131,16 @@ shared per-CPU storage, mixed-architecture atomics and ordering, scheduler
 and virtual-CPU predicates, inline helpers, mutex/rwsem ownership policies,
 unexported visibility, and complete fallback remain in C.
 
+The Stage B3 audit rejected the fixed ``rtmutex-proxy-state`` candidate because
+the proxy-lock operations delegate enqueue, PI chain propagation, blocking,
+dequeueing, deboost, and rollback decisions to complete shared C state
+machines. It accepted the replacement ``rtmutex-pi-chain-state`` boundary,
+which owns the complete ``rt_mutex_adjust_prio_chain()`` transition,
+including reverse-lock retry, chain stability, requeue and priority
+publication, deadlock detection, task-reference transfer, and terminal
+rollback. Shared layouts, raw locks, intrusive rb-tree operations, scheduler
+wake delivery, diagnostics, and complete fallback remain in C.
+
 Stage B: locks, waits, and wakeups
 ----------------------------------
 
@@ -146,9 +156,9 @@ Stage B: locks, waits, and wakeups
    * - ``osq-wait-queue-state``
      - Optimistic-spin queue insertion, cancellation, handoff, and unlock
      - Complete
-   * - ``rtmutex-proxy-state``
-     - RT-mutex proxy-lock acquisition, wakeup, cleanup, and release state
-     - Pending
+   * - ``rtmutex-pi-chain-state``
+     - Shared RT-mutex priority-inheritance chain walk, requeue, and rollback
+     - Complete
    * - ``mutex-slowpath-state``
      - Mutex contention, optimistic wait, wakeup, and handoff state
      - Pending

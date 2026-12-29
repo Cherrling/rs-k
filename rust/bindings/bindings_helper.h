@@ -365,6 +365,7 @@
 #include <linux/rwlock-rust.h>
 #include <linux/qspinlock-rust.h>
 #include <linux/osq-lock-rust.h>
+#include <linux/rtmutex-pi-chain-rust.h>
 #include <linux/route-neighbour-state-rust.h>
 #include <linux/ipv4-route-lookup-state-rust.h>
 #include <linux/ipv6-route-lookup-state-rust.h>

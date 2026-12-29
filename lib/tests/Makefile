@@ -18,6 +18,7 @@ obj-$(CONFIG_RWSEM_KUNIT_TEST) += test_rwsem.o
 obj-$(CONFIG_RWLOCK_KUNIT_TEST) += test_rwlock.o
 obj-$(CONFIG_QSPINLOCK_SLOWPATH_STATE_KUNIT_TEST) += test_qspinlock_state.o
 obj-$(CONFIG_OSQ_WAIT_QUEUE_STATE_KUNIT_TEST) += test_osq_wait_queue_state.o
+obj-$(CONFIG_RTMUTEX_PI_CHAIN_STATE_KUNIT_TEST) += test_rtmutex_pi_chain_state.o
 obj-$(CONFIG_SEMAPHORE_KUNIT_TEST) += test_semaphore.o
 obj-$(CONFIG_WAITQUEUE_KUNIT_TEST) += test_waitqueue.o
 obj-$(CONFIG_WAIT_BIT_KUNIT_TEST) += test_wait_bit.o

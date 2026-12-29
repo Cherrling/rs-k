@@ -23,6 +23,7 @@
 #include <linux/sched/rt.h>
 #include <linux/sched/wake_q.h>
 #include <linux/rtmutex-rust.h>
+#include <linux/rtmutex-pi-chain-rust.h>
 #include <linux/ww_mutex.h>
 
 #include <trace/events/lock.h>
@@ -684,6 +685,7 @@ static __always_inline struct rt_mutex_base *task_blocked_on_lock(struct task_st
  *
 *
  */
+#ifndef CONFIG_RUST_RTMUTEX_PI_CHAIN_STATE
 static int __sched rt_mutex_adjust_prio_chain(struct task_struct *task,
 					      enum rtmutex_chainwalk chwalk,
 					      struct rt_mutex_base *orig_lock,
@@ -1081,6 +1083,7 @@ static int __sched rt_mutex_adjust_prio_chain(struct task_struct *task,
 
 	return ret;
 }
+#endif /* CONFIG_RUST_RTMUTEX_PI_CHAIN_STATE */
 
 #ifdef CONFIG_RUST_RTMUTEX_PI_TRANSITION
 
@@ -1328,8 +1331,13 @@ static int __sched task_blocks_on_rt_mutex(struct rt_mutex_base *lock,
 
 	raw_spin_unlock_irq_wake(&lock->wait_lock, wake_q);
 
+#ifdef CONFIG_RUST_RTMUTEX_PI_CHAIN_STATE
+	res = rt_mutex_adjust_prio_chain(owner, chwalk, lock, next_lock, waiter,
+					 task, build_ww_mutex());
+#else
 	res = rt_mutex_adjust_prio_chain(owner, chwalk, lock,
 					 next_lock, waiter, task);
+#endif
 
 	raw_spin_lock_irq(&lock->wait_lock);
 
@@ -1626,8 +1634,14 @@ static void __sched remove_waiter(struct rt_mutex_base *lock,
 
 	raw_spin_unlock_irq(&lock->wait_lock);
 
+#ifdef CONFIG_RUST_RTMUTEX_PI_CHAIN_STATE
+	rt_mutex_adjust_prio_chain(owner, RT_MUTEX_MIN_CHAINWALK, lock,
+				   next_lock, NULL, waiter_task,
+				   build_ww_mutex());
+#else
 	rt_mutex_adjust_prio_chain(owner, RT_MUTEX_MIN_CHAINWALK, lock,
 				   next_lock, NULL, waiter_task);
+#endif
 
 	raw_spin_lock_irq(&lock->wait_lock);
 }

@@ -2578,6 +2578,21 @@ config OSQ_WAIT_QUEUE_STATE_KUNIT_TEST
 
 	  If unsure, say N.
 
+config RTMUTEX_PI_CHAIN_STATE_KUNIT_TEST
+	bool "KUnit test for RT-mutex priority-inheritance chain state" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y && RT_MUTEXES
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit tests for RT-mutex priority propagation,
+	  waiter requeueing and deboost, owner PI publication, terminal cleanup,
+	  failure recovery, and concurrent chains.
+
+	  The same behavior cases run against the native Rust transition and
+	  the complete C fallback. Native Rust builds additionally exercise the
+	  unexported stage controls and one-shot safe early-exit failure.
+
+	  If unsure, say N.
+
 config CPUPRI_KUNIT_TEST
 	bool "KUnit test for CPU-priority scheduling state" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y && SMP

@@ -351,6 +351,111 @@ formal and four auxiliary builds, focused and failure matrices, adjacent
 regression, startup, object, disassembly, strict-frame, external-module, lint,
 documentation, and negative gates pass.
 
+Native RT-mutex PI-chain state
+------------------------------
+
+:doc:`native-wave8-rtmutex-pi-chain-state` defines the internal production
+transition ``rt_mutex_adjust_prio_chain()`` directly in Rust. Rust owns chain
+stability, reverse-order wait-lock acquisition and retry, requeue selection,
+priority refresh, owner publication, deadlock detection, ownerless wake
+delivery, task-reference transfer, and every terminal rollback.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - RT-mutex, waiter, waiter-node, and task layouts
+     - C ``include/linux/rtmutex.h``, private
+       ``kernel/locking/rtmutex_common.h``, and scheduler task headers
+     - The layouts cross C fastpaths, futex waiter storage, debug and
+       sanitizer builds, and external-module declarations. Rust projects only
+       the retained C representation and never defines a parallel ABI.
+     - field and accessor audits, KASAN Native, KCSAN, PREEMPT_RT lockdep,
+       disassembly, strict frames, and public rtmutex module probes.
+   * - Current-task identity and task-reference get/put primitives
+     - C ``get_task_struct()`` and ``put_task_struct()`` in
+       ``kernel/locking/rtmutex_api.c`` helpers
+     - Chain steps transfer the current execution context from one blocked
+       owner to the next while protected by the relevant wait lock. Rust owns
+       every reference acquisition, transfer, and final drop.
+     - terminal exit, multi-step priority chains, deadlock cleanup, repeated
+       reuse, KASAN Native, KCSAN, RT lockdep, and object audits.
+   * - Raw ``pi_lock`` and wait-lock locking, trylock, IRQ state, and relaxation
+     - C raw-spinlock and ``cpu_relax()`` helpers in
+       ``kernel/locking/rtmutex_api.c``
+     - The chain deliberately reverses the ordinary wait-lock/``pi_lock``
+       order. Nonblocking acquisition, exact unlock form, and relaxation are
+       architecture and lockdep primitives; Rust owns retry and release order.
+     - real two-lock chains, reverse-lock retries, failure recovery,
+       four-worker concurrency, KCSAN, PREEMPT_RT lockdep, and disassembly.
+   * - Intrusive waiter-tree dequeue/enqueue, PI-node clone, and key refresh
+     - C rbtree and waiter-key helpers in ``kernel/locking/rtmutex_api.c``
+     - These indivisible operations mutate two separate scheduler-keyed trees
+       under different retained locks. Rust chooses dequeue, refresh, sorted
+       insertion, clone, publication, and deboost timing.
+     - priority-chain requeue, deterministic chain exit, ownerless requeue,
+       repeated reuse, fault recovery, strict frames, and object audits.
+   * - Encoded-owner reads, top-waiter queries, scheduler priority, and wake
+     - C helper operations over the shared owner cookie, waiter-top queries,
+       ``rt_mutex_adjust_prio()``, and ``wake_up_state()``
+     - Owner decoding and wake delivery retain scheduler and lock side-effect
+       contracts. Rust selects the owner, previous and current top waiter,
+       priority update, and waiter wake state.
+     - two-lock PI propagation, ownerless termination, concurrent workers,
+       PREEMPT_RT lockdep, KCSAN, and linked-layout audits.
+   * - Maximum-depth value and one-shot diagnostic print
+     - C ``max_lock_depth`` read and ``pr_warn()`` helper in
+       ``kernel/locking/rtmutex_api.c``
+     - The sysctl value and printk delivery retain existing kernel
+       configuration and diagnostics. Rust owns depth accounting, reporting
+       the captured top task, and the ``-EDEADLK`` decision.
+     - full-chain deadlock fixture, stage-count assertions, strict prototypes,
+       checkpatch, and production no-test-control builds.
+   * - KUnit-only transition bridge, stage counters, and injected failure
+     - C and Rust symbols guarded by
+       ``CONFIG_RTMUTEX_PI_CHAIN_STATE_KUNIT_TEST``
+     - The bridge selects only the direct production transition for a
+       deterministic fixture; stage counters and one-shot failure control
+       observe or steer an existing safe early-exit path. None replaces a
+       production entry or exists in Production or fallback formal builds.
+     - failure recovery, chain exit, deadlock cleanup, control-symbol checks,
+       production symbol-absence checks, ABI probes, and negative gates.
+   * - Unexported visibility, complete fallback, C-only bodies, and call contexts
+     - C inverse-configuration body in ``kernel/locking/rtmutex.c`` and
+       ordinary internal linkage in both implementations
+     - The transition remains internal and has no export metadata. Complete C
+       fallback and independent C-only builds retain the exact baseline body.
+       Native callers directly reach Rust from the API object and all three
+       PREEMPT_RT compilation contexts.
+     - eight formal and four auxiliary builds, object audit across both
+       implementations, helper/adapter audit, linked disassembly, 48
+       external-module probes, and seven negative package gates.
+
+Risk: A layout or owner-decoding defect can redirect the chain to the wrong
+lock or wake a stale waiter. A lock-order defect can sleep while holding
+``pi_lock``, retain IRQ-disabled state, or deadlock against the ordinary
+wait-lock/``pi_lock`` order. A requeue or publication defect can corrupt
+either waiter tree, publish priority before the owner PI tree is stable, miss
+a top-waiter change, or drop a task reference while another step still owns
+it. A boundary defect can retain a C production tail-call adapter, let a
+helper choose retry or requeue policy, expose the entry, helper, or controls,
+drop the complete C fallback, or make Native and C-only behavior diverge.
+
+Exit condition: Remove a retained row only when Rust can own its named layout,
+primitive, lock, tree operation, scheduler effect, or diagnostic without
+changing its ABI, lock order, reference lifetime, or publication semantics.
+The package exits only when Native, KASAN Native, KCSAN, PREEMPT_RT with
+lockdep, and Production Rust objects directly define the transition; Native
+and Production C objects retain exactly 31 justified helpers; the three
+PREEMPT_RT C contexts define no duplicate body; Fallback, non-direct KASAN,
+and C-only retain the complete baseline C body; and the eight formal and four
+auxiliary builds, focused and failure matrices, adjacent regression, startup,
+object, disassembly, strict-frame, external-module, lint, documentation, and
+seven negative gates pass.
+
 Native qspinlock slow-path state
 --------------------------------
 
