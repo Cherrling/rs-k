@@ -415,6 +415,8 @@ mod alarmtimer_state;
 mod clocksource_watchdog_state;
 #[cfg(CONFIG_RUST_CLOCKSOURCE_SUSPEND_STATE)]
 mod clocksource_suspend_state;
+#[cfg(CONFIG_RUST_TIMECOUNTER_STATE)]
+mod timecounter_state;
 #[cfg(CONFIG_RUST_CLOCKEVENT_STATE)]
 mod clockevent_state;
 #[cfg(CONFIG_RUST_TICK_BROADCAST_STATE)]

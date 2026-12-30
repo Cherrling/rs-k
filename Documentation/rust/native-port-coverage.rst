@@ -17761,6 +17761,78 @@ concurrency, adjacent, startup, strict-frame, object, disassembly,
 external-module ABI, negative-gate, lint, documentation, and package checks
 pass.
 
+Native timecounter state
+------------------------
+
+Status: ``migrated``.
+
+Evidence: :doc:`native-wave8-timecounter-state`.
+
+Rust directly defines ``timecounter_init()``, ``timecounter_read()``, and
+``timecounter_read_delta()`` in ``rust/kernel/timecounter_state.rs``. Rust
+owns callback order, wrapped cycle-delta calculation, mask selection,
+fractional carry, state publication, nanosecond accumulation, and
+test-only failure rollback. C retains the public cyclecounter and timecounter
+layouts, callback ABI, field projections, inline conversion and adjustment
+helpers, GPL export metadata, and complete Fallback and C-only
+implementations. The package retains 14 narrow helpers and four Native-only
+Rust KUnit controls.
+
+``CONFIG_RUST_TIMECOUNTER_STATE`` depends on ``RUST`` and defaults to enabled.
+Native, KASAN Native, KCSAN, PREEMPT_RT with lockdep, Production, and adjacent
+Rust objects define all three entries and reference exactly 14 helpers.
+Fallback, non-direct KASAN, Fallback-test, and KASAN-test compile the complete
+C state machine with no package helper, direct Rust entry, or Rust control.
+C-only and C-only-test disable Rust and compile that same implementation
+directly. All three C entry definitions remain present in Fallback and C-only
+objects.
+
+``timecounter_init`` and ``timecounter_read`` retain their GPL-only export
+class. The internal ``timecounter_read_delta`` entry, all 14 helpers, and all
+test controls are unexported. Native, Fallback, C-only, and Production expose
+the same selected callable symbol set. No C public entry tail-calls a private
+Rust implementation.
+
+Focused tests cover initialization and monotonic reads, forward wrap,
+full-width masks, high shifts, fractional carry, parity with retained inline
+conversion and adjustment helpers, the internal state entry, three Native
+failure injections with rollback recovery, and four-worker SMP4 concurrency.
+Adjacent tests cover ``clocksource_suspend_state``,
+``clocksource_watchdog_state``, ``timekeeping-write-state``,
+``clockevent-state``, ``tick_device_state``, and ``ntp_frequency_state`` in
+Native and real PREEMPT_RT configurations.
+
+The final matrices passed 13 ``LLVM=1 W=1`` roles with zero compiler
+diagnostics; 18 focused starts selecting 108 cases with 99 passes, nine
+expected SMP1 skips, and no failures; 24 adjacent starts selecting 192 cases
+with 186 passes, six expected SMP1 skips, and no failures; and 16
+startup-only SMP1/SMP4 boots with only the expected missing-root panic.
+Object, disassembly, helper/adapter, export, external-module ABI, and
+strict-frame audits prove direct Rust ownership, the exact 14-helper
+boundary, complete Fallback and C-only implementations, both public GPL-only
+classes, the unexported internal entry, and unchanged public layouts and
+inline APIs.
+
+Risk: A callback, ownership, or publication defect can read the wrong hardware
+cycle, let concurrent callers overwrite another caller's anchor, publish a
+partial fraction or anchor, wrap a full-width counter incorrectly, or return a
+value inconsistent with the public inline conversion and adjustment APIs. A
+rollback defect can leave a failed initialization or read partly published.
+An export defect can expose the internal entry, a helper, or a test control,
+change either GPL-only export class, or let Native and Fallback behavior
+diverge.
+
+Exit condition: Remove a retained boundary only when Rust can own its named
+layout, field, callback ABI, cycle conversion, inline observation contract,
+lock rule, or export metadata without changing public layout, callback and
+pointer lifetime, serialization ownership, arithmetic result, publication
+order, rollback result, or export class. The package exits only after all
+three entries are direct Rust definitions, C retains exactly 14 narrow helpers
+and no selected body in direct roles, complete Fallback and C-only
+implementations remain, and all build, focused, failure, concurrency,
+adjacent, startup, strict-frame, object, disassembly, external-module ABI,
+negative-gate, lint, documentation, and package checks pass.
+
 Pending inventory
 -----------------
 

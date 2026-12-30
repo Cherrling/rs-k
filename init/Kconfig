@@ -7599,6 +7599,22 @@ config RUST_CLOCKSOURCE_SUSPEND_STATE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_TIMECOUNTER_STATE
+	bool "Rust implementation of timecounter state"
+	depends on RUST
+	default y
+	help
+	  Use Rust to directly define timecounter initialization, cycle-counter
+	  read transactions, wrapped delta calculation, fractional-nanosecond
+	  conversion, state publication, and injected-failure rollback.
+
+	  Cyclecounter and timecounter layouts, hardware read callbacks, inline
+	  public conversion and adjustment APIs, GPL export metadata, and the
+	  complete fallback remain in C.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_CLOCKEVENT_STATE
 	bool "Rust implementation of clock event state"
 	depends on RUST && GENERIC_CLOCKEVENTS

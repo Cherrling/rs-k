@@ -5489,6 +5489,19 @@ rust_unexported_symbols += \
 	rust_clocksource_suspend_state_test_failure_count \
 	rust_clocksource_suspend_state_test_count
 
+# Preserve the GPL-only export classes of the Rust-defined timecounter entries.
+rust_c_gpl_exports += \
+	timecounter_init \
+	timecounter_read
+
+# Keep the internal timecounter state entry and KUnit controls unexported.
+rust_unexported_symbols += \
+	timecounter_read_delta \
+	rust_timecounter_state_test_reset \
+	rust_timecounter_state_test_fail_next \
+	rust_timecounter_state_test_failure_count \
+	rust_timecounter_state_test_count
+
 rust_exports = $(NM) -p --defined-only $(1) | awk '$$2~/(T|R|D|B)/ && $$3!~/__(pfx|cfi|odr_asan)/ { printf $(2),$$3 }'
 rust_auto_export_skip := $(rust_non_gpl_exports) $(rust_c_gpl_exports) \
 	$(rust_unexported_symbols)

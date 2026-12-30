@@ -235,8 +235,11 @@ Stage C: time, timers, and clocks
    * - ``clocksource-suspend-state``
      - Non-stop clocksource selection, timing snapshot, and suspend/resume order
      - Complete
+   * - ``timecounter-state``
+     - Cycle-counter initialization, wrapped reads, conversion, and state publication
+     - Complete
    * - ``timer-wheel-enqueue-state``
-     - Frozen Wave 7 timer-wheel state; replacement slot remains open
+     - Frozen Wave 7 timer-wheel state; rejected before code changes
      - Rejected
 
 The Stage C1 pre-change audit rejected the fixed
@@ -307,8 +310,18 @@ non-lockless phase rules, and complete Fallback and C-only implementations.
 The package adds 23 narrow helpers while leaving frozen clocksource-watchdog,
 clock-event, tick-device, timekeeping, NTP, and namespace state unchanged.
 The package is complete.
-The remaining rejected Stage C replacement position must be filled by one
-independently audited package before the Stage C gate.
+
+The Stage C6 pre-change audit accepted ``timecounter-state`` as the closed
+initialization and read-publication state in ``kernel/time/timecounter.c``.
+Rust directly defines initialization, the internal cycle-read transaction, and
+the public nanosecond reader. It owns callback order, wrapped cycle-delta
+calculation, mask selection, fractional carry, state publication, nanosecond
+accumulation, and test-only failure rollback. C retains the public
+cyclecounter and timecounter layouts, callback ABI, field projections, inline
+conversion and adjustment APIs, GPL-only export metadata, and complete
+Fallback and C-only implementations. The package adds 14 narrow helpers while
+leaving frozen clocksource, timekeeping, tick-device, clock-event, NTP, and
+namespace state unchanged.
 
 Stage D: IRQ, softirq, and deferred execution
 ---------------------------------------------
@@ -596,13 +609,10 @@ All package, stage, and final-report commits must be ancestors of both
 ``master`` and ``rs``.
 
 The mandatory Wave 8 objective is pending. Stages A and B and their integrated
-gates are complete; Stage C is in progress with ``posix-clock-state``,
-``tick-device-state``, ``ntp-frequency-state``, and
-``time-namespace-state`` complete and
-``clocksource-suspend-state`` accepted as the first replacement.
-Its
-``hrtimer-schedule-state`` and ``timer-wheel-enqueue-state`` rows are rejected
-and retain replacement positions. One replacement remains to be audited and
-completed before the Stage C gate. The optional sequence
-is pending.
+gates are complete. All six qualified Stage C packages are complete:
+``posix-clock-state``, ``tick-device-state``, ``ntp-frequency-state``,
+``time-namespace-state``, ``clocksource-suspend-state``, and
+``timecounter-state``. Its ``hrtimer-schedule-state`` and
+``timer-wheel-enqueue-state`` rows remain rejected historical candidates. The
+integrated Stage C gate is pending. The optional sequence is pending.
 The first accepted package is ``dmabuf-buffer-lifecycle-state``.

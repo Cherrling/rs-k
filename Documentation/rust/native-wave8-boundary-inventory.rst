@@ -2065,3 +2065,103 @@ Rust objects directly define all seven entries; their C objects retain exactly
 implementations remain; and all build, focused, failure, concurrency,
 adjacent, startup, strict-frame, object, disassembly, external-module ABI,
 seven negative-gate, lint, documentation, and package gates pass.
+
+Native timecounter state
+------------------------
+
+:doc:`native-wave8-timecounter-state` directly defines
+``timecounter_init()``, ``timecounter_read()``, and
+``timecounter_read_delta()`` in Rust. Rust owns callback order, wrapped
+cycle-delta calculation, mask selection, fractional carry, state publication,
+nanosecond accumulation, and rollback at injected failure points. C retains
+public layouts, the callback ABI, field projections, inline observation and
+adjustment APIs, export metadata, and complete Fallback and C-only bodies.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - ``struct cyclecounter`` and ``struct timecounter`` layouts and fields
+     - ``include/linux/timecounter.h`` and projection helpers in
+       ``kernel/time/timecounter.c``
+     - Both structures cross drivers, timekeeping users, and external modules.
+       Their field offsets, callback pointer, and wrapping widths are public
+       C ABI. Rust owns every state decision over those fields and projects
+       them only through narrow helpers.
+     - layout and generic-API ABI probes, object audit, strict frames,
+       disassembly, and direct/fallback parity cases.
+   * - Hardware cycle-counter read callback and callback ABI
+     - ``struct cyclecounter::read`` invoked through a retained C helper
+     - The callback reaches clocksource, PTP, CAN, and companion drivers. The
+       callback pointer and its result belong to the driver; Rust owns when
+       the callback runs during initialization and each read transaction and
+       how that result advances or rolls back timecounter state.
+     - callback counts, monotonic reads, failure recovery, SMP4 worker
+       sequences, KASAN, KCSAN, PREEMPT_RT lockdep, and disassembly.
+   * - Cycle mask, multiplier, shift, and wrapping arithmetic contract
+     - C field projections plus Rust fixed-width arithmetic
+     - The numeric fields are public user-supplied layout data. Rust owns
+       unsigned wrapped subtraction, scaled addition, shift, fractional mask,
+       publication, and result ordering.
+     - forward wrap, full-width mask, high shift, carry-boundary,
+       C/Rust inline-parity, KASAN Native, KCSAN, and RT cases.
+   * - Public inline conversion and adjustment APIs
+     - ``cyclecounter_cyc2ns()``, ``cc_cyc2ns_backwards()``,
+       ``timecounter_cyc2time()``, and ``timecounter_adjtime()`` in
+       ``include/linux/timecounter.h``
+     - External modules compile these header-only functions directly. Moving
+       them would change the public ABI. Rust state must stay observation- and
+       publication-compatible with their defined contracts, while callers
+       retain ownership of adjustment.
+     - both-license layout/inline compilation, C/Rust parity cases,
+       no-hidden-lock SMP4 run, and external-module ABI probes.
+   * - GPL-only export metadata
+     - Existing ``EXPORT_SYMBOL_GPL(timecounter_init)`` and
+       ``EXPORT_SYMBOL_GPL(timecounter_read)`` sites in
+       ``kernel/time/timecounter.c``
+     - Export class is external-module ABI and must remain GPL-only even when
+       Rust directly defines the bodies. Export metadata stays in C so it is
+       independent of automatic Rust export generation.
+     - GPL/proprietary probes, symvers and metadata inspection, object
+       disassembly, and wrong-export negative gate.
+   * - Complete inverse C implementation, C-only build, and internal entry
+     - Guarded original bodies in ``kernel/time/timecounter.c``
+     - Disabling the package or Rust must build and run the complete original
+       state machine independently. The internal C read transaction remains a
+       distinct noinline body so all named entries survive optimization.
+     - Fallback/C-only/test builds, equal entry ownership and nonempty
+       disassembly, focused cases, helper/adapter audit, and internal-entry
+       negative gates.
+   * - KUnit fixture, three failure injections, and observation seams
+     - C fixture and callback wrappers in
+       ``kernel/time/timecounter.c``; Native-only Rust atomics and snapshots
+       in ``rust/kernel/timecounter_state.rs``
+     - Fault ordering, complete snapshot recovery, and stage counts must not
+       enter Production, Fallback without tests, C-only without tests, or
+       non-test roles. The four-worker case uses only a task-owned fixture and
+       the caller-owned raw spinlock.
+     - six focused cases, seven exact selectors, SMP1/SMP4 roles, test-object
+       presence audit, symbol leakage checks, and KASAN/KCSAN/RT runs.
+
+Risk: A field, callback, or publication defect can observe an uninitialized
+cycle, publish a partial fraction before its anchor, lose a carry across
+reads, apply the wrong mask or shift, or let concurrent callers overwrite
+another caller's state. A rollback defect can leave a failed initialization or
+read partly visible. An ABI or export defect can change the public inline
+observation contract, expose the internal entry or helper, change either
+GPL-only class, or let direct Rust and Fallback behavior diverge.
+
+Exit condition: Remove a retained row only when Rust can own its named layout,
+field, callback ABI, cycle math, inline observation contract, lock rule, or
+export metadata without changing public layout, callback and pointer
+lifetime, serialization ownership, arithmetic result, publication order,
+rollback result, or export class. The package exits only when Native, KASAN
+Native, KCSAN, PREEMPT_RT with RT lockdep, Production, and adjacent Rust
+objects directly define all three entries; their C objects retain exactly 14
+narrow helpers and no selected body; complete original Fallback and C-only
+implementations remain; and all build, focused, failure, concurrency,
+adjacent, startup, strict-frame, object, disassembly, external-module ABI,
+seven negative-gate, lint, documentation, and package gates pass.
