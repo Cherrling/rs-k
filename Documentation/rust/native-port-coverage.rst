@@ -17540,6 +17540,83 @@ Native timer tick-device state
   external-module ABI, negative-gate, lint, documentation, and package checks
   pass.
 
+Native NTP frequency and phase state
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-wave8-ntp-frequency-state`.
+
+  Rust directly defines ``ntp_clear()``, ``ntp_tick_length()``,
+  ``ntp_get_skew_delta()``, ``ntp_drain_skew()``, ``ntp_get_next_leap()``,
+  ``second_overflow()``, ``ntp_notify_cmos_timer()``, ``ntp_adjtimex()``,
+  ``ntp_init()``, ``ntp_tick_adj_setup()``, ``sync_hw_clock()``, and
+  ``sync_timer_callback()`` in ``rust/kernel/ntp_frequency_state.rs``. Rust
+  owns state clearing and reset publication, frequency recalculation, PLL/FLL
+  offset selection, linear and exponential skew draining, opposing-offset
+  settlement, leap transition and error growth, timex application and
+  response formatting, RTC-window selection, retry and periodic expiry,
+  timer/work ordering, boot initialization, and boot-parameter scaling and
+  rollback. C retains the shared NTP/timex/audit/callback layouts, live
+  storage, NTP and real-time reads, frozen hrtimer and workqueue primitives,
+  persistent-clock and RTC-class boundaries, audit and parser helpers,
+  diagnostics, the reviewed unowned status observation, and complete
+  fallback, C-only, and ``NTP_PPS`` implementations. The package adds 21
+  narrow helpers and four Native-only Rust KUnit controls.
+
+  ``CONFIG_RUST_NTP_FREQUENCY_STATE`` depends on ``RUST``,
+  ``RUST_HRTIMER_ENTRY``, ``!NTP_PPS``, and
+  ``GENERIC_CMOS_UPDATE || RTC_SYSTOHC``, and defaults to enabled. Native,
+  KASAN Native, KCSAN, PREEMPT_RT with lockdep, Production, and adjacent Rust
+  objects directly define all 12 entries; their C objects retain exactly 21
+  helpers and no selected body. Fallback, non-direct KASAN, Fallback-test, and
+  KASAN-test retain the complete original C implementation with no package
+  helper, Rust entry, or Rust control. C-only builds that implementation with
+  Rust disabled. A ``CONFIG_NTP_PPS`` fallback separately retains the original
+  C package, unexported ``__hardpps()`` state, and ordinary exported
+  ``hardpps()`` wrapper.
+
+  All 12 selected entries are unexported. The PPS fallback preserves the
+  original ordinary ``hardpps()`` export and GPL-only calling contract. No C
+  public entry tail-calls a private Rust implementation.
+
+  Focused tests cover frequency recalculation and skew drains, timex
+  application and leap transitions, RTC window and retry policy,
+  boot-parameter parse failure and rollback, Native-only persistent-clock and
+  RTC failure recovery, and four-worker SMP4 concurrency. Adjacent tests cover
+  ``timekeeping_read_state``, ``posix-timer-clock-state``,
+  ``posix_cpu_timer_state``, ``tick_device_state``, ``timerfd_state``, and
+  ``clockevent-state`` in Native and real PREEMPT_RT roles.
+
+  The final matrices passed 14 ``LLVM=1 W=1`` roles with zero diagnostics; 14
+  focused starts selecting 78 cases with 71 passes, seven expected SMP1 skips,
+  and no failures; 24 adjacent starts selecting 236 cases with 234 passes,
+  two expected skips, and no failures; and 16 startup-only SMP1/SMP4 boots
+  with only the expected missing-root panic. Object and disassembly audits,
+  26 helper/adapter checks, 62 external-module probes, and 46 strict-frame
+  objects prove direct Rust ownership, exact helper retention, complete
+  inverse bodies, unexported selected entries, and the retained PPS export
+  class. The package document records all lint, documentation, negative-gate,
+  and package evidence.
+
+  Risk: An arithmetic or transition defect can publish the wrong frequency,
+  lose an independent adjustment, corrupt leap or error state, or leave a
+  partially applied timex request. A callback-order defect can queue work
+  while the timer is still outstanding, republish a timer before the current
+  attempt completes, or lose a retry after a hardware failure. A hardware
+  boundary defect can change persistent/RTC fallback order, local-time
+  adjustment, retry interval, or device-open lifetime. A test-fixture scope
+  defect can let a real callback consume fake NTP state.
+
+  Exit condition: Remove a retained boundary only when Rust can own its named
+  layout, live storage, clock read, hrtimer or workqueue primitive, hardware
+  boundary, audit or parser ABI, diagnostic, reviewed observation, or export
+  contract without changing lock or publication order, callback lifetime or
+  result, hardware fallback semantics, or public export class. The package
+  exits only after all selected entries are direct Rust definitions, C retains
+  exactly 21 narrow helpers and no selected body, complete fallback, C-only,
+  and PPS implementations remain, and all build, focused, failure, adjacent,
+  startup, strict-frame, object, disassembly, external-module ABI, negative
+  gate, lint, documentation, and package checks pass.
+
 Pending inventory
 -----------------
 

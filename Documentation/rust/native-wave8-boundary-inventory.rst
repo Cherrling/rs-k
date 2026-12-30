@@ -1697,3 +1697,128 @@ C-only implementations remain; and all builds, focused and failure matrices,
 adjacent regression, startup, object and disassembly ownership, strict-frame,
 external-module ABI, seven negative gates, lint, documentation, and package
 gates pass.
+
+Native NTP frequency and phase state
+------------------------------------
+
+:doc:`native-wave8-ntp-frequency-state` directly defines all 12 non-PPS NTP
+core entries in Rust. Rust owns frequency and phase calculations, offset and
+``adjtime()`` draining, leap and error state, timex application and response
+publication, RTC synchronization callback ordering and retry, boot
+initialization, and permanent tick-adjustment rollback. C retains shared
+layouts and storage, clock reads, hrtimer and workqueue primitives, persistent
+clock and RTC hardware boundaries, audit and parser helpers, diagnostics, the
+reviewed unowned status observation, export metadata, and complete fallback,
+C-only, and ``NTP_PPS`` bodies.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - NTP, timex, audit, timekeeper, hrtimer, workqueue, RTC, and timezone
+       layouts
+     - C public headers, ``include/linux/ntp-frequency-state-rust.h``,
+       ``kernel/time/ntp.c``, and ``kernel/time/timekeeper_internal.h``
+     - The layouts carry per-timekeeper storage, callback signatures, field
+       offsets, status and mode constants, work and timer objects, hardware
+       arguments, and the public timekeeper ABI. Rust projects the layouts
+       without defining parallel public storage.
+     - object layouts, disassembly, strict frames, external-module layout
+       probes, KASAN Native, KCSAN, and PREEMPT_RT builds.
+   * - Per-timekeeper NTP array and static synchronization object storage
+     - C ``tk_ntp_data``, ``ntp_frequency_state_sync``, and the two live-data
+       projection helpers in ``kernel/time/ntp.c``
+     - Array addressing, fixed initialization, and static callback-object
+       lifetime remain with C storage. Rust owns every state-value
+       transition, success and rollback publication, and the choice of live
+       or task-owned fixture projection.
+     - focused frequency, timex, parse-recovery, sync-recovery, and
+       four-worker cases; object ownership; KASAN Native; KCSAN; and strict
+       frames.
+   * - Hrtimer and workqueue initialization, queued inspection, cancellation,
+       start, and queuing primitives
+     - C helpers over the static synchronization hrtimer and work item in
+       ``kernel/time/ntp.c``
+     - The timer and work objects cross frozen hrtimer and workqueue
+       lifetimes. Rust owns timer/work ordering, cancelled-versus-queued
+       decisions, the callback result, and whether to rearm or hand off.
+     - sync policy, persistent/RTC failure recovery, SMP4 workers, KCSAN,
+       PREEMPT_RT lockdep, linked disassembly, and helper-stage counts.
+   * - NTP and real-time reads, tick length, local persistent policy,
+       timezone, persistent update, and RTC-class open/time/close boundary
+     - C timekeeper, tick, persistent-clock, timezone, and RTC-class helpers
+       in ``kernel/time/ntp.c``
+     - These operations cross retained timekeeping and hardware contracts.
+       Rust owns window membership, local-time adjustment, persistent-clock
+       first attempt, ``ENODEV`` handoff, RTC retry, and expiry selection.
+     - timex, sync-policy, Native hardware-failure recovery, startup,
+       external-module generic API probes, KCSAN, and PREEMPT_RT.
+   * - Audit field setters, command-line signed-64-bit parser, reviewed
+       unowned status observation, and original leap diagnostics
+     - C audit, parser, status, and logging helpers in
+       ``kernel/time/ntp.c``
+     - Audit layout, parser ABI, the one existing lockless observation, and
+       exact diagnostic output belong to their subsystem contracts. Rust owns
+       audit old/new ordering, parse failure rollback, every status decision,
+       and diagnostic selection and timing.
+     - timex and leap, parse failure and recovery, sync policy, helper/adapter
+       audit, SMP4 concurrency, KCSAN, and disassembly.
+   * - Complete inverse C implementation, PPS state, and export metadata
+     - Original guarded C bodies in ``kernel/time/ntp.c``,
+       ``EXPORT_SYMBOL(hardpps)`` in ``kernel/time/timekeeping.c``, and the
+       PPS fallback tree
+     - Disabling the package restores every original C body, including the
+       PPS extension. C-only and ``CONFIG_NTP_PPS`` select that same complete
+       closure. The package adds no selected export and must preserve the
+       ordinary PPS export and GPL-only caller contract.
+     - Native, Fallback, C-only, KASAN, KASAN Native, KCSAN, PREEMPT_RT,
+       Production, test, adjacent, and PPS-fallback builds; all 62 module
+       probes; helper/adapter audit; and seven negative gates.
+   * - KUnit-only fixture identity, callback seams, failure injection, and
+       task-owned IRQ guard
+     - C fixture and callback controls in ``kernel/time/ntp.c``; four Rust
+       atomic controls in ``rust/kernel/ntp_frequency_state.rs``; owner and
+       cleanup guard in ``lib/tests/test_ntp_frequency_state.c``
+     - Deterministic failure and stage observation must not leak into
+       Production, Fallback without tests, C-only, or PPS fallback. The fake
+       context is visible only to registered KUnit tasks while local
+       interrupts are disabled and is detach-restored on every completion,
+       assertion failure, and action cleanup.
+     - seven exact selectors, SMP1/SMP4 focused matrix, KASAN/KCSAN/RT focused
+       roles, object absence outside test roles, and unexported-symbol audits.
+   * - Frozen timekeeping, hrtimer, tick-device, time namespace, and PPS state
+       outside this package
+     - Existing Wave 8 and Wave 5--7 direct Rust implementations plus the
+       retained PPS callback edge
+     - The package calls frozen production entries and does not edit their
+       layouts, policy, rollback, exports, or helper contracts. Time namespace
+       remains the next independent Stage C candidate; PPS remains a complete
+       C fallback boundary.
+     - frozen-path change audit, 24-start adjacent matrix, PREEMPT_RT
+       lockdep, KCSAN, KASAN Native, PPS-fallback ABI, and startup boots.
+
+Risk: A frequency, offset, error, leap, or timex defect can publish the wrong
+tick length or response, lose an independent adjustment, corrupt a pending
+leap transition, or leave a partially applied request. A callback-order defect
+can queue work while the timer remains outstanding, republish a timer before
+the current attempt finishes, or lose a retry after persistent-clock or RTC
+failure. A hardware-boundary defect can reverse fallback order, apply the
+wrong local timezone offset, misuse the persistent/RTC result, or extend a
+device-open lifetime. A fixture defect can let real callbacks observe fake
+NTP state.
+
+Exit condition: Remove a retained row only when Rust can own its named layout,
+storage, clock read, hrtimer or workqueue primitive, persistent-clock or RTC
+boundary, audit or parser ABI, reviewed observation, diagnostic, PPS policy,
+or export contract without changing lock and publication order, callback
+lifetime or result, hardware fallback semantics, or public export class. The
+package exits only when Native, KASAN Native, KCSAN, PREEMPT_RT with lockdep,
+Production, and adjacent Rust objects directly define all 12 entries; their C
+objects retain exactly 21 helpers and no selected body; complete original
+Fallback, C-only, and PPS implementations remain; and all builds, focused and
+failure matrices, adjacent regression, startup, object and disassembly
+ownership, strict-frame, external-module ABI, seven negative gates, lint,
+documentation, and package gates pass.

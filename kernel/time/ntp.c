@@ -17,12 +17,16 @@
 #include <linux/mm.h>
 #include <linux/module.h>
 #include <linux/rtc.h>
+#include <linux/string.h>
 #include <linux/audit.h>
 #include <linux/timekeeper_internal.h>
 
 #include "ntp_internal.h"
+#include <linux/ntp-frequency-state-rust.h>
 #include "timekeeping_internal.h"
 
+#if !defined(CONFIG_RUST_NTP_FREQUENCY_STATE) && \
+	!defined(CONFIG_NTP_FREQUENCY_STATE_KUNIT_TEST)
 /**
  * struct ntp_data - Structure holding all NTP related state
  * @tick_usec:		USER_HZ period in microseconds
@@ -96,6 +100,7 @@ struct ntp_data {
 	long			pps_errcnt;
 #endif
 };
+#endif /* !CONFIG_RUST_NTP_FREQUENCY_STATE */
 
 static struct ntp_data tk_ntp_data[TIMEKEEPERS_MAX] = {
 	[ 0 ... TIMEKEEPERS_MAX - 1 ] = {
@@ -118,6 +123,7 @@ static struct ntp_data tk_ntp_data[TIMEKEEPERS_MAX] = {
 	(((MAX_TICKADJ * NSEC_PER_USEC) << NTP_SCALE_SHIFT) / NTP_INTERVAL_FREQ)
 #define MAX_TAI_OFFSET		100000
 
+#ifndef CONFIG_RUST_NTP_FREQUENCY_STATE
 #ifdef CONFIG_NTP_PPS
 
 /*
@@ -1350,3 +1356,469 @@ void __init ntp_init(void)
 		__ntp_clear(tk_ntp_data + id);
 	ntp_init_cmos_sync();
 }
+#endif /* !CONFIG_RUST_NTP_FREQUENCY_STATE */
+
+#ifdef CONFIG_NTP_FREQUENCY_STATE_KUNIT_TEST
+static struct ntp_data ntp_frequency_state_test_saved;
+
+#ifdef CONFIG_RUST_NTP_FREQUENCY_STATE
+static struct ntp_frequency_state_test_context *
+ntp_frequency_state_test_current_context(void);
+#endif
+
+void ntp_frequency_state_test_save_real(void)
+{
+	memcpy(&ntp_frequency_state_test_saved, &tk_ntp_data[TIMEKEEPER_CORE],
+	       sizeof(ntp_frequency_state_test_saved));
+}
+
+void ntp_frequency_state_test_restore_real(void)
+{
+	memcpy(&tk_ntp_data[TIMEKEEPER_CORE], &ntp_frequency_state_test_saved,
+	       sizeof(ntp_frequency_state_test_saved));
+}
+
+struct ntp_data *ntp_frequency_state_test_data(unsigned int tkid)
+{
+#ifdef CONFIG_RUST_NTP_FREQUENCY_STATE
+	struct ntp_frequency_state_test_context *ctx =
+		ntp_frequency_state_test_current_context();
+
+	if (ctx)
+		return &ctx->data;
+#endif
+	return &tk_ntp_data[tkid];
+}
+
+#ifndef CONFIG_RUST_NTP_FREQUENCY_STATE
+int __init ntp_frequency_state_test_setup(char *str)
+{
+	return ntp_tick_adj_setup(str);
+}
+#endif
+#endif
+
+#if defined(CONFIG_NTP_FREQUENCY_STATE_KUNIT_TEST) && \
+	defined(CONFIG_RUST_NTP_FREQUENCY_STATE)
+static struct ntp_frequency_state_test_context *ntp_frequency_state_test_context;
+
+static struct ntp_frequency_state_test_context *
+ntp_frequency_state_test_current_context(void)
+{
+	struct ntp_frequency_state_test_context *ctx;
+	int owner;
+
+	if (!in_task() || !irqs_disabled())
+		return NULL;
+
+	ctx = smp_load_acquire(
+		&ntp_frequency_state_test_context); // pair publish/unpublish
+	if (!ctx || !READ_ONCE(ctx->active))
+		return NULL;
+
+	for (owner = 0; owner < ARRAY_SIZE(ctx->owners); owner++) {
+		if (READ_ONCE(ctx->owners[owner]) == current)
+			return ctx;
+	}
+
+	return NULL;
+}
+
+bool ntp_frequency_state_test_active(void)
+{
+	return ntp_frequency_state_test_current_context();
+}
+
+void ntp_frequency_state_test_attach(
+	struct ntp_frequency_state_test_context *ctx)
+{
+	raw_spin_lock_init(&ctx->lock);
+	WRITE_ONCE(ctx->active, true);
+	smp_store_release(&ntp_frequency_state_test_context,
+			  ctx); // publish fixture
+}
+
+void ntp_frequency_state_test_detach(
+	struct ntp_frequency_state_test_context *ctx)
+{
+	smp_store_release(&ntp_frequency_state_test_context,
+			  NULL); // retire fixture
+	WRITE_ONCE(ctx->active, false);
+	for (int owner = 0; owner < ARRAY_SIZE(ctx->owners); owner++)
+		WRITE_ONCE(ctx->owners[owner], NULL);
+}
+
+void ntp_frequency_state_test_add_owner(struct task_struct *task)
+{
+	struct ntp_frequency_state_test_context *ctx =
+		ntp_frequency_state_test_context;
+
+	if (!ctx)
+		return;
+
+	for (int owner = 0; owner < ARRAY_SIZE(ctx->owners); owner++) {
+		if (!READ_ONCE(ctx->owners[owner])) {
+			WRITE_ONCE(ctx->owners[owner], task);
+			return;
+		}
+	}
+}
+
+void ntp_frequency_state_test_clear_owner(struct task_struct *task)
+{
+	struct ntp_frequency_state_test_context *ctx =
+		ntp_frequency_state_test_context;
+
+	if (!ctx)
+		return;
+
+	for (int owner = 0; owner < ARRAY_SIZE(ctx->owners); owner++) {
+		if (READ_ONCE(ctx->owners[owner]) == task) {
+			WRITE_ONCE(ctx->owners[owner], NULL);
+			return;
+		}
+	}
+}
+
+void ntp_frequency_state_test_lock(struct ntp_frequency_state_test_context *ctx)
+{
+	raw_spin_lock(&ctx->lock);
+}
+
+void ntp_frequency_state_test_unlock(
+	struct ntp_frequency_state_test_context *ctx)
+{
+	raw_spin_unlock(&ctx->lock);
+}
+#endif
+
+#ifdef CONFIG_RUST_NTP_FREQUENCY_STATE
+static struct ntp_sync_state ntp_frequency_state_sync;
+__setup("ntp_tick_adj=", ntp_tick_adj_setup);
+
+#ifdef CONFIG_GENERIC_CMOS_UPDATE
+int __weak update_persistent_clock64(struct timespec64 now64)
+{
+	return -ENODEV;
+}
+#else
+static inline int update_persistent_clock64(struct timespec64 now64)
+{
+	return -ENODEV;
+}
+#endif
+
+#ifdef CONFIG_RTC_SYSTOHC
+static int update_rtc(struct timespec64 *to_set, unsigned long *offset_nsec)
+{
+	struct rtc_device *rtc;
+	struct rtc_time tm;
+	int err = -ENODEV;
+
+	rtc = rtc_class_open(CONFIG_RTC_SYSTOHC_DEVICE);
+	if (!rtc)
+		return -ENODEV;
+
+	if (!rtc->ops || !rtc->ops->set_time)
+		goto out_close;
+
+	if (*offset_nsec == rtc->set_offset_nsec) {
+		rtc_time64_to_tm(to_set->tv_sec, &tm);
+		err = rtc_set_time(rtc, &tm);
+	} else {
+		*offset_nsec = rtc->set_offset_nsec;
+		err = -EAGAIN;
+	}
+out_close:
+	rtc_class_close(rtc);
+	return err;
+}
+#else
+static inline int update_rtc(struct timespec64 *to_set,
+			     unsigned long *offset_nsec)
+{
+	return -ENODEV;
+}
+#endif
+
+struct ntp_data *rust_helper_ntp_frequency_state_data(unsigned int tkid)
+{
+#ifdef CONFIG_NTP_FREQUENCY_STATE_KUNIT_TEST
+	struct ntp_frequency_state_test_context *ctx =
+		ntp_frequency_state_test_current_context();
+
+	if (ctx)
+		return &ctx->data;
+#endif
+	return &tk_ntp_data[tkid];
+}
+
+static struct ntp_sync_state *ntp_frequency_state_sync_state(void)
+{
+#ifdef CONFIG_NTP_FREQUENCY_STATE_KUNIT_TEST
+	struct ntp_frequency_state_test_context *ctx =
+		ntp_frequency_state_test_current_context();
+
+	if (ctx)
+		return &ctx->sync;
+#endif
+	return &ntp_frequency_state_sync;
+}
+
+struct ntp_sync_state *rust_helper_ntp_frequency_state_sync(void)
+{
+	return ntp_frequency_state_sync_state();
+}
+
+void rust_helper_ntp_frequency_state_init_sync(void)
+{
+	struct ntp_sync_state *state = ntp_frequency_state_sync_state();
+
+#ifdef CONFIG_NTP_FREQUENCY_STATE_KUNIT_TEST
+	if (ntp_frequency_state_test_current_context()) {
+		state->offset_nsec = 0;
+		ntp_frequency_state_test_current_context()->sync_initialized =
+			true;
+		return;
+	}
+#endif
+
+	state->offset_nsec = NSEC_PER_SEC / 2;
+	hrtimer_setup(&state->timer, sync_timer_callback, CLOCK_REALTIME,
+		      HRTIMER_MODE_ABS);
+	INIT_WORK(&state->work, sync_hw_clock);
+}
+
+bool rust_helper_ntp_frequency_state_sync_is_queued(void)
+{
+	struct ntp_sync_state *state = ntp_frequency_state_sync_state();
+
+#ifdef CONFIG_NTP_FREQUENCY_STATE_KUNIT_TEST
+	if (ntp_frequency_state_test_current_context())
+		return READ_ONCE(ntp_frequency_state_test_current_context()
+					 ->timer_queued);
+#endif
+	return hrtimer_is_queued(&state->timer);
+}
+
+void rust_helper_ntp_frequency_state_sync_cancel(void)
+{
+	struct ntp_sync_state *state = ntp_frequency_state_sync_state();
+
+#ifdef CONFIG_NTP_FREQUENCY_STATE_KUNIT_TEST
+	struct ntp_frequency_state_test_context *ctx =
+		ntp_frequency_state_test_current_context();
+
+	if (ctx) {
+		ctx->timer_cancels++;
+		ctx->timer_queued = 0;
+		return;
+	}
+#endif
+	hrtimer_cancel(&state->timer);
+}
+
+void rust_helper_ntp_frequency_state_sync_start(ktime_t expires)
+{
+	struct ntp_sync_state *state = ntp_frequency_state_sync_state();
+
+#ifdef CONFIG_NTP_FREQUENCY_STATE_KUNIT_TEST
+	struct ntp_frequency_state_test_context *ctx =
+		ntp_frequency_state_test_current_context();
+
+	if (ctx) {
+		ctx->timer_starts++;
+		ctx->timer_expiry = expires;
+		ctx->timer_queued = 1;
+		return;
+	}
+#endif
+	hrtimer_start_range_ns(&state->timer, expires, 0, HRTIMER_MODE_ABS);
+}
+
+bool rust_helper_ntp_frequency_state_queue_work(void)
+{
+	struct ntp_sync_state *state = ntp_frequency_state_sync_state();
+
+#ifdef CONFIG_NTP_FREQUENCY_STATE_KUNIT_TEST
+	struct ntp_frequency_state_test_context *ctx =
+		ntp_frequency_state_test_current_context();
+
+	if (ctx) {
+		ctx->work_queues++;
+		return true;
+	}
+#endif
+	return queue_work(system_freezable_power_efficient_wq, &state->work);
+}
+
+long rust_helper_ntp_frequency_state_ntp_seconds(unsigned int tkid)
+{
+#ifdef CONFIG_NTP_FREQUENCY_STATE_KUNIT_TEST
+	struct ntp_frequency_state_test_context *ctx =
+		ntp_frequency_state_test_current_context();
+
+	if (ctx)
+		return ctx->real_seconds;
+#endif
+	return ktime_get_ntp_seconds(tkid);
+}
+
+time64_t rust_helper_ntp_frequency_state_real_seconds(void)
+{
+#ifdef CONFIG_NTP_FREQUENCY_STATE_KUNIT_TEST
+	struct ntp_frequency_state_test_context *ctx =
+		ntp_frequency_state_test_current_context();
+
+	if (ctx)
+		return ctx->real_seconds;
+#endif
+	return ktime_get_real_seconds();
+}
+
+void rust_helper_ntp_frequency_state_real_ts64(struct timespec64 *ts)
+{
+#ifdef CONFIG_NTP_FREQUENCY_STATE_KUNIT_TEST
+	struct ntp_frequency_state_test_context *ctx =
+		ntp_frequency_state_test_current_context();
+
+	if (ctx) {
+		*ts = ctx->now;
+		return;
+	}
+#endif
+	ktime_get_real_ts64(ts);
+}
+
+int rust_helper_ntp_frequency_state_persistent_update(struct timespec64 to_set)
+{
+#ifdef CONFIG_NTP_FREQUENCY_STATE_KUNIT_TEST
+	struct ntp_frequency_state_test_context *ctx =
+		ntp_frequency_state_test_current_context();
+
+	if (ctx) {
+		ctx->persistent_calls++;
+		ctx->persistent_to_set = to_set;
+		return ctx->persistent_result;
+	}
+#endif
+	return update_persistent_clock64(to_set);
+}
+
+int rust_helper_ntp_frequency_state_rtc_update(struct timespec64 *to_set,
+					       unsigned long *offset_nsec)
+{
+#ifdef CONFIG_NTP_FREQUENCY_STATE_KUNIT_TEST
+	struct ntp_frequency_state_test_context *ctx =
+		ntp_frequency_state_test_current_context();
+
+	if (ctx) {
+		ctx->rtc_calls++;
+		ctx->rtc_to_set = *to_set;
+		return ctx->rtc_result;
+	}
+#endif
+	return update_rtc(to_set, offset_nsec);
+}
+
+bool rust_helper_ntp_frequency_state_persistent_is_local(void)
+{
+#ifdef CONFIG_NTP_FREQUENCY_STATE_KUNIT_TEST
+	struct ntp_frequency_state_test_context *ctx =
+		ntp_frequency_state_test_current_context();
+
+	if (ctx)
+		return ctx->persistent_local;
+#endif
+	return persistent_clock_is_local;
+}
+
+long rust_helper_ntp_frequency_state_timezone_seconds(void)
+{
+#ifdef CONFIG_NTP_FREQUENCY_STATE_KUNIT_TEST
+	struct ntp_frequency_state_test_context *ctx =
+		ntp_frequency_state_test_current_context();
+
+	if (ctx)
+		return ctx->timezone_seconds;
+#endif
+	return (long)sys_tz.tz_minuteswest * 60;
+}
+
+long rust_helper_ntp_frequency_state_tick_nsec(void)
+{
+#ifdef CONFIG_NTP_FREQUENCY_STATE_KUNIT_TEST
+	struct ntp_frequency_state_test_context *ctx =
+		ntp_frequency_state_test_current_context();
+
+	if (ctx)
+		return ctx->tick_nsec;
+#endif
+	return TICK_NSEC;
+}
+
+void rust_helper_ntp_frequency_state_audit_old(struct audit_ntp_data *ad,
+					       enum audit_ntp_type type,
+					       long long value)
+{
+	audit_ntp_set_old(ad, type, value);
+}
+
+void rust_helper_ntp_frequency_state_audit_new(struct audit_ntp_data *ad,
+					       enum audit_ntp_type type,
+					       long long value)
+{
+	audit_ntp_set_new(ad, type, value);
+}
+
+int rust_helper_ntp_frequency_state_parse_s64(const char *str, int base,
+					      s64 *res)
+{
+	return kstrtos64(str, base, res);
+}
+
+int rust_helper_ntp_frequency_state_core_status(void)
+{
+#ifdef CONFIG_NTP_FREQUENCY_STATE_KUNIT_TEST
+	struct ntp_frequency_state_test_context *ctx =
+		ntp_frequency_state_test_current_context();
+
+	if (ctx)
+		return READ_ONCE(ctx->data.time_status);
+#endif
+	return READ_ONCE(tk_ntp_data[TIMEKEEPER_CORE].time_status);
+}
+
+void rust_helper_ntp_frequency_state_log_leap_insert(void)
+{
+#ifdef CONFIG_NTP_FREQUENCY_STATE_KUNIT_TEST
+	if (ntp_frequency_state_test_current_context())
+		return;
+#endif
+	pr_notice("Clock: inserting leap second 23:59:60 UTC\n");
+}
+
+void rust_helper_ntp_frequency_state_log_leap_delete(void)
+{
+#ifdef CONFIG_NTP_FREQUENCY_STATE_KUNIT_TEST
+	if (ntp_frequency_state_test_current_context())
+		return;
+#endif
+	pr_notice("Clock: deleting leap second 23:59:59 UTC\n");
+}
+
+#ifdef CONFIG_NTP_FREQUENCY_STATE_KUNIT_TEST
+void ntp_frequency_state_test_run_sync_work(
+	struct ntp_frequency_state_test_context *ctx)
+{
+	sync_hw_clock(&ctx->sync.work);
+}
+
+enum hrtimer_restart ntp_frequency_state_test_run_sync_timer(
+	struct ntp_frequency_state_test_context *ctx)
+{
+	return sync_timer_callback(&ctx->sync.timer);
+}
+#endif
+
+#endif /* CONFIG_RUST_NTP_FREQUENCY_STATE */

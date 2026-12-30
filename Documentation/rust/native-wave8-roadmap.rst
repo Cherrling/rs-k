@@ -228,7 +228,7 @@ Stage C: time, timers, and clocks
      - Complete
    * - ``ntp-frequency-state``
      - NTP frequency, phase, leap, and offset adjustment application state
-     - Pending
+     - Complete
    * - ``time-namespace-state``
      - Time-namespace lifetime and monotonic offset visibility state
      - Pending
@@ -266,6 +266,20 @@ projections, timekeeping and scheduler bridges, diagnostics, GPL export
 metadata, and complete fallback and C-only behavior. The package adds 58
 narrow helpers while leaving frozen clock-event, tick-broadcast, hrtimer, and
 CPU-hotplug boundaries unchanged.
+
+The Stage C3 pre-change audit accepted ``ntp-frequency-state`` as the
+remaining non-PPS NTP core in ``kernel/time/ntp.c``. Rust now directly defines
+all 12 selected entries and owns frequency and phase calculations, offset and
+``adjtime()`` draining, leap and error state, timex mode application and
+response publication, RTC synchronization ordering and retry, boot
+initialization, and permanent tick-adjustment rollback. C retains the shared
+layouts and storage, NTP and real-time reads, hrtimer and workqueue
+primitives, persistent-clock and RTC hardware boundaries, audit and parser
+helpers, diagnostics, reviewed unowned status observation, and complete
+Fallback, C-only, and ``CONFIG_NTP_PPS`` implementations. The package adds 21
+narrow helpers and leaves frozen timekeeping, hrtimer, tick-device, and PPS
+state unchanged. Its 12 entries are unexported; the separate PPS fallback
+retains the original ordinary ``hardpps()`` export.
 
 Stage D: IRQ, softirq, and deferred execution
 ---------------------------------------------
@@ -553,9 +567,10 @@ All package, stage, and final-report commits must be ancestors of both
 ``master`` and ``rs``.
 
 The mandatory Wave 8 objective is pending. Stages A and B and their integrated
-gates are complete; Stage C is in progress with ``posix-clock-state`` and
-``tick-device-state`` complete. Its ``hrtimer-schedule-state`` and
-``timer-wheel-enqueue-state`` rows are rejected and retain two independently
-audited replacement positions. The next planned Stage C candidate to audit is
-``ntp-frequency-state``. The optional sequence is pending.
+gates are complete; Stage C is in progress with ``posix-clock-state``,
+``tick-device-state``, and ``ntp-frequency-state`` complete. Its
+``hrtimer-schedule-state`` and ``timer-wheel-enqueue-state`` rows are rejected
+and retain two independently audited replacement positions. The next planned
+Stage C candidate to audit is ``time-namespace-state``. The optional sequence
+is pending.
 The first accepted package is ``dmabuf-buffer-lifecycle-state``.

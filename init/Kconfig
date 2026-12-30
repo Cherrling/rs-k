@@ -7636,6 +7636,27 @@ config RUST_TICK_DEVICE_STATE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_NTP_FREQUENCY_STATE
+	bool "Rust implementation of NTP frequency and phase state"
+	depends on RUST && !NTP_PPS && RUST_HRTIMER_ENTRY
+	depends on GENERIC_CMOS_UPDATE || RTC_SYSTOHC
+	default y
+	help
+	  Use Rust to directly define NTP frequency, phase, offset, error,
+	  leap-second, entitlement adjustment, RTC synchronization, and boot
+	  initialization state.
+
+	  Rust owns frequency and phase calculations, mode application, drain
+	  and rollback ordering, leap transitions, sync retry policy, and
+	  callback ordering. C retains shared layouts, timekeeper locks and
+	  clocks, hrtimer and workqueue primitives, RTC hardware callbacks,
+	  command-line and audit helpers, diagnostics, and the complete
+	  fallback implementation.
+
+	  The in-kernel PPS consumer remains a complete C fallback. This is
+	  part of the experimental native Rust kernel migration. If unsure,
+	  say Y.
+
 config RUST_TIMEKEEPING_READ_STATE
 	bool "Rust implementation of timekeeping read state"
 	depends on RUST

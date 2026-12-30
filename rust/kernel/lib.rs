@@ -419,6 +419,8 @@ mod clockevent_state;
 mod tick_broadcast_state;
 #[cfg(CONFIG_RUST_TICK_DEVICE_STATE)]
 mod tick_device_state;
+#[cfg(CONFIG_RUST_NTP_FREQUENCY_STATE)]
+mod ntp_frequency_state;
 #[cfg(CONFIG_RUST_TIMEKEEPING_READ_STATE)]
 mod timekeeping_read_state;
 #[cfg(CONFIG_RUST_TIMEKEEPING_WRITE_STATE)]

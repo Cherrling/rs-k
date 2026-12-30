@@ -5434,6 +5434,25 @@ rust_unexported_symbols += \
 	rust_tick_device_state_test_failure_count \
 	rust_tick_device_state_test_count
 
+# Keep all ntp-frequency entries and KUnit controls internal.
+rust_unexported_symbols += \
+	ntp_clear \
+	ntp_tick_length \
+	ntp_get_skew_delta \
+	ntp_drain_skew \
+	ntp_get_next_leap \
+	second_overflow \
+	ntp_notify_cmos_timer \
+	ntp_adjtimex \
+	ntp_init \
+	ntp_tick_adj_setup \
+	sync_hw_clock \
+	sync_timer_callback \
+	rust_ntp_frequency_state_test_reset \
+	rust_ntp_frequency_state_test_fail_next \
+	rust_ntp_frequency_state_test_failure_count \
+	rust_ntp_frequency_state_test_count
+
 rust_exports = $(NM) -p --defined-only $(1) | awk '$$2~/(T|R|D|B)/ && $$3!~/__(pfx|cfi|odr_asan)/ { printf $(2),$$3 }'
 rust_auto_export_skip := $(rust_non_gpl_exports) $(rust_c_gpl_exports) \
 	$(rust_unexported_symbols)
