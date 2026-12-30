@@ -6232,6 +6232,22 @@ config TASKLET_LIFECYCLE_KUNIT_TEST
 
 	  If unsure, say N.
 
+config SOFTIRQ_ACTION_STATE_KUNIT_TEST
+	bool "KUnit test for generic softirq action state" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y && IRQ_FORCED_THREADING && !PREEMPT_RT
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit tests for generic softirq action
+	  registration, raise coalescing, pending snapshot and restart state,
+	  bounded dispatch, preemption repair, context restoration, daemon
+	  handoff, injected failure rollback, and isolated four-worker state.
+
+	  The behavior cases run with either the complete C implementation or
+	  the native Rust implementation selected. Failure injection runs only
+	  with the native Rust implementation.
+
+	  If unsure, say N.
+
 config EVENTPOLL_READY_LIST_KUNIT_TEST
 	bool "KUnit test for eventpoll ready-list state" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y && EPOLL

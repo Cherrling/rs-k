@@ -5372,6 +5372,32 @@ rust_unexported_symbols += \
 	rust_rwsem_wake_state_test_failure_count \
 	rust_rwsem_wake_state_test_fail_next
 
+# Keep generic softirq production entries and KUnit controls unexported.
+rust_unexported_symbols += \
+	open_softirq \
+	__raise_softirq_irqoff \
+	raise_softirq_irqoff \
+	raise_softirq \
+	do_softirq \
+	__do_softirq \
+	handle_softirqs \
+	invoke_softirq \
+	softirq_init \
+	raise_ktimers_thread \
+	run_ksoftirqd \
+	ksoftirqd_should_run \
+	run_ktimerd \
+	ktimerd_should_run \
+	ktimerd_setup \
+	rust_softirq_action_state_test_open \
+	rust_softirq_action_state_test_raise_irqoff \
+	rust_softirq_action_state_test_raise \
+	rust_softirq_action_state_test_do \
+	rust_softirq_action_state_test_handle \
+	rust_softirq_action_state_test_invoke \
+	rust_softirq_action_state_test_run_ksoftirqd \
+	rust_softirq_action_state_test_run_ktimerd
+
 # Keep the native scheduler NOHZ CPU wake entry and KUnit controls internal.
 rust_unexported_symbols += \
 	wake_up_nohz_cpu \

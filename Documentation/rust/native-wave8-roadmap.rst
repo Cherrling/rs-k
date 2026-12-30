@@ -336,7 +336,7 @@ Stage D: IRQ, softirq, and deferred execution
      - Status
    * - ``softirq-action-state``
      - Softirq registration, raise, action selection, and completion state
-     - Pending
+     - Complete
    * - ``irq-descriptor-state``
      - IRQ-descriptor allocation, lookup, teardown, and release state
      - Pending
@@ -352,6 +352,18 @@ Stage D: IRQ, softirq, and deferred execution
    * - ``delayed-work-state``
      - Delayed-work scheduling, timer transfer, queueing, and release state
      - Pending
+
+The Stage D1 pre-change audit accepted ``softirq-action-state`` as the closed
+non-RT generic softirq action-state boundary. Rust directly defines all 15
+registration, pending raise, bounded dispatch, architecture entry, forced
+timer, and daemon entries and owns publication, callback ordering, bounded
+restart, context restoration, failure rollback, and final cleanup. C retains
+the action and per-CPU storage layouts, interrupt and context primitives,
+callback ABI, accounting and tracepoints, architecture stack switching,
+hotplug and daemon registration, complete Fallback, C-only, and PREEMPT_RT
+implementations. The package adds 47 narrow helpers while leaving frozen
+tasklet, IRQ-work, hrtimer, timerqueue, RCU, and other Stage D candidates
+unchanged. The package is complete.
 
 Stage E: remaining scheduler state
 ----------------------------------
@@ -610,13 +622,14 @@ objective. Completion requires the full Wave 8 report to run without
 All package, stage, and final-report commits must be ancestors of both
 ``master`` and ``rs``.
 
-The mandatory Wave 8 objective is pending. Stages A, B, and C and their
-integrated gates are complete. All six qualified Stage C packages are
-complete:
+The mandatory Wave 8 objective is pending at 19/72 packages. Stages A, B, and
+C and their integrated gates are complete. All six qualified Stage C packages
+are complete:
 ``posix-clock-state``, ``tick-device-state``, ``ntp-frequency-state``,
 ``time-namespace-state``, ``clocksource-suspend-state``, and
-``timecounter-state``. Its ``hrtimer-schedule-state`` and
+``timecounter-state``. The Stage D1 package ``softirq-action-state`` is
+complete. Its Stage C historical candidates ``hrtimer-schedule-state`` and
 ``timer-wheel-enqueue-state`` rows remain rejected historical candidates.
-Stage D is next with ``softirq-action-state`` after its pre-change audit. The
-optional sequence is pending. The first accepted package is
+Stage D continues with ``irq-descriptor-state`` after a pre-change audit. The
+optional sequence is pending. The first planned optional package is
 ``dmabuf-buffer-lifecycle-state``.

@@ -13,6 +13,7 @@
 #include <linux/export.h>
 #include <linux/kernel_stat.h>
 #include <linux/interrupt.h>
+#include <linux/softirq-action-state-rust.h>
 #include <linux/tasklet-rust.h>
 #include <linux/init.h>
 #include <linux/local_lock.h>
@@ -74,6 +75,7 @@ const char * const softirq_to_name[NR_SOFTIRQS] = {
  * to the pending events, so lets the scheduler to balance
  * the softirq load for us.
  */
+#ifndef CONFIG_RUST_SOFTIRQ_ACTION_STATE
 static void wakeup_softirqd(void)
 {
 	/* Interrupts are disabled: no need to stop preemption */
@@ -82,6 +84,7 @@ static void wakeup_softirqd(void)
 	if (tsk)
 		wake_up_process(tsk);
 }
+#endif /* !CONFIG_RUST_SOFTIRQ_ACTION_STATE */
 
 #ifdef CONFIG_TRACE_IRQFLAGS
 DEFINE_PER_CPU(int, hardirqs_enabled);
@@ -359,7 +362,7 @@ static inline bool should_wake_ksoftirqd(void)
 	return !this_cpu_read(softirq_ctrl.cnt);
 }
 
-static inline void invoke_softirq(void)
+static noinline void invoke_softirq(void)
 {
 	if (should_wake_ksoftirqd())
 		wakeup_softirqd();
@@ -503,12 +506,13 @@ static inline void ksoftirqd_run_end(void)
 	local_irq_enable();
 }
 
+#ifndef CONFIG_RUST_SOFTIRQ_ACTION_STATE
 static inline bool should_wake_ksoftirqd(void)
 {
 	return true;
 }
 
-static inline void invoke_softirq(void)
+static noinline void invoke_softirq(void)
 {
 	if (!force_irqthreads() || !__this_cpu_read(ksoftirqd)) {
 #ifdef CONFIG_HAVE_IRQ_EXIT_ON_IRQ_STACK
@@ -548,6 +552,7 @@ asmlinkage __visible void do_softirq(void)
 
 	local_irq_restore(flags);
 }
+#endif /* !CONFIG_RUST_SOFTIRQ_ACTION_STATE */
 
 #endif /* !CONFIG_PREEMPT_RT */
 
@@ -600,7 +605,8 @@ static inline bool lockdep_softirq_start(void) { return false; }
 static inline void lockdep_softirq_end(bool in_hardirq) { }
 #endif
 
-static void handle_softirqs(bool ksirqd)
+#ifndef CONFIG_RUST_SOFTIRQ_ACTION_STATE
+static noinline void handle_softirqs(bool ksirqd)
 {
 	unsigned long end = jiffies + MAX_SOFTIRQ_TIME;
 	unsigned long old_flags = current->flags;
@@ -679,6 +685,7 @@ asmlinkage __visible void __softirq_entry __do_softirq(void)
 {
 	handle_softirqs(false);
 }
+#endif /* !CONFIG_RUST_SOFTIRQ_ACTION_STATE */
 
 /**
  * irq_enter_rcu - Enter an interrupt context with RCU watching
@@ -794,6 +801,7 @@ void irq_exit(void)
 /*
  * This function must run with irqs disabled!
  */
+#ifndef CONFIG_RUST_SOFTIRQ_ACTION_STATE
 inline void raise_softirq_irqoff(unsigned int nr)
 {
 	__raise_softirq_irqoff(nr);
@@ -831,6 +839,7 @@ void open_softirq(int nr, void (*action)(void))
 {
 	softirq_vec[nr].action = action;
 }
+#endif /* !CONFIG_RUST_SOFTIRQ_ACTION_STATE */
 
 /*
  * Tasklets
@@ -1246,6 +1255,7 @@ EXPORT_SYMBOL_GPL(tasklet_unlock_wait);
 #endif
 #endif /* !CONFIG_RUST_TASKLET_LIFECYCLE */
 
+#ifndef CONFIG_RUST_SOFTIRQ_ACTION_STATE
 void __init softirq_init(void)
 {
 	int cpu;
@@ -1281,6 +1291,7 @@ static void run_ksoftirqd(unsigned int cpu)
 	}
 	ksoftirqd_run_end();
 }
+#endif /* !CONFIG_RUST_SOFTIRQ_ACTION_STATE */
 
 #ifdef CONFIG_HOTPLUG_CPU
 static int takeover_tasklets(unsigned int cpu)
@@ -1322,6 +1333,7 @@ static struct smp_hotplug_thread softirq_threads = {
 };
 
 #ifdef CONFIG_IRQ_FORCED_THREADING
+#ifndef CONFIG_RUST_SOFTIRQ_ACTION_STATE
 static void ktimerd_setup(unsigned int cpu)
 {
 	/* Above SCHED_NORMAL to handle timers before regular tasks. */
@@ -1353,6 +1365,7 @@ static void run_ktimerd(unsigned int cpu)
 
 	ksoftirqd_run_end();
 }
+#endif /* !CONFIG_RUST_SOFTIRQ_ACTION_STATE */
 
 static struct smp_hotplug_thread timer_thread = {
 	.store			= &ktimerd,
@@ -1362,6 +1375,265 @@ static struct smp_hotplug_thread timer_thread = {
 	.thread_comm		= "ktimers/%u",
 };
 #endif
+
+#ifdef CONFIG_RUST_SOFTIRQ_ACTION_STATE
+
+struct softirq_action *rust_helper_softirq_action_state_action(unsigned int nr)
+{
+	return &softirq_vec[nr];
+}
+
+void rust_helper_softirq_action_state_set_action(unsigned int nr,
+						 void (*action)(void))
+{
+	softirq_vec[nr].action = action;
+}
+
+void rust_helper_softirq_action_state_invoke_action(void (*action)(void))
+{
+	action();
+}
+
+unsigned int rust_helper_softirq_action_state_pending(void)
+{
+	return local_softirq_pending();
+}
+
+void rust_helper_softirq_action_state_set_pending(unsigned int pending)
+{
+	set_softirq_pending(pending);
+}
+
+void rust_helper_softirq_action_state_or_pending(unsigned int pending)
+{
+	or_softirq_pending(pending);
+}
+
+bool rust_helper_softirq_action_state_in_interrupt(void)
+{
+	return in_interrupt();
+}
+
+unsigned long rust_helper_softirq_action_state_irq_save(void)
+{
+	unsigned long flags;
+
+	local_irq_save(flags);
+	return flags;
+}
+
+void rust_helper_softirq_action_state_irq_restore(unsigned long flags)
+{
+	local_irq_restore(flags);
+}
+
+void rust_helper_softirq_action_state_irq_enable(void)
+{
+	local_irq_enable();
+}
+
+void rust_helper_softirq_action_state_irq_disable(void)
+{
+	local_irq_disable();
+}
+
+void rust_helper_softirq_action_state_assert_irqs_disabled(void)
+{
+	lockdep_assert_irqs_disabled();
+}
+
+void rust_helper_softirq_action_state_do_own_stack(void)
+{
+	do_softirq_own_stack();
+}
+
+void rust_helper_softirq_action_state_handle_begin(void)
+{
+	softirq_handle_begin();
+}
+
+void rust_helper_softirq_action_state_handle_end(void)
+{
+	softirq_handle_end();
+}
+
+bool rust_helper_softirq_action_state_lockdep_start(void)
+{
+	return lockdep_softirq_start();
+}
+
+void rust_helper_softirq_action_state_lockdep_end(bool in_hardirq)
+{
+	lockdep_softirq_end(in_hardirq);
+}
+
+void rust_helper_softirq_action_state_account_enter(void)
+{
+	account_softirq_enter(current);
+}
+
+void rust_helper_softirq_action_state_account_exit(void)
+{
+	account_softirq_exit(current);
+}
+
+unsigned long rust_helper_softirq_action_state_current_flags(void)
+{
+	return current->flags;
+}
+
+void rust_helper_softirq_action_state_clear_memalloc(void)
+{
+	current->flags &= ~PF_MEMALLOC;
+}
+
+void rust_helper_softirq_action_state_restore_memalloc(unsigned long flags)
+{
+	current_restore_flags(flags, PF_MEMALLOC);
+}
+
+int rust_helper_softirq_action_state_preempt_count(void)
+{
+	return preempt_count();
+}
+
+void rust_helper_softirq_action_state_set_preempt_count(int count)
+{
+	preempt_count_set(count);
+}
+
+void rust_helper_softirq_action_state_kstat(unsigned int nr)
+{
+	kstat_incr_softirqs_this_cpu(nr);
+}
+
+void rust_helper_softirq_action_state_trace_raise(unsigned int nr)
+{
+	trace_softirq_raise(nr);
+}
+
+void rust_helper_softirq_action_state_trace_entry(unsigned int nr)
+{
+	trace_softirq_entry(nr);
+}
+
+void rust_helper_softirq_action_state_trace_exit(unsigned int nr)
+{
+	trace_softirq_exit(nr);
+}
+
+void rust_helper_softirq_action_state_report_preempt(unsigned int nr,
+						     void (*action)(void),
+						     int previous,
+						     int current_count)
+{
+	pr_err("huh, entered softirq %u %s %p with preempt_count %08x, exited with %08x?\n",
+	       nr, softirq_to_name[nr], action, previous, current_count);
+}
+
+unsigned long rust_helper_softirq_action_state_jiffies(void)
+{
+	return jiffies;
+}
+
+unsigned long rust_helper_softirq_action_state_max_time(void)
+{
+	return MAX_SOFTIRQ_TIME;
+}
+
+bool rust_helper_softirq_action_state_time_before(unsigned long now,
+						  unsigned long end)
+{
+	return time_before(now, end);
+}
+
+bool rust_helper_softirq_action_state_need_resched(void)
+{
+	return need_resched();
+}
+
+void rust_helper_softirq_action_state_rcu_qs(void)
+{
+	rcu_softirq_qs();
+}
+
+bool rust_helper_softirq_action_state_force_irqthreads(void)
+{
+	return force_irqthreads();
+}
+
+struct task_struct *rust_helper_softirq_action_state_ksoftirqd(void)
+{
+	return __this_cpu_read(ksoftirqd);
+}
+
+void rust_helper_softirq_action_state_wake(struct task_struct *task)
+{
+	wake_up_process(task);
+}
+
+void rust_helper_softirq_action_state_run_begin(void)
+{
+	ksoftirqd_run_begin();
+}
+
+void rust_helper_softirq_action_state_run_end(void)
+{
+	ksoftirqd_run_end();
+}
+
+void rust_helper_softirq_action_state_cond_resched(void)
+{
+	cond_resched();
+}
+
+unsigned long rust_helper_softirq_action_state_timer_pending(void)
+{
+	return local_timers_pending_force_th();
+}
+
+void rust_helper_softirq_action_state_timer_set(unsigned long pending)
+{
+	__this_cpu_write(pending_timer_softirq, pending);
+}
+
+void rust_helper_softirq_action_state_timer_or(unsigned long pending)
+{
+	__this_cpu_or(pending_timer_softirq, pending);
+}
+
+void rust_helper_softirq_action_state_ktimerd_fifo(void)
+{
+	sched_set_fifo_low(current);
+}
+
+void rust_helper_softirq_action_state_init_tasklet_queues(void)
+{
+	int cpu;
+
+	for_each_possible_cpu(cpu) {
+		per_cpu(tasklet_vec, cpu).tail =
+			&per_cpu(tasklet_vec, cpu).head;
+		per_cpu(tasklet_hi_vec, cpu).tail =
+			&per_cpu(tasklet_hi_vec, cpu).head;
+	}
+}
+
+struct softirq_action rust_helper_softirq_action_state_tasklet_action(void)
+{
+	return (struct softirq_action){
+		.action = tasklet_action,
+	};
+}
+
+struct softirq_action rust_helper_softirq_action_state_tasklet_hi_action(void)
+{
+	return (struct softirq_action){
+		.action = tasklet_hi_action,
+	};
+}
+
+#endif /* CONFIG_RUST_SOFTIRQ_ACTION_STATE */
 
 static __init int spawn_ksoftirqd(void)
 {

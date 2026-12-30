@@ -2066,6 +2066,140 @@ implementations remain; and all build, focused, failure, concurrency,
 adjacent, startup, strict-frame, object, disassembly, external-module ABI,
 seven negative-gate, lint, documentation, and package gates pass.
 
+Native softirq action state
+---------------------------
+
+:doc:`native-wave8-softirq-action-state` directly defines 15 non-RT generic
+softirq production entries in Rust. Rust owns action publication, pending-bit
+raise and coalescing, bounded ascending dispatch, callback invocation order,
+preemption-count repair, context and flag restoration, restart and wake
+policy, daemon handoff, and injected-failure rollback. C retains the fixed
+action and pending storage, architecture and context primitives, callback
+ABI, accounting and trace events, hotplug registration, complete fallback,
+C-only, and PREEMPT_RT implementations.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - Action table, per-CPU pending bitmap, timer bitmap, and public
+       ``struct softirq_action`` layout
+     - C ``kernel/softirq.c``, architecture per-CPU storage, and projections in
+       ``include/linux/softirq-action-state-rust.h``
+     - The fixed vector table and per-CPU bitmaps cross architecture IRQ
+       entry, hardirq, softirq, daemon threads, and external callback ABIs.
+       Rust owns every selected state transition but projects and updates
+       those retained fields through narrow helpers.
+     - registration, raise coalescing, ascending dispatch, restart, SMP4
+       isolated workers, layout probes, object audits, and strict frames.
+   * - Local IRQ, interrupt context, own-stack, softirq context, lockdep,
+       accounting, task flags, and preemption-count primitives
+     - C interrupt, context, lockdep, accounting, and architecture helpers in
+       ``kernel/softirq.c`` and architecture headers
+     - These primitives encode architecture stack switching, IRQ and BH
+       state, lockdep transitions, and borrowed task context. Rust owns their
+       pairing, ordering, mismatch detection, restoration, and final cleanup.
+     - do/invoke, PF_MEMALLOC, context and lockdep restoration, preempt repair,
+       direct dispatch, startup, KASAN Native, KCSAN, RT lockdep, and
+       disassembly.
+   * - Frozen callback ABI, statistics, tracepoints, diagnostics, scheduler,
+       time-bound, and RCU primitives
+     - C callback tables and retained kstat, trace, diagnostic, jiffies,
+       time-before, need-resched, and RCU helpers
+     - Timer, RCU, network, block, scheduler, hrtimer, and tasklet callbacks
+       retain their existing signature and lifetime. Accounting, tracing,
+       diagnostics, scheduler observation, wrapping time comparison, and RCU
+       reporting remain named cross-subsystem APIs; Rust owns when they run.
+     - callback identity and order, re-raised bits, bounded restart,
+       time/need-resched exits, trace and preempt stages, adjacent suites,
+       KCSAN, and direct-entry disassembly.
+   * - smpboot and CPU-hotplug registration, tasklet initialization, forced
+       timer handoff, daemon slots, wake, and FIFO policy
+     - C ``softirq_vec``, tasklet queue initialization, smp-hotplug tables,
+       ksoftirqd and ktimerd slots, wake, wake-up, FIFO setup, and hotplug
+       takeover code
+     - Thread creation, teardown, CPU hotplug, frozen tasklet action
+       selection, wake-up of live tasks, and scheduling policy are retained
+       lifecycle boundaries. Their callback tables point directly to Rust
+       decision, run, setup, and initialization entries.
+     - daemon state, production daemon observation, timer transfer,
+       forced-thread selector behavior, tasklet lifecycle, IRQ-work, startup
+       SMP1/SMP4, and object/relocation audits.
+   * - Architecture ``__do_softirq()`` stack entry and section contract
+     - C architecture own-stack switch and callers; Rust direct stack-entry
+       body in ``.softirqentry.text``
+     - The architecture helper owns the physical stack switch and calling
+       ABI, while Rust owns the complete callback transaction. The helper
+       calls the published direct Rust symbol and contains no dispatch
+       duplicate.
+     - direct do/invoke cases, x86 disassembly relocation to
+       ``__do_softirq``, section audit, KASAN Native, KCSAN, startup, and
+       external-module ABI.
+   * - Complete inverse non-RT implementation and C-only path
+     - Guarded original C bodies in ``kernel/softirq.c``
+     - Disabling the package or Rust must retain the complete original
+       registration, raise, bounded dispatch, architecture entry, and daemon
+       behavior. Named ``static noinline`` bodies prevent optimization from
+       hiding retained ownership.
+     - Fallback, KASAN Fallback, C-only, Fallback-test, KASAN-test, and
+       C-only-test builds and behavior cases, object ownership, 47-helper
+       absence, disassembly, and negative gates.
+   * - PREEMPT_RT local-lock, preemptible-BH, softirq-flush, and daemon
+       implementation
+     - Original RT branches in ``kernel/softirq.c``
+     - PREEMPT_RT changes IRQ, BH, locking, flush, and thread semantics and is
+       a complete configuration boundary rather than a fallback adapter.
+       The non-RT package and focused test option resolve off, so C retains
+       the complete real-time path with no selected Rust definition.
+     - RT build with lockdep, RT six-suite adjacent matrix at SMP1/SMP4,
+       startup, object/helper absence, no RT C tail-call, and independent
+       RT warnings evidence.
+   * - KUnit fixtures, failure injection, stage observation, and controls
+     - Task-owned C fixture in ``lib/tests/test_softirq_action_state.c`` and
+       eight Native-only Rust controls
+     - Fault points, fake action/pending state, stage counts, and four-worker
+       isolation must not enter Production, Fallback without tests, C-only,
+       RT, or non-test objects. Shared inverse behavior uses only public
+       non-RT entries and restores all per-CPU state.
+     - ten Native cases, exact selectors, three failure points, rollback
+       retry, SMP1/SMP4, Fallback/C-only/KASAN inverse cases, control
+       presence, and export leakage gates.
+   * - Export metadata and external-module ABI
+     - Existing retained IRQ-core ordinary/GPL exports and unexported
+       selected entries in Rust/C object metadata
+     - All 15 selected entries, 47 helpers, and eight controls are unexported.
+       The retained ordinary ``_local_interrupt_save_state()`` and GPL-only
+       ``irq_work_sync()`` APIs stay linkable under their established classes
+       independently of the direct Rust state.
+     - GPL and proprietary external-module probes across Native, Fallback,
+       C-only, and Production; public layout compilation; symvers, runtime
+       metadata, wrong-export gate, and link failure evidence.
+
+Risk: A layout or projection mismatch can corrupt a per-CPU pending bitmap,
+select the wrong callback, or break architecture stack entry. A transition
+defect can drop or duplicate publish work, invoke callbacks in the wrong
+order or context, lose PF_MEMALLOC, skip accounting or lockdep transitions,
+repair an unrelated preemption count, mishandle bounded restarts, wake the
+wrong daemon, or retain partial state after rollback. A configuration or
+ownership defect can choose C over direct Rust through an adapter, expose a
+helper or control, mix RT state into non-RT Rust, lose a complete fallback
+body, or make Native and inverse behavior diverge.
+
+Exit condition: Remove a retained row only when Rust can own its named layout,
+field, callback ABI, stack-switch contract, context primitive, accounting
+transition, registration policy, RT rule, or export metadata without changing
+storage ownership, IRQ/preempt semantics, callback lifetime and order, restart
+and wake behavior, rollback result, or export class. The package exits only
+when direct roles contain all 15 Rust bodies and exactly 47 justified helpers,
+inverse roles retain the complete C implementation with no helper or Rust
+definition leakage, RT retains its independent C path, and all eight formal
+builds, focused and inverse matrices, exact selectors, adjacent suites,
+startup, strict frames, ownership, disassembly, external-module ABI, seven
+negative gates, lint, documentation, and package checks pass.
+
 Native timecounter state
 ------------------------
 

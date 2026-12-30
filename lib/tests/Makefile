@@ -270,6 +270,7 @@ obj-$(CONFIG_PERF_CONTEXT_STATE_KUNIT_TEST) += test_perf_context_state.o
 obj-$(CONFIG_NETDEV_LIFECYCLE_KUNIT_TEST) += netdev_lifecycle_kunit.o
 obj-$(CONFIG_NAPI_LIFECYCLE_KUNIT_TEST) += napi_lifecycle_kunit.o
 obj-$(CONFIG_TASKLET_LIFECYCLE_KUNIT_TEST) += tasklet_lifecycle_kunit.o
+obj-$(CONFIG_SOFTIRQ_ACTION_STATE_KUNIT_TEST) += test_softirq_action_state.o
 obj-$(CONFIG_EVENTPOLL_READY_LIST_KUNIT_TEST) += eventpoll_ready_list_kunit.o
 obj-$(CONFIG_EPOLL_WATCH_STATE_KUNIT_TEST) += epoll_watch_state_kunit.o
 obj-$(CONFIG_USERMODE_HELPER_STATE_KUNIT_TEST) += usermode_helper_state_kunit.o

@@ -4162,6 +4162,23 @@ config RUST_IRQ_WORK_DELIVERY_STATE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_SOFTIRQ_ACTION_STATE
+	bool "Rust implementation of generic softirq action state"
+	depends on RUST && !PREEMPT_RT && IRQ_FORCED_THREADING
+	default y
+	help
+	  Rust directly defines non-RT generic softirq registration, raise,
+	  action selection, bounded dispatch, completion, ksoftirqd, and
+	  forced-thread ktimerd state.
+
+	  Action and pending storage, architecture own-stack switching,
+	  context and lockdep primitives, callbacks, accounting, tracing,
+	  thread registration, and the complete non-RT fallback and RT
+	  implementations remain in C.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_IRQ_DESCRIPTOR_ACTION_STATE
 	bool "Rust implementation of IRQ descriptor action state"
 	depends on RUST

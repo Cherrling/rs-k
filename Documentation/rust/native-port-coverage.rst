@@ -17761,6 +17761,93 @@ concurrency, adjacent, startup, strict-frame, object, disassembly,
 external-module ABI, negative-gate, lint, documentation, and package checks
 pass.
 
+Native softirq action state
+---------------------------
+
+Status: ``migrated``.
+
+Evidence: :doc:`native-wave8-softirq-action-state`.
+
+Rust directly defines 15 non-RT generic softirq production entries in
+``rust/kernel/softirq_action_state.rs``: registration, pending-bit raise,
+non-RT dispatch, architecture stack entry, invocation selection, tasklet
+initialization, forced timer handling, and ksoftirqd/ktimerd control. Rust
+owns publication order, callback selection and invocation order, bounded
+restart and wake policy, context and preemption-count restoration,
+injected-failure rollback, and final cleanup. C retains the public action and
+per-CPU pending layouts, projections, interrupt and context primitives,
+callbacks, accounting and tracepoints, architecture stack switching,
+tasklet queue initialization, daemon registration and teardown, and complete
+Fallback, C-only, and PREEMPT_RT implementations. The package retains exactly
+47 narrow helpers and eight Native-only Rust KUnit controls.
+
+``CONFIG_RUST_SOFTIRQ_ACTION_STATE`` depends on ``RUST``, ``!PREEMPT_RT``, and
+``IRQ_FORCED_THREADING`` and defaults to enabled. Native, KASAN Native, KCSAN,
+Production, and Native adjacent Rust objects directly define all 15 entries
+and reference exactly 47 helpers. Fallback, KASAN Fallback, and C-only keep
+Rust disabled for this state and compile the complete original non-RT C
+machine with no helper or selected Rust definition. The temporary
+Fallback-test, KASAN-test, and C-only-test roles exercise the public
+inverse behavior before their formal trees are restored. PREEMPT_RT with
+lockdep resolves the non-RT package and focused test option off and retains
+its independent local-lock, preemptible-BH, softirq-flush, ksoftirqd, and
+ktimerd implementation.
+
+All 15 selected entries are unexported; ``__do_softirq()`` retains
+``.softirqentry.text`` and ``softirq_init()`` retains ``.init.text``. All 47
+helpers and all eight Native controls are also unexported. The retained
+ordinary ``_local_interrupt_save_state()`` API links for both external-module
+license classes, while retained GPL-only ``irq_work_sync()`` links only for
+GPL modules in Native, Fallback, C-only, and Production. No public C entry
+tail-calls a private Rust body.
+
+Focused tests cover registration publication and rollback, coalescing and
+wake suppression, ascending dispatch and bounded restart, callback preemption
+repair, failure injection with clean retry, daemon handoff and production
+daemon state, public raise and empty dispatch, architecture entry selection,
+and isolated four-worker SMP4 concurrency. Fallback, KASAN-test, and C-only
+cases exercise only public inverse entries and restore every per-CPU bitmap.
+Adjacent tests cover ``tasklet_lifecycle``, ``irq-thread-state``,
+``irq_work``, ``hrtimer_core``, ``timerqueue``, and
+``rcu_callback_lifecycle`` in Native, Fallback-test, and real PREEMPT_RT
+roles.
+
+The final build matrix passes nine ``LLVM=1 W=1`` roles with zero compiler
+diagnostics. The focused matrix starts 12 kernels, selects 66 cases, passes
+63, skips three expected SMP1 concurrency cases, and fails none. Fifteen
+exact selectors pass. The adjacent matrix starts 36 kernels, selects 356
+cases, passes 346, skips ten expected SMP1 concurrency cases, and fails none.
+All 16 startup-only SMP1/SMP4 boots produce only the expected missing-root
+panic. Nine trees pass strict-frame checks on 32 objects with configuration
+and object bytes restored unchanged. Object, helper/adapter, export, and
+disassembly audits prove 15 direct Rust definitions, exactly 47 referenced
+helpers, no selected C body in direct roles, complete inverse and RT bodies,
+the exact section placement, no unexpected export, and direct relocations to
+the Rust stack entry. All 48 external-module probes and all seven negative
+gates pass or reject their intended mutations.
+
+Risk: A layout or projection defect can corrupt a per-CPU pending bitmap,
+select the wrong callback, or break architecture stack entry. A transition
+defect can drop or duplicate published work, invoke callbacks in the wrong
+order or context, lose ``PF_MEMALLOC``, skip accounting or lockdep
+transitions, repair an unrelated preemption count, mishandle bounded
+restarts, wake the wrong daemon, or retain partial state after rollback. A
+configuration or ownership defect can expose a helper or control, select C
+through an adapter, mix RT state into non-RT Rust, lose a complete fallback
+body, or make direct and inverse behavior diverge.
+
+Exit condition: Remove a retained boundary only when Rust can own its named
+layout, field, callback ABI, stack-switch contract, context primitive,
+accounting transition, registration policy, RT rule, or export metadata
+without changing storage ownership, IRQ/preempt semantics, callback lifetime
+and order, restart and wake behavior, rollback result, or export class. The
+package exits only after direct roles contain all 15 Rust bodies and exactly
+47 justified helpers, inverse roles retain the complete C implementation
+with no helper or Rust definition leakage, RT retains its independent C
+path, and all build, focused failure and concurrency, selector, adjacent,
+startup, strict-frame, ownership, disassembly, external-module ABI, seven
+negative-gate, lint, documentation, and package checks pass.
+
 Native timecounter state
 ------------------------
 
