@@ -231,7 +231,7 @@ Stage C: time, timers, and clocks
      - Complete
    * - ``time-namespace-state``
      - Time-namespace lifetime and monotonic offset visibility state
-     - Pending
+     - Complete
    * - ``timer-wheel-enqueue-state``
      - Frozen Wave 7 timer-wheel state; replacement slot remains open
      - Rejected
@@ -280,6 +280,18 @@ Fallback, C-only, and ``CONFIG_NTP_PPS`` implementations. The package adds 21
 narrow helpers and leaves frozen timekeeping, hrtimer, tick-device, and PPS
 state unchanged. Its 12 entries are unexported; the separate PPS fallback
 retains the original ordinary ``hardpps()`` export.
+
+The Stage C4 pre-change audit accepted ``time-namespace-state`` as the closed
+namespace lifetime and offset state in ``kernel/time/namespace.c``. Rust now
+directly defines all 12 entries and owns conversion, sharing, complete clone
+rollback, final release, fork and installation publication, proc callbacks,
+offset validation and update, freeze policy, and owner lookup. C retains the
+randomized layouts, allocator and namespace-tree state, task/nsproxy and
+offset locks, reference and ucount accounting, VDSO handoff, clock reads,
+capability predicates, display and error-pointer ABI, GPL-only export metadata,
+and complete Fallback and C-only implementations. The package adds 45 narrow
+helpers while leaving frozen timekeeping, tick, hrtimer, scheduler, and
+namespace lifecycles unchanged.
 
 Stage D: IRQ, softirq, and deferred execution
 ---------------------------------------------
@@ -568,9 +580,10 @@ All package, stage, and final-report commits must be ancestors of both
 
 The mandatory Wave 8 objective is pending. Stages A and B and their integrated
 gates are complete; Stage C is in progress with ``posix-clock-state``,
-``tick-device-state``, and ``ntp-frequency-state`` complete. Its
+``tick-device-state``, ``ntp-frequency-state``, and
+``time-namespace-state`` complete. Its
 ``hrtimer-schedule-state`` and ``timer-wheel-enqueue-state`` rows are rejected
-and retain two independently audited replacement positions. The next planned
-Stage C candidate to audit is ``time-namespace-state``. The optional sequence
+and retain two independently audited replacement positions. Both replacements
+must be audited and completed before the Stage C gate. The optional sequence
 is pending.
 The first accepted package is ``dmabuf-buffer-lifecycle-state``.

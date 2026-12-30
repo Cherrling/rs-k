@@ -7657,6 +7657,24 @@ config RUST_NTP_FREQUENCY_STATE
 	  part of the experimental native Rust kernel migration. If unsure,
 	  say Y.
 
+config RUST_TIME_NAMESPACE_STATE
+	bool "Rust implementation of time namespace state"
+	depends on RUST && TIME_NS
+	default y
+	help
+	  Use Rust to directly define time namespace creation, sharing,
+	  reference callbacks, offset conversion and updates, fork and install
+	  transitions, display policy, and final release ordering.
+
+	  Rust owns namespace lifecycle decisions, reference publication
+	  order, clone rollback, freeze policy, offset validation, and callback
+	  policy. C retains shared layouts, allocation and RCU primitives,
+	  namespace references and locks, VDSO handoff, capability predicates,
+	  display ABI, diagnostics, and the complete fallback implementation.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_TIMEKEEPING_READ_STATE
 	bool "Rust implementation of timekeeping read state"
 	depends on RUST

@@ -5453,6 +5453,28 @@ rust_unexported_symbols += \
 	rust_ntp_frequency_state_test_failure_count \
 	rust_ntp_frequency_state_test_count
 
+# Keep the existing GPL export metadata for time namespace conversion.
+rust_c_gpl_exports += \
+	do_timens_ktime_to_host
+
+# Keep the remaining time namespace entries and KUnit controls internal.
+rust_unexported_symbols += \
+	copy_time_ns \
+	free_time_ns \
+	timens_on_fork \
+	proc_timens_show_offsets \
+	proc_timens_set_offset \
+	timens_get \
+	timens_for_children_get \
+	timens_put \
+	timens_install \
+	timens_owner \
+	time_ns_init \
+	rust_time_namespace_state_test_reset \
+	rust_time_namespace_state_test_fail_next \
+	rust_time_namespace_state_test_failure_count \
+	rust_time_namespace_state_test_count
+
 rust_exports = $(NM) -p --defined-only $(1) | awk '$$2~/(T|R|D|B)/ && $$3!~/__(pfx|cfi|odr_asan)/ { printf $(2),$$3 }'
 rust_auto_export_skip := $(rust_non_gpl_exports) $(rust_c_gpl_exports) \
 	$(rust_unexported_symbols)

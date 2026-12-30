@@ -1822,3 +1822,128 @@ Fallback, C-only, and PPS implementations remain; and all builds, focused and
 failure matrices, adjacent regression, startup, object and disassembly
 ownership, strict-frame, external-module ABI, seven negative gates, lint,
 documentation, and package gates pass.
+
+Native time namespace state
+---------------------------
+
+:doc:`native-wave8-time-namespace-state` directly defines all 12 time
+namespace entries in Rust. Rust owns bounded conversion, sharing and clone
+publication, complete allocation rollback, final release, task-locked
+reference transfer, fork and install transitions, proc display and offset
+publication, freeze policy, and owner lookup. C retains randomized layouts,
+allocation and namespace-tree primitives, task/nsproxy and offset locks,
+reference and ucount accounting, VDSO handoff, clock and capability checks,
+display and error-pointer ABI, export metadata, and complete fallback and
+C-only bodies.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - Randomized time namespace, offset, common, and proc-offset layouts
+     - C public headers, ``include/linux/time-namespace-state-rust.h``, and
+       projection/write helpers in ``kernel/time/namespace.c``
+     - The layouts carry randomized field offsets, namespace ownership
+       metadata, embedded ``ns_common`` position, offset types, and syscall
+       ABI. Rust projects each field without defining a parallel public
+       structure.
+     - object layout, strict frames, external-module layout probes, KASAN
+       Native, KCSAN, PREEMPT_RT, and disassembly.
+   * - Allocation, namespace tree, ucount and user references, VDSO/RCU, and
+       common lifetime primitives
+     - C helpers in ``kernel/time/namespace.c`` and frozen namespace/VDSO
+       owners
+     - These operations cross allocator, namespace-tree, ucount, user,
+       VDSO, reference-count, and RCU contracts. Rust owns rollback branches,
+       publication order, final-release selection, and success/failure
+       decisions.
+     - clone rollback, release order, injected allocation/VDSO/common
+       failures, SMP4 workers, KASAN, and strict frames.
+   * - Task lock, nsproxy current/child fields, namespace reference update,
+       and common conversion
+     - C task-lock, nsproxy, and reference helpers in
+       ``kernel/time/namespace.c``
+     - The task lock protects foreign task identity and nsproxy fields; the
+       namespace-wide reference update determines final release. Rust adds
+       each reference before unlock and owns fork/install replacement order.
+     - task-context access, concurrent four workers, KCSAN, PREEMPT_RT,
+       disassembly, and helper/adapter audit.
+   * - Offset lock, immutable metadata, mutable offsets, and freeze flag
+     - C mutex and split metadata/offsets/freeze helpers in
+       ``kernel/time/namespace.c``
+     - Metadata is immutable after publication; offsets and freezing share
+       the retained offset lock. Rust reads only metadata before the lock,
+       checks freezing after acquisition, and performs no error path after
+       publication begins.
+     - offset validation, freeze cases, four-worker SMP4 concurrency, KCSAN,
+       RT lockdep, object/disassembly audit, and strict frames.
+   * - Monotonic and boottime clocks, timespec conversion, admission,
+       capability, and task commit
+     - C clock, capability, single-threaded, and commit helpers in
+       ``kernel/time/namespace.c``
+     - These calls cross retained clock, scheduler, security, and task-state
+       contracts. Rust owns validation bounds, authority order, admission
+       result, fork commit timing, and install rollback policy.
+     - conversion bounds, real install/proc cases, failure recovery,
+       external-module capability boundary, KCSAN, and PREEMPT_RT.
+   * - Seq-file display, error-pointer encoding, and GPL export metadata
+     - C format/error helpers and the unchanged
+       ``EXPORT_SYMBOL_GPL(do_timens_ktime_to_host)`` metadata in
+       ``kernel/time/namespace.c``
+     - Format strings, pointer encoding, and the sole GPL-only cross-module
+       entry are retained ABI. Rust owns which values and errors are emitted
+       and when selected work completes.
+     - display cases, external-module GPL/ordinary/proprietary probes,
+       symvers, linked disassembly, and negative export gate.
+   * - Complete inverse C bodies, C-only behavior, and ``TIME_NS=n`` absence
+     - Original guarded C region in ``kernel/time/namespace.c`` and the
+       package/C-unit Kconfig dependencies
+     - Disabling this package restores all 12 original bodies; C-only and
+       fallback variants build that same closure. Disabling ``TIME_NS``
+       resolves the package option to ``n`` and removes the object.
+     - Fallback/C-only/test and disabled-role builds, equal fallback
+       instruction counts, 60 ABI probes, helper/adapter audit, and seven
+       negative gates.
+   * - KUnit-only fake identity, lock and callback seams, failure injection,
+       and task-owned IRQ guard
+     - C fixture helpers in ``kernel/time/namespace.c``; four Rust atomic
+       controls in ``rust/kernel/time_namespace_state.rs``; fixture cleanup
+       in ``lib/tests/test_time_namespace_state.c``
+     - Deterministic failure and stage observation must not leak into
+       Production, Fallback without tests, C-only, or disabled builds. The
+       fake context is visible only to registered KUnit tasks while local
+       interrupts are disabled and is cleared on completion or action cleanup.
+     - eight exact selectors, SMP1/SMP4 focused matrix, KASAN/KCSAN/RT roles,
+       object absence outside test roles, and unexported-symbol audit.
+   * - Frozen timekeeping, timer, scheduler, namespace, and Wave 7 state
+     - Existing Wave 8 and Wave 5--7 direct Rust implementations
+     - The package calls frozen production entries and does not edit their
+       layouts, policy, rollback, exports, or helper contracts. The namespace
+       proxy lifecycle and user-namespace state retain their independent
+       frozen boundaries.
+     - frozen-path change audit, 28-start adjacent matrix, PREEMPT_RT
+       lockdep, KCSAN, KASAN Native, strict frames, and startup boots.
+
+Risk: A reference, allocation, or rollback defect can leak or double-release a
+namespace, ucount, user namespace, embedded common object, or VDSO page. A
+task/nsproxy or offset-lock defect can replace a field before its successor
+reference exists, expose an offset before validation finishes, or read a
+frozen or mutable field outside the required lock. A clock, capability,
+layout, or display defect can validate the wrong owner, use a randomized field
+at the wrong offset, encode an error as success, or emit inconsistent offsets.
+
+Exit condition: Remove a retained row only when Rust can own its named layout,
+allocator or RCU operation, task or offset lock, reference count, nsproxy
+primitive, VDSO handoff, clock, capability, display ABI, error encoding, or
+export contract without changing the public layout, lock and publication
+order, reference lifetime, rollback behavior, or export class. The package
+exits only when Native, KASAN Native, KCSAN, PREEMPT_RT with lockdep,
+Production, and adjacent Rust objects directly define all 12 entries; their C
+objects retain exactly 45 narrow helpers and no selected body; complete
+original Fallback and C-only implementations remain; and all builds, focused,
+failure, concurrency, adjacent, startup, strict-frame, object, disassembly,
+external-module ABI, seven negative gates, lint, documentation, and package
+gates pass.

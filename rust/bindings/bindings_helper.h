@@ -57,6 +57,7 @@
 #include <linux/tick-broadcast-state-rust.h>
 #include <linux/tick-device-state-rust.h>
 #include <linux/ntp-frequency-state-rust.h>
+#include <linux/time-namespace-state-rust.h>
 #include <linux/timekeeping-read-state-rust.h>
 #include <linux/timekeeping-write-state-rust.h>
 #include <linux/gpu_buddy.h>

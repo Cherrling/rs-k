@@ -21,7 +21,9 @@
 #include <linux/cleanup.h>
 
 #include "namespace_internal.h"
+#include <linux/time-namespace-state-rust.h>
 
+#ifndef CONFIG_RUST_TIME_NAMESPACE_STATE
 ktime_t do_timens_ktime_to_host(clockid_t clockid, ktime_t tim,
 				struct timens_offsets *ns_offsets)
 {
@@ -57,8 +59,10 @@ ktime_t do_timens_ktime_to_host(clockid_t clockid, ktime_t tim,
 
 	return tim;
 }
+#endif /* !CONFIG_RUST_TIME_NAMESPACE_STATE */
 EXPORT_SYMBOL_GPL(do_timens_ktime_to_host);
 
+#ifndef CONFIG_RUST_TIME_NAMESPACE_STATE
 static struct ucounts *inc_time_namespaces(struct user_namespace *ns)
 {
 	return inc_ucount(ns, current_euid(), UCOUNT_TIME_NAMESPACES);
@@ -139,9 +143,11 @@ struct time_namespace *copy_time_ns(u64 flags,
 
 	return clone_time_ns(user_ns, old_ns);
 }
+#endif /* !CONFIG_RUST_TIME_NAMESPACE_STATE */
 
 DEFINE_MUTEX(timens_offset_lock);
 
+#ifndef CONFIG_RUST_TIME_NAMESPACE_STATE
 void free_time_ns(struct time_namespace *ns)
 {
 	ns_tree_remove(ns);
@@ -331,6 +337,7 @@ int proc_timens_set_offset(struct file *file, struct task_struct *p,
 
 	return 0;
 }
+#endif /* !CONFIG_RUST_TIME_NAMESPACE_STATE */
 
 const struct proc_ns_operations timens_operations = {
 	.name		= "time",
@@ -356,7 +363,894 @@ struct time_namespace init_time_ns = {
 };
 EXPORT_SYMBOL_GPL(init_time_ns);
 
+#ifndef CONFIG_RUST_TIME_NAMESPACE_STATE
 void __init time_ns_init(void)
 {
 	ns_tree_add(&init_time_ns);
 }
+#endif /* !CONFIG_RUST_TIME_NAMESPACE_STATE */
+
+#ifdef CONFIG_RUST_TIME_NAMESPACE_STATE
+
+#ifdef CONFIG_TIME_NAMESPACE_STATE_KUNIT_TEST
+static struct time_namespace_state_test_context
+	*time_namespace_state_test_context;
+
+static struct time_namespace_state_test_context *
+time_namespace_state_test_current_context(void)
+{
+	struct time_namespace_state_test_context *ctx;
+	int owner;
+
+	if (!in_task() || !irqs_disabled())
+		return NULL;
+
+	/* Acquire pairs with the fixture publication in attach(). */
+	ctx = smp_load_acquire(&time_namespace_state_test_context);
+	if (!ctx || !READ_ONCE(ctx->active))
+		return NULL;
+
+	for (owner = 0; owner < ARRAY_SIZE(ctx->owners); owner++) {
+		if (READ_ONCE(ctx->owners[owner]) == current)
+			return ctx;
+	}
+
+	return NULL;
+}
+
+static void time_namespace_state_test_record_release(
+	struct time_namespace_state_test_context *ctx, unsigned int step)
+{
+	if (ctx->release_count < ARRAY_SIZE(ctx->release_steps))
+		ctx->release_steps[ctx->release_count++] = step;
+}
+
+static void time_namespace_state_test_record_op(
+	struct time_namespace_state_test_context *ctx, unsigned int step)
+{
+	if (ctx->op_count < ARRAY_SIZE(ctx->op_steps))
+		ctx->op_steps[ctx->op_count++] = step;
+}
+
+bool time_namespace_state_test_active(void)
+{
+	return time_namespace_state_test_current_context() != NULL;
+}
+
+void time_namespace_state_test_attach(
+	struct time_namespace_state_test_context *ctx)
+{
+	raw_spin_lock_init(&ctx->lock);
+	WRITE_ONCE(ctx->active, true);
+	/* Release publishes the initialized fixture to test-only readers. */
+	smp_store_release(&time_namespace_state_test_context, ctx);
+}
+
+void time_namespace_state_test_detach(
+	struct time_namespace_state_test_context *ctx)
+{
+	/* Release retires the fixture before clearing its task owners. */
+	smp_store_release(&time_namespace_state_test_context, NULL);
+	WRITE_ONCE(ctx->active, false);
+	for (int owner = 0; owner < ARRAY_SIZE(ctx->owners); owner++)
+		WRITE_ONCE(ctx->owners[owner], NULL);
+}
+
+void time_namespace_state_test_add_owner(struct task_struct *task)
+{
+	struct time_namespace_state_test_context *ctx =
+		time_namespace_state_test_context;
+
+	if (!ctx)
+		return;
+
+	for (int owner = 0; owner < ARRAY_SIZE(ctx->owners); owner++) {
+		if (!READ_ONCE(ctx->owners[owner])) {
+			WRITE_ONCE(ctx->owners[owner], task);
+			return;
+		}
+	}
+}
+
+void time_namespace_state_test_clear_owner(struct task_struct *task)
+{
+	struct time_namespace_state_test_context *ctx =
+		time_namespace_state_test_context;
+
+	if (!ctx)
+		return;
+
+	for (int owner = 0; owner < ARRAY_SIZE(ctx->owners); owner++) {
+		if (READ_ONCE(ctx->owners[owner]) == task) {
+			WRITE_ONCE(ctx->owners[owner], NULL);
+			return;
+		}
+	}
+}
+
+void time_namespace_state_test_clear_counts(
+	struct time_namespace_state_test_context *ctx)
+{
+	ctx->seq_calls = 0;
+	ctx->alloc_calls = 0;
+	ctx->free_calls = 0;
+	ctx->common_init_calls = 0;
+	ctx->common_free_calls = 0;
+	ctx->tree_add_calls = 0;
+	ctx->tree_remove_calls = 0;
+	ctx->ucount_inc_calls = 0;
+	ctx->ucount_dec_calls = 0;
+	ctx->user_get_calls = 0;
+	ctx->user_put_calls = 0;
+	ctx->vdso_alloc_calls = 0;
+	ctx->vdso_free_calls = 0;
+	ctx->free_rcu_calls = 0;
+	ctx->ref_inc_calls = 0;
+	ctx->ref_put_calls = 0;
+	ctx->task_lock_calls = 0;
+	ctx->task_unlock_calls = 0;
+	ctx->nsproxy_set_current_calls = 0;
+	ctx->nsproxy_set_children_calls = 0;
+	ctx->commit_calls = 0;
+	ctx->mutex_lock_calls = 0;
+	ctx->mutex_unlock_calls = 0;
+	ctx->monotonic_now_calls = 0;
+	ctx->boottime_now_calls = 0;
+	ctx->release_count = 0;
+	ctx->op_count = 0;
+	ctx->capability_calls = 0;
+	ctx->returned_common_token = 0;
+}
+
+struct time_namespace *time_namespace_state_test_current_namespace(
+	struct time_namespace_state_test_context *ctx)
+{
+	return (struct time_namespace *)ctx->current_ns_token;
+}
+
+struct time_namespace *time_namespace_state_test_child_namespace(
+	struct time_namespace_state_test_context *ctx)
+{
+	return (struct time_namespace *)ctx->child_ns_token;
+}
+
+struct time_namespace *time_namespace_state_test_allocated_namespace(
+	struct time_namespace_state_test_context *ctx)
+{
+	return (struct time_namespace *)ctx->allocated_ns_token;
+}
+
+struct nsproxy *
+time_namespace_state_test_nsproxy(struct time_namespace_state_test_context *ctx)
+{
+	return (struct nsproxy *)ctx->nsproxy_token;
+}
+
+struct nsset *
+time_namespace_state_test_nsset(struct time_namespace_state_test_context *ctx)
+{
+	return (struct nsset *)ctx->nsset_token;
+}
+#endif /* CONFIG_TIME_NAMESPACE_STATE_KUNIT_TEST */
+
+void rust_helper_time_namespace_state_metadata(
+	const struct time_namespace *ns,
+	struct time_namespace_state_metadata *metadata)
+{
+#ifdef CONFIG_TIME_NAMESPACE_STATE_KUNIT_TEST
+	struct time_namespace_state_test_context *ctx =
+		time_namespace_state_test_current_context();
+
+	if (ctx) {
+		metadata->user_ns = ctx->view.user_ns;
+		metadata->ucounts = ctx->view.ucounts;
+		return;
+	}
+#endif
+	metadata->user_ns = ns->user_ns;
+	metadata->ucounts = ns->ucounts;
+}
+
+void rust_helper_time_namespace_state_offsets(
+	const struct time_namespace *ns,
+	struct time_namespace_state_offsets *offsets)
+{
+#ifdef CONFIG_TIME_NAMESPACE_STATE_KUNIT_TEST
+	struct time_namespace_state_test_context *ctx =
+		time_namespace_state_test_current_context();
+
+	if (ctx) {
+		offsets->monotonic = ctx->view.monotonic;
+		offsets->boottime = ctx->view.boottime;
+		return;
+	}
+#endif
+	offsets->monotonic = ns->offsets.monotonic;
+	offsets->boottime = ns->offsets.boottime;
+}
+
+bool rust_helper_time_namespace_state_frozen(const struct time_namespace *ns)
+{
+#ifdef CONFIG_TIME_NAMESPACE_STATE_KUNIT_TEST
+	struct time_namespace_state_test_context *ctx =
+		time_namespace_state_test_current_context();
+
+	if (ctx)
+		return ctx->view.frozen_offsets;
+#endif
+	return ns->frozen_offsets;
+}
+
+static void rust_helper_time_namespace_state_set_user_ns_value(
+	struct time_namespace *ns, struct user_namespace *user_ns)
+{
+	ns->user_ns = user_ns;
+}
+
+void rust_helper_time_namespace_state_set_user_ns(
+	struct time_namespace *ns, struct user_namespace *user_ns)
+{
+#ifdef CONFIG_TIME_NAMESPACE_STATE_KUNIT_TEST
+	struct time_namespace_state_test_context *ctx =
+		time_namespace_state_test_current_context();
+
+	if (ctx) {
+		time_namespace_state_test_record_op(
+			ctx, TIME_NAMESPACE_STATE_TEST_OP_SET_USER);
+		ctx->view.user_ns = user_ns;
+		return;
+	}
+#endif
+	rust_helper_time_namespace_state_set_user_ns_value(ns, user_ns);
+}
+
+static void
+rust_helper_time_namespace_state_set_ucounts_value(struct time_namespace *ns,
+						   struct ucounts *ucounts)
+{
+	ns->ucounts = ucounts;
+}
+
+void rust_helper_time_namespace_state_set_ucounts(struct time_namespace *ns,
+						  struct ucounts *ucounts)
+{
+#ifdef CONFIG_TIME_NAMESPACE_STATE_KUNIT_TEST
+	struct time_namespace_state_test_context *ctx =
+		time_namespace_state_test_current_context();
+
+	if (ctx) {
+		time_namespace_state_test_record_op(
+			ctx, TIME_NAMESPACE_STATE_TEST_OP_SET_UCOUNTS);
+		ctx->view.ucounts = ucounts;
+		return;
+	}
+#endif
+	rust_helper_time_namespace_state_set_ucounts_value(ns, ucounts);
+}
+
+void rust_helper_time_namespace_state_set_monotonic(
+	struct time_namespace *ns, const struct timespec64 *offset)
+{
+#ifdef CONFIG_TIME_NAMESPACE_STATE_KUNIT_TEST
+	struct time_namespace_state_test_context *ctx =
+		time_namespace_state_test_current_context();
+
+	if (ctx) {
+		time_namespace_state_test_record_op(
+			ctx, TIME_NAMESPACE_STATE_TEST_OP_SET_MONOTONIC);
+		ctx->view.monotonic = *offset;
+		return;
+	}
+#endif
+	ns->offsets.monotonic = *offset;
+}
+
+void rust_helper_time_namespace_state_set_boottime(
+	struct time_namespace *ns, const struct timespec64 *offset)
+{
+#ifdef CONFIG_TIME_NAMESPACE_STATE_KUNIT_TEST
+	struct time_namespace_state_test_context *ctx =
+		time_namespace_state_test_current_context();
+
+	if (ctx) {
+		time_namespace_state_test_record_op(
+			ctx, TIME_NAMESPACE_STATE_TEST_OP_SET_BOOTTIME);
+		ctx->view.boottime = *offset;
+		return;
+	}
+#endif
+	ns->offsets.boottime = *offset;
+}
+
+void rust_helper_time_namespace_state_set_frozen(struct time_namespace *ns,
+						 bool frozen_offsets)
+{
+#ifdef CONFIG_TIME_NAMESPACE_STATE_KUNIT_TEST
+	struct time_namespace_state_test_context *ctx =
+		time_namespace_state_test_current_context();
+
+	if (ctx) {
+		time_namespace_state_test_record_op(
+			ctx, TIME_NAMESPACE_STATE_TEST_OP_SET_FROZEN);
+		ctx->view.frozen_offsets = frozen_offsets;
+		return;
+	}
+#endif
+	ns->frozen_offsets = frozen_offsets;
+}
+
+struct time_namespace *rust_helper_time_namespace_state_alloc(void)
+{
+	struct time_namespace *ns;
+#ifdef CONFIG_TIME_NAMESPACE_STATE_KUNIT_TEST
+	struct time_namespace_state_test_context *ctx =
+		time_namespace_state_test_current_context();
+
+	if (ctx) {
+		time_namespace_state_test_record_op(
+			ctx, TIME_NAMESPACE_STATE_TEST_OP_ALLOC);
+		ctx->alloc_calls++;
+		return (struct time_namespace *)ctx->allocated_ns_token;
+	}
+#endif
+	ns = kzalloc_obj(*ns, GFP_KERNEL_ACCOUNT);
+	return ns;
+}
+
+void rust_helper_time_namespace_state_free(struct time_namespace *ns)
+{
+#ifdef CONFIG_TIME_NAMESPACE_STATE_KUNIT_TEST
+	struct time_namespace_state_test_context *ctx =
+		time_namespace_state_test_current_context();
+
+	if (ctx) {
+		time_namespace_state_test_record_op(
+			ctx, TIME_NAMESPACE_STATE_TEST_OP_FREE);
+		ctx->free_calls++;
+		return;
+	}
+#endif
+	kfree(ns);
+}
+
+int rust_helper_time_namespace_state_common_init(struct time_namespace *ns)
+{
+#ifdef CONFIG_TIME_NAMESPACE_STATE_KUNIT_TEST
+	struct time_namespace_state_test_context *ctx =
+		time_namespace_state_test_current_context();
+
+	if (ctx) {
+		time_namespace_state_test_record_op(
+			ctx, TIME_NAMESPACE_STATE_TEST_OP_COMMON_INIT);
+		ctx->common_init_calls++;
+		return 0;
+	}
+#endif
+	return ns_common_init(ns);
+}
+
+void rust_helper_time_namespace_state_common_free(struct time_namespace *ns)
+{
+#ifdef CONFIG_TIME_NAMESPACE_STATE_KUNIT_TEST
+	struct time_namespace_state_test_context *ctx =
+		time_namespace_state_test_current_context();
+
+	if (ctx) {
+		time_namespace_state_test_record_op(
+			ctx, TIME_NAMESPACE_STATE_TEST_OP_COMMON_FREE);
+		ctx->common_free_calls++;
+		time_namespace_state_test_record_release(ctx, 4);
+		return;
+	}
+#endif
+	ns_common_free(ns);
+}
+
+void rust_helper_time_namespace_state_tree_add(struct time_namespace *ns)
+{
+#ifdef CONFIG_TIME_NAMESPACE_STATE_KUNIT_TEST
+	struct time_namespace_state_test_context *ctx =
+		time_namespace_state_test_current_context();
+
+	if (ctx) {
+		time_namespace_state_test_record_op(
+			ctx, TIME_NAMESPACE_STATE_TEST_OP_TREE_ADD);
+		ctx->tree_add_calls++;
+		return;
+	}
+#endif
+	ns_tree_add(ns);
+}
+
+void rust_helper_time_namespace_state_tree_remove(struct time_namespace *ns)
+{
+#ifdef CONFIG_TIME_NAMESPACE_STATE_KUNIT_TEST
+	struct time_namespace_state_test_context *ctx =
+		time_namespace_state_test_current_context();
+
+	if (ctx) {
+		time_namespace_state_test_record_op(
+			ctx, TIME_NAMESPACE_STATE_TEST_OP_TREE_REMOVE);
+		ctx->tree_remove_calls++;
+		time_namespace_state_test_record_release(ctx, 1);
+		return;
+	}
+#endif
+	ns_tree_remove(ns);
+}
+
+struct ucounts *
+rust_helper_time_namespace_state_inc_ucount(struct user_namespace *user_ns)
+{
+#ifdef CONFIG_TIME_NAMESPACE_STATE_KUNIT_TEST
+	struct time_namespace_state_test_context *ctx =
+		time_namespace_state_test_current_context();
+
+	if (ctx) {
+		time_namespace_state_test_record_op(
+			ctx, TIME_NAMESPACE_STATE_TEST_OP_GET_UCOUNTS);
+		ctx->ucount_inc_calls++;
+		return (struct ucounts *)ctx->ucounts_token;
+	}
+#endif
+	return inc_ucount(user_ns, current_euid(), UCOUNT_TIME_NAMESPACES);
+}
+
+void rust_helper_time_namespace_state_dec_ucount(struct ucounts *ucounts)
+{
+#ifdef CONFIG_TIME_NAMESPACE_STATE_KUNIT_TEST
+	struct time_namespace_state_test_context *ctx =
+		time_namespace_state_test_current_context();
+
+	if (ctx) {
+		time_namespace_state_test_record_op(
+			ctx, TIME_NAMESPACE_STATE_TEST_OP_PUT_UCOUNTS);
+		ctx->ucount_dec_calls++;
+		time_namespace_state_test_record_release(ctx, 2);
+		return;
+	}
+#endif
+	dec_ucount(ucounts, UCOUNT_TIME_NAMESPACES);
+}
+
+struct user_namespace *
+rust_helper_time_namespace_state_get_user_ns(struct user_namespace *user_ns)
+{
+#ifdef CONFIG_TIME_NAMESPACE_STATE_KUNIT_TEST
+	struct time_namespace_state_test_context *ctx =
+		time_namespace_state_test_current_context();
+
+	if (ctx) {
+		time_namespace_state_test_record_op(
+			ctx, TIME_NAMESPACE_STATE_TEST_OP_GET_USER);
+		ctx->user_get_calls++;
+		return (struct user_namespace *)ctx->user_token;
+	}
+#endif
+	return get_user_ns(user_ns);
+}
+
+void rust_helper_time_namespace_state_put_user_ns(struct user_namespace *user_ns)
+{
+#ifdef CONFIG_TIME_NAMESPACE_STATE_KUNIT_TEST
+	struct time_namespace_state_test_context *ctx =
+		time_namespace_state_test_current_context();
+
+	if (ctx) {
+		time_namespace_state_test_record_op(
+			ctx, TIME_NAMESPACE_STATE_TEST_OP_PUT_USER);
+		ctx->user_put_calls++;
+		time_namespace_state_test_record_release(ctx, 3);
+		return;
+	}
+#endif
+	put_user_ns(user_ns);
+}
+
+int rust_helper_time_namespace_state_vdso_alloc(struct time_namespace *ns)
+{
+#ifdef CONFIG_TIME_NAMESPACE_STATE_KUNIT_TEST
+	struct time_namespace_state_test_context *ctx =
+		time_namespace_state_test_current_context();
+
+	if (ctx) {
+		time_namespace_state_test_record_op(
+			ctx, TIME_NAMESPACE_STATE_TEST_OP_VDSO_ALLOC);
+		ctx->vdso_alloc_calls++;
+		return 0;
+	}
+#endif
+	return timens_vdso_alloc_vvar_page(ns);
+}
+
+void rust_helper_time_namespace_state_vdso_free(struct time_namespace *ns)
+{
+#ifdef CONFIG_TIME_NAMESPACE_STATE_KUNIT_TEST
+	struct time_namespace_state_test_context *ctx =
+		time_namespace_state_test_current_context();
+
+	if (ctx) {
+		time_namespace_state_test_record_op(
+			ctx, TIME_NAMESPACE_STATE_TEST_OP_VDSO_FREE);
+		ctx->vdso_free_calls++;
+		time_namespace_state_test_record_release(ctx, 5);
+		return;
+	}
+#endif
+	timens_vdso_free_vvar_page(ns);
+}
+
+void rust_helper_time_namespace_state_free_rcu(struct time_namespace *ns)
+{
+#ifdef CONFIG_TIME_NAMESPACE_STATE_KUNIT_TEST
+	struct time_namespace_state_test_context *ctx =
+		time_namespace_state_test_current_context();
+
+	if (ctx) {
+		time_namespace_state_test_record_op(
+			ctx, TIME_NAMESPACE_STATE_TEST_OP_FREE_RCU);
+		ctx->free_rcu_calls++;
+		time_namespace_state_test_record_release(ctx, 6);
+		return;
+	}
+#endif
+	kfree_rcu(ns, ns.ns_rcu);
+}
+
+void rust_helper_time_namespace_state_ref_inc(struct time_namespace *ns)
+{
+#ifdef CONFIG_TIME_NAMESPACE_STATE_KUNIT_TEST
+	struct time_namespace_state_test_context *ctx =
+		time_namespace_state_test_current_context();
+
+	if (ctx) {
+		time_namespace_state_test_record_op(
+			ctx, TIME_NAMESPACE_STATE_TEST_OP_REF_INC);
+		ctx->ref_inc_calls++;
+		return;
+	}
+#endif
+	ns_ref_inc(ns);
+}
+
+bool rust_helper_time_namespace_state_ref_put(struct time_namespace *ns)
+{
+#ifdef CONFIG_TIME_NAMESPACE_STATE_KUNIT_TEST
+	struct time_namespace_state_test_context *ctx =
+		time_namespace_state_test_current_context();
+
+	if (ctx) {
+		time_namespace_state_test_record_op(
+			ctx, TIME_NAMESPACE_STATE_TEST_OP_REF_PUT);
+		ctx->ref_put_calls++;
+		return ctx->ref_put_result;
+	}
+#endif
+	return ns_ref_put(ns);
+}
+
+struct ns_common *
+rust_helper_time_namespace_state_common(struct time_namespace *ns)
+{
+#ifdef CONFIG_TIME_NAMESPACE_STATE_KUNIT_TEST
+	struct time_namespace_state_test_context *ctx =
+		time_namespace_state_test_current_context();
+
+	if (ctx) {
+		ctx->returned_common_token = (unsigned long)ns;
+		return &ctx->common;
+	}
+#endif
+	return &ns->ns;
+}
+
+struct time_namespace *
+rust_helper_time_namespace_state_from_common(struct ns_common *ns)
+{
+#ifdef CONFIG_TIME_NAMESPACE_STATE_KUNIT_TEST
+	struct time_namespace_state_test_context *ctx =
+		time_namespace_state_test_current_context();
+
+	if (ctx)
+		return (struct time_namespace *)ctx->returned_common_token;
+#endif
+	return to_time_ns(ns);
+}
+
+void rust_helper_time_namespace_state_task_lock(struct task_struct *task)
+{
+#ifdef CONFIG_TIME_NAMESPACE_STATE_KUNIT_TEST
+	struct time_namespace_state_test_context *ctx =
+		time_namespace_state_test_current_context();
+
+	if (ctx) {
+		time_namespace_state_test_record_op(
+			ctx, TIME_NAMESPACE_STATE_TEST_OP_TASK_LOCK);
+		ctx->task_lock_calls++;
+		return;
+	}
+#endif
+	task_lock(task);
+}
+
+void rust_helper_time_namespace_state_task_unlock(struct task_struct *task)
+{
+#ifdef CONFIG_TIME_NAMESPACE_STATE_KUNIT_TEST
+	struct time_namespace_state_test_context *ctx =
+		time_namespace_state_test_current_context();
+
+	if (ctx) {
+		time_namespace_state_test_record_op(
+			ctx, TIME_NAMESPACE_STATE_TEST_OP_TASK_UNLOCK);
+		ctx->task_unlock_calls++;
+		return;
+	}
+#endif
+	task_unlock(task);
+}
+
+struct nsproxy *
+rust_helper_time_namespace_state_task_nsproxy(struct task_struct *task)
+{
+#ifdef CONFIG_TIME_NAMESPACE_STATE_KUNIT_TEST
+	struct time_namespace_state_test_context *ctx =
+		time_namespace_state_test_current_context();
+
+	if (ctx)
+		return (struct nsproxy *)ctx->nsproxy_token;
+#endif
+	return task->nsproxy;
+}
+
+struct time_namespace *
+rust_helper_time_namespace_state_nsproxy_current(struct nsproxy *nsproxy)
+{
+#ifdef CONFIG_TIME_NAMESPACE_STATE_KUNIT_TEST
+	struct time_namespace_state_test_context *ctx =
+		time_namespace_state_test_current_context();
+
+	if (ctx)
+		return (struct time_namespace *)ctx->current_ns_token;
+#endif
+	return nsproxy->time_ns;
+}
+
+struct time_namespace *
+rust_helper_time_namespace_state_nsproxy_children(struct nsproxy *nsproxy)
+{
+#ifdef CONFIG_TIME_NAMESPACE_STATE_KUNIT_TEST
+	struct time_namespace_state_test_context *ctx =
+		time_namespace_state_test_current_context();
+
+	if (ctx)
+		return (struct time_namespace *)ctx->child_ns_token;
+#endif
+	return nsproxy->time_ns_for_children;
+}
+
+void rust_helper_time_namespace_state_set_nsproxy_current(
+	struct nsproxy *nsproxy, struct time_namespace *ns)
+{
+#ifdef CONFIG_TIME_NAMESPACE_STATE_KUNIT_TEST
+	struct time_namespace_state_test_context *ctx =
+		time_namespace_state_test_current_context();
+
+	if (ctx) {
+		time_namespace_state_test_record_op(
+			ctx, TIME_NAMESPACE_STATE_TEST_OP_SET_CURRENT);
+		ctx->nsproxy_set_current_calls++;
+		ctx->current_ns_token = (unsigned long)ns;
+		return;
+	}
+#endif
+	nsproxy->time_ns = ns;
+}
+
+void rust_helper_time_namespace_state_set_nsproxy_children(
+	struct nsproxy *nsproxy, struct time_namespace *ns)
+{
+#ifdef CONFIG_TIME_NAMESPACE_STATE_KUNIT_TEST
+	struct time_namespace_state_test_context *ctx =
+		time_namespace_state_test_current_context();
+
+	if (ctx) {
+		time_namespace_state_test_record_op(
+			ctx, TIME_NAMESPACE_STATE_TEST_OP_SET_CHILDREN);
+		ctx->nsproxy_set_children_calls++;
+		ctx->child_ns_token = (unsigned long)ns;
+		return;
+	}
+#endif
+	nsproxy->time_ns_for_children = ns;
+}
+
+struct nsproxy *
+rust_helper_time_namespace_state_nsset_nsproxy(struct nsset *nsset)
+{
+#ifdef CONFIG_TIME_NAMESPACE_STATE_KUNIT_TEST
+	struct time_namespace_state_test_context *ctx =
+		time_namespace_state_test_current_context();
+
+	if (ctx)
+		return (struct nsproxy *)ctx->nsproxy_token;
+#endif
+	return nsset->nsproxy;
+}
+
+struct user_namespace *
+rust_helper_time_namespace_state_nsset_cred_user_ns(struct nsset *nsset)
+{
+#ifdef CONFIG_TIME_NAMESPACE_STATE_KUNIT_TEST
+	struct time_namespace_state_test_context *ctx =
+		time_namespace_state_test_current_context();
+
+	if (ctx)
+		return (struct user_namespace *)ctx->nsset_user_token;
+#endif
+	return nsset->cred->user_ns;
+}
+
+bool rust_helper_time_namespace_state_current_single_threaded(void)
+{
+#ifdef CONFIG_TIME_NAMESPACE_STATE_KUNIT_TEST
+	struct time_namespace_state_test_context *ctx =
+		time_namespace_state_test_current_context();
+
+	if (ctx)
+		return ctx->single_threaded;
+#endif
+	return current_is_single_threaded();
+}
+
+bool rust_helper_time_namespace_state_ns_capable(struct user_namespace *user_ns,
+						 int cap)
+{
+#ifdef CONFIG_TIME_NAMESPACE_STATE_KUNIT_TEST
+	struct time_namespace_state_test_context *ctx =
+		time_namespace_state_test_current_context();
+
+	if (ctx) {
+		ctx->capability_calls++;
+		return user_ns == ctx->view.user_ns ? ctx->namespace_admin :
+						      ctx->cred_admin;
+	}
+#endif
+	return ns_capable(user_ns, cap);
+}
+
+bool rust_helper_time_namespace_state_file_ns_capable(
+	struct file *file, struct user_namespace *user_ns, int cap)
+{
+#ifdef CONFIG_TIME_NAMESPACE_STATE_KUNIT_TEST
+	struct time_namespace_state_test_context *ctx =
+		time_namespace_state_test_current_context();
+
+	if (ctx)
+		return ctx->file_capability;
+#endif
+	return file_ns_capable(file, user_ns, cap);
+}
+
+void rust_helper_time_namespace_state_timens_commit(struct task_struct *task,
+						    struct time_namespace *ns)
+{
+#ifdef CONFIG_TIME_NAMESPACE_STATE_KUNIT_TEST
+	struct time_namespace_state_test_context *ctx =
+		time_namespace_state_test_current_context();
+
+	if (ctx) {
+		time_namespace_state_test_record_op(
+			ctx, TIME_NAMESPACE_STATE_TEST_OP_COMMIT);
+		ctx->commit_calls++;
+		return;
+	}
+#endif
+	timens_commit(task, ns);
+}
+
+void rust_helper_time_namespace_state_monotonic_now(struct timespec64 *ts)
+{
+#ifdef CONFIG_TIME_NAMESPACE_STATE_KUNIT_TEST
+	struct time_namespace_state_test_context *ctx =
+		time_namespace_state_test_current_context();
+
+	if (ctx) {
+		time_namespace_state_test_record_op(
+			ctx, TIME_NAMESPACE_STATE_TEST_OP_MONOTONIC_READ);
+		ctx->monotonic_now_calls++;
+		*ts = ctx->monotonic_now;
+		return;
+	}
+#endif
+	ktime_get_ts64(ts);
+}
+
+void rust_helper_time_namespace_state_boottime_now(struct timespec64 *ts)
+{
+#ifdef CONFIG_TIME_NAMESPACE_STATE_KUNIT_TEST
+	struct time_namespace_state_test_context *ctx =
+		time_namespace_state_test_current_context();
+
+	if (ctx) {
+		time_namespace_state_test_record_op(
+			ctx, TIME_NAMESPACE_STATE_TEST_OP_BOOTTIME_READ);
+		ctx->boottime_now_calls++;
+		*ts = ctx->boottime_now;
+		return;
+	}
+#endif
+	ktime_get_boottime_ts64(ts);
+}
+
+ktime_t
+rust_helper_time_namespace_state_timespec_to_ktime(const struct timespec64 *ts)
+{
+	return timespec64_to_ktime(*ts);
+}
+
+void rust_helper_time_namespace_state_mutex_lock(void)
+{
+#ifdef CONFIG_TIME_NAMESPACE_STATE_KUNIT_TEST
+	struct time_namespace_state_test_context *ctx =
+		time_namespace_state_test_current_context();
+
+	if (ctx) {
+		raw_spin_lock(&ctx->lock);
+		time_namespace_state_test_record_op(
+			ctx, TIME_NAMESPACE_STATE_TEST_OP_MUTEX_LOCK);
+		ctx->mutex_lock_calls++;
+		return;
+	}
+#endif
+	mutex_lock(&timens_offset_lock);
+}
+
+void rust_helper_time_namespace_state_mutex_unlock(void)
+{
+#ifdef CONFIG_TIME_NAMESPACE_STATE_KUNIT_TEST
+	struct time_namespace_state_test_context *ctx =
+		time_namespace_state_test_current_context();
+
+	if (ctx) {
+		time_namespace_state_test_record_op(
+			ctx, TIME_NAMESPACE_STATE_TEST_OP_MUTEX_UNLOCK);
+		ctx->mutex_unlock_calls++;
+		raw_spin_unlock(&ctx->lock);
+		return;
+	}
+#endif
+	mutex_unlock(&timens_offset_lock);
+}
+
+void rust_helper_time_namespace_state_seq_offset(struct seq_file *m,
+						 const char *clock,
+						 const struct timespec64 *ts)
+{
+#ifdef CONFIG_TIME_NAMESPACE_STATE_KUNIT_TEST
+	struct time_namespace_state_test_context *ctx =
+		time_namespace_state_test_current_context();
+
+	if (ctx) {
+		unsigned int index = ctx->seq_calls;
+
+		if (index < ARRAY_SIZE(ctx->seq_values)) {
+			ctx->seq_clocks[index] = clock[0] == 'b' ?
+							 CLOCK_BOOTTIME :
+							 CLOCK_MONOTONIC;
+			ctx->seq_values[index] = *ts;
+		}
+		time_namespace_state_test_record_op(
+			ctx, TIME_NAMESPACE_STATE_TEST_OP_SEQ);
+		ctx->seq_calls++;
+		return;
+	}
+#endif
+	seq_printf(m, "%-10s %10lld %9ld\n", clock, ts->tv_sec, ts->tv_nsec);
+}
+
+struct time_namespace *rust_helper_time_namespace_state_err_ptr(long error)
+{
+	return ERR_PTR(error);
+}
+
+#endif /* CONFIG_RUST_TIME_NAMESPACE_STATE */

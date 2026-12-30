@@ -17617,6 +17617,77 @@ Native NTP frequency and phase state
   startup, strict-frame, object, disassembly, external-module ABI, negative
   gate, lint, documentation, and package checks pass.
 
+Native time namespace state
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-wave8-time-namespace-state`.
+
+  Rust directly defines ``do_timens_ktime_to_host()``, ``copy_time_ns()``,
+  ``free_time_ns()``, ``timens_on_fork()``, ``proc_timens_show_offsets()``,
+  ``proc_timens_set_offset()``, ``time_ns_init()``, ``timens_get()``,
+  ``timens_for_children_get()``, ``timens_put()``, ``timens_install()``, and
+  ``timens_owner()`` in ``rust/kernel/time_namespace_state.rs``. Rust owns
+  bounded ktime conversion, namespace sharing and clone publication, complete
+  allocation rollback, final release, task-locked reference acquisition, fork
+  and install transitions, proc display and offset validation, freeze policy,
+  and owner lookup. C retains randomized layouts, allocation and namespace
+  tree state, task/nsproxy and offset locks, reference and ucount accounting,
+  VDSO handoff, clock reads, capability predicates, seq-file and error-pointer
+  ABI, export metadata, and complete fallback, C-only, and ``TIME_NS=n``
+  implementations. The package adds 45 narrow helpers and four Native-only
+  Rust KUnit controls.
+
+  ``CONFIG_RUST_TIME_NAMESPACE_STATE`` depends on ``RUST`` and ``TIME_NS``,
+  and defaults to enabled. Native, KASAN Native, KCSAN, PREEMPT_RT with
+  lockdep, Production, and adjacent Rust objects directly define all 12
+  entries; their C objects retain exactly 45 helpers and no selected body.
+  Fallback, non-direct KASAN, Fallback-test, and KASAN-test retain the complete
+  original C implementation with no package helper, Rust entry, or Rust
+  control. C-only builds that implementation with Rust disabled. The
+  ``TIME_NS=n`` role resolves the package option to ``n`` and contains neither
+  the namespace object nor any selected ABI.
+
+  ``do_timens_ktime_to_host()`` retains its GPL-only export through the
+  unchanged C export site. The other eleven entries, all helpers, and all test
+  controls are unexported. No C public entry tail-calls a private Rust
+  implementation.
+
+  Focused tests cover ktime bounds, clone sharing and rollback closure, final
+  release order, install and proc access, offset validation and freeze,
+  failure injection and fork recovery, and four-worker SMP4 concurrency.
+  Adjacent tests cover ``time_namespace_state``, ``pid_namespace_state``,
+  ``user_namespace_state``, ``unshare_setns_state``, ``nsproxy_lifecycle``,
+  ``timerfd_state``, and ``posix-timer-clock-state`` in Native and real
+  PREEMPT_RT contexts.
+
+  The final matrices passed 14 ``LLVM=1 W=1`` roles with zero compiler
+  diagnostics; 18 focused starts selecting 126 cases with 117 passes, nine
+  expected SMP1 skips, and no failures; 28 adjacent starts selecting 248 cases
+  with 246 passes, two expected skips, and no failures; and 16 startup-only
+  SMP1/SMP4 boots with only the expected missing-root panic. Object,
+  disassembly, helper/adapter, export, external-module ABI, and strict-frame
+  audits prove direct Rust ownership, the exact 45-helper boundary, complete
+  inverse bodies, the GPL-only public entry, and the eleven internal entries.
+
+  Risk: A reference, allocation, or rollback defect can leak or double-release
+  a namespace, ucount, user namespace, embedded common object, or VDSO page.
+  A lock or publication defect can expose an unvalidated offset, freeze
+  offsets while writing them, replace a namespace before acquiring its
+  successor reference, or perform an unsafe metadata read outside the
+  retained lock.
+
+  Exit condition: Remove a retained boundary only when Rust can own its named
+  layout, allocator or RCU operation, lock, reference count, nsproxy or task
+  primitive, VDSO freeze handoff, clock read, capability check, display ABI,
+  or export contract without changing the public layout, lock and publication
+  order, reference lifetime, rollback behavior, or export class. The package
+  exits only after all 12 selected entries are direct Rust definitions, C
+  retains exactly 45 narrow helpers and no selected body, complete Fallback
+  and C-only implementations remain, and all build, focused, failure,
+  concurrency, adjacent, startup, strict-frame, object, disassembly,
+  external-module ABI, negative-gate, lint, documentation, and package checks
+  pass.
+
 Pending inventory
 -----------------
 

@@ -421,6 +421,8 @@ mod tick_broadcast_state;
 mod tick_device_state;
 #[cfg(CONFIG_RUST_NTP_FREQUENCY_STATE)]
 mod ntp_frequency_state;
+#[cfg(CONFIG_RUST_TIME_NAMESPACE_STATE)]
+mod time_namespace_state;
 #[cfg(CONFIG_RUST_TIMEKEEPING_READ_STATE)]
 mod timekeeping_read_state;
 #[cfg(CONFIG_RUST_TIMEKEEPING_WRITE_STATE)]
