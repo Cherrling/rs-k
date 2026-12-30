@@ -5475,6 +5475,20 @@ rust_unexported_symbols += \
 	rust_time_namespace_state_test_failure_count \
 	rust_time_namespace_state_test_count
 
+# Keep clocksource suspend entries and KUnit controls internal.
+rust_unexported_symbols += \
+	clocksource_is_suspend \
+	__clocksource_suspend_select \
+	clocksource_suspend_select \
+	clocksource_start_suspend_timing \
+	clocksource_stop_suspend_timing \
+	clocksource_suspend \
+	clocksource_resume \
+	rust_clocksource_suspend_state_test_reset \
+	rust_clocksource_suspend_state_test_fail_next \
+	rust_clocksource_suspend_state_test_failure_count \
+	rust_clocksource_suspend_state_test_count
+
 rust_exports = $(NM) -p --defined-only $(1) | awk '$$2~/(T|R|D|B)/ && $$3!~/__(pfx|cfi|odr_asan)/ { printf $(2),$$3 }'
 rust_auto_export_skip := $(rust_non_gpl_exports) $(rust_c_gpl_exports) \
 	$(rust_unexported_symbols)

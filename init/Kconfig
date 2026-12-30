@@ -7581,6 +7581,24 @@ config RUST_CLOCKSOURCE_WATCHDOG_STATE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_CLOCKSOURCE_SUSPEND_STATE
+	bool "Rust implementation of clocksource suspend state"
+	depends on RUST
+	default y
+	help
+	  Use Rust to directly define suspend clocksource selection, fallback,
+	  suspend timing start and stop, and clocksource suspend and resume
+	  callback ordering.
+
+	  Rust owns source identity, rating and fallback decisions, timing
+	  publication, enable and disable decisions, cycle acceptance, callback
+	  order, and watchdog resume handoff. C retains clocksource layout,
+	  list and state pointers, cycle conversion, callbacks, diagnostics,
+	  and the complete fallback.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_CLOCKEVENT_STATE
 	bool "Rust implementation of clock event state"
 	depends on RUST && GENERIC_CLOCKEVENTS

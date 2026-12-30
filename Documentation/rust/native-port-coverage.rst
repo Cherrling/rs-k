@@ -17688,6 +17688,79 @@ Native time namespace state
   external-module ABI, negative-gate, lint, documentation, and package checks
   pass.
 
+Native clocksource suspend state
+--------------------------------
+
+Status: ``migrated``.
+
+Evidence: :doc:`native-wave8-clocksource-suspend-state`.
+
+Rust directly defines ``clocksource_start_suspend_timing()``,
+``clocksource_stop_suspend_timing()``, ``clocksource_suspend()``,
+``clocksource_resume()``, ``clocksource_is_suspend()``,
+``__clocksource_suspend_select()``, and ``clocksource_suspend_select()`` in
+``rust/kernel/clocksource_suspend_state.rs``. Rust owns suspend-source rating,
+replacement and fallback decisions, timing snapshot publication, enable and
+disable decisions, elapsed-cycle acceptance, callback order, injected-failure
+rollback, and watchdog resume handoff. C retains clocksource layouts and list
+nodes, callback and cycle-conversion ABI, warnings, the registration mutex,
+lock-phase rules, and complete Fallback and C-only implementations. The
+package retains 23 narrow helpers and four Native-only Rust KUnit controls.
+
+``CONFIG_RUST_CLOCKSOURCE_SUSPEND_STATE`` depends on ``RUST`` and defaults to
+enabled. Native, KASAN Native, KCSAN, PREEMPT_RT with lockdep, Production,
+and adjacent Rust objects directly define all seven entries and reference
+exactly 23 helpers. Fallback, non-direct KASAN, Fallback-test, and KASAN-test
+compile the complete C state machine with no package helper, direct Rust
+entry, or Rust control. C-only and C-only-test disable Rust and compile that
+same implementation directly. All seven C entry definitions remain present
+in Fallback and C-only objects.
+
+All seven entries, all 23 helpers, and all test controls are unexported. The
+retained ``EXPORT_SYMBOL_GPL(clocks_calc_mult_shift)`` and ordinary
+``EXPORT_SYMBOL(clocksource_unregister)`` keep their original license classes.
+No C public entry tail-calls a private Rust implementation.
+
+Focused tests cover replacement selection, non-stop warnings, failed enable
+rollout, forward/equal/backward timing, callback order, six Native failure
+injections with rollback recovery, and four-worker SMP4 concurrency. Adjacent
+tests cover ``clocksource_suspend_state``, ``clockevent-state``,
+``clocksource_watchdog_state``, ``timekeeping-write-state``,
+``tick_device_state``, and ``ntp_frequency_state`` in Native and real
+PREEMPT_RT configurations.
+
+The final matrices passed 13 ``LLVM=1 W=1`` roles with zero compiler
+diagnostics; 18 focused starts selecting 108 cases with 99 passes, nine
+expected SMP1 skips, and no failures; 24 adjacent starts selecting 192 cases
+with 186 passes, six expected SMP1 skips, and no failures; and 16
+startup-only SMP1/SMP4 boots with only the expected missing-root panic.
+Object, disassembly, helper/adapter, export, external-module ABI, and
+strict-frame audits prove direct Rust ownership, the exact 23-helper
+boundary, complete Fallback and C-only implementations, unexported entries,
+and unchanged GPL-only and ordinary exports. The adjacent final run used
+serial KVM acceleration to exercise the frozen ``clockevent-state`` suite's
+100-microsecond expiry without changing that suite or its implementation.
+
+Risk: A selection defect can choose a stopping source, preserve a source that
+an ordinary fallback removed, miss a warning, or publish the wrong current
+pointer. Timing or callback-order defect can publish before enable succeeds,
+accept an equal or backward cycle, omit required disable cleanup, reverse
+callback order, omit watchdog resume, or call a callback after release. An
+export or fallback defect can expose a helper or selected entry, change the
+retained GPL or ordinary class, call back into Rust from C, or lose an
+internal C state boundary.
+
+Exit condition: Remove a retained boundary only when Rust can own its named
+layout, list entry, callback ABI, cycle conversion, diagnostic, lock phase,
+watchdog handoff, or export contract without changing public layout, timing
+semantics, callback lifetime and order, rollback behavior, or export class.
+The package exits only after all seven entries are direct Rust definitions,
+C retains exactly 23 helpers and no selected body in direct roles, complete
+Fallback and C-only implementations remain, and all build, focused, failure,
+concurrency, adjacent, startup, strict-frame, object, disassembly,
+external-module ABI, negative-gate, lint, documentation, and package checks
+pass.
+
 Pending inventory
 -----------------
 

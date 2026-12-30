@@ -1947,3 +1947,121 @@ original Fallback and C-only implementations remain; and all builds, focused,
 failure, concurrency, adjacent, startup, strict-frame, object, disassembly,
 external-module ABI, seven negative gates, lint, documentation, and package
 gates pass.
+
+Native clocksource suspend state
+--------------------------------
+
+:doc:`native-wave8-clocksource-suspend-state` directly defines seven
+clocksource suspend entries in Rust. Rust owns source selection, rating and
+fallback decisions, timing snapshot publication, enable and disable
+decisions, cycle acceptance, callback ordering, rollback at injected failure
+points, and the watchdog resume handoff. C retains clocksource layouts and
+lists, selected-state pointers, locking-phase rules, callbacks, cycle
+conversion, diagnostics, export metadata, and complete fallback and C-only
+bodies.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - ``struct clocksource``, callback fields, list links, and the selected
+       and timing state
+     - ``include/linux/clocksource.h``, ``kernel/time/clocksource.c``, and
+       projection helpers in
+       ``include/linux/clocksource-suspend-state-rust.h``
+     - The structure crosses clocksource drivers, timekeeping, registration,
+       watchdog, and external modules. Its pointer identity, list nodes, and
+       callbacks must keep one C-owned layout. Rust owns every selection and
+       publication decision over those fields.
+     - object/layout and external-module ABI probes, strict frames,
+       disassembly, selection and callback cases, and KASAN Native.
+   * - ``clocksource_mutex`` and the lockless late-suspend/early-resume phase
+     - C registration and unbinding transaction in
+       ``kernel/time/clocksource.c`` plus the frozen timekeeping call sites
+     - Registration mutates the live list under the existing mutex, while
+       late suspend and early resume run with interrupts disabled, non-boot
+       CPUs unavailable, and user processes frozen. Rust must not introduce a
+       lock, sleep, allocation, or fallible publication into either phase.
+     - injected ordering cases, four-worker SMP4 concurrency, KCSAN,
+       PREEMPT_RT lockdep, strict frames, and startup boots.
+   * - Registered-list traversal and callback invocation ABI
+     - C list primitives and callback dispatch helpers in
+       ``kernel/time/clocksource.c``
+     - C owns list-node ownership and the ``struct clocksource`` function
+       pointer ABI. Rust owns first/last selection, successor or predecessor
+       capture, callback-presence checks, reverse suspend order, forward
+       resume order, and callback return handling.
+     - selection, callback, equal/backward-cycle, no-callback,
+       failure-injection, disassembly, and external-module ABI checks.
+   * - Read, enable, disable, cycle conversion, diagnostics, and watchdog
+       handoff
+     - C callback helpers, ``cycles_to_nsec_safe()``, warning helpers, and
+       ``clocksource_resume_watchdog()`` in ``kernel/time/clocksource.c``
+     - Driver reads and callbacks are hardware ABI; cycle conversion is the
+       retained scaled-math and wrap boundary; warning text and the watchdog
+       transition are user-visible or independently owned contracts. Rust owns
+       when each operation runs, whether its result changes the transaction,
+       and every unwind.
+     - enable-failure rollout, boundary timing, warning counts, watchdog
+       handoff, injected failures, KASAN, KCSAN, and object disassembly.
+   * - Registration, unbinding, and timekeeping call relationships outside
+       this package
+     - Frozen ``clocksource_unbind()``, registration transactions, and
+       ``timekeeping_suspend()``/``timekeeping_resume()`` callers
+     - These callers own when the direct Rust selection, timing, suspend, and
+       resume entries run and which source or cycle value they supply. The
+       package does not edit those independent transactions.
+     - registration-fallback and unbind invariant, timing start/stop,
+       adjacent clock-event/tick/NTP/timekeeping suites, RT lockdep, and
+       startup.
+   * - Unexported selected ABI, retained generic exports, and complete C
+       fallback/C-only bodies
+     - ``rust/Makefile`` export metadata, existing
+       ``EXPORT_SYMBOL_GPL(clocks_calc_mult_shift)`` and ordinary
+       ``EXPORT_SYMBOL(clocksource_unregister)``, and the inverse C region
+     - Every selected entry, all 23 helpers, and all test controls must stay
+       inaccessible to external modules. Existing GPL-only and ordinary
+       clocksource APIs retain their classes. Disabling the package or Rust
+       must compile the complete original C state machine.
+     - 13-role config/build matrix, direct-entry and export audits, 56
+       external-module probes, equal baseline Fallback instruction counts,
+       Fallback/C-only focused cases, and seven negative gates.
+   * - KUnit-only fixture projection, failure injection, and task-owned IRQ
+       guard
+     - C fixture helpers in ``kernel/time/clocksource.c``, four Rust atomic
+       controls, and cleanup in
+       ``lib/tests/test_clocksource_suspend_state.c``
+     - Deterministic failure and stage observation must not enter Production,
+       Fallback without tests, C-only, or non-test roles. The fixture is
+       visible only to registered tasks with local interrupts disabled and is
+       cleared on completion or assertion cleanup.
+     - seven exact selectors, SMP1/SMP4 focused roles, four-worker CPU
+       affinity, KASAN/KCSAN/RT focused runs, test-object role checks, and
+       unexported-symbol audits.
+
+Risk: A layout or pointer mismatch can publish an incomplete or stale
+clocksource and call a callback after its owner was released. A selection
+defect can choose a source that stops during suspend, restore an excluded old
+source after an ordinary fallback search, or use the wrong rating or fallback
+result. A timing defect can publish before enable succeeds, accept an equal or
+backward cycle, skip required disable cleanup, or return a value inconsistent
+with the retained conversion callback. A locking or callback-order defect can
+sleep during frozen suspend, invoke reverse-order callbacks forward, omit the
+watchdog resume handoff, or call a callback after unlinking. An export defect
+can expose a selected entry or helper, change a retained GPL-only or ordinary
+API class, or let direct Rust and Fallback behavior diverge.
+
+Exit condition: Remove a retained row only when Rust can own its named layout,
+pointer, lock phase, list primitive, callback ABI, cycle conversion,
+diagnostic, watchdog handoff, or export contract without changing the public
+layout, concurrency phase, callback order, timing semantics, fallback
+behavior, rollback result, or export class. The package exits only when
+Native, KASAN Native, KCSAN, PREEMPT_RT with lockdep, Production, and adjacent
+Rust objects directly define all seven entries; their C objects retain exactly
+23 narrow helpers and no selected body; complete original Fallback and C-only
+implementations remain; and all build, focused, failure, concurrency,
+adjacent, startup, strict-frame, object, disassembly, external-module ABI,
+seven negative-gate, lint, documentation, and package gates pass.

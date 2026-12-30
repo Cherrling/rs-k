@@ -232,6 +232,9 @@ Stage C: time, timers, and clocks
    * - ``time-namespace-state``
      - Time-namespace lifetime and monotonic offset visibility state
      - Complete
+   * - ``clocksource-suspend-state``
+     - Non-stop clocksource selection, timing snapshot, and suspend/resume order
+     - Complete
    * - ``timer-wheel-enqueue-state``
      - Frozen Wave 7 timer-wheel state; replacement slot remains open
      - Rejected
@@ -292,6 +295,20 @@ capability predicates, display and error-pointer ABI, GPL-only export metadata,
 and complete Fallback and C-only implementations. The package adds 45 narrow
 helpers while leaving frozen timekeeping, tick, hrtimer, scheduler, and
 namespace lifecycles unchanged.
+
+The Stage C5 pre-change audit rejected ``alarmtimer-state`` as already frozen
+Wave 6 work and accepted ``clocksource-suspend-state`` as the first qualified
+Stage C replacement. Rust directly defines seven entries and owns suspend
+source selection, rating and fallback decisions, timing snapshot publication,
+enable and disable decisions, cycle acceptance, callback order, and watchdog
+resume handoff. C retains the clocksource layout and list, selected-state
+pointers, callback and cycle-conversion ABI, diagnostics, registration mutex,
+non-lockless phase rules, and complete Fallback and C-only implementations.
+The package adds 23 narrow helpers while leaving frozen clocksource-watchdog,
+clock-event, tick-device, timekeeping, NTP, and namespace state unchanged.
+The package is complete.
+The remaining rejected Stage C replacement position must be filled by one
+independently audited package before the Stage C gate.
 
 Stage D: IRQ, softirq, and deferred execution
 ---------------------------------------------
@@ -581,9 +598,11 @@ All package, stage, and final-report commits must be ancestors of both
 The mandatory Wave 8 objective is pending. Stages A and B and their integrated
 gates are complete; Stage C is in progress with ``posix-clock-state``,
 ``tick-device-state``, ``ntp-frequency-state``, and
-``time-namespace-state`` complete. Its
+``time-namespace-state`` complete and
+``clocksource-suspend-state`` accepted as the first replacement.
+Its
 ``hrtimer-schedule-state`` and ``timer-wheel-enqueue-state`` rows are rejected
-and retain two independently audited replacement positions. Both replacements
-must be audited and completed before the Stage C gate. The optional sequence
+and retain replacement positions. One replacement remains to be audited and
+completed before the Stage C gate. The optional sequence
 is pending.
 The first accepted package is ``dmabuf-buffer-lifecycle-state``.

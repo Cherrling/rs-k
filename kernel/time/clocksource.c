@@ -8,6 +8,7 @@
 #define pr_fmt(fmt) KBUILD_MODNAME ": " fmt
 
 #include <linux/clocksource.h>
+#include <linux/clocksource-suspend-state-rust.h>
 #include <linux/clocksource-watchdog-state-rust.h>
 #include <linux/cpu.h>
 #include <linux/delay.h>
@@ -1249,17 +1250,354 @@ u64 clocksource_watchdog_test_remote_timeout(unsigned int nr_nodes,
 #endif /* !CONFIG_RUST_CLOCKSOURCE_WATCHDOG_STATE */
 #endif /* CONFIG_CLOCKSOURCE_WATCHDOG_STATE_KUNIT_TEST */
 
-static bool clocksource_is_suspend(struct clocksource *cs)
+#ifdef CONFIG_CLOCKSOURCE_SUSPEND_STATE_KUNIT_TEST
+static struct clocksource_suspend_state_test_context
+	*clocksource_suspend_state_test_context;
+
+static struct clocksource_suspend_state_test_context *
+clocksource_suspend_state_test_current_context(void)
 {
-	return cs == suspend_clocksource;
+	struct clocksource_suspend_state_test_context *ctx;
+	int owner;
+
+	if (!in_task() || !irqs_disabled())
+		return NULL;
+
+	/* Acquire pairs with fixture publication in attach(). */
+	ctx = smp_load_acquire(&clocksource_suspend_state_test_context);
+	if (!ctx || !READ_ONCE(ctx->active))
+		return NULL;
+
+	for (owner = 0; owner < ARRAY_SIZE(ctx->owners); owner++) {
+		if (READ_ONCE(ctx->owners[owner]) == current)
+			return ctx;
+	}
+
+	return NULL;
 }
 
-static void __clocksource_suspend_select(struct clocksource *cs)
+bool clocksource_suspend_state_test_active(void)
+{
+	return clocksource_suspend_state_test_current_context();
+}
+
+void clocksource_suspend_state_test_attach(
+	struct clocksource_suspend_state_test_context *ctx)
+{
+	raw_spin_lock_init(&ctx->lock);
+	INIT_LIST_HEAD(&ctx->list);
+	WRITE_ONCE(ctx->active, true);
+	/* Release publishes the initialized fixture to test-only callers. */
+	smp_store_release(&clocksource_suspend_state_test_context, ctx);
+}
+
+void clocksource_suspend_state_test_detach(
+	struct clocksource_suspend_state_test_context *ctx)
+{
+	/* Release retires the fixture before clearing its task owners. */
+	smp_store_release(&clocksource_suspend_state_test_context, NULL);
+	WRITE_ONCE(ctx->active, false);
+	for (int owner = 0; owner < ARRAY_SIZE(ctx->owners); owner++)
+		WRITE_ONCE(ctx->owners[owner], NULL);
+}
+
+void clocksource_suspend_state_test_add_owner(struct task_struct *task)
+{
+	struct clocksource_suspend_state_test_context *ctx =
+		clocksource_suspend_state_test_context;
+
+	if (!ctx)
+		return;
+
+	for (int owner = 0; owner < ARRAY_SIZE(ctx->owners); owner++) {
+		if (!READ_ONCE(ctx->owners[owner])) {
+			WRITE_ONCE(ctx->owners[owner], task);
+			return;
+		}
+	}
+}
+
+void clocksource_suspend_state_test_clear_owner(struct task_struct *task)
+{
+	struct clocksource_suspend_state_test_context *ctx =
+		clocksource_suspend_state_test_context;
+
+	if (!ctx)
+		return;
+
+	for (int owner = 0; owner < ARRAY_SIZE(ctx->owners); owner++) {
+		if (READ_ONCE(ctx->owners[owner]) == task)
+			WRITE_ONCE(ctx->owners[owner], NULL);
+	}
+}
+
+void clocksource_suspend_state_test_clear_counts(
+	struct clocksource_suspend_state_test_context *ctx)
+{
+	WRITE_ONCE(ctx->suspend_calls, 0);
+	WRITE_ONCE(ctx->resume_calls, 0);
+	WRITE_ONCE(ctx->watchdog_calls, 0);
+	WRITE_ONCE(ctx->enable_calls, 0);
+	WRITE_ONCE(ctx->disable_calls, 0);
+	WRITE_ONCE(ctx->read_calls, 0);
+	WRITE_ONCE(ctx->nonstop_warning_calls, 0);
+	WRITE_ONCE(ctx->enable_warning_calls, 0);
+	memset(ctx->suspend_order, 0, sizeof(ctx->suspend_order));
+	memset(ctx->resume_order, 0, sizeof(ctx->resume_order));
+}
+#endif /* CONFIG_CLOCKSOURCE_SUSPEND_STATE_KUNIT_TEST */
+
+static struct clocksource *clocksource_suspend_current(void)
+{
+#ifdef CONFIG_CLOCKSOURCE_SUSPEND_STATE_KUNIT_TEST
+	struct clocksource_suspend_state_test_context *ctx =
+		clocksource_suspend_state_test_current_context();
+
+	if (ctx)
+		return ctx->suspend_clocksource;
+#endif
+	return suspend_clocksource;
+}
+
+static void clocksource_suspend_set_current(struct clocksource *cs)
+{
+#ifdef CONFIG_CLOCKSOURCE_SUSPEND_STATE_KUNIT_TEST
+	struct clocksource_suspend_state_test_context *ctx =
+		clocksource_suspend_state_test_current_context();
+
+	if (ctx) {
+		ctx->suspend_clocksource = cs;
+		return;
+	}
+#endif
+	suspend_clocksource = cs;
+}
+
+static u64 clocksource_suspend_start(void)
+{
+#ifdef CONFIG_CLOCKSOURCE_SUSPEND_STATE_KUNIT_TEST
+	struct clocksource_suspend_state_test_context *ctx =
+		clocksource_suspend_state_test_current_context();
+
+	if (ctx)
+		return ctx->suspend_start;
+#endif
+	return suspend_start;
+}
+
+static void clocksource_suspend_set_start(u64 start)
+{
+#ifdef CONFIG_CLOCKSOURCE_SUSPEND_STATE_KUNIT_TEST
+	struct clocksource_suspend_state_test_context *ctx =
+		clocksource_suspend_state_test_current_context();
+
+	if (ctx) {
+		ctx->suspend_start = start;
+		return;
+	}
+#endif
+	suspend_start = start;
+}
+
+static struct clocksource *clocksource_suspend_list_first(void)
+{
+#ifdef CONFIG_CLOCKSOURCE_SUSPEND_STATE_KUNIT_TEST
+	struct clocksource_suspend_state_test_context *ctx =
+		clocksource_suspend_state_test_current_context();
+
+	if (ctx)
+		return list_first_entry_or_null(&ctx->list, struct clocksource,
+						list);
+#endif
+	return list_first_entry_or_null(&clocksource_list, struct clocksource,
+					list);
+}
+
+static struct clocksource *clocksource_suspend_list_next(struct clocksource *cs)
+{
+#ifdef CONFIG_CLOCKSOURCE_SUSPEND_STATE_KUNIT_TEST
+	struct clocksource_suspend_state_test_context *ctx =
+		clocksource_suspend_state_test_current_context();
+	struct list_head *head;
+
+	if (ctx) {
+		head = &ctx->list;
+		if (list_is_last(&cs->list, head))
+			return NULL;
+		return list_next_entry(cs, list);
+	}
+#endif
+	if (list_is_last(&cs->list, &clocksource_list))
+		return NULL;
+	return list_next_entry(cs, list);
+}
+
+static struct clocksource *clocksource_suspend_list_last(void)
+{
+#ifdef CONFIG_CLOCKSOURCE_SUSPEND_STATE_KUNIT_TEST
+	struct clocksource_suspend_state_test_context *ctx =
+		clocksource_suspend_state_test_current_context();
+	struct list_head *head;
+
+	if (ctx) {
+		head = &ctx->list;
+		if (list_empty(head))
+			return NULL;
+		return list_last_entry(head, struct clocksource, list);
+	}
+#endif
+	if (list_empty(&clocksource_list))
+		return NULL;
+	return list_last_entry(&clocksource_list, struct clocksource, list);
+}
+
+static struct clocksource *clocksource_suspend_list_prev(struct clocksource *cs)
+{
+#ifdef CONFIG_CLOCKSOURCE_SUSPEND_STATE_KUNIT_TEST
+	struct clocksource_suspend_state_test_context *ctx =
+		clocksource_suspend_state_test_current_context();
+	struct list_head *head;
+
+	if (ctx) {
+		head = &ctx->list;
+		if (cs->list.prev == head)
+			return NULL;
+		return list_prev_entry(cs, list);
+	}
+#endif
+	if (cs->list.prev == &clocksource_list)
+		return NULL;
+	return list_prev_entry(cs, list);
+}
+
+static bool clocksource_suspend_nonstop(struct clocksource *cs)
+{
+	return cs->flags & CLOCK_SOURCE_SUSPEND_NONSTOP;
+}
+
+static bool clocksource_suspend_has_suspend(struct clocksource *cs)
+{
+	return cs->suspend;
+}
+
+static bool clocksource_suspend_has_resume(struct clocksource *cs)
+{
+	return cs->resume;
+}
+
+static bool clocksource_suspend_has_enable(struct clocksource *cs)
+{
+	return cs->enable;
+}
+
+static bool clocksource_suspend_has_disable(struct clocksource *cs)
+{
+	return cs->disable;
+}
+
+static int clocksource_suspend_rating(struct clocksource *cs)
+{
+	return cs->rating;
+}
+
+static const char *clocksource_suspend_name(struct clocksource *cs)
+{
+	return cs->name;
+}
+
+static bool clocksource_suspend_call_enable(struct clocksource *cs)
+{
+	return cs->enable(cs);
+}
+
+static void clocksource_suspend_call_suspend(struct clocksource *cs)
+{
+	cs->suspend(cs);
+}
+
+static void clocksource_suspend_call_resume(struct clocksource *cs)
+{
+	cs->resume(cs);
+}
+
+static void clocksource_suspend_call_disable(struct clocksource *cs)
+{
+	cs->disable(cs);
+}
+
+static u64 clocksource_suspend_call_read(struct clocksource *cs)
+{
+	return cs->read(cs);
+}
+
+static u64 clocksource_suspend_cycles_to_nsec(struct clocksource *cs, u64 start,
+					      u64 end)
+{
+#ifdef CONFIG_CLOCKSOURCE_SUSPEND_STATE_KUNIT_TEST
+	struct clocksource_suspend_state_test_context *ctx =
+		clocksource_suspend_state_test_current_context();
+
+	if (ctx)
+		return ctx->converted_nsecs;
+#endif
+	return cycles_to_nsec_safe(cs, start, end);
+}
+
+static void clocksource_suspend_resume_watchdog(void)
+{
+#ifdef CONFIG_CLOCKSOURCE_SUSPEND_STATE_KUNIT_TEST
+	struct clocksource_suspend_state_test_context *ctx =
+		clocksource_suspend_state_test_current_context();
+
+	if (ctx) {
+		ctx->watchdog_calls++;
+		return;
+	}
+#endif
+	clocksource_resume_watchdog();
+}
+
+static void clocksource_suspend_warn_nonstop(struct clocksource *cs)
+{
+#ifdef CONFIG_CLOCKSOURCE_SUSPEND_STATE_KUNIT_TEST
+	struct clocksource_suspend_state_test_context *ctx =
+		clocksource_suspend_state_test_current_context();
+
+	if (ctx) {
+		ctx->nonstop_warning_calls++;
+		return;
+	}
+#endif
+	pr_warn("Nonstop clocksource %s should not supply suspend/resume interfaces\n",
+		clocksource_suspend_name(cs));
+}
+
+static void clocksource_suspend_warn_enable_failed(void)
+{
+#ifdef CONFIG_CLOCKSOURCE_SUSPEND_STATE_KUNIT_TEST
+	struct clocksource_suspend_state_test_context *ctx =
+		clocksource_suspend_state_test_current_context();
+
+	if (ctx) {
+		ctx->enable_warning_calls++;
+		return;
+	}
+#endif
+	pr_warn_once("Failed to enable the non-suspend-able clocksource.\n");
+}
+
+#ifndef CONFIG_RUST_CLOCKSOURCE_SUSPEND_STATE
+static noinline bool clocksource_is_suspend(struct clocksource *cs)
+{
+	return cs == clocksource_suspend_current();
+}
+
+static noinline void __clocksource_suspend_select(struct clocksource *cs)
 {
 	/*
 	 * Skip the clocksource which will be stopped in suspend state.
 	 */
-	if (!(cs->flags & CLOCK_SOURCE_SUSPEND_NONSTOP))
+	if (!clocksource_suspend_nonstop(cs))
 		return;
 
 	/*
@@ -1267,29 +1605,31 @@ static void __clocksource_suspend_select(struct clocksource *cs)
 	 * calculate the suspend time, so it should not supply suspend/resume
 	 * interfaces to suspend the nonstop clocksource when system suspends.
 	 */
-	if (cs->suspend || cs->resume) {
-		pr_warn("Nonstop clocksource %s should not supply suspend/resume interfaces\n",
-			cs->name);
-	}
+	if (clocksource_suspend_has_suspend(cs) ||
+	    clocksource_suspend_has_resume(cs))
+		clocksource_suspend_warn_nonstop(cs);
 
 	/* Pick the best rating. */
-	if (!suspend_clocksource || cs->rating > suspend_clocksource->rating)
-		suspend_clocksource = cs;
+	if (!clocksource_suspend_current() ||
+	    clocksource_suspend_rating(cs) >
+		    clocksource_suspend_rating(clocksource_suspend_current()))
+		clocksource_suspend_set_current(cs);
 }
 
 /**
  * clocksource_suspend_select - Select the best clocksource for suspend timing
  * @fallback:	if select a fallback clocksource
  */
-static void clocksource_suspend_select(bool fallback)
+static noinline void clocksource_suspend_select(bool fallback)
 {
 	struct clocksource *cs, *old_suspend;
 
-	old_suspend = suspend_clocksource;
+	old_suspend = clocksource_suspend_current();
 	if (fallback)
-		suspend_clocksource = NULL;
+		clocksource_suspend_set_current(NULL);
 
-	list_for_each_entry(cs, &clocksource_list, list) {
+	for (cs = clocksource_suspend_list_first(); cs;
+	     cs = clocksource_suspend_list_next(cs)) {
 		/* Skip current if we were requested for a fallback. */
 		if (fallback && cs == old_suspend)
 			continue;
@@ -1313,7 +1653,9 @@ static void clocksource_suspend_select(bool fallback)
  */
 void clocksource_start_suspend_timing(struct clocksource *cs, u64 start_cycles)
 {
-	if (!suspend_clocksource)
+	struct clocksource *suspend = clocksource_suspend_current();
+
+	if (!suspend)
 		return;
 
 	/*
@@ -1322,17 +1664,17 @@ void clocksource_start_suspend_timing(struct clocksource *cs, u64 start_cycles)
 	 * from suspend timer.
 	 */
 	if (clocksource_is_suspend(cs)) {
-		suspend_start = start_cycles;
+		clocksource_suspend_set_start(start_cycles);
 		return;
 	}
 
-	if (suspend_clocksource->enable &&
-	    suspend_clocksource->enable(suspend_clocksource)) {
-		pr_warn_once("Failed to enable the non-suspend-able clocksource.\n");
+	if (clocksource_suspend_has_enable(suspend) &&
+	    clocksource_suspend_call_enable(suspend)) {
+		clocksource_suspend_warn_enable_failed();
 		return;
 	}
 
-	suspend_start = suspend_clocksource->read(suspend_clocksource);
+	clocksource_suspend_set_start(clocksource_suspend_call_read(suspend));
 }
 
 /**
@@ -1351,9 +1693,10 @@ void clocksource_start_suspend_timing(struct clocksource *cs, u64 start_cycles)
  */
 u64 clocksource_stop_suspend_timing(struct clocksource *cs, u64 cycle_now)
 {
+	struct clocksource *suspend = clocksource_suspend_current();
 	u64 now, nsec = 0;
 
-	if (!suspend_clocksource)
+	if (!suspend)
 		return 0;
 
 	/*
@@ -1364,17 +1707,19 @@ u64 clocksource_stop_suspend_timing(struct clocksource *cs, u64 cycle_now)
 	if (clocksource_is_suspend(cs))
 		now = cycle_now;
 	else
-		now = suspend_clocksource->read(suspend_clocksource);
+		now = clocksource_suspend_call_read(suspend);
 
-	if (now > suspend_start)
-		nsec = cycles_to_nsec_safe(suspend_clocksource, suspend_start, now);
+	if (now > clocksource_suspend_start())
+		nsec = clocksource_suspend_cycles_to_nsec(
+			suspend, clocksource_suspend_start(), now);
 
 	/*
 	 * Disable the suspend timer to save power if current clocksource is
 	 * not the suspend timer.
 	 */
-	if (!clocksource_is_suspend(cs) && suspend_clocksource->disable)
-		suspend_clocksource->disable(suspend_clocksource);
+	if (!clocksource_is_suspend(cs) &&
+	    clocksource_suspend_has_disable(suspend))
+		clocksource_suspend_call_disable(suspend);
 
 	return nsec;
 }
@@ -1386,9 +1731,10 @@ void clocksource_suspend(void)
 {
 	struct clocksource *cs;
 
-	list_for_each_entry_reverse(cs, &clocksource_list, list)
-		if (cs->suspend)
-			cs->suspend(cs);
+	for (cs = clocksource_suspend_list_last(); cs;
+	     cs = clocksource_suspend_list_prev(cs))
+		if (clocksource_suspend_has_suspend(cs))
+			clocksource_suspend_call_suspend(cs);
 }
 
 /**
@@ -1398,12 +1744,14 @@ void clocksource_resume(void)
 {
 	struct clocksource *cs;
 
-	list_for_each_entry(cs, &clocksource_list, list)
-		if (cs->resume)
-			cs->resume(cs);
+	for (cs = clocksource_suspend_list_first(); cs;
+	     cs = clocksource_suspend_list_next(cs))
+		if (clocksource_suspend_has_resume(cs))
+			clocksource_suspend_call_resume(cs);
 
-	clocksource_resume_watchdog();
+	clocksource_suspend_resume_watchdog();
 }
+#endif /* !CONFIG_RUST_CLOCKSOURCE_SUSPEND_STATE */
 
 /**
  * clocksource_touch_watchdog - Update watchdog
@@ -1418,6 +1766,147 @@ void clocksource_touch_watchdog(void)
 	clocksource_resume_watchdog();
 }
 #endif /* !CONFIG_RUST_CLOCKSOURCE_WATCHDOG_STATE */
+
+#ifdef CONFIG_RUST_CLOCKSOURCE_SUSPEND_STATE
+
+struct clocksource *rust_helper_clocksource_suspend_state_current(void)
+{
+	return clocksource_suspend_current();
+}
+
+void rust_helper_clocksource_suspend_state_set_current(struct clocksource *cs)
+{
+	clocksource_suspend_set_current(cs);
+}
+
+u64 rust_helper_clocksource_suspend_state_start(void)
+{
+	return clocksource_suspend_start();
+}
+
+void rust_helper_clocksource_suspend_state_set_start(u64 start)
+{
+	clocksource_suspend_set_start(start);
+}
+
+struct clocksource *rust_helper_clocksource_suspend_state_list_first(void)
+{
+	return clocksource_suspend_list_first();
+}
+
+struct clocksource *
+rust_helper_clocksource_suspend_state_list_next(struct clocksource *cs)
+{
+	return clocksource_suspend_list_next(cs);
+}
+
+struct clocksource *rust_helper_clocksource_suspend_state_list_last(void)
+{
+	return clocksource_suspend_list_last();
+}
+
+struct clocksource *
+rust_helper_clocksource_suspend_state_list_prev(struct clocksource *cs)
+{
+	return clocksource_suspend_list_prev(cs);
+}
+
+bool rust_helper_clocksource_suspend_state_nonstop(struct clocksource *cs)
+{
+	return clocksource_suspend_nonstop(cs);
+}
+
+bool rust_helper_clocksource_suspend_state_has_suspend(struct clocksource *cs)
+{
+	return clocksource_suspend_has_suspend(cs);
+}
+
+bool rust_helper_clocksource_suspend_state_has_resume(struct clocksource *cs)
+{
+	return clocksource_suspend_has_resume(cs);
+}
+
+bool rust_helper_clocksource_suspend_state_has_enable(struct clocksource *cs)
+{
+	return clocksource_suspend_has_enable(cs);
+}
+
+bool rust_helper_clocksource_suspend_state_has_disable(struct clocksource *cs)
+{
+	return clocksource_suspend_has_disable(cs);
+}
+
+int rust_helper_clocksource_suspend_state_rating(struct clocksource *cs)
+{
+	return clocksource_suspend_rating(cs);
+}
+
+bool rust_helper_clocksource_suspend_state_call_enable(struct clocksource *cs)
+{
+	return clocksource_suspend_call_enable(cs);
+}
+
+void rust_helper_clocksource_suspend_state_call_suspend(struct clocksource *cs)
+{
+	clocksource_suspend_call_suspend(cs);
+}
+
+void rust_helper_clocksource_suspend_state_call_resume(struct clocksource *cs)
+{
+	clocksource_suspend_call_resume(cs);
+}
+
+void rust_helper_clocksource_suspend_state_call_disable(struct clocksource *cs)
+{
+	clocksource_suspend_call_disable(cs);
+}
+
+u64 rust_helper_clocksource_suspend_state_call_read(struct clocksource *cs)
+{
+	return clocksource_suspend_call_read(cs);
+}
+
+u64 rust_helper_clocksource_suspend_state_cycles_to_nsec(struct clocksource *cs,
+							 u64 start, u64 end)
+{
+	return clocksource_suspend_cycles_to_nsec(cs, start, end);
+}
+
+void rust_helper_clocksource_suspend_state_resume_watchdog(void)
+{
+	clocksource_suspend_resume_watchdog();
+}
+
+void rust_helper_clocksource_suspend_state_warn_nonstop(struct clocksource *cs)
+{
+	clocksource_suspend_warn_nonstop(cs);
+}
+
+void rust_helper_clocksource_suspend_state_warn_enable_failed(void)
+{
+	clocksource_suspend_warn_enable_failed();
+}
+
+#endif /* CONFIG_RUST_CLOCKSOURCE_SUSPEND_STATE */
+
+#ifdef CONFIG_CLOCKSOURCE_SUSPEND_STATE_KUNIT_TEST
+
+void clocksource_suspend_state_test_suspend_select(bool fallback)
+{
+	clocksource_suspend_select(fallback);
+}
+
+void clocksource_suspend_state_test_select_one(struct clocksource *cs)
+{
+	__clocksource_suspend_select(cs);
+}
+
+bool clocksource_suspend_state_test_is_suspend(struct clocksource *cs)
+{
+	return clocksource_is_suspend(cs);
+}
+
+#endif /* CONFIG_CLOCKSOURCE_SUSPEND_STATE_KUNIT_TEST */
 
 /**
  * clocksource_max_adjustment- Returns max adjustment amount
