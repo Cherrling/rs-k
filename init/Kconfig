@@ -7615,6 +7615,27 @@ config RUST_TICK_BROADCAST_STATE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_TICK_DEVICE_STATE
+	bool "Rust implementation of timer tick device state"
+	depends on RUST && GENERIC_CLOCKEVENTS && TICK_ONESHOT
+	depends on RUST_CLOCKEVENT_STATE
+	depends on !GENERIC_CLOCKEVENTS_BROADCAST || RUST_TICK_BROADCAST_STATE
+	default y
+	help
+	  Use Rust to directly define tick-device selection, replacement,
+	  periodic and oneshot transitions, programming, suspend, resume,
+	  freeze and unfreeze, shutdown, and CPU-hotplug state.
+
+	  Rust owns the state decisions, publication order, callback retry
+	  loops, transaction rollback, and release ordering. C retains shared
+	  layouts, per-CPU lookup, raw locks and seqcounts, CPU masks, IRQ
+	  affinity, clock-event field access, timekeeping and scheduler
+	  bridges, diagnostics, module references, and the complete fallback
+	  implementation.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_TIMEKEEPING_READ_STATE
 	bool "Rust implementation of timekeeping read state"
 	depends on RUST

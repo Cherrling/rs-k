@@ -17438,6 +17438,108 @@ Native dynamic POSIX clock state
   external-module ABI, seven negative gates, lint, documentation, and package
   gates pass.
 
+Native timer tick-device state
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-wave8-tick-device-state`.
+
+  Rust directly defines ``tick_get_device()``,
+  ``tick_is_oneshot_available()``, ``tick_handle_periodic()``,
+  ``tick_setup_periodic()``, ``tick_install_replacement()``,
+  ``tick_check_replacement()``, ``tick_check_new_device()``,
+  ``tick_broadcast_oneshot_control()``, ``tick_cpu_dying()``,
+  ``tick_shutdown()``, ``tick_suspend_local()``, ``tick_resume_local()``,
+  ``tick_suspend()``, ``tick_resume()``, ``tick_freeze()``,
+  ``tick_unfreeze()``, ``tick_program_event()``, ``tick_resume_oneshot()``,
+  ``tick_setup_oneshot()``, ``tick_switch_to_oneshot()``,
+  ``tick_oneshot_mode_active()``, and ``tick_init_highres()`` in
+  ``rust/kernel/tick_device_state.rs``. Rust owns replacement selection,
+  module-reference rollback, periodic and one-shot setup, handler and expiry
+  preservation, deadline programming and retry, accounting dispatch, suspend
+  and resume order, last/first-CPU freeze decisions, timekeeping ownership
+  handoff, shutdown publication, and final device detachment. C retains the
+  shared tick and clock-event layouts, per-CPU lookup, CPU masks and IRQ
+  affinity, raw locks and seqcounts, field projections, timekeeping and
+  scheduler callback bridges, diagnostics, module references, GPL export
+  metadata, and complete fallback and C-only implementations. The package
+  adds 58 narrow helpers and four Native-only Rust KUnit controls.
+
+  The Stage C2 audit rejected the fixed ``hrtimer-schedule-state`` candidate
+  because frozen Wave 5 and Wave 7 ``rust/kernel/hrtimer_core.rs`` already
+  directly defines the schedule, cancellation, expiry, callback, interrupt,
+  rearm, next-event, migration, and sleeper state. It accepted
+  ``tick-device-state`` as the remaining direct C tick-device state in
+  ``kernel/time/tick-common.c`` and ``kernel/time/tick-oneshot.c`` without
+  reopening the frozen clock-event, tick-broadcast, hrtimer, or CPU-hotplug
+  boundaries.
+
+  ``CONFIG_RUST_TICK_DEVICE_STATE`` depends on ``RUST``,
+  ``GENERIC_CLOCKEVENTS``, ``TICK_ONESHOT``,
+  ``RUST_CLOCKEVENT_STATE``, and the frozen broadcast prerequisite when
+  broadcast is configured, and defaults to enabled. Native, KASAN Native,
+  KCSAN, PREEMPT_RT with lockdep, Production, and adjacent Rust objects
+  directly define all configured entries; their C objects define none and
+  retain exactly 58 helpers. Fallback, non-direct KASAN, Fallback-test, and
+  KASAN-test retain the complete original C implementation with no package
+  helper, Rust entry, or Rust control. C-only builds the same complete C
+  implementation directly with Rust disabled. The source delta is
+  insertion-only relative to Stage C1, preserving the original fallback lines.
+
+  ``tick_broadcast_oneshot_control()`` remains the single GPL-only export
+  through C-owned metadata. The other 21 entries, all helpers, and all test
+  controls remain unexported. No C public entry tail-calls an implementation
+  private Rust function.
+
+  Focused tests cover replacement selection, one-shot and periodic setup,
+  four-worker SMP4 concurrency, module-reference and exchange rollback,
+  programming failure recovery, nested freeze and resume, suspend/resume and
+  shutdown publication, and one-shot transition. Adjacent tests cover
+  ``clockevent-state``, ``tick_broadcast_state``, ``hrtimer_core``,
+  ``timerfd_state``, ``timerqueue``, and ``alarmtimer_state`` in Native and
+  real PREEMPT_RT roles. Every case enters a selected production definition
+  directly.
+
+  The bounded KUnit fixture is task-owned and IRQ-guarded. A failed isolated
+  selector exposed deferred hrtimer rearm at IRQ exit while a global fake
+  context still named a NULL test event device. The fixture now disables
+  local interrupts before publishing the fake context, clears it before
+  restoring interrupts, and uses the same cleanup for explicit completion,
+  failed assertions, and KUnit actions. Other CPUs reject the owner check,
+  and deferred work cannot execute on the owning CPU while its context is
+  live. Five consecutive isolated SMP4 selector runs after the correction
+  passed without a fatal diagnostic.
+
+  The final matrices passed 13 ``LLVM=1 W=1`` roles with zero diagnostics;
+  14 focused starts selecting 96 cases with 89 passes, seven expected SMP1
+  skips, and no failures; nine exact single-case selector boots; 24 adjacent
+  starts selecting 292 cases with 290 passes, two expected skips, and no
+  failures; and 16 startup-only SMP1/SMP4 boots with only the expected
+  missing-root panic. Object, disassembly, export, helper/adapter, and
+  external-module audits prove all configured direct entries, exact helper
+  ownership, complete inverse bodies, one GPL-only entry, and 21 unexported
+  entries. The package document records the full evidence.
+
+  Risk: A selection or module-reference defect can replace a better device,
+  leak or double-release ownership, or change the current device before a
+  failed transaction completes. A setup or programming defect can publish a
+  handler before registration, skip seqcount retry or one-shot reactivation,
+  advance the wrong deadline, or return before the underlying callback
+  accepts it. A suspend, freeze, handoff, or shutdown defect can reverse
+  local/broadcast order, leak freeze depth, call timekeeping on the wrong CPU,
+  or expose a NULL event pointer before exchange. A fixture defect can let
+  real timer interrupts consume a test-bound tick device.
+
+  Exit condition: Remove a retained boundary only when Rust can own its named
+  layout, per-CPU lookup, raw lock, seqcount, mask, affinity, field exchange,
+  timekeeping, scheduler, hrtimer, diagnostic, or export primitive without
+  changing the public layout ABI, lock and publication order, callback result
+  contract, or export class. The package exits only after all configured
+  entries are direct Rust definitions, C retains exactly 58 helpers and no
+  selected body, complete fallback and C-only implementations remain, and all
+  build, focused, adjacent, startup, strict-frame, object, disassembly,
+  external-module ABI, negative-gate, lint, documentation, and package checks
+  pass.
+
 Pending inventory
 -----------------
 

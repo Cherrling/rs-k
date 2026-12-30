@@ -24,6 +24,7 @@
  *
  * Return: 0 on success, negative error code on failure
  */
+#ifndef CONFIG_RUST_TICK_DEVICE_STATE
 int tick_program_event(ktime_t expires, int force)
 {
 	struct clock_event_device *dev = __this_cpu_read(tick_cpu_device.evtdev);
@@ -144,3 +145,4 @@ int tick_init_highres(void)
 	return tick_switch_to_oneshot(hrtimer_interrupt);
 }
 #endif
+#endif /* !CONFIG_RUST_TICK_DEVICE_STATE */

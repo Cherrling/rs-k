@@ -221,11 +221,11 @@ Stage C: time, timers, and clocks
      - POSIX dynamic-clock registration, lookup, destruction, and ABI state
      - Complete
    * - ``hrtimer-schedule-state``
-     - High-resolution timer scheduling, cancellation, expiry, and callback state
-     - Pending
+     - Frozen Wave 5/7 hrtimer state; rejected before code changes
+     - Rejected
    * - ``tick-device-state``
      - Tick-device programming, periodic and one-shot transition, and shutdown
-     - Pending
+     - Complete
    * - ``ntp-frequency-state``
      - NTP frequency, phase, leap, and offset adjustment application state
      - Pending
@@ -249,6 +249,23 @@ descriptor, access-validation, rollback, and release state in
 retained as an explicit open replacement space so Stage C still describes six
 mandatory positions; that slot must be filled by a separately audited package
 before the Stage C gate.
+
+The Stage C2 pre-change audit rejected the fixed
+``hrtimer-schedule-state`` candidate because frozen Wave 5 and Wave 7
+``rust/kernel/hrtimer_core.rs`` already directly defines the complete
+schedule, cancellation, expiry, callback, interrupt, rearm, queue,
+next-event, migration, and sleeper state. A new package would duplicate or
+reopen that accepted boundary. The audit accepted ``tick-device-state`` as
+the remaining direct C tick-device state in ``kernel/time/tick-common.c``
+and ``kernel/time/tick-oneshot.c``. Rust now defines all 22 selected entries
+and owns replacement selection, module-reference rollback, periodic and
+one-shot transitions, programming retry, suspend and resume, freeze
+decisions, timekeeping handoff, and shutdown. C retains layouts, per-CPU
+lookup, raw locks and seqcounts, CPU masks, IRQ affinity, clock-event field
+projections, timekeeping and scheduler bridges, diagnostics, GPL export
+metadata, and complete fallback and C-only behavior. The package adds 58
+narrow helpers while leaving frozen clock-event, tick-broadcast, hrtimer, and
+CPU-hotplug boundaries unchanged.
 
 Stage D: IRQ, softirq, and deferred execution
 ---------------------------------------------
@@ -536,7 +553,9 @@ All package, stage, and final-report commits must be ancestors of both
 ``master`` and ``rs``.
 
 The mandatory Wave 8 objective is pending. Stages A and B and their integrated
-gates are complete; Stage C is in progress with ``posix-clock-state``
-complete and ``hrtimer-schedule-state`` next. The optional sequence is
-pending.
+gates are complete; Stage C is in progress with ``posix-clock-state`` and
+``tick-device-state`` complete. Its ``hrtimer-schedule-state`` and
+``timer-wheel-enqueue-state`` rows are rejected and retain two independently
+audited replacement positions. The next planned Stage C candidate to audit is
+``ntp-frequency-state``. The optional sequence is pending.
 The first accepted package is ``dmabuf-buffer-lifecycle-state``.

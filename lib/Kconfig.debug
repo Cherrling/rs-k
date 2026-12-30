@@ -3153,6 +3153,22 @@ config CLOCKEVENT_STATE_KUNIT_TEST
 
 	  If unsure, say N.
 
+config TICK_DEVICE_STATE_KUNIT_TEST
+	bool "KUnit test for timer tick device state" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y && GENERIC_CLOCKEVENTS && TICK_ONESHOT
+	depends on HOTPLUG_CPU
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit tests for tick-device selection,
+	  replacement, periodic and oneshot transitions, programming retries,
+	  suspend and resume, freeze and unfreeze, shutdown, CPU hotplug,
+	  failure injection, rollback, and concurrent state observation.
+
+	  The tests run with either the complete C implementation or the native
+	  Rust implementation selected.
+
+	  If unsure, say N.
+
 config TIMEKEEPING_READ_STATE_KUNIT_TEST
 	bool "KUnit test for timekeeping read state" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y

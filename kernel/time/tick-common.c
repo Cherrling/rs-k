@@ -16,6 +16,7 @@
 #include <linux/percpu.h>
 #include <linux/profile.h>
 #include <linux/sched.h>
+#include <linux/tick-device-state-rust.h>
 #include <linux/module.h>
 #include <trace/events/power.h>
 
@@ -61,6 +62,7 @@ static int tick_do_timer_boot_cpu __read_mostly = -1;
 /*
  * Debugging: see timer_list.c
  */
+#ifndef CONFIG_RUST_TICK_DEVICE_STATE
 struct tick_device *tick_get_device(int cpu)
 {
 	return &per_cpu(tick_cpu_device, cpu);
@@ -360,6 +362,7 @@ out_bc:
 	 */
 	tick_install_broadcast_device(newdev, cpu);
 }
+#endif /* !CONFIG_RUST_TICK_DEVICE_STATE */
 
 /**
  * tick_broadcast_oneshot_control - Enter/exit broadcast oneshot mode
@@ -372,6 +375,7 @@ out_bc:
  * required here because the local clock event device cannot go away
  * under us.
  */
+#ifndef CONFIG_RUST_TICK_DEVICE_STATE
 int tick_broadcast_oneshot_control(enum tick_broadcast_state state)
 {
 	struct tick_device *td = this_cpu_ptr(&tick_cpu_device);
@@ -381,6 +385,7 @@ int tick_broadcast_oneshot_control(enum tick_broadcast_state state)
 
 	return __tick_broadcast_oneshot_control(state);
 }
+#endif /* !CONFIG_RUST_TICK_DEVICE_STATE */
 EXPORT_SYMBOL_GPL(tick_broadcast_oneshot_control);
 
 #ifdef CONFIG_HOTPLUG_CPU
@@ -388,6 +393,8 @@ void tick_assert_timekeeping_handover(void)
 {
 	WARN_ON_ONCE(tick_do_timer_cpu == smp_processor_id());
 }
+
+#ifndef CONFIG_RUST_TICK_DEVICE_STATE
 /*
  * Stop the tick and transfer the timekeeping job away from a dying cpu.
  */
@@ -429,8 +436,10 @@ void tick_shutdown(void)
 		td->evtdev = NULL;
 	}
 }
+#endif /* !CONFIG_RUST_TICK_DEVICE_STATE */
 #endif
 
+#ifndef CONFIG_RUST_TICK_DEVICE_STATE
 /**
  * tick_suspend_local - Suspend the local tick device
  *
@@ -501,12 +510,14 @@ void tick_resume(void)
 	tick_resume_broadcast();
 	tick_resume_local();
 }
+#endif /* !CONFIG_RUST_TICK_DEVICE_STATE */
 
 #ifdef CONFIG_SUSPEND
 static DEFINE_RAW_SPINLOCK(tick_freeze_lock);
 static DEFINE_WAIT_OVERRIDE_MAP(tick_freeze_map, LD_WAIT_SLEEP);
 static unsigned int tick_freeze_depth;
 
+#ifndef CONFIG_RUST_TICK_DEVICE_STATE
 /**
  * tick_freeze - Suspend the local tick and (possibly) timekeeping.
  *
@@ -583,6 +594,7 @@ void tick_unfreeze(void)
 
 	raw_spin_unlock(&tick_freeze_lock);
 }
+#endif /* !CONFIG_RUST_TICK_DEVICE_STATE */
 #endif /* CONFIG_SUSPEND */
 
 /**
@@ -593,3 +605,648 @@ void __init tick_init(void)
 	tick_broadcast_init();
 	tick_nohz_init();
 }
+
+#ifdef CONFIG_TICK_DEVICE_STATE_KUNIT_TEST
+static struct tick_device_state_test_context *tick_device_state_test_ctx;
+static struct task_struct *tick_device_state_test_ctx_owner;
+
+static inline struct tick_device_state_test_context *
+tick_device_state_test_current_context(void)
+{
+	if (!in_task() ||
+	    READ_ONCE(tick_device_state_test_ctx_owner) != current)
+		return NULL;
+	return READ_ONCE(tick_device_state_test_ctx);
+}
+
+void tick_device_state_test_set_context(
+	struct tick_device_state_test_context *ctx)
+{
+	WRITE_ONCE(tick_device_state_test_ctx, ctx);
+	WRITE_ONCE(tick_device_state_test_ctx_owner, current);
+}
+
+void tick_device_state_test_clear_context(void)
+{
+	WRITE_ONCE(tick_device_state_test_ctx_owner, NULL);
+	WRITE_ONCE(tick_device_state_test_ctx, NULL);
+}
+#endif
+
+#ifdef CONFIG_RUST_TICK_DEVICE_STATE
+
+struct tick_device *rust_helper_tick_device_state_this(void)
+{
+#ifdef CONFIG_TICK_DEVICE_STATE_KUNIT_TEST
+	if (tick_device_state_test_current_context())
+		return tick_device_state_test_current_context()->td;
+#endif
+	return this_cpu_ptr(&tick_cpu_device);
+}
+
+struct tick_device *rust_helper_tick_device_state_for_cpu(int cpu)
+{
+#ifdef CONFIG_TICK_DEVICE_STATE_KUNIT_TEST
+	if (tick_device_state_test_current_context())
+		return tick_device_state_test_current_context()->td;
+#endif
+	return &per_cpu(tick_cpu_device, cpu);
+}
+
+struct clock_event_device *
+rust_helper_tick_device_state_event(struct tick_device *td)
+{
+	return td->evtdev;
+}
+
+void rust_helper_tick_device_state_event_set(struct tick_device *td,
+					     struct clock_event_device *dev)
+{
+	td->evtdev = dev;
+}
+
+unsigned int rust_helper_tick_device_state_mode(struct tick_device *td)
+{
+	return td->mode;
+}
+
+void rust_helper_tick_device_state_mode_set(struct tick_device *td,
+					    unsigned int mode)
+{
+	td->mode = mode;
+}
+
+void (*rust_helper_tick_device_state_handler(struct clock_event_device *dev))(
+	struct clock_event_device *)
+{
+	return dev->event_handler;
+}
+
+void rust_helper_tick_device_state_handler_set(
+	struct clock_event_device *dev,
+	void (*handler)(struct clock_event_device *))
+{
+	dev->event_handler = handler;
+}
+
+void rust_helper_tick_device_state_handler_noop_set(
+	struct clock_event_device *dev)
+{
+	dev->event_handler = clockevents_handle_noop;
+}
+
+bool rust_helper_tick_device_state_handler_is_periodic(
+	const struct clock_event_device *dev)
+{
+	return dev->event_handler == tick_handle_periodic;
+}
+
+int rust_helper_tick_device_state_rating(const struct clock_event_device *dev)
+{
+	return dev->rating;
+}
+
+int rust_helper_tick_device_state_irq(const struct clock_event_device *dev)
+{
+	return dev->irq;
+}
+
+bool rust_helper_tick_device_state_irq_can_set_affinity(
+	const struct clock_event_device *dev)
+{
+#ifdef CONFIG_TICK_DEVICE_STATE_KUNIT_TEST
+	if (tick_device_state_test_current_context())
+		return tick_device_state_test_current_context()
+			->irq_affinity_allowed;
+#endif
+	return dev->irq < 0 || irq_can_set_affinity(dev->irq);
+}
+
+void rust_helper_tick_device_state_irq_set_affinity(
+	const struct clock_event_device *dev, const struct cpumask *mask)
+{
+#ifdef CONFIG_TICK_DEVICE_STATE_KUNIT_TEST
+	if (tick_device_state_test_current_context()) {
+		tick_device_state_test_current_context()->irq_affinity_calls++;
+		return;
+	}
+#endif
+	irq_set_affinity(dev->irq, mask);
+}
+
+bool rust_helper_tick_device_state_cpumask_equal(const struct cpumask *a,
+						 const struct cpumask *b)
+{
+	return cpumask_equal(a, b);
+}
+
+bool rust_helper_tick_device_state_nohz_full_cpu(int cpu)
+{
+#ifdef CONFIG_TICK_DEVICE_STATE_KUNIT_TEST
+	if (tick_device_state_test_current_context())
+		return tick_device_state_test_current_context()->nohz_full;
+#endif
+	return tick_nohz_full_cpu(cpu);
+}
+
+int rust_helper_tick_device_state_do_timer_cpu(void)
+{
+#ifdef CONFIG_TICK_DEVICE_STATE_KUNIT_TEST
+	if (tick_device_state_test_current_context())
+		return tick_device_state_test_current_context()->do_timer_cpu;
+#endif
+	return READ_ONCE(tick_do_timer_cpu);
+}
+
+void rust_helper_tick_device_state_set_do_timer_cpu(int cpu)
+{
+#ifdef CONFIG_TICK_DEVICE_STATE_KUNIT_TEST
+	if (tick_device_state_test_current_context()) {
+		tick_device_state_test_current_context()->do_timer_cpu = cpu;
+		return;
+	}
+#endif
+	WRITE_ONCE(tick_do_timer_cpu, cpu);
+}
+
+#ifdef CONFIG_NO_HZ_FULL
+int rust_helper_tick_device_state_do_timer_boot_cpu(void)
+{
+#ifdef CONFIG_TICK_DEVICE_STATE_KUNIT_TEST
+	if (tick_device_state_test_current_context())
+		return tick_device_state_test_current_context()->boot_cpu;
+#endif
+	return READ_ONCE(tick_do_timer_boot_cpu);
+}
+
+void rust_helper_tick_device_state_set_do_timer_boot_cpu(int cpu)
+{
+#ifdef CONFIG_TICK_DEVICE_STATE_KUNIT_TEST
+	if (tick_device_state_test_current_context()) {
+		tick_device_state_test_current_context()->boot_cpu = cpu;
+		return;
+	}
+#endif
+	WRITE_ONCE(tick_do_timer_boot_cpu, cpu);
+}
+#endif
+
+ktime_t rust_helper_tick_device_state_next_period(void)
+{
+#ifdef CONFIG_TICK_DEVICE_STATE_KUNIT_TEST
+	if (tick_device_state_test_current_context())
+		return tick_device_state_test_current_context()->next_period;
+#endif
+	return READ_ONCE(tick_next_period);
+}
+
+void rust_helper_tick_device_state_set_next_period(ktime_t next)
+{
+#ifdef CONFIG_TICK_DEVICE_STATE_KUNIT_TEST
+	if (tick_device_state_test_current_context()) {
+		tick_device_state_test_current_context()->next_period = next;
+		return;
+	}
+#endif
+	WRITE_ONCE(tick_next_period, next);
+}
+
+ktime_t rust_helper_tick_device_state_advance_next_period(ktime_t next)
+{
+	return ktime_add_ns(next, TICK_NSEC);
+}
+
+ktime_t rust_helper_tick_device_state_now(void)
+{
+#ifdef CONFIG_TICK_DEVICE_STATE_KUNIT_TEST
+	if (tick_device_state_test_current_context())
+		return tick_device_state_test_current_context()->now;
+#endif
+	return ktime_get();
+}
+
+bool rust_helper_tick_device_state_timekeeping_valid_for_hres(void)
+{
+#ifdef CONFIG_TICK_DEVICE_STATE_KUNIT_TEST
+	if (tick_device_state_test_current_context())
+		return tick_device_state_test_current_context()
+			->timekeeping_valid;
+#endif
+	return timekeeping_valid_for_hres();
+}
+
+int rust_helper_tick_device_state_first_online_cpu(void)
+{
+#ifdef CONFIG_TICK_DEVICE_STATE_KUNIT_TEST
+	if (tick_device_state_test_current_context())
+		return tick_device_state_test_current_context()
+			->first_online_cpu;
+#endif
+	return cpumask_first(cpu_online_mask);
+}
+
+unsigned int rust_helper_tick_device_state_num_online_cpus(void)
+{
+#ifdef CONFIG_TICK_DEVICE_STATE_KUNIT_TEST
+	if (tick_device_state_test_current_context())
+		return tick_device_state_test_current_context()->online_cpus;
+#endif
+	return num_online_cpus();
+}
+
+void rust_helper_tick_device_state_lock_jiffies(void)
+{
+#ifdef CONFIG_TICK_DEVICE_STATE_KUNIT_TEST
+	if (tick_device_state_test_current_context()) {
+		tick_device_state_test_current_context()->jiffies_lock_calls++;
+		return;
+	}
+#endif
+	raw_spin_lock(&jiffies_lock);
+}
+
+void rust_helper_tick_device_state_unlock_jiffies(void)
+{
+#ifdef CONFIG_TICK_DEVICE_STATE_KUNIT_TEST
+	if (tick_device_state_test_current_context()) {
+		tick_device_state_test_current_context()->jiffies_unlock_calls++;
+		return;
+	}
+#endif
+	raw_spin_unlock(&jiffies_lock);
+}
+
+void rust_helper_tick_device_state_jiffies_seq_write_begin(void)
+{
+#ifdef CONFIG_TICK_DEVICE_STATE_KUNIT_TEST
+	if (tick_device_state_test_current_context()) {
+		tick_device_state_test_current_context()->seq_begin_calls++;
+		return;
+	}
+#endif
+	write_seqcount_begin(&jiffies_seq);
+}
+
+unsigned int rust_helper_tick_device_state_jiffies_seq_begin(void)
+{
+#ifdef CONFIG_TICK_DEVICE_STATE_KUNIT_TEST
+	if (tick_device_state_test_current_context()) {
+		tick_device_state_test_current_context()->seq_begin_calls++;
+		return 1;
+	}
+#endif
+	return read_seqcount_begin(&jiffies_seq);
+}
+
+bool rust_helper_tick_device_state_jiffies_seq_retry(unsigned int seq)
+{
+#ifdef CONFIG_TICK_DEVICE_STATE_KUNIT_TEST
+	if (tick_device_state_test_current_context()) {
+		tick_device_state_test_current_context()->seq_retry_calls++;
+		return false;
+	}
+#endif
+	return read_seqcount_retry(&jiffies_seq, seq);
+}
+
+void rust_helper_tick_device_state_jiffies_seq_end(void)
+{
+#ifdef CONFIG_TICK_DEVICE_STATE_KUNIT_TEST
+	if (tick_device_state_test_current_context()) {
+		tick_device_state_test_current_context()->seq_end_calls++;
+		return;
+	}
+#endif
+	write_seqcount_end(&jiffies_seq);
+}
+
+bool rust_helper_tick_device_state_user_mode(void)
+{
+#ifdef CONFIG_TICK_DEVICE_STATE_KUNIT_TEST
+	if (tick_device_state_test_current_context())
+		return tick_device_state_test_current_context()->user_mode;
+#endif
+	return user_mode(get_irq_regs());
+}
+
+void rust_helper_tick_device_state_do_timer_once(void)
+{
+#ifdef CONFIG_TICK_DEVICE_STATE_KUNIT_TEST
+	if (tick_device_state_test_current_context()) {
+		tick_device_state_test_current_context()->do_timer_calls++;
+		return;
+	}
+#endif
+	do_timer(1);
+}
+
+void rust_helper_tick_device_state_update_wall_time(void)
+{
+#ifdef CONFIG_TICK_DEVICE_STATE_KUNIT_TEST
+	if (tick_device_state_test_current_context()) {
+		tick_device_state_test_current_context()->wall_time_calls++;
+		return;
+	}
+#endif
+	update_wall_time();
+}
+
+void rust_helper_tick_device_state_update_process_times(bool user)
+{
+#ifdef CONFIG_TICK_DEVICE_STATE_KUNIT_TEST
+	if (tick_device_state_test_current_context()) {
+		tick_device_state_test_current_context()->process_tick_calls++;
+		return;
+	}
+#endif
+	update_process_times(user);
+}
+
+void rust_helper_tick_device_state_profile_tick(void)
+{
+#ifdef CONFIG_TICK_DEVICE_STATE_KUNIT_TEST
+	if (tick_device_state_test_current_context()) {
+		tick_device_state_test_current_context()->profile_tick_calls++;
+		return;
+	}
+#endif
+	profile_tick(CPU_PROFILING);
+}
+
+void rust_helper_tick_device_state_tick_oneshot_notify(void)
+{
+#ifdef CONFIG_TICK_DEVICE_STATE_KUNIT_TEST
+	if (tick_device_state_test_current_context()) {
+		tick_device_state_test_current_context()->oneshot_notify_calls++;
+		return;
+	}
+#endif
+	tick_oneshot_notify();
+}
+
+void rust_helper_tick_device_state_tick_sched_timer_dying(unsigned int cpu)
+{
+#ifdef CONFIG_TICK_DEVICE_STATE_KUNIT_TEST
+	if (tick_device_state_test_current_context()) {
+		tick_device_state_test_current_context()
+			->sched_timer_dying_calls++;
+		return;
+	}
+#endif
+	tick_sched_timer_dying(cpu);
+}
+
+void rust_helper_tick_device_state_hrtimers_resume_local(void)
+{
+#ifdef CONFIG_TICK_DEVICE_STATE_KUNIT_TEST
+	if (tick_device_state_test_current_context()) {
+		tick_device_state_test_current_context()
+			->hrtimers_resume_calls++;
+		return;
+	}
+#endif
+	hrtimers_resume_local();
+}
+
+bool rust_helper_tick_device_state_module_get(struct clock_event_device *dev)
+{
+#ifdef CONFIG_TICK_DEVICE_STATE_KUNIT_TEST
+	if (tick_device_state_test_current_context()) {
+		tick_device_state_test_current_context()->module_get_calls++;
+		return tick_device_state_test_current_context()
+			->module_get_result;
+	}
+#endif
+	return try_module_get(dev->owner);
+}
+
+#ifdef CONFIG_SUSPEND
+void rust_helper_tick_device_state_lock_freeze(void)
+{
+	raw_spin_lock(&tick_freeze_lock);
+}
+
+void rust_helper_tick_device_state_unlock_freeze(void)
+{
+	raw_spin_unlock(&tick_freeze_lock);
+}
+
+unsigned int rust_helper_tick_device_state_freeze_depth(void)
+{
+#ifdef CONFIG_TICK_DEVICE_STATE_KUNIT_TEST
+	if (tick_device_state_test_current_context())
+		return tick_device_state_test_current_context()->freeze_depth;
+#endif
+	return tick_freeze_depth;
+}
+
+void rust_helper_tick_device_state_freeze_depth_set(unsigned int depth)
+{
+#ifdef CONFIG_TICK_DEVICE_STATE_KUNIT_TEST
+	if (tick_device_state_test_current_context()) {
+		tick_device_state_test_current_context()->freeze_depth = depth;
+		return;
+	}
+#endif
+	tick_freeze_depth = depth;
+}
+
+void rust_helper_tick_device_state_trace_freeze(unsigned int cpu, bool entering)
+{
+#ifdef CONFIG_TICK_DEVICE_STATE_KUNIT_TEST
+	if (tick_device_state_test_current_context()) {
+		tick_device_state_test_current_context()->trace_freeze_calls++;
+		return;
+	}
+#endif
+	trace_suspend_resume(TPS("timekeeping_freeze"), cpu, entering);
+}
+
+void rust_helper_tick_device_state_lockdep_freeze(bool acquire)
+{
+#ifdef CONFIG_TICK_DEVICE_STATE_KUNIT_TEST
+	if (tick_device_state_test_current_context()) {
+		tick_device_state_test_current_context()->lockdep_calls++;
+		return;
+	}
+#endif
+	if (acquire)
+		lock_map_acquire_try(&tick_freeze_map);
+	else
+		lock_map_release(&tick_freeze_map);
+}
+
+void rust_helper_tick_device_state_timekeeping_suspend(void)
+{
+#ifdef CONFIG_TICK_DEVICE_STATE_KUNIT_TEST
+	if (tick_device_state_test_current_context()) {
+		tick_device_state_test_current_context()
+			->timekeeping_suspend_calls++;
+		return;
+	}
+#endif
+	timekeeping_suspend();
+}
+
+void rust_helper_tick_device_state_timekeeping_resume(void)
+{
+#ifdef CONFIG_TICK_DEVICE_STATE_KUNIT_TEST
+	if (tick_device_state_test_current_context()) {
+		tick_device_state_test_current_context()
+			->timekeeping_resume_calls++;
+		return;
+	}
+#endif
+	timekeeping_resume();
+}
+
+void rust_helper_tick_device_state_sched_clock_suspend(void)
+{
+#ifdef CONFIG_TICK_DEVICE_STATE_KUNIT_TEST
+	if (tick_device_state_test_current_context()) {
+		tick_device_state_test_current_context()
+			->sched_clock_suspend_calls++;
+		return;
+	}
+#endif
+	sched_clock_suspend();
+}
+
+void rust_helper_tick_device_state_sched_clock_resume(void)
+{
+#ifdef CONFIG_TICK_DEVICE_STATE_KUNIT_TEST
+	if (tick_device_state_test_current_context()) {
+		tick_device_state_test_current_context()
+			->sched_clock_resume_calls++;
+		return;
+	}
+#endif
+	sched_clock_resume();
+}
+
+void rust_helper_tick_device_state_touch_softlockup_watchdog(void)
+{
+#ifdef CONFIG_TICK_DEVICE_STATE_KUNIT_TEST
+	if (tick_device_state_test_current_context()) {
+		tick_device_state_test_current_context()->watchdog_calls++;
+		return;
+	}
+#endif
+	touch_softlockup_watchdog();
+}
+
+void rust_helper_tick_device_state_set_system_state(unsigned int state)
+{
+#ifdef CONFIG_TICK_DEVICE_STATE_KUNIT_TEST
+	if (tick_device_state_test_current_context()) {
+		tick_device_state_test_current_context()->system_state_calls++;
+		return;
+	}
+#endif
+	system_state = (enum system_states)state;
+}
+#endif /* CONFIG_SUSPEND */
+
+void rust_helper_tick_device_state_report_switch_failure(void)
+{
+	pr_info("Clockevents: could not switch to one-shot mode:");
+}
+
+void rust_helper_tick_device_state_report_no_device(void)
+{
+	pr_cont(" no tick device\n");
+}
+
+void rust_helper_tick_device_state_report_not_functional(
+	const struct clock_event_device *dev)
+{
+	pr_cont(" %s is not functional.\n", dev->name);
+}
+
+void rust_helper_tick_device_state_report_no_oneshot(
+	const struct clock_event_device *dev)
+{
+	pr_cont(" %s does not support one-shot mode.\n", dev->name);
+}
+
+#ifdef CONFIG_TICK_DEVICE_STATE_KUNIT_TEST
+bool tick_device_state_test_active(void)
+{
+	return tick_device_state_test_current_context();
+}
+
+void tick_device_state_test_clockevents_exchange(
+	struct clock_event_device *olddev, struct clock_event_device *newdev)
+{
+	if (tick_device_state_test_current_context()) {
+		tick_device_state_test_current_context()->exchange_calls++;
+		tick_device_state_test_current_context()->olddev = olddev;
+		tick_device_state_test_current_context()->newdev = newdev;
+	}
+}
+
+int tick_device_state_test_device_uses_broadcast(struct clock_event_device *dev,
+						 int cpu)
+{
+	if (tick_device_state_test_current_context()) {
+		tick_device_state_test_current_context()->uses_broadcast_calls++;
+		return tick_device_state_test_current_context()->broadcast_uses;
+	}
+	return 0;
+}
+
+void tick_device_state_test_install_broadcast_device(
+	struct clock_event_device *dev, int cpu)
+{
+	if (tick_device_state_test_current_context())
+		tick_device_state_test_current_context()
+			->install_broadcast_calls++;
+}
+
+void tick_device_state_test_suspend_broadcast(void)
+{
+	if (tick_device_state_test_current_context())
+		tick_device_state_test_current_context()
+			->suspend_broadcast_calls++;
+}
+
+bool tick_device_state_test_resume_check_broadcast(void)
+{
+	if (tick_device_state_test_current_context()) {
+		tick_device_state_test_current_context()->resume_check_calls++;
+		return tick_device_state_test_current_context()
+			->broadcast_resume_check;
+	}
+	return false;
+}
+
+void tick_device_state_test_resume_broadcast(void)
+{
+	if (tick_device_state_test_current_context())
+		tick_device_state_test_current_context()
+			->resume_broadcast_calls++;
+}
+
+void tick_device_state_test_broadcast_switch_to_oneshot(void)
+{
+	if (tick_device_state_test_current_context())
+		tick_device_state_test_current_context()->switch_oneshot_calls++;
+}
+
+void tick_device_state_test_tick_offline_cpu(unsigned int cpu)
+{
+	if (tick_device_state_test_current_context())
+		tick_device_state_test_current_context()->offline_calls++;
+}
+
+void tick_device_state_test_module_put(struct clock_event_device *dev)
+{
+	if (tick_device_state_test_current_context()) {
+		tick_device_state_test_current_context()->module_put_calls++;
+		return;
+	}
+	module_put(dev->owner);
+}
+#endif
+
+#endif /* CONFIG_RUST_TICK_DEVICE_STATE */

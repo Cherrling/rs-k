@@ -1555,3 +1555,145 @@ builds, focused and failure matrices,
 adjacent and PREEMPT_RT regression, startup, object and disassembly ownership,
 strict-frame, external-module ABI, seven negative gates, lint,
 documentation, and package gates pass.
+
+Native timer tick-device state
+------------------------------
+
+:doc:`native-wave8-tick-device-state` directly defines all 22 tick-device
+selection, replacement, transition, programming, suspend, freeze, shutdown,
+and CPU-hotplug entries in Rust. Rust owns the complete control-flow state,
+rollback, publication order, retry loops, and final detachment. C retains
+shared layouts, per-CPU state, CPU masks, raw synchronization, narrow field
+projections, callback bridges, diagnostics, module references, export
+metadata, and complete fallback and C-only bodies.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - Tick-device, clock-event-device, CPU-mask, and time layouts
+     - C ``include/linux/tick.h``, ``include/linux/clockchips.h``,
+       ``include/linux/tick-device-state-rust.h``,
+       ``kernel/time/tick-common.c``, and ``kernel/time/tick-oneshot.c``
+     - These structures carry per-CPU storage, public callback signatures,
+       feature and state constants, IRQ and mask fields, and the module owner.
+       They cross the tick scheduler, freeze paths, clock-event core, CPU
+       hotplug, and external modules. Rust projects the same layouts without
+       defining parallel public storage.
+     - object layouts, disassembly, strict frames, external-module layout
+       probes, KASAN Native, KCSAN, and PREEMPT_RT builds.
+   * - Per-CPU tick-device lookup, CPU identity, masks, and IRQ affinity
+     - C per-CPU, mask, and affinity helpers in
+       ``kernel/time/tick-common.c``
+     - Per-CPU addressing, topology validity, mask comparison, and IRQ routing
+       belong to architecture and CPU-hotplug contracts. Rust owns which CPU,
+       mask predicate, and affinity action selects or configures a device.
+     - selection, replacement, SMP1/SMP4 concurrency, CPU-hotplug and startup
+       cases, KCSAN, KASAN Native, and disassembly.
+   * - Clock-event and tick-device field projections and narrow setters
+     - C helpers in ``kernel/time/tick-common.c`` and the frozen
+       clock-event-state helpers
+     - Field offsets and setter bodies remain with the shared layouts. Rust
+       owns the decision to change features, mode, handler, next event,
+       forced bit, state, or the published event pointer, and owns every
+       ordering edge among those changes.
+     - periodic/one-shot setup, programming recovery, shutdown and transition
+       selectors, helper/adapter isolation, linked disassembly, and external
+       symbol rejection.
+   * - Jiffies raw lock, seqcount, deadline access, and tick arithmetic
+     - C ``jiffies_lock``, ``jiffies_seq``, ``READ_ONCE()``/``WRITE_ONCE()``,
+       and ``ktime_add_ns(next, TICK_NSEC)`` helpers in
+       ``kernel/time/tick-common.c``
+     - The lock, sequence publication, and time arithmetic are retained
+       synchronization and clock contracts shared with timekeeping. Rust owns
+       lock and seqcount begin/end positions, snapshot retry, deadline
+       advance, callback order, and programming retry.
+     - periodic setup, special periodic handling, recovery, KCSAN, PREEMPT_RT
+       with lockdep, strict frames, and helper-stage counts.
+   * - Freeze raw lock, lockdep map, depth, and online-CPU decision input
+     - C ``tick_freeze_lock``, ``tick_freeze_map``, ``tick_freeze_depth``,
+       online-CPU count, system state, trace, and lockdep helpers in
+       ``kernel/time/tick-common.c``
+     - Freeze depth and online count are shared with suspend sequencing and
+       lockdep observes the retained map. Rust owns increment/decrement order,
+       last/first-CPU selection, the timekeeping and scheduler-clock sequence,
+       and lock release on every path.
+     - nested freeze/resume, system-state assertions, PREEMPT_RT lockdep,
+       KCSAN, startup, disassembly, and helper isolation.
+   * - Timekeeping, accounting, profile, hrtimer, scheduler, and module
+       callback bridges
+     - C helpers over ``do_timer()``, wall-time and process updates,
+       profiling, local hrtimer resume, one-shot notification,
+       ``tick_sched_timer_dying()``, timekeeping suspend/resume, scheduler
+       clock suspend/resume, watchdog touch, and module references
+     - These calls cross retained timekeeping, scheduler, hrtimer, PM, and
+       module-lifetime ABIs. Rust owns when each callback runs, its arguments,
+       failure return, and relative position inside module-reference or
+       shutdown transactions.
+     - accounting, programming retry, suspend/resume, freeze, CPU dying,
+       module and exchange rollback, PREEMPT_RT, KCSAN, and external module
+       probes.
+   * - Four original diagnostics, GPL-only metadata, and complete C
+       implementations
+     - C messages and ``EXPORT_SYMBOL_GPL(tick_broadcast_oneshot_control)``
+       in ``kernel/time/tick-common.c``; complete inverse bodies there and in
+       ``kernel/time/tick-oneshot.c``
+     - Diagnostics and public export metadata retain their exact printf and
+       GPL-only contracts. Disabling the package restores every original C
+       body; C-only constructs the same closure with Rust disabled. Rust owns
+       validation order and every diagnostic selection.
+     - Native, Fallback, C-only, KASAN, KASAN Native, KCSAN, PREEMPT_RT, and
+       Production builds; Fallback/C-only/KASAN-test suites; helper/adapter
+       audit; strict frames; 48 module probes; and seven negative gates.
+   * - KUnit-only fake identity, callback seams, and task-owned IRQ guard
+     - C test controls and context boundary in
+       ``kernel/time/tick-common.c``; four Rust atomic controls in
+       ``rust/kernel/tick_device_state.rs``; fixture guard in
+       ``lib/tests/test_tick_device_state.c``
+     - Deterministic failure injection and observation must not leak into
+       Production or C-only builds. The fake context is visible only to its
+       KUnit task and only while local interrupts are disabled; it is cleared
+       before IRQ restoration on completion or action cleanup.
+     - nine exact selectors, five repeated isolated shutdown boots, SMP1/SMP4
+       focused matrix, KASAN/KCSAN/RT focused roles, object absence in
+       Production/Fallback/C-only, and unexported-symbol audits.
+   * - Clock-event, broadcast, hrtimer, timer-wheel, and CPU-hotplug state
+       outside this package
+     - Frozen Wave 5--7 direct Rust implementations and existing C callback
+       edges
+     - The package calls these direct production entries and does not edit
+       their layouts, policy, rollback, exports, or helper contracts.
+       ``tick_init()`` remains boot glue and
+       ``tick_assert_timekeeping_handover()`` remains the frozen CPU-hotplug
+       warning bridge.
+     - frozen-path change audit, helper/adapter diff, 24-start adjacent
+       matrix, PREEMPT_RT lockdep, KCSAN, KASAN Native, and startup boots.
+
+Risk: A layout, mask, or per-CPU lookup defect can select or configure the
+wrong tick device. A replacement or module-reference defect can publish a
+device before exchange, leak a reference, shut down a broadcast placeholder
+out of order, or fail to preserve a live device on rollback. A periodic,
+programming, or transition defect can lose the seqcount retry, publish the
+wrong handler or mode, stop or reactivate a device at the wrong boundary, or
+return before the underlying clock-event callback accepts the event. A
+suspend, freeze, timekeeping-handoff, or shutdown defect can reverse
+local/broadcast order, leak depth or ownership, call the timekeeping sequence
+on the wrong CPU, or publish a NULL event pointer before exchange. A fixture
+scope defect can let a real timer interrupt consume fake test state through a
+deferred IRQ-exit path.
+
+Exit condition: Remove a retained row only when Rust can own its named layout,
+per-CPU lookup, raw lock, seqcount, mask, affinity, field exchange,
+timekeeping, scheduler, hrtimer, diagnostic, or export contract without
+changing the public ABI, lock and publication order, module-reference
+lifetime, callback result, or GPL-only class. The package exits only when
+Native, KASAN Native, KCSAN, PREEMPT_RT with lockdep, Production, and adjacent
+Rust objects directly define all configured entries; their C objects retain
+exactly 58 helpers and no selected body; complete original Fallback and
+C-only implementations remain; and all builds, focused and failure matrices,
+adjacent regression, startup, object and disassembly ownership, strict-frame,
+external-module ABI, seven negative gates, lint, documentation, and package
+gates pass.

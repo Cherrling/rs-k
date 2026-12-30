@@ -5402,6 +5402,38 @@ rust_unexported_symbols += \
 	rust_posix_clock_state_test_failure_count \
 	rust_posix_clock_state_test_fail_next
 
+# The tick-device broadcast control retains its C GPL export metadata.
+rust_c_gpl_exports += \
+	tick_broadcast_oneshot_control
+
+# Keep the remaining tick-device entries and KUnit controls internal.
+rust_unexported_symbols += \
+	tick_get_device \
+	tick_is_oneshot_available \
+	tick_handle_periodic \
+	tick_setup_periodic \
+	tick_install_replacement \
+	tick_check_replacement \
+	tick_check_new_device \
+	tick_cpu_dying \
+	tick_shutdown \
+	tick_suspend_local \
+	tick_resume_local \
+	tick_suspend \
+	tick_resume \
+	tick_freeze \
+	tick_unfreeze \
+	tick_program_event \
+	tick_resume_oneshot \
+	tick_setup_oneshot \
+	tick_switch_to_oneshot \
+	tick_oneshot_mode_active \
+	tick_init_highres \
+	rust_tick_device_state_test_reset \
+	rust_tick_device_state_test_fail_next \
+	rust_tick_device_state_test_failure_count \
+	rust_tick_device_state_test_count
+
 rust_exports = $(NM) -p --defined-only $(1) | awk '$$2~/(T|R|D|B)/ && $$3!~/__(pfx|cfi|odr_asan)/ { printf $(2),$$3 }'
 rust_auto_export_skip := $(rust_non_gpl_exports) $(rust_c_gpl_exports) \
 	$(rust_unexported_symbols)
