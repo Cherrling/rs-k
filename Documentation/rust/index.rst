@@ -255,6 +255,7 @@ more details.
     native-wave8-time-namespace-state
     native-wave8-clocksource-suspend-state
     native-wave8-timecounter-state
+    native-wave8-stage-c
     native-wave7-boundary-inventory
     native-wave7-brk-entry-state
     native-wave7-mmap-entry-state

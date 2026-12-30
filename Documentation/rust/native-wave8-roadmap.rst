@@ -323,6 +323,8 @@ Fallback and C-only implementations. The package adds 14 narrow helpers while
 leaving frozen clocksource, timekeeping, tick-device, clock-event, NTP, and
 namespace state unchanged.
 
+The integrated Stage C gate is recorded in :doc:`native-wave8-stage-c`.
+
 Stage D: IRQ, softirq, and deferred execution
 ---------------------------------------------
 
@@ -608,11 +610,13 @@ objective. Completion requires the full Wave 8 report to run without
 All package, stage, and final-report commits must be ancestors of both
 ``master`` and ``rs``.
 
-The mandatory Wave 8 objective is pending. Stages A and B and their integrated
-gates are complete. All six qualified Stage C packages are complete:
+The mandatory Wave 8 objective is pending. Stages A, B, and C and their
+integrated gates are complete. All six qualified Stage C packages are
+complete:
 ``posix-clock-state``, ``tick-device-state``, ``ntp-frequency-state``,
 ``time-namespace-state``, ``clocksource-suspend-state``, and
 ``timecounter-state``. Its ``hrtimer-schedule-state`` and
-``timer-wheel-enqueue-state`` rows remain rejected historical candidates. The
-integrated Stage C gate is pending. The optional sequence is pending.
-The first accepted package is ``dmabuf-buffer-lifecycle-state``.
+``timer-wheel-enqueue-state`` rows remain rejected historical candidates.
+Stage D is next with ``softirq-action-state`` after its pre-change audit. The
+optional sequence is pending. The first accepted package is
+``dmabuf-buffer-lifecycle-state``.
