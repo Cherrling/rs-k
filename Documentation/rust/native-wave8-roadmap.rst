@@ -343,9 +343,9 @@ Stage D: IRQ, softirq, and deferred execution
    * - ``irq-chip-transition-state``
      - IRQ activation, startup, mask, disable, shutdown, and per-CPU transitions
      - Complete
-   * - ``irq-manage-state``
-     - IRQ request, setup, enable, disable, affinity, and teardown sequencing
-     - Pending
+   * - ``irq-enable-disable-state``
+     - Nested disable depth, balanced enable, warnings, synchronization, and NMI aliases
+     - Complete
    * - ``irq-pending-state``
      - IRQ pending-state accounting, replay, and completion migration
      - Pending
@@ -396,6 +396,21 @@ and per-CPU bit publication. C retains the descriptor, IRQ-data, chip, mask,
 lock, callback, warning, and frozen domain/affinity/resend boundaries,
 complete Fallback and C-only implementations, and all 21 narrow helpers.
 The package is complete.
+
+The Stage D4 pre-change audit rejected the fixed ``irq-manage-state``
+candidate. ``kernel/irq/manage.c`` mixes observation-only synchronization,
+frozen Wave 7 affinity and threaded-action lifecycles, request/action/trigger
+wake and teardown storage, and the isolated nested disable/enable protocol.
+Those families have different callers, locks, lifetimes, and release models,
+so one package would reopen frozen work or retain partial C adapters. The
+audit accepted ``irq-enable-disable-state`` as the closed replacement. Rust
+directly defines eight public, internal, synchronization-path, and NMI entries
+and owns depth publication, balanced-enable selection, warning decisions,
+``IRQ_NOPROBE`` publication, synchronization order, rollback, and final
+publication. C retains descriptor state and lock layouts, state projections,
+retained synchronization and diagnostics, frozen D3 chip transitions, export
+metadata, complete Fallback and C-only implementations, and 15 narrow
+helpers. The package is complete.
 
 Stage E: remaining scheduler state
 ----------------------------------
@@ -654,15 +669,17 @@ objective. Completion requires the full Wave 8 report to run without
 All package, stage, and final-report commits must be ancestors of both
 ``master`` and ``rs``.
 
-The mandatory Wave 8 objective is pending at 21/72 packages. Stages A, B, and
+The mandatory Wave 8 objective is pending at 22/72 packages. Stages A, B, and
 C and their integrated gates are complete. All six qualified Stage C packages
 are complete:
 ``posix-clock-state``, ``tick-device-state``, ``ntp-frequency-state``,
 ``time-namespace-state``, ``clocksource-suspend-state``, and
 ``timecounter-state``. The Stage D1 package ``softirq-action-state`` and
 Stage D2 replacement ``irq-descriptor-ref-state`` and Stage D3 replacement
-``irq-chip-transition-state`` are complete. The Stage D3 fixed
-``irq-chip-driver-state`` candidate remains a rejected historical candidate.
-Stage D continues with ``irq-manage-state`` after its pre-change audit. The
+``irq-chip-transition-state`` and Stage D4 replacement
+``irq-enable-disable-state`` are complete. The Stage D3 fixed
+``irq-chip-driver-state`` and Stage D4 fixed ``irq-manage-state`` candidates
+remain rejected historical candidates. Stage D continues with
+``irq-pending-state`` after its pre-change audit. The
 optional sequence is pending. The first planned optional package is
 ``dmabuf-buffer-lifecycle-state``.

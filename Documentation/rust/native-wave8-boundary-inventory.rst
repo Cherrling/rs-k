@@ -2298,6 +2298,114 @@ implementations, and every required build, focused, failure, concurrency,
 adjacent, startup, frame, ownership, disassembly, ABI, negative-gate, lint,
 documentation, and package check pass.
 
+Native IRQ enable and disable state
+-----------------------------------
+
+:doc:`native-wave8-irq-enable-disable-state` directly defines eight nested
+disable, balanced enable, synchronization-path, locked internal, and NMI alias
+production entries in Rust. Rust owns disable-depth publication, the
+zero-to-one chip-disable decision, suspended and unbalanced enable warnings,
+``IRQ_NOPROBE`` publication, the frozen startup handoff, the non-final depth
+decrement, descriptor release before synchronization, failure rollback, NMI
+alias selection, and final publication. C retains descriptor and state
+layouts, lifetimes, locks, state projections, frozen chip transitions,
+synchronization primitives, diagnostics, export metadata, and complete
+Fallback and C-only implementations.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - Descriptor, IRQ-data, and chip layouts plus depth, suspended,
+       noprobe, and chip-presence projections
+     - C ``struct irq_desc``, ``struct irq_data``, and ``struct irq_chip``;
+       projection helpers in ``kernel/irq/manage.c``
+     - These layouts cross allocation, RCU lifetime, handler dispatch, PM,
+       external-module ABI, locking, and driver callbacks. Rust owns publication
+       and transition decisions but reads and writes the fixed fields through
+       narrow helpers.
+     - layout probes, ownership audit, disassembly, strict frames, KASAN,
+       KCSAN, RT, startup, and focused state cases.
+   * - Descriptor reference, descriptor lock, slow-bus lock, and
+       caller-owned lock contracts
+     - C acquisition and release helpers; existing callers retain their lock
+       ownership
+     - Public entries serialize against dispatch and driver callbacks, while
+       PM and request setup deliberately call internal entries with an already
+       held lock. Rust preserves both contracts without adding a lock.
+     - no-sync/full/hard-IRQ/NMI order, nested and suspended depth, SMP4
+       workers, KCSAN, RT lockdep, disassembly, and ABI probes.
+   * - Retained synchronization, handler-wait, pending-chip, redirect-work,
+       and threaded-waiter observation
+     - C ``synchronize_irq()`` and ``synchronize_hardirq()`` plus their two
+       named helpers
+     - These observation primitives own cross-architecture handler and chip
+       waiting protocols reached after descriptor release. Rust owns the
+       exact call point and return propagation.
+     - synchronization order, absent-descriptor behavior, hard-IRQ return,
+       release-before-sync disassembly, startup, KCSAN, and external-module
+       ABI.
+   * - Frozen D3 chip disable, forced startup, resend, and chip-transition
+       internals
+     - Existing direct Rust or complete C D3 entries through two named helpers
+     - The D3 transition owns chip callbacks, state bits, managed startup,
+       resend checks, and callback order. Rust D4 owns only the depth decision
+       and exact frozen call point.
+     - depth-transition behavior, adjacent chip-transition suite, ownership,
+       disassembly, fallback dependency, and KASAN/KCSAN.
+   * - Complete inverse implementation, C-only path, no-KUnit direct paths,
+       and export metadata
+     - Guarded original C bodies and shared export records in
+       ``kernel/irq/manage.c``
+     - Disabling the package or Rust must retain the complete original entries.
+       Production and formal RT compile out test controls while retaining C
+       helpers. The four public export records stay outside the branch so
+       every implementation has identical metadata.
+     - Fallback, C-only, Production, KASAN, RT, inverse public lifecycle,
+       helper/adapter audit, object ownership, ``vmlinux.symvers`` checks, and
+       negative gates.
+   * - Native KUnit fixtures, three fault points, four-worker concurrency, and
+       nine controls
+     - Task-owned C context in
+       ``lib/tests/test_irq_enable_disable_state.c`` and Native-only Rust
+       controls
+     - Injected failures must not enter Production, formal RT, inverse builds,
+       or non-test Rust objects. Four workers use isolated descriptors pinned
+       to distinct online CPUs and perform 64 nested disable/enable cycles.
+     - public/depth/sync/NMI/failure cases, exact rollback and retry, SMP1/SMP4,
+       exact selectors, object controls, and ABI probes.
+   * - Public and internal export categories
+     - Ordinary ``disable_irq_nosync()``, ``disable_irq()``, and
+       ``enable_irq()``; GPL-only ``disable_hardirq()``; unexported NMI and
+       internal entries, 15 helpers, and nine controls
+     - Public driver modules retain three ordinary and one GPL-only link
+       contracts. NMI and internal entries have no module ABI. Every retained
+       helper and control must remain private.
+     - 48 GPL/proprietary probes, ``Module.symvers`` inspection, wrong-export
+       and helper negative gates, ownership audit, and layout compilation.
+
+Risk: A projection or lifetime defect can corrupt disable depth, suspended
+or noprobe bits, chip presence, lock ownership, or descriptor release. A
+transition defect can warn at the wrong depth, omit or repeat a zero-to-one
+chip-disable request, call startup with suspended state, decrement the final
+depth twice, synchronize before releasing the lock, or leave partial state
+after rollback. A configuration or metadata defect can retain a C tail-call
+adapter, leak a helper or control, lose C-only support, or change an export
+category.
+
+Exit condition: Remove a retained row only when Rust can own its named layout,
+lock contract, descriptor lifetime, state projection, synchronization
+primitive, frozen transition, diagnostic, allocator, or export metadata
+without changing nested depth, callback context, release order, rollback
+result, or external-module ABI. The package exits only after all eight direct
+definitions, the complete 15-helper boundary, full Fallback and C-only
+implementations, and every required build, focused, failure, concurrency,
+adjacent, startup, frame, ownership, disassembly, ABI, negative-gate, lint,
+documentation, and package check pass.
+
 Native softirq action state
 ---------------------------
 

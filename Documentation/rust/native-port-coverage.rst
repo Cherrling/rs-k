@@ -17990,6 +17990,89 @@ implementations, and every required build, focused, failure, concurrency,
 adjacent, startup, frame, ownership, disassembly, ABI, negative-gate, lint,
 documentation, and package check pass.
 
+Native IRQ enable and disable state
+-----------------------------------
+
+Status: ``migrated``.
+
+Evidence: :doc:`native-wave8-irq-enable-disable-state`.
+
+Rust directly defines eight IRQ nested disable and balanced enable production
+entries in ``rust/kernel/irq_enable_disable.rs``: ``disable_irq_nosync()``,
+``disable_irq()``, ``disable_hardirq()``, ``disable_nmi_nosync()``,
+``__disable_irq()``, ``__enable_irq()``, ``enable_irq()``, and
+``enable_nmi()``. Rust owns depth publication, zero-to-one chip-disable
+selection, balanced-enable startup selection, warning decisions,
+``IRQ_NOPROBE`` publication, NMI alias selection, synchronization ordering,
+failure rollback, and final publication. C retains the descriptor, IRQ-data,
+chip, state-bit, and lock layouts; descriptor lifetime; state projections;
+retained synchronization primitives; diagnostics; frozen D3 chip transitions;
+export metadata; and complete Fallback and C-only implementations. The
+package retains exactly 15 narrow helpers and nine Native-only Rust KUnit
+controls.
+
+The Stage D4 audit rejected the fixed ``irq-manage-state`` candidate because
+``kernel/irq/manage.c`` combines observation synchronization, frozen Wave 7
+affinity and threaded-action lifecycles, request and action storage, trigger
+and wake setup, resource and PM teardown, and the isolated depth protocol.
+The accepted replacement owns only the nested disable/enable state transition
+and its exact synchronization, warning, rollback, and alias behavior.
+
+``CONFIG_RUST_IRQ_ENABLE_DISABLE_STATE`` depends on ``RUST`` and defaults to
+enabled. Native, KASAN Native, KCSAN, PREEMPT_RT with lockdep, Production,
+Native adjacent, and RT adjacent Rust objects define all eight entries.
+KUnit direct roles reference all 15 helpers; Production and the formal RT role
+compile out the test-only noprobe read and retain 14 helper references while
+C keeps the complete 15-helper inventory. Fallback, non-direct KASAN, and
+C-only retain all eight complete C bodies with no direct definition, helper,
+or Rust test-control leakage. C-only disables Rust and builds independently.
+
+The four public exports keep their exact categories: ordinary
+``disable_irq_nosync()``, ``disable_irq()``, and ``enable_irq()``, and
+GPL-only ``disable_hardirq()``. The four internal entries are unexported.
+All 15 helpers and nine controls are unexported. External modules compile the
+unchanged descriptor, IRQ-data, and irqchip layouts under both licenses, while
+retained ``synchronize_irq()`` and ``synchronize_hardirq()`` stay ordinary
+exports.
+
+Focused tests cover the public lifecycle, zero/nested/suspended/non-final
+depth transitions, no-sync/full/hard-IRQ/NMI synchronization order, direct
+NMI alias definitions, three injected failure points with exact rollback and
+retry, and four isolated workers executing 64 nested cycles each at SMP4.
+Adjacent tests cover the frozen D3 chip transition, D2 descriptor reference
+and action state, domain, affinity, threaded IRQ, IRQ-work, and RCU callback
+state.
+
+The final matrices pass 13 ``LLVM=1 W=1`` build roles with zero package
+diagnostics; 14 focused starts select 54 cases with 50 passes, four expected
+SMP1 skips, and no failures; 13 exact-selector starts pass all 18 selected
+cases; 52 adjacent starts select 312 cases with 299 passes, 13 expected SMP1
+skips, and no failures; and ten formal SMP1/SMP4 startup-only boots produce
+only the expected missing-root panic. Ownership covers 13 roles, disassembly
+covers seven direct roles, strict-frame restoration passes ten roles and 24
+objects with exact configuration and object restoration, all 48
+external-module probes pass, and all seven negative gates reject their
+intended mutations. Native and Production Clippy and rustdoc are clean, with
+restored Clippy objects byte-identical to the formatted final builds.
+
+Risk: A layout or projection defect can corrupt disable depth, suspended or
+noprobe state, descriptor lifetime, or synchronization order. A transition
+defect can issue a warning at the wrong depth, skip a zero-to-one chip
+transition, reorder release and synchronization, or leave state changed after
+rollback. A configuration or export defect can leak a helper or control,
+retain a C tail-call adapter, omit a direct role, lose C-only support, or
+change a public symbol's license category.
+
+Exit condition: Remove a retained boundary only when Rust can own its named
+descriptor layout, lock contract, lifetime, state projection, frozen
+transition, synchronization primitive, diagnostic, allocator, or export
+metadata without changing nested depth, lock order, callback lifetime,
+rollback, or external-module ABI. The package exits only after all eight
+direct definitions, the complete 15-helper boundary, full Fallback and
+C-only implementations, and every required build, behavior, concurrency,
+adjacent, startup, frame, ownership, disassembly, ABI, negative-gate, lint,
+documentation, and package check pass.
+
 Native timecounter state
 ------------------------
 

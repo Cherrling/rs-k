@@ -10,6 +10,7 @@
 
 #include <linux/irq.h>
 #include <linux/irq-affinity-state-rust.h>
+#include <linux/irq-enable-disable-rust.h>
 #include <linux/irq-thread-state-rust.h>
 #include <linux/kthread.h>
 #include <linux/module.h>
@@ -1088,6 +1089,8 @@ int irq_set_vcpu_affinity(unsigned int irq, void *vcpu_info)
 #endif
 EXPORT_SYMBOL_GPL(irq_set_vcpu_affinity);
 
+#ifndef CONFIG_RUST_IRQ_ENABLE_DISABLE_STATE
+
 void __disable_irq(struct irq_desc *desc)
 {
 	if (!desc->depth++)
@@ -1118,7 +1121,6 @@ void disable_irq_nosync(unsigned int irq)
 {
 	__disable_irq_nosync(irq);
 }
-EXPORT_SYMBOL(disable_irq_nosync);
 
 /**
  * disable_irq - disable an irq and wait for completion
@@ -1140,7 +1142,6 @@ void disable_irq(unsigned int irq)
 	if (!__disable_irq_nosync(irq))
 		synchronize_irq(irq);
 }
-EXPORT_SYMBOL(disable_irq);
 
 /**
  * disable_hardirq - disables an irq and waits for hardirq completion
@@ -1165,7 +1166,6 @@ bool disable_hardirq(unsigned int irq)
 		return synchronize_hardirq(irq);
 	return false;
 }
-EXPORT_SYMBOL_GPL(disable_hardirq);
 
 /**
  * disable_nmi_nosync - disable an nmi without waiting
@@ -1234,7 +1234,6 @@ void enable_irq(unsigned int irq)
 		__enable_irq(desc);
 	}
 }
-EXPORT_SYMBOL(enable_irq);
 
 /**
  * enable_nmi - enable handling of an nmi
@@ -1248,6 +1247,99 @@ void enable_nmi(unsigned int irq)
 {
 	enable_irq(irq);
 }
+
+#else /* CONFIG_RUST_IRQ_ENABLE_DISABLE_STATE */
+
+struct irq_desc *rust_helper_irq_ed_get_desc_buslock(unsigned int irq,
+						     unsigned long *flags,
+						     unsigned int check)
+{
+	return __irq_get_desc_lock(irq, flags, true, check);
+}
+
+void rust_helper_irq_ed_put_desc_busunlock(struct irq_desc *desc,
+					   unsigned long flags)
+{
+	__irq_put_desc_unlock(desc, flags, true);
+}
+
+int rust_helper_irq_ed_depth(struct irq_desc *desc)
+{
+	return desc->depth;
+}
+
+void rust_helper_irq_ed_set_depth(struct irq_desc *desc, int depth)
+{
+	desc->depth = depth;
+}
+
+bool rust_helper_irq_ed_suspended(struct irq_desc *desc)
+{
+	return desc->istate & IRQS_SUSPENDED;
+}
+
+bool rust_helper_irq_ed_noprobe(struct irq_desc *desc)
+{
+	return !irq_settings_can_probe(desc);
+}
+
+void rust_helper_irq_ed_set_noprobe(struct irq_desc *desc, bool noprobe)
+{
+	if (noprobe)
+		irq_settings_set_noprobe(desc);
+	else
+		irq_settings_clr_noprobe(desc);
+}
+
+bool rust_helper_irq_ed_chip_present(struct irq_desc *desc)
+{
+	return desc->irq_data.chip;
+}
+
+void rust_helper_irq_ed_might_sleep(void)
+{
+	might_sleep();
+}
+
+void rust_helper_irq_ed_disable(struct irq_desc *desc)
+{
+	irq_disable(desc);
+}
+
+void rust_helper_irq_ed_startup(struct irq_desc *desc)
+{
+	irq_startup(desc, IRQ_RESEND, IRQ_START_FORCE);
+}
+
+void rust_helper_irq_ed_synchronize_irq(unsigned int irq)
+{
+	synchronize_irq(irq);
+}
+
+bool rust_helper_irq_ed_synchronize_hardirq(unsigned int irq)
+{
+	return synchronize_hardirq(irq);
+}
+
+void rust_helper_irq_ed_warn_unbalanced(struct irq_desc *desc)
+{
+	WARN(1, KERN_WARNING "Unbalanced enable for IRQ %d\n",
+	     irq_desc_get_irq(desc));
+}
+
+void rust_helper_irq_ed_warn_no_chip(unsigned int irq)
+{
+	WARN(1, KERN_WARNING "enable_irq before setup/request_irq: irq %u\n",
+	     irq);
+}
+
+#endif /* CONFIG_RUST_IRQ_ENABLE_DISABLE_STATE */
+
+/* Export metadata remains in C so all implementations keep exact classes. */
+EXPORT_SYMBOL(disable_irq_nosync);
+EXPORT_SYMBOL(disable_irq);
+EXPORT_SYMBOL_GPL(disable_hardirq);
+EXPORT_SYMBOL(enable_irq);
 
 static int set_irq_wake_real(unsigned int irq, unsigned int on)
 {

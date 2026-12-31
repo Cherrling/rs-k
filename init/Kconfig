@@ -4213,6 +4213,23 @@ config RUST_IRQ_CHIP_TRANSITION_STATE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_IRQ_ENABLE_DISABLE_STATE
+	bool "Rust implementation of IRQ enable and disable depth state"
+	depends on RUST
+	default y
+	help
+	  Rust directly defines nested disable, synchronized disable,
+	  hard-IRQ disable, NMI no-sync, locked disable and enable, public
+	  enable, and NMI enable entries.
+
+	  Descriptor and IRQ-state layouts, descriptor and slow-bus locks,
+	  synchronization primitives, the frozen IRQ chip transitions,
+	  diagnostics, and the complete C fallback and C-only implementation
+	  remain available.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_IRQ_DESCRIPTOR_ACTION_STATE
 	bool "Rust implementation of IRQ descriptor action state"
 	depends on RUST

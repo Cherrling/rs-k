@@ -5444,6 +5444,32 @@ rust_unexported_symbols += \
 	rust_irq_chip_test_percpu_enable \
 	rust_irq_chip_test_percpu_disable
 
+# Preserve the ordinary export classes of native IRQ enable/disable entries.
+rust_non_gpl_exports += \
+	disable_irq_nosync \
+	disable_irq \
+	enable_irq
+
+# Preserve the module-restricted GPL metadata of native hard-IRQ disable.
+rust_c_gpl_exports += \
+	disable_hardirq
+
+# Keep locked, NMI, and KUnit IRQ enable/disable entries internal.
+rust_unexported_symbols += \
+	__disable_irq \
+	__enable_irq \
+	disable_nmi_nosync \
+	enable_nmi \
+	rust_irq_enable_test_reset \
+	rust_irq_enable_test_disable_nosync \
+	rust_irq_enable_test_disable \
+	rust_irq_enable_test_enable \
+	rust_irq_enable_test_nmi_nosync \
+	rust_irq_enable_test_nmi \
+	rust_irq_enable_test_locked_disable \
+	rust_irq_enable_test_locked_enable \
+	rust_irq_enable_test_fail_next
+
 # Keep the native scheduler NOHZ CPU wake entry and KUnit controls internal.
 rust_unexported_symbols += \
 	wake_up_nohz_cpu \
