@@ -2188,6 +2188,116 @@ failure/concurrency, selector, adjacent, startup, strict-frame, ownership,
 disassembly, external-module ABI, seven negative-gate, lint, documentation,
 and package gates pass.
 
+Native IRQ chip transition state
+--------------------------------
+
+:doc:`native-wave8-irq-chip-transition-state` directly defines thirteen
+IRQ activation, startup, mask, acknowledgment, unmask, disable, shutdown,
+deactivation, and per-CPU transition entries in Rust. Rust owns the state
+word publication, callback selection and invocation order, disable depth,
+managed activation and abort decisions, resend ordering, warning decisions,
+failure rollback, and final transition publication. C retains the descriptor,
+IRQ-data, chip, cpumask, and lock layouts; callback and state projections;
+frozen IRQ entries; and complete Fallback and C-only implementations.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - Descriptor, IRQ-data, chip, cpumask, and lock layouts plus state,
+       depth, and chip-flag projections
+     - C ``struct irq_desc``, ``struct irq_data``, and ``struct irq_chip``;
+       six ``state``/``depth``/``chip_flags`` helpers
+     - These broad layouts cross descriptor allocation, dispatch, procfs,
+       external-module ABI, locking, and chip-driver code. Rust owns the
+       transition and publication order but reads and writes fixed fields
+       through narrow helpers.
+     - layout probes, ownership audit, disassembly, strict frames,
+       KASAN/KCSAN, RT, startup, and focused state cases.
+   * - Installed chip callback table, presence decisions, and callback
+       invocation ABI
+     - C callback pointers and ``callback_present``/``call_callback`` helpers;
+       Rust selects every callback and its order
+     - The callbacks retain driver ABI, return types, callback context, and
+       masking/ack/eoi semantics. Rust owns which callback runs, when it runs,
+       and how its result orders publication or fallback.
+     - callback identity and order, mask-ack fallback, threaded EOI,
+       per-CPU callback choice, disassembly order, KCSAN, and ABI probes.
+   * - Managed affinity and online masks, lazy-disable setting, and retained
+       warnings
+     - C affinity-mask projection, online intersection, lazy-setting, and
+       warning helpers
+     - Online state, frozen affinity masks, lock context, and warning formats
+       remain CPU topology and IRQ-core contracts. Rust owns normal, managed,
+       abort, forced-warning, failed-activation, and unactivated decisions.
+     - managed activation/abort, forced warning, disable lazy/unlazy,
+       disassembly, RT lockdep, and failure cases.
+   * - Frozen domain activation/deactivation, automatic and managed affinity
+       programming, and resend check/clear
+     - Existing C IRQ-domain, IRQ-affinity, and IRQ-resend entries through six
+       named helpers
+     - These entries retain their own locks, callback models, hierarchical
+       policy, and CPU lifecycle. Rust owns the transition's exact call point
+       while the frozen entries retain their complete state machines.
+     - activation/startup ordering, shutdown/deactivate, resend state,
+       adjacent domain/affinity suites, ownership, and disassembly.
+   * - Per-CPU enabled masks and the source of the threaded-EOI flag
+     - C cpumask operations and chip-flag projection through named helpers;
+       Rust owns bit publication and threaded callback order
+     - Per-CPU masks may be separately allocated and remain part of descriptor
+       storage. Chip flags retain driver ABI. Rust owns matching CPU checks,
+       callback preference, bit publication, and rollback.
+     - per-CPU failure points, SMP4 lifecycle, threaded-unmask order,
+       KASAN/KCSAN, disassembly, and startup.
+   * - Complete Fallback, C-only, and no-KUnit Production/RT implementations
+     - Guarded C bodies in ``kernel/irq/chip.c`` plus the new public
+       ``mask_ack_irq()`` prototype in the package header
+     - Disabling the package or Rust must retain the complete original bodies.
+       Production and the formal RT build retain C helpers but compile out
+       the one test-only ``percpu_test`` reference, while the C helper remains
+       available for the complete boundary inventory.
+     - Fallback, C-only, Production, RT lockdep, inverse public lifecycle,
+       helper/adapter audit, object ownership, and negative gates.
+   * - Native KUnit fixtures, seven fault points, stage observation, and
+       fourteen controls
+     - Task-owned C context in
+       ``lib/tests/test_irq_chip_transition_state.c`` and Native-only Rust
+       controls
+     - Injected failures must not enter Production, formal RT, inverse builds,
+       or non-test Rust objects. The direct backend owns fixture transitions;
+       four workers use isolated contexts and serialize each fixture.
+     - public lifecycle, startup/managed/mask paths, seven rollback/retry
+       points, SMP1/SMP4, exact selectors, object controls, and ABI probes.
+   * - Export metadata and external-module ABI
+     - Unexported thirteen entries, 21 helpers, and fourteen controls;
+       unchanged C export and layout metadata
+     - The selected boundary must not be linkable from GPL or proprietary
+       modules. GPL-only affinity and ordinary chip assignment keep their
+       original license categories as independent ABI probes.
+     - 48 GPL/proprietary probes, ``Module.symvers`` inspection, wrong-export
+       negative gate, ownership audit, and layout compilation.
+
+Risk: A layout or projection defect can corrupt the descriptor state word,
+disable depth, chip flags, callback table, or per-CPU mask. A transition
+defect can publish before or after the wrong callback, lose managed-shutdown
+state, invoke EOI or acknowledgment out of order, omit resend or domain work,
+or retain partial state after rollback. A configuration or ownership defect
+can leak a helper or control, retain a C adapter, lose a complete fallback, or
+expose an unexported boundary.
+
+Exit condition: Remove a retained row only when Rust can own its named layout,
+state word, mask, lock contract, callback ABI, frozen domain or resend entry,
+diagnostic, allocator, or export metadata without changing descriptor bytes,
+transition order, callback lifetime and context, rollback result, or
+external-module ABI. The package exits only after all thirteen direct
+definitions, the complete 21-helper C boundary, full Fallback and C-only
+implementations, and every required build, focused, failure, concurrency,
+adjacent, startup, frame, ownership, disassembly, ABI, negative-gate, lint,
+documentation, and package check pass.
+
 Native softirq action state
 ---------------------------
 

@@ -4197,6 +4197,22 @@ config RUST_IRQ_DESCRIPTOR_REF_STATE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_IRQ_CHIP_TRANSITION_STATE
+	bool "Rust implementation of IRQ chip transition state"
+	depends on RUST
+	default y
+	help
+	  Rust directly defines descriptor activation, startup, managed startup,
+	  mask, mask-ack, unmask, threaded unmask, disable, shutdown, and
+	  per-CPU enable/disable transitions.
+
+	  Descriptor and chip layouts, callback and state primitives, locks,
+	  domain activation, affinity setup, resend integration, diagnostics,
+	  and the complete C fallback and C-only implementation remain available.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_IRQ_DESCRIPTOR_ACTION_STATE
 	bool "Rust implementation of IRQ descriptor action state"
 	depends on RUST

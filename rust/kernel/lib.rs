@@ -377,6 +377,8 @@ pub mod irq;
 mod irq_descriptor;
 #[cfg(CONFIG_RUST_IRQ_DESCRIPTOR_REF_STATE)]
 mod irq_descriptor_ref;
+#[cfg(CONFIG_RUST_IRQ_CHIP_TRANSITION_STATE)]
+mod irq_chip_transition;
 #[cfg(CONFIG_RUST_IRQ_AFFINITY_STATE)]
 mod irq_affinity_state;
 #[cfg(CONFIG_RUST_IRQ_THREAD_STATE)]

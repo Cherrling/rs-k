@@ -6264,6 +6264,21 @@ config IRQ_DESCRIPTOR_REF_STATE_KUNIT_TEST
 
 	  If unsure, say N.
 
+config IRQ_CHIP_TRANSITION_STATE_KUNIT_TEST
+	bool "KUnit test for IRQ chip transition state" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y && IRQ_DOMAIN
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit tests for IRQ activation, startup, managed
+	  startup, mask, mask-ack, unmask, threaded unmask, disable, shutdown,
+	  per-CPU enable/disable, failure rollback, and concurrent transitions.
+
+	  The public lifecycle case runs with either the complete C
+	  implementation or the native Rust implementation selected. Fixture,
+	  failure-injection, and concurrency cases require native Rust.
+
+	  If unsure, say N.
+
 config EVENTPOLL_READY_LIST_KUNIT_TEST
 	bool "KUnit test for eventpoll ready-list state" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y && EPOLL

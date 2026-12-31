@@ -5414,6 +5414,36 @@ rust_unexported_symbols += \
 	rust_irq_descriptor_ref_state_test_delayed \
 	rust_irq_descriptor_ref_state_test_final
 
+# Keep IRQ chip transitions and KUnit controls internal.
+rust_unexported_symbols += \
+	mask_irq \
+	mask_ack_irq \
+	unmask_irq \
+	unmask_threaded_irq \
+	irq_activate \
+	irq_activate_and_startup \
+	irq_startup \
+	irq_startup_managed \
+	irq_disable \
+	irq_shutdown \
+	irq_shutdown_and_deactivate \
+	irq_percpu_enable \
+	irq_percpu_disable \
+	rust_irq_chip_test_reset \
+	rust_irq_chip_test_mask \
+	rust_irq_chip_test_mask_ack \
+	rust_irq_chip_test_unmask \
+	rust_irq_chip_test_unmask_threaded \
+	rust_irq_chip_test_startup \
+	rust_irq_chip_test_startup_managed \
+	rust_irq_chip_test_activate \
+	rust_irq_chip_test_activate_and_startup \
+	rust_irq_chip_test_disable \
+	rust_irq_chip_test_shutdown \
+	rust_irq_chip_test_shutdown_and_deactivate \
+	rust_irq_chip_test_percpu_enable \
+	rust_irq_chip_test_percpu_disable
+
 # Keep the native scheduler NOHZ CPU wake entry and KUnit controls internal.
 rust_unexported_symbols += \
 	wake_up_nohz_cpu \

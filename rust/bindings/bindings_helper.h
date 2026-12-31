@@ -239,6 +239,7 @@
 #include <linux/interrupt.h>
 #include <linux/interval-tree-rust.h>
 #include <linux/irq-affinity-state-rust.h>
+#include <linux/irq-chip-transition-rust.h>
 #include <linux/irq-descriptor-ref-rust.h>
 #include <linux/irq-domain-state-rust.h>
 #include <linux/irq-event-rust.h>

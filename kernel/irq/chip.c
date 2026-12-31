@@ -159,6 +159,8 @@ unsigned int rust_irq_data_state(struct irq_data *d)
 }
 #endif
 
+#ifndef CONFIG_RUST_IRQ_CHIP_TRANSITION_STATE
+
 static void irq_state_clr_disabled(struct irq_desc *desc)
 {
 	irqd_clear(&desc->irq_data, IRQD_IRQ_DISABLED);
@@ -433,7 +435,7 @@ void irq_percpu_disable(struct irq_desc *desc, unsigned int cpu)
 	cpumask_clear_cpu(cpu, desc->percpu_enabled);
 }
 
-static inline void mask_ack_irq(struct irq_desc *desc)
+void mask_ack_irq(struct irq_desc *desc)
 {
 	if (desc->irq_data.chip->irq_mask_ack) {
 		desc->irq_data.chip->irq_mask_ack(&desc->irq_data);
@@ -476,6 +478,193 @@ void unmask_threaded_irq(struct irq_desc *desc)
 
 	unmask_irq(desc);
 }
+
+#else /* CONFIG_RUST_IRQ_CHIP_TRANSITION_STATE */
+
+unsigned int rust_helper_irq_chip_tr_state(struct irq_desc *desc)
+{
+	return irqd_get(&desc->irq_data);
+}
+
+void rust_helper_irq_chip_tr_set_state(struct irq_desc *desc, unsigned int mask)
+{
+	irqd_set(&desc->irq_data, mask);
+}
+
+void rust_helper_irq_chip_tr_clear_state(struct irq_desc *desc,
+					 unsigned int mask)
+{
+	irqd_clear(&desc->irq_data, mask);
+}
+
+int rust_helper_irq_chip_tr_depth(struct irq_desc *desc)
+{
+	return desc->depth;
+}
+
+void rust_helper_irq_chip_tr_set_depth(struct irq_desc *desc, int depth)
+{
+	desc->depth = depth;
+}
+
+unsigned long rust_helper_irq_chip_tr_chip_flags(struct irq_desc *desc)
+{
+	return desc->irq_data.chip->flags;
+}
+
+bool rust_helper_irq_chip_tr_callback_present(struct irq_desc *desc,
+					      unsigned int callback)
+{
+	struct irq_chip *chip = desc->irq_data.chip;
+
+	switch (callback) {
+	case RUST_IRQ_CHIP_TRANSITION_STATE_CALLBACK_STARTUP:
+		return chip->irq_startup;
+	case RUST_IRQ_CHIP_TRANSITION_STATE_CALLBACK_SHUTDOWN:
+		return chip->irq_shutdown;
+	case RUST_IRQ_CHIP_TRANSITION_STATE_CALLBACK_ENABLE:
+		return chip->irq_enable;
+	case RUST_IRQ_CHIP_TRANSITION_STATE_CALLBACK_DISABLE:
+		return chip->irq_disable;
+	case RUST_IRQ_CHIP_TRANSITION_STATE_CALLBACK_MASK:
+		return chip->irq_mask;
+	case RUST_IRQ_CHIP_TRANSITION_STATE_CALLBACK_UNMASK:
+		return chip->irq_unmask;
+	case RUST_IRQ_CHIP_TRANSITION_STATE_CALLBACK_MASK_ACK:
+		return chip->irq_mask_ack;
+	case RUST_IRQ_CHIP_TRANSITION_STATE_CALLBACK_ACK:
+		return chip->irq_ack;
+	case RUST_IRQ_CHIP_TRANSITION_STATE_CALLBACK_EOI:
+		return chip->irq_eoi;
+	default:
+		return false;
+	}
+}
+
+int rust_helper_irq_chip_tr_call_callback(struct irq_desc *desc,
+					  unsigned int callback)
+{
+	struct irq_chip *chip = desc->irq_data.chip;
+
+	switch (callback) {
+	case RUST_IRQ_CHIP_TRANSITION_STATE_CALLBACK_STARTUP:
+		return chip->irq_startup(&desc->irq_data);
+	case RUST_IRQ_CHIP_TRANSITION_STATE_CALLBACK_SHUTDOWN:
+		chip->irq_shutdown(&desc->irq_data);
+		return 0;
+	case RUST_IRQ_CHIP_TRANSITION_STATE_CALLBACK_ENABLE:
+		chip->irq_enable(&desc->irq_data);
+		return 0;
+	case RUST_IRQ_CHIP_TRANSITION_STATE_CALLBACK_DISABLE:
+		chip->irq_disable(&desc->irq_data);
+		return 0;
+	case RUST_IRQ_CHIP_TRANSITION_STATE_CALLBACK_MASK:
+		chip->irq_mask(&desc->irq_data);
+		return 0;
+	case RUST_IRQ_CHIP_TRANSITION_STATE_CALLBACK_UNMASK:
+		chip->irq_unmask(&desc->irq_data);
+		return 0;
+	case RUST_IRQ_CHIP_TRANSITION_STATE_CALLBACK_MASK_ACK:
+		chip->irq_mask_ack(&desc->irq_data);
+		return 0;
+	case RUST_IRQ_CHIP_TRANSITION_STATE_CALLBACK_ACK:
+		chip->irq_ack(&desc->irq_data);
+		return 0;
+	case RUST_IRQ_CHIP_TRANSITION_STATE_CALLBACK_EOI:
+		chip->irq_eoi(&desc->irq_data);
+		return 0;
+	default:
+		return -EINVAL;
+	}
+}
+
+const struct cpumask *
+rust_helper_irq_chip_tr_affinity_mask(struct irq_desc *desc)
+{
+	return irq_data_get_affinity_mask(&desc->irq_data);
+}
+
+bool rust_helper_irq_chip_tr_intersects_online(const struct cpumask *mask)
+{
+	return cpumask_intersects(mask, cpu_online_mask);
+}
+
+void rust_helper_irq_chip_tr_percpu_set(struct irq_desc *desc, unsigned int cpu)
+{
+	cpumask_set_cpu(cpu, desc->percpu_enabled);
+}
+
+void rust_helper_irq_chip_tr_percpu_clear(struct irq_desc *desc,
+					  unsigned int cpu)
+{
+	cpumask_clear_cpu(cpu, desc->percpu_enabled);
+}
+
+bool rust_helper_irq_chip_tr_percpu_test(struct irq_desc *desc,
+					 unsigned int cpu)
+{
+	return cpumask_test_cpu(cpu, desc->percpu_enabled);
+}
+
+bool rust_helper_irq_chip_tr_disable_unlazy(struct irq_desc *desc)
+{
+	return irq_settings_disable_unlazy(desc);
+}
+
+int rust_helper_irq_chip_tr_domain_activate(struct irq_desc *desc)
+{
+	return irq_domain_activate_irq(&desc->irq_data, false);
+}
+
+void rust_helper_irq_chip_tr_domain_deactivate(struct irq_desc *desc)
+{
+	irq_domain_deactivate_irq(&desc->irq_data);
+}
+
+int rust_helper_irq_chip_tr_setup_affinity(struct irq_desc *desc)
+{
+	return irq_setup_affinity(desc);
+}
+
+int rust_helper_irq_chip_tr_set_affinity(struct irq_desc *desc)
+{
+	const struct cpumask *mask =
+		irq_data_get_affinity_mask(&desc->irq_data);
+
+	return irq_do_set_affinity(&desc->irq_data, mask, false);
+}
+
+int rust_helper_irq_chip_tr_check_resend(struct irq_desc *desc)
+{
+	return check_irq_resend(desc, false);
+}
+
+void rust_helper_irq_chip_tr_clear_resend(struct irq_desc *desc)
+{
+	clear_irq_resend(desc);
+}
+
+void rust_helper_irq_chip_tr_warn(unsigned int kind)
+{
+	switch (kind) {
+	case RUST_IRQ_CHIP_TRANSITION_STATE_WARN_MANAGED_FORCE:
+		WARN_ONCE(
+			1,
+			"managed IRQ force startup without an online affinity CPU\n");
+		break;
+	case RUST_IRQ_CHIP_TRANSITION_STATE_WARN_MANAGED_ACTIVATE:
+		WARN_ONCE(1, "managed IRQ activation failed during startup\n");
+		break;
+	case RUST_IRQ_CHIP_TRANSITION_STATE_WARN_UNACTIVATED:
+		WARN_ONCE(1, "starting an unactivated IRQ\n");
+		break;
+	case RUST_IRQ_CHIP_TRANSITION_STATE_WARN_ACTIVATE_FAILED:
+		WARN_ONCE(1, "IRQ activation failed before startup\n");
+		break;
+	}
+}
+
+#endif /* !CONFIG_RUST_IRQ_CHIP_TRANSITION_STATE */
 
 /* Busy wait until INPROGRESS is cleared */
 static bool irq_wait_on_inprogress(struct irq_desc *desc)

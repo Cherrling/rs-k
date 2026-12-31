@@ -7,6 +7,7 @@
  * of this file for your non core code.
  */
 #include <linux/irqdesc.h>
+#include <linux/irq-chip-transition-rust.h>
 #include <linux/irq-descriptor-ref-rust.h>
 #include <linux/kernel_stat.h>
 #include <linux/pm_runtime.h>

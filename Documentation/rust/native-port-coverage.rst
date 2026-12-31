@@ -17912,6 +17912,84 @@ Fallback and C-only paths, independent dense semantics, and every required
 build, behavior, concurrency, adjacent, startup, frame, ownership, ABI,
 negative-gate, lint, documentation, and package check pass.
 
+Native IRQ chip transition state
+--------------------------------
+
+Status: ``migrated``.
+
+Evidence: :doc:`native-wave8-irq-chip-transition-state`.
+
+Rust directly defines thirteen production entries: activation,
+managed startup, startup, managed CPU-hotplug restart, mask, mask-ack,
+unmask, threaded unmask, disable, shutdown, shutdown-and-deactivation, and
+per-CPU enable and disable. Rust owns descriptor state publication, disable
+depth, callback selection and ordering, managed activation, resend handling,
+warning decisions, failure rollback, and per-CPU bit publication. C retains
+the descriptor, IRQ-data, chip, cpumask, and lock layouts; state and mask
+projections; callback ABI; warning formatting; the frozen domain, affinity,
+and resend entries; and complete Fallback and C-only implementations. The
+package retains exactly 21 narrow helpers and fourteen Native-only Rust KUnit
+controls.
+
+The Stage D3 audit rejected the fixed ``irq-chip-driver-state`` candidate
+because handler installation, flow dispatch, hierarchical delegation, PM
+references, and CPU on/offline sweeps belong to unrelated lifecycles. The
+accepted replacement owns only the closed transition between an installed
+chip and its callback, publication, depth, resend, domain, or per-CPU result.
+
+``CONFIG_RUST_IRQ_CHIP_TRANSITION_STATE`` depends on ``RUST`` and defaults to
+enabled. Native, KASAN Native, KCSAN, PREEMPT_RT with lockdep, Production,
+Native adjacent, and RT adjacent Rust objects define all thirteen entries.
+The KUnit direct roles reference all 21 helpers. Production and the formal RT
+role compile out the test-only ``percpu_test`` reference and retain the other
+20 C helpers. Fallback, non-direct KASAN, and C-only retain all thirteen
+complete C bodies with no package helper, direct Rust entry, or Rust test
+control leakage.
+
+All thirteen entries, all 21 helpers, and all fourteen controls are
+unexported. External modules compile the unchanged descriptor, IRQ-data, and
+irqchip layouts for GPL and proprietary licenses, reject every selected,
+helper, or control link for both classes, and keep retained GPL-only
+``irq_set_affinity()`` distinct from ordinary ``irq_set_chip()``. No public C
+entry tail-calls a private Rust body.
+
+Focused tests cover the public real-descriptor lifecycle, startup priority and
+affinity order, managed activation and abort decisions, mask/ack/disable/
+shutdown state, seven failure points with exact-state rollback and retry, and
+isolated four-worker SMP4 concurrency. Adjacent tests cover descriptor
+reference, descriptor action, domain, affinity, thread, IRQ-work, and RCU
+callback state in Native, Fallback-test, and real PREEMPT_RT roles.
+
+The final matrices pass 13 ``LLVM=1 W=1`` roles with zero package diagnostics;
+14 focused starts select 54 cases with 50 passes, four expected SMP1 skips,
+and no failures; 13 exact-selector starts pass all 18 selected cases; 42
+adjacent starts select 278 cases with 268 passes, ten expected SMP1 skips,
+and no failures; and 16 startup-only SMP1/SMP4 boots produce only the expected
+missing-root panic. Ownership covers 13 roles, disassembly covers seven direct
+roles, strict-frame restoration passes ten trees and 38 objects with exact
+configuration and object restoration, all 48 external-module probes pass, and
+all seven negative gates reject their intended mutations. Native and
+Production Clippy and rustdoc are clean, with restored Rust objects
+byte-identical to the formatted build objects.
+
+Risk: A layout or projection defect can corrupt the state word, depth, chip
+flags, callback table, or per-CPU mask. A transition defect can publish before
+or after the wrong callback, lose managed-shutdown state, invoke EOI or
+acknowledgment out of order, omit resend or domain work, or leave partial
+state after rollback. A configuration or export defect can leak a helper or
+control, retain a C adapter in a direct role, lose a complete fallback, or
+expose an unexported boundary.
+
+Exit condition: Remove a retained row only when Rust can own its named layout,
+state word, mask, lock contract, callback ABI, frozen domain or resend entry,
+diagnostic, allocator, or export metadata without changing descriptor bytes,
+transition order, callback lifetime and context, rollback result, or
+external-module ABI. The package exits only after all thirteen direct
+definitions, the complete 21-helper boundary, full Fallback and C-only
+implementations, and every required build, focused, failure, concurrency,
+adjacent, startup, frame, ownership, disassembly, ABI, negative-gate, lint,
+documentation, and package check pass.
+
 Native timecounter state
 ------------------------
 
