@@ -18073,6 +18073,92 @@ C-only implementations, and every required build, behavior, concurrency,
 adjacent, startup, frame, ownership, disassembly, ABI, negative-gate, lint,
 documentation, and package check pass.
 
+Native IRQ move completion state
+--------------------------------
+
+Status: ``migrated``.
+
+Evidence: :doc:`native-wave8-irq-move-completion-state`.
+
+Rust directly defines five unexported production entries in
+``rust/kernel/irq_move_completion_state.rs``:
+``irq_fixup_move_pending()``, ``irq_force_complete_move()``,
+``irq_move_masked_irq()``, ``__irq_move_irq()``, and
+``irq_can_move_in_process_context()``. Rust owns pending-state comparison,
+online-target selection, pending-bit and target-mask publication, hierarchy
+callback selection, mask-move-unmask order, ``-EBUSY`` retry, failure
+rollback, and final completion state. C retains descriptor, IRQ-data, chip,
+pending-mask, and hierarchy layouts; descriptor lifetime and locks; chip and
+affinity callback ABIs; frozen affinity programming; cpumask, CPU-online, and
+diagnostic primitives; export metadata; and complete Fallback and C-only
+implementations. The package retains exactly 21 narrow helpers and seven
+Native-only Rust KUnit controls.
+
+The Stage D5 audit rejected the fixed ``irq-pending-state`` candidate because
+it crossed frozen Wave 7 ``irq-resend`` pending and replay state, frozen Wave 7
+``irq-affinity-state`` pending-move creation, and x86 APIC vector completion
+with target CPU/vector storage, timers, remote-IRR acknowledgment, and
+architecture callbacks. The accepted replacement owns only generic completion
+after those pending producers.
+
+``CONFIG_RUST_IRQ_MOVE_COMPLETION_STATE`` depends on ``RUST``, ``SMP``, and
+``GENERIC_PENDING_IRQ`` and defaults to enabled.
+``CONFIG_IRQ_MOVE_COMPLETION_STATE_KUNIT_TEST`` depends on ``KUNIT`` and
+``GENERIC_PENDING_IRQ`` and defaults to ``KUNIT_ALL_TESTS``. Native, KASAN
+Native, KCSAN, PREEMPT_RT with lockdep, Production, Native adjacent, and RT
+adjacent Rust objects define all five entries. Native, KASAN Native, KCSAN,
+Native adjacent, and RT adjacent KUnit roles register the focused fixture and
+contain all seven controls. Fallback, non-direct KASAN, Fallback-test,
+C-only-test, and KASAN-test retain the complete original C state machine with
+no direct Rust definition, helper, or control leakage. C-only disables Rust
+and builds independently.
+
+All five selected entries, 21 helpers, and seven controls are unexported. The
+ordinary ``irq_set_chip()`` and GPL-only ``irq_set_affinity()`` exports remain
+independent link probes. Both module license classes compile the unchanged
+descriptor, IRQ-data, and irqchip layouts, link the ordinary export, reject
+the GPL-only export without a GPL license, and reject every selected or
+private symbol.
+
+Focused tests cover the public lifecycle, pending absence and online-target
+selection, forced cleanup, per-CPU rejection, empty and absent-callback exits,
+``-EBUSY`` target preservation and retry, disabled and already-masked active
+moves, callback order, hierarchy selection, deferred-move capability, three
+injected failure points with rollback and retry, and four isolated workers
+executing 64 cycles each at SMP4. Adjacent tests cover the frozen affinity
+producer, D4 enable-disable state, D3 chip transitions, D2 descriptor
+lifetime, domain and threaded ownership, CPU-hotplug migration, and frozen
+Wave 7 resend separation.
+
+The final matrices pass 13 ``LLVM=1 W=1`` build roles with zero package
+diagnostics; 14 focused starts select 54 cases with 50 passes, four expected
+SMP1 skips, and no failures; 13 exact-selector starts pass all 18 selected
+suite/case results; 80 adjacent starts select 378 cases with 366 passes, 12
+expected SMP1 skips, and no failures; and ten formal SMP1/SMP4 startup-only
+boots produce only the expected missing-root panic. Ownership covers 13 roles,
+disassembly covers seven direct roles, strict-frame restoration passes ten
+roles and 24 objects with exact configuration and object restoration, all 48
+external-module probes pass, and all seven negative gates reject their
+intended mutations. Native and Production Clippy and rustdoc are clean, with
+restored Clippy objects byte-identical to the formatted final builds.
+
+Risk: A pending or ordering defect can lose or retain a target mask, clear the
+pending bit on a failed move, program affinity while masked incorrectly,
+invoke the wrong hierarchy callback, or leave partial state after rollback. A
+configuration or metadata defect can retain a C tail-call adapter, leak a
+helper or control, omit a direct role, lose C-only support, or change an
+export category.
+
+Exit condition: Remove a retained boundary only when Rust can own its named
+descriptor or IRQ-data layout, pending-mask storage, lock contract, hierarchy
+lifetime, frozen affinity entry, chip callback, diagnostic, cpumask
+primitive, or export metadata without changing callback order, retry result,
+rollback, or external-module ABI. The package exits only after all five direct
+definitions, the complete 21-helper boundary, full Fallback and C-only
+implementations, and every required build, focused, failure, concurrency,
+adjacent, startup, frame, ownership, disassembly, ABI, negative-gate, lint,
+documentation, and package check pass.
+
 Native timecounter state
 ------------------------
 

@@ -2,8 +2,11 @@
 
 #include <linux/irq.h>
 #include <linux/interrupt.h>
+#include <linux/irq-move-completion-rust.h>
 
 #include "internals.h"
+
+#ifndef CONFIG_RUST_IRQ_MOVE_COMPLETION_STATE
 
 /**
  * irq_fixup_move_pending - Cleanup irq move pending from a dying CPU
@@ -137,3 +140,113 @@ bool irq_can_move_in_process_context(struct irq_data *data)
 	data = irq_desc_get_irq_data(irq_data_to_desc(data));
 	return irq_can_move_pcntxt(data);
 }
+
+#else /* CONFIG_RUST_IRQ_MOVE_COMPLETION_STATE */
+
+struct irq_desc *rust_helper_irq_mc_desc_from_data(struct irq_data *data)
+{
+	return irq_data_to_desc(data);
+}
+
+struct irq_data *rust_helper_irq_mc_data_from_desc(struct irq_desc *desc)
+{
+	return irq_desc_get_irq_data(desc);
+}
+
+struct irq_data *rust_helper_irq_mc_parent_data(struct irq_data *data)
+{
+	return irqd_get_parent_data(data);
+}
+
+bool rust_helper_irq_mc_setaffinity_pending(struct irq_data *data)
+{
+	return irqd_is_setaffinity_pending(data);
+}
+
+void rust_helper_irq_mc_set_move_pending(struct irq_data *data)
+{
+	irqd_set_move_pending(data);
+}
+
+void rust_helper_irq_mc_clear_move_pending(struct irq_data *data)
+{
+	irqd_clr_move_pending(data);
+}
+
+bool rust_helper_irq_mc_irq_disabled(struct irq_data *data)
+{
+	return irqd_irq_disabled(data);
+}
+
+bool rust_helper_irq_mc_irq_masked(struct irq_data *data)
+{
+	return irqd_irq_masked(data);
+}
+
+bool rust_helper_irq_mc_irq_per_cpu(struct irq_data *data)
+{
+	return irqd_is_per_cpu(data);
+}
+
+bool rust_helper_irq_mc_can_move_pcntxt(struct irq_data *data)
+{
+	return irq_can_move_pcntxt(data);
+}
+
+bool rust_helper_irq_mc_chip_has_affinity(struct irq_data *data)
+{
+	return data->chip && data->chip->irq_set_affinity;
+}
+
+bool rust_helper_irq_mc_chip_has_force_complete(struct irq_data *data)
+{
+	return data->chip && data->chip->irq_force_complete_move;
+}
+
+bool rust_helper_irq_mc_pending_mask_empty(struct irq_desc *desc)
+{
+	return cpumask_empty(desc->pending_mask);
+}
+
+bool rust_helper_irq_mc_pending_mask_intersects_online(struct irq_desc *desc)
+{
+	return cpumask_intersects(desc->pending_mask, cpu_online_mask);
+}
+
+void rust_helper_irq_mc_pending_mask_clear(struct irq_desc *desc)
+{
+	cpumask_clear(desc->pending_mask);
+}
+
+int rust_helper_irq_mc_do_set_affinity_pending(struct irq_data *data,
+					       struct irq_desc *desc)
+{
+	return irq_do_set_affinity(data, desc->pending_mask, false);
+}
+
+void rust_helper_irq_mc_chip_mask(struct irq_data *data)
+{
+	data->chip->irq_mask(data);
+}
+
+void rust_helper_irq_mc_chip_unmask(struct irq_data *data)
+{
+	data->chip->irq_unmask(data);
+}
+
+void rust_helper_irq_mc_chip_force_complete(struct irq_data *data)
+{
+	data->chip->irq_force_complete_move(data);
+}
+
+void rust_helper_irq_mc_assert_irq_lock(struct irq_desc *desc)
+{
+	assert_raw_spin_locked(&desc->lock);
+}
+
+void rust_helper_irq_mc_warn_percpu(void)
+{
+	WARN_ON(1);
+}
+
+#endif /* CONFIG_RUST_IRQ_MOVE_COMPLETION_STATE */

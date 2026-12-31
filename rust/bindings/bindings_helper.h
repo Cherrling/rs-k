@@ -244,6 +244,7 @@
 #include <linux/irq-descriptor-ref-rust.h>
 #include <linux/irq-domain-state-rust.h>
 #include <linux/irq-event-rust.h>
+#include <linux/irq-move-completion-rust.h>
 #include <linux/irq-thread-state-rust.h>
 #include <linux/irq-resend-rust.h>
 #include <linux/irq-spurious-rust.h>

@@ -2406,6 +2406,115 @@ implementations, and every required build, focused, failure, concurrency,
 adjacent, startup, frame, ownership, disassembly, ABI, negative-gate, lint,
 documentation, and package check pass.
 
+Native IRQ move completion state
+--------------------------------
+
+:doc:`native-wave8-irq-move-completion-state` directly defines five unexported
+generic IRQ move-completion production entries in Rust. Rust owns pending
+comparison, online-target selection, pending-bit and target-mask publication,
+chip mask and unmask ordering, hierarchy callback selection, ``-EBUSY``
+retry, failure rollback, and final completion state. C retains the fixed
+descriptor, pending-mask, hierarchy, lock, cpumask, callback, and diagnostic
+boundaries, frozen affinity programming, export metadata, and complete
+Fallback and C-only implementations.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - Descriptor, IRQ-data, chip, pending-affinity bit, and pending target-mask
+       storage plus state projections
+     - C ``struct irq_desc``, ``struct irq_data``, ``struct irq_chip``, and the
+       existing pending fields; projection helpers in
+       ``kernel/irq/migration.c``
+     - These layouts cross descriptor allocation and RCU lifetime, dispatch,
+       external-module ABI, frozen affinity publication, and driver callbacks.
+       Rust owns completion decisions but reads and writes fixed fields through
+       narrow helpers.
+     - layout probes, ownership audit, disassembly, strict frames, KASAN,
+       KCSAN, RT, startup, and focused pending-state cases.
+   * - Descriptor lock, hierarchy-parent links, and caller-owned serialization
+     - C descriptor acquisition and the existing raw descriptor lock; parent
+       projections and lock assertion in ``kernel/irq/migration.c``
+     - Generic callers keep the established descriptor lock and hierarchy
+       ownership, while active architecture completion keeps its original
+       callback serialization and mask assumptions. Rust adds no lock or
+       parent edge.
+     - masked transition, active and already-masked cases, hierarchy
+       selection, SMP4 workers, KCSAN, RT lockdep, disassembly, and ABI probes.
+   * - Frozen Wave 7 affinity programming and installed mask, unmask, and
+       force-completion callback tables
+     - Existing direct Rust or complete C affinity entries and named callback
+       observation helpers
+     - The frozen affinity package owns target validation and programming;
+       the chip transition and driver ABIs own mask and unmask callbacks.
+       Rust owns only when the frozen call and installed callbacks run, plus
+       the exact mask-move-unmask order and rollback.
+     - ``-EBUSY`` retry, successful mask consumption, active-mask ordering,
+       first hierarchy callback selection, adjacent affinity and chip suites,
+       ownership, and disassembly.
+   * - Pending-mask intersection and clear, cpumask, CPU-online, chip flag, and
+       per-CPU diagnostic primitives
+     - C cpumask and CPU-hotplug helpers, chip projections, and retained
+       warning in ``kernel/irq/migration.c``
+     - Mask feasibility, online-target selection, CPU placement, and the
+       warning context retain architecture, scheduler, and printk boundaries.
+       Rust owns the call order, branch selection, result, and rollback.
+     - absent and online targets, forced cleanup, per-CPU rejection, empty
+       masks, absent callbacks, CPU-hotplug adjacent tests, startup, KASAN, and
+       KCSAN.
+   * - Complete inverse implementation, C-only path, no-KUnit direct paths, and
+       export metadata
+     - Guarded original C bodies in ``kernel/irq/migration.c``
+     - Disabling the package or Rust retains the complete original cleanup,
+       hierarchy, masked, active, and capability state machines. Production and
+       formal RT keep the public export records outside the selected branches.
+       No selected entry is exported.
+     - Fallback, C-only, Production, KASAN, RT, inverse public lifecycle,
+       helper and adapter audits, object ownership, symvers checks, and
+       negative gates.
+   * - Native KUnit fixtures, three fault points, four-worker concurrency, and
+       seven controls
+     - Task-owned C context in
+       ``lib/tests/test_irq_move_completion_state.c`` and Native-only Rust
+       controls
+     - Injected failures cover cleanup after pending clear, masked completion
+       after pending clear, and active completion after chip mask. They must
+       not enter Production, Fallback without tests, C-only, RT, or non-test
+       objects. Four workers use isolated real descriptors and 64 cycles each.
+     - public lifecycle, pending fixup, masked and active transitions,
+       hierarchy, rollback and retry, SMP1/SMP4, exact selectors, controls, and
+       ABI probes.
+   * - External-module layouts and export categories
+     - Unchanged descriptor, IRQ-data, and irqchip layouts; ordinary
+       ``irq_set_chip()`` and GPL-only ``irq_set_affinity()``; unexported five
+       entries, 21 helpers, and seven controls
+     - Driver modules retain the established ordinary and GPL-only link
+       contracts. Generic move completion remains kernel-internal. Every
+       helper and Native control must remain private.
+     - 48 GPL and proprietary probes, ``Module.symvers`` inspection,
+       wrong-export and helper negative gates, ownership audit, and layout
+       compilation.
+
+Risk: A projection or ordering defect can lose, preserve, or consume the wrong
+pending target, skip an affinity or chip callback, invoke the wrong hierarchy
+callback, or leave the pending bit changed after rollback. A configuration or
+metadata defect can retain a C tail-call adapter, leak a helper or control,
+omit a direct role, lose C-only support, or change an export category.
+
+Exit condition: Remove a retained row only when Rust can own its named
+descriptor or IRQ-data layout, pending-mask storage, lock contract, hierarchy
+lifetime, frozen affinity entry, chip callback, diagnostic, cpumask
+primitive, or export metadata without changing callback order, retry result,
+rollback, or external-module ABI. The package exits only after all five direct
+definitions, the complete 21-helper boundary, full Fallback and C-only
+implementations, and every required build, focused, failure, concurrency,
+adjacent, startup, frame, ownership, disassembly, ABI, negative-gate, lint,
+documentation, and package check pass.
+
 Native softirq action state
 ---------------------------
 

@@ -260,6 +260,7 @@ more details.
     native-wave8-irq-descriptor-ref-state
     native-wave8-irq-chip-transition-state
     native-wave8-irq-enable-disable-state
+    native-wave8-irq-move-completion-state
     native-wave7-boundary-inventory
     native-wave7-brk-entry-state
     native-wave7-mmap-entry-state

@@ -4230,6 +4230,23 @@ config RUST_IRQ_ENABLE_DISABLE_STATE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_IRQ_MOVE_COMPLETION_STATE
+	bool "Rust implementation of IRQ move completion state"
+	depends on RUST && SMP && GENERIC_PENDING_IRQ
+	default y
+	help
+	  Rust directly defines pending-move fixup, hierarchy force completion,
+	  masked move completion, active mask/move/unmask, and process-context
+	  move capability entries.
+
+	  Descriptor, IRQ-data, chip, lock, state, and pending-mask layouts,
+	  chip callbacks, affinity programming, diagnostics, the frozen pending
+	  producer and resend state, and the complete C fallback and C-only
+	  implementations remain available.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_IRQ_DESCRIPTOR_ACTION_STATE
 	bool "Rust implementation of IRQ descriptor action state"
 	depends on RUST

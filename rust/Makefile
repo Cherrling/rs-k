@@ -5470,6 +5470,21 @@ rust_unexported_symbols += \
 	rust_irq_enable_test_locked_enable \
 	rust_irq_enable_test_fail_next
 
+# Keep generic IRQ move completion and KUnit entries internal.
+rust_unexported_symbols += \
+	irq_fixup_move_pending \
+	irq_force_complete_move \
+	irq_move_masked_irq \
+	__irq_move_irq \
+	irq_can_move_in_process_context \
+	rust_irq_move_test_reset \
+	rust_irq_move_test_fixup \
+	rust_irq_move_test_masked \
+	rust_irq_move_test_active \
+	rust_irq_move_test_can_move \
+	rust_irq_move_test_force_complete \
+	rust_irq_move_test_fail_next
+
 # Keep the native scheduler NOHZ CPU wake entry and KUnit controls internal.
 rust_unexported_symbols += \
 	wake_up_nohz_cpu \
