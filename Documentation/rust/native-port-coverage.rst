@@ -17848,6 +17848,70 @@ path, and all build, focused failure and concurrency, selector, adjacent,
 startup, strict-frame, ownership, disassembly, external-module ABI, seven
 negative-gate, lint, documentation, and package checks pass.
 
+Native IRQ descriptor reference state
+-------------------------------------
+
+Status: ``migrated``.
+
+Evidence: :doc:`native-wave8-irq-descriptor-ref-state`.
+
+Rust directly defines the sparse IRQ descriptor reference and final-release
+chain: ``irq_desc_ref_init()``, ``irq_desc_get_ref()``,
+``irq_desc_put_ref()``, ``irq_desc_free_rcu()``, ``delayed_free_desc()``, and
+``irq_kobj_release()``. Rust owns initial publication, live acquisition,
+non-final and final release, the single RCU handoff, delayed kobject release,
+fault rollback, and the masks/per-CPU/storage cleanup order. C retains the
+sparse descriptor and embedded ``rcuref``, RCU-head, kobject, cpumask, and
+per-CPU-statistics layouts; atomic and grace-period primitives; kobject
+reference semantics; allocator operations; and the complete sparse Fallback
+and C-only implementations. The independent dense static-array path remains
+unchanged. The package adds ten narrow helpers and seven Native-only Rust
+KUnit controls.
+
+``CONFIG_RUST_IRQ_DESCRIPTOR_REF_STATE`` depends on ``RUST`` and
+``SPARSE_IRQ`` and defaults to enabled. Native, KASAN Native, KCSAN,
+PREEMPT_RT with lockdep, Production, Native adjacent, and RT adjacent Rust
+objects define all six entries and reference all ten helpers. Fallback,
+non-direct KASAN, and C-only retain all six complete C bodies with no helper
+or Rust state leakage. Fallback-test, C-only-test, and KASAN-test execute the
+same public sparse lifecycle through the C entries.
+
+All six entries, ten helpers, and seven controls are unexported. External
+module probes compile the unchanged sparse descriptor layout for both license
+classes, reject every selected, helper, or control link for both classes, and
+show that retained GPL-only ``call_rcu()`` remains GPL-only while ordinary
+``kobject_put()`` remains linkable by both. No public C entry tail-calls a
+private Rust body.
+
+Focused tests cover initialization, get and put state, three failure
+injections with rollback and retry, direct RCU scheduling, delayed kobject
+handoff, final cleanup order, the real sparse allocation/teardown lifecycle,
+and isolated four-worker SMP4 concurrency. Adjacent tests cover descriptor
+action, domain, affinity, thread, IRQ-work, and RCU callback state in Native,
+Fallback-test, and real PREEMPT_RT roles. The final matrices pass 13
+``LLVM=1 W=1`` roles, 12 focused starts with 36 selected cases and three
+expected SMP1 skips, 17 exact-selector starts, 36 adjacent starts with 218
+selected cases and seven expected SMP1 skips, and 16 startup-only boots.
+Ownership across 13 roles, disassembly across seven direct roles, strict
+frames on 36 objects, all 48 external-module probes, and all seven negative
+gates pass.
+
+Risk: A reference ordering defect can revive a dead descriptor, drop a live
+reference, schedule RCU twice, or free while a reader remains. A callback
+defect can publish kobject release before the grace period, reorder mask,
+per-CPU, and descriptor cleanup, or clean up twice. A configuration defect can
+leak helpers or controls, create a C adapter, alter embedded ABI, or change
+dense descriptor semantics.
+
+Exit condition: Remove a retained row only when Rust can own its named layout,
+atomic primitive, RCU grace period, kobject reference model, allocator, or
+export contract without changing descriptor bytes, reference ordering,
+callback ABI, rollback result, or cleanup order. The package exits only after
+all six direct definitions, exactly ten referenced helpers, complete sparse
+Fallback and C-only paths, independent dense semantics, and every required
+build, behavior, concurrency, adjacent, startup, frame, ownership, ABI,
+negative-gate, lint, documentation, and package check pass.
+
 Native timecounter state
 ------------------------
 

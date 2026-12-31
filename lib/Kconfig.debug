@@ -6248,6 +6248,22 @@ config SOFTIRQ_ACTION_STATE_KUNIT_TEST
 
 	  If unsure, say N.
 
+config IRQ_DESCRIPTOR_REF_STATE_KUNIT_TEST
+	bool "KUnit test for sparse IRQ descriptor reference state" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y && SPARSE_IRQ
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit tests for sparse-IRQ descriptor reference
+	  initialization, acquisition, non-final and final release, failure
+	  rollback, RCU handoff, delayed kobject release, terminal cleanup,
+	  production lifecycle, and concurrent reference operations.
+
+	  The public lifecycle case runs with either the complete C
+	  implementation or the native Rust implementation selected. Fixture
+	  and failure-injection cases run only with native Rust.
+
+	  If unsure, say N.
+
 config EVENTPOLL_READY_LIST_KUNIT_TEST
 	bool "KUnit test for eventpoll ready-list state" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y && EPOLL

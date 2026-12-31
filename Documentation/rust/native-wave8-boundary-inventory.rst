@@ -2066,6 +2066,128 @@ implementations remain; and all build, focused, failure, concurrency,
 adjacent, startup, strict-frame, object, disassembly, external-module ABI,
 seven negative-gate, lint, documentation, and package gates pass.
 
+Native sparse IRQ descriptor reference state
+--------------------------------------------
+
+:doc:`native-wave8-irq-descriptor-ref-state` directly defines the six
+sparse-descriptor reference-to-release entries in Rust. Rust owns initial
+reference publication, live reference acquisition, non-final and final
+release, the single RCU handoff, delayed kobject transfer, fault rollback,
+and terminal cleanup order. C retains the sparse descriptor and embedded
+reference, RCU, kobject, cpumask, and statistics storage; atomic and
+allocator primitives; grace-period and kobject models; the complete sparse
+Fallback and C-only paths; and the independent dense descriptor path.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - Sparse descriptor and embedded ``rcuref``, RCU-head, kobject, cpumask,
+       and per-CPU-statistics layouts
+     - C ``struct irq_desc`` in ``include/linux/irqdesc.h`` and projections in
+       ``kernel/irq/irqdesc.c``
+     - The descriptor crosses IRQ allocation, maple-tree publication,
+       dispatch, statistics, proc/sysfs/debugfs, and external-module ABI.
+       Rust owns the reference and callback decisions but projects and
+       updates embedded objects only through narrow C helpers.
+     - layout probes, object ownership, strict frames, KASAN/KCSAN, RT,
+       startup, and disassembly.
+   * - ``rcuref`` initialization, get, and put encoding and memory ordering
+     - C ``include/linux/rcuref.h`` and the three ``ref_*`` helpers in
+       ``kernel/irq/irqdesc.c``
+     - Atomic encoding, saturation and dead states, ordering, preemption, and
+       slow paths are architecture and concurrency primitives. Rust owns when
+       initialization, acquisition, and release run and whether release is
+       final.
+     - initialization/get/final-put state, rollback recovery, four-worker
+       SMP4, KCSAN, disassembly, and helper/adapter audit.
+   * - RCU grace period and deferred callback ABI
+     - C ``call_rcu()`` through the ``schedule_free`` helper; Rust
+       ``delayed_free_desc()`` callback
+     - Grace-period publication and callback ABI remain RCU core contracts.
+       Rust owns the single final put to schedule handoff and the callback's
+       transfer into kobject release. The C helper passes the direct Rust
+       callback to ``call_rcu()``.
+     - final put and RCU handoff, delayed-release order, KCSAN, RT lockdep,
+       startup, disassembly, and named-export ABI probes.
+   * - Kobject reference model and deferred release callbacks
+     - C ``kobject_put()``, ``irq_kobject_type``, and the embedded-object
+       projection helper; Rust ``irq_kobj_release()`` callback
+     - Kobject count, sysfs-visible lifetime, `.release` ABI, and deferred
+       release remain C/kobject-core state. Rust owns the delayed callback's
+       single kobject drop and the final callback's cleanup order.
+     - delayed and final release, public sparse lifecycle, SMP1/SMP4,
+       startup, object ownership, disassembly, and external-module ABI.
+   * - Cpumask, per-CPU statistics, and descriptor-storage release
+     - C ``free_cpumask_var()``, ``free_percpu()``, and ``kfree()`` through
+       three allocator helpers
+     - These are allocator boundaries whose lifetime is established by the
+       descriptor allocation. Rust owns the final masks/percpu/storage order
+       and invokes each helper once. Under ``!CPUMASK_OFFSTACK`` the mask free
+       compiles empty but the boundary remains valid for allocating configs.
+     - ordered final-release case, KASAN Native, KCSAN, RT, public lifecycle,
+       strict frames, and relocation-order disassembly.
+   * - Allocation, lookup, maple-tree publication, teardown triggering,
+       statistics, proc/sysfs/debugfs, and IRQ dispatch
+     - Existing C owners in ``kernel/irq/irqdesc.c``, IRQ core, filesystems,
+       and architecture code
+     - These independent state machines allocate, publish, expose, dispatch,
+       and trigger teardown; they do not choose a reference transition. Only
+       initialization and teardown call the direct Rust reference entries at
+       their retained interaction points.
+     - public sparse lifecycle, adjacent domain/affinity/thread/IRQ-work/RCU
+       suites, 13-role ownership, startup, and retained helper audits.
+   * - Complete sparse C fallback, C-only implementation, and dense path
+     - Guarded original sparse bodies in ``kernel/irq/irqdesc.c`` and
+       ``kernel/irq/internals.h``; unchanged static-array dense code
+     - Disabling the package or Rust must retain the complete original sparse
+       initialization, atomic get/put, RCU callback, and kobject release. The
+       dense configuration always retains its original array and inline
+       semantics because it has no RCU/kobject release chain.
+     - Fallback, C-only, and KASAN builds; inverse public lifecycle in
+       Fallback-test, C-only-test, and KASAN-test; zero helper/Rust leakage;
+       dense configuration review; and negative gates.
+   * - Native KUnit fixture, fault points, stages, and controls
+     - Task-owned context in ``lib/tests/test_irq_descriptor_ref_state.c`` and
+       seven Native-only Rust controls
+     - Fault points and stage counts must not enter Production, formal RT,
+       inverse builds, or non-test Rust objects. Fixture state is Rust-owned
+       for the direct backend and is not a C helper. Four-worker isolation uses
+       a task-owned state and one final handoff.
+     - ten Native cases, three failure points with retry, eleven exact
+       selectors, SMP1/SMP4, inverse public lifecycle, object control audit,
+       and ABI leakage probes.
+   * - Export metadata and external-module ABI
+     - Unexported selected/helper/control symbols and unchanged C export and
+       layout metadata
+     - All six entries, ten helpers, and seven controls are unexported.
+       Retained GPL-only ``call_rcu()`` and ordinary ``kobject_put()`` keep
+       their existing classes, as do public sparse descriptor APIs.
+     - 48 GPL/proprietary probes, ``Module.symvers`` inspection, wrong-export
+       negative gate, ownership audit, and unchanged sparse layout compilation.
+
+Risk: A layout or atomic defect can corrupt an embedded object, revive a dead
+descriptor, drop a live reference, or schedule RCU twice. A callback or
+allocator-order defect can release the kobject before the grace period, clean
+up a descriptor twice, free masks/percpu/storage in the wrong order, or leak
+statistics. A configuration or export defect can leak a helper or control,
+create a C tail-call adapter, expose a selected callback, alter external-module
+ABI, or change dense descriptor behavior.
+
+Exit condition: Remove a retained row only when Rust can own its named layout,
+projection, atomic primitive, RCU grace period, kobject reference model,
+allocator, or export contract without changing descriptor bytes, reference
+ordering, callback ABI, rollback result, or cleanup order. The package exits
+only when all six direct definitions and exactly ten referenced helpers pass
+in direct roles; complete sparse Fallback and C-only paths retain no selected
+Rust state; dense semantics remain independent; and all build, focused
+failure/concurrency, selector, adjacent, startup, strict-frame, ownership,
+disassembly, external-module ABI, seven negative-gate, lint, documentation,
+and package gates pass.
+
 Native softirq action state
 ---------------------------
 

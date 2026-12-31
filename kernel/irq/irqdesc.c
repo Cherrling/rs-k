@@ -137,7 +137,11 @@ static void desc_set_defaults(unsigned int irq, struct irq_desc *desc, int node,
 	desc->tot_count = 0;
 	desc->name = NULL;
 	desc->owner = owner;
+#ifdef CONFIG_SPARSE_IRQ
+	irq_desc_ref_init(desc);
+#else
 	rcuref_init(&desc->refcnt, 1);
+#endif
 	desc_smp_init(desc, node, affinity);
 }
 
@@ -235,8 +239,6 @@ static int init_desc(struct irq_desc *desc, int irq, int node,
 }
 
 #ifdef CONFIG_SPARSE_IRQ
-
-static void irq_kobj_release(struct kobject *kobj);
 
 #ifdef CONFIG_SYSFS
 static struct kobject *irq_kobj_base;
@@ -447,7 +449,20 @@ static struct irq_desc *alloc_desc(int irq, int node, unsigned int flags,
 	return desc;
 }
 
-static void irq_kobj_release(struct kobject *kobj)
+#ifndef CONFIG_RUST_IRQ_DESCRIPTOR_REF_STATE
+
+bool irq_desc_get_ref(struct irq_desc *desc)
+{
+	return rcuref_get(&desc->refcnt);
+}
+
+void irq_desc_put_ref(struct irq_desc *desc)
+{
+	if (rcuref_put(&desc->refcnt))
+		irq_desc_free_rcu(desc);
+}
+
+void irq_kobj_release(struct kobject *kobj)
 {
 	struct irq_desc *desc = container_of(kobj, struct irq_desc, kobj);
 
@@ -456,7 +471,7 @@ static void irq_kobj_release(struct kobject *kobj)
 	kfree(desc);
 }
 
-static void delayed_free_desc(struct rcu_head *rhp)
+void delayed_free_desc(struct rcu_head *rhp)
 {
 	struct irq_desc *desc = container_of(rhp, struct irq_desc, rcu);
 
@@ -473,6 +488,73 @@ void irq_desc_free_rcu(struct irq_desc *desc)
 	 */
 	call_rcu(&desc->rcu, delayed_free_desc);
 }
+
+void irq_desc_ref_init(struct irq_desc *desc)
+{
+	rcuref_init(&desc->refcnt, 1);
+}
+
+#endif /* !CONFIG_RUST_IRQ_DESCRIPTOR_REF_STATE */
+
+#ifdef CONFIG_RUST_IRQ_DESCRIPTOR_REF_STATE
+
+struct irq_desc *
+rust_helper_irq_descriptor_ref_state_desc_from_kobj(struct kobject *kobj)
+{
+	return container_of(kobj, struct irq_desc, kobj);
+}
+
+struct irq_desc *
+rust_helper_irq_descriptor_ref_state_desc_from_rcu(struct rcu_head *rhp)
+{
+	return container_of(rhp, struct irq_desc, rcu);
+}
+
+unsigned int
+rust_helper_irq_descriptor_ref_state_ref_init(struct irq_desc *desc)
+{
+	unsigned int previous = rcuref_read(&desc->refcnt);
+
+	rcuref_init(&desc->refcnt, 1);
+	return previous;
+}
+
+bool rust_helper_irq_descriptor_ref_state_ref_get(struct irq_desc *desc)
+{
+	return rcuref_get(&desc->refcnt);
+}
+
+bool rust_helper_irq_descriptor_ref_state_ref_put(struct irq_desc *desc)
+{
+	return rcuref_put(&desc->refcnt);
+}
+
+void rust_helper_irq_descriptor_ref_state_schedule_free(struct irq_desc *desc)
+{
+	call_rcu(&desc->rcu, delayed_free_desc);
+}
+
+void rust_helper_irq_descriptor_ref_state_kobject_put(struct irq_desc *desc)
+{
+	kobject_put(&desc->kobj);
+}
+
+void rust_helper_irq_descriptor_ref_state_free_masks(struct irq_desc *desc)
+{
+	free_masks(desc);
+}
+
+void rust_helper_irq_descriptor_ref_state_free_percpu(struct irq_desc *desc)
+{
+	free_percpu(desc->kstat_irqs);
+}
+
+void rust_helper_irq_descriptor_ref_state_free_storage(struct irq_desc *desc)
+{
+	kfree(desc);
+}
+
+#endif /* CONFIG_RUST_IRQ_DESCRIPTOR_REF_STATE */
 
 static void free_desc(unsigned int irq)
 {

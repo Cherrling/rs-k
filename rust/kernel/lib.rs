@@ -375,6 +375,8 @@ pub mod iov;
 pub mod irq;
 #[cfg(CONFIG_RUST_IRQ_DESCRIPTOR_ACTION_STATE)]
 mod irq_descriptor;
+#[cfg(CONFIG_RUST_IRQ_DESCRIPTOR_REF_STATE)]
+mod irq_descriptor_ref;
 #[cfg(CONFIG_RUST_IRQ_AFFINITY_STATE)]
 mod irq_affinity_state;
 #[cfg(CONFIG_RUST_IRQ_THREAD_STATE)]

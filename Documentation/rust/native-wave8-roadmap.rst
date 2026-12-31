@@ -337,9 +337,9 @@ Stage D: IRQ, softirq, and deferred execution
    * - ``softirq-action-state``
      - Softirq registration, raise, action selection, and completion state
      - Complete
-   * - ``irq-descriptor-state``
-     - IRQ-descriptor allocation, lookup, teardown, and release state
-     - Pending
+   * - ``irq-descriptor-ref-state``
+     - Sparse IRQ-descriptor reference, RCU handoff, and kobject final release
+     - Complete
    * - ``irq-chip-driver-state``
      - IRQ-chip insertion, startup, shutdown, and removal state
      - Pending
@@ -364,6 +364,21 @@ hotplug and daemon registration, complete Fallback, C-only, and PREEMPT_RT
 implementations. The package adds 47 narrow helpers while leaving frozen
 tasklet, IRQ-work, hrtimer, timerqueue, RCU, and other Stage D candidates
 unchanged. The package is complete.
+
+The Stage D2 pre-change audit rejected the fixed ``irq-descriptor-state``
+candidate because sparse and dense storage, allocation and maple-tree
+management, mask and per-CPU allocation, proc/sysfs/debugfs integration,
+statistics, dispatch, locks, and unrelated handlers do not form one closed
+reference or lifecycle domain. It accepted ``irq-descriptor-ref-state`` as the
+replacement. Rust directly defines all six initial-reference, get, put, RCU
+schedule, delayed kobject, and terminal-release entries and owns final-release
+selection, callback ordering, fault rollback, and cleanup order. C retains
+the sparse descriptor, RCU, kobject, and ``rcuref`` layouts and narrowing
+allocator and callback primitives, along with the complete sparse Fallback
+and C-only implementations and the independent dense path. The package adds
+ten narrow helpers while leaving allocation, lookup, statistics, procfs,
+sysfs, debugfs, handler dispatch, and adjacent IRQ state unchanged. The
+package is complete.
 
 Stage E: remaining scheduler state
 ----------------------------------
@@ -622,14 +637,15 @@ objective. Completion requires the full Wave 8 report to run without
 All package, stage, and final-report commits must be ancestors of both
 ``master`` and ``rs``.
 
-The mandatory Wave 8 objective is pending at 19/72 packages. Stages A, B, and
+The mandatory Wave 8 objective is pending at 20/72 packages. Stages A, B, and
 C and their integrated gates are complete. All six qualified Stage C packages
 are complete:
 ``posix-clock-state``, ``tick-device-state``, ``ntp-frequency-state``,
 ``time-namespace-state``, ``clocksource-suspend-state``, and
-``timecounter-state``. The Stage D1 package ``softirq-action-state`` is
-complete. Its Stage C historical candidates ``hrtimer-schedule-state`` and
+``timecounter-state``. The Stage D1 package ``softirq-action-state`` and
+Stage D2 replacement ``irq-descriptor-ref-state`` are complete. Its Stage C
+historical candidates ``hrtimer-schedule-state`` and
 ``timer-wheel-enqueue-state`` rows remain rejected historical candidates.
-Stage D continues with ``irq-descriptor-state`` after a pre-change audit. The
+Stage D continues with ``irq-chip-driver-state`` after a pre-change audit. The
 optional sequence is pending. The first planned optional package is
 ``dmabuf-buffer-lifecycle-state``.

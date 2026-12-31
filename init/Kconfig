@@ -4179,6 +4179,24 @@ config RUST_SOFTIRQ_ACTION_STATE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_IRQ_DESCRIPTOR_REF_STATE
+	bool "Rust implementation of sparse IRQ descriptor reference state"
+	depends on RUST && SPARSE_IRQ
+	default y
+	help
+	  Rust directly defines sparse-IRQ descriptor reference initialization,
+	  acquisition, release, RCU scheduling, delayed kobject release, and
+	  terminal cleanup.
+
+	  Descriptor, kobject, RCU, and rcuref layouts, atomic operations,
+	  grace-period and kobject primitives, and allocation cleanup remain
+	  in C. The complete sparse Fallback and C-only implementation remains
+	  available, and dense static-array descriptors retain their original
+	  implementation.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_IRQ_DESCRIPTOR_ACTION_STATE
 	bool "Rust implementation of IRQ descriptor action state"
 	depends on RUST

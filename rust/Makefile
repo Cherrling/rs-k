@@ -5398,6 +5398,22 @@ rust_unexported_symbols += \
 	rust_softirq_action_state_test_run_ksoftirqd \
 	rust_softirq_action_state_test_run_ktimerd
 
+# Keep sparse IRQ descriptor reference entries and KUnit controls internal.
+rust_unexported_symbols += \
+	irq_desc_ref_init \
+	irq_desc_get_ref \
+	irq_desc_put_ref \
+	irq_desc_free_rcu \
+	delayed_free_desc \
+	irq_kobj_release \
+	rust_irq_descriptor_ref_state_test_reset \
+	rust_irq_descriptor_ref_state_test_init \
+	rust_irq_descriptor_ref_state_test_get \
+	rust_irq_descriptor_ref_state_test_put \
+	rust_irq_descriptor_ref_state_test_schedule \
+	rust_irq_descriptor_ref_state_test_delayed \
+	rust_irq_descriptor_ref_state_test_final
+
 # Keep the native scheduler NOHZ CPU wake entry and KUnit controls internal.
 rust_unexported_symbols += \
 	wake_up_nohz_cpu \

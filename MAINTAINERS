@@ -24881,6 +24881,7 @@ F:	Documentation/rust/native-wave8-softirq-action-state.rst
 F:	Documentation/rust/native-wave8-timecounter-state.rst
 F:	Documentation/rust/native-wave8-dmabuf-buffer-lifecycle-state.rst
 F:	Documentation/rust/native-wave8-gpio-descriptor-state.rst
+F:	Documentation/rust/native-wave8-irq-descriptor-ref-state.rst
 F:	Documentation/rust/native-wave8-mutex-slowpath-state.rst
 F:	Documentation/rust/native-wave8-ntp-frequency-state.rst
 F:	Documentation/rust/native-wave8-osq-wait-queue-state.rst
@@ -24996,6 +24997,7 @@ F:	include/linux/generic-radix-tree-rust.h
 F:	include/linux/gso-segment-state-rust.h
 F:	include/linux/hrtimer-rust.h
 F:	include/linux/interval-tree-rust.h
+F:	include/linux/irq-descriptor-ref-rust.h
 F:	include/linux/irq-event-rust.h
 F:	include/linux/irq-spurious-rust.h
 F:	include/linux/irq-resend-rust.h
@@ -25158,6 +25160,7 @@ F:	lib/tests/eventpoll_ready_list_kunit.c
 F:	lib/tests/genradix_kunit.c
 F:	lib/tests/interval_tree_kunit.c
 F:	lib/tests/irq_work_kunit.c
+F:	lib/tests/test_irq_descriptor_ref_state.c
 F:	lib/tests/key_lifecycle_state_kunit.c
 F:	lib/tests/kfifo_kunit.c
 F:	lib/tests/kthread_lifecycle_state_kunit.c
@@ -25357,6 +25360,7 @@ F:	rust/kernel/fd_file_rcu_state.rs
 F:	rust/kernel/futex_wait_wake.rs
 F:	rust/kernel/exit_signals.rs
 F:	rust/kernel/interval_tree.rs
+F:	rust/kernel/irq_descriptor_ref.rs
 F:	rust/kernel/irq_event.rs
 F:	rust/kernel/irq_spurious.rs
 F:	rust/kernel/irq_resend.rs
