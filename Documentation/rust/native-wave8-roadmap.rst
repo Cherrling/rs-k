@@ -446,6 +446,15 @@ boundaries; export metadata; and complete Fallback and C-only implementations
 in addition to 15 narrow helpers and four test controls. The package is
 complete.
 
+The :doc:`Stage D integrated gate <native-wave8-stage-d>` passed with 46
+SMP1/SMP4 starts, 332 selected cases, 309 effective passes, 23 expected SMP1
+concurrency skips, and no failure or retry. It records the six package
+commits, 50 direct production entries, 129 retained helpers, 49 Native test
+controls, export classes, complete fallback and C-only paths, external-module
+ABI, static ownership, diagnostics, and startup evidence. D1 remains
+intentionally disabled under PREEMPT_RT and retains its complete real-time C
+implementation.
+
 Stage E: remaining scheduler state
 ----------------------------------
 
@@ -713,10 +722,11 @@ Stage D2 replacement ``irq-descriptor-ref-state`` and Stage D3 replacement
 ``irq-chip-transition-state`` and Stage D4 replacement
 ``irq-enable-disable-state`` and Stage D5 replacement
 ``irq-move-completion-state`` and Stage D6 replacement ``rcu-work-state`` are
-complete. The Stage D3 fixed
-``irq-chip-driver-state``, Stage D4 fixed ``irq-manage-state``, and Stage D5
-fixed ``irq-pending-state`` and Stage D6 fixed ``delayed-work-state``
-candidates remain rejected historical candidates. All six Stage D packages
-are complete; the integrated Stage D gate is next. The optional sequence is
+complete. The Stage D3 fixed ``irq-chip-driver-state``, Stage D4 fixed
+``irq-manage-state``, Stage D5 fixed ``irq-pending-state``, and Stage D6 fixed
+``delayed-work-state``
+remain rejected historical candidates. All six Stage D packages and the
+integrated Stage D gate are complete. Stage E continues with
+``sched-autogroup-state`` after its pre-change audit. The optional sequence is
 pending. The first planned optional package is
 ``dmabuf-buffer-lifecycle-state``.

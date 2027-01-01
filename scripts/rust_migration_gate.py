@@ -415,14 +415,26 @@ def parse_roadmap(root: Path, wave: str) -> Dict[str, Any]:
                         "name": package,
                         "description": description,
                         "status": status,
+                        "order": f"{name}{len(package_rows) + 1}",
                     }
                 )
 
+        accepted_packages = [
+            package
+            for package in package_rows
+            if package["status"] != "Rejected"
+        ]
+        rejected_packages = [
+            package
+            for package in package_rows
+            if package["status"] == "Rejected"
+        ]
         stages[name] = {
             "name": name,
             "title": section["title"],
             "gate_link": gate_links[0] if gate_links else None,
-            "packages": package_rows,
+            "packages": accepted_packages,
+            "rejected_packages": rejected_packages,
             "gate_mentioned": bool(
                 re.search(rf"Stage {name} gate", section["body"])
             ),
@@ -479,12 +491,11 @@ def parse_roadmap(root: Path, wave: str) -> Dict[str, Any]:
 
     mandatory_packages: Dict[str, Dict[str, Any]] = {}
     for stage_name, stage in stages.items():
-        for position, package in enumerate(stage["packages"], start=1):
+        for package in stage["packages"]:
             entry = dict(package)
             entry.update(
                 {
                     "stage": stage_name,
-                    "order": f"{stage_name}{position}",
                     "gate_link": stage["gate_link"],
                 }
             )

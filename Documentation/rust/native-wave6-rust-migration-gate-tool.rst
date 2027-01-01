@@ -68,6 +68,13 @@ The package report reads these repository files:
 * ``Documentation/rust/native-port-coverage.rst``.
 * ``MAINTAINERS``.
 
+Stage tables can retain a rejected historical package as a reserved position.
+The parser keeps that row in ``rejected_packages`` for audit history but
+excludes it from the accepted package set, mandatory package count, package
+reports, and gate-package comparison. A later accepted replacement keeps the
+number of its roadmap row, so an accepted package can retain its recorded
+position without making rejected work a completion requirement.
+
 Git history supplies package commits and added Kconfig declarations. A stage
 gate document supplies mandatory package commits and order. Build directories
 supply ``.config`` files, ELF objects, disassembly input, ``vmlinux.symvers``,

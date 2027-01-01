@@ -354,6 +354,63 @@ F: rust/kernel/example_state.rs
 
 
 class TestParsing(unittest.TestCase):
+    def test_roadmap_excludes_rejected_slots_without_renumbering(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            docs = root / "Documentation/rust"
+            docs.mkdir(parents=True)
+            (docs / "native-wave6-roadmap.rst").write_text(
+                """Example roadmap
+===============
+
+Stage A: example stage
+----------------------
+
+.. list-table::
+   :header-rows: 1
+
+   * - Package
+     - Description
+     - Status
+   * - ``alpha-state``
+     - Alpha work
+     - Complete
+   * - ``retired-state``
+     - Rejected before code changes
+     - Rejected
+   * - ``gamma-state``
+     - Gamma work
+     - Pending
+
+Optional packages
+-----------------
+
+1. ``beta-state``.
+
+The next optional package is ``beta-state``.
+""",
+                encoding="utf-8",
+            )
+
+            roadmap = gate.parse_roadmap(root, "wave6")
+            stage = roadmap["stages"]["A"]
+            self.assertEqual(
+                [package["name"] for package in stage["packages"]],
+                ["alpha-state", "gamma-state"],
+            )
+            self.assertEqual(
+                [package["order"] for package in stage["packages"]],
+                ["A1", "A3"],
+            )
+            self.assertEqual(
+                [package["name"] for package in stage["rejected_packages"]],
+                ["retired-state"],
+            )
+            self.assertEqual(
+                list(roadmap["mandatory_packages"]),
+                ["alpha-state", "gamma-state"],
+            )
+
     def test_roadmap_parses_stages_and_optional_status(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)

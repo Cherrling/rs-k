@@ -24900,6 +24900,7 @@ F:	Documentation/rust/native-wave8-rwsem-wake-state.rst
 F:	Documentation/rust/native-wave8-stage-a.rst
 F:	Documentation/rust/native-wave8-stage-b.rst
 F:	Documentation/rust/native-wave8-stage-c.rst
+F:	Documentation/rust/native-wave8-stage-d.rst
 F:	Documentation/rust/native-wave8-tick-device-state.rst
 F:	Documentation/rust/native-wave8-time-namespace-state.rst
 F:	Documentation/rust/native-wave8-wake-nohz-cpu-state.rst
