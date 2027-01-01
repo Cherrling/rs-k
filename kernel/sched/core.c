@@ -1887,6 +1887,7 @@ int tg_nop(struct task_group *tg, void *data)
 }
 #endif
 
+#ifndef CONFIG_RUST_SCHED_PRIORITY_CHANGE_STATE
 void set_load_weight(struct task_struct *p, bool update_load)
 {
 	int prio = p->static_prio - MAX_RT_PRIO;
@@ -1909,6 +1910,7 @@ void set_load_weight(struct task_struct *p, bool update_load)
 	else
 		p->se.load = lw;
 }
+#endif /* !CONFIG_RUST_SCHED_PRIORITY_CHANGE_STATE */
 
 #ifdef CONFIG_UCLAMP_TASK
 /*
@@ -12837,6 +12839,272 @@ static inline void sched_mm_cid_fork(struct task_struct *t) { }
 
 static DEFINE_PER_CPU(struct sched_change_ctx, sched_change_ctx);
 
+#ifdef CONFIG_RUST_SCHED_PRIORITY_CHANGE_STATE
+
+static_assert(sizeof(struct rust_sched_priority_rq_flags) ==
+	      sizeof(struct rq_flags));
+static_assert(offsetof(struct rust_sched_priority_rq_flags, flags) ==
+	      offsetof(struct rq_flags, flags));
+static_assert(offsetof(struct rust_sched_priority_rq_flags, cookie) ==
+	      offsetof(struct rq_flags, cookie));
+static_assert(offsetof(struct rust_sched_priority_rq_flags,
+		       clock_update_flags) ==
+	      offsetof(struct rq_flags, clock_update_flags));
+
+bool rust_helper_sched_priority_has_reweight_task(struct task_struct *task)
+{
+	return task->sched_class->reweight_task;
+}
+
+void rust_helper_sched_priority_reweight_task(struct rq *rq,
+					      struct task_struct *task,
+					      unsigned long weight,
+					      unsigned int inv_weight)
+{
+	struct load_weight lw = {
+		.weight = weight,
+		.inv_weight = inv_weight,
+	};
+
+	task->sched_class->reweight_task(rq, task, &lw);
+}
+
+unsigned long rust_helper_sched_priority_scale_load(unsigned long weight)
+{
+	return scale_load(weight);
+}
+
+int rust_helper_sched_priority_weight(unsigned int index)
+{
+	return sched_prio_to_weight[index];
+}
+
+unsigned int rust_helper_sched_priority_wmult(unsigned int index)
+{
+	return sched_prio_to_wmult[index];
+}
+
+int rust_helper_sched_priority_task_nice(struct task_struct *task)
+{
+	return task_nice(task);
+}
+
+int rust_helper_sched_priority_task_policy(struct task_struct *task)
+{
+	return task->policy;
+}
+
+int rust_helper_sched_priority_task_static_prio(struct task_struct *task)
+{
+	return task->static_prio;
+}
+
+void rust_helper_sched_priority_task_set_static_prio(struct task_struct *task,
+						     int static_prio)
+{
+	task->static_prio = static_prio;
+}
+
+int rust_helper_sched_priority_task_rt_priority(struct task_struct *task)
+{
+	return task->rt_priority;
+}
+
+int rust_helper_sched_priority_task_prio(struct task_struct *task)
+{
+	return task->prio;
+}
+
+void rust_helper_sched_priority_task_set_prio(struct task_struct *task,
+					      int prio)
+{
+	task->prio = prio;
+}
+
+int rust_helper_sched_priority_task_normal_prio(struct task_struct *task)
+{
+	return task->normal_prio;
+}
+
+void rust_helper_sched_priority_task_set_normal_prio(struct task_struct *task,
+						     int normal_prio)
+{
+	task->normal_prio = normal_prio;
+}
+
+void rust_helper_sched_priority_task_set_weight(struct task_struct *task,
+						unsigned long weight,
+						unsigned int inv_weight)
+{
+	task->se.load.weight = weight;
+	task->se.load.inv_weight = inv_weight;
+}
+
+struct rq *rust_helper_sched_priority_task_rq(struct task_struct *task)
+{
+	return task_rq(task);
+}
+
+struct rq *rust_helper_sched_priority_task_rq_lock(
+	struct task_struct *task, struct rust_sched_priority_rq_flags *saved)
+{
+	struct rq_flags rf = {};
+	struct rq *rq;
+
+	rq = task_rq_lock(task, &rf);
+	saved->flags = rf.flags;
+	saved->cookie = rf.cookie;
+	saved->clock_update_flags = rf.clock_update_flags;
+	return rq;
+}
+
+void rust_helper_sched_priority_task_rq_unlock(
+	struct rq *rq, struct task_struct *task,
+	struct rust_sched_priority_rq_flags *saved)
+{
+	struct rq_flags rf = {
+		.flags = saved->flags,
+		.cookie = saved->cookie,
+		.clock_update_flags = saved->clock_update_flags,
+	};
+
+	task_rq_unlock(rq, task, &rf);
+}
+
+void rust_helper_sched_priority_update_rq_clock(struct rq *rq)
+{
+	update_rq_clock(rq);
+}
+
+struct sched_change_ctx *rust_helper_sched_priority_change_ctx(void)
+{
+	return this_cpu_ptr(&sched_change_ctx);
+}
+
+void rust_helper_sched_priority_assert_rq_held(struct rq *rq)
+{
+	lockdep_assert_rq_held(rq);
+}
+
+const struct sched_class *
+rust_helper_sched_priority_task_class(struct task_struct *task)
+{
+	return task->sched_class;
+}
+
+bool rust_helper_sched_priority_task_queued(struct task_struct *task)
+{
+	return task_on_rq_queued(task);
+}
+
+bool rust_helper_sched_priority_task_current_donor(struct rq *rq,
+						   struct task_struct *task)
+{
+	return task_current_donor(rq, task);
+}
+
+bool rust_helper_sched_priority_class_get_prio(struct rq *rq,
+					       struct task_struct *task,
+					       u64 *prio)
+{
+	if (!task->sched_class->get_prio)
+		return false;
+
+	*prio = task->sched_class->get_prio(rq, task);
+	return true;
+}
+
+bool rust_helper_sched_priority_class_above(const struct sched_class *old_class,
+					    const struct sched_class *new_class)
+{
+	return sched_class_above(old_class, new_class);
+}
+
+void rust_helper_sched_priority_switching_from(struct rq *rq,
+					       struct task_struct *task)
+{
+	if (task->sched_class->switching_from)
+		task->sched_class->switching_from(rq, task);
+}
+
+void rust_helper_sched_priority_switched_from(struct rq *rq,
+					      struct task_struct *task)
+{
+	if (task->sched_class->switched_from)
+		task->sched_class->switched_from(rq, task);
+}
+
+void rust_helper_sched_priority_switching_to(struct rq *rq,
+					     struct task_struct *task)
+{
+	if (task->sched_class->switching_to)
+		task->sched_class->switching_to(rq, task);
+}
+
+void rust_helper_sched_priority_switched_to(struct rq *rq,
+					    struct task_struct *task)
+{
+	if (task->sched_class->switched_to)
+		task->sched_class->switched_to(rq, task);
+}
+
+void rust_helper_sched_priority_prio_changed(struct rq *rq,
+					     struct task_struct *task,
+					     u64 old_prio)
+{
+	task->sched_class->prio_changed(rq, task, old_prio);
+}
+
+void rust_helper_sched_priority_dequeue_task(struct rq *rq,
+					     struct task_struct *task,
+					     int flags)
+{
+	dequeue_task(rq, task, flags);
+}
+
+void rust_helper_sched_priority_enqueue_task(struct rq *rq,
+					     struct task_struct *task,
+					     int flags)
+{
+	enqueue_task(rq, task, flags);
+}
+
+void rust_helper_sched_priority_put_prev_task(struct rq *rq,
+					      struct task_struct *task)
+{
+	put_prev_task(rq, task);
+}
+
+void rust_helper_sched_priority_set_next_task(struct rq *rq,
+					      struct task_struct *task)
+{
+	set_next_task(rq, task);
+}
+
+void rust_helper_sched_priority_wakeup_preempt(struct rq *rq,
+					       struct task_struct *task,
+					       int flags)
+{
+	wakeup_preempt(rq, task, flags);
+}
+
+void rust_helper_sched_priority_resched_curr(struct rq *rq)
+{
+	resched_curr(rq);
+}
+
+void rust_helper_sched_priority_warn_invalid_flags(void)
+{
+	WARN_ON_ONCE(true);
+}
+
+void rust_helper_sched_priority_warn_class_change(void)
+{
+	WARN_ON_ONCE(true);
+}
+
+#else /* !CONFIG_RUST_SCHED_PRIORITY_CHANGE_STATE */
+
 struct sched_change_ctx *sched_change_begin(struct task_struct *p, unsigned int flags)
 {
 	struct sched_change_ctx *ctx = this_cpu_ptr(&sched_change_ctx);
@@ -12929,3 +13197,149 @@ void sched_change_end(struct sched_change_ctx *ctx)
 		p->sched_class->prio_changed(rq, p, ctx->prio);
 	}
 }
+
+#endif /* !CONFIG_RUST_SCHED_PRIORITY_CHANGE_STATE */
+
+#ifdef CONFIG_SCHED_PRIORITY_CHANGE_STATE_KUNIT_TEST
+
+static void
+sched_priority_test_snapshot(struct task_struct *task,
+			     struct sched_priority_test_result *result)
+{
+	result->policy = task->policy;
+	result->static_prio = task->static_prio;
+	result->nice = task_nice(task);
+	result->prio = task->prio;
+	result->normal_prio = task->normal_prio;
+	result->weight = task->se.load.weight;
+	result->inv_weight = task->se.load.inv_weight;
+}
+
+void sched_priority_test_weight_probe(struct task_struct *task, int policy,
+				      int static_prio,
+				      struct sched_priority_test_result *result)
+{
+	struct sched_priority_test_result restore;
+	struct rq_flags rf;
+	struct sched_change_ctx *ctx;
+	struct rq *rq;
+
+	rq = task_rq_lock(task, &rf);
+	sched_priority_test_snapshot(task, &restore);
+	result->queued_before = task_on_rq_queued(task);
+	result->running_before = task_current_donor(rq, task);
+
+	ctx = sched_change_begin(task, RUST_SCHED_PRIORITY_DEQUEUE_SAVE);
+	result->queued_ctx = ctx->queued;
+	result->running_ctx = ctx->running;
+
+	task->policy = policy;
+	task->static_prio = static_prio;
+	set_load_weight(task, true);
+	sched_priority_test_snapshot(task, result);
+
+	task->policy = restore.policy;
+	task->static_prio = restore.static_prio;
+	set_load_weight(task, true);
+	task->prio = restore.prio;
+	task->normal_prio = restore.normal_prio;
+
+	sched_change_end(ctx);
+	result->queued_after = task_on_rq_queued(task);
+	result->running_after = task_current_donor(rq, task);
+	task_rq_unlock(rq, task, &rf);
+}
+
+void sched_priority_test_nice_policy_probe(
+	struct task_struct *task, int policy, long nice,
+	struct sched_priority_test_result *result)
+{
+	struct sched_priority_test_result restore;
+	struct rq_flags rf;
+	struct sched_change_ctx *ctx;
+	struct rq *rq;
+
+	rq = task_rq_lock(task, &rf);
+	sched_priority_test_snapshot(task, &restore);
+	task->policy = policy;
+	task_rq_unlock(rq, task, &rf);
+
+	set_user_nice(task, nice);
+
+	rq = task_rq_lock(task, &rf);
+	sched_priority_test_snapshot(task, result);
+
+	ctx = sched_change_begin(task, RUST_SCHED_PRIORITY_DEQUEUE_SAVE);
+	task->policy = restore.policy;
+	task->static_prio = restore.static_prio;
+	set_load_weight(task, true);
+	task->prio = restore.prio;
+	task->normal_prio = restore.normal_prio;
+	sched_change_end(ctx);
+	task_rq_unlock(rq, task, &rf);
+}
+
+void sched_priority_test_nice_failure_probe(
+	struct task_struct *task, int policy, long nice, unsigned int failure,
+	struct sched_priority_test_result *result)
+{
+	struct sched_priority_test_result restore;
+	struct rq_flags rf;
+	struct sched_change_ctx *ctx;
+	struct rq *rq;
+
+	rq = task_rq_lock(task, &rf);
+	sched_priority_test_snapshot(task, &restore);
+	task->policy = policy;
+	task_rq_unlock(rq, task, &rf);
+
+#ifdef CONFIG_RUST_SCHED_PRIORITY_CHANGE_STATE
+	rust_sched_priority_test_reset();
+	rust_sched_priority_test_fail_next(failure);
+#else
+	(void)failure;
+#endif
+	set_user_nice(task, nice);
+
+	rq = task_rq_lock(task, &rf);
+	sched_priority_test_snapshot(task, result);
+	task_rq_unlock(rq, task, &rf);
+
+	/* The consumed failure must leave a clean same-policy retry. */
+	set_user_nice(task, nice);
+	result->retry_nice = task_nice(task);
+	set_user_nice(task, restore.nice);
+
+	rq = task_rq_lock(task, &rf);
+	ctx = sched_change_begin(task, RUST_SCHED_PRIORITY_DEQUEUE_SAVE);
+	task->policy = restore.policy;
+	task->static_prio = restore.static_prio;
+	set_load_weight(task, true);
+	task->prio = restore.prio;
+	task->normal_prio = restore.normal_prio;
+	sched_change_end(ctx);
+	task_rq_unlock(rq, task, &rf);
+}
+
+void sched_priority_test_transition_probe(
+	struct task_struct *task, unsigned int flags,
+	struct sched_priority_test_result *result)
+{
+	struct rq_flags rf;
+	struct sched_change_ctx *ctx;
+	struct rq *rq;
+
+	rq = task_rq_lock(task, &rf);
+	sched_priority_test_snapshot(task, result);
+	result->queued_before = task_on_rq_queued(task);
+	result->running_before = task_current_donor(rq, task);
+	ctx = sched_change_begin(task, flags);
+	result->queued_ctx = ctx->queued;
+	result->running_ctx = ctx->running;
+	sched_change_end(ctx);
+	result->queued_after = task_on_rq_queued(task);
+	result->running_after = task_current_donor(rq, task);
+	task_rq_unlock(rq, task, &rf);
+}
+
+#endif /* CONFIG_SCHED_PRIORITY_CHANGE_STATE_KUNIT_TEST */

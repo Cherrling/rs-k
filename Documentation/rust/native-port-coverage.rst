@@ -18421,6 +18421,89 @@ The package exits only after all thirteen direct definitions, the complete
 concurrency, adjacent, startup, strict-frame, ownership, disassembly, ABI,
 negative-gate, lint, documentation, and package gate.
 
+Native scheduler priority-change state
+---------------------------------------
+
+Status: ``migrated``.
+
+Evidence: :doc:`native-wave8-sched-priority-change-state`.
+
+Rust directly defines ``set_user_nice()``, ``set_load_weight()``,
+``sched_change_begin()``, and ``sched_change_end()`` in
+``rust/kernel/sched_priority_change.rs``. They own nice admission,
+runqueue-lock scope, DL/RT static-priority updates, ordinary and idle weight
+selection, direct and callback load publication, normal and effective
+priority publication, temporary dequeue and re-enqueue order, class-transition
+callback order, preemption and rescheduling decisions, rollback, and lock
+release. C retains the task, scheduling-class, runqueue, load-weight,
+scheduling-context, and temporary storage layouts; task-runqueue lock and
+clock update; weight tables and scaling; scheduler callback ABI; frozen queue
+operations; export metadata; and complete Fallback and C-only
+implementations. The package retains exactly 39 narrow helpers and five
+Native-only Rust KUnit controls.
+
+The package header defines ``sched_change_ctx`` and the C-owned
+``rust_sched_priority_rq_flags`` lock bridge. The scheduler core proves the
+bridge size and offsets match its private ``rq_flags`` with compile-time
+assertions, then the retained task-runqueue helpers copy its interrupt flags,
+lockdep cookie, and clock state into and out of the private layout. Rust never
+inspects the private lock layout and cannot bind it as an opaque zero-sized
+object.
+
+``CONFIG_RUST_SCHED_PRIORITY_CHANGE_STATE`` depends on ``RUST`` and defaults
+to enabled. Native, KASAN Native, KCSAN, PREEMPT_RT with lockdep, Production,
+Native adjacent, RT adjacent, and RT-group direct roles compile all four
+entries and reference all 39 helpers. Native, KASAN Native, KCSAN, Native
+adjacent, RT adjacent, and RT-group KUnit roles contain all five controls.
+
+Fallback, non-direct KASAN, Fallback-test, C-only, C-only-test,
+``no-priority-change``, and KASAN-test retain all four original C bodies with
+no selected Rust definition, helper, or control leakage. C-only disables
+Rust and builds the same bodies independently. ``set_user_nice`` retains its
+ordinary export class; the other three entries, all 39 helpers, and all five
+controls remain unexported.
+
+Focused tests cover a real lifecycle update, extreme and ordinary weight
+selection, idle weights, DL/RT priority rules, matched temporary begin/end
+cycles, real scheduling-class transitions through both implementations, all
+three ordinary-path failure points, the FIFO and DEADLINE static and weight
+rollback paths, clean retry, restored state, and four isolated workers each
+performing eight nice-update cycles at SMP4. Adjacent tests cover
+``sched_wake``, ``sched_uclamp``, ``sched_cfs_bandwidth``,
+``task_exit_orchestration``, ``task_group_exit_sync``, and
+``poll_select_state`` across Native, Fallback, C-only, KASAN, and real
+PREEMPT_RT roles at SMP1 and SMP4.
+
+Validation accepts only byte-identical Native and Production object
+restoration after Clippy and rustdoc, exact runqueue-state restoration in
+failure probes, direct Rust symbol ownership, empty direct C entry regions,
+complete inverse C bodies, the 39-helper boundary and adapter net change,
+unchanged ordinary and private export classes, the C-only independent build,
+and all final field, startup, frame, ABI, negative-gate, documentation, and
+package checks. The final E2 artifact counts are recorded in the package
+checkpoint.
+
+Risk: An incomplete lock bridge can lose interrupt or lockdep state; a wrong
+lock or clock sequence can modify a task without its runqueue lock or enqueue
+without a valid clock; a weight defect can invoke the wrong class callback;
+a priority defect can overwrite an RT-inherited priority or skip the
+``prio_changed`` callback; a class-change defect can omit, reverse, or
+prematurely run switching and queue hooks; a rollback defect can leave a
+partial static priority, weight, or normal priority visible. A configuration
+or metadata defect can duplicate an export, expose a private entry or
+helper, omit the direct body, or lose complete Fallback and C-only support.
+
+Exit condition: Remove a retained boundary only when Rust can own its named
+scheduler layout, runqueue lock or clock state, weight table or scaling,
+callback ABI, frozen scheduler operation, or export metadata without changing
+the shared layout, interrupt and lockdep restoration, lock scope,
+publication order, callback order, queue state, rollback, concurrency, or
+external-module ABI. The package exits only after all four direct entries,
+C's exactly 39 helpers and five controls, the complete Fallback and C-only
+paths, and every build, focused, failure, concurrency, adjacent, startup,
+strict-frame, ownership, disassembly, external-module ABI, negative-gate,
+lint, documentation, and package check passes.
+
 Pending inventory
 -----------------
 

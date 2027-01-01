@@ -2189,6 +2189,146 @@ all direct and inverse roles pass their focused and adjacent checks, and every
 build, ABI, object, disassembly, strict-frame, negative-gate, lint,
 documentation, and package gate passes.
 
+Native scheduler priority-change state
+---------------------------------------
+
+:doc:`native-wave8-sched-priority-change-state` directly defines four
+scheduler priority-change production entries in Rust: ``set_user_nice()``,
+``set_load_weight()``, ``sched_change_begin()``, and ``sched_change_end()``.
+Rust owns nice admission, lock scope, DL/RT static updates, idle and ordinary
+weight selection, direct or callback load publication, effective priority,
+temporary dequeue and re-enqueue order, class-transition callbacks,
+preemption and rescheduling, rollback, and lock release. C retains the
+scheduler layouts, task-runqueue lock and clock state, weight tables and
+scaling, scheduling-class callback ABI, frozen queue operations, per-CPU
+temporary storage, export metadata, and complete Fallback and C-only
+implementations.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - Task, scheduling-class, runqueue, load-weight,
+       ``sched_change_ctx``, and private ``rq_flags`` layouts
+     - C scheduler layouts and field helpers in ``kernel/sched/core.c``;
+       the C-defined ``rust_sched_priority_rq_flags`` bridge in the package
+       header
+     - These layouts cross scheduler, task, syscall, PI, class, and external
+       users. Private ``rq_flags`` contains interrupt, lockdep, and clock
+       state and must not be exposed as an incomplete Rust binding. Rust
+       owns decisions through field helpers and uses the complete bridge only
+       as opaque lock storage.
+     - shared-layout ABI probe, compile-time size and offset assertions,
+       ownership audit, strict frames, KASAN/KCSAN/RT builds, and runqueue
+       state restoration in focused cases.
+   * - Task-runqueue lock, unlock, pin cookie, and interrupt-state restoration
+     - Retained ``task_rq_lock()`` and ``task_rq_unlock()`` helpers with
+       explicit private-layout copies
+     - The scheduler lock protocol, lockdep pin and clock state, and saved
+       interrupt flags are concurrency and architecture boundaries. Rust owns
+       when the lock is acquired and released and every decision made under
+       it; C performs the lock and restores the caller's exact state.
+     - lifecycle, class-transition, rollback, four-worker SMP4, KASAN,
+       KCSAN, PREEMPT_RT lockdep, startup, and disassembly.
+   * - Runqueue clock update and class-ordering assertions
+     - Retained ``update_rq_clock()``, ``lockdep_assert_rq_held()``, and
+       callback precedence helpers
+     - The clock update, lockdep assertion, and class ordering are scheduler
+       core contracts. Rust owns whether the clock is skipped from matched
+       flags and whether a degradation requests rescheduling; it may not
+       weaken the retained assertion.
+     - clockless and clocked begin/end cases, class transition, adjacent
+       scheduler suites, RT lockdep, negative path restorations, and linked
+       disassembly.
+   * - Weight tables and fixed-point scaling
+     - Retained ordinary/inverse tables and original ``scale_load()``
+       operations in ``kernel/sched/core.c``
+     - The tables and per-configuration scaling are established arithmetic
+       state shared with all scheduler users. Rust owns idle versus ordinary
+       selection, the validated static-priority index, and the single scale
+       decision.
+     - extreme and neutral weights, idle weight, ABI layout, KASAN/KCSAN,
+       platform build configurations, and helper/adapter audit.
+   * - Scheduling-class callback ABI and frozen queue operations
+     - Retained optional switching hooks, ``get_prio()``, required callback
+       selection, ``reweight_task()``, ``prio_changed()``, dequeue, enqueue,
+       put-prev, set-next, wakeup-preempt, and reschedule entries
+     - These callbacks and queue operations are the frozen scheduler state
+       machine. Rust owns hook order, callback-versus-direct load publication,
+       optional-hook selection, saved queued/running state, preemption versus
+       rescheduling, and the exact point at which each retained operation
+       runs.
+     - public lifecycle, weight callback, matched save, real FIFO/normal
+       transition, failure rollback, four workers, scheduler adjacent
+       suites, linked disassembly, and PREEMPT_RT lockdep.
+   * - Per-CPU temporary context and warning boundaries
+     - C per-CPU ``sched_change_ctx`` and the two original one-shot warning
+       helpers; Rust writes fields and owns matched-begin/end lifetime
+     - The task runqueue lock makes one context exclusive until its matching
+       end. The original invalid-flags and missing-class-flag warnings are
+       user-visible diagnostics. Rust owns initializer order, saved state,
+       and rollback; C owns storage and emits the unchanged warning.
+     - context-order disassembly, class cases, KCSAN, RT lockdep, native and
+       inverse ownership, and deliberate invalid-path static checks.
+   * - Complete Fallback, C-only, disabled-package path, and export metadata
+     - Guarded C bodies in ``kernel/sched/core.c`` and
+       ``kernel/sched/syscalls.c``, the external C ``EXPORT_SYMBOL`` record,
+       and Rust export suppression
+     - Disabling the package retains the original C state; C-only also
+       disables Rust. ``set_user_nice`` is ordinary and the other three
+       entries, 39 helpers, and five controls are private. No C public entry
+       tail-calls Rust.
+     - Fallback, C-only, KASAN, no-priority-change, focused inverse cases,
+       object/symbol ownership, symvers, GPL and ordinary external-module
+       probes, negative export/helper tests, and source-body equality.
+   * - Native KUnit fixtures, three ordinary failure points, RT failure
+       paths, observation controls, and four-worker concurrency
+     - KUnit-only seams in ``kernel/sched/core.c`` and
+       ``lib/tests/test_sched_priority_change.c``; five private Rust controls
+     - Failure injection spans pre-static-publication, post-weight
+       publication, post-effective-priority publication, and the separate
+       FIFO/DEADLINE rollback branches. It must not enter Production, formal
+       RT, inverse non-test builds, or C-only. Four isolated kernel threads
+       perform eight real nice updates each at SMP4.
+     - seven direct focused cases, five inverse cases, exact selectors,
+       SMP1/SMP4, class transition, failure retry, controls, KASAN/KCSAN, and
+       object-presence audit.
+   * - Adjacent scheduler and poll behavior
+     - Frozen production suites for scheduler wake, utilization clamp, CFS
+       bandwidth, task exit orchestration, task-group exit synchronization,
+       and poll/select state
+     - Priority and class changes are consumed by enqueue, wake, utilization,
+       bandwidth, exit, and timeout-accuracy paths. The adjacent matrix
+       keeps the existing suites active in Native, Fallback, C-only, KASAN,
+       and real PREEMPT_RT builds.
+     - 60 accepted SMP1/SMP4 starts over five roles and six suites,
+       including the real ``set_user_nice()`` calls in poll/select and the
+       RT lockdep configuration.
+
+Risk: Treating private ``rq_flags`` as an opaque Rust value can overwrite
+stack state and return with interrupts disabled; releasing the wrong lock or
+updating a clockless scope can corrupt runqueue and class state. A weight
+error can call ``reweight_task`` outside dequeue scope or publish the wrong
+scaled value. A priority error can overwrite RT inheritance or skip the
+required ``prio_changed`` callback. A class-change error can run callbacks in
+the wrong order, omit put-prev or set-next, enqueue with an invalid clock, or
+choose the wrong preemption action. A rollback error can leave a partial
+static priority, weight, normal priority, or class state visible.
+
+Exit condition: Remove a retained row only when Rust can own its named
+scheduler layout, lock or clock state, weight arithmetic, callback ABI,
+frozen queue operation, diagnostic, or export metadata without changing
+interrupt and lockdep restoration, lock scope, callback order, queue state,
+priority arithmetic, rollback, concurrency, or external-module ABI. The
+package exits only after all four entries are direct Rust definitions, C
+retains exactly 39 helpers, complete Fallback and C-only paths remain, all
+direct and inverse roles pass focused and adjacent checks, and every build,
+ABI, object, disassembly, strict-frame, negative-gate, lint, documentation,
+and package gate passes.
+
 Native sparse IRQ descriptor reference state
 --------------------------------------------
 

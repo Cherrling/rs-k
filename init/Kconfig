@@ -1675,6 +1675,24 @@ config RUST_SCHED_AUTOGROUP_STATE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_SCHED_PRIORITY_CHANGE_STATE
+	bool "Rust implementation of scheduler priority-change state"
+	depends on RUST
+	default y
+	help
+	  Use Rust to directly define the scheduler temporary class-change
+	  entry and exit, load-weight update, and ordinary task nice update.
+	  Rust owns queued and running classification, scheduling-class
+	  callback order, idle and ordinary weight selection, effective-priority
+	  publication, and rollback from test-only failures.
+
+	  Shared scheduler layouts, task and runqueue locks, weight tables and
+	  scaling, scheduling-class callbacks, frozen queue operations, and the
+	  complete fallback and C-only implementations remain in C.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_SCHED_RT_GROUP_STATE
 	bool "Rust implementation of real-time group bandwidth state"
 	depends on RUST && RT_GROUP_SCHED

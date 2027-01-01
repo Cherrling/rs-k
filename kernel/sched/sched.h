@@ -12,6 +12,7 @@
 #include <linux/sched/deadline.h>
 #include <linux/sched.h>
 #include <linux/sched/loadavg.h>
+#include <linux/sched-priority-change-state-rust.h>
 #include <linux/sched/mm.h>
 #include <linux/sched/rseq_api.h>
 #include <linux/sched/signal.h>
@@ -4235,15 +4236,6 @@ extern void balance_callbacks(struct rq *rq, struct balance_callback *head);
  * of the task between sched_change_begin() and sched_change_end(). Ensuring
  * the task's queueing state is idempotent across the operation.
  */
-struct sched_change_ctx {
-	u64			prio;
-	struct task_struct	*p;
-	const struct sched_class *class;
-	int			flags;
-	bool			queued;
-	bool			running;
-};
-
 struct sched_change_ctx *sched_change_begin(struct task_struct *p, unsigned int flags);
 void sched_change_end(struct sched_change_ctx *ctx);
 

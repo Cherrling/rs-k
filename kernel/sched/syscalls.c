@@ -49,6 +49,7 @@ static inline int normal_prio(struct task_struct *p)
  * interactivity modifiers. Will be RT if the task got
  * RT-boosted. If not then it returns p->normal_prio.
  */
+#ifndef CONFIG_RUST_SCHED_PRIORITY_CHANGE_STATE
 static int effective_prio(struct task_struct *p)
 {
 	p->normal_prio = normal_prio(p);
@@ -61,7 +62,9 @@ static int effective_prio(struct task_struct *p)
 		return p->normal_prio;
 	return p->prio;
 }
+#endif /* !CONFIG_RUST_SCHED_PRIORITY_CHANGE_STATE */
 
+#ifndef CONFIG_RUST_SCHED_PRIORITY_CHANGE_STATE
 void set_user_nice(struct task_struct *p, long nice)
 {
 	int old_prio;
@@ -92,6 +95,9 @@ void set_user_nice(struct task_struct *p, long nice)
 		p->prio = effective_prio(p);
 	}
 }
+#endif /* !CONFIG_RUST_SCHED_PRIORITY_CHANGE_STATE */
+
+/* Export metadata remains in C for both selected implementations. */
 EXPORT_SYMBOL(set_user_nice);
 
 /*

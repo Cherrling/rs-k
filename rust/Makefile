@@ -5522,6 +5522,21 @@ rust_unexported_symbols += \
 	rust_sched_autogroup_test_fail_next \
 	rust_sched_autogroup_test_initialized
 
+# Preserve the ordinary export class of native scheduler priority changes.
+rust_non_gpl_exports += \
+	set_user_nice
+
+# Keep the remaining scheduler priority-change entries internal.
+rust_unexported_symbols += \
+	set_load_weight \
+	sched_change_begin \
+	sched_change_end \
+	rust_sched_priority_test_reset \
+	rust_sched_priority_test_count \
+	rust_sched_priority_test_failure_count \
+	rust_sched_priority_test_fail_next \
+	rust_sched_priority_test_last_transition
+
 # Keep the native scheduler NOHZ CPU wake entry and KUnit controls internal.
 rust_unexported_symbols += \
 	wake_up_nohz_cpu \
