@@ -263,6 +263,7 @@ more details.
     native-wave8-irq-move-completion-state
     native-wave8-rcu-work-state
     native-wave8-stage-d
+    native-wave8-sched-affinity-change-state
     native-wave8-sched-autogroup-state
     native-wave8-sched-priority-change-state
     native-wave7-boundary-inventory

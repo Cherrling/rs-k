@@ -18504,6 +18504,102 @@ paths, and every build, focused, failure, concurrency, adjacent, startup,
 strict-frame, ownership, disassembly, external-module ABI, negative-gate,
 lint, documentation, and package check passes.
 
+Native scheduler affinity-change state
+--------------------------------------
+
+Status: ``migrated``.
+
+Evidence: :doc:`native-wave8-sched-affinity-change-state`.
+
+Rust directly defines ``__set_cpus_allowed_ptr()``,
+``__set_cpus_allowed_ptr_locked()``, ``set_cpus_allowed_ptr()``, and
+``set_cpus_allowed_common()`` in
+``rust/kernel/sched_affinity_change.rs``. The producer owns user-mask
+intersection, validator selection, no-op and busy decisions, distributed
+destination choice, mask snapshot and publication, pending installation or
+reuse, CPU-stopper reservation, queued direct move, completion and
+reference lifetime, failure rollback, and final lock release. The accepted
+Wave 7 ``migration_cpu_stop()`` and ``select_fallback_rq()`` remain frozen
+consumers and are not redefined by this package.
+
+C retains task, runqueue, private runqueue-flags, affinity-context, pending,
+completion, refcount, CPU-stopper, and cpumask layouts; pi and runqueue
+locks with interrupt and lockdep restoration; runqueue lock transfer; mask
+intersection, predicates, destination choice, weight, and mm-affinity
+update; the scheduler-class callback and frozen priority-change adapter;
+pending lifetime and completion primitives; the frozen migration consumer
+ABI; stopper and direct-move primitives; diagnostics; export metadata; and
+complete Fallback and C-only implementations. The package retains exactly
+35 narrow helpers and five Native-only Rust KUnit controls.
+
+The package header defines complete bridge layouts for private runqueue
+flags, affinity context, pending request, and affinity snapshot. Static
+assertions in ``kernel/sched/core.c`` prove the bridge sizes and every used
+field offset against the corresponding C types. Rust uses the bridge only
+through narrow projection, mutation, and completion helpers, so it cannot
+interpret a private forward declaration as an incomplete zero-sized layout.
+
+``CONFIG_RUST_SCHED_AFFINITY_CHANGE_STATE`` depends on Rust, SMP, and the
+frozen scheduler priority-change implementation and defaults to enabled.
+Native, KASAN Native, KCSAN, PREEMPT_RT with lockdep, Production, Native
+adjacent, RT adjacent, and RT-group direct roles compile all four entries and
+define all 35 retained C helpers. Focused-test direct roles also reference
+all 35 from Rust; Production and the formal RT non-test roles compile out
+the injected-failure rollback path and reference the remaining 34. Native,
+KASAN Native, KCSAN, Native adjacent, RT adjacent, and RT-group KUnit roles
+contain all five controls.
+
+Fallback, non-direct KASAN, Fallback-test, C-only, C-only-test,
+``no-affinity-change``, and KASAN-test retain all four original C bodies with
+no selected Rust definition, helper, or control leakage. C-only disables
+Rust and builds the same bodies independently. ``set_cpus_allowed_ptr``
+retains its GPL-only export class; the other three entries, all 35 helpers,
+and all five controls remain unexported.
+
+Focused tests cover public mask lifecycle, validation, migrate-disabled
+pointer publication, a sleeping real task's queued move and completion, all
+three Native failure points with rollback and clean retry, and four isolated
+workers performing eight affinity changes against one target at SMP4.
+SMP1 executes the valid no-op paths and skips only the migration-dependent
+failure and four-worker cases. Adjacent tests cover ``sched_wake``,
+``sched_uclamp``, ``sched_cfs_bandwidth``, ``sched_rt_place_pick``,
+``sched_numa_hotplug``, and ``sched_stop_state`` across Native, Fallback,
+C-only, KASAN, and real PREEMPT_RT roles at SMP1 and SMP4.
+
+Validation accepts only direct Rust owner symbols, empty direct C entry
+regions, complete inverse C bodies, exact 35-helper and five-control
+boundaries, byte-identical Native and Production object restoration after
+Clippy and rustdoc, unchanged GPL-only and private export classes, the
+independent C-only build, complete Fallback behavior, and all final focused,
+selector, failure, concurrency, adjacent, startup, strict-frame, ownership,
+disassembly, external-module ABI, negative-gate, lint, documentation, and
+package checks.
+
+Risk: Treating private lock or pending storage as an incomplete Rust binding
+can overwrite the stack, corrupt saved interrupt or lockdep state, queue a
+dangling completion, or leave a waiter blocked. A lock, publication, or
+stop-order defect can change affinity without both scheduler locks, publish
+a partial mask, release the wrong runqueue after transfer, or complete
+before stop work. A pending or reference defect can lose a later destination
+update, return while another caller still uses stack storage, or fail to
+complete the shared request. A configuration or metadata defect can expose
+an internal entry, helper, or control, change the GPL-only export class,
+omit a C body, or reintroduce a C tail-call adapter. A rollback defect can
+leave a partial mask, pointer class, allowed-CPU count, or memory affinity
+visible after an injected failure.
+
+Exit condition: Remove a retained boundary only when Rust can own its named
+scheduler layout, pi or runqueue lock state, mask source or predicate,
+pending or completion lifetime, CPU-stopper contract, frozen consumer ABI,
+or export metadata without changing lock order, interrupt and lockdep
+restoration, publication order, stop reservation, completion, rollback,
+concurrency, or external-module ABI. The package exits only after all four
+entries are direct Rust definitions, C's exactly 35 helpers and five
+controls remain, the complete Fallback and C-only paths remain, and every
+build, focused, failure, concurrency, adjacent, startup, strict-frame,
+ownership, disassembly, external-module ABI, negative-gate, lint,
+documentation, and package check passes.
+
 Pending inventory
 -----------------
 

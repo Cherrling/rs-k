@@ -764,6 +764,8 @@ mod sched_cfs_bandwidth;
 mod sched_autogroup;
 #[cfg(CONFIG_RUST_SCHED_PRIORITY_CHANGE_STATE)]
 mod sched_priority_change;
+#[cfg(CONFIG_RUST_SCHED_AFFINITY_CHANGE_STATE)]
+mod sched_affinity_change;
 #[cfg(CONFIG_RUST_SCHED_PELT_STATE)]
 mod sched_pelt_state;
 #[cfg(CONFIG_RUST_SCHED_IDLE_STATE)]

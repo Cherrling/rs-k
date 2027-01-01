@@ -2329,6 +2329,182 @@ direct and inverse roles pass focused and adjacent checks, and every build,
 ABI, object, disassembly, strict-frame, negative-gate, lint, documentation,
 and package gate passes.
 
+Native scheduler affinity-change state
+--------------------------------------
+
+:doc:`native-wave8-sched-affinity-change-state` directly defines four
+CPU-affinity producer entries in Rust:
+``__set_cpus_allowed_ptr()``, ``__set_cpus_allowed_ptr_locked()``,
+``set_cpus_allowed_ptr()``, and ``set_cpus_allowed_common()``. Rust owns
+user-mask intersection, validation, no-op and busy decisions, destination
+choice, snapshot, mask publication, pending installation and reuse, stop
+reservation, direct queued move, completion, reference lifetime, rollback,
+and final lock release. The accepted Wave 7 task migration entries remain
+frozen consumers of the installed pending request.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - Task, runqueue, private runqueue-flags, affinity-context, pending,
+       completion, refcount, CPU-stopper, migration-argument, and cpumask
+       layouts
+     - C scheduler layouts plus complete package bridge layouts and static
+       size and offset assertions in ``kernel/sched/core.c``
+     - These layouts cross scheduler, task, syscall, PI, stop-machine,
+       completion, and external users. Private runqueue flags contain saved
+       interrupt, lockdep, and clock state. Pending contains a concurrent
+       completion and CPU-stopper work item. Rust must not bind either as an
+       incomplete type or inspect an unverified field offset.
+     - shared-layout ABI probes, compile-time assertions, source and object
+       ownership audits, strict frames, KASAN or KCSAN, and focused rollback
+       and concurrent cases.
+   * - Task pi lock, matching runqueue lock, lock transfer, unlock order, and
+       interrupt or lockdep restoration
+     - Retained ``task_rq_lock()``, ``task_rq_unlock()``, and
+       ``move_queued_task()`` helpers with explicit complete lock storage
+     - The pi lock serializes per-task pending state. The runqueue lock
+       stabilizes task type, CPU location, waking, queued, donor, push, and
+       migration state. A queued move releases the old runqueue and acquires
+       the destination while transferring the same saved state. Rust owns
+       every decision and exact release point; C owns the lock and
+       restoration primitives.
+     - public lifecycle, sleeping target, rollback, four-worker SMP4, KASAN,
+       KCSAN, PREEMPT_RT with lockdep, startup, strict frames, and linked
+       disassembly.
+   * - Possible, active, online, possible-CPU, user-mask, scratch-mask, and
+       requested-mask predicates and operations
+     - Retained mask-source projection; subset, equality, membership,
+       intersection, distributed destination, copy, weight, pointer exchange,
+       and memory-manager affinity helpers
+     - These masks are shared scheduler and cpuset policy state. Rust owns
+       which restriction applies to a kernel thread or migration-disabled
+       task, request validation, user-mask intersection depth, no-op and busy
+       decisions, and the destination decision; C owns the mask primitives
+       and any retained pointer publication.
+     - public lifecycle, validation, migrate-disabled pointer restoration,
+       sleeping-target move, NUMA hotplug queries, wake and RT placement
+       adjacent suites, KASAN or KCSAN, and helper/adapter audit.
+   * - Scheduling-class callback and frozen priority-change adapter
+     - Retained ``do_set_cpus_allowed()`` class dispatch and frozen Stage E2
+       ``sched_change_begin()`` or ``sched_change_end()`` consumer path
+     - The class callback is a shared scheduler ABI that can point to the
+       direct Rust ``set_cpus_allowed_common()`` entry or to another
+       scheduling implementation. The frozen Stage E2 transaction supplies
+       the established dequeue/enqueue scope. Rust owns mask publication
+       order and rollback through this adapter; C retains dispatch and class
+       lifetime.
+     - direct callback definition, public and migrate-disable publication,
+       injected publish failure, real scheduler adjacent suites, object
+       ownership, linked disassembly, and PREEMPT_RT lockdep.
+   * - Pending lifetime, stop reservation, reference count, completion, and
+       owner-stack wait
+     - Pending, refcount, and completion helpers in ``kernel/sched/core.c``;
+       Rust owns the first pending object's stack scope and reference
+       protocol
+     - A first caller's pending lives in the Rust transaction stack and can
+       remain visible to later callers and a queued CPU stopper. The task pi
+       lock serializes pointer publication, destination update, removal, and
+       completion. The creator must wait until later callers release their
+       references before the stack storage ends. C owns refcount and
+       completion primitives; Rust owns when each operation is legal.
+     - sleeping-target completion, publication and pending failure rollback,
+       four-worker SMP4, KASAN or KCSAN, strict frame checks, source lifetime
+       audit, and linked disassembly.
+   * - Frozen Wave 7 migration consumer and shared pending/migration argument
+     - Unchanged Rust ``migration_cpu_stop()`` and ``select_fallback_rq()``
+       in ``rust/kernel/sched_task_migration.rs``
+     - The frozen consumer selects and executes queued move, waking,
+       migration-disabled retry, completion, or fallback actions. It already
+       interprets the pending and migration argument and was accepted by
+       Wave 7. Reopening it would rewrite a frozen result. This package owns
+       only producer installation, updates, reservation, removal, and
+       completion timing through the same established ABI.
+     - sleeping-target real stop or move, migration-disable path, startup,
+       scheduler stop and wake adjacent suites, symbol ownership, disassembly
+       boundaries, and unchanged frozen-source audit.
+   * - CPU-stopper, push, direct move, push-marker, and stop-work delivery
+     - Retained ``stop_one_cpu_nowait()``, ``push_cpu_stop()``,
+       ``move_queued_task()``, ``rq->push_busy``, and migration-marker helpers
+     - Stop-work reservation, high-priority stopper delivery, destination
+       wake selection, and runqueue transfer are generic scheduler or
+       architecture boundaries. Rust owns which path is selected, whether a
+       stop is queued at most once, when the push marker is cleared, and the
+       preemption-disabled unlock and delivery order; C executes the retained
+       primitive.
+     - public immediate path, sleeping direct move, resident-task stop path,
+       rollback, four workers, KASAN or KCSAN, PREEMPT_RT lockdep, startup,
+       and disassembly of delivery order.
+   * - Complete Fallback, C-only, no-affinity-change path, diagnostics, and
+       export metadata
+     - Guarded original C bodies and ``EXPORT_SYMBOL_GPL`` site in
+       ``kernel/sched/core.c``; original warning helpers; Rust export
+       suppression and unexported-symbol lists
+     - Disabling this package must run the complete original producer while
+       preserving the frozen consumer. C-only also disables Rust. The public
+       entry is GPL-only; three entries, 35 helpers, and five controls are
+       private. No original C entry may tail-call Rust.
+     - Fallback, C-only, KASAN fallback, no-affinity-change, focused inverse
+       cases, object and symbol ownership, symvers, both-license external
+       probes, source-body equality, wrong-export, missing fallback,
+       fallback-leak, and direct-definition negative gates.
+   * - Native failure injection, stage observation, focused fixtures, and
+       four-worker concurrency
+     - KUnit-only Rust controls and C fixtures in
+       ``lib/tests/test_sched_affinity_change.c``; five unexported Rust
+       controls
+     - Admission, publication, and pending-creation failures must enter only
+       the focused Native test build. Rollback must prove that no partial
+       mask, pointer, count, current CPU, or pending survives and that a clean
+       retry succeeds. Four isolated workers share one sleeping target and
+       must report no negative production return.
+     - six direct focused cases, four inverse cases, exact selectors,
+       SMP1 and SMP4, failure retry, KASAN Native, KCSAN, object presence,
+       and control leakage gates.
+   * - Adjacent scheduler hotplug, wake, stop, RT placement, utilization, and
+       bandwidth behavior
+     - Frozen production suites selected by
+       ``SCHED_WAKE_KUNIT_TEST``, ``SCHED_UCLAMP_KUNIT_TEST``,
+       ``SCHED_CFS_BANDWIDTH_KUNIT_TEST``,
+       ``SCHED_RT_PLACE_PICK_KUNIT_TEST``,
+       ``SCHED_NUMA_HOTPLUG_KUNIT_TEST``, and
+       ``SCHED_STOP_STATE_KUNIT_TEST``
+     - CPU hotplug, wake placement, stop-task execution, real-time pickup,
+       utilization clamping, and CFS bandwidth consume affinity publication
+       and migration state. The adjacent matrix keeps these suites active
+       while the package and its inverse roles change producer ownership.
+     - sixty SMP1 and SMP4 starts across Native, Fallback, C-only, KASAN,
+       and real PREEMPT_RT roles, including lockdep, real task and hotplug
+       workers, and unchanged frozen adjacent behavior.
+
+Risk: An incomplete lock or pending bridge can overwrite stack storage,
+corrupt saved interrupt or lockdep state, queue a dangling completion, or
+block a waiter indefinitely. A lock, mask, or publish-order error can change
+affinity without both scheduler locks, intersect or validate the wrong
+source, choose an inactive CPU, publish a partial mask, or release the wrong
+runqueue after a move. A pending error can duplicate installation, lose a
+later destination, complete before reserved stop work, or let the creator's
+stack frame return while another caller or stopper still references it. A
+configuration or metadata error can expose an internal entry, helper, or
+control, change the GPL-only class, omit a C body, or reintroduce a C
+tail-call adapter. A rollback error can leave a partial mask, pointer,
+allowed-CPU count, memory affinity, or pending state visible.
+
+Exit condition: Remove a retained row only when Rust can own its named
+scheduler layout, pi or runqueue lock state, mask predicate or source,
+pending or completion lifetime, CPU-stopper contract, frozen consumer ABI,
+diagnostic, or export metadata without changing lock order, interrupt and
+lockdep restoration, publication order, stop reservation, completion,
+rollback, concurrency, or external-module ABI. The package exits only when
+all four entries are direct Rust definitions, C retains exactly 35 narrow
+helpers, complete Fallback and C-only paths remain, all direct and inverse
+roles pass focused and adjacent checks, and every build, ABI, object,
+disassembly, strict-frame, negative-gate, lint, documentation, and package
+gate passes.
+
 Native sparse IRQ descriptor reference state
 --------------------------------------------
 

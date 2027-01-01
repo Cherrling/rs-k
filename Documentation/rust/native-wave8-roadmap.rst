@@ -470,9 +470,9 @@ Stage E: remaining scheduler state
    * - ``sched-priority-change-state``
      - Task nice, load-weight, and temporary scheduling-class change state
      - Complete
-   * - ``sched-affinity-state``
-     - Task CPU-mask installation, migration, and rollback state
-     - Pending
+   * - ``sched-affinity-change-state``
+     - CPU-affinity mask publication, pending request, completion, and rollback state
+     - Complete
    * - ``sched-migration-state``
      - Cross-CPU task migration, stop handoff, and completion state
      - Pending
@@ -517,6 +517,24 @@ the other three entries, all helpers, and all controls remain unexported. The
 shared Rust lock storage uses a C-defined layout whose size and offsets are
 statically checked against private scheduler ``rq_flags``. The package is
 complete.
+
+The Stage E3 pre-change audit rejected the fixed ``sched-affinity-state``
+candidate because it combines the syscall and user-copy transaction,
+security and cpuset policy, force and relax hotplug paths, the affinity
+producer, and the already frozen Wave 7 task-migration consumer. The
+accepted replacement ``sched-affinity-change-state`` owns the closed
+producer up to mask publication, destination selection, pending
+installation, stop reservation, completion, failure rollback, and final
+lock release. Rust directly defines four production entries while the
+accepted Wave 7 ``migration_cpu_stop()`` and ``select_fallback_rq()`` remain
+frozen consumers of the shared pending and migration-argument ABI. C
+retains the shared layouts and static bridge checks, locks and lock
+transfer, mask primitives, scheduler-class callback, pending lifetime,
+stopper and direct-move primitives, diagnostics, export metadata, and complete
+Fallback and C-only implementations through 35 narrow helpers and five
+Native controls. ``set_cpus_allowed_ptr`` retains the GPL-only export class;
+the other three entries, all helpers, and all controls remain unexported.
+The package is complete.
 
 Stage F: memory mappings, pages, and caches
 -------------------------------------------
@@ -747,7 +765,7 @@ objective. Completion requires the full Wave 8 report to run without
 All package, stage, and final-report commits must be ancestors of both
 ``master`` and ``rs``.
 
-The mandatory Wave 8 objective is pending at 26/72 packages. Stages A, B, and
+The mandatory Wave 8 objective is pending at 27/72 packages. Stages A, B, and
 C and their integrated gates are complete. All six qualified Stage C packages
 are complete:
 ``posix-clock-state``, ``tick-device-state``, ``ntp-frequency-state``,
@@ -761,8 +779,9 @@ complete. The Stage D3 fixed ``irq-chip-driver-state``, Stage D4 fixed
 ``irq-manage-state``, Stage D5 fixed ``irq-pending-state``, and Stage D6 fixed
 ``delayed-work-state``
 remain rejected historical candidates. All six Stage D packages and the
-integrated Stage D gate are complete. Stage E1 ``sched-autogroup-state`` and
-the E2 replacement ``sched-priority-change-state`` are complete. Stage E
-continues with ``sched-affinity-state`` after its pre-change audit. The
-optional sequence is pending. The first planned optional package is
+integrated Stage D gate are complete. Stage E1 ``sched-autogroup-state``,
+the E2 replacement ``sched-priority-change-state``, and the E3 replacement
+``sched-affinity-change-state`` are complete. Stage E continues with
+``sched-migration-state`` after its pre-change audit. The optional sequence
+is pending. The first planned optional package is
 ``dmabuf-buffer-lifecycle-state``.

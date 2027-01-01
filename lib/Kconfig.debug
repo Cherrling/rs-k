@@ -3447,6 +3447,21 @@ config SCHED_PRIORITY_CHANGE_STATE_KUNIT_TEST
 
 	  If unsure, say N.
 
+config SCHED_AFFINITY_CHANGE_STATE_KUNIT_TEST
+	bool "KUnit test for scheduler affinity-change state" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit tests for CPU-affinity mask publication,
+	  destination selection, pending producer state, injected failures and
+	  rollback, and four-worker concurrency.
+
+	  The shared public, validation, pending action, and concurrency cases
+	  run with either the complete C implementation or the native Rust
+	  implementation.
+
+	  If unsure, say N.
+
 config SCHED_PELT_STATE_KUNIT_TEST
 	bool "KUnit test for scheduler PELT state" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y

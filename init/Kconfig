@@ -1693,6 +1693,24 @@ config RUST_SCHED_PRIORITY_CHANGE_STATE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_SCHED_AFFINITY_CHANGE_STATE
+	bool "Rust implementation of scheduler affinity-change state"
+	depends on RUST && SMP && RUST_SCHED_PRIORITY_CHANGE_STATE
+	default y
+	help
+	  Use Rust to directly define the scheduler CPU-affinity change
+	  transaction, mask publication, destination selection, pending
+	  waiter state, completion, rollback, and final lock release while the
+	  frozen migration consumer performs the CPU-stopper move or wake.
+
+	  Scheduler, task, runqueue, cpumask, pending, completion, and
+	  refcount layouts, locks, CPU-stop delivery, mask primitives,
+	  scheduler-class callbacks, export metadata, and the complete
+	  fallback and C-only implementations remain in C.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_SCHED_RT_GROUP_STATE
 	bool "Rust implementation of real-time group bandwidth state"
 	depends on RUST && RT_GROUP_SCHED

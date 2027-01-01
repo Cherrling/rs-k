@@ -41,6 +41,7 @@
 #include <linux/sched/nohz.h>
 #include <linux/sched/rseq_api.h>
 #include <linux/sched/rt.h>
+#include <linux/sched-affinity-change-state-rust.h>
 #include <linux/sched-task-migration-rust.h>
 #include <linux/sched-wake-nohz-cpu-state-rust.h>
 
@@ -3725,6 +3726,7 @@ static inline void mm_update_cpus_allowed(struct mm_struct *mm, const cpumask_t 
  * sched_class::set_cpus_allowed must do the below, but is not required to
  * actually call this function.
  */
+#ifndef CONFIG_RUST_SCHED_AFFINITY_CHANGE_STATE
 void set_cpus_allowed_common(struct task_struct *p, struct affinity_context *ctx)
 {
 	if (ctx->flags & (SCA_MIGRATE_ENABLE | SCA_MIGRATE_DISABLE)) {
@@ -3742,6 +3744,7 @@ void set_cpus_allowed_common(struct task_struct *p, struct affinity_context *ctx
 	if (ctx->flags & SCA_USER)
 		swap(p->user_cpus_ptr, ctx->user_mask);
 }
+#endif
 
 static void
 do_set_cpus_allowed(struct task_struct *p, struct affinity_context *ctx)
@@ -3910,6 +3913,7 @@ void release_user_cpus_ptr(struct task_struct *p)
  * pending affinity completion is preceded by an uninstallation of
  * p->migration_pending done with p->pi_lock held.
  */
+#ifndef CONFIG_RUST_SCHED_AFFINITY_CHANGE_STATE
 static int affine_move_task(struct rq *rq, struct task_struct *p, struct rq_flags *rf,
 			    int dest_cpu, unsigned int flags)
 	__releases(__rq_lockp(rq), &p->pi_lock)
@@ -4059,10 +4063,12 @@ static int affine_move_task(struct rq *rq, struct task_struct *p, struct rq_flag
 
 	return 0;
 }
+#endif /* !CONFIG_RUST_SCHED_AFFINITY_CHANGE_STATE */
 
 /*
  * Called with both p->pi_lock and rq->lock held; drops both before returning.
  */
+#ifndef CONFIG_RUST_SCHED_AFFINITY_CHANGE_STATE
 static int __set_cpus_allowed_ptr_locked(struct task_struct *p,
 					 struct affinity_context *ctx,
 					 struct rq *rq,
@@ -4175,7 +4181,343 @@ int set_cpus_allowed_ptr(struct task_struct *p, const struct cpumask *new_mask)
 
 	return __set_cpus_allowed_ptr(p, &ac);
 }
+#endif /* !CONFIG_RUST_SCHED_AFFINITY_CHANGE_STATE */
 EXPORT_SYMBOL_GPL(set_cpus_allowed_ptr);
+
+#ifdef CONFIG_RUST_SCHED_AFFINITY_CHANGE_STATE
+
+static_assert(sizeof(struct rust_sched_affinity_rq_flags) ==
+	      sizeof(struct rq_flags));
+static_assert(offsetof(struct rust_sched_affinity_rq_flags, flags) ==
+	      offsetof(struct rq_flags, flags));
+static_assert(offsetof(struct rust_sched_affinity_rq_flags, cookie) ==
+	      offsetof(struct rq_flags, cookie));
+static_assert(offsetof(struct rust_sched_affinity_rq_flags,
+		       clock_update_flags) ==
+	      offsetof(struct rq_flags, clock_update_flags));
+
+static_assert(sizeof(struct rust_sched_affinity_context) ==
+	      sizeof(struct affinity_context));
+static_assert(offsetof(struct rust_sched_affinity_context, new_mask) ==
+	      offsetof(struct affinity_context, new_mask));
+static_assert(offsetof(struct rust_sched_affinity_context, user_mask) ==
+	      offsetof(struct affinity_context, user_mask));
+static_assert(offsetof(struct rust_sched_affinity_context, flags) ==
+	      offsetof(struct affinity_context, flags));
+
+static_assert(sizeof(struct rust_sched_affinity_pending) ==
+	      sizeof(struct set_affinity_pending));
+static_assert(offsetof(struct rust_sched_affinity_pending, refs) ==
+	      offsetof(struct set_affinity_pending, refs));
+static_assert(offsetof(struct rust_sched_affinity_pending, stop_pending) ==
+	      offsetof(struct set_affinity_pending, stop_pending));
+static_assert(offsetof(struct rust_sched_affinity_pending, done) ==
+	      offsetof(struct set_affinity_pending, done));
+static_assert(offsetof(struct rust_sched_affinity_pending, stop_work) ==
+	      offsetof(struct set_affinity_pending, stop_work));
+static_assert(offsetof(struct rust_sched_affinity_pending, task) ==
+	      offsetof(struct set_affinity_pending, arg.task));
+static_assert(offsetof(struct rust_sched_affinity_pending, dest_cpu) ==
+	      offsetof(struct set_affinity_pending, arg.dest_cpu));
+static_assert(offsetof(struct rust_sched_affinity_pending, pending) ==
+	      offsetof(struct set_affinity_pending, arg.pending));
+
+int rust_helper_sched_affinity_probe_task(
+	struct task_struct *task, struct rq *rq,
+	struct rust_sched_affinity_task_state *state)
+{
+	state->task = task;
+	state->cpus_mask = &task->cpus_mask;
+	state->cpus_ptr = task->cpus_ptr;
+	state->user_cpus_ptr = task->user_cpus_ptr;
+	state->migration_pending = task->migration_pending;
+	state->task_cpu = task_cpu(task);
+	state->nr_cpus_allowed = task->nr_cpus_allowed;
+	state->kthread = task->flags & PF_KTHREAD;
+	state->no_setaffinity = task->flags & PF_NO_SETAFFINITY;
+	state->migration_disabled = is_migration_disabled(task);
+	state->task_current = task_current(rq, task);
+	state->current_donor = task_current_donor(rq, task);
+	state->on_cpu = task_on_cpu(rq, task);
+	state->waking = READ_ONCE(task->__state) == TASK_WAKING;
+	state->queued = task_on_rq_queued(task);
+	state->migration_push = task->migration_flags & MDF_PUSH;
+	state->push_busy = rq->push_busy;
+	return 0;
+}
+
+void rust_helper_sched_affinity_probe_context(
+	struct affinity_context *ctx,
+	struct rust_sched_affinity_context_state *state)
+{
+	state->new_mask = ctx->new_mask;
+	state->user_mask = ctx->user_mask;
+	state->flags = ctx->flags;
+}
+
+bool rust_helper_sched_affinity_intersect_user(struct rq *rq,
+					       struct task_struct *task,
+					       struct affinity_context *ctx)
+{
+	if (!cpumask_and(rq->scratch_mask, ctx->new_mask, task->user_cpus_ptr))
+		return false;
+
+	ctx->new_mask = rq->scratch_mask;
+	return true;
+}
+
+void rust_helper_sched_affinity_valid_masks(
+	const struct rust_sched_affinity_task_state *state,
+	struct rust_sched_affinity_mask_sources *masks)
+{
+	masks->possible = task_cpu_possible_mask(state->task);
+	masks->active = cpu_active_mask;
+	masks->online = cpu_online_mask;
+	masks->nr_cpu_ids = nr_cpu_ids;
+}
+
+bool rust_helper_sched_affinity_mask_subset(const struct cpumask *mask,
+					    const struct cpumask *set)
+{
+	return cpumask_subset(mask, set);
+}
+
+bool rust_helper_sched_affinity_mask_equal(const struct cpumask *left,
+					   const struct cpumask *right)
+{
+	return cpumask_equal(left, right);
+}
+
+int rust_helper_sched_affinity_choose_destination(
+	const struct cpumask *valid, const struct cpumask *requested)
+{
+	return cpumask_any_and_distribute(valid, requested);
+}
+
+bool rust_helper_sched_affinity_task_mask_contains_cpu(
+	const struct rust_sched_affinity_task_state *state, int cpu)
+{
+	return cpumask_test_cpu(cpu, state->cpus_mask);
+}
+
+void rust_helper_sched_affinity_publish_context_mask(
+	struct task_struct *task, struct affinity_context *ctx)
+{
+	do_set_cpus_allowed(task, ctx);
+}
+
+void rust_helper_sched_affinity_snapshot_mask(
+	struct task_struct *task, struct rust_sched_affinity_snapshot *snapshot)
+{
+	cpumask_copy(&snapshot->cpus_mask, &task->cpus_mask);
+	snapshot->cpus_ptr = task->cpus_ptr;
+	snapshot->user_cpus_ptr = task->user_cpus_ptr;
+	snapshot->nr_cpus_allowed = task->nr_cpus_allowed;
+}
+
+void rust_helper_sched_affinity_restore_mask(
+	struct task_struct *task, struct affinity_context *ctx,
+	const struct rust_sched_affinity_snapshot *snapshot)
+{
+	struct affinity_context rollback = *ctx;
+
+	rollback.new_mask = &snapshot->cpus_mask;
+	do_set_cpus_allowed(task, &rollback);
+	if (ctx->flags & (SCA_MIGRATE_ENABLE | SCA_MIGRATE_DISABLE))
+		task->cpus_ptr = snapshot->cpus_ptr;
+	task->nr_cpus_allowed = snapshot->nr_cpus_allowed;
+}
+
+void rust_helper_sched_affinity_swap_user_mask(struct task_struct *task,
+					       struct affinity_context *ctx)
+{
+	swap(task->user_cpus_ptr, ctx->user_mask);
+}
+
+void rust_helper_sched_affinity_publish_common_mask(
+	struct task_struct *task, struct affinity_context *ctx)
+{
+	cpumask_copy(&task->cpus_mask, ctx->new_mask);
+	task->nr_cpus_allowed = cpumask_weight(ctx->new_mask);
+	mm_update_cpus_allowed(task->mm, ctx->new_mask);
+}
+
+void rust_helper_sched_affinity_set_cpus_ptr(struct task_struct *task,
+					     const struct cpumask *mask)
+{
+	task->cpus_ptr = mask;
+}
+
+struct rq *
+rust_helper_sched_affinity_lock_task_rq(struct task_struct *task,
+					struct rust_sched_affinity_rq_flags *rf)
+{
+	return task_rq_lock(task, (struct rq_flags *)rf);
+}
+
+void rust_helper_sched_affinity_unlock_task_rq(
+	struct rq *rq, struct task_struct *task,
+	struct rust_sched_affinity_rq_flags *rf)
+{
+	task_rq_unlock(rq, task, (struct rq_flags *)rf);
+}
+
+void rust_helper_sched_affinity_enter_push(struct rq *rq,
+					   struct task_struct *task)
+{
+	rq->push_busy = true;
+	get_task_struct(task);
+}
+
+void rust_helper_sched_affinity_finish_immediate(
+	struct rq *rq, struct task_struct *task,
+	struct rust_sched_affinity_rq_flags *rf, bool push)
+{
+	preempt_disable();
+	task_rq_unlock(rq, task, (struct rq_flags *)rf);
+	if (push)
+		stop_one_cpu_nowait(rq->cpu, push_cpu_stop, task,
+				    &rq->push_work);
+	preempt_enable();
+}
+
+void rust_helper_sched_affinity_finish_stop(
+	struct rq *rq, struct task_struct *task,
+	struct rust_sched_affinity_rq_flags *rf, bool queue,
+	struct rust_sched_affinity_pending *pending)
+{
+	struct set_affinity_pending *p = (struct set_affinity_pending *)pending;
+
+	preempt_disable();
+	task_rq_unlock(rq, task, (struct rq_flags *)rf);
+	if (queue)
+		stop_one_cpu_nowait(cpu_of(rq), migration_cpu_stop, &p->arg,
+				    &p->stop_work);
+	preempt_enable();
+}
+
+void rust_helper_sched_affinity_pending_init(
+	struct rust_sched_affinity_pending *pending, struct task_struct *task,
+	int dest_cpu)
+{
+	struct set_affinity_pending *p = (struct set_affinity_pending *)pending;
+
+	memset(p, 0, sizeof(*p));
+	refcount_set(&p->refs, 1);
+	init_completion(&p->done);
+	p->arg = (struct migration_arg){
+		.task = task,
+		.dest_cpu = dest_cpu,
+		.pending = p,
+	};
+}
+
+void rust_helper_sched_affinity_pending_install(
+	struct task_struct *task, struct rust_sched_affinity_pending *pending)
+{
+	task->migration_pending = (struct set_affinity_pending *)pending;
+}
+
+void rust_helper_sched_affinity_pending_update(
+	struct rust_sched_affinity_pending *pending, int dest_cpu)
+{
+	struct set_affinity_pending *p = (struct set_affinity_pending *)pending;
+
+	refcount_inc(&p->refs);
+	p->arg.dest_cpu = dest_cpu;
+}
+
+bool rust_helper_sched_affinity_pending_stop_pending(
+	const struct rust_sched_affinity_pending *pending)
+{
+	const struct set_affinity_pending *p =
+		(const struct set_affinity_pending *)pending;
+
+	return p->stop_pending;
+}
+
+void rust_helper_sched_affinity_pending_set_stop_pending(
+	struct rust_sched_affinity_pending *pending)
+{
+	struct set_affinity_pending *p = (struct set_affinity_pending *)pending;
+
+	p->stop_pending = true;
+}
+
+void rust_helper_sched_affinity_pending_clear(struct task_struct *task)
+{
+	task->migration_pending = NULL;
+}
+
+void rust_helper_sched_affinity_pending_complete(
+	struct rust_sched_affinity_pending *pending)
+{
+	struct set_affinity_pending *p = (struct set_affinity_pending *)pending;
+
+	complete_all(&p->done);
+}
+
+void rust_helper_sched_affinity_pending_wait(
+	struct rust_sched_affinity_pending *pending)
+{
+	struct set_affinity_pending *p = (struct set_affinity_pending *)pending;
+
+	wait_for_completion(&p->done);
+}
+
+bool rust_helper_sched_affinity_pending_ref_dec(
+	struct rust_sched_affinity_pending *pending)
+{
+	struct set_affinity_pending *p = (struct set_affinity_pending *)pending;
+
+	return refcount_dec_and_test(&p->refs);
+}
+
+void rust_helper_sched_affinity_pending_ref_wake(
+	struct rust_sched_affinity_pending *pending)
+{
+	struct set_affinity_pending *p = (struct set_affinity_pending *)pending;
+
+	wake_up_var(&p->refs);
+}
+
+void rust_helper_sched_affinity_pending_wait_refs(
+	struct rust_sched_affinity_pending *pending)
+{
+	struct set_affinity_pending *p = (struct set_affinity_pending *)pending;
+
+	wait_var_event(&p->refs, !refcount_read(&p->refs));
+}
+
+struct rq *
+rust_helper_sched_affinity_move_queued(struct rq *rq,
+				       struct rust_sched_affinity_rq_flags *rf,
+				       struct task_struct *task, int dest_cpu)
+{
+	return move_queued_task(rq, (struct rq_flags *)rf, task, dest_cpu);
+}
+
+void rust_helper_sched_affinity_clear_migration_push(struct task_struct *task)
+{
+	task->migration_flags &= ~MDF_PUSH;
+}
+
+void rust_helper_sched_affinity_warn_migrate_disabled(void)
+{
+	WARN_ON_ONCE(1);
+}
+
+void rust_helper_sched_affinity_warn_missing_pending(void)
+{
+	WARN_ON_ONCE(1);
+}
+
+void rust_helper_sched_affinity_warn_stop_pending(void)
+{
+	WARN_ON_ONCE(1);
+}
+
+#endif /* CONFIG_RUST_SCHED_AFFINITY_CHANGE_STATE */
 
 /*
  * Change a given task's CPU affinity to the intersection of its current

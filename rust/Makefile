@@ -5537,6 +5537,23 @@ rust_unexported_symbols += \
 	rust_sched_priority_test_fail_next \
 	rust_sched_priority_test_last_transition
 
+# The C EXPORT_SYMBOL_GPL record remains the sole metadata for the public
+# scheduler affinity-change entry.
+rust_c_gpl_exports += \
+	set_cpus_allowed_ptr
+
+# Keep the remaining scheduler affinity-change entries, helpers, and KUnit
+# controls internal.
+rust_unexported_symbols += \
+	__set_cpus_allowed_ptr \
+	__set_cpus_allowed_ptr_locked \
+	set_cpus_allowed_common \
+	rust_sched_affinity_test_reset \
+	rust_sched_affinity_test_count \
+	rust_sched_affinity_test_failure_count \
+	rust_sched_affinity_test_fail_next \
+	rust_sched_affinity_test_last_plan
+
 # Keep the native scheduler NOHZ CPU wake entry and KUnit controls internal.
 rust_unexported_symbols += \
 	wake_up_nohz_cpu \

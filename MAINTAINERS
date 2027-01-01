@@ -24897,6 +24897,7 @@ F:	Documentation/rust/native-wave8-reset-control-state.rst
 F:	Documentation/rust/native-wave8-roadmap.rst
 F:	Documentation/rust/native-wave8-rtmutex-pi-chain-state.rst
 F:	Documentation/rust/native-wave8-rwsem-wake-state.rst
+F:	Documentation/rust/native-wave8-sched-affinity-change-state.rst
 F:	Documentation/rust/native-wave8-sched-autogroup-state.rst
 F:	Documentation/rust/native-wave8-sched-priority-change-state.rst
 F:	Documentation/rust/native-wave8-stage-a.rst
