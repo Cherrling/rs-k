@@ -275,6 +275,7 @@ obj-$(CONFIG_IRQ_DESCRIPTOR_REF_STATE_KUNIT_TEST) += test_irq_descriptor_ref_sta
 obj-$(CONFIG_IRQ_CHIP_TRANSITION_STATE_KUNIT_TEST) += test_irq_chip_transition_state.o
 obj-$(CONFIG_IRQ_ENABLE_DISABLE_STATE_KUNIT_TEST) += test_irq_enable_disable_state.o
 obj-$(CONFIG_IRQ_MOVE_COMPLETION_STATE_KUNIT_TEST) += test_irq_move_completion_state.o
+obj-$(CONFIG_RCU_WORK_STATE_KUNIT_TEST) += test_rcu_work_state.o
 obj-$(CONFIG_EVENTPOLL_READY_LIST_KUNIT_TEST) += eventpoll_ready_list_kunit.o
 obj-$(CONFIG_EPOLL_WATCH_STATE_KUNIT_TEST) += epoll_watch_state_kunit.o
 obj-$(CONFIG_USERMODE_HELPER_STATE_KUNIT_TEST) += usermode_helper_state_kunit.o

@@ -4247,6 +4247,19 @@ config RUST_IRQ_MOVE_COMPLETION_STATE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_RCU_WORK_STATE
+	bool "Rust implementation of RCU work state"
+	depends on RUST
+	default y
+	help
+	  Rust directly defines RCU work queueing, callback transfer, and flush
+	  entries. The work, RCU, workqueue, atomic, IRQ, and barrier layouts and
+	  primitives remain in C along with the complete C fallback and C-only
+	  implementation.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_IRQ_DESCRIPTOR_ACTION_STATE
 	bool "Rust implementation of IRQ descriptor action state"
 	depends on RUST

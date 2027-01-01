@@ -18159,6 +18159,91 @@ implementations, and every required build, focused, failure, concurrency,
 adjacent, startup, frame, ownership, disassembly, ABI, negative-gate, lint,
 documentation, and package check pass.
 
+Native RCU work state
+---------------------
+
+Status: ``migrated``.
+
+Evidence: :doc:`native-wave8-rcu-work-state`.
+
+Rust directly defines three production entries in
+``rust/kernel/rcu_work_state.rs``:
+``rcu_work_rcufn()``, ``queue_rcu_work()``, and
+``flush_rcu_work()``. Rust owns PENDING admission, duplicate and
+disabled-inner-work rejection, target and callback publication order,
+post-grace workqueue ordering, pending and idle flush selection, failure
+rollback, and final publication. C retains work, RCU, and workqueue layouts;
+atomic and IRQ primitives; callback and barrier ABIs; frozen workqueue queue
+and flush implementations; workqueue lifetime and disabled-work diagnostics;
+ordinary export metadata; and complete Fallback and C-only implementations.
+The package retains exactly 15 narrow helpers and four Native-only Rust KUnit
+controls.
+
+The Stage D6 audit rejected the fixed ``delayed-work-state`` candidate because
+delayed-work expiry, ordinary work cancellation, disabling, synchronous
+draining, and re-enable operations share the governing ``work_struct`` state
+word and workqueue execution core. Migrating only the delayed-work alias would
+leave those C state machines in place, while expanding the package would
+absorb the general workqueue lifecycle. The accepted replacement owns only
+the closed RCU grace-period to frozen workqueue handoff.
+
+``CONFIG_RUST_RCU_WORK_STATE`` depends on ``RUST`` and defaults to enabled.
+``CONFIG_RCU_WORK_STATE_KUNIT_TEST`` depends on ``KUNIT`` and defaults to
+``KUNIT_ALL_TESTS``. Native, KASAN Native, KCSAN, PREEMPT_RT with lockdep,
+Production, Native adjacent, and RT adjacent Rust objects define all three
+entries. Native, KASAN Native, KCSAN, Native adjacent, and RT adjacent KUnit
+roles register the focused fixture and contain all four controls. The
+Production and formal PREEMPT_RT non-test roles compile out artificial
+failure injection and reference 14 helpers; the direct KUnit roles retain all
+15 helpers and save/restore rollback.
+
+Fallback, non-direct KASAN, Fallback-test, C-only, C-only-test, and KASAN-test
+retain the complete original callback, queue, and flush bodies with no
+direct Rust definition, helper, or control leakage. C-only disables Rust and
+builds independently. ``queue_rcu_work`` and ``flush_rcu_work`` retain their
+ordinary export class in Native, Fallback, C-only, and Production.
+``rcu_work_rcufn``, all 15 helpers, and all four controls are unexported.
+Retained ``queue_work_on()`` remains ordinary and retained ``flush_work()``
+remains GPL-only, providing independent export-class probes.
+
+Focused tests cover the public lifecycle, duplicate admission, pending flush
+behind a blocked workqueue item, idle flush, all three injected failures with
+rollback and clean retry, eight reuse cycles, and four isolated workers
+performing eight cycles each at SMP4 with 32 total completed items. Adjacent
+tests cover the frozen RCU callback lifecycle, ordinary work lifecycle,
+worker-pool lifecycle, rescuer state, and RCU tasks state in Native, inverse,
+KASAN, and real PREEMPT_RT roles.
+
+The final matrix passes 13 ``LLVM=1 W=1`` build roles with zero package
+diagnostics; 14 focused starts select 54 cases with 50 passes, four expected
+SMP1 skips, and no failures; 13 exact-selector starts pass all 18 selected
+suite/case results; 50 adjacent starts select and pass all 298 cases; and ten
+formal SMP1/SMP4 startup-only boots produce only the expected missing-root
+panic. Ownership covers 13 roles, disassembly covers seven direct roles,
+strict-frame restoration passes ten roles and 24 objects with exact
+configuration and object restoration, all 48 external-module probes pass, and
+all seven negative gates reject their intended mutations. Native and
+Production Clippy and rustdoc are clean, with restored Clippy objects
+byte-identical to the formatted final builds.
+
+Risk: A PENDING, publication, ordering, flush, or rollback defect can admit
+one work item twice, publish a callback before its target, execute work before
+the grace period, lose the token after an injected failure, wait for the
+wrong half, or report an idle/pending result inconsistent with real queue
+state. A configuration or metadata defect can retain a C tail-call adapter,
+leak a helper or control, compile artificial failures into Production, omit a
+direct role, lose C-only support, or change an ordinary export category.
+
+Exit condition: Remove a retained boundary only when Rust can own its named
+work or RCU layout, atomic PENDING storage, IRQ-state rule, RCU callback ABI,
+grace-period barrier, frozen workqueue entry, disabled-work warning, lifetime
+contract, or export metadata without changing callback order, publication,
+flush result, rollback, concurrency, or external-module ABI. The package exits
+only after all three direct definitions, the complete 15-helper boundary, full
+Fallback and C-only implementations, and every required build, focused,
+failure, concurrency, adjacent, startup, frame, ownership, disassembly, ABI,
+negative-gate, lint, documentation, and package check pass.
+
 Native timecounter state
 ------------------------
 

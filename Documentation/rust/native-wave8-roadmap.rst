@@ -349,9 +349,9 @@ Stage D: IRQ, softirq, and deferred execution
    * - ``irq-move-completion-state``
      - IRQ move-pending cleanup, hierarchy completion, and mask-move-unmask state
      - Complete
-   * - ``delayed-work-state``
-     - Delayed-work scheduling, timer transfer, queueing, and release state
-     - Pending
+   * - ``rcu-work-state``
+     - RCU grace-period admission, callback handoff, flushing, and release state
+     - Complete
 
 The Stage D1 pre-change audit accepted ``softirq-action-state`` as the closed
 non-RT generic softirq action-state boundary. Rust directly defines all 15
@@ -426,6 +426,25 @@ publication. C retains descriptor, IRQ-data, chip, pending-mask, hierarchy,
 callback, lock, cpumask, and diagnostics boundaries, frozen affinity
 programming, and complete Fallback and C-only implementations in addition to
 21 narrow helpers. The package is complete.
+
+The Stage D6 pre-change audit rejected the fixed ``delayed-work-state``
+candidate because delayed-work expiry, ordinary work cancellation, disabling,
+synchronous draining, and re-enable operations share the governing
+``work_struct`` state word and workqueue execution core. Migrating only the
+delayed-work alias would leave those C state machines in place, while
+expanding the package would absorb the general workqueue lifecycle. The audit
+accepted ``rcu-work-state`` as the closed handoff between the RCU grace-period
+subsystem and the frozen workqueue and RCU callback layers. Rust directly
+defines the RCU transfer callback and ordinary ``queue_rcu_work()`` and
+``flush_rcu_work()`` entries. Rust owns PENDING admission, duplicate and
+disabled-inner-work rejection, target and callback publication order,
+post-grace workqueue ordering, pending/idle flush selection, three injected
+failure points, rollback, and final publication. C retains work, RCU, and
+workqueue layouts; atomic and IRQ primitives; callback and barrier ABIs;
+frozen workqueue queue and flush implementations; lifetime and diagnostic
+boundaries; export metadata; and complete Fallback and C-only implementations
+in addition to 15 narrow helpers and four test controls. The package is
+complete.
 
 Stage E: remaining scheduler state
 ----------------------------------
@@ -684,7 +703,7 @@ objective. Completion requires the full Wave 8 report to run without
 All package, stage, and final-report commits must be ancestors of both
 ``master`` and ``rs``.
 
-The mandatory Wave 8 objective is pending at 23/72 packages. Stages A, B, and
+The mandatory Wave 8 objective is pending at 24/72 packages. Stages A, B, and
 C and their integrated gates are complete. All six qualified Stage C packages
 are complete:
 ``posix-clock-state``, ``tick-device-state``, ``ntp-frequency-state``,
@@ -693,9 +712,11 @@ are complete:
 Stage D2 replacement ``irq-descriptor-ref-state`` and Stage D3 replacement
 ``irq-chip-transition-state`` and Stage D4 replacement
 ``irq-enable-disable-state`` and Stage D5 replacement
-``irq-move-completion-state`` are complete. The Stage D3 fixed
+``irq-move-completion-state`` and Stage D6 replacement ``rcu-work-state`` are
+complete. The Stage D3 fixed
 ``irq-chip-driver-state``, Stage D4 fixed ``irq-manage-state``, and Stage D5
-fixed ``irq-pending-state`` candidates remain rejected historical candidates.
-Stage D continues with ``delayed-work-state`` after its pre-change audit. The
-optional sequence is pending. The first planned optional package is
+fixed ``irq-pending-state`` and Stage D6 fixed ``delayed-work-state``
+candidates remain rejected historical candidates. All six Stage D packages
+are complete; the integrated Stage D gate is next. The optional sequence is
+pending. The first planned optional package is
 ``dmabuf-buffer-lifecycle-state``.

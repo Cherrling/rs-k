@@ -5485,6 +5485,19 @@ rust_unexported_symbols += \
 	rust_irq_move_test_force_complete \
 	rust_irq_move_test_fail_next
 
+# Preserve the ordinary export classes of native RCU work entries.
+rust_non_gpl_exports += \
+	queue_rcu_work \
+	flush_rcu_work
+
+# Keep the native RCU callback handoff and KUnit controls internal.
+rust_unexported_symbols += \
+	rcu_work_rcufn \
+	rust_rcu_work_test_reset \
+	rust_rcu_work_test_count \
+	rust_rcu_work_test_failure_count \
+	rust_rcu_work_test_fail_next
+
 # Keep the native scheduler NOHZ CPU wake entry and KUnit controls internal.
 rust_unexported_symbols += \
 	wake_up_nohz_cpu \

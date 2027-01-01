@@ -2515,6 +2515,117 @@ implementations, and every required build, focused, failure, concurrency,
 adjacent, startup, frame, ownership, disassembly, ABI, negative-gate, lint,
 documentation, and package check pass.
 
+Native RCU work state
+---------------------
+
+:doc:`native-wave8-rcu-work-state` directly defines the unexported RCU transfer
+callback and the ordinary exported queue and flush production entries in Rust.
+Rust owns PENDING admission, duplicate and disabled-inner-work rejection,
+target and callback publication order, post-grace workqueue ordering, pending
+and idle flush selection, failure rollback, and final publication. C retains
+the fixed work, RCU, workqueue, atomic, IRQ, callback, barrier, lifetime, and
+diagnostic boundaries, export metadata, and complete Fallback and C-only
+implementations.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - Work, RCU, and workqueue layouts plus atomic state and field projections
+     - C ``struct work_struct``, ``struct rcu_work``, ``struct rcu_head``, and
+       opaque ``struct workqueue_struct`` layouts; atomic, container, and field
+       helpers in ``kernel/workqueue.c``
+     - These layouts cross workqueue execution, RCU callback ownership,
+       allocation and outer-object lifetime, drivers, and external-module ABI.
+       Rust owns admission and flush decisions but uses fixed fields through
+       narrow helpers.
+     - ABI layout probes, ownership audit, disassembly, strict frames, KASAN,
+       KCSAN, RT, and focused real-``rcu_work`` lifecycle cases.
+   * - PENDING state, frozen workqueue queue/flush, RCU callback publication,
+       and grace-period barrier
+     - Retained atomic PENDING and disabled checks; frozen ``__queue_work()``
+       and ``flush_work()``; ``call_rcu_hurry()`` and ``rcu_barrier()`` helpers
+     - The frozen workqueue and RCU callback layers own execution, callback
+       visibility, grace-period synchronization, worker scheduling, and
+       queue lifetime. Rust owns when each named operation runs and how state
+       is published, selected, rolled back, or returned.
+     - Duplicate admission, pending blocking flush, idle flush, publication
+       ordering, three failure points, reuse, adjacent callbacks and
+       workqueues, SMP4, ownership, and disassembly.
+   * - Local interrupt state and RCU callback context
+     - C ``local_irq_disable()`` and ``local_irq_enable()`` helpers
+     - The original callback enters the frozen workqueue queueing operation
+       with local interrupts disabled and restores them afterward. Rust owns
+       the exact callback order but does not replace architecture IRQ-state
+       primitives.
+     - RCU callback lifecycle, focused queue publication, callback ordering,
+       KASAN, KCSAN, RT lockdep, and disassembly.
+   * - Workqueue and outer-object lifetime plus disabled-inner-work warning
+     - Existing workqueue ownership and caller lifetime contract; retained
+       ``clear_pending_if_disabled()`` warning and PENDING release
+     - The target workqueue must remain live whenever a queue or callback is
+       pending, and the outer ``rcu_work`` must remain stable through callback
+       and flush. General disable and cancellation stay in the frozen
+       workqueue layer; this package preserves the one warning and rejection
+       applied after its unique PENDING claim.
+     - duplicate/disabled admission, failure rollback, reuse, pending flush,
+       adjacent work lifecycle and pool suites, ABI, and negative gates.
+   * - Complete inverse implementation, C-only path, no-KUnit direct paths,
+       and export metadata
+     - Guarded original callback, queue, and flush bodies in
+       ``kernel/workqueue.c``
+     - Disabling the package or Rust retains the complete original grace-period
+       and workqueue handoff. Production and formal RT keep the ordinary export
+       records outside the selected branches. C-only disables Rust and builds
+       the same implementation independently.
+     - Fallback, C-only, Production, KASAN, RT, inverse public lifecycle,
+       helper and adapter audits, object ownership, symvers checks, and
+       negative gates.
+   * - Native KUnit fixtures, three fault points, four-worker concurrency, and
+       four controls
+     - Task-owned C contexts in ``lib/tests/test_rcu_work_state.c`` and
+       Native-only Rust controls
+     - Injected failures cover queue admission, the uniquely claimed PENDING
+       window before publication, and pending or idle flush before waiting or
+       flushing. They must not enter Production, formal RT, inverse non-test
+       roles, C-only, or non-KUnit objects. Four workers use isolated real
+       ``rcu_work`` objects and eight cycles each.
+     - public lifecycle, duplicate admission, pending and idle flush, failure
+       rollback and retry, reuse, SMP1/SMP4, exact selectors, controls, and ABI
+       probes.
+   * - External-module layouts and export categories
+     - Unchanged work, RCU, and delayed-work layouts; ordinary
+       ``queue_rcu_work()``, ``flush_rcu_work()``, and ``queue_work_on()``;
+       GPL-only ``flush_work()``; unexported callback, 15 helpers, and four
+       controls
+     - Driver modules retain the established ordinary and GPL-only link
+       contracts. The callback and helper boundaries remain kernel-internal.
+       Every helper and Native control must remain private.
+     - 48 GPL and proprietary probes, ``Module.symvers`` inspection,
+       wrong-export and helper negative gates, ownership audit, and layout
+       compilation.
+
+Risk: A PENDING, publication, ordering, flush, or rollback defect can admit one
+work item twice, publish a callback before its target, execute work before the
+grace period, lose PENDING after an injected failure, wait for the wrong half,
+or report an idle or pending result inconsistent with the real queue state. A
+configuration or metadata defect can retain a C tail-call adapter, leak a
+helper or control, compile artificial failures into Production, omit a direct
+role, lose C-only support, or change an ordinary export category.
+
+Exit condition: Remove a retained row only when Rust can own its named work or
+RCU layout, atomic PENDING storage, IRQ-state rule, RCU callback ABI,
+grace-period barrier, frozen workqueue entry, disabled-work warning, lifetime
+contract, or export metadata without changing callback order, publication,
+flush result, rollback, concurrency, or external-module ABI. The package exits
+only after all three direct definitions, the complete 15-helper boundary, full
+Fallback and C-only implementations, and every required build, focused,
+failure, concurrency, adjacent, startup, frame, ownership, disassembly, ABI,
+negative-gate, lint, documentation, and package check pass.
+
 Native softirq action state
 ---------------------------
 

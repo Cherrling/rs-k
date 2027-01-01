@@ -507,6 +507,7 @@
 #include <linux/wait-bit-rust.h>
 #include <linux/wait-rust.h>
 #include <linux/workqueue.h>
+#include <linux/workqueue-rcu-work-rust.h>
 #include <linux/xarray.h>
 #include <linux/xarray-entry-state-rust.h>
 #include <linux/xarray-rust.h>

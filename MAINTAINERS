@@ -24891,6 +24891,7 @@ F:	Documentation/rust/native-wave8-osq-wait-queue-state.rst
 F:	Documentation/rust/native-wave8-phy-provider-registry-state.rst
 F:	Documentation/rust/native-wave8-posix-clock-state.rst
 F:	Documentation/rust/native-wave8-qspinlock-slowpath-state.rst
+F:	Documentation/rust/native-wave8-rcu-work-state.rst
 F:	Documentation/rust/native-wave8-regulator-handle-state.rst
 F:	Documentation/rust/native-wave8-reset-control-state.rst
 F:	Documentation/rust/native-wave8-roadmap.rst
@@ -25089,6 +25090,7 @@ F:	include/linux/vma-split-rust.h
 F:	include/linux/vma-unmap-rust.h
 F:	include/linux/wait-bit-rust.h
 F:	include/linux/wait-rust.h
+F:	include/linux/workqueue-rcu-work-rust.h
 F:	include/linux/workqueue-rust.h
 F:	include/linux/ww_mutex.h
 F:	include/linux/xarray-rust.h

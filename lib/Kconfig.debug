@@ -6310,6 +6310,21 @@ config IRQ_MOVE_COMPLETION_STATE_KUNIT_TEST
 
 	  If unsure, say N.
 
+config RCU_WORK_STATE_KUNIT_TEST
+	bool "KUnit test for RCU work state" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit tests for RCU work queueing, duplicate
+	  pending rejection, grace-period transfer, pending and idle flush,
+	  failure rollback, reuse, and isolated four-worker state.
+
+	  The public lifecycle case runs with either the complete C
+	  implementation or the native Rust implementation selected. The other
+	  cases require native Rust.
+
+	  If unsure, say N.
+
 config EVENTPOLL_READY_LIST_KUNIT_TEST
 	bool "KUnit test for eventpoll ready-list state" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y && EPOLL

@@ -33,6 +33,7 @@
 #include <linux/signal.h>
 #include <linux/completion.h>
 #include <linux/workqueue.h>
+#include <linux/workqueue-rcu-work-rust.h>
 #include <linux/workqueue-rescuer-state-rust.h>
 #include <linux/workqueue-rust.h>
 #include <linux/slab.h>
@@ -2720,6 +2721,8 @@ bool mod_delayed_work_on(int cpu, struct workqueue_struct *wq,
 }
 EXPORT_SYMBOL_GPL(mod_delayed_work_on);
 
+#ifndef CONFIG_RUST_RCU_WORK_STATE
+
 static void rcu_work_rcufn(struct rcu_head *rcu)
 {
 	struct rcu_work *rwork = container_of(rcu, struct rcu_work, rcu);
@@ -2757,6 +2760,9 @@ bool queue_rcu_work(struct workqueue_struct *wq, struct rcu_work *rwork)
 
 	return false;
 }
+
+#endif /* CONFIG_RUST_RCU_WORK_STATE */
+
 EXPORT_SYMBOL(queue_rcu_work);
 
 static struct worker *alloc_worker(int node)
@@ -4877,6 +4883,8 @@ EXPORT_SYMBOL(flush_delayed_work);
  * %true if flush_rcu_work() waited for the work to finish execution,
  * %false if it was already idle.
  */
+#ifndef CONFIG_RUST_RCU_WORK_STATE
+
 bool flush_rcu_work(struct rcu_work *rwork)
 {
 	if (test_bit(WORK_STRUCT_PENDING_BIT, work_data_bits(&rwork->work))) {
@@ -4887,6 +4895,9 @@ bool flush_rcu_work(struct rcu_work *rwork)
 		return flush_work(&rwork->work);
 	}
 }
+
+#endif /* CONFIG_RUST_RCU_WORK_STATE */
+
 EXPORT_SYMBOL(flush_rcu_work);
 
 static void work_offqd_disable(struct work_offq_data *offqd)
@@ -5121,6 +5132,89 @@ bool enable_delayed_work(struct delayed_work *dwork)
 	return enable_work(&dwork->work);
 }
 EXPORT_SYMBOL_GPL(enable_delayed_work);
+
+#ifdef CONFIG_RUST_RCU_WORK_STATE
+
+bool rust_helper_rcu_work_claim_pending(struct work_struct *work)
+{
+	return !test_and_set_bit(WORK_STRUCT_PENDING_BIT, work_data_bits(work));
+}
+
+unsigned long rust_helper_rcu_work_data(struct work_struct *work)
+{
+	return atomic_long_read(&work->data);
+}
+
+void rust_helper_rcu_work_restore_data(struct work_struct *work,
+				       unsigned long data)
+{
+	atomic_long_set(&work->data, data);
+}
+
+bool rust_helper_rcu_work_reject_if_disabled(struct work_struct *work)
+{
+	return WARN_ON_ONCE(clear_pending_if_disabled(work));
+}
+
+bool rust_helper_rcu_work_pending(struct work_struct *work)
+{
+	return test_bit(WORK_STRUCT_PENDING_BIT, work_data_bits(work));
+}
+
+struct work_struct *rust_helper_rcu_work_work(struct rcu_work *rwork)
+{
+	return &rwork->work;
+}
+
+void rust_helper_rcu_work_set_wq(struct rcu_work *rwork,
+				 struct workqueue_struct *wq)
+{
+	rwork->wq = wq;
+}
+
+struct workqueue_struct *rust_helper_rcu_work_get_wq(struct rcu_work *rwork)
+{
+	return rwork->wq;
+}
+
+struct rcu_work *rust_helper_rcu_work_from_rcu(struct rcu_head *rcu)
+{
+	return container_of(rcu, struct rcu_work, rcu);
+}
+
+void rust_helper_rcu_work_call_rcu_hurry(struct rcu_work *rwork,
+					 rcu_callback_t func)
+{
+	call_rcu_hurry(&rwork->rcu, func);
+}
+
+void rust_helper_rcu_work_irq_disable(void)
+{
+	local_irq_disable();
+}
+
+void rust_helper_rcu_work_irq_enable(void)
+{
+	local_irq_enable();
+}
+
+void rust_helper_rcu_work_queue(struct workqueue_struct *wq,
+				struct work_struct *work)
+{
+	__queue_work(WORK_CPU_UNBOUND, wq, work);
+}
+
+bool rust_helper_rcu_work_flush(struct work_struct *work)
+{
+	return flush_work(work);
+}
+
+void rust_helper_rcu_work_barrier(void)
+{
+	rcu_barrier();
+}
+
+#endif /* CONFIG_RUST_RCU_WORK_STATE */
 
 /**
  * schedule_on_each_cpu - execute a function synchronously on each online CPU

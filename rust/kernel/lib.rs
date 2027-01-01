@@ -383,6 +383,8 @@ mod irq_chip_transition;
 mod irq_enable_disable;
 #[cfg(CONFIG_RUST_IRQ_MOVE_COMPLETION_STATE)]
 mod irq_move_completion_state;
+#[cfg(CONFIG_RUST_RCU_WORK_STATE)]
+mod rcu_work_state;
 #[cfg(CONFIG_RUST_IRQ_AFFINITY_STATE)]
 mod irq_affinity_state;
 #[cfg(CONFIG_RUST_IRQ_THREAD_STATE)]
