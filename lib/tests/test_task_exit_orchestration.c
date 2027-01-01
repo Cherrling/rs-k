@@ -2,6 +2,8 @@
 
 #include <kunit/test.h>
 #include <linux/completion.h>
+#include <linux/delay.h>
+#include <linux/jiffies.h>
 #include <linux/kthread.h>
 #include <linux/rcupdate.h>
 #include <linux/sched.h>
@@ -92,6 +94,19 @@ static void task_exit_orch_snapshot(struct task_exit_orch_snapshot *snapshot)
 				task_exit_orch_mandatory_stages[i]);
 }
 
+static bool task_exit_orch_wait_dead(u32 before)
+{
+	unsigned long timeout = jiffies + TASK_EXIT_ORCH_TIMEOUT;
+
+	while (time_before(jiffies, timeout)) {
+		if (rust_task_exit_orch_test_dead_count() != before)
+			return true;
+		usleep_range(1000, 2000);
+	}
+
+	return false;
+}
+
 static void task_exit_orch_expect(struct kunit *test,
 				  const struct task_exit_orch_snapshot *before)
 {
@@ -142,6 +157,7 @@ static void task_exit_orch_test_kthread(struct kunit *test)
 	KUNIT_ASSERT_NE(test, 0UL, timeout);
 	get_task_struct(task);
 	KUNIT_EXPECT_EQ(test, TASK_EXIT_ORCH_RESULT, kthread_stop_put(task));
+	KUNIT_ASSERT_TRUE(test, task_exit_orch_wait_dead(before.dead));
 	rcu_barrier();
 	task_exit_orch_expect(test, &before);
 }
@@ -171,6 +187,7 @@ static void task_exit_orch_test_concurrent(struct kunit *test)
 		KUNIT_EXPECT_EQ(test, TASK_EXIT_ORCH_RESULT,
 				kthread_stop_put(tasks[i]));
 	}
+	KUNIT_ASSERT_TRUE(test, task_exit_orch_wait_dead(before.dead));
 	rcu_barrier();
 	task_exit_orch_expect(test, &before);
 }
