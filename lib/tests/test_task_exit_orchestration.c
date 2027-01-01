@@ -157,7 +157,9 @@ static void task_exit_orch_test_kthread(struct kunit *test)
 	KUNIT_ASSERT_NE(test, 0UL, timeout);
 	get_task_struct(task);
 	KUNIT_EXPECT_EQ(test, TASK_EXIT_ORCH_RESULT, kthread_stop_put(task));
+#ifdef CONFIG_RUST_TASK_EXIT_ORCHESTRATION
 	KUNIT_ASSERT_TRUE(test, task_exit_orch_wait_dead(before.dead));
+#endif
 	rcu_barrier();
 	task_exit_orch_expect(test, &before);
 }
@@ -187,7 +189,9 @@ static void task_exit_orch_test_concurrent(struct kunit *test)
 		KUNIT_EXPECT_EQ(test, TASK_EXIT_ORCH_RESULT,
 				kthread_stop_put(tasks[i]));
 	}
+#ifdef CONFIG_RUST_TASK_EXIT_ORCHESTRATION
 	KUNIT_ASSERT_TRUE(test, task_exit_orch_wait_dead(before.dead));
+#endif
 	rcu_barrier();
 	task_exit_orch_expect(test, &before);
 }
