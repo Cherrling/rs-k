@@ -1658,6 +1658,23 @@ config RUST_SCHED_CFS_BANDWIDTH_STATE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_SCHED_AUTOGROUP_STATE
+	bool "Rust implementation of scheduler autogroup state"
+	depends on RUST && SCHED_AUTOGROUP
+	default y
+	help
+	  Use Rust to directly define scheduler autogroup initialization,
+	  selection, creation, publication, reference transfer, final
+	  destruction, nice updates, proc display, path formatting, and boot
+	  policy state.
+
+	  The shared signal, task, task-group, reference, rwsem, scheduler,
+	  security, proc, and RCU boundaries and the complete fallback
+	  implementations remain in C.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_SCHED_RT_GROUP_STATE
 	bool "Rust implementation of real-time group bandwidth state"
 	depends on RUST && RT_GROUP_SCHED

@@ -466,7 +466,7 @@ Stage E: remaining scheduler state
      - Status
    * - ``sched-autogroup-state``
      - Scheduler autogroup creation, lookup, ownership, and destruction
-     - Pending
+     - Complete
    * - ``sched-priority-state``
      - Task priority, nice, policy, and scheduling-class transition state
      - Pending
@@ -482,6 +482,24 @@ Stage E: remaining scheduler state
    * - ``sched-sysctl-state``
      - Scheduler sysctl table registration, updates, and teardown state
      - Pending
+
+The Stage E1 pre-change audit accepted ``sched-autogroup-state`` as a closed
+autogroup lifetime boundary. Rust directly defines initialization and final
+free, task eligibility and selection, creation and signal attachment,
+detachment, whole-thread movement, fork and exit reference transfer, the boot
+switch, nice update and rollback, proc display, and path formatting. C retains
+the shared layouts, reference and rwsem primitives, signal and scheduler
+locks, frozen task-group operations, policy and security checks, proc and
+formatting interfaces, RCU free, export metadata, and the complete Fallback
+and C-only state machines in addition to 54 narrow helpers and five Native
+controls. The two public creation and detachment entries retain ordinary
+exports; the other eleven entries remain private. The package is complete.
+
+Enabling the existing exit, signal, and scheduler adjacent suites exposed a
+SMP1 task-exit KUnit observation race: ``kthread_stop_put()`` can return
+before the final exit counter publishes. Two separate support commits make the
+test wait for that final counter and guard the wait in inverse builds; they do
+not change the frozen task-exit state machine.
 
 Stage F: memory mappings, pages, and caches
 -------------------------------------------
@@ -712,7 +730,7 @@ objective. Completion requires the full Wave 8 report to run without
 All package, stage, and final-report commits must be ancestors of both
 ``master`` and ``rs``.
 
-The mandatory Wave 8 objective is pending at 24/72 packages. Stages A, B, and
+The mandatory Wave 8 objective is pending at 25/72 packages. Stages A, B, and
 C and their integrated gates are complete. All six qualified Stage C packages
 are complete:
 ``posix-clock-state``, ``tick-device-state``, ``ntp-frequency-state``,
@@ -726,7 +744,7 @@ complete. The Stage D3 fixed ``irq-chip-driver-state``, Stage D4 fixed
 ``irq-manage-state``, Stage D5 fixed ``irq-pending-state``, and Stage D6 fixed
 ``delayed-work-state``
 remain rejected historical candidates. All six Stage D packages and the
-integrated Stage D gate are complete. Stage E continues with
-``sched-autogroup-state`` after its pre-change audit. The optional sequence is
-pending. The first planned optional package is
+integrated Stage D gate are complete. Stage E1 ``sched-autogroup-state`` is
+complete. Stage E continues with ``sched-priority-state`` after its pre-change
+audit. The optional sequence is pending. The first planned optional package is
 ``dmabuf-buffer-lifecycle-state``.

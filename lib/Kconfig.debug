@@ -3419,6 +3419,20 @@ config SCHED_CFS_BANDWIDTH_KUNIT_TEST
 
 	  If unsure, say N.
 
+config SCHED_AUTOGROUP_STATE_KUNIT_TEST
+	bool "KUnit test for scheduler autogroup state" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y && SCHED_AUTOGROUP
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit tests for scheduler autogroup selection,
+	  reference transfer, creation, attach, detach, nice updates, final
+	  release, failure rollback, and four-worker concurrency.
+
+	  The real task and task-group lifecycle cases run with either the
+	  complete C implementation or the native Rust implementation.
+
+	  If unsure, say N.
+
 config SCHED_PELT_STATE_KUNIT_TEST
 	bool "KUnit test for scheduler PELT state" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y

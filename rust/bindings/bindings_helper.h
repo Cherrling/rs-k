@@ -388,6 +388,7 @@
 #include <linux/gso-segment-state-rust.h>
 #include <linux/psi.h>
 #include <linux/sched.h>
+#include <linux/sched-autogroup-state-rust.h>
 #include <linux/sched-numa-balance-state-rust.h>
 #include <linux/sched-psi-state-rust.h>
 #include <linux/sched-rust.h>

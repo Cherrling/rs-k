@@ -5498,6 +5498,30 @@ rust_unexported_symbols += \
 	rust_rcu_work_test_failure_count \
 	rust_rcu_work_test_fail_next
 
+# Preserve the ordinary export classes of native scheduler autogroup entries.
+rust_non_gpl_exports += \
+	sched_autogroup_create_attach \
+	sched_autogroup_detach
+
+# Keep the remaining scheduler autogroup entries and KUnit controls internal.
+rust_unexported_symbols += \
+	autogroup_init \
+	autogroup_free \
+	task_wants_autogroup \
+	autogroup_task_group \
+	sched_autogroup_exit_task \
+	sched_autogroup_fork \
+	sched_autogroup_exit \
+	setup_autogroup \
+	proc_sched_autogroup_show_task \
+	proc_sched_autogroup_set_nice \
+	autogroup_path \
+	rust_sched_autogroup_test_reset \
+	rust_sched_autogroup_test_count \
+	rust_sched_autogroup_test_failure_count \
+	rust_sched_autogroup_test_fail_next \
+	rust_sched_autogroup_test_initialized
+
 # Keep the native scheduler NOHZ CPU wake entry and KUnit controls internal.
 rust_unexported_symbols += \
 	wake_up_nohz_cpu \

@@ -18316,6 +18316,111 @@ implementations remain, and all build, focused, failure, concurrency,
 adjacent, startup, strict-frame, object, disassembly, external-module ABI,
 negative-gate, lint, documentation, and package checks pass.
 
+Native scheduler autogroup state
+--------------------------------
+
+Status: ``migrated``.
+
+Evidence: :doc:`native-wave8-sched-autogroup-state`.
+
+Rust directly defines thirteen production entries in
+``rust/kernel/sched_autogroup.rs``. They own autogroup initialization and
+final free; root-group and exiting-task selection; signal attachment of a
+created autogroup; detachment to the permanent default; signal-lock
+publication and movement of every thread; fork and exit reference transfer;
+the boot-time ``noautogroup`` switch; nice authorization, rate limiting,
+shares transaction, and rollback; reference-pinned proc display; and path
+formatting. C retains the shared inter-object layouts, ``kref`` and rwsem
+primitives, signal-handler locks and thread traversal, frozen scheduler
+task-group creation/online/release/destroy/move/shares operations, RT alias
+handling, policy and throttle state, security and capability checks, sysctl
+and proc registration, formatting, RCU free execution, export metadata, and
+the complete Fallback and C-only implementations. The package retains
+exactly 54 narrow helpers and five Native-only Rust KUnit controls.
+
+``CONFIG_RUST_SCHED_AUTOGROUP_STATE`` depends on ``RUST`` and
+``SCHED_AUTOGROUP`` and defaults to enabled.
+``CONFIG_SCHED_AUTOGROUP_STATE_KUNIT_TEST`` depends on ``KUNIT`` and
+``SCHED_AUTOGROUP`` and defaults to ``KUNIT_ALL_TESTS``. Native, KASAN
+Native, KCSAN, PREEMPT_RT with lockdep, Production, Native adjacent, RT
+adjacent, and RT-group direct Rust objects define all thirteen entries and
+reference all 54 helpers. Native, KASAN Native, KCSAN, Native adjacent, RT
+adjacent, and RT-group KUnit roles contain all five Rust controls.
+
+Fallback, non-direct KASAN, Fallback-test, C-only, C-only-test, and KASAN-test
+retain the complete original C implementation with no selected Rust
+definition or control leakage. Twelve original C entry bodies remain in
+``kernel/sched/autogroup.c``; the original binary-tree
+``autogroup_task_group()`` fallback remains in ``kernel/sched/autogroup.h`` as
+a noinline C object so its ownership is observable without making fallback
+call Rust. C-only disables Rust and builds independently. Disabling
+``SCHED_AUTOGROUP`` retains the original no-op inline path and exposes no
+package definition, helper, or control.
+
+``sched_autogroup_create_attach`` and ``sched_autogroup_detach`` retain their
+ordinary export class. The other eleven entries, all 54 helpers, and all five
+controls remain unexported. The two ordinary export records and Rust
+automatic-export suppression keep Native, Fallback, C-only, and Production
+tables identical. The retained GPL-only ``flush_work()`` probe independently
+checks module license classification.
+
+Focused tests cover the complete public lifecycle, delayed reference release,
+selection under enabled, disabled, and exiting states, successful and rolled
+back nice transactions, all five injected failures with clean retry, and four
+isolated workers performing eight create/detach cycles each at SMP4. Exact
+selectors separately run the full Native suite and each case, plus suite and
+public-case probes through Fallback, C-only, and KASAN. Adjacent tests cover
+``signal_struct_copy``, ``task_exit_orchestration``,
+``cgroup_exit_sequence``, ``task_group_exit_sync``, ``sched_uclamp``, and
+``sched_cfs_bandwidth`` across Native, Fallback, C-only, KASAN, and real
+PREEMPT_RT roles.
+
+The final matrices passed 15 ``LLVM=1 W=1`` roles with zero compiler
+diagnostics; 18 focused starts selected 78 cases with 72 passes, six expected
+SMP1 skips, and no failures; 13 exact-selector starts selected all 18 expected
+suite/case results; 60 accepted adjacent starts selected and passed all 286
+effective cases with no skip or fail; and ten startup-only SMP1/SMP4 frames
+contained only the expected missing-root panic. One initial RT-adjacent SMP4
+display run returned before the KTAP suite conclusion under twenty concurrent
+QEMU instances; the exact configuration passed 3/3 in a direct replay, and the
+complete RT-adjacent role then passed all 12 starts at lower concurrency. Both
+the truncated log and successful replays remain archived.
+
+Object ownership covers 15 roles and proves exact direct/fallback ownership,
+54 helpers, and five controls. Linked disassembly covers eight direct roles.
+Strict-frame restoration covers 11 roles and 38 objects with identical
+configuration bytes, strict ``FRAME_WARN`` builds, and restored object hashes.
+All 48 external-module probes pass, and all seven negative gates reject their
+intended mutation. Native and Production Clippy and rustdoc are clean;
+restored Native and Production objects are byte-identical to their formatted
+builds. Rustfmt, focused Sphinx, changed-hunk clang-format, strict checkpatch,
+diff, and commit-email checks pass.
+
+Two narrowly scoped adjacent-test support commits are part of the baseline.
+They make ``task_exit_orchestration`` wait for the final dead counter after
+``kthread_stop_put()`` and guard that wait for inverse builds where the test
+has no observation fields. The production task-exit state machine was not
+changed.
+
+Risk: A reference or publication defect can free an autogroup while another
+signal owns it, expose a signal pointer before its replacement reference
+exists, leave a failed thread move in the new group, move threads in the wrong
+order, or lose RT aliases. A nice or display defect can leak a reference,
+publish nice state without its shares transaction, omit the autogroup rwsem,
+bypass the throttle, or return a partial path. A configuration or metadata
+defect can retain a C tail-call adapter, leak a helper or control, omit a
+direct entry, lose complete Fallback or C-only support, or change an ordinary
+export category.
+
+Exit condition: Remove a retained helper only when Rust can own its scheduler,
+signal, reference, rwsem, task-group, policy, proc, security, formatting, or
+export boundary without changing layout, lock scope, publication order,
+thread movement, rollback, final release, concurrency, or external-module ABI.
+The package exits only after all thirteen direct definitions, the complete
+54-helper boundary, and five controls pass every build, focused, failure,
+concurrency, adjacent, startup, strict-frame, ownership, disassembly, ABI,
+negative-gate, lint, documentation, and package gate.
+
 Pending inventory
 -----------------
 

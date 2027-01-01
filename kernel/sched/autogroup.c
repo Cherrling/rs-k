@@ -6,10 +6,15 @@
 
 #include "autogroup.h"
 #include "sched.h"
+#include <linux/sched-autogroup-state-rust.h>
 
 unsigned int __read_mostly sysctl_sched_autogroup_enabled = 1;
 static struct autogroup autogroup_default;
+#ifndef CONFIG_RUST_SCHED_AUTOGROUP_STATE
 static atomic_t autogroup_seq_nr;
+#else
+static unsigned long autogroup_nice_next = INITIAL_JIFFIES;
+#endif
 
 #ifdef CONFIG_SYSCTL
 static const struct ctl_table sched_autogroup_sysctls[] = {
@@ -31,6 +36,316 @@ static void __init sched_autogroup_sysctl_init(void)
 #else /* !CONFIG_SYSCTL: */
 #define sched_autogroup_sysctl_init() do { } while (0)
 #endif /* !CONFIG_SYSCTL */
+
+#ifdef CONFIG_RUST_SCHED_AUTOGROUP_STATE
+
+struct autogroup *rust_helper_sched_autogroup_default(void)
+{
+	return &autogroup_default;
+}
+
+struct task_group *rust_helper_sched_autogroup_root_group(void)
+{
+	return &root_task_group;
+}
+
+struct autogroup *rust_helper_sched_autogroup_alloc(void)
+{
+	struct autogroup *ag;
+
+	ag = kzalloc_obj(*ag);
+	return ag;
+}
+
+void rust_helper_sched_autogroup_free(struct autogroup *ag)
+{
+	kfree(ag);
+}
+
+struct task_group *
+rust_helper_sched_autogroup_autogroup_group(struct autogroup *ag)
+{
+	return ag->tg;
+}
+
+void rust_helper_sched_autogroup_autogroup_set_group(struct autogroup *ag,
+						     struct task_group *tg)
+{
+	ag->tg = tg;
+}
+
+unsigned long rust_helper_sched_autogroup_id(struct autogroup *ag)
+{
+	return ag->id;
+}
+
+void rust_helper_sched_autogroup_set_id(struct autogroup *ag, unsigned long id)
+{
+	ag->id = id;
+}
+
+int rust_helper_sched_autogroup_nice(struct autogroup *ag)
+{
+	return ag->nice;
+}
+
+void rust_helper_sched_autogroup_set_nice(struct autogroup *ag, int nice)
+{
+	ag->nice = nice;
+}
+
+void rust_helper_sched_autogroup_kref_init(struct autogroup *ag)
+{
+	kref_init(&ag->kref);
+}
+
+void rust_helper_sched_autogroup_kref_get(struct autogroup *ag)
+{
+	kref_get(&ag->kref);
+}
+
+bool rust_helper_sched_autogroup_kref_put_dec(struct autogroup *ag)
+{
+	return refcount_dec_and_test(&ag->kref.refcount);
+}
+
+void rust_helper_sched_autogroup_lock_init(struct autogroup *ag)
+{
+	init_rwsem(&ag->lock);
+}
+
+void rust_helper_sched_autogroup_read_lock(struct autogroup *ag)
+{
+	down_read(&ag->lock);
+}
+
+void rust_helper_sched_autogroup_read_unlock(struct autogroup *ag)
+{
+	up_read(&ag->lock);
+}
+
+void rust_helper_sched_autogroup_write_lock(struct autogroup *ag)
+{
+	down_write(&ag->lock);
+}
+
+void rust_helper_sched_autogroup_write_unlock(struct autogroup *ag)
+{
+	up_write(&ag->lock);
+}
+
+bool rust_helper_sched_autogroup_task_lock(struct task_struct *task,
+					   unsigned long *flags)
+{
+	return lock_task_sighand(task, flags);
+}
+
+void rust_helper_sched_autogroup_task_unlock(struct task_struct *task,
+					     unsigned long flags)
+{
+	unlock_task_sighand(task, &flags);
+}
+
+struct task_struct *rust_helper_sched_autogroup_current(void)
+{
+	return current;
+}
+
+struct autogroup *
+rust_helper_sched_autogroup_task_signal_autogroup(struct task_struct *task)
+{
+	return task->signal->autogroup;
+}
+
+void rust_helper_sched_autogroup_task_set_signal_autogroup(
+	struct task_struct *task, struct autogroup *ag)
+{
+	task->signal->autogroup = ag;
+}
+
+struct autogroup *
+rust_helper_sched_autogroup_signal_autogroup(struct signal_struct *signal)
+{
+	return signal->autogroup;
+}
+
+void rust_helper_sched_autogroup_signal_set_autogroup(
+	struct signal_struct *signal, struct autogroup *ag)
+{
+	signal->autogroup = ag;
+}
+
+bool rust_helper_sched_autogroup_task_exiting(struct task_struct *task)
+{
+	return task->flags & PF_EXITING;
+}
+
+struct task_group *
+rust_helper_sched_autogroup_task_autogroup_group(struct task_struct *task)
+{
+	return task->signal->autogroup->tg;
+}
+
+struct task_struct *
+rust_helper_sched_autogroup_next_thread(struct task_struct *task)
+{
+	return next_thread(task);
+}
+
+struct task_group *rust_helper_sched_autogroup_create_group(void)
+{
+	struct task_group *tg = sched_create_group(&root_task_group);
+
+	return IS_ERR(tg) ? NULL : tg;
+}
+
+void rust_helper_sched_autogroup_online_group(struct task_group *tg)
+{
+	sched_online_group(tg, &root_task_group);
+}
+
+void rust_helper_sched_autogroup_attach_rt_resources(struct task_group *tg)
+{
+#ifdef CONFIG_RT_GROUP_SCHED
+	free_rt_sched_group(tg);
+	tg->rt_se = root_task_group.rt_se;
+	tg->rt_rq = root_task_group.rt_rq;
+#else
+	(void)tg;
+#endif
+}
+
+void rust_helper_sched_autogroup_clear_rt_aliases(struct task_group *tg)
+{
+#ifdef CONFIG_RT_GROUP_SCHED
+	tg->rt_se = NULL;
+	tg->rt_rq = NULL;
+#else
+	(void)tg;
+#endif
+}
+
+struct autogroup *
+rust_helper_sched_autogroup_task_group_autogroup(struct task_group *tg)
+{
+	return tg->autogroup;
+}
+
+void rust_helper_sched_autogroup_task_group_set_autogroup(struct task_group *tg,
+							  struct autogroup *ag)
+{
+	tg->autogroup = ag;
+}
+
+void rust_helper_sched_autogroup_release_group(struct task_group *tg)
+{
+	sched_release_group(tg);
+}
+
+void rust_helper_sched_autogroup_destroy_group(struct task_group *tg)
+{
+	sched_destroy_group(tg);
+}
+
+void rust_helper_sched_autogroup_move_task(struct task_struct *task)
+{
+	sched_move_task(task, true);
+}
+
+int rust_helper_sched_autogroup_set_shares(struct task_group *tg,
+					   unsigned long shares)
+{
+	return sched_group_set_shares(tg, shares);
+}
+
+bool rust_helper_sched_autogroup_get_enabled(void)
+{
+	return READ_ONCE(sysctl_sched_autogroup_enabled);
+}
+
+void rust_helper_sched_autogroup_set_enabled_zero(void)
+{
+	WRITE_ONCE(sysctl_sched_autogroup_enabled, 0);
+}
+
+void rust_helper_sched_autogroup_sysctl_init(void)
+{
+	sched_autogroup_sysctl_init();
+}
+
+void rust_helper_sched_autogroup_warn_create(bool allocation_failed)
+{
+	if (printk_ratelimit())
+		printk(KERN_WARNING "sched_autogroup: %s failure.\n",
+		       allocation_failed ? "allocation" : "group creation");
+}
+
+void rust_helper_sched_autogroup_warn_move_lock(void)
+{
+	WARN_ON_ONCE(true);
+}
+
+int rust_helper_sched_autogroup_security_setnice(int nice)
+{
+	return security_task_setnice(current, nice);
+}
+
+bool rust_helper_sched_autogroup_can_nice(int nice)
+{
+	return can_nice(current, nice);
+}
+
+bool rust_helper_sched_autogroup_capable_admin(void)
+{
+	return capable(CAP_SYS_ADMIN);
+}
+
+unsigned long rust_helper_sched_autogroup_jiffies(void)
+{
+	return jiffies;
+}
+
+unsigned long rust_helper_sched_autogroup_hz(void)
+{
+	return HZ;
+}
+
+unsigned long rust_helper_sched_autogroup_rate_next(void)
+{
+	return autogroup_nice_next;
+}
+
+bool rust_helper_sched_autogroup_time_before(unsigned long before,
+					     unsigned long after)
+{
+	return time_before(before, after);
+}
+
+void rust_helper_sched_autogroup_rate_set(unsigned long next)
+{
+	autogroup_nice_next = next;
+}
+
+unsigned long rust_helper_sched_autogroup_shares_for_nice(int nice)
+{
+	unsigned long idx = array_index_nospec(nice + 20, 40);
+
+	return scale_load(sched_prio_to_weight[idx]);
+}
+
+void rust_helper_sched_autogroup_seq_show(struct seq_file *m, unsigned long id,
+					  int nice)
+{
+	seq_printf(m, "/autogroup-%ld nice %d\n", id, nice);
+}
+
+int rust_helper_sched_autogroup_format_path(char *buf, int len,
+					    unsigned long id)
+{
+	return snprintf(buf, len, "%s-%ld", "/autogroup", id);
+}
+
+#else /* !CONFIG_RUST_SCHED_AUTOGROUP_STATE */
 
 void __init autogroup_init(struct task_struct *init_task)
 {
@@ -201,14 +516,12 @@ void sched_autogroup_create_attach(struct task_struct *p)
 	/* Drop extra reference added by autogroup_create(): */
 	autogroup_kref_put(ag);
 }
-EXPORT_SYMBOL(sched_autogroup_create_attach);
 
 /* Cannot be called under siglock. Currently has no users: */
 void sched_autogroup_detach(struct task_struct *p)
 {
 	autogroup_move_group(p, &autogroup_default);
 }
-EXPORT_SYMBOL(sched_autogroup_detach);
 
 void sched_autogroup_fork(struct signal_struct *sig)
 {
@@ -226,7 +539,6 @@ static int __init setup_autogroup(char *str)
 
 	return 1;
 }
-__setup("noautogroup", setup_autogroup);
 
 #ifdef CONFIG_PROC_FS
 
@@ -291,3 +603,48 @@ int autogroup_path(struct task_group *tg, char *buf, int buflen)
 
 	return snprintf(buf, buflen, "%s-%ld", "/autogroup", tg->autogroup->id);
 }
+
+#endif /* !CONFIG_RUST_SCHED_AUTOGROUP_STATE */
+
+#ifdef CONFIG_RUST_SCHED_AUTOGROUP_STATE
+extern int __init setup_autogroup(char *str);
+#endif
+
+__setup("noautogroup", setup_autogroup);
+
+/* Export metadata remains in C so both implementations retain exact classes. */
+EXPORT_SYMBOL(sched_autogroup_create_attach);
+EXPORT_SYMBOL(sched_autogroup_detach);
+
+#ifdef CONFIG_SCHED_AUTOGROUP_STATE_KUNIT_TEST
+
+void sched_autogroup_test_set_enabled(bool enabled)
+{
+	WRITE_ONCE(sysctl_sched_autogroup_enabled, enabled ? 1 : 0);
+}
+
+struct task_group *
+sched_autogroup_test_current_task_group(struct task_struct *task)
+{
+	return task_group(task);
+}
+
+struct task_group *sched_autogroup_test_root_task_group(void)
+{
+	return &root_task_group;
+}
+
+struct task_group *
+sched_autogroup_test_signal_task_group(struct signal_struct *signal)
+{
+	return signal->autogroup ? signal->autogroup->tg : NULL;
+}
+
+#ifdef CONFIG_RUST_SCHED_AUTOGROUP_STATE
+void sched_autogroup_test_reset_rate(void)
+{
+	autogroup_nice_next = jiffies;
+}
+#endif
+
+#endif /* CONFIG_SCHED_AUTOGROUP_STATE_KUNIT_TEST */

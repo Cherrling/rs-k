@@ -2066,6 +2066,129 @@ implementations remain; and all build, focused, failure, concurrency,
 adjacent, startup, strict-frame, object, disassembly, external-module ABI,
 seven negative-gate, lint, documentation, and package gates pass.
 
+Native scheduler autogroup state
+--------------------------------
+
+:doc:`native-wave8-sched-autogroup-state` directly defines thirteen scheduler
+autogroup production entries in Rust. Rust owns creation, publication and
+thread movement, selection, signal reference transfer, final destruction,
+the boot switch, nice transaction and rollback, reference-pinned display and
+path formatting. C retains the shared layouts, reference and rwsem
+primitives, signal and scheduler locks, frozen task-group operations, policy,
+security, proc, formatting, RCU free, export metadata, and complete Fallback
+and C-only implementations.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - Autogroup, task-group, signal, task, ``kref``, and rwsem layouts
+     - C ``struct autogroup`` plus scheduler, signal, and task layouts;
+       field and link projection helpers in ``kernel/sched/autogroup.c``
+     - These objects cross scheduler, fork, exit, proc, autogroup, and
+       external-module users. Their pointer links and reference/lock fields
+       are shared layout ABI. Rust owns transitions and projects fields only
+       through narrow helpers.
+     - task/signal layout ABI probes, ownership audit, disassembly, strict
+       frames, KASAN/KCSAN/RT builds, and real lifecycle cases.
+   * - Autogroup reference ownership and final-destroy decision
+     - Retained ``kref`` get/decrement helpers; Rust acquire, transfer, and
+       drop transaction; frozen scheduler RCU free callback
+     - A signal owns one reference, construction and temporary reads own
+       independent references, and the final decrement decides destruction.
+       C executes the atomic operation and the frozen scheduler release/RCU
+       path; Rust owns when each operation is permitted and ordered.
+     - reference-state case, signal fork/exit transfer, delayed free case,
+       failure rollback, SMP4 workers, disassembly, and ownership audit.
+   * - Signal-handler locking and whole-thread-group publication
+     - Retained ``lock_task_sighand()``, unlock, next-thread, signal-pointer,
+       frozen ``sched_move_task()``, and warning helpers
+     - The signal lock makes the signal pointer and locked thread list stable.
+       The frozen scheduler owns task/runqueue locks and each movement. Rust
+       owns acquisition scope, replacement-reference acquisition before
+       publication, complete traversal, old-pointer restoration, reverse
+       movement, and the unlock/drop order.
+     - create/attach/detach/fork cases, injected publication and thread-move
+       failures with retry, four-worker resolution, PREEMPT_RT lockdep, and
+       linked disassembly order checks.
+   * - Frozen scheduler task-group lifecycle and RT aliases
+     - Retained create, online, RT attach/clear, release, destroy, move, and
+       shares-update helpers in ``kernel/sched/autogroup.c``
+     - Task-group allocation, hierarchy registration, runqueue state, RT
+       resources, delayed RCU destroy, and shares transactions remain in C
+       scheduler state machines. Rust owns call order, rollback, and which
+       retained operation applies to each lifecycle edge.
+     - allocation/group failures, nice shares rollback, destroy cases,
+       RT-group and PREEMPT_RT builds, adjacent scheduler suites, ownership,
+       and disassembly.
+   * - Global policy, throttle timestamp, identity, and proc visibility
+     - Retained READ_ONCE/WRITE_ONCE policy helpers, C throttle storage,
+       Rust atomic id, security/capability/time helpers, and seq formatting
+     - Policy and timestamp are shared mutable scheduler/proc state, while
+       security and capability decisions retain established kernel ABIs.
+       Rust owns id allocation, authorization flow, rate-limit decisions,
+       timestamp publication, write/read lock scope, and displayed fields.
+     - selection and boot-switch cases, nice rollback, authorization paths,
+       display/path cases, external ABI, KCSAN, and error recovery.
+   * - Complete inverse implementation, C-only path, disabled branch, and
+       export metadata
+     - Guarded C bodies in ``kernel/sched/autogroup.c`` and fallback
+       selector in ``kernel/sched/autogroup.h``; C export records in
+       ``kernel/sched/autogroup.c``
+     - Disabling the Rust state retains the original C state machine; C-only
+       also disables Rust. Disabling ``SCHED_AUTOGROUP`` retains the no-op
+       inline path. Two entries remain ordinary exports while eleven entries,
+       54 helpers, and five controls remain private.
+     - Fallback/C-only/test builds, object and symbol ownership, symvers,
+       wrong-export and helper negative gates, external-module probes, and
+       deliberate no-autogroup build.
+   * - Native KUnit fixtures, five fault points, observation controls, and
+       four-worker concurrency
+     - Task-owned C fixture and C seams in
+       ``lib/tests/test_sched_autogroup_state.c``; five Native-only Rust
+       controls and private counters
+     - Failure injection spans allocation, group creation, pre-publication
+       attach, published thread movement, and nice shares. It must not enter
+       Production, formal RT, inverse non-test builds, or C-only. Four
+       isolated kernel threads perform eight real cycles each at SMP4.
+     - public lifecycle, reference, selection, nice, failure rollback and
+       retry, SMP1/SMP4, exact selectors, controls, KCSAN/KASAN, and object
+       presence audit.
+   * - Adjacent scheduler and exit behavior
+     - Frozen production suites for signal copy, task exit, cgroup exit,
+       task-group exit sync, utilization clamp, and CFS bandwidth
+     - This package changes signal ownership and scheduler movement used by
+       fork, exit, group-sync, and fair-task paths. The adjacent matrix keeps
+       the established suites and their dependencies active in Native,
+       Fallback, C-only, KASAN, and real PREEMPT_RT builds.
+     - 60 accepted SMP1/SMP4 starts over five roles and six suites, including
+       ordinary and RT lockdep runs. A task-exit observation race found at
+       SMP1 was corrected only in its KUnit test by separate support commits.
+
+Risk: A reference or publication defect can expose or destroy an autogroup at
+the wrong time, leave a rolled-back thread in the new group, move threads in
+the wrong order, release the old reference before publication is stable, lose
+RT aliases, or free before the frozen scheduler RCU callback. A nice/display
+defect can omit the autogroup lock scope, bypass throttling, publish shares
+without nice state, leak a reference, or return a partial path. A
+configuration or metadata defect can retain a C tail-call adapter, omit a
+direct entry, leak a helper or control, lose Fallback or C-only support, or
+change an ordinary export category.
+
+Exit condition: Remove a retained row only when Rust can own its named layout,
+signal or scheduler lock, reference primitive, thread traversal, frozen
+task-group operation, policy/security/proc boundary, formatting, RCU free
+execution, or export metadata without changing lifetime, lock scope,
+publication order, movement, rollback, concurrency, or external-module ABI.
+The package exits only when all thirteen entries are direct Rust definitions,
+C retains exactly 54 narrow helpers, complete Fallback and C-only paths remain,
+all direct and inverse roles pass their focused and adjacent checks, and every
+build, ABI, object, disassembly, strict-frame, negative-gate, lint,
+documentation, and package gate passes.
+
 Native sparse IRQ descriptor reference state
 --------------------------------------------
 
