@@ -2898,15 +2898,20 @@ and every other scheduler sysctl table remains C-owned.
        metadata, and focused fault/observation seam
      - Guarded original callback bodies in ``kernel/sched/rt.c``; 18 helpers
        and seven Rust controls; four KUnit-only direct-table bridge controls;
-       existing unexported symbol metadata
+       test-only global and RT-group snapshot/restore fixtures; existing
+       unexported symbol metadata
      - Disabling Rust must execute the complete accepted C callbacks, and
        C-only must build them without Rust. With ``SYSCTL=n`` the table,
        callbacks, helpers, and controls must all be absent. Fault selection is
        scoped to the exact test-owned ``ctl_table *``; the bridge resolves
        callbacks through the real table and does not replace either entry.
+       The RT-group fixture prepares a legal root budget only when RT group
+       scheduling is active and restores it after restoring the global
+       fields.
      - Fallback/C-only/KASAN focused runs and body equality, ``no-sysctl``
-       symbols, four-worker and seven-failure cases, control leakage,
-       symvers, GPL/proprietary probes, and export/helper/direct/fallback/
+       symbols, four-worker and seven-failure cases, RT-group and
+       autogroup combined fixtures, control leakage, symvers,
+       GPL/proprietary probes, and export/helper/direct/fallback/
        malformed-record negative gates.
 
 Risk: An incorrect proc ABI or min/max forwarding decision can admit an

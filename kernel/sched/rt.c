@@ -3451,6 +3451,13 @@ void sched_rt_sysctl_state_test_snapshot(
 	state->rt_runtime = sysctl_sched_rt_runtime;
 	state->rr_sysctl_ms = sysctl_sched_rr_timeslice;
 	state->rr_timeslice = sched_rr_timeslice;
+#ifdef CONFIG_RT_GROUP_SCHED
+	state->rt_group_enabled = rt_group_sched_enabled();
+	state->rt_group_runtime_us =
+		state->rt_group_enabled ?
+			sched_group_rt_runtime(&root_task_group) :
+			-1;
+#endif
 }
 
 void sched_rt_sysctl_state_test_restore(
@@ -3460,6 +3467,15 @@ void sched_rt_sysctl_state_test_restore(
 	sysctl_sched_rt_runtime = state->rt_runtime;
 	sysctl_sched_rr_timeslice = state->rr_sysctl_ms;
 	sched_rr_timeslice = state->rr_timeslice;
+#ifdef CONFIG_RT_GROUP_SCHED
+	if (state->rt_group_enabled) {
+		int ret;
+
+		ret = sched_group_set_rt_runtime(&root_task_group,
+						 state->rt_group_runtime_us);
+		WARN_ON_ONCE(ret);
+	}
+#endif
 }
 #endif /* CONFIG_SCHED_RT_SYSCTL_STATE_KUNIT_TEST */
 #endif /* CONFIG_SYSCTL */

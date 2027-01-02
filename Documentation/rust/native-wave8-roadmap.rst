@@ -591,6 +591,17 @@ four test bridge controls, and seven Native controls. Both callbacks, all
 helpers, and all controls remain unexported. The other scheduler sysctl tables
 remain unchanged C-owned state. The package is complete.
 
+The Stage E integration exposed a precondition shared by RT group scheduling
+and autogroup: while the root task group held its default 100% RT budget, the
+validation case could not write a 500000-microsecond global runtime. The E6 C
+fallback and an E1 C-autogroup control reproduced the same ``-EINVAL``, while
+the independent ``SCHED_AUTOGROUP=n`` matrix passed. The Stage E gate commit
+therefore adjusts only the E6 focused test fixture to prepare and restore the
+root task-group budget when RT group scheduling is active. Production
+callbacks, helpers, fallback bodies, and export classes are unchanged.
+
+The integrated Stage E gate is recorded in :doc:`native-wave8-stage-e`.
+
 Stage F: memory mappings, pages, and caches
 -------------------------------------------
 
@@ -841,5 +852,5 @@ the E2 replacement ``sched-priority-change-state``, and the E3 replacement
 ``sched-wait-statistics-state`` are complete. The E6 fixed
 ``sched-sysctl-state`` candidate was rejected and the accepted replacement
 ``sched-rt-sysctl-state`` is complete. All six Stage E packages are complete;
-the integrated Stage E gate is pending. The optional sequence is pending.
+the integrated Stage E gate is complete. The optional sequence is pending.
 The first planned optional package is ``dmabuf-buffer-lifecycle-state``.

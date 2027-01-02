@@ -18878,7 +18878,13 @@ Native scheduler RT and RR sysctl callback state
   consumption, unlock, and clean retry. Four direct roles run all six cases;
   three inverse roles run the four public cases. SMP1 skips only the
   four-worker case. The test bridge invokes the selected callback through the
-  actual static table entry and is not a production wrapper.
+  actual static table entry and is not a production wrapper. When RT group
+  scheduling is active, the rollback fixture temporarily lowers the root
+  task-group runtime to match the 500000-microsecond global sysctl input and
+  restores the original budget on cleanup. Complete C callback and C
+  autogroup controls reproduced the initial combined-configuration
+  ``-EINVAL``, proving that the correction changes only the test
+  precondition.
 
   Adjacent suites consume the RT-group constraints and RT timeslice, deadline
   bandwidth validation/distribution, and deadline admission paths.

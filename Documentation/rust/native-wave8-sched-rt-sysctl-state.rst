@@ -214,8 +214,13 @@ Focused KUnit
 The C suite is registered as ``sched-rt-sysctl-state``. Its test bridge looks
 up the actual static ``sched_rt_sysctls[]`` entry by callback role and invokes
 its selected ``proc_handler`` directly. Snapshot and restore controls own the
-three persisted fields and the internal RR timeslice across every case. The
-bridge is compiled only for the focused test option and contains no
+three persisted fields and the internal RR timeslice across every case. When
+RT group scheduling is active, the validation-rollback fixture also snapshots
+the root task group's runtime, lowers it to 500000 microseconds before the
+first global write, and restores the original budget after restoring the
+global fields. This establishes a legal RT hierarchy for the same
+period-below-runtime rollback test without disabling RT validation. The bridge
+and fixture are compiled only for the focused test option and contain no
 production wrapper or alternate implementation.
 
 Exact focused selectors are:
@@ -251,6 +256,18 @@ Native, KASAN Native, KCSAN, and PREEMPT_RT with lockdep run all six cases.
 Fallback-test, C-only-test, and KASAN-test run the four public cases through
 the selected C implementation. SMP1 skips only the four-worker case. Direct
 and inverse roles record both SMP1 and SMP4 starts.
+
+Stage E integration initially ran the suite with both
+``CONFIG_RT_GROUP_SCHED=y`` and ``CONFIG_SCHED_AUTOGROUP=y``. The fixture's
+first write of 500000 to ``sched_rt_runtime_us`` then failed with
+``-EINVAL`` because the root task-group budget still represented 100% of the
+period. The complete C callback and a control with the C autogroup
+implementation reproduced that result, while the independent
+``SCHED_AUTOGROUP=n`` RT-adjacent role passed. The failure was therefore a
+fixture precondition in the combined configuration, not a Rust production
+regression. The root-budget preparation above makes the same rollback and
+retry assertions valid in both configurations; production callbacks and
+helpers are unchanged.
 
 Adjacent and startup verification
 ---------------------------------

@@ -20,6 +20,10 @@ struct sched_rt_sysctl_test_state {
 	int rt_runtime;
 	int rr_sysctl_ms;
 	int rr_timeslice;
+#ifdef CONFIG_RT_GROUP_SCHED
+	bool rt_group_enabled;
+	long rt_group_runtime_us;
+#endif
 };
 
 int sched_rt_sysctl_state_test_call(int call, int write, void *buffer,
@@ -29,6 +33,12 @@ void sched_rt_sysctl_state_test_snapshot(
 	struct sched_rt_sysctl_test_state *state);
 void sched_rt_sysctl_state_test_restore(
 	const struct sched_rt_sysctl_test_state *state);
+
+#ifdef CONFIG_RT_GROUP_SCHED
+struct task_group;
+int sched_group_set_rt_runtime(struct task_group *tg, long rt_runtime_us);
+long sched_group_rt_runtime(struct task_group *tg);
+#endif
 
 #endif /* CONFIG_SCHED_RT_SYSCTL_STATE_KUNIT_TEST */
 

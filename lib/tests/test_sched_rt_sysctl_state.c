@@ -7,6 +7,7 @@
 #include <linux/kernel.h>
 #include <linux/kthread.h>
 #include <linux/sched.h>
+#include <linux/sched/autogroup.h>
 #include <linux/sched-rt-sysctl-state-rust.h>
 #include <linux/slab.h>
 #include <linux/sprintf.h>
@@ -139,7 +140,17 @@ static void sched_rt_sysctl_test_validation_rollback(struct kunit *test)
 {
 	struct sched_rt_sysctl_test_state before, after;
 
+#ifdef CONFIG_RT_GROUP_SCHED
+	struct sched_rt_sysctl_test_state *state;
+
+	state = sched_rt_sysctl_test_guard(test);
+	if (state->rt_group_enabled)
+		KUNIT_ASSERT_EQ(test, 0,
+				sched_group_set_rt_runtime(&root_task_group,
+							   500000));
+#else
 	sched_rt_sysctl_test_guard(test);
+#endif
 
 	KUNIT_ASSERT_EQ(test, 0,
 			sched_rt_sysctl_write_int(
