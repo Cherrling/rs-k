@@ -3,7 +3,201 @@
  * /proc/schedstat implementation
  */
 #include "sched.h"
+#include <linux/sched-wait-statistics-state-rust.h>
 
+#ifdef CONFIG_RUST_SCHED_WAIT_STATISTICS_STATE
+u64 rust_helper_sched_wait_stats_rq_clock(struct rq *rq)
+{
+	return rq_clock(rq);
+}
+
+bool rust_helper_sched_wait_stats_task_on_rq_migrating(
+	const struct task_struct *task)
+{
+	return task_on_rq_migrating((struct task_struct *)task);
+}
+
+bool rust_helper_sched_wait_stats_task_in_iowait(const struct task_struct *task)
+{
+	return task->in_iowait;
+}
+
+u64 rust_helper_sched_wait_stats_get_wait_start(
+	const struct sched_statistics *stats)
+{
+	return stats->wait_start;
+}
+
+void rust_helper_sched_wait_stats_set_wait_start(struct sched_statistics *stats,
+						 u64 value)
+{
+	stats->wait_start = value;
+}
+
+u64 rust_helper_sched_wait_stats_get_wait_max(
+	const struct sched_statistics *stats)
+{
+	return stats->wait_max;
+}
+
+void rust_helper_sched_wait_stats_set_wait_max(struct sched_statistics *stats,
+					       u64 value)
+{
+	stats->wait_max = value;
+}
+
+u64 rust_helper_sched_wait_stats_get_wait_count(
+	const struct sched_statistics *stats)
+{
+	return stats->wait_count;
+}
+
+void rust_helper_sched_wait_stats_set_wait_count(struct sched_statistics *stats,
+						 u64 value)
+{
+	stats->wait_count = value;
+}
+
+u64 rust_helper_sched_wait_stats_get_wait_sum(
+	const struct sched_statistics *stats)
+{
+	return stats->wait_sum;
+}
+
+void rust_helper_sched_wait_stats_set_wait_sum(struct sched_statistics *stats,
+					       u64 value)
+{
+	stats->wait_sum = value;
+}
+
+u64 rust_helper_sched_wait_stats_get_sleep_start(
+	const struct sched_statistics *stats)
+{
+	return stats->sleep_start;
+}
+
+void rust_helper_sched_wait_stats_set_sleep_start(
+	struct sched_statistics *stats, u64 value)
+{
+	stats->sleep_start = value;
+}
+
+u64 rust_helper_sched_wait_stats_get_sleep_max(
+	const struct sched_statistics *stats)
+{
+	return stats->sleep_max;
+}
+
+void rust_helper_sched_wait_stats_set_sleep_max(struct sched_statistics *stats,
+						u64 value)
+{
+	stats->sleep_max = value;
+}
+
+s64 rust_helper_sched_wait_stats_get_sleep_runtime(
+	const struct sched_statistics *stats)
+{
+	return stats->sum_sleep_runtime;
+}
+
+void rust_helper_sched_wait_stats_set_sleep_runtime(
+	struct sched_statistics *stats, s64 value)
+{
+	stats->sum_sleep_runtime = value;
+}
+
+u64 rust_helper_sched_wait_stats_get_block_start(
+	const struct sched_statistics *stats)
+{
+	return stats->block_start;
+}
+
+void rust_helper_sched_wait_stats_set_block_start(
+	struct sched_statistics *stats, u64 value)
+{
+	stats->block_start = value;
+}
+
+u64 rust_helper_sched_wait_stats_get_block_max(
+	const struct sched_statistics *stats)
+{
+	return stats->block_max;
+}
+
+void rust_helper_sched_wait_stats_set_block_max(struct sched_statistics *stats,
+						u64 value)
+{
+	stats->block_max = value;
+}
+
+s64 rust_helper_sched_wait_stats_get_block_runtime(
+	const struct sched_statistics *stats)
+{
+	return stats->sum_block_runtime;
+}
+
+void rust_helper_sched_wait_stats_set_block_runtime(
+	struct sched_statistics *stats, s64 value)
+{
+	stats->sum_block_runtime = value;
+}
+
+u64 rust_helper_sched_wait_stats_get_iowait_sum(
+	const struct sched_statistics *stats)
+{
+	return stats->iowait_sum;
+}
+
+void rust_helper_sched_wait_stats_set_iowait_sum(struct sched_statistics *stats,
+						 u64 value)
+{
+	stats->iowait_sum = value;
+}
+
+u64 rust_helper_sched_wait_stats_get_iowait_count(
+	const struct sched_statistics *stats)
+{
+	return stats->iowait_count;
+}
+
+void rust_helper_sched_wait_stats_set_iowait_count(
+	struct sched_statistics *stats, u64 value)
+{
+	stats->iowait_count = value;
+}
+
+void rust_helper_sched_wait_stats_trace_wait(struct task_struct *task,
+					     u64 delta)
+{
+	trace_sched_stat_wait(task, delta);
+}
+
+void rust_helper_sched_wait_stats_trace_sleep(struct task_struct *task,
+					      u64 delta)
+{
+	trace_sched_stat_sleep(task, delta);
+}
+
+void rust_helper_sched_wait_stats_trace_iowait(struct task_struct *task,
+					       u64 delta)
+{
+	trace_sched_stat_iowait(task, delta);
+}
+
+void rust_helper_sched_wait_stats_trace_blocked(struct task_struct *task,
+						u64 delta)
+{
+	trace_sched_stat_blocked(task, delta);
+}
+
+void rust_helper_sched_wait_stats_account_latency(struct task_struct *task,
+						  int usecs, bool sleep)
+{
+	account_scheduler_latency(task, usecs, sleep);
+}
+#endif /* CONFIG_RUST_SCHED_WAIT_STATISTICS_STATE */
+
+#ifndef CONFIG_RUST_SCHED_WAIT_STATISTICS_STATE
 void __update_stats_wait_start(struct rq *rq, struct task_struct *p,
 			       struct sched_statistics *stats)
 {
@@ -97,6 +291,44 @@ void __update_stats_enqueue_sleeper(struct rq *rq, struct task_struct *p,
 		}
 	}
 }
+#endif /* !CONFIG_RUST_SCHED_WAIT_STATISTICS_STATE */
+
+#ifdef CONFIG_SCHED_WAIT_STATISTICS_STATE_KUNIT_TEST
+u64 sched_wait_statistics_state_test_call(unsigned int call,
+					  struct task_struct *task,
+					  struct sched_statistics *stats)
+{
+	struct rq_flags rf;
+	unsigned long flags;
+	struct rq *rq;
+	u64 clock;
+
+	preempt_disable();
+	local_irq_save(flags);
+	rq = cpu_rq(smp_processor_id());
+	rq_lock(rq, &rf);
+	update_rq_clock(rq);
+	clock = rq_clock(rq);
+
+	switch (call) {
+	case RUST_SCHED_WAIT_STATS_CALL_WAIT_START:
+		__update_stats_wait_start(rq, task, stats);
+		break;
+	case RUST_SCHED_WAIT_STATS_CALL_WAIT_END:
+		__update_stats_wait_end(rq, task, stats);
+		break;
+	case RUST_SCHED_WAIT_STATS_CALL_ENQUEUE_SLEEPER:
+		__update_stats_enqueue_sleeper(rq, task, stats);
+		break;
+	}
+
+	rq_unlock(rq, &rf);
+	local_irq_restore(flags);
+	preempt_enable();
+
+	return clock;
+}
+#endif
 
 /*
  * Current schedstat API version.

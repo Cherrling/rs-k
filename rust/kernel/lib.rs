@@ -768,6 +768,8 @@ mod sched_priority_change;
 mod sched_affinity_change;
 #[cfg(CONFIG_RUST_SCHED_PROXY_EXEC_STATE)]
 mod sched_proxy_exec_state;
+#[cfg(CONFIG_RUST_SCHED_WAIT_STATISTICS_STATE)]
+mod sched_wait_statistics_state;
 #[cfg(CONFIG_RUST_SCHED_PELT_STATE)]
 mod sched_pelt_state;
 #[cfg(CONFIG_RUST_SCHED_IDLE_STATE)]

@@ -24901,6 +24901,7 @@ F:	Documentation/rust/native-wave8-sched-affinity-change-state.rst
 F:	Documentation/rust/native-wave8-sched-autogroup-state.rst
 F:	Documentation/rust/native-wave8-sched-priority-change-state.rst
 F:	Documentation/rust/native-wave8-sched-proxy-exec-state.rst
+F:	Documentation/rust/native-wave8-sched-wait-statistics-state.rst
 F:	Documentation/rust/native-wave8-stage-a.rst
 F:	Documentation/rust/native-wave8-stage-b.rst
 F:	Documentation/rust/native-wave8-stage-c.rst

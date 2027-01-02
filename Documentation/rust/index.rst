@@ -267,6 +267,7 @@ more details.
     native-wave8-sched-autogroup-state
     native-wave8-sched-priority-change-state
     native-wave8-sched-proxy-exec-state
+    native-wave8-sched-wait-statistics-state
     native-wave7-boundary-inventory
     native-wave7-brk-entry-state
     native-wave7-mmap-entry-state

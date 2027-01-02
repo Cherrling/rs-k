@@ -5566,6 +5566,20 @@ rust_unexported_symbols += \
 	rust_sched_proxy_test_ownerless_plan \
 	rust_sched_proxy_test_edge_plan
 
+# Keep the scheduler wait-statistics production entries and KUnit controls
+# internal.
+rust_unexported_symbols += \
+	__update_stats_wait_start \
+	__update_stats_wait_end \
+	__update_stats_enqueue_sleeper \
+	rust_sched_wait_stats_test_reset \
+	rust_sched_wait_stats_test_count \
+	rust_sched_wait_stats_test_failure_count \
+	rust_sched_wait_stats_test_fail_next \
+	rust_sched_wait_stats_test_last_stage \
+	rust_sched_wait_stats_test_should_fail \
+	rust_sched_wait_stats_test_last_failure
+
 # Keep the native scheduler NOHZ CPU wake entry and KUnit controls internal.
 rust_unexported_symbols += \
 	wake_up_nohz_cpu \

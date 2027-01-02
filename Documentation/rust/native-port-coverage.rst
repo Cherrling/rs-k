@@ -18705,6 +18705,128 @@ implementations remain, and every build, focused, failure, concurrency,
 adjacent, startup, strict-frame, ownership, disassembly, external-module ABI,
 negative-gate, lint, documentation, and package check passes.
 
+Native scheduler wait-statistics update state
+---------------------------------------------
+
+Status: ``migrated``.
+
+Evidence: :doc:`native-wave8-sched-wait-statistics-state`.
+
+Rust directly defines the three production entries
+``__update_stats_wait_start()``, ``__update_stats_wait_end()``, and
+``__update_stats_enqueue_sleeper()`` in
+``rust/kernel/sched_wait_statistics_state.rs``. They remain unexported. Rust
+owns runqueue-clock
+sampling, prior wait-stamp rebase, unsigned wait and interval deltas,
+signed-negative clamping, strict maximum comparisons, modulo count and sum
+updates, timestamp clearing, migrating-task rebasing, null-task handling,
+task predicate branches, tracepoint order, latency accounting order,
+injected-failure rollback, and the final statistics state.
+
+The pre-change audit rejected the fixed ``sched-statistics-state`` candidate
+because it combined the update protocol with the ``/proc/schedstat`` sequence
+callback, RCU domain traversal, procfs registration, schedstats static-key
+and sysctl policy, boot parsing, ``sched_info_*`` inline state,
+scheduler-class timestamp initialization, and SysRq reset. Those paths have
+independent configurations, lifetimes, and callback ABIs. The accepted
+replacement leaves them unchanged in C.
+
+C retains the runqueue, task, and scheduler-statistics layouts; the cached
+runqueue clock; task migration and I/O-wait observations; four generated
+scheduler tracepoint callbacks; latencytop enablement and scheduler-latency
+accounting; caller-owned pointer lifetimes; complete Fallback and C-only
+implementations; and export metadata. The package retains exactly 32 narrow
+helpers with the prefix ``rust_helper_sched_wait_stats_``: 24 field get/set
+projections, one runqueue clock sample, two task predicates, four tracepoint
+publications, and one latency helper. Rust owns every arithmetic, comparison,
+branch, and ordering decision; no helper defines or transfers to a selected
+entry.
+
+``CONFIG_RUST_SCHED_WAIT_STATISTICS_STATE`` depends on ``RUST`` and
+``SCHEDSTATS`` and defaults to enabled.
+``CONFIG_SCHED_WAIT_STATISTICS_STATE_KUNIT_TEST`` depends on ``KUNIT=y`` and
+``SCHEDSTATS`` and defaults to ``KUNIT_ALL_TESTS``. Native, KASAN Native,
+KCSAN, PREEMPT_RT with lockdep, Production, Native adjacent, and
+PREEMPT_RT adjacent roles compile the direct Rust entries and all 32 C
+helpers. Native, KASAN Native, KCSAN, and PREEMPT_RT compile seven focused
+Rust controls. Fallback, C-only, KASAN fallback, Fallback-test, C-only-test,
+and KASAN-test contain no Rust entry, helper, or Native control. The
+``no-schedstats`` role disables ``SCHEDSTATS`` and defines no package symbol
+in either C or Rust.
+
+The three original C bodies already had global linkage. In Fallback and
+C-only builds their complete source bodies and linked machine code are
+byte-identical to the E4 baseline. Fallback-test, C-only-test, and
+KASAN-test execute the same public focused cases through the complete C
+implementation. The KUnit-only C test wrapper locks the real local runqueue
+and calls the selected production owner; it is not a public entry or a
+tail-call adapter.
+
+Focused cases cover wait-start null and present paths, wait-end normal and
+migrating paths, maximum, count, sum, and clear state, sleep-only,
+block-only, both-stamp, negative clamp, I/O-wait, trace and latency order,
+four-worker SMP4 concurrency, stage order, and one-shot failure rollback with
+clean retry. The matrix accepts all 14 SMP1/SMP4 starts, 72 selected case
+instances, 65 effective passes, and seven expected SMP1 four-worker skips,
+with no failure, leak, lockdep, KASAN, or KCSAN diagnostic. Precise selectors
+accept 43 independent starts and 72 selected instances without truncation or
+retry. An initial RT full-suite attempt exposed that the unscoped one-shot
+failure control could be consumed by an unrelated concurrent scheduler
+statistics update; the focused control now matches the exact test-owned
+statistics pointer, and twelve repeated RT SMP4 full-suite boots pass all six
+cases.
+
+Adjacent suites cover ``sched_fair_enqueue``, ``sched_fair_dequeue``,
+``sched_fair_runtime``, ``sched_fair_tick``, and ``sched_rt_place_pick``.
+Five direct, inverse, and PREEMPT_RT adjacent roles accept all 50 SMP1/SMP4
+starts. Ten startup-only frames reach only the expected missing-root panic.
+The strict-frame pass and the post-lint object comparison both restore all 33
+archived C, Rust, and focused-test objects byte-identically.
+
+All three entries, 32 helpers, and seven controls remain unexported. There is
+no new ordinary, GPL-only, namespace, or symbol-version export. The stable
+ordinary ``set_user_nice`` probe succeeds for both licenses in all four formal
+builds; the independent GPL-only ``set_cpus_allowed_ptr`` probe remains
+restricted; the existing unexported ``force_schedstat_enabled`` remains
+unavailable to external modules. Fifty-six GPL and proprietary probes cover
+stable ordinary and GPL classes, existing internal rejection, production
+entry rejection, every helper and control, and public task and statistics
+layout compilation.
+
+Validation also requires direct Rust global ownership, absence of entry
+definitions from direct C objects and inverse Rust objects, complete Fallback
+and C-only C bodies, exact helper count and prefix, no helper transfer, and
+the full arithmetic, branch, and helper-call graphs in linked disassembly of
+the seven direct roles. Fourteen ``LLVM=1 W=1`` builds, Native and Production
+Clippy and rustdoc, Rustfmt on the new file, changed-hunk formatting, strict
+checkpatch, diff checks, commit-email checks, and focused Sphinx with fatal
+warnings pass. Seven negative gates reject wrong export, helper count and
+prefix, missing Fallback C, missing Native Rust, Fallback Rust leakage, and
+malformed record.
+
+Risk: An incorrect layout, signedness, wrapping rule, or clock sample can
+mis-account wait and sleep runtime, lose a strict maximum, or break migrating
+wait rebasing. A wrong branch can skip a tracepoint, trace a null task,
+misclassify I/O wait, account latency twice, bypass latencytop enablement, or
+credit sleep runtime as block runtime. A rollback defect can leave a
+timestamp, maximum, count, or sum visible after an injection and make retry
+diverge from the accepted state machine. A metadata or fallback defect can
+expose an internal symbol, omit a complete C body, or leak Rust into
+``SCHEDSTATS=n``. An unscoped test observation seam can let unrelated
+scheduler traffic consume a focused injection or disturb stage counters.
+
+Exit condition: Remove a retained helper only when Rust can own its named
+statistics field layout, cached runqueue clock, task migration or I/O-wait
+encoding, generated tracepoint callback ABI, latencytop gate and accounting,
+or caller-backed lifetime without changing arithmetic, observation points,
+publication order, rollback, concurrency, configuration isolation, or
+external-module ABI. The package exits only when all three entries are direct
+Rust definitions, C retains exactly 32 narrow helpers, complete Fallback and
+C-only implementations remain, and every build, focused, failure,
+concurrency, adjacent, startup, strict-frame, ownership, disassembly,
+external-module ABI, negative-gate, lint, documentation, and package check
+passes.
+
 Pending inventory
 -----------------
 

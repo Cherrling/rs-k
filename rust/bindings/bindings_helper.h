@@ -391,6 +391,7 @@
 #include <linux/sched-autogroup-state-rust.h>
 #include <linux/sched-affinity-change-state-rust.h>
 #include <linux/sched-proxy-exec-state-rust.h>
+#include <linux/sched-wait-statistics-state-rust.h>
 #include <linux/sched-priority-change-state-rust.h>
 #include <linux/sched-numa-balance-state-rust.h>
 #include <linux/sched-psi-state-rust.h>

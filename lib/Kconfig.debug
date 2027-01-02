@@ -3478,6 +3478,21 @@ config SCHED_PROXY_EXEC_STATE_KUNIT_TEST
 
 	  If unsure, say N.
 
+config SCHED_WAIT_STATISTICS_STATE_KUNIT_TEST
+	bool "KUnit test for scheduler wait-statistics state" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y && SCHEDSTATS
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit tests for scheduler wait-start, wait-end,
+	  sleep, block, and I/O-wait statistics publication, failure
+	  rollback, stage order, and four-worker concurrency.
+
+	  Native tests exercise the direct Rust implementation and its
+	  observation controls. The public cases also run against the
+	  complete C implementation.
+
+	  If unsure, say N.
+
 config SCHED_PELT_STATE_KUNIT_TEST
 	bool "KUnit test for scheduler PELT state" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y

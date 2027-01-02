@@ -2670,6 +2670,142 @@ Fallback and C-only implementations remain, all direct and inverse roles pass
 focused and adjacent checks, and every build, ABI, object, disassembly,
 strict-frame, negative-gate, lint, documentation, and package gate passes.
 
+Native scheduler wait-statistics state
+--------------------------------------
+
+:doc:`native-wave8-sched-wait-statistics-state` directly defines the three
+scheduler wait, wait-end, and sleeper statistics production entries in Rust.
+Rust owns clock sampling, wait-stamp rebasing, unsigned deltas,
+signed-negative clamping, strict maxima, count and sum updates, timestamp
+clears, migrating-task short circuit, task predicate branches, tracepoint
+decisions, latencytop decisions, failure rollback, and final statistics
+state. The entries remain unexported, and the complete original C bodies
+remain available for Fallback and C-only builds.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - Runqueue, task, and ``sched_statistics`` layouts with statistics field
+       projections and commits
+     - C owns ``struct rq``, ``struct task_struct``, and
+       ``struct sched_statistics``; 24 named get and set helpers in
+       ``kernel/sched/stats.c`` perform only one field access each
+     - The statistics layout varies across scheduler configurations and is
+       shared by task and CFS-group entities. The signedness and width of wait,
+       sleep, block, and I/O-wait fields are part of that C layout. Rust owns
+       every subtraction, clamp, comparison, increment, addition, and clear,
+       and treats the layout only as an opaque caller-owned pointer.
+     - public layout module probes, source and object ownership, strict-frame
+       restoration, KASAN Native, KCSAN, focused state cases, and disassembly.
+   * - Cached runqueue clock
+     - One named runqueue-clock helper in ``kernel/sched/stats.c``
+     - The cached clock belongs to the private runqueue and is valid under the
+       caller's scheduler context. Rust owns which branch samples it, whether
+       an interval samples a second time, and how each unsigned delta is
+       formed; C retains the clock representation and read primitive.
+     - exact-delta focused cases, signed-negative clamp, four-worker SMP4,
+       PREEMPT_RT with lockdep, KASAN or KCSAN, strict frames, and linked
+       disassembly of sample placement.
+   * - Task migration and I/O-wait observations
+     - Two named task predicate helpers with the original ``on_rq`` and
+       ``in_iowait`` read semantics
+     - These task fields are produced by frozen migration, wake, proxy, and
+       timeout state machines. Rust selects the migrating short circuit and
+       I/O-wait accumulation, while C preserves the encoded field access and
+       its original read ordering under the caller's task lifetime.
+     - migrating wait-end and I/O-wait focused cases, SMP4 concurrency,
+       ``sched_fair_enqueue``, ``sched_fair_dequeue``, and ``sched_rt_place_pick``
+       adjacent runs, with clean lockdep and sanitizer output.
+   * - Generated scheduler-statistics tracepoint ABI
+     - Four named wait, sleep, I/O-wait, and blocked tracepoint publication
+       helpers in ``kernel/sched/stats.c``
+     - Static-call cells, probe ABI, payload construction, and tracepoint
+       ownership belong to the tracing subsystem. Rust owns whether an event
+       is emitted, which task and delta it receives, and the fixed publication
+       point relative to runtime and maximum updates.
+     - null and present task paths, stage-order counters, migration short
+       circuit, I/O-wait path, helper-call disassembly, and focused logs with
+       no tracepoint or sanitizer failure.
+   * - Latencytop enablement and scheduler-latency accounting
+     - One named latency helper that preserves the existing configuration and
+       runtime enablement gate
+     - Latencytop availability, stack accounting, locking, and sleep or block
+       classification support belong to that subsystem. Rust owns the call
+       point, the original right-shift conversion, and the sleep versus block
+       classification; C retains the gate and accounting implementation.
+     - Native focused roles with ``LATENCYTOP`` enabled, both task branches,
+       sleep and block ordering, instrumented object relocations, KASAN or
+       KCSAN, and strict-frame builds.
+   * - Complete C fallback, C-only implementation, disabled-schedstats path,
+       and export metadata
+     - Inverse guard around all three complete bodies in
+       ``kernel/sched/stats.c``, no-op caller branches in
+       ``kernel/sched/stats.h``, C-only Kconfig, and Rust unexported-symbol
+       metadata
+     - Disabling the Rust package must execute the accepted C bodies, and
+       C-only must build them without Rust while ``SCHEDSTATS`` is enabled.
+       With ``SCHEDSTATS=n`` the three symbols and all package helpers and
+       controls must be absent. The three entries remain unexported and the
+       package adds no external-module ABI.
+     - Fallback, C-only, KASAN fallback, focused inverse cases, baseline
+       source and machine-code equality, ``no-schedstats`` objects, symvers,
+       GPL and proprietary module probes, and wrong-export, fallback,
+       direct-definition, and malformed-record negative gates.
+   * - Native failure injection, stage observation, KUnit caller wrapper, and
+       four-worker concurrency
+     - Seven unexported Rust controls, focused configuration-only branches,
+       and the KUnit-only runqueue-lock caller in ``kernel/sched/stats.c``
+     - Admission, branch, and commit failure injection and stage counters
+       exist only in focused direct roles and match the exact test-owned
+       statistics pointer registered by reset. Production, adjacent
+       non-focused roles, and every inverse configuration contain no failure
+       selector or Native control. The C wrapper is a test caller only; it
+       acquires the real runqueue lock and invokes the selected production
+       owner without replacing it.
+     - wait-start admission, all-entry branch and commit failures, rolling
+       snapshot and clean retry, stage ordering, six direct and four inverse
+       focused cases, exact selectors, SMP1 and SMP4, four real workers,
+       twelve repeated RT full-suite runs, and object-presence and leakage
+       gates.
+
+Risk: Treating a runqueue, task, or scheduler-statistics layout as an
+independently owned Rust object can overwrite configuration-selected storage,
+misread signed runtime accumulators, or use a pointer after the caller's
+scheduling context ends. Sampling the wrong cached clock, changing unsigned
+wrap behavior, or comparing maximums loosely can publish a wrong delta, lose
+a strict maximum, mis-account runtime, or break migrating wait rebasing.
+
+A branch or arithmetic defect can suppress a required tracepoint, trace a
+null task, credit block time to sleep only, double-account latency, bypass
+latencytop enablement, leave a timestamp nonzero, or lose an I/O-wait event.
+A failure-hook defect can consume an injection and still mutate a field, leave
+a timestamp or aggregate visible on rollback, change a retry result, or leak
+production failure state. A metadata or inverse-configuration defect can
+expose one of the three entries or a helper or control, omit a complete C
+body, leak Rust into ``no-schedstats``, or change external-module access.
+
+A concurrency defect can race a migrating-task predicate or I/O-wait
+classification against wake, timeout, proxy, or migration state, or publish
+fields under a different clock and lock context. An adjacent defect can change
+CFS or RT placement and tick accounting that consume these entries, including
+their behavior under real PREEMPT_RT and lockdep.
+
+Exit condition: Remove a retained row only when Rust can own its named
+statistics field layout, cached runqueue clock, read-only task encoding,
+generated tracepoint call ABI, latencytop gate and accounting,
+configuration-specific fallback, or deterministic observation seam without
+changing arithmetic bits, observation points, publication order, caller lock
+and lifetime contract, rollback, concurrency, configuration isolation, or
+external-module ABI. The package exits only when the three entries are direct
+Rust definitions, C retains exactly 32 helpers, the complete Fallback and
+C-only paths remain, all direct and inverse roles pass focused and adjacent
+checks, and every build, ABI, object, disassembly, strict-frame,
+negative-gate, lint, documentation, and package gate passes.
+
 Native sparse IRQ descriptor reference state
 --------------------------------------------
 

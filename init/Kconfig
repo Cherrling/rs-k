@@ -1729,6 +1729,22 @@ config RUST_SCHED_PROXY_EXEC_STATE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_SCHED_WAIT_STATISTICS_STATE
+	bool "Rust implementation of scheduler wait-statistics state"
+	depends on RUST && SCHEDSTATS
+	default y
+	help
+	  Use Rust to directly define the scheduler wait-start, wait-end, and
+	  sleeper-statistics publication and reset protocol.
+
+	  The scheduler-statistics layout, runqueue clock, task migration and
+	  I/O-wait observations, tracepoint ABI, latency accounting, proc
+	  collection, static-key switch, sched-info state, and the complete
+	  Fallback and C-only implementations remain in C.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_SCHED_RT_GROUP_STATE
 	bool "Rust implementation of real-time group bandwidth state"
 	depends on RUST && RT_GROUP_SCHED
