@@ -473,9 +473,9 @@ Stage E: remaining scheduler state
    * - ``sched-affinity-change-state``
      - CPU-affinity mask publication, pending request, completion, and rollback state
      - Complete
-   * - ``sched-migration-state``
-     - Cross-CPU task migration, stop handoff, and completion state
-     - Pending
+   * - ``sched-proxy-exec-state``
+     - Mutex blocked-on owner walk, idle publication, deactivation, and migration state
+     - Complete
    * - ``sched-statistics-state``
      - Scheduler statistics publication, collection, and reset state
      - Pending
@@ -535,6 +535,22 @@ Fallback and C-only implementations through 35 narrow helpers and five
 Native controls. ``set_cpus_allowed_ptr`` retains the GPL-only export class;
 the other three entries, all helpers, and all controls remain unexported.
 The package is complete.
+
+The Stage E4 pre-change audit rejected the fixed ``sched-migration-state``
+candidate because it crosses the frozen Wave 7 ``migration_cpu_stop()`` and
+``select_fallback_rq()`` entries, the completed scheduler affinity producer,
+the inline migration-disable state, and the Wave 7 scheduler NUMA boundary.
+It accepted the replacement ``sched-proxy-exec-state`` boundary. Rust
+directly defines the sole internal production entry ``find_proxy_task()`` and
+owns admission, mutex blocked-on traversal, owner selection, idle
+publication, donor deactivation, cross-runqueue migration order, failure
+rollback, and the final scheduling result. C retains task, mutex, runqueue,
+private runqueue-flags, and scheduler-class layouts; raw lock order; owner,
+blocked-edge, runqueue-state, scheduler-class, queue, and migration
+primitives; diagnostics; export metadata; and complete Fallback and C-only
+implementations through 36 narrow helpers and seven Native controls. The
+entry, all helpers, and all controls remain unexported; the accepted ordinary
+``sched_proxy_exec()`` export is unchanged. The package is complete.
 
 Stage F: memory mappings, pages, and caches
 -------------------------------------------

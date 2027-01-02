@@ -18600,6 +18600,111 @@ build, focused, failure, concurrency, adjacent, startup, strict-frame,
 ownership, disassembly, external-module ABI, negative-gate, lint,
 documentation, and package check passes.
 
+Native scheduler proxy-execution state
+--------------------------------------
+
+Status: ``migrated``.
+
+Evidence: :doc:`native-wave8-sched-proxy-exec-state`.
+
+Rust directly defines the sole internal production entry
+``find_proxy_task()`` in ``rust/kernel/sched_proxy_exec_state.rs``. It owns
+mutex blocked-on chain traversal, locked edge recheck, current-chain
+classification, mutex-owner observation, missing and raced owner handling,
+idle publication, donor deactivation, cross-runqueue migration, blocked-donor
+publication and rollback, and the final scheduling result. The entry remains
+unexported. The complete original C implementation remains under the disabled
+Rust package option and is independently buildable in C-only mode.
+
+The pre-change audit rejected the roadmap ``sched-migration-state``
+candidate because it crossed frozen Wave 7 ``migration_cpu_stop()`` and
+``select_fallback_rq()`` entries, the completed scheduler affinity producer,
+inline migration-disable state, and the Wave 7 scheduler NUMA boundary. The
+accepted ``sched-proxy-exec-state`` replacement leaves all of those state
+machines unchanged and owns only the live chain decision made by
+``find_proxy_task()``.
+
+C retains task, mutex, runqueue, private runqueue-flags, scheduler-entity, and
+scheduler-class layouts; task pi and runqueue lock scope; mutex wait-lock and
+task blocked-lock order; blocked-on, owner, donor, classification, runqueue,
+CPU, migration, and delayed-state projections; scheduler-class and idle
+publication; donor blocking and deactivation; cross-runqueue lock release,
+attach, reacquire, and wake-CPU preservation; diagnostics; and complete
+Fallback and C-only implementations. The package retains exactly 36 narrow
+helpers with the prefix ``rust_helper_sched_proxy_`` and seven Native-only
+Rust controls with the prefix ``rust_sched_proxy_test_``. No helper defines or
+transfers to the production entry, and no original C entry tail-calls Rust.
+
+``CONFIG_RUST_SCHED_PROXY_EXEC_STATE`` depends on ``RUST``,
+``SCHED_PROXY_EXEC``, and ``RUST_SCHED_AFFINITY_CHANGE_STATE`` and defaults
+to enabled. ``CONFIG_SCHED_PROXY_EXEC_STATE_KUNIT_TEST`` depends on
+``KUNIT=y`` and ``SCHED_PROXY_EXEC`` and defaults to ``KUNIT_ALL_TESTS``.
+Native, KASAN Native, KCSAN, Production, Native adjacent, and RT-group roles
+compile the direct Rust entry and retain all 36 C helper definitions. Native,
+KASAN Native, KCSAN, and RT-group focused roles contain all seven Rust
+controls. Fallback, C-only, KASAN fallback, Fallback-test, C-only-test, and
+KASAN-test contain no direct Rust entry, helper, or control. The formal
+PREEMPT_RT, PREEMPT_RT adjacent, and ``no-proxy-exec`` roles disable
+``SCHED_PROXY_EXEC`` and expose no package symbol in either object set.
+
+The full C fallback retains the original ``proxy_set_task_cpu()`` through
+``find_proxy_task()`` sequence byte-identically. The only source change is
+the intended linkage change that makes the fallback entry observable outside
+the guarded package implementation. C-only disables Rust and builds the same
+function and helpers independently.
+
+Focused tests cover a missing blocked-on mutex, a mutex with no owner, a real
+owner chain through a held mutex, four-worker mutex contention, the complete
+owner-edge action plan, and three admission, publication, or transition
+failures with exact state restoration and clean retry. Four direct role
+configurations and three complete-fallback configurations run at SMP1 and
+SMP4.
+Adjacent tests cover ``sched_wake_proxy_queue``, ``mutex_slowpath_state``,
+``sched_wake``, ``sched_stop_state``, and ``sched-affinity-change-state``;
+the mutex-slowpath suite is disabled by its existing PREEMPT_RT dependency.
+
+Validation requires direct Rust global text ownership, absence of the entry
+from direct C objects and inverse Rust objects, presence of the complete body
+in Fallback and C-only C objects, the exact 36-helper boundary, no helper
+transfer to the entry, and the full branch graph and helper-call graph in
+linked disassembly. All fifteen role builds, fourteen focused starts, the
+exact-selector cases, forty-eight adjacent starts, ten startup-only frames,
+strict-frame byte restoration, fifty-six GPL/proprietary external-module
+probes, seven negative package gates, Native and Production Clippy and
+rustdoc, Rustfmt, changed-hunk formatting, strict checkpatch, diff checks,
+and focused Sphinx with fatal warnings are required to pass.
+
+``find_proxy_task``, all helpers, and all controls remain unexported in
+Native, Fallback, C-only, and Production. The accepted ordinary
+``sched_proxy_exec`` export remains usable by both module license classes in
+Native, Fallback, and Production. C-only retains the frozen inline static-key
+path, including rejection of its unexported backing key. The stable ordinary
+``set_user_nice`` probe succeeds in all four builds. The independent GPL-only
+``set_cpus_allowed_ptr`` probe retains its license restriction.
+External-module layout probes compile the task and mutex fields projected by
+the helpers.
+
+Risk: An incomplete shared layout, wrong edge-lock order, early release, or
+owner use after lock lifetime ends can deadlock, observe a torn edge, or use
+a vanished task. A wrong idle, deactivation, or migration order can leave
+scheduler-class state pointing at an unqueued donor, drop balance callbacks in
+the wrong order, move to the wrong runqueue, or lose the saved wake CPU. A
+publication or rollback defect can make an owner retain the wrong blocked
+donor or return an unavailable scheduling context. A fallback or metadata
+defect can expose an internal symbol, change ordinary or GPL-only ABI, omit a
+complete C path, or reintroduce a C adapter to Rust.
+
+Exit condition: Remove a retained boundary only when Rust can own its named
+task, mutex, runqueue, lock, scheduler-class, queue, CPU-placement,
+diagnostic, or export state without changing shared layout, lock order,
+interrupt and lockdep restoration, owner lifetime, publication order,
+deactivation, migration, rollback, concurrency, or external-module ABI. The
+package exits only after ``find_proxy_task()`` is directly defined in Rust, C
+retains exactly 36 narrow helpers, the complete Fallback and C-only
+implementations remain, and every build, focused, failure, concurrency,
+adjacent, startup, strict-frame, ownership, disassembly, external-module ABI,
+negative-gate, lint, documentation, and package check passes.
+
 Pending inventory
 -----------------
 

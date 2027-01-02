@@ -5554,6 +5554,18 @@ rust_unexported_symbols += \
 	rust_sched_affinity_test_fail_next \
 	rust_sched_affinity_test_last_plan
 
+# Keep the scheduler proxy-execution production entry and KUnit controls
+# internal.
+rust_unexported_symbols += \
+	find_proxy_task \
+	rust_sched_proxy_test_reset \
+	rust_sched_proxy_test_count \
+	rust_sched_proxy_test_failure_count \
+	rust_sched_proxy_test_fail_next \
+	rust_sched_proxy_test_last_plan \
+	rust_sched_proxy_test_ownerless_plan \
+	rust_sched_proxy_test_edge_plan
+
 # Keep the native scheduler NOHZ CPU wake entry and KUnit controls internal.
 rust_unexported_symbols += \
 	wake_up_nohz_cpu \

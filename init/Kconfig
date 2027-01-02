@@ -1711,6 +1711,24 @@ config RUST_SCHED_AFFINITY_CHANGE_STATE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_SCHED_PROXY_EXEC_STATE
+	bool "Rust implementation of scheduler proxy-exec state"
+	depends on RUST && SCHED_PROXY_EXEC && RUST_SCHED_AFFINITY_CHANGE_STATE
+	default y
+	help
+	  Use Rust to directly define the scheduler proxy-execution chain
+	  selection, mutex blocked-on owner traversal, idle publication,
+	  donor deactivation, cross-runqueue migration ordering, failure
+	  rollback, and final owner result.
+
+	  Task, mutex, runqueue, and lock layouts, mutex owner and edge
+	  helpers, task/runqueue locks and fields, frozen scheduler
+	  class/queue operations, diagnostics, export metadata, and the
+	  complete Fallback and C-only implementations remain in C.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_SCHED_RT_GROUP_STATE
 	bool "Rust implementation of real-time group bandwidth state"
 	depends on RUST && RT_GROUP_SCHED

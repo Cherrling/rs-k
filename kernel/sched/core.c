@@ -42,6 +42,7 @@
 #include <linux/sched/rseq_api.h>
 #include <linux/sched/rt.h>
 #include <linux/sched-affinity-change-state-rust.h>
+#include <linux/sched-proxy-exec-state-rust.h>
 #include <linux/sched-task-migration-rust.h>
 #include <linux/sched-wake-nohz-cpu-state-rust.h>
 
@@ -8694,6 +8695,208 @@ static bool try_to_block_task(struct rq *rq, struct task_struct *p,
 }
 
 #ifdef CONFIG_SCHED_PROXY_EXEC
+#ifdef CONFIG_RUST_SCHED_PROXY_EXEC_STATE
+struct mutex *rust_helper_sched_proxy_get_blocked_on(struct task_struct *task)
+{
+	return task->blocked_on;
+}
+
+void rust_helper_sched_proxy_lock_edge(struct mutex *mutex,
+				       struct task_struct *task)
+{
+	raw_spin_lock(&mutex->wait_lock);
+	raw_spin_lock(&task->blocked_lock);
+}
+
+void rust_helper_sched_proxy_unlock_edge(struct mutex *mutex,
+					 struct task_struct *task)
+{
+	raw_spin_unlock(&task->blocked_lock);
+	raw_spin_unlock(&mutex->wait_lock);
+}
+
+struct mutex *
+rust_helper_sched_proxy_recheck_blocked_on(struct task_struct *task)
+{
+	return __get_task_blocked_on(task);
+}
+
+struct task_struct *rust_helper_sched_proxy_get_owner(struct mutex *mutex)
+{
+	return __mutex_owner(mutex);
+}
+
+void rust_helper_sched_proxy_clear_blocked_locked(struct task_struct *task)
+{
+	__clear_task_blocked_on(task, NULL);
+}
+
+void rust_helper_sched_proxy_clear_blocked_unlocked(struct task_struct *task)
+{
+	clear_task_blocked_on(task, NULL);
+}
+
+struct task_struct *
+rust_helper_sched_proxy_get_blocked_donor(struct task_struct *task)
+{
+	return task->blocked_donor;
+}
+
+void rust_helper_sched_proxy_set_blocked_donor(struct task_struct *task,
+					       struct task_struct *donor)
+{
+	task->blocked_donor = donor;
+}
+
+bool rust_helper_sched_proxy_task_is_blocked(struct task_struct *task)
+{
+	return task->is_blocked;
+}
+
+void rust_helper_sched_proxy_set_task_is_blocked(struct task_struct *task,
+						 bool blocked)
+{
+	task->is_blocked = blocked;
+}
+
+bool rust_helper_sched_proxy_task_current(struct rq *rq,
+					  struct task_struct *task)
+{
+	return task_current(rq, task);
+}
+
+bool rust_helper_sched_proxy_owner_on_rq(struct task_struct *task)
+{
+	return READ_ONCE(task->on_rq);
+}
+
+bool rust_helper_sched_proxy_owner_delayed(struct task_struct *task)
+{
+	return task->se.sched_delayed;
+}
+
+unsigned int rust_helper_sched_proxy_task_cpu(struct task_struct *task)
+{
+	return task_cpu(task);
+}
+
+bool rust_helper_sched_proxy_task_migrating(struct task_struct *task)
+{
+	return task_on_rq_migrating(task);
+}
+
+bool rust_helper_sched_proxy_task_queued(struct task_struct *task)
+{
+	return task_on_rq_queued(task);
+}
+
+unsigned int rust_helper_sched_proxy_cpu_of(struct rq *rq)
+{
+	return cpu_of(rq);
+}
+
+void rust_helper_sched_proxy_put_prev_set_next(struct rq *rq)
+{
+	put_prev_set_next_task(rq, rq->donor, rq->idle);
+}
+
+void rust_helper_sched_proxy_set_idle_transition(struct rq *rq)
+{
+	rq->next_class = &idle_sched_class;
+	rq_set_donor(rq, rq->idle);
+}
+
+void rust_helper_sched_proxy_mark_idle_resched(struct rq *rq)
+{
+	set_tsk_need_resched(rq->idle);
+}
+
+struct task_struct *rust_helper_sched_proxy_idle(struct rq *rq)
+{
+	return rq->idle;
+}
+
+unsigned long rust_helper_sched_proxy_task_state(struct task_struct *task)
+{
+	return READ_ONCE(task->__state);
+}
+
+void rust_helper_sched_proxy_warn_running(void)
+{
+	WARN_ON_ONCE(1);
+}
+
+void rust_helper_sched_proxy_warn_blocked_on(void)
+{
+	WARN_ON_ONCE(1);
+}
+
+void rust_helper_sched_proxy_warn_owner_not_on_rq(void)
+{
+	WARN_ON_ONCE(1);
+}
+
+void rust_helper_sched_proxy_block_task(struct rq *rq, struct task_struct *task,
+					unsigned long state)
+{
+	block_task(rq, task, state);
+}
+
+void rust_helper_sched_proxy_assert_migration(struct rq *rq,
+					      struct task_struct *task)
+{
+	lockdep_assert_rq_held(rq);
+	WARN_ON(task == rq->curr);
+}
+
+void rust_helper_sched_proxy_deactivate(struct rq *rq, struct task_struct *task)
+{
+	deactivate_task(rq, task, DEQUEUE_NOCLOCK);
+}
+
+struct rq *rust_helper_sched_proxy_cpu_rq(unsigned int cpu)
+{
+	return cpu_rq(cpu);
+}
+
+unsigned int rust_helper_sched_proxy_wake_cpu(struct task_struct *task)
+{
+	return task->wake_cpu;
+}
+
+void rust_helper_sched_proxy_set_task_cpu(struct task_struct *task,
+					  unsigned int cpu)
+{
+	__set_task_cpu(task, cpu);
+}
+
+void rust_helper_sched_proxy_set_wake_cpu(struct task_struct *task,
+					  unsigned int cpu)
+{
+	task->wake_cpu = cpu;
+}
+
+void rust_helper_sched_proxy_release_rq_lock(struct rq *rq, struct rq_flags *rf)
+{
+	zap_balance_callbacks(rq);
+	rq_unpin_lock(rq, rf);
+	raw_spin_rq_unlock(rq);
+}
+
+void rust_helper_sched_proxy_attach_one_task(struct rq *rq,
+					     struct task_struct *task)
+{
+	attach_one_task(rq, task);
+}
+
+void rust_helper_sched_proxy_reacquire_rq_lock(struct rq *rq,
+					       struct rq_flags *rf)
+{
+	raw_spin_rq_lock(rq);
+	rq_repin_lock(rq, rf);
+	update_rq_clock(rq);
+}
+#else /* !CONFIG_RUST_SCHED_PROXY_EXEC_STATE */
 static inline void proxy_set_task_cpu(struct task_struct *p, int cpu)
 {
 	unsigned int wake_cpu;
@@ -8834,8 +9037,8 @@ static void proxy_migrate_task(struct rq *rq, struct rq_flags *rf,
  * Returns the task that is going to be used as execution context (the one
  * that is actually going to be run on cpu_of(rq)).
  */
-static struct task_struct *
-find_proxy_task(struct rq *rq, struct task_struct *donor, struct rq_flags *rf)
+struct task_struct *find_proxy_task(struct rq *rq, struct task_struct *donor,
+				    struct rq_flags *rf)
 	__must_hold(__rq_lockp(rq))
 {
 	struct task_struct *owner = NULL;
@@ -8977,6 +9180,28 @@ migrate_task:
 	proxy_migrate_task(rq, rf, p, owner_cpu);
 	return NULL;
 }
+#endif /* !CONFIG_RUST_SCHED_PROXY_EXEC_STATE */
+
+#ifdef CONFIG_SCHED_PROXY_EXEC_STATE_KUNIT_TEST
+struct task_struct *sched_proxy_exec_state_test_call(struct task_struct *donor)
+{
+	struct task_struct *owner;
+	struct rq_flags rf;
+	unsigned long flags;
+	struct rq *rq;
+
+	preempt_disable();
+	local_irq_save(flags);
+	rq = cpu_rq(smp_processor_id());
+	rq_lock(rq, &rf);
+	owner = find_proxy_task(rq, donor, &rf);
+	rq_unlock(rq, &rf);
+	local_irq_restore(flags);
+	preempt_enable();
+
+	return owner;
+}
+#endif
 #else /* SCHED_PROXY_EXEC */
 static struct task_struct *
 find_proxy_task(struct rq *rq, struct task_struct *donor, struct rq_flags *rf)
