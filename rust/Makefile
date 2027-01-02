@@ -5580,6 +5580,18 @@ rust_unexported_symbols += \
 	rust_sched_wait_stats_test_should_fail \
 	rust_sched_wait_stats_test_last_failure
 
+# Keep the scheduler RT and RR sysctl callbacks and KUnit controls internal.
+rust_unexported_symbols += \
+	sched_rt_handler \
+	sched_rr_handler \
+	rust_sched_rt_sysctl_test_reset \
+	rust_sched_rt_sysctl_test_count \
+	rust_sched_rt_sysctl_test_failure_count \
+	rust_sched_rt_sysctl_test_fail_next \
+	rust_sched_rt_sysctl_test_last_stage \
+	rust_sched_rt_sysctl_test_should_fail \
+	rust_sched_rt_sysctl_test_last_failure
+
 # Keep the native scheduler NOHZ CPU wake entry and KUnit controls internal.
 rust_unexported_symbols += \
 	wake_up_nohz_cpu \

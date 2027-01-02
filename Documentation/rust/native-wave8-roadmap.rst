@@ -479,9 +479,9 @@ Stage E: remaining scheduler state
    * - ``sched-wait-statistics-state``
      - Wait, sleep, block, and I/O-wait scheduler statistics update state
      - Complete
-   * - ``sched-sysctl-state``
-     - Scheduler sysctl table registration, updates, and teardown state
-     - Pending
+   * - ``sched-rt-sysctl-state``
+     - Scheduler RT period/runtime and RR timeslice sysctl callback state
+     - Complete
 
 The Stage E1 pre-change audit accepted ``sched-autogroup-state`` as a closed
 autogroup lifetime boundary. Rust directly defines initialization and final
@@ -571,6 +571,25 @@ Native-only controls. The three entries, all helpers, and all controls remain
 unexported. ``/proc/schedstat``, static-key and sysctl switching,
 ``sched_info_*``, scheduler timestamp initialization, and SysRq reset remain
 unchanged C-owned state. The package is complete.
+
+The Stage E6 pre-change audit rejected the fixed ``sched-sysctl-state``
+candidate because it combined independent sysctl tables, configuration
+surfaces, registration lifetimes, and completed scheduler state machines
+across autogroup, CFS bandwidth, NUMA balancing, energy-aware scheduling,
+uClamp, scheduler statistics, and scheduler-class files. The accepted
+replacement ``sched-rt-sysctl-state`` owns the two callbacks referenced by the
+existing scheduler RT/RR sysctl table. Rust directly defines
+``sched_rt_handler()`` and ``sched_rr_handler()`` and owns proc-result
+interpretation, RT lock ordering, RT and deadline validation order, both-field
+rollback, deadline distribution, RR conversion and default reset,
+publication order, inverse lock release, and domain-rebuild ordering. C
+retains the table and proc callback ABI, persisted fields and locks, integer
+conversion, RT constraints validation, frozen deadline consumers,
+scheduler-domain rebuild, conversion primitives, diagnostics, export
+metadata, complete Fallback and C-only implementations, 18 narrow helpers,
+four test bridge controls, and seven Native controls. Both callbacks, all
+helpers, and all controls remain unexported. The other scheduler sysctl tables
+remain unchanged C-owned state. The package is complete.
 
 Stage F: memory mappings, pages, and caches
 -------------------------------------------
@@ -801,7 +820,7 @@ objective. Completion requires the full Wave 8 report to run without
 All package, stage, and final-report commits must be ancestors of both
 ``master`` and ``rs``.
 
-The mandatory Wave 8 objective is pending at 29/72 packages. Stages A, B, and
+The mandatory Wave 8 objective is pending at 30/72 packages. Stages A, B, and
 C and their integrated gates are complete. All six qualified Stage C packages
 are complete:
 ``posix-clock-state``, ``tick-device-state``, ``ntp-frequency-state``,
@@ -819,7 +838,8 @@ integrated Stage D gate are complete. Stage E1 ``sched-autogroup-state``,
 the E2 replacement ``sched-priority-change-state``, and the E3 replacement
 ``sched-affinity-change-state``, the E4 replacement
 ``sched-proxy-exec-state``, and the E5 replacement
-``sched-wait-statistics-state`` are complete. Stage E continues with the fixed
-E6 candidate ``sched-sysctl-state``, whose pre-change audit is next. The
-optional sequence is pending. The first planned optional package is
-``dmabuf-buffer-lifecycle-state``.
+``sched-wait-statistics-state`` are complete. The E6 fixed
+``sched-sysctl-state`` candidate was rejected and the accepted replacement
+``sched-rt-sysctl-state`` is complete. All six Stage E packages are complete;
+the integrated Stage E gate is pending. The optional sequence is pending.
+The first planned optional package is ``dmabuf-buffer-lifecycle-state``.

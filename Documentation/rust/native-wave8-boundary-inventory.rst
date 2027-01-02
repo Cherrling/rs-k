@@ -2806,6 +2806,144 @@ C-only paths remain, all direct and inverse roles pass focused and adjacent
 checks, and every build, ABI, object, disassembly, strict-frame,
 negative-gate, lint, documentation, and package gate passes.
 
+Native scheduler RT and RR sysctl state
+---------------------------------------
+
+:doc:`native-wave8-sched-rt-sysctl-state` directly defines
+``sched_rt_handler()`` and ``sched_rr_handler()`` in Rust. Rust owns their
+admission, proc-result interpretation, lock acquisition and release, RT and
+deadline validation order, both-field rollback, frozen deadline distribution
+call point, RR conversion and default-reset branch, publication order, and
+scheduler-domain rebuild ordering. The callbacks remain unexported. The
+complete original C bodies remain available in Fallback and C-only builds,
+and every other scheduler sysctl table remains C-owned.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - Static ``sched_rt_sysctls[]`` table, ``struct ctl_table``,
+       ``register_sysctl_init()`` lifetime, and proc callback ABI
+     - C owns the table in ``kernel/sched/rt.c``, generic layout and callback
+       type in ``include/linux/sysctl.h``, and the late initcall registration
+     - The randomized table layout, callback signature, user buffer and file
+       position arguments, metadata, and procfs lifetime cross the generic
+       sysctl subsystem. Rust owns callback behavior but treats the table and
+       arguments as opaque ABI inputs.
+     - direct table-pointer and callback probes, startup registration,
+       read/write focused cases, strict-frame object comparison, KASAN/KCSAN,
+       and external-module layout rejection.
+   * - Persisted scheduler fields and proc integer/min/max conversion
+     - C owns ``sysctl_sched_rt_period``, ``sysctl_sched_rt_runtime``,
+       ``sysctl_sched_rr_timeslice``, ``sched_rr_timeslice``, the two proc
+       conversion helpers, and the four RT field get/set helpers
+     - The fields cross scheduler policy, proc output, and diagnostics; their
+       user-copy, min/max, partial error, and file-position behavior belongs
+       to the proc implementation. Rust owns result interpretation, branch,
+       conversion call points, and publication order.
+     - RT read/write and rollback cases, malformed and min/max rejection, RR
+       positive/zero/negative cases, four-worker SMP4, sanitizer roles,
+       linkage, and disassembly.
+   * - RT callback mutex, RR callback mutex, and ``sched_domains_mutex``
+     - Local static mutexes and three narrow lock helpers; the existing
+       ``sched_domains_mutex_lock()`` and unlock ABI
+     - Mutex storage, implementation, lockdep integration, and domain
+       synchronization belong to scheduler locking. Rust owns the exact RT
+       acquisition order, independent RR acquisition, reverse release, and
+       unlock-before-rebuild point.
+     - lock-order stage cases, every injected RT and RR failure, SMP4
+       concurrency, PREEMPT_RT with lockdep, strict frames, and disassembly of
+       balanced calls.
+   * - RT constraints validation
+     - Existing ``sched_rt_global_validate()`` behind one narrow helper
+     - Period/runtime limits and RT-group schedulability depend on
+       configuration, ``rt_group_sched_enabled()``, and the retained
+       ``rt_constraints_mutex`` and frozen ``__rt_schedulable()`` consumer.
+       Rust owns when validation runs and how rejection triggers both-field
+       restoration.
+     - period below runtime, valid retry, RT-group on/off builds, adjacent
+       ``sched_rt_group`` at SMP1/SMP4, KASAN/KCSAN, and PREEMPT_RT.
+   * - Deadline bandwidth validation and distribution
+     - Frozen ``sched_dl_global_validate()`` and ``sched_dl_do_global()``
+       direct ABI consumers
+     - These are already migrated closed state machines with scheduler, RCU,
+       raw-lock, bandwidth, and cookie ownership. Rust owns their fixed
+       succession after RT validation and the decision to distribute only a
+       fully accepted pair.
+     - valid distribution, injected post-validation rollback, adjacent
+       ``sched_dl_bandwidth_state`` and ``sched_dl_admit_pick``, disassembly
+       of calls, and full Native/fallback ABI checks.
+   * - Scheduler-domain rebuild and configuration no-op
+     - Existing ``rebuild_sched_domains()`` behind one narrow helper
+     - CPU-hotplug and cpuset mutex ownership, partition rebuilding, and the
+       ``CONFIG_CPUSETS=n`` inline no-op belong to topology and cpusets. Rust
+       owns the unconditional call after both RT callback locks are released
+       and preserves the call on read and conversion-error paths.
+     - read, write, parse-error, validation-rollback, and injected-failure
+       stage counts; RT-group adjacent cases; CPUSETS configurations;
+       PREEMPT_RT; strict frames; and helper call relocation.
+   * - RR time conversion and default constants
+     - Three narrow helpers covering ``msecs_to_jiffies()``,
+       ``RR_TIMESLICE`` as jiffies, and ``jiffies_to_msecs(RR_TIMESLICE)``
+     - ``HZ``, rounding, unsigned-return conversion, and the scheduler's
+       default timeslice are C build constants. Rust owns which branch
+       selects a conversion or default and the exact two-field order.
+     - positive, zero, negative, boundary, malformed, and failure-retry cases;
+       KASAN/KCSAN; RT lockdep; linked disassembly; and pure-C fallback body
+       equality.
+   * - Complete C fallback, C-only implementation, ``SYSCTL=n``, export
+       metadata, and focused fault/observation seam
+     - Guarded original callback bodies in ``kernel/sched/rt.c``; 18 helpers
+       and seven Rust controls; four KUnit-only direct-table bridge controls;
+       existing unexported symbol metadata
+     - Disabling Rust must execute the complete accepted C callbacks, and
+       C-only must build them without Rust. With ``SYSCTL=n`` the table,
+       callbacks, helpers, and controls must all be absent. Fault selection is
+       scoped to the exact test-owned ``ctl_table *``; the bridge resolves
+       callbacks through the real table and does not replace either entry.
+     - Fallback/C-only/KASAN focused runs and body equality, ``no-sysctl``
+       symbols, four-worker and seven-failure cases, control leakage,
+       symvers, GPL/proprietary probes, and export/helper/direct/fallback/
+       malformed-record negative gates.
+
+Risk: An incorrect proc ABI or min/max forwarding decision can admit an
+out-of-range RT value, alter the original partial-error state, truncate an RR
+jiffies conversion, or publish a wrong normalized default. A validation or
+publication defect can distribute deadline bandwidth before RT validation
+accepts, distribute after deadline rejection, restore one RT field without
+the other, rebuild domains while a callback lock remains held, or unlock in
+the wrong order.
+
+An RR branch or ordering defect can publish internal jiffies from a positive
+value that was not converted, skip the normalized user-facing default, or
+restore only the external field after an injected failure. A lock defect can
+violate RT mutex to domain-mutex order or eliminate the independence of the
+RR callback. A concurrency defect can race a callback against topology,
+cpuset, RT-group, deadline, or proc operations.
+
+A fallback, configuration, or metadata defect can omit the complete C
+callback, select a production wrapper rather than the selected owner, leak
+Rust symbols into Fallback or ``SYSCTL=n``, expose a helper or control, change
+any external-module class, or let an unrelated proc conversion consume a
+focused injection. An adjacent defect can break RT-group constraints, RT
+timeslice dispatch, deadline validation or distribution, or deadline
+admission.
+
+Exit condition: Remove a retained row only when Rust can own its named table
+layout, persisted field, proc user-copy/min/max contract, mutex or domain
+lock, RT validation, frozen deadline operation, domain rebuild, conversion
+constant or primitive, configuration no-op, or deterministic test seam without
+changing callback ABI, value range, arithmetic, lock order, rollback,
+publication order, configuration isolation, or external-module ABI. The
+package exits only when both callbacks are direct Rust definitions, C retains
+exactly 18 narrow helpers, complete Fallback and C-only callbacks remain, and
+all build, focused, failure, concurrency, adjacent, startup, strict-frame,
+object, disassembly, external-module ABI, negative-gate, lint, documentation,
+and package gates pass.
+
 Native sparse IRQ descriptor reference state
 --------------------------------------------
 

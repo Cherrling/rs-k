@@ -3493,6 +3493,21 @@ config SCHED_WAIT_STATISTICS_STATE_KUNIT_TEST
 
 	  If unsure, say N.
 
+config SCHED_RT_SYSCTL_STATE_KUNIT_TEST
+	bool "KUnit test for scheduler RT and RR sysctl state" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y && SYSCTL
+	default KUNIT_ALL_TESTS
+	help
+	  This option enables KUnit tests for the scheduler RT period/runtime
+	  and RR timeslice sysctl callbacks, validation rollback, conversion,
+	  lock ordering, failure injection, and four-worker concurrency.
+
+	  Native tests exercise the direct Rust implementation and its
+	  observation controls. The public cases also run against the complete
+	  C implementation.
+
+	  If unsure, say N.
+
 config SCHED_PELT_STATE_KUNIT_TEST
 	bool "KUnit test for scheduler PELT state" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y

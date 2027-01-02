@@ -1745,6 +1745,24 @@ config RUST_SCHED_WAIT_STATISTICS_STATE
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_SCHED_RT_SYSCTL_STATE
+	bool "Rust implementation of scheduler RT and RR sysctl state"
+	depends on RUST && SYSCTL
+	default y
+	help
+	  Use Rust to directly define the scheduler RT period/runtime and RR
+	  timeslice callback state, including validation ordering, rollback,
+	  publication, lock release, and scheduler-domain rebuild ordering.
+
+	  The sysctl table and proc callback ABI, shared scheduler fields and
+	  locks, proc integer conversion, scheduler validation and bandwidth
+	  consumers, conversion primitives, domain rebuild, diagnostics, export
+	  metadata, and the complete Fallback and C-only implementations remain
+	  in C.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_SCHED_RT_GROUP_STATE
 	bool "Rust implementation of real-time group bandwidth state"
 	depends on RUST && RT_GROUP_SCHED

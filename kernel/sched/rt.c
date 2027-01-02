@@ -6,6 +6,7 @@
 
 #include "sched.h"
 #include "pelt.h"
+#include <linux/sched-rt-sysctl-state-rust.h>
 #include <linux/sched-rust.h>
 
 #ifdef CONFIG_RUST_SCHED_RT_DL_RUNTIME_STATE
@@ -34,10 +35,12 @@ int sysctl_sched_rt_runtime = 1000000;
 
 #ifdef CONFIG_SYSCTL
 static int sysctl_sched_rr_timeslice = (MSEC_PER_SEC * RR_TIMESLICE) / HZ;
+#ifndef CONFIG_RUST_SCHED_RT_SYSCTL_STATE
 static int sched_rt_handler(const struct ctl_table *table, int write, void *buffer,
 		size_t *lenp, loff_t *ppos);
 static int sched_rr_handler(const struct ctl_table *table, int write, void *buffer,
 		size_t *lenp, loff_t *ppos);
+#endif
 static const struct ctl_table sched_rt_sysctls[] = {
 	{
 		.procname       = "sched_rt_period_us",
@@ -3236,6 +3239,106 @@ static int sched_rt_global_validate(void)
 	return 0;
 }
 
+#ifdef CONFIG_RUST_SCHED_RT_SYSCTL_STATE
+static DEFINE_MUTEX(sched_rt_sysctl_rt_mutex);
+static DEFINE_MUTEX(sched_rt_sysctl_rr_mutex);
+
+void rust_helper_sched_rt_sysctl_rt_lock(void)
+{
+	mutex_lock(&sched_rt_sysctl_rt_mutex);
+}
+
+void rust_helper_sched_rt_sysctl_rt_unlock(void)
+{
+	mutex_unlock(&sched_rt_sysctl_rt_mutex);
+}
+
+int rust_helper_sched_rt_sysctl_get_rt_period(void)
+{
+	return sysctl_sched_rt_period;
+}
+
+void rust_helper_sched_rt_sysctl_set_rt_period(int value)
+{
+	sysctl_sched_rt_period = value;
+}
+
+int rust_helper_sched_rt_sysctl_get_rt_runtime(void)
+{
+	return sysctl_sched_rt_runtime;
+}
+
+void rust_helper_sched_rt_sysctl_set_rt_runtime(int value)
+{
+	sysctl_sched_rt_runtime = value;
+}
+
+int rust_helper_sched_rt_sysctl_proc_dointvec_minmax(
+	const struct ctl_table *table, int write, void *buffer, size_t *lenp,
+	loff_t *ppos)
+{
+	return proc_dointvec_minmax(table, write, buffer, lenp, ppos);
+}
+
+int rust_helper_sched_rt_sysctl_validate_rt(void)
+{
+	return sched_rt_global_validate();
+}
+
+void rust_helper_sched_rt_sysctl_rebuild_domains(void)
+{
+	rebuild_sched_domains();
+}
+
+void rust_helper_sched_rt_sysctl_rr_lock(void)
+{
+	mutex_lock(&sched_rt_sysctl_rr_mutex);
+}
+
+void rust_helper_sched_rt_sysctl_rr_unlock(void)
+{
+	mutex_unlock(&sched_rt_sysctl_rr_mutex);
+}
+
+int rust_helper_sched_rt_sysctl_get_rr_sysctl(void)
+{
+	return sysctl_sched_rr_timeslice;
+}
+
+void rust_helper_sched_rt_sysctl_set_rr_sysctl(int value)
+{
+	sysctl_sched_rr_timeslice = value;
+}
+
+void rust_helper_sched_rt_sysctl_set_rr_timeslice(int value)
+{
+	sched_rr_timeslice = value;
+}
+
+int rust_helper_sched_rt_sysctl_proc_dointvec(const struct ctl_table *table,
+					      int write, void *buffer,
+					      size_t *lenp, loff_t *ppos)
+{
+	return proc_dointvec(table, write, buffer, lenp, ppos);
+}
+
+int rust_helper_sched_rt_sysctl_rr_msecs_to_jiffies(int msecs)
+{
+	return msecs_to_jiffies(msecs);
+}
+
+int rust_helper_sched_rt_sysctl_rr_default_jiffies(void)
+{
+	return RR_TIMESLICE;
+}
+
+int rust_helper_sched_rt_sysctl_rr_default_msecs(void)
+{
+	return jiffies_to_msecs(RR_TIMESLICE);
+}
+#endif /* CONFIG_RUST_SCHED_RT_SYSCTL_STATE */
+
+#ifndef CONFIG_RUST_SCHED_RT_SYSCTL_STATE
 static int sched_rt_handler(const struct ctl_table *table, int write, void *buffer,
 		size_t *lenp, loff_t *ppos)
 {
@@ -3302,6 +3405,63 @@ static int sched_rr_handler(const struct ctl_table *table, int write, void *buff
 
 	return ret;
 }
+#endif /* !CONFIG_RUST_SCHED_RT_SYSCTL_STATE */
+
+#ifdef CONFIG_SCHED_RT_SYSCTL_STATE_KUNIT_TEST
+int sched_rt_sysctl_state_test_call(int call, int write, void *buffer,
+				    size_t *lenp, loff_t *ppos)
+{
+	const struct ctl_table *table;
+
+	switch (call) {
+	case SCHED_RT_SYSCTL_TEST_CALL_RT_PERIOD:
+		table = &sched_rt_sysctls[0];
+		break;
+	case SCHED_RT_SYSCTL_TEST_CALL_RT_RUNTIME:
+		table = &sched_rt_sysctls[1];
+		break;
+	case SCHED_RT_SYSCTL_TEST_CALL_RR:
+		table = &sched_rt_sysctls[2];
+		break;
+	default:
+		return -EINVAL;
+	}
+
+	return table->proc_handler(table, write, buffer, lenp, ppos);
+}
+
+const struct ctl_table *sched_rt_sysctl_state_test_table(int call)
+{
+	switch (call) {
+	case SCHED_RT_SYSCTL_TEST_CALL_RT_PERIOD:
+		return &sched_rt_sysctls[0];
+	case SCHED_RT_SYSCTL_TEST_CALL_RT_RUNTIME:
+		return &sched_rt_sysctls[1];
+	case SCHED_RT_SYSCTL_TEST_CALL_RR:
+		return &sched_rt_sysctls[2];
+	default:
+		return NULL;
+	}
+}
+
+void sched_rt_sysctl_state_test_snapshot(
+	struct sched_rt_sysctl_test_state *state)
+{
+	state->rt_period = sysctl_sched_rt_period;
+	state->rt_runtime = sysctl_sched_rt_runtime;
+	state->rr_sysctl_ms = sysctl_sched_rr_timeslice;
+	state->rr_timeslice = sched_rr_timeslice;
+}
+
+void sched_rt_sysctl_state_test_restore(
+	const struct sched_rt_sysctl_test_state *state)
+{
+	sysctl_sched_rt_period = state->rt_period;
+	sysctl_sched_rt_runtime = state->rt_runtime;
+	sysctl_sched_rr_timeslice = state->rr_sysctl_ms;
+	sched_rr_timeslice = state->rr_timeslice;
+}
+#endif /* CONFIG_SCHED_RT_SYSCTL_STATE_KUNIT_TEST */
 #endif /* CONFIG_SYSCTL */
 
 void print_rt_stats(struct seq_file *m, int cpu)

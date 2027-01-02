@@ -18827,6 +18827,93 @@ concurrency, adjacent, startup, strict-frame, ownership, disassembly,
 external-module ABI, negative-gate, lint, documentation, and package check
 passes.
 
+Native scheduler RT and RR sysctl callback state
+  Status: ``migrated``.
+
+  Evidence: :doc:`native-wave8-sched-rt-sysctl-state`.
+
+  Rust directly defines ``sched_rt_handler()`` and ``sched_rr_handler()`` in
+  ``rust/kernel/sched_rt_sysctl_state.rs`` and owns admission, proc-result
+  interpretation, RT mutex and scheduler-domain lock ordering, RT and
+  deadline validation sequence, both-field rollback, deadline distribution,
+  RR conversion and zero/negative default reset, internal and user-facing
+  publication order, inverse unlock, and scheduler-domain rebuild ordering.
+
+  The fixed Wave 8 E6 candidate ``sched-sysctl-state`` was rejected because
+  it crossed independent tables in autogroup, CFS bandwidth, NUMA, energy,
+  deadline, RT, and core scheduler files, multiple configuration surfaces,
+  registration lifetimes, proc callback ABIs, and completed scheduler state
+  machines. The accepted replacement leaves every other sysctl table and all
+  completed autogroup, uclamp, NUMA, scheduler-statistics, RT-group, and
+  deadline state unchanged.
+
+  C retains the static ``sched_rt_sysctls[]`` table and
+  ``register_sysctl_init()`` lifetime; ``struct ctl_table`` and the generic
+  ``proc_handler`` ABI; the persisted RT/RR fields; the local static callback
+  mutexes and ``sched_domains_mutex``; proc integer and min/max conversion;
+  RT constraint validation; the frozen deadline validation and distribution
+  consumers; scheduler-domain rebuild and its configuration no-op;
+  ``RR_TIMESLICE`` and jiffies conversions; complete Fallback and C-only
+  implementations; and export metadata. The package retains exactly 18
+  narrow helpers with the prefix ``rust_helper_sched_rt_sysctl_``, seven
+  focused Rust controls, and four KUnit-only table bridge controls. No helper
+  defines or transfers to a selected callback.
+
+  ``CONFIG_RUST_SCHED_RT_SYSCTL_STATE`` depends on ``RUST`` and ``SYSCTL``
+  and defaults to enabled. Native, KASAN Native, KCSAN, PREEMPT_RT with
+  lockdep, Production, adjacent, and PREEMPT_RT adjacent roles compile the
+  direct Rust callbacks and all helpers. Fallback, C-only, KASAN fallback,
+  Fallback-test, C-only-test, and KASAN-test retain the complete guarded C
+  bodies with no Rust entry, helper, or Native control. ``SYSCTL=n`` contains
+  no package symbol. Its acceptance configuration keeps ``RUST=y`` and
+  disables the unrelated frozen ``RUST_USERMODE_HELPER_STATE`` and
+  ``RUST_UDP_CORE`` packages, whose independent pre-existing ``SYSCTL=n``
+  ``W=1`` failures are outside this package; neither frozen package is
+  modified.
+
+  The focused suite covers RT read/write, min/max and malformed input,
+  period-below-runtime rollback, RR positive conversion and non-positive
+  default normalization, four-worker SMP4 concurrency, ordered lock release
+  and domain rebuild, and seven injected failures with rollback, one-shot
+  consumption, unlock, and clean retry. Four direct roles run all six cases;
+  three inverse roles run the four public cases. SMP1 skips only the
+  four-worker case. The test bridge invokes the selected callback through the
+  actual static table entry and is not a production wrapper.
+
+  Adjacent suites consume the RT-group constraints and RT timeslice, deadline
+  bandwidth validation/distribution, and deadline admission paths.
+  Startup-only roles cover Fallback, C-only, KASAN, Production, and
+  PREEMPT_RT at SMP1 and SMP4 with only the expected missing-root panic.
+
+  Both callbacks, all 18 helpers, and all Native controls remain unexported.
+  The package adds no ordinary, GPL-only, namespace, or symbol-version
+  export. The three existing ``/proc/sys/kernel/sched_*`` entries retain
+  their names, modes, min/max pointers, and callback ABI. GPL and proprietary
+  external modules reject the internal callbacks, helpers, and controls and
+  compile only the unchanged public scheduler-facing surface.
+
+  Risk: A conversion or proc ABI defect can admit an out-of-range value,
+  alter partial-conversion behavior, truncate jiffies, or publish the wrong
+  RR default. A lock or transition defect can distribute an invalid
+  bandwidth, distribute before both validators accept, skip both-field
+  rollback, rebuild while locked, unlock out of order, or leave stale RT
+  state visible. An RR ordering defect can expose internal jiffies without
+  the normalized user-facing default or restore only one field. A fallback
+  or metadata defect can omit the complete C callbacks, leak Rust into
+  Fallback or ``SYSCTL=n``, expose a helper/control, or change an
+  external-module class.
+
+  Exit condition: Remove a retained helper only when Rust can own its named
+  layout, field, proc user-copy/min/max contract, lock, validation,
+  distribution, domain rebuild, conversion primitive, or configuration no-op
+  without changing the callback ABI, value range, arithmetic, lock order,
+  rollback, publication order, configuration isolation, or export class. The
+  package exits only when both callbacks are direct Rust definitions, C
+  retains exactly 18 narrow helpers, complete Fallback and C-only bodies
+  remain, and every build, focused, failure, concurrency, adjacent, startup,
+  strict-frame, ownership, disassembly, external-module ABI, negative-gate,
+  lint, documentation, and package check passes.
+
 Pending inventory
 -----------------
 
