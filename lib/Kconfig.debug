@@ -4229,6 +4229,22 @@ config DUP_MMAP_KUNIT_TEST
 
 	  If unsure, say N.
 
+config ANON_VMA_STATE_KUNIT_TEST
+	bool "KUnit test for native anonymous-VMA lifecycle state" if !KUNIT_ALL_TESTS
+	depends on KUNIT=y && MMU
+	default KUNIT_ALL_TESTS
+	help
+	  This test exercises the selected anonymous-VMA construction, neighbour
+	  reuse, clone, fork, rollback, and unlink implementation through its
+	  direct production entries.
+
+	  Native, KASAN Native, KCSAN, and PREEMPT_RT run the complete ordered
+	  stages, injected failures, and four-worker concurrent cases. Fallback,
+	  C-only, and KASAN roles run the public lifecycle matrix against the
+	  complete C implementation.
+
+	  If unsure, say N.
+
 config DUP_TASK_STRUCT_KUNIT_TEST
 	bool "KUnit test for task structure duplication" if !KUNIT_ALL_TESTS
 	depends on KUNIT=y

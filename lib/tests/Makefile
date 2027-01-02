@@ -126,6 +126,7 @@ obj-$(CONFIG_MREMAP_ENTRY_STATE_KUNIT_TEST) += test_mremap_entry_state.o
 obj-$(CONFIG_MPROTECT_ENTRY_STATE_KUNIT_TEST) += test_mprotect_entry_state.o
 obj-$(CONFIG_VMA_UNMAP_KUNIT_TEST) += test_vma_unmap.o
 obj-$(CONFIG_DUP_MMAP_KUNIT_TEST) += test_dup_mmap.o
+obj-$(CONFIG_ANON_VMA_STATE_KUNIT_TEST) += test_anon_vma_state.o
 obj-$(CONFIG_DUP_TASK_STRUCT_KUNIT_TEST) += test_dup_task_struct.o
 obj-$(CONFIG_TASK_FORK_CONTROL_KUNIT_TEST) += test_task_fork_control.o
 obj-$(CONFIG_TASK_FORK_PUBLICATION_KUNIT_TEST) += test_task_fork_publication.o

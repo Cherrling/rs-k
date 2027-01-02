@@ -3742,3 +3742,159 @@ narrow helpers and no selected body; complete original Fallback and C-only
 implementations remain; and all build, focused, failure, concurrency,
 adjacent, startup, strict-frame, object, disassembly, external-module ABI,
 seven negative-gate, lint, documentation, and package gates pass.
+
+Native anonymous-VMA lifecycle state
+------------------------------------
+
+:doc:`native-wave8-anon-vma-state` directly defines
+``find_mergeable_anon_vma()``, ``__anon_vma_prepare()``, ``anon_vma_clone()``,
+``anon_vma_fork()``, and ``unlink_anon_vmas()`` in Rust. Rust owns neighbour
+preference and reuse, construction and publication, reverse tree insertion,
+fork root pin and counts, partial-clone cleanup, and the two-phase unlink and
+release order. C retains the shared layout, storage, slab/RCU, lock, map,
+predicate, tree, reader, diagnostic, inverse, and export boundaries.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Boundary
+     - Owner
+     - Reason
+     - Test
+   * - ``anon_vma``, ``anon_vma_chain``, VMA active pointer and chain list,
+       mm map state, rwsem, and page-table lock layouts
+     - C ``include/linux/rmap.h``, ``include/linux/mm_types.h``, VMA state in
+       ``mm/rmap.c``/``mm/vma.c``, and narrow projections in
+       ``include/linux/anon-vma-state-rust.h``
+     - These layouts cross anonymous fault, rmap walkers, migration, exit,
+       external VMA users, optional debug fields, and architecture page-table
+       locking. Rust owns state values and update ordering but never copies or
+       replaces their storage.
+     - object audits, shared-layout ABI compilation, strict frames, KASAN
+       Native, KCSAN, PREEMPT_RT lockdep, and linked disassembly.
+   * - Permanent anon_vma and chain slab caches, constructor, type-safe RCU
+       free primitive, atomic reference observation, and the shared
+       ``__put_anon_vma()`` path for unrelated callers
+     - C ``anon_vma_init()``, ``anon_vma_ctor()``, raw helpers in
+       ``mm/rmap.c``, ``put_anon_vma()``/``__put_anon_vma()``, and
+       ``folio_lock_anon_vma_read()``
+     - Slab allocation flags, RCU reuse, root rwsem synchronization, and
+       unrelated callers' nested root release are shared with rmap readers
+       outside this package. Rust chooses allocation, initialization, partial
+       release, the exact zero transition, and the selected final object-then
+       root release order. C retains only the RCU-safe free primitive.
+     - prepare/fork/link failure recovery, final root-reference restoration,
+       RCU reader adjacent runs, KASAN Native, object relocation, and
+       disassembly.
+   * - mmap lock, selected root rwsem, page-table spinlock, and system-wide
+       ``mm_take_all_locks()`` protection of the cached rb-root low bit
+     - C lock inline operations and helpers in ``mm/rmap.c``, callers in
+       ``mm/vma.c``/``mm/memory.c``, and the existing system-wide all-locks
+       mechanism
+     - These locks carry established nesting, lockdep, IRQ, and reverse-map
+       walker guarantees. Rust owns only the exact acquire, publication,
+       inverse release, and clear-before-unlock points.
+     - stage order, four-worker SMP4, failure rollback, PREEMPT_RT with
+       lockdep, KCSAN, linked call graph, and strict frames.
+   * - VMA maple-tree neighbour query and no-side-effect flag, memory-policy,
+       file, adjacency, and page-offset predicates
+     - Existing maple iterator and VMA fields accessed through seven narrow
+       helpers in ``mm/vma.c`` and the two map-neighbour helpers
+     - The map layout, VMA policy and flag representation, huge-page offset
+       encoding, and file identity belong to the generic VMA subsystem. Rust
+       owns next-before-previous selection, predicate short-circuit, and
+       singular-chain reuse acceptance.
+     - reuse, incompatible-offset, adjacency order, VMA modify/duplicate
+       adjacent suites, PREEMPT_RT, object ownership, and disassembly.
+   * - Existing anonymous interval-tree insert/remove implementation and
+       shared folio/rmap readers
+     - C ``mm/interval_tree.c`` primitives called directly from Rust,
+       ``anon_rmap_tree_*`` declarations in ``include/linux/mm.h``, and the
+       retained rmap reader paths
+     - The interval bounds use VMA anonymous page offsets and interact with
+       rmap walkers under the root read lock. Rust owns the reverse insertion
+       and removal points, empty-tree observation, and retained-chain cleanup
+       order; the tree algorithm and readers remain C state machines.
+     - clone/fork tree visibility, multi-chain unlink, rmap and anonymous
+       fault adjacent suites, KASAN/KCSAN/RT, and linked disassembly.
+   * - Complete original C fallback, independent C-only build, and ``MMU=n``
+       absence path
+     - Guarded original bodies and private helpers in ``mm/rmap.c`` and
+       ``mm/vma.c``; original inline ``anon_vma_prepare()`` and no-MMU
+       compatibility definitions
+     - Disabling the package must execute the unchanged five entries and
+       private construction/reuse/rollback helpers. C-only must compile
+       without Rust. With ``MMU=n`` no package entry, helper, or control may
+       survive. The inline fast path continues to select the slow owner
+       directly and is not a tail-call adapter.
+     - Fallback, C-only, KASAN fallback, Fallback-test, C-only-test,
+       KASAN-test, direct Rust definition absence, Fallback Rust leakage,
+       complete C body, helper prefix/count, and malformed-record gates.
+   * - Focused KUnit setup, exact VMA-scoped failure injection, ordered stage
+       observation, and Native-only controls
+     - KUnit-only bridge and snapshots in ``mm/rmap.c`` and
+       ``lib/tests/test_anon_vma_state.c``; six Native controls and atomics in
+       ``rust/kernel/anon_vma_state.rs``
+     - The bridge creates and observes real mm/VMA objects and calls the
+       selected entries directly; it never replaces an entry. One-shot
+       failures match the exact registered VMA pointer and cover prepare chain
+       and object, clone first/second chain, and fork object and chain
+       allocation. Counters and controls exist only in Native focused builds.
+     - four public and two Native cases, six failures with clean retry,
+       stage order, SMP1/SMP4, four workers, inverse public cases, control
+       presence/leakage, and negative gates.
+   * - Unchanged unexported package symbols and shared external-module ABI
+     - Existing unexported declarations in ``mm/internal.h``/``mm/vma.h``;
+       unexported metadata for five Rust entries, 46 helpers, six Native
+       controls, and nine KUnit-only controls; existing C mm export metadata
+       unchanged
+     - None of the selected entries or package seams previously formed an
+       external-module export. Their visibility and every shared
+       ``anon_vma``/VMA/``mm_struct`` ABI must stay unchanged while Rust
+       replaces only the internal bodies.
+     - Native, Fallback, C-only, and Production symbol classification;
+       GPL/proprietary external-module probes; shared layout compilation;
+       symvers/runtime metadata; strict package record; and wrong-export gate.
+
+Validation accepts all 13 zero-diagnostic roles and 109 archived role artifacts.
+The focused suite records 14 starts, 72 selected cases, 65 effective passes,
+seven expected SMP1 skips, and no failures; exact selectors accept 43 starts
+covering all 72 selected instances; adjacent roles accept 62 starts; and all
+eight formal roles accept SMP1/SMP4 startup-only frames with only the expected
+missing-root panic. Ownership and disassembly cover 13 roles with no errors;
+the helper/adapter audit finds 46 retained helpers, a net increase of 46, and
+no Production adapter; strict frames restore 44 objects byte-identically; all
+64 GPL/proprietary module probes pass; the complete original C bodies remain
+byte-identical to the accepted baseline; and seven negative gates reject
+wrong export, helper count and prefix, missing Fallback C, missing direct
+definition, Fallback Rust leakage, and malformed record.
+
+Risk: A layout or projection defect can corrupt a root rwsem, reference count,
+child count, active count, chain link, interval-tree node, or VMA pointer. A
+misordered release/acquire pair, wrong-root lock, or pre-initialization
+publication can expose an incomplete or freed object to an rmap reader.
+Reverse clone insertion, root pinning, clear-before-unlock, and outside-lock
+release protect descendant readers and the root-rwsem lifetime; changing any
+one can deadlock, prematurely free, or hide a live tree node.
+
+A wrong map query, compatibility predicate, or singular-chain check can attach
+an incompatible hierarchy or reuse an object with active descendants. A
+prepare, clone, or fork rollback defect can leave a partial VMA chain, leak or
+double-release an object, increment a parent count without a visible node, or
+publish the VMA before its root reference is pinned. An unscoped failure seam
+can be consumed by unrelated traffic, while a Fallback or metadata defect can
+omit complete C bodies, leak Rust into C-only, expose a helper or focused
+control, change the inline fast-path contract, or alter external-module ABI.
+
+Exit condition: Remove a retained row only when Rust can own its named layout,
+slab/RCU operation, atomic reference or count, root/page-table lock, list or
+tree primitive, maple neighbor query, VMA compatibility predicate, diagnostic,
+reader contract, configuration path, focused seam, or export metadata without
+changing VMA lifetime, root pinning, release pairing, lock order, rollback,
+tree visibility, rmap reader behavior, configuration isolation, or
+external-module ABI. The package exits only when all five production entries
+are direct Rust definitions, C retains exactly 46 justified helpers with the
+declared prefix, complete Fallback/C-only and no-MMU paths remain, and every
+required build, focused, failure, concurrency, adjacent, startup,
+strict-frame, ownership, disassembly, external-module ABI, negative-gate,
+lint, documentation, and package check passes.

@@ -613,7 +613,7 @@ Stage F: memory mappings, pages, and caches
      - Status
    * - ``anon-vma-state``
      - Anonymous-VMA construction, linking, cloning, and destruction state
-     - Pending
+     - Complete
    * - ``rmap-state``
      - Reverse-map insertion, removal, traversal, and release state
      - Pending
@@ -629,6 +629,21 @@ Stage F: memory mappings, pages, and caches
    * - ``swap-cluster-state``
      - Swap-cluster allocation, lookup, draining, and release state
      - Pending
+
+The Stage F1 audit accepted ``anon-vma-state`` as the closed anonymous-VMA
+construction, reuse, linking, clone, fork, rollback, and destruction boundary.
+Rust directly defines ``find_mergeable_anon_vma()``,
+``__anon_vma_prepare()``, ``anon_vma_clone()``, ``anon_vma_fork()``, and
+``unlink_anon_vmas()``. It owns neighbour preference and reuse, publication,
+reverse tree insertion, root pin and count transitions, partial cleanup, and
+two-phase unlink while C retains the shared VMA/anon_vma layouts, slab and RCU
+lifetime, locks, map queries, compatibility predicates, interval tree,
+diagnostics, the RCU-safe free primitive, the shared release path for unrelated
+callers, and the complete Fallback and C-only paths in addition to 46 narrow
+helpers and six Native controls. The selected entries own the final-root
+release decision. The five entries remain unexported. The package is complete;
+the integrated Stage F gate remains pending on the other five Stage F
+packages.
 
 Stage G: processes, signals, and tasks
 --------------------------------------
@@ -831,8 +846,8 @@ objective. Completion requires the full Wave 8 report to run without
 All package, stage, and final-report commits must be ancestors of both
 ``master`` and ``rs``.
 
-The mandatory Wave 8 objective is pending at 30/72 packages. Stages A, B, and
-C and their integrated gates are complete. All six qualified Stage C packages
+The mandatory Wave 8 objective is pending at 31/72 packages. Stages A through
+E and their integrated gates are complete. All six qualified Stage C packages
 are complete:
 ``posix-clock-state``, ``tick-device-state``, ``ntp-frequency-state``,
 ``time-namespace-state``, ``clocksource-suspend-state``, and
@@ -852,5 +867,7 @@ the E2 replacement ``sched-priority-change-state``, and the E3 replacement
 ``sched-wait-statistics-state`` are complete. The E6 fixed
 ``sched-sysctl-state`` candidate was rejected and the accepted replacement
 ``sched-rt-sysctl-state`` is complete. All six Stage E packages are complete;
-the integrated Stage E gate is complete. The optional sequence is pending.
-The first planned optional package is ``dmabuf-buffer-lifecycle-state``.
+the integrated Stage E gate is complete. Stage F1 ``anon-vma-state`` is
+complete; the remaining five Stage F packages and the integrated Stage F gate
+are pending. The optional sequence is pending. The first planned optional
+package is ``dmabuf-buffer-lifecycle-state``.

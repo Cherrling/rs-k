@@ -6103,6 +6103,23 @@ config RUST_ANON_PAGE_FAULT
 	  This is part of the experimental native Rust kernel migration.
 	  If unsure, say Y.
 
+config RUST_ANON_VMA_STATE
+	bool "Rust implementation of anonymous-VMA lifecycle state"
+	depends on RUST && MMU
+	default y
+	help
+	  Use Rust to directly define anonymous-VMA construction, neighbour
+	  reuse, chain linking, cloning, fork attachment, partial rollback, and
+	  ordered unlink state.
+
+	  C retains anonymous-VMA and VMA layouts, slab and RCU lifetime,
+	  mmap-lock, root-rwsem and page-table locks, VMA map neighbour queries,
+	  compatibility predicates, interval-tree primitives, diagnostics, and
+	  the complete Fallback and C-only implementations.
+
+	  This is part of the experimental native Rust kernel migration.
+	  If unsure, say Y.
+
 config RUST_FILE_PAGE_FAULT
 	bool "Rust implementation of file-backed page faults"
 	depends on RUST && MMU

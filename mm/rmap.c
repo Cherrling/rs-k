@@ -88,6 +88,258 @@
 static struct kmem_cache *anon_vma_cachep;
 static struct kmem_cache *anon_vma_chain_cachep;
 
+#include <linux/anon-vma-state-rust.h>
+
+#ifdef CONFIG_RUST_ANON_VMA_STATE
+
+struct anon_vma *rust_helper_anon_vma_state_anon_vma_alloc_raw(void)
+{
+	return kmem_cache_alloc(anon_vma_cachep, GFP_KERNEL);
+}
+
+void rust_helper_anon_vma_state_anon_vma_init_fields(struct anon_vma *anon_vma)
+{
+	atomic_set(&anon_vma->refcount, 1);
+	anon_vma->num_children = 0;
+	anon_vma->num_active_vmas = 0;
+	anon_vma->parent = anon_vma;
+	anon_vma->root = anon_vma;
+}
+
+void rust_helper_anon_vma_state_anon_vma_free(struct anon_vma *anon_vma)
+{
+	VM_BUG_ON(atomic_read(&anon_vma->refcount));
+
+	might_sleep();
+	if (rwsem_is_locked(&anon_vma->root->rwsem)) {
+		anon_vma_lock_write(anon_vma);
+		anon_vma_unlock_write(anon_vma);
+	}
+
+	kmem_cache_free(anon_vma_cachep, anon_vma);
+}
+
+#define anon_vma_free(anon_vma) \
+	rust_helper_anon_vma_state_anon_vma_free(anon_vma)
+
+void rust_helper_anon_vma_state_anon_vma_ref_get(struct anon_vma *anon_vma)
+{
+	atomic_inc(&anon_vma->refcount);
+}
+
+bool rust_helper_anon_vma_state_anon_vma_ref_put(struct anon_vma *anon_vma)
+{
+	return atomic_dec_and_test(&anon_vma->refcount);
+}
+
+struct anon_vma *
+rust_helper_anon_vma_state_anon_vma_root(struct anon_vma *anon_vma)
+{
+	return anon_vma->root;
+}
+
+void rust_helper_anon_vma_state_anon_vma_set_root(struct anon_vma *anon_vma,
+						  struct anon_vma *root)
+{
+	anon_vma->root = root;
+}
+
+struct anon_vma *
+rust_helper_anon_vma_state_anon_vma_parent(struct anon_vma *anon_vma)
+{
+	return anon_vma->parent;
+}
+
+void rust_helper_anon_vma_state_anon_vma_set_parent(struct anon_vma *anon_vma,
+						    struct anon_vma *parent)
+{
+	anon_vma->parent = parent;
+}
+
+void rust_helper_anon_vma_state_anon_vma_children_inc(struct anon_vma *anon_vma)
+{
+	anon_vma->num_children++;
+}
+
+void rust_helper_anon_vma_state_anon_vma_children_dec(struct anon_vma *anon_vma)
+{
+	anon_vma->num_children--;
+}
+
+unsigned long
+rust_helper_anon_vma_state_anon_vma_children(struct anon_vma *anon_vma)
+{
+	return anon_vma->num_children;
+}
+
+void rust_helper_anon_vma_state_anon_vma_active_inc(struct anon_vma *anon_vma)
+{
+	anon_vma->num_active_vmas++;
+}
+
+void rust_helper_anon_vma_state_anon_vma_active_dec(struct anon_vma *anon_vma)
+{
+	anon_vma->num_active_vmas--;
+}
+
+unsigned long
+rust_helper_anon_vma_state_anon_vma_active(struct anon_vma *anon_vma)
+{
+	return anon_vma->num_active_vmas;
+}
+
+void rust_helper_anon_vma_state_anon_vma_lock_write(struct anon_vma *anon_vma)
+{
+	anon_vma_lock_write(anon_vma);
+}
+
+void rust_helper_anon_vma_state_anon_vma_unlock_write(struct anon_vma *anon_vma)
+{
+	anon_vma_unlock_write(anon_vma);
+}
+
+bool rust_helper_anon_vma_state_anon_vma_tree_empty(struct anon_vma *anon_vma)
+{
+	return RB_EMPTY_ROOT(&anon_vma->rb_root.rb_root);
+}
+
+struct anon_vma *
+rust_helper_anon_vma_state_vma_anon_vma(struct vm_area_struct *vma)
+{
+	return vma->anon_vma;
+}
+
+void rust_helper_anon_vma_state_vma_store_release_anon_vma(
+	struct vm_area_struct *vma, struct anon_vma *anon_vma)
+{
+	/*
+	 * Make anon_vma fields visible before anon_vma is published.
+	 * Paired with an address dependency in reusable_anon_vma().
+	 */
+	smp_store_release(&vma->anon_vma, anon_vma);
+}
+
+void rust_helper_anon_vma_state_vma_store_anon_vma(struct vm_area_struct *vma,
+						   struct anon_vma *anon_vma)
+{
+	vma->anon_vma = anon_vma;
+}
+
+bool rust_helper_anon_vma_state_vma_chain_singular(struct vm_area_struct *vma)
+{
+	return list_is_singular(&vma->anon_vma_chain);
+}
+
+struct anon_vma *
+rust_helper_anon_vma_state_vma_anon_vma_once(struct vm_area_struct *vma)
+{
+	return READ_ONCE(vma->anon_vma);
+}
+
+void rust_helper_anon_vma_state_page_table_lock(struct vm_area_struct *vma)
+{
+	spin_lock(&vma->vm_mm->page_table_lock);
+}
+
+void rust_helper_anon_vma_state_page_table_unlock(struct vm_area_struct *vma)
+{
+	spin_unlock(&vma->vm_mm->page_table_lock);
+}
+
+struct anon_vma_chain *rust_helper_anon_vma_state_chain_alloc(void)
+{
+	return kmem_cache_alloc(anon_vma_chain_cachep, GFP_KERNEL);
+}
+
+void rust_helper_anon_vma_state_chain_free(struct anon_vma_chain *anon_vma_chain)
+{
+	kmem_cache_free(anon_vma_chain_cachep, anon_vma_chain);
+}
+
+void rust_helper_anon_vma_state_chain_assign(
+	struct vm_area_struct *vma, struct anon_vma_chain *anon_vma_chain,
+	struct anon_vma *anon_vma)
+{
+	anon_vma_chain->vma = vma;
+	anon_vma_chain->anon_vma = anon_vma;
+	list_add(&anon_vma_chain->same_vma, &vma->anon_vma_chain);
+}
+
+void rust_helper_anon_vma_state_chain_unlink(
+	struct anon_vma_chain *anon_vma_chain)
+{
+	list_del(&anon_vma_chain->same_vma);
+}
+
+struct anon_vma_chain *
+rust_helper_anon_vma_state_chain_first(struct vm_area_struct *vma)
+{
+	if (list_empty(&vma->anon_vma_chain))
+		return NULL;
+
+	return list_first_entry(&vma->anon_vma_chain, struct anon_vma_chain,
+				same_vma);
+}
+
+struct anon_vma_chain *
+rust_helper_anon_vma_state_chain_last(struct vm_area_struct *vma)
+{
+	if (list_empty(&vma->anon_vma_chain))
+		return NULL;
+
+	return list_last_entry(&vma->anon_vma_chain, struct anon_vma_chain,
+			       same_vma);
+}
+
+struct anon_vma_chain *
+rust_helper_anon_vma_state_chain_next(struct vm_area_struct *vma,
+				      struct anon_vma_chain *anon_vma_chain)
+{
+	if (list_is_last(&anon_vma_chain->same_vma, &vma->anon_vma_chain))
+		return NULL;
+
+	return list_next_entry(anon_vma_chain, same_vma);
+}
+
+struct anon_vma_chain *
+rust_helper_anon_vma_state_chain_prev(struct vm_area_struct *vma,
+				      struct anon_vma_chain *anon_vma_chain)
+{
+	if (anon_vma_chain->same_vma.prev == &vma->anon_vma_chain)
+		return NULL;
+
+	return list_prev_entry(anon_vma_chain, same_vma);
+}
+
+struct anon_vma *
+rust_helper_anon_vma_state_chain_anon_vma(struct anon_vma_chain *anon_vma_chain)
+{
+	return anon_vma_chain->anon_vma;
+}
+
+void rust_helper_anon_vma_state_mmap_assert_locked(struct vm_area_struct *vma)
+{
+	mmap_assert_locked(vma->vm_mm);
+}
+
+void rust_helper_anon_vma_state_might_sleep(void)
+{
+	might_sleep();
+}
+
+void rust_helper_anon_vma_state_warn_unfaulted_chain(struct vm_area_struct *vma)
+{
+	VM_WARN_ON_ONCE(!list_empty(&vma->anon_vma_chain));
+}
+
+void rust_helper_anon_vma_state_warn_unlink_counts(struct anon_vma *anon_vma)
+{
+	VM_WARN_ON(anon_vma->num_children);
+	VM_WARN_ON(anon_vma->num_active_vmas);
+}
+
+#else /* !CONFIG_RUST_ANON_VMA_STATE */
+
 static inline struct anon_vma *anon_vma_alloc(void)
 {
 	struct anon_vma *anon_vma;
@@ -157,6 +409,8 @@ static void anon_vma_chain_assign(struct vm_area_struct *vma,
 	list_add(&avc->same_vma, &vma->anon_vma_chain);
 }
 
+#endif /* CONFIG_RUST_ANON_VMA_STATE */
+
 /**
  * __anon_vma_prepare - attach an anon_vma to a memory region
  * @vma: the memory region in question
@@ -183,6 +437,8 @@ static void anon_vma_chain_assign(struct vm_area_struct *vma,
  * to do any locking for the common case of already having
  * an anon_vma.
  */
+#ifndef CONFIG_RUST_ANON_VMA_STATE
+
 int __anon_vma_prepare(struct vm_area_struct *vma)
 {
 	struct mm_struct *mm = vma->vm_mm;
@@ -237,6 +493,8 @@ int __anon_vma_prepare(struct vm_area_struct *vma)
 	return -ENOMEM;
 }
 
+#endif /* !CONFIG_RUST_ANON_VMA_STATE */
+
 static void check_anon_vma_clone(struct vm_area_struct *dst,
 				 struct vm_area_struct *src,
 				 enum vma_operation operation)
@@ -271,6 +529,19 @@ static void check_anon_vma_clone(struct vm_area_struct *dst,
 			vma_is_attached(dst));
 #endif
 }
+
+#ifdef CONFIG_RUST_ANON_VMA_STATE
+
+void rust_helper_anon_vma_state_check_clone(struct vm_area_struct *dst,
+					    struct vm_area_struct *src,
+					    unsigned int operation)
+{
+	check_anon_vma_clone(dst, src, operation);
+}
+
+#endif /* CONFIG_RUST_ANON_VMA_STATE */
+
+#ifndef CONFIG_RUST_ANON_VMA_STATE
 
 static void maybe_reuse_anon_vma(struct vm_area_struct *dst,
 		struct anon_vma *anon_vma)
@@ -471,6 +742,8 @@ static void cleanup_partial_anon_vmas(struct vm_area_struct *vma)
 	vma->anon_vma = NULL;
 }
 
+#endif /* !CONFIG_RUST_ANON_VMA_STATE */
+
 /**
  * unlink_anon_vmas() - remove all links between a VMA and anon_vma's, freeing
  * anon_vma_chain objects.
@@ -481,6 +754,8 @@ static void cleanup_partial_anon_vmas(struct vm_area_struct *vma)
  * relevant anon_vma references no further VMAs, its reference count is
  * decremented.
  */
+#ifndef CONFIG_RUST_ANON_VMA_STATE
+
 void unlink_anon_vmas(struct vm_area_struct *vma)
 {
 	struct anon_vma_chain *avc, *next;
@@ -544,6 +819,184 @@ void unlink_anon_vmas(struct vm_area_struct *vma)
 		anon_vma_chain_free(avc);
 	}
 }
+
+#endif /* !CONFIG_RUST_ANON_VMA_STATE */
+
+#ifdef CONFIG_ANON_VMA_STATE_KUNIT_TEST
+
+int anon_vma_state_test_add_vma(struct mm_struct *mm, unsigned long start,
+				unsigned long end, unsigned long flags,
+				unsigned long pgoff, unsigned long anon_pgoff,
+				struct vm_area_struct **out)
+{
+	VMA_ITERATOR(vmi, mm, start);
+	struct vm_area_struct *vma;
+	unsigned long pages;
+
+	if (end <= start || start < mmap_min_addr)
+		return -EINVAL;
+
+	mmap_write_lock(mm);
+	vma = vm_area_alloc(mm);
+	if (!vma) {
+		mmap_write_unlock(mm);
+		return -ENOMEM;
+	}
+
+	vma->vm_start = start;
+	vma->vm_end = end;
+	vma->vm_pgoff = pgoff;
+	__vma_set_anon_pgoff(vma, anon_pgoff);
+	vm_flags_init(vma, flags);
+	vma->vm_page_prot = vm_get_page_prot(flags);
+	vma_set_anonymous(vma);
+	pages = vma_pages(vma);
+
+	vma_start_write(vma);
+	vma_iter_config(&vmi, start, end);
+	if (vma_iter_prealloc(&vmi, vma)) {
+		vma_iter_free(&vmi);
+		vm_area_free(vma);
+		mmap_write_unlock(mm);
+		return -ENOMEM;
+	}
+
+	vma_iter_store_new(&vmi, vma);
+	vma_iter_free(&vmi);
+	mm->map_count++;
+	vm_stat_account(mm, flags, pages);
+	mmap_write_unlock(mm);
+	*out = vma;
+	return 0;
+}
+
+struct vm_area_struct *anon_vma_state_test_vma(struct mm_struct *mm,
+					       unsigned long start)
+{
+	struct vm_area_struct *vma;
+
+	mmap_read_lock(mm);
+	vma = find_vma(mm, start);
+	if (vma && vma->vm_start == start) {
+		mmap_read_unlock(mm);
+		return vma;
+	}
+	mmap_read_unlock(mm);
+	return NULL;
+}
+
+int anon_vma_state_test_prepare(struct vm_area_struct *vma)
+{
+	struct mm_struct *mm = vma->vm_mm;
+	int ret;
+
+	mmap_write_lock(mm);
+	ret = __anon_vma_prepare(vma);
+	mmap_write_unlock(mm);
+	return ret;
+}
+
+struct anon_vma *anon_vma_state_test_find_mergeable(struct vm_area_struct *vma)
+{
+	struct mm_struct *mm = vma->vm_mm;
+	struct anon_vma *anon_vma;
+
+	mmap_read_lock(mm);
+	anon_vma = find_mergeable_anon_vma(vma);
+	mmap_read_unlock(mm);
+	return anon_vma;
+}
+
+struct vm_area_struct *anon_vma_state_test_clone(struct vm_area_struct *src,
+						 unsigned int operation)
+{
+	struct mm_struct *mm = src->vm_mm;
+	struct vm_area_struct *dst;
+	int ret;
+
+	mmap_write_lock(mm);
+	dst = vm_area_dup(src);
+	if (!dst) {
+		mmap_write_unlock(mm);
+		return ERR_PTR(-ENOMEM);
+	}
+	if (operation == RUST_ANON_VMA_STATE_OP_FORK)
+		dst->anon_vma = NULL;
+
+	ret = anon_vma_clone(dst, src, operation);
+	mmap_write_unlock(mm);
+	if (ret) {
+		vm_area_free(dst);
+		return ERR_PTR(ret);
+	}
+
+	return dst;
+}
+
+struct vm_area_struct *anon_vma_state_test_fork(struct vm_area_struct *src,
+						struct mm_struct *dst_mm)
+{
+	struct mm_struct *mm = src->vm_mm;
+	struct vm_area_struct *dst;
+	int ret;
+
+	mmap_write_lock(mm);
+	dst = vm_area_dup(src);
+	if (!dst) {
+		mmap_write_unlock(mm);
+		return ERR_PTR(-ENOMEM);
+	}
+	dst->vm_mm = dst_mm;
+
+	ret = anon_vma_fork(dst, src);
+	mmap_write_unlock(mm);
+	if (ret) {
+		vm_area_free(dst);
+		return ERR_PTR(ret);
+	}
+
+	return dst;
+}
+
+void anon_vma_state_test_unlink(struct vm_area_struct *vma)
+{
+	struct mm_struct *mm = vma->vm_mm;
+
+	mmap_write_lock(mm);
+	unlink_anon_vmas(vma);
+	mmap_write_unlock(mm);
+}
+
+void anon_vma_state_test_free_vma(struct vm_area_struct *vma)
+{
+	vm_area_free(vma);
+}
+
+void anon_vma_state_test_snapshot(struct vm_area_struct *vma,
+				  struct anon_vma_state_test_snapshot *snapshot)
+{
+	struct anon_vma_chain *avc;
+	struct anon_vma *anon_vma = vma->anon_vma;
+
+	*snapshot = (struct anon_vma_state_test_snapshot){
+		.active = anon_vma,
+	};
+	list_for_each_entry(avc, &vma->anon_vma_chain, same_vma)
+		snapshot->chain_count++;
+
+	if (!anon_vma)
+		return;
+
+	snapshot->root = anon_vma->root;
+	snapshot->parent = anon_vma->parent;
+	snapshot->num_children = anon_vma->num_children;
+	snapshot->num_active_vmas = anon_vma->num_active_vmas;
+	snapshot->refcount = atomic_read(&anon_vma->refcount);
+	snapshot->tree_empty = RB_EMPTY_ROOT(&anon_vma->rb_root.rb_root);
+	snapshot->root_is_self = anon_vma->root == anon_vma;
+}
+
+#endif /* CONFIG_ANON_VMA_STATE_KUNIT_TEST */
 
 static void anon_vma_ctor(void *data)
 {

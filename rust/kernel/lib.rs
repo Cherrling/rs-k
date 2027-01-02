@@ -623,6 +623,8 @@ mod page_alloc_free;
 mod page_fault_core;
 #[cfg(CONFIG_RUST_RMAP_MAP_UNMAP)]
 mod rmap_map_unmap;
+#[cfg(CONFIG_RUST_ANON_VMA_STATE)]
+mod anon_vma_state;
 #[cfg(CONFIG_RUST_ANON_PAGE_FAULT)]
 mod anon_page_fault;
 #[cfg(CONFIG_RUST_FILE_PAGE_FAULT)]

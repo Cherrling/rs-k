@@ -321,6 +321,7 @@
 #include <linux/eventpoll-ready-list-rust.h>
 #include <linux/eventpoll-watch-rust.h>
 #include <linux/rmap-rust.h>
+#include <linux/anon-vma-state-rust.h>
 #include <linux/anon-page-fault-rust.h>
 #include <linux/file-page-fault-rust.h>
 #include <linux/reclaim-folio-scan-rust.h>

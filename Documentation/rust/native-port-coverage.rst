@@ -18920,6 +18920,152 @@ Native scheduler RT and RR sysctl callback state
   strict-frame, ownership, disassembly, external-module ABI, negative-gate,
   lint, documentation, and package check passes.
 
+Native anonymous-VMA lifecycle state
+------------------------------------
+
+Status: ``migrated``.
+
+Evidence: :doc:`native-wave8-anon-vma-state`.
+
+Rust directly defines ``find_mergeable_anon_vma()``, ``__anon_vma_prepare()``,
+``anon_vma_clone()``, ``anon_vma_fork()``, and ``unlink_anon_vmas()`` in
+``rust/kernel/anon_vma_state.rs``. Rust owns next-before-previous neighbour
+selection, compatibility and singular-chain acceptance, new-root
+initialization and self-parent counting, prepare's second VMA check and
+release publication, reverse interval-tree insertion, inactive/single-child
+fork reuse, fork root pinning and parent/active counts, allocation and partial
+cleanup, clear-before-unlock, and the two-phase unlink/reference-release
+order. All five entries remain unexported.
+
+The accepted boundary keeps the original layouts and storage in C:
+``struct anon_vma``, ``struct anon_vma_chain``, the VMA active pointer and
+chain list, the two permanent slab caches, type-safe RCU lifetime, mmap and
+root locks, ``page_table_lock``, maple-tree neighbour state, VMA flag, memory
+policy, file, and page-offset data, and the cached anonymous interval-tree
+root. C also retains slab allocation/free, atomic and count operations, list
+links, the interval-tree implementation, map and compatibility queries,
+``anon_vma_init()`` and the slab constructor, rmap readers, the existing
+``__put_anon_vma()`` path for unrelated callers, the RCU-safe free primitive,
+diagnostics, and complete Fallback and C-only implementations. The selected
+entries own the final-root release decision. The package retains exactly 46
+narrow helpers with the prefix ``rust_helper_anon_vma_state_``, six Native
+controls, and nine KUnit-only observation/setup controls. No helper selects a
+neighbour, decides reuse or orders unlink destruction; the RCU-safe free
+primitive performs only the retained final free action, and no helper replaces
+a production entry.
+
+``CONFIG_RUST_ANON_VMA_STATE`` depends on ``RUST`` and ``MMU`` and defaults to
+enabled. Native, KASAN Native, KCSAN, PREEMPT_RT with lockdep, Production, and
+adjacent roles compile all five direct Rust definitions and 46 helpers.
+Fallback, C-only, KASAN fallback, Fallback-test, C-only-test, and KASAN-test
+retain the complete original C entries under inverse guards with no Rust
+definition, package helper, or Native control. ``anon_vma_prepare()`` remains
+the C inline fast path and directly enters the selected slow path. With
+``CONFIG_MMU=n`` the established compatibility definitions contain no package
+symbol. No existing ``mm_take_all_locks()``, rmap, VMA, or folio path is
+changed.
+
+The focused suite is registered as ``anon-vma-state``. Four public cases cover
+prepare/active-count/unlink lifecycle, next-before-previous reuse and
+incompatible-offset rejection, clone and fork hierarchy with root pin and
+reference restoration, and four SMP4 workers sharing a root through distinct
+mmap locks. Two Native-only cases cover all 34 ordered stages and six injected
+failures: prepare chain and object allocation, clone first and second chain
+allocation, and fork object and chain allocation. Failure selection matches
+the exact registered source or target VMA pointer, is consumed once, restores
+clean state, releases partial allocations, and permits unarmed retry. Direct
+roles run all six cases; inverse roles run the four public cases. SMP1 skips
+only the four-worker case.
+
+Adjacent SMP1/SMP4 suites exercise the immediate consumers:
+
+```text
+kunit.filter_glob=dup_mmap
+kunit.filter_glob=exit_mmap
+kunit.filter_glob=anon_page_fault
+kunit.filter_glob=rmap_map_unmap
+kunit.filter_glob=vma-modify-state
+kunit.filter_glob=vma_state
+kunit.filter_glob=vma_unmap
+```
+
+They cover VMA duplication and exit cleanup, anonymous fault preparation,
+reverse-map mapping/unmapping, VMA modification, VMA state/flag construction,
+and range unmapping. The VMA merge-compatibility implementation retains its
+existing userspace harness and is covered by object and linked-disassembly
+checks without adding a synthetic KUnit suite. Startup-only Native, Fallback,
+C-only, KASAN, KASAN Native, KCSAN, PREEMPT_RT with lockdep, and Production
+frames boot at SMP1 and SMP4 and reach only the established missing-root panic.
+
+All five entries, 46 helpers, six Native controls, and nine KUnit-only
+controls remain unexported. There is no new ordinary, GPL-only, namespace, or
+symbol-version export. The shared ``anon_vma``, ``anon_vma_chain``,
+``vm_area_struct``, and ``mm_struct`` layouts and existing public mm APIs keep
+their classes and signatures. GPL and proprietary external-module probes
+reject all package entries, helpers, and focused controls while compiling the
+unchanged shared layouts and unrelated stable ordinary and GPL-only mm
+classes.
+
+Validation requires direct Rust entry ownership and absent direct C or inverse
+Rust definitions, complete Fallback and C-only bodies, exact helper count and
+prefix, no helper transfer, the full neighbour, branch, publication, rollback,
+lock, and release graphs in linked disassembly, strict-frame object
+restoration, the external-module ABI matrix, and seven negative gates for
+wrong export class, helper count and prefix, Fallback Rust leakage, missing
+Fallback C, missing direct definition, and malformed record. All eight
+required ``LLVM=1 W=1`` build classes plus the inverse focused and adjacent
+roles, Native and Production Clippy and rustdoc, Rustfmt on the new file,
+focused Sphinx with fatal warnings, changed-hunk clang-format, strict
+checkpatch, diff checks, and commit-email checks must pass.
+
+The final evidence accepts all 13 zero-diagnostic ``LLVM=1 W=1`` roles and
+archives 109 role artifacts. Fourteen focused starts select 72 cases with 65
+effective passes, seven expected SMP1 four-worker skips, and no failures;
+43 exact-selector starts preserve all 72 case instances; and five adjacent
+matrices accept 62 SMP1/SMP4 starts. All eight formal roles accept SMP1 and
+SMP4 startup-only frames, while only the expected missing-root panic appears.
+Ownership and disassembly each cover 13 roles with no errors; the helper
+adapter audit retains 46 helpers with a net increase of 46 and no Production
+adapter; strict-frame checks restore 44 objects across 13 roles
+byte-identically; all 64 GPL/proprietary module probes pass; the original C
+function bodies remain byte-identical; and all seven negative gates reject
+their intended mutations. Native and Production Clippy and rustdoc are also
+diagnostic-free.
+
+Risk: Misreading a shared layout can corrupt a root rwsem, reference or count,
+chain-list link, interval-tree node, or VMA pointer. Changing the release and
+acquire pairing, locking a different root, or publishing before initialization
+can expose an incomplete or already freed object to readers. Reverse insertion
+order and root pinning protect descendants during rmap walks. Clear-before-unlock
+and outside-lock destruction protect the root rwsem from recursive deadlock and
+premature free.
+
+A wrong compatibility predicate or singular-chain check can attach an
+incompatible VMA hierarchy or reuse an object with active descendants. A
+partial-clone or fork rollback defect can leave a chain linked without a tree
+node, leak a new object, increment a count twice, or attach the VMA before its
+root reference is pinned. A concurrency defect can let clone, fork, prepare,
+or unlink publish tree and count state without the retained root or page-table
+serialization.
+
+An inverse or metadata defect can omit a complete C body, leak Rust into
+Fallback or C-only, expose an internal entry, helper, or focused control, or
+change an external-module class. An observation seam outside the exact
+registered VMA can let unrelated traffic consume a focused fail point or
+distort stage counts.
+
+Exit condition: Remove a retained helper only when Rust can own its named
+layout, slab allocation/free, atomic or count operation, root or page-table
+lock, list/tree primitive, maple-tree neighbour query, VMA compatibility
+predicate, diagnostic, or retained RCU-safe free primitive without changing
+VMA lifetime, root pinning, lock order, release pairing, rollback, tree
+visibility, configuration isolation, or external-module ABI. The package exits
+only when all five entries are direct Rust definitions, C retains exactly 46
+narrow helpers, complete Fallback and C-only implementations remain, and all
+build, focused, failure, concurrency, adjacent, startup, strict-frame,
+ownership, disassembly, external-module ABI, negative-gate, lint,
+documentation, and package checks pass.
+
 Pending inventory
 -----------------
 

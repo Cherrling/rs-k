@@ -30,6 +30,7 @@
 #include <linux/vma-resize-rust.h>
 #include <linux/vma-split-rust.h>
 #include <linux/vma-unmap-rust.h>
+#include <linux/anon-vma-state-rust.h>
 
 struct rust_vma_munmap_align_state {
 	struct mm_struct *mm;
@@ -4391,6 +4392,8 @@ void rust_helper_vma_copy_free(struct vm_area_struct *vma)
  * driver is doing some kind of reference counting. But that doesn't
  * really matter for the anon_vma sharing case.
  */
+#ifndef CONFIG_RUST_ANON_VMA_STATE
+
 static int anon_vma_compatible(struct vm_area_struct *a, struct vm_area_struct *b)
 {
 	vma_flags_t diff = vma_flags_diff_pair(&a->flags, &b->flags);
@@ -4464,6 +4467,67 @@ static struct anon_vma *reusable_anon_vma(struct vm_area_struct *old,
 	return NULL;
 }
 
+#endif /* !CONFIG_RUST_ANON_VMA_STATE */
+
+#ifdef CONFIG_RUST_ANON_VMA_STATE
+
+struct vm_area_struct *
+rust_helper_anon_vma_state_vma_next_neighbor(struct vm_area_struct *vma)
+{
+	VMA_ITERATOR(vmi, vma->vm_mm, vma->vm_end);
+
+	return vma_iter_load(&vmi);
+}
+
+struct vm_area_struct *
+rust_helper_anon_vma_state_vma_prev_neighbor(struct vm_area_struct *vma)
+{
+	VMA_ITERATOR(vmi, vma->vm_mm, vma->vm_end);
+	struct vm_area_struct *prev;
+
+	vma_iter_load(&vmi);
+	prev = vma_prev(&vmi);
+	VM_BUG_ON_VMA(prev != vma, vma);
+	return vma_prev(&vmi);
+}
+
+bool rust_helper_anon_vma_state_flags_compatible(struct vm_area_struct *a,
+						 struct vm_area_struct *b)
+{
+	vma_flags_t diff = vma_flags_diff_pair(&a->flags, &b->flags);
+
+	vma_flags_clear_mask(&diff, VMA_ACCESS_FLAGS);
+	vma_flags_clear_mask(&diff, VMA_IGNORE_MERGE_FLAGS);
+	return vma_flags_empty(&diff);
+}
+
+bool rust_helper_anon_vma_state_mempolicy_equal(struct vm_area_struct *a,
+						struct vm_area_struct *b)
+{
+	return mpol_equal(vma_policy(a), vma_policy(b));
+}
+
+bool rust_helper_anon_vma_state_file_equal(struct vm_area_struct *a,
+					   struct vm_area_struct *b)
+{
+	return a->vm_file == b->vm_file;
+}
+
+bool rust_helper_anon_vma_state_vmas_adjacent(struct vm_area_struct *a,
+					      struct vm_area_struct *b)
+{
+	return a->vm_end == b->vm_start;
+}
+
+bool rust_helper_anon_vma_state_offsets_compatible(struct vm_area_struct *a,
+						   struct vm_area_struct *b)
+{
+	return vma_end_pgoff(a) == vma_start_pgoff(b) &&
+	       vma_end_anon_pgoff(a) == vma_start_anon_pgoff(b);
+}
+
+#endif /* CONFIG_RUST_ANON_VMA_STATE */
+
 /*
  * find_mergeable_anon_vma is used by anon_vma_prepare, to check
  * neighbouring vmas for a suitable anon_vma, before it goes off
@@ -4472,6 +4536,8 @@ static struct anon_vma *reusable_anon_vma(struct vm_area_struct *old,
  * anon_vmas being allocated, preventing vma merge in subsequent
  * mprotect.
  */
+#ifndef CONFIG_RUST_ANON_VMA_STATE
+
 struct anon_vma *find_mergeable_anon_vma(struct vm_area_struct *vma)
 {
 	struct anon_vma *anon_vma = NULL;
@@ -4505,6 +4571,8 @@ struct anon_vma *find_mergeable_anon_vma(struct vm_area_struct *vma)
 	 */
 	return anon_vma;
 }
+
+#endif /* !CONFIG_RUST_ANON_VMA_STATE */
 
 static bool vm_ops_needs_writenotify(const struct vm_operations_struct *vm_ops)
 {

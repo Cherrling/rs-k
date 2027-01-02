@@ -5592,6 +5592,20 @@ rust_unexported_symbols += \
 	rust_sched_rt_sysctl_test_should_fail \
 	rust_sched_rt_sysctl_test_last_failure
 
+# Keep anonymous-VMA lifecycle entries and KUnit controls internal.
+rust_unexported_symbols += \
+	find_mergeable_anon_vma \
+	__anon_vma_prepare \
+	anon_vma_clone \
+	anon_vma_fork \
+	unlink_anon_vmas \
+	rust_anon_vma_state_test_reset \
+	rust_anon_vma_state_test_count \
+	rust_anon_vma_state_test_failure_count \
+	rust_anon_vma_state_test_fail_next \
+	rust_anon_vma_state_test_last_stage \
+	rust_anon_vma_state_test_last_failure
+
 # Keep the native scheduler NOHZ CPU wake entry and KUnit controls internal.
 rust_unexported_symbols += \
 	wake_up_nohz_cpu \
